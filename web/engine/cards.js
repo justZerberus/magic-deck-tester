@@ -51,7 +51,7 @@ function staticOf(other, subject, p, t, kwText) {
   if (!kw) return null;
   if (/^(equipped|enchanted) creature$/i.test(s)) return { who: 'attached', p, t, kw };
   if (s === '~') return { who: 'self', p, t, kw };
-  if (/[~,:"]|\b(with|without|that|opponents?|blocking|tapped|untapped|power|toughness|target|chosen|named|equipped|enchanted|of|as|if)\b/i.test(s)) return null;
+  if (/[~,:"•—]|\b(with|without|that|opponents?|blocking|tapped|untapped|power|toughness|target|chosen|named|equipped|enchanted|of|as|if)\b/i.test(s)) return null;
   if (!/creature|^(all |other |attacking )*[A-Z]\w+s\b/i.test(s)) return null;
   return { who: 'filter', other: !!other, attacking: /\battacking\b/i.test(s), filter: s.replace(/\b(all|each|attacking|creatures?)\b/gi, ' '), p, t, kw };
 }
@@ -166,7 +166,8 @@ export function analyze(face, card = {}) {
   const subtypes = right.split(/\s+/).filter(Boolean);
   const kw = new Set((card.keywords || []).map(k => k.toLowerCase()));
   const lines = selfRefs(face.text || '', face.name || '').split('\n')
-    .map(l => l.replace(/\s*\([^)]*\)/g, '').trim()).filter(Boolean);
+    .map(l => l.replace(/\s*\([^)]*\)/g, '').trim()).filter(Boolean)
+    .reduce((ls, l) => (l.startsWith('•') && ls.length ? ls[ls.length - 1] += ' ' + l : ls.push(l), ls), []); // modes belong to their "Choose one —" line
   const a = {
     types, subtypes, kw, lines, mana: [], abilities: [], loyalty: [], triggers: [],
     noUntap: false, mayNotUntap: false, entersTapped: null, entersCounters: null, noMaxHand: false, extraLands: 0,

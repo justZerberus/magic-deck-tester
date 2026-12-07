@@ -39,8 +39,17 @@ Kartendaten und Bilder kommen von der kostenlosen [Scryfall-API](https://scryfal
 - Commander zurück in die Kommandozone (Abfrage), Commander-Schaden, Handkartenlimit.
 - Kampf gegen 1–5 Gegner mit je 40 Leben: Eile, Einsatzverzögerung, Wachsamkeit, Verteidiger, Erstschlag/Doppelschlag, Lebensverknüpfung und Infizieren.
 
-Häufige Effekte laufen automatisch: Karten ziehen, Leben gewinnen und verlieren, Schaden an Gegnern, Spielsteine, Hellsicht, Überwachen, Mahlen, Marken, Bibliothek durchsuchen, Mana, „you may pay … If you do …“ und „Creatures you control get +X/+X (and gain …) until end of turn“.
-Alles andere zeigt die App als **„manuell ausführen“** mit dem Kartentext an. Du erledigst es mit den Werkzeugen (Karten bewegen, Marken, Menü) und tippst auf **Erledigt**.
+Karteneffekte laufen automatisch und in der Reihenfolge des Kartentexts. Wo du etwas auswählen musst, fragt die App nach der Auswahl und führt den Rest selbst aus. Beispiele:
+
+- „Draw two cards, then discard two cards“: erst ziehen, dann wählst du die Karten zum Abwerfen. Bei „Discard …, then draw …“ und bei Zusatzkosten („As an additional cost …, discard two cards“) ist es umgekehrt.
+- Karten ziehen, Leben gewinnen und verlieren, Schaden an Gegnern („any target“ → Gegner wählen), Spielsteine (auch mit Fähigkeiten in Anführungszeichen), Hellsicht, Überwachen, Mahlen, Wucherung, Bibliothek durchsuchen, Mana.
+- Zählungen wie „for each opponent“ oder „where X is the number of Goblins you control“ (Krenko).
+- Opfern, Abwerfen (auch zufällig oder die ganze Hand), Karten aus dem Friedhof zurückholen, Kopien als Spielstein, Enttappen, +1/+1-Marken, Pumps bis Zugende auf eine eigene Kreatur.
+- Modale Zauber („Choose one — •…“): du tippst den Modus an.
+- „You may … If you do …“ und „You may pay … If you do …“.
+- Massenvernichtung („Destroy all creatures“), Unzerstörbare bleiben liegen.
+- Effekte, die nur Gegner betreffen (gezieltes Zerstören, Neutralisieren, „each opponent discards“), haben im Solo-Spiel keine Wirkung. Die App meldet das mit ⓘ.
+Was die App nicht versteht, zeigt sie als **„manuell ausführen“** mit dem Kartentext an. Du erledigst es mit den Werkzeugen (Karten bewegen, Marken, Menü) und tippst auf **Erledigt**.
 
 ### Grenzen
 

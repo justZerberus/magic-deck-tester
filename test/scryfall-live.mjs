@@ -10,7 +10,8 @@ const ua = (url, o = {}) => fetch(url, { ...o, headers: { ...o.headers, 'User-Ag
 const names = ['Mana Vault', 'Sol Ring', 'Command Tower', 'Stomping Ground', 'Rootbound Crag', 'Evolving Wilds', 'Phyrexian Arena',
   'Impact Tremors', 'Delver of Secrets', 'Fire // Ice', 'Bonecrusher Giant', 'Valakut Awakening', 'Krenko, Mob Boss', 'Grim Monolith',
   'Rampant Growth', 'Llanowar Elves', 'Ruby Medallion', 'Goblin Chieftain', 'Bonesplitter', 'Rancor', 'Thalia, Guardian of Thraben',
-  'Glorious Anthem', 'Definitely Not A Card Name 123'];
+  'Glorious Anthem', 'Faithless Looting', 'Cathartic Reunion', "Krenko's Command", 'Raise Dead', 'Wrath of God', 'Night\'s Whisper', "Kolaghan's Command",
+  'Definitely Not A Card Name 123'];
 const { found, missing } = await fetchCards(names, ua);
 assert.deepEqual(missing, ['Definitely Not A Card Name 123']);
 const a = n => { const c = found[key(n)]; assert.ok(c, n); return analyze(c.faces[0], c); };
@@ -53,5 +54,14 @@ check('Goblin Chieftain', () => assert.deepEqual(a('Goblin Chieftain').statics.m
 check('Bonesplitter', () => assert.equal(a('Bonesplitter').statics[0].who, 'attached'));
 check('Rancor', () => { assert.equal(a('Rancor').enchant, 'creature'); assert.deepEqual(a('Rancor').statics[0].kw, ['trample']); });
 check('Glorious Anthem', () => assert.equal(a('Glorious Anthem').statics[0].p, 1));
+const ops = n => effectSteps(a(n).spellText).map(s => s.op);
+check('Faithless Looting', () => assert.deepEqual(ops('Faithless Looting'), ['draw', 'pick']));
+check('Cathartic Reunion', () => assert.deepEqual(ops('Cathartic Reunion'), ['pick', 'draw']));
+check("Krenko's Command", () => assert.deepEqual(ops("Krenko's Command"), ['token']));
+check("Kolaghan's Command", () => assert.deepEqual(effectSteps(a("Kolaghan's Command").spellText)[0].steps.map(s => s[0].op), ['pick', 'info', 'info', 'opp']));
+check('Raise Dead', () => assert.deepEqual(ops('Raise Dead'), ['pick']));
+check('Wrath of God', () => assert.deepEqual(ops('Wrath of God'), ['wipe']));
+check("Night's Whisper", () => assert.deepEqual(ops("Night's Whisper"), ['draw', 'life']));
+check('Krenko, Mob Boss', () => assert.equal(effectSteps(a('Krenko, Mob Boss').abilities[0].effect)[0].per, 'Goblins you control'));
 if (failed) process.exit(1);
 console.log(`Scryfall live check ok (${Object.keys(found).length} cards)`);

@@ -55,6 +55,15 @@ function Scry({ game, p, answer }) {
     <button class="primary wide" onClick=${() => answer({ top, bottom })}>Fertig</button>`;
 }
 
+/** Modal spells: pick n modes (one tap when n = 1). */
+function Modes({ p, name, answer }) {
+  const [sel, setSel] = useState([]);
+  const toggle = i => p.n === 1 && !p.upTo ? answer([i]) : setSel(sel.includes(i) ? sel.filter(x => x !== i) : [...sel, i].slice(-p.n));
+  const ok = p.upTo ? sel.length > 0 && sel.length <= p.n : sel.length === p.n;
+  return html`<div class="actions">${p.options.map((o, i) => html`<button class=${sel.includes(i) ? 'primary' : ''} onClick=${() => toggle(i)}><${Text} t=${named(o, name)} /></button>`)}</div>
+    ${(p.n > 1 || p.upTo) && html`<button class="primary wide" disabled=${!ok} onClick=${() => answer(sel)}>Bestätigen (${sel.length}/${p.n})</button>`}`;
+}
+
 function PromptDialog({ game, act }) {
   const p = game.s.prompt, s = game.s;
   const answer = v => act(g => g.answer(v));
@@ -74,6 +83,12 @@ function PromptDialog({ game, act }) {
     case 'attach':
       body = html`${src}<${Pick} game=${game} ids=${p.ids} n=${1} onDone=${answer} label="Anlegen" />`;
       break;
+    case 'pick':
+      body = html`<${Pick} game=${game} ids=${p.ids} n=${p.n} upTo=${p.upTo} onDone=${answer} />`;
+      break;
+    case 'mode':
+      body = html`${src}<${Modes} p=${p} name=${game.nameOf(p.src)} answer=${answer} />`;
+      break;
     case 'search': {
       const ids = s.zones.library.filter(id => typeMatch(game.face(id).typeLine, p.filter)).sort((a, b) => game.nameOf(a).localeCompare(game.nameOf(b)));
       body = html`<p class="muted">Ziel: ${p.dest === 'split' ? '1. Karte getappt aufs Schlachtfeld, 2. auf die Hand' : ZONE_NAMES[p.dest] || 'oben auf die Bibliothek'}${p.tapped ? ' (getappt)' : ''}. Danach wird gemischt.</p>
@@ -87,7 +102,7 @@ function PromptDialog({ game, act }) {
     default: // yesno, commanderZone
       body = html`${src}<div class="row end"><button onClick=${() => answer(false)}>Nein</button><button class="primary" onClick=${() => answer(true)}>Ja</button></div>`;
   }
-  return html`<${Modal} title=${p.text} wide=${['mulligan', 'bottom', 'discard', 'search', 'scry', 'legend', 'attach'].includes(p.type)}>${body}</${Modal}>`;
+  return html`<${Modal} title=${named(p.text, p.src ? game.nameOf(p.src) : '')} wide=${['mulligan', 'bottom', 'discard', 'search', 'scry', 'legend', 'attach', 'pick'].includes(p.type)}>${body}</${Modal}>`;
 }
 
 function Banner({ game, act }) {

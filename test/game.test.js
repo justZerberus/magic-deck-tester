@@ -230,3 +230,57 @@ test('the commander starts in the command zone, never in the library', () => {
   assert.equal(g.s.zones.command.length, 1);
   assert.ok(![...g.s.zones.library, ...g.s.zones.hand].some(id => g.s.objs[id].name === 'Krenko, Mob Boss'));
 });
+
+const hand = (g, name) => g.s.zones.hand.find(i => g.s.objs[i].name === name);
+
+test('card text order: Faithless Looting draws first, then you choose the discards', () => {
+  const g = start(['Faithless Looting']);
+  const fl = put(g, 'Faithless Looting');
+  g.s.pool.R = 1;
+  const top2 = g.s.zones.library.slice(0, 2);
+  g.cast(fl);
+  assert.equal(g.s.prompt.type, 'pick');
+  assert.ok(top2.every(id => g.s.prompt.ids.includes(id)), 'the two new cards can be discarded');
+  g.answer(top2);
+  assert.deepEqual(g.s.zones.graveyard.sort(), [...top2, fl].sort());
+});
+
+test('card text order: Cathartic Reunion discards first (additional cost), then draws three', () => {
+  const g = start(['Cathartic Reunion']);
+  lands(g, 2);
+  const cr = put(g, 'Cathartic Reunion'), top3 = g.s.zones.library.slice(0, 3), n = g.s.zones.hand.length;
+  g.cast(cr);
+  assert.equal(g.s.prompt.type, 'pick');
+  assert.ok(!top3.some(id => g.s.prompt.ids.includes(id)), 'nothing drawn yet');
+  g.answer(g.s.prompt.ids.slice(0, 2));
+  assert.equal(g.s.zones.hand.length, n - 1 - 2 + 3);
+  assert.ok(top3.every(id => g.s.zones.hand.includes(id)));
+});
+
+test('Krenko: X = Goblins you control; modal Kolaghan\'s Command; Wrath of God', () => {
+  const g = start(["Kolaghan's Command", 'Wrath of God', 'Goblin Instigator']);
+  const krenko = g.s.zones.command[0];
+  g.moveTo(krenko, 'battlefield');
+  g.s.objs[krenko].sick = false;
+  g.activate(krenko, 0); // 1 Goblin (Krenko) -> 1 token
+  g.s.objs[krenko].tapped = false;
+  g.activate(krenko, 0); // 2 Goblins -> 2 tokens
+  assert.equal(g.s.zones.battlefield.filter(i => g.s.objs[i].token).length, 3);
+
+  const inst = put(g, 'Goblin Instigator', 'graveyard');
+  Object.assign(g.s.pool, { B: 1, R: 1, C: 1 });
+  g.cast(put(g, "Kolaghan's Command"));
+  assert.equal(g.s.prompt.type, 'mode');
+  g.answer([3, 0]); // modes still happen in printed order
+  assert.equal(g.zoneOf(inst), 'hand', 'only one creature card in the graveyard: no question');
+  assert.equal(g.s.prompt.type, 'chooseOpp');
+  g.answer(2);
+  assert.deepEqual(g.s.opps.map(o => o.life), [40, 40, 38]);
+
+  g.s.pool.W = 2; g.s.pool.C = 2;
+  g.cast(put(g, 'Wrath of God'));
+  assert.equal(g.s.prompt.type, 'commanderZone');
+  g.answer(true);
+  assert.equal(g.s.zones.battlefield.filter(i => g.is(i, 'creature')).length, 0);
+  assert.equal(g.zoneOf(krenko), 'command');
+});

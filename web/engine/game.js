@@ -61,6 +61,14 @@ export class Game {
   info(id) { return analyze(this.face(id), this.card(id)); }
   is(id, type) { return this.info(id).types.includes(type); }
   kw(id, k) { return this.info(id).kw.has(k) || this.statics(id).kw.has(k) || (this.s.objs[id].mod.kw || []).includes(k); }
+  /** How many: "Goblins you control", "opponent", "card in your hand", "creature card in your graveyard". */
+  count(filter, src) {
+    const f = filter.replace(/\.$/, '');
+    let m;
+    if (/^opponents?(?: you have)?$/i.test(f)) return this.s.opps.filter(o => !o.out).length;
+    if ((m = f.match(/^(.*?)cards? in your (hand|graveyard)$/i))) return this.s.zones[m[2].toLowerCase()].filter(id => this.matches(id, m[1])).length;
+    return this.bf.filter(id => !(/\bother\b/i.test(f) && id === src) && this.matches(id, f)).length;
+  }
   colorsOf(id) { const f = this.face(id); return f.manaCost ? colorsIn(f.manaCost) : this.card(id).colorIdentity || []; }
   matches(id, filter) { return cardMatch(this.face(id).typeLine, this.colorsOf(id), filter, !!this.s.objs[id].token); }
   /** Static bonuses from permanents on the battlefield (anthems, equipment, auras): {p, t, kw}. */
@@ -126,6 +134,10 @@ export class Game {
 
   exec(st) {
     const s = this.s, src = st.src;
+    if (st.per) { // "for each …" / "where X is the number of …": counted when the step happens
+      const k = this.count(st.per, src);
+      st = st.op === 'mana' ? { ...st, mana: Array(k).fill(st.mana).flat(), per: null } : { ...st, n: (st.n ?? 1) * k, per: null };
+    }
     switch (st.op) {
       case 'ask': s.prompt = st.p; break;
       case 'begin': this.beginStep(st.step); break;
@@ -148,16 +160,54 @@ export class Game {
         break;
       }
       case 'mill': for (const id of s.zones.library.slice(0, st.n)) this.move(id, 'graveyard'); break;
-      case 'counter': if (this.zoneOf(src) === 'battlefield') s.objs[src].counters[st.kind] = (s.objs[src].counters[st.kind] || 0) + st.n; break;
+      case 'counter': {
+        const ids = st.all ? this.bf.filter(id => this.is(id, 'creature') && !(st.other && id === src)) : [st.id ?? src];
+        for (const id of ids) if (this.bf.includes(id)) s.objs[id].counters[st.kind] = (s.objs[id].counters[st.kind] || 0) + st.n;
+        break;
+      }
+      case 'proliferate':
+        for (const id of this.bf) { const c = s.objs[id].counters; for (const k in c) if (c[k] > 0 && k !== '-1/-1') c[k]++; }
+        for (const o of s.opps) if (o.poison && !o.out) o.poison++;
+        this.log('Wucherung');
+        break;
+      case 'untapAll': for (const id of this.bf) if (this.matches(id, st.filter)) s.objs[id].tapped = false; break;
+      case 'wipe': {
+        const other = /\bother\b/i.test(st.filter);
+        for (const id of this.bf.filter(id => !(other && id === src) && this.matches(id, st.filter) && (st.exile || !this.kw(id, 'indestructible')))) this.move(id, st.exile ? 'exile' : 'graveyard');
+        break;
+      }
+      case 'discardHand': for (const id of [...s.zones.hand]) this.move(id, 'graveyard'); break;
+      case 'copy': {
+        if (!this.bf.includes(st.id)) break;
+        const c = structuredClone(this.card(st.id)), nid = this.newObj(c.name, c);
+        this.bf.push(nid);
+        this.log(`Kopie von ${c.name} (Spielstein)`);
+        this.enter([nid]);
+        break;
+      }
+      case 'pick': {
+        const other = /\b(another|other)\b/i.test(st.filter);
+        const ids = s.zones[st.zone].filter(id => !(other && id === src) && (!st.filter || this.matches(id, st.filter)));
+        const n = Math.min(st.n, ids.length);
+        if (!n) { this.log(`${st.verb}: nichts zur Auswahl`); break; }
+        let chosen = null;
+        if (st.random) chosen = [...ids].sort(() => Math.random() - 0.5).slice(0, n);
+        else if (!st.upTo && ids.length === n) chosen = ids; // no real choice
+        if (chosen) this.now(...chosen.flatMap(id => st.then.map(x => ({ ...x, id, src }))));
+        else this.ask({ type: 'pick', modal: true, ids, n, upTo: !!st.upTo, then: st.then, src, text: `${this.nameOf(src)}: ${st.verb} (${st.upTo ? 'bis zu ' : ''}${n})` });
+        break;
+      }
+      case 'mode': this.ask({ type: 'mode', modal: true, n: st.n, upTo: st.upTo, options: st.options, steps: st.steps, src, text: `${this.nameOf(src)}: ${st.text}` }); break;
+      case 'info': this.log(`ⓘ ${this.nameOf(src)}: ${st.text}`); break;
       case 'shuffle': this.shuffle(); this.log('Bibliothek gemischt'); break;
       case 'search': this.ask({ type: 'search', modal: true, filter: st.filter, max: st.max, dest: st.dest, tapped: !!st.tapped, text: `Bibliothek durchsuchen: ${st.filter}` }); break;
       case 'mana': for (const c of st.mana) s.pool[c]++; break;
       case 'mayPay': this.ask({ type: 'mayPay', modal: false, cost: st.cost, then: st.then, src, text: st.text }); break;
       case 'may': this.ask({ type: 'yesno', modal: true, src, text: st.text, yes: st.then }); break;
       case 'manual': this.ask({ type: 'manual', modal: false, src, text: st.text }); break;
-      case 'move': this.move(st.id, st.to, st); if (st.adventure && s.objs[st.id]) s.objs[st.id].adventure = true; break;
+      case 'move': this.move(st.id ?? src, st.to, st); if (st.adventure && s.objs[st.id]) s.objs[st.id].adventure = true; break;
       case 'pump': {
-        const ids = st.self ? [src].filter(id => this.bf.includes(id)) : this.bf.filter(id => this.is(id, 'creature') && !(st.other && id === src));
+        const ids = st.self ? [st.id ?? src].filter(id => this.bf.includes(id)) : this.bf.filter(id => this.is(id, 'creature') && !(st.other && id === src));
         for (const id of ids) { const m = s.objs[id].mod; m.p += st.p; m.t += st.t; m.kw = [...(m.kw || []), ...st.kw]; }
         break;
       }
@@ -452,7 +502,7 @@ export class Game {
     if (c.mana.length) this.payMana(c.mana, x);
     if (c.life) this.changeLife(-c.life);
     if (rc) o.counters[rc.kind] -= rc.n;
-    if (c.other.length) this.now({ op: 'manual', text: `Kosten bezahlen: ${c.other.join(', ')}`, src: id });
+    if (c.other.length) this.now(...c.other.flatMap(part => effectSteps(part, id)));
     if (c.sacSelf || c.discardSelf) this.move(id, 'graveyard');
     if (c.exileSelf) this.move(id, 'exile');
   }
@@ -465,7 +515,7 @@ export class Game {
     const name = this.nameOf(id);
     this.payAbilityCost(id, ab.cost);
     if (opts?.[oi]) { for (const c of opts[oi]) this.s.pool[c]++; this.log(`${name}: ${fmtCost(opts[oi])}`); }
-    else this.now({ op: 'manual', text: `Mana hinzufügen (über den Manapool): Add ${ab.add}`, src: id });
+    else this.now(...effectSteps(`Add ${ab.add}`, id)); // "Add {G} for each Elf you control"; unknown -> manual
     if (ab.side) this.now(...effectSteps(ab.side, id));
     this.run();
   }
@@ -539,7 +589,9 @@ export class Game {
         this.enter([id]);
       } else {
         const adventure = it.face === 1 && this.card(id).layout === 'adventure';
-        this.now(...effectSteps(a.spellText.replace(/\{X\}|\bX\b/g, it.x), id),
+        const hasX = [...parseCost(this.face(id).manaCost), ...(it.flashback ? a.flashback : [])].includes('X'); // else X is "where X is …"
+        const text = hasX ? a.spellText.replace(/\{X\}|\bX\b/g, it.x) : a.spellText;
+        this.now(...effectSteps(text, id),
           { op: 'move', id, to: it.flashback || adventure ? 'exile' : 'graveyard', adventure });
         this.log(`${it.name} wird verrechnet`);
       }
@@ -669,15 +721,7 @@ export class Game {
     this.createTokens({ creature: { name, colors: [], keywords: kws, typeLine: `Token Creature — ${name}`, power: String(p), toughness: String(t), text: kws.join(', ') } });
     this.run();
   }
-  copyToken(id) {
-    this.guard(true);
-    const c = structuredClone(this.card(id));
-    const nid = this.newObj(c.name, c);
-    this.bf.push(nid);
-    this.log(`Kopie von ${c.name} (Spielstein)`);
-    this.enter([nid]);
-    this.run();
-  }
+  copyToken(id) { this.doStep({ op: 'copy', id }); }
   triggerText(id, text) { this.guard(true); this.pushAbility(id, text); this.run(); }
 }
 
@@ -736,6 +780,15 @@ const ANSWERS = {
   },
   legend(p, keep) { for (const id of p.ids) if (id !== keep) this.move(id, 'graveyard'); },
   chooseOpp(p, i) { this.s.opps[i].life -= p.n; },
+  pick(p, ids) {
+    if ((p.upTo ? ids.length > p.n : ids.length !== p.n) || ids.some(id => !p.ids.includes(id))) { this.s.prompt = p; throw new Error(`Wähle ${p.upTo ? 'bis zu' : 'genau'} ${p.n} Karte(n).`); }
+    this.now(...ids.flatMap(id => p.then.map(x => ({ ...x, id, src: p.src }))));
+  },
+  mode(p, idx) {
+    if (p.upTo ? !idx.length || idx.length > p.n : idx.length !== p.n) { this.s.prompt = p; throw new Error(`Wähle ${p.upTo ? 'bis zu' : 'genau'} ${p.n} Modus/Modi.`); }
+    this.log(`Modus: ${idx.map(i => p.options[i]).join(' / ')}`);
+    this.now(...[...idx].sort((a, b) => a - b).flatMap(i => p.steps[i])); // modes happen in printed order (700.2)
+  },
   attach(p, [to]) {
     if (!p.ids.includes(to)) { this.s.prompt = p; throw new Error('Bitte ein Ziel wählen.'); }
     this.s.objs[p.id].attached = to;
