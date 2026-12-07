@@ -260,7 +260,7 @@ export class Game {
     if (t.cond && this.condFalse(t.cond, id)) return;
     this.s.stack.push({ sid: this.uid(), kind: 'trigger', src: id, name: this.nameOf(id), text: t.effect, cond: t.cond });
     const name = this.nameOf(id);
-    this.log(`Auslöser: ${t.effect.includes('~') ? t.effect.replace(/~/g, name) : `${name}: ${t.effect}`}`);
+    this.log(`Auslöser: ${t.effect.startsWith('~') ? '' : `${name}: `}${t.effect.replace(/~/g, name)}`);
   }
 
   condFalse(cond, id) {
