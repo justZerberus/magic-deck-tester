@@ -17,10 +17,10 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 - [x] README: „Deck hinzufügen“
 
 ## M2 Forge-Import und Messung
-- [ ] `tools/forge-import.mjs` → `web/forge/cards.txt`, `tokens.txt`, `VERSION`
-- [ ] `web/core/forge/parse.js`, Test: alle Skripte parsen fehlerfrei
-- [ ] Registry der unterstützten Bausteine (Effekt-Typen, Auslöser, Statics, Ersetzungen, Schlüsselwörter, Kosten, Parameter)
-- [ ] `tools/coverage.mjs` neu: Anteil voll ausführbarer Karten, fehlende Bausteine nach Häufigkeit
+- [x] `tools/forge-import.mjs` → `web/forge/cards.txt`, `tokens.txt`, `VERSION`
+- [x] `web/core/forge/parse.js`, Test: alle Skripte parsen fehlerfrei
+- [x] Registry der unterstützten Bausteine (Effekt-Typen, Auslöser, Statics, Ersetzungen, Schlüsselwörter, Kosten, Parameter, Valid-Eigenschaften, Bezüge, Zählungen); Merkmale pro Karte und pro Fähigkeit in `features.js`
+- [x] `tools/coverage.mjs` neu: Anteil voll ausführbarer Karten, fehlende Bausteine nach Häufigkeit
 
 ## M3 Neuer Kern
 - [ ] Zustand, `act`/`view`/`legalActions`, Entscheidungen per Wiederholung, `rng.js`
@@ -63,3 +63,4 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 | Datum | Forge | Oracle-Parser | kombiniert | Bemerkung |
 |---|---|---|---|---|
 | 7.12.2026 | 0 % | ca. 57 % (Top 5250, alte Messung) | – | Ausgangslage |
+| 7.12.2026 | 1,1 % (nur Vanilla) | 54,3 % alle · 80,7 % Top 1000 · 83,4 % Decks | 54,3 % | M2: neues Messwerkzeug, 7671 Forge-Merkmale, in den Decks fehlen 566 |

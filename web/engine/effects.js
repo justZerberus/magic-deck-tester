@@ -421,7 +421,7 @@ export function effectSteps(text, src) {
   }
   if (/\bchoose (?:one|two|three|any number)(?: or (?:both|more))? —|•/i.test(t)) return [{ op: 'manual', text: t, src }]; // unparsed modal
   // sentences; a quoted ability ("Sacrifice ~: Add {C}.") stays inside its sentence
-  const sents = t.match(/(?:[^."]|"[^"]*"|\.(?=\S))+(?:\.(?=\s|$)|$)/g).map(s => s.trim()).filter(s => s && !NOISE.test(s));
+  const sents = (t.match(/(?:[^."]|"[^"]*"|\.(?=\S))+(?:\.(?=\s|$)|$)/g) || []).map(s => s.trim()).filter(s => s && !NOISE.test(s));
   const steps = [];
   const manual = s => {
     const last = steps.at(-1);

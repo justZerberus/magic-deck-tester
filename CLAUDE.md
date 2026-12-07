@@ -38,10 +38,18 @@ Der Spieler trifft nur echte Entscheidungen (Ziele, Modi, welche Karte, „may�
 npm test                          # alle Tests (Node 22, offline)
 npm run test:live                 # Abgleich mit echten Scryfall-Daten (Netz)
 python3 -m http.server -d web     # App im Browser: http://localhost:8000
-node tools/coverage.mjs <Ordner>  # Abdeckung (alte Version: Scryfall-Suchseiten)
+node tools/coverage.mjs           # Abdeckung Forge/Oracle/kombiniert + fehlende Bausteine (--decks, --cards N, --feature X)
+node tools/forge-import.mjs       # Forge-Skripte → web/forge/ (Sparse-Clone; --forge <Checkout> nimmt einen vorhandenen)
 NODE_USE_ENV_PROXY=1 node tools/test-cards.mjs  # Testdaten der Deckkarten (Proxy-Schalter nur in Cloud-Sitzungen)
 ./gradlew assembleDebug           # APK (Android SDK nötig, läuft im CI)
 ```
+
+## Forge-Skripte
+
+- `web/forge/cards.txt`: ein Block pro Karte (Leerzeile dazwischen), `Oracle:`/`DeckHints:` usw. entfernt. Nachschlagen über `indexScripts()` mit dem Scryfall-Namen (`"A // B"` bei Split/DFC/Adventure, sonst Vorderseite).
+- `web/forge/tokens.txt`: Blöcke beginnen mit `@<Dateiname>` (so verweisen `TokenScript$` darauf).
+- `web/core/forge/features.js` zerlegt ein Skript in Merkmale (`api:Draw`, `api:Draw.NumCards`, `valid:YouCtrl`, `count:Valid`, `cost:Sac`, `kw:Flying`, `defined:Remembered` …). `registry.js` hält, was die Engine kann; jedes Effektmodul meldet dort seine Merkmale an (`support(...)`). Eine Karte gilt als voll ausführbar, wenn kein Merkmal fehlt.
+- Forges Java-Code als Referenz: `git clone --depth 1 --filter=blob:none --sparse https://github.com/Card-Forge/forge` und `git sparse-checkout set forge-game/src/main/java/forge/game` (Effekte in `ability/effects/*Effect.java`, Valid-Eigenschaften in `card/CardProperty.java`, Zählungen in `ability/AbilityUtils.java`).
 
 ## Netzwerk in Cloud-Sitzungen
 

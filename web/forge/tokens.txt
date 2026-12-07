@@ -1,0 +1,6656 @@
+@ajanis_pridemate
+Name:Ajani's Pridemate
+ManaCost:no cost
+Colors:white
+Types:Creature Cat Soldier
+PT:2/2
+T:Mode$ LifeGained | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Whenever you gain life, put a +1/+1 counter on CARDNAME.
+SVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1
+
+@all_1_1_a_stained_glass
+Name:Stained Glass Token
+ManaCost:no cost
+Colors:all
+Types:Artifact Creature Stained Glass
+PT:1/1
+
+@all_1_1_attendee
+Name:Attendee Token
+ManaCost:no cost
+Colors:all
+Types:Creature Attendee
+PT:1/1
+
+@all_1_1_human_wizard
+Name:Human Wizard Token
+ManaCost:no cost
+Colors:all
+Types:Creature Human Wizard
+PT:1/1
+
+@all_2_2_citizen
+Name:Citizen Token
+ManaCost:no cost
+Colors:all
+Types:Creature Citizen
+PT:2/2
+
+@all_2_2_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:all
+Types:Creature Elemental
+PT:2/2
+
+@all_3_3_kavu_trample
+Name:Kavu Token
+ManaCost:no cost
+Colors:all
+Types:Creature Kavu
+PT:3/3
+K:Trample
+
+@angelo
+Name:Angelo
+ManaCost:no cost
+Colors:green,white
+Types:Legendary Creature Dog
+PT:1/1
+
+@ashaya_the_awoken_world
+Name:Ashaya, the Awoken World
+ManaCost:no cost
+Colors:green
+Types:Legendary Creature Elemental
+PT:4/4
+
+@avacyn
+Name:Avacyn
+ManaCost:no cost
+Colors:white
+Types:Legendary Creature Angel
+PT:8/8
+K:Flying
+K:Vigilance
+K:Indestructible
+
+@axe
+Name:Axe
+ManaCost:no cost
+Types:Artifact Equipment
+K:Equip:2
+S:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 1 | Description$ Equipped creature gets +1/+0.
+
+@b_0_0_army
+Name:Army Token
+ManaCost:no cost
+Colors:black
+Types:Creature Army
+PT:0/0
+
+@b_0_0_germ
+Name:Germ Token
+ManaCost:no cost
+Colors:black
+Types:Creature Germ
+PT:0/0
+
+@b_0_0_goblin_army
+Name:Goblin Army Token
+ManaCost:no cost
+Colors:black
+Types:Creature Goblin Army
+PT:0/0
+
+@b_0_0_orc_army
+Name:Orc Army Token
+ManaCost:no cost
+Colors:black
+Types:Creature Orc Army
+PT:0/0
+
+@b_0_0_phyrexian_germ
+Name:Phyrexian Germ Token
+ManaCost:no cost
+Colors:black
+Types:Creature Phyrexian Germ
+PT:0/0
+
+@b_0_0_sliver_army
+Name:Sliver Army Token
+ManaCost:no cost
+Colors:black
+Types:Creature Sliver Army
+PT:0/0
+
+@b_0_0_zombie_army
+Name:Zombie Army Token
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie Army
+PT:0/0
+
+@b_0_1_cleric
+Name:Cleric Token
+ManaCost:no cost
+Colors:black
+Types:Creature Cleric
+PT:0/1
+
+@b_0_1_insect
+Name:Insect Token
+ManaCost:no cost
+Colors:black
+Types:Creature Insect
+PT:0/1
+
+@b_0_1_serf
+Name:Serf Token
+ManaCost:no cost
+Colors:black
+Types:Creature Serf
+PT:0/1
+
+@b_0_1_thrull
+Name:Thrull Token
+ManaCost:no cost
+Colors:black
+Types:Creature Thrull
+PT:0/1
+
+@b_0_1_wizard_snipe
+Name:Wizard Token
+ManaCost:no cost
+Colors:black
+Types:Creature Wizard
+PT:0/1
+T:Mode$ SpellCast | ValidCard$ Card.nonCreature | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigDamage | TriggerDescription$ Whenever you cast a noncreature spell, this token deals 1 damage to each opponent.
+SVar:TrigDamage:DB$ DealDamage | Defined$ Player.Opponent | NumDmg$ 1
+
+@b_1_1_assassin_deathtouch_haste
+Name:Assassin Token
+ManaCost:no cost
+Colors:black
+Types:Creature Assassin
+PT:1/1
+K:Deathtouch
+K:Haste
+
+@b_1_1_assassin_deathtouch_pwdestroy
+Name:Assassin Token
+ManaCost:no cost
+Colors:black
+Types:Creature Assassin
+PT:1/1
+K:Deathtouch
+T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Planeswalker | TriggerZones$ Battlefield | Execute$ TrigDestroyPW | TriggerDescription$ Whenever this creature deals damage to a planeswalker, destroy that planeswalker.
+SVar:TrigDestroyPW:DB$ Destroy | Defined$ TriggeredTargetLKICopy
+
+@b_1_1_assassin_lose_con
+Name:Assassin Token
+ManaCost:no cost
+Colors:black
+Types:Creature Assassin
+PT:1/1
+T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ Assassination | TriggerDescription$ Whenever this creature deals combat damage to a player, that player loses the game.
+SVar:Assassination:DB$ LosesGame | Defined$ TriggeredTarget
+SVar:MustBeBlocked:True
+
+@b_1_1_assassin_menace
+Name:Assassin Token
+ManaCost:no cost
+Colors:black
+Types:Creature Assassin
+PT:1/1
+K:Menace
+
+@b_1_1_bat_flying
+Name:Bat Token
+ManaCost:no cost
+Colors:black
+Types:Creature Bat
+PT:1/1
+K:Flying
+
+@b_1_1_bird_flying_noblock
+Name:Bird Token
+ManaCost:no cost
+Colors:black
+Types:Creature Bird
+PT:1/1
+K:Flying
+S:Mode$ CantBlock | ValidCard$ Creature.Self | Description$ CARDNAME can't block.
+
+@b_1_1_cat
+Name:Cat Token
+ManaCost:no cost
+Colors:black
+Types:Creature Cat
+PT:1/1
+
+@b_1_1_faerie_rogue_flying
+Name:Faerie Rogue Token
+ManaCost:no cost
+Colors:black
+Types:Creature Faerie Rogue
+PT:1/1
+K:Flying
+
+@b_1_1_fungus_noblock
+Name:Fungus Token
+ManaCost:no cost
+Colors:black
+Types:Creature Fungus
+PT:1/1
+S:Mode$ CantBlock | ValidCard$ Creature.Self | Description$ This creature can't block.
+
+@b_1_1_goblin_rogue
+Name:Goblin Rogue Token
+ManaCost:no cost
+Colors:black
+Types:Creature Goblin Rogue
+PT:1/1
+
+@b_1_1_harpy_flying
+Name:Harpy Token
+ManaCost:no cost
+Colors:black
+Types:Creature Harpy
+PT:1/1
+K:Flying
+
+@b_1_1_horror
+Name:Horror Token
+ManaCost:no cost
+Colors:black
+Types:Creature Horror
+PT:1/1
+
+@b_1_1_insect
+Name:Insect Token
+ManaCost:no cost
+Colors:black
+Types:Creature Insect
+PT:1/1
+
+@b_1_1_insect_flying
+Name:Insect Token
+ManaCost:no cost
+Colors:black
+Types:Creature Insect
+PT:1/1
+K:Flying
+
+@b_1_1_insect_warrior_flying
+Name:Insect Warrior Token
+ManaCost:no cost
+Colors:black
+Types:Creature Insect Warrior
+PT:1/1
+K:Flying
+
+@b_1_1_minion
+Name:Minion Token
+ManaCost:no cost
+Colors:black
+Types:Creature Minion
+PT:1/1
+
+@b_1_1_nightmare_exile_counter
+Name:Nightmare Token
+ManaCost:no cost
+Colors:black
+Types:Creature Nightmare
+PT:1/1
+T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | CheckSVar$ X | Execute$ TrigPutCounter | TriggerDescription$ At the beginning of combat on your turn, if a card was put into exile this turn, put a +1/+1 counter on this creature.
+SVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1
+SVar:X:Count$ThisTurnEntered_Exile_Card.!token
+
+@b_1_1_ninja
+Name:Ninja Token
+ManaCost:no cost
+Colors:black
+Types:Creature Ninja
+PT:1/1
+
+@b_1_1_rat
+Name:Rat Token
+ManaCost:no cost
+Colors:black
+Types:Creature Rat
+PT:1/1
+
+@b_1_1_rat_deathtouch
+Name:Rat Token
+ManaCost:no cost
+Colors:black
+Types:Creature Rat
+PT:1/1
+K:Deathtouch
+
+@b_1_1_rat_lifelink
+Name:Rat Token
+ManaCost:no cost
+Colors:black
+Types:Creature Rat
+PT:1/1
+K:Lifelink
+
+@b_1_1_rat_noblock
+Name:Rat Token
+ManaCost:no cost
+Colors:black
+Types:Creature Rat
+PT:1/1
+S:Mode$ CantBlock | ValidCard$ Creature.Self | Description$ CARDNAME can't block.
+
+@b_1_1_rat_relentless
+Name:Rat Token
+ManaCost:no cost
+Colors:black
+Types:Creature Rat
+PT:1/1
+S:Mode$ Continuous | Affected$ Card.Self | AddPower$ X | AddToughness$ X | Description$ This creature gets +1/+1 for each other Rat you control.
+SVar:X:Count$Valid Rat.Other+YouCtrl
+
+@b_1_1_rat_rogue
+Name:Rat Rogue Token
+ManaCost:no cost
+Colors:black
+Types:Creature Rat Rogue
+PT:1/1
+
+@b_1_1_skeleton
+Name:Skeleton Token
+ManaCost:no cost
+Colors:black
+Types:Creature Skeleton
+PT:1/1
+
+@b_1_1_skeleton_opp_life
+Name:Skeleton Token
+ManaCost:no cost
+Colors:black
+Types:Creature Minion
+PT:1/1
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigGainLife | TriggerDescription$ When CARDNAME dies, each opponent gains 2 life.
+SVar:TrigGainLife:DB$ GainLife | Defined$ Player.Opponent | LifeAmount$ 2
+
+@b_1_1_skeleton_regenerate
+Name:Skeleton Token
+ManaCost:no cost
+Colors:black
+Types:Creature Skeleton
+PT:1/1
+A:AB$ Regenerate | Cost$ B | SpellDescription$ Regenerate this creature.
+
+@b_1_1_slug
+Name:Slug Token
+ManaCost:no cost
+Colors:black
+Types:Creature Slug
+PT:1/1
+
+@b_1_1_snail
+Name:Snail Token
+ManaCost:no cost
+Colors:black
+Types:Creature Snail
+PT:1/1
+
+@b_1_1_snake_deathtouch
+Name:Snake Token
+ManaCost:no cost
+Colors:black
+Types:Creature Snake
+PT:1/1
+K:Deathtouch
+
+@b_1_1_thrull
+Name:Thrull Token
+ManaCost:no cost
+Colors:black
+Types:Creature Thrull
+PT:1/1
+
+@b_1_1_vampire
+Name:Vampire Token
+ManaCost:no cost
+Colors:black
+Types:Creature Vampire
+PT:1/1
+
+@b_1_1_vampire_knight_lifelink
+Name:Vampire Knight Token
+ManaCost:no cost
+Colors:black
+Types:Creature Vampire Knight
+PT:1/1
+K:Lifelink
+
+@b_1_1_vampire_lifelink
+Name:Vampire Token
+ManaCost:no cost
+Colors:black
+Types:Creature Vampire
+PT:1/1
+K:Lifelink
+
+@b_1_1_vampire_rogue_lifelink
+Name:Vampire Rogue Token
+ManaCost:no cost
+Colors:black
+Types:Creature Vampire Rogue
+PT:1/1
+K:Lifelink
+
+@b_1_1_wolf_deathtouch
+Name:Wolf Token
+ManaCost:no cost
+Colors:black
+Types:Creature Wolf
+PT:1/1
+K:Deathtouch
+
+@b_1_2_a_phyrexian_wurm_deathtouch
+Name:Phyrexian Wurm Token
+ManaCost:no cost
+Colors:black
+Types:Artifact Creature Phyrexian Wurm
+PT:1/2
+K:Deathtouch
+
+@b_1_2_bat_flying_nosferatu
+Name:Bat Token
+ManaCost:no cost
+Colors:black
+Types:Creature Bat
+PT:1/2
+K:Flying
+A:AB$ ChangeZone | Cost$ 1 B Sac<1/CARDNAME> | ChangeType$ Card.namedSengir Nosferatu | ChangeNum$ 1 | Origin$ Exile | Destination$ Battlefield | Hidden$ True | SpellDescription$ Return an exiled card named Sengir Nosferatu to the battlefield under its owner's control.
+
+@b_2_1_a_phyrexian_wurm_lifelink
+Name:Phyrexian Wurm Token
+ManaCost:no cost
+Colors:black
+Types:Artifact Creature Phyrexian Wurm
+PT:2/1
+K:Lifelink
+
+@b_2_1_bat_flying
+Name:Bat Token
+ManaCost:no cost
+Colors:black
+Types:Creature Bat
+PT:2/1
+K:Flying
+
+@b_2_1_cat
+Name:Cat Token
+ManaCost:no cost
+Colors:black
+Types:Creature Cat
+PT:2/1
+
+@b_2_1_skeleton
+Name:Skeleton Token
+ManaCost:no cost
+Colors:black
+Types:Creature Skeleton
+PT:2/1
+
+@b_2_1_spider_menace_reach
+Name:Spider Token
+ManaCost:no cost
+Colors:black
+Types:Creature Spider
+PT:2/1
+K:Menace
+K:Reach
+
+@b_2_1_villain_menace
+Name:Villain Token
+ManaCost:no cost
+Colors:black
+Types:Creature Villain
+PT:2/1
+K:Menace
+
+@b_2_1_warrior
+Name:Warrior Token
+ManaCost:no cost
+Colors:black
+Types:Creature Warrior
+PT:2/1
+
+@b_2_2_a_alien_angel_firststrike_vigilance
+Name:Alien Angel Token
+ManaCost:no cost
+Types:Artifact Creature Alien Angel
+PT:2/2
+K:First Strike
+K:Vigilance
+T:Mode$ SpellCast | ValidCard$ Creature | ValidActivatingPlayer$ Opponent | TriggerZones$ Battlefield | Execute$ TrigAnimate | TriggerDescription$ Whenever an opponent casts a creature spell, this permanent isn't a creature until end of turn.
+SVar:TrigAnimate:DB$ Animate | RemoveTypes$ Creature
+
+@b_2_2_a_necron_warrior
+Name:Necron Warrior Token
+ManaCost:no cost
+Colors:black
+Types:Artifact Creature Necron Warrior
+PT:2/2
+
+@b_2_2_astartes_warrior_menace
+Name:Astartes Warrior Token
+ManaCost:no cost
+Colors:black
+Types:Creature Astartes Warrior
+PT:2/2
+K:Menace
+
+@b_2_2_bird_flying
+Name:Bird Token
+ManaCost:no cost
+Colors:black
+Types:Creature Bird
+PT:2/2
+K:Flying
+
+@b_2_2_e_horror
+Name:Horror Token
+ManaCost:no cost
+Colors:black
+Types:Enchantment Creature Horror
+PT:2/2
+
+@b_2_2_e_zombie
+Name:Zombie Token
+ManaCost:no cost
+Colors:black
+Types:Enchantment Creature Zombie
+PT:2/2
+
+@b_2_2_horror
+Name:Horror Token
+ManaCost:no cost
+Colors:black
+Types:Creature Horror
+PT:2/2
+
+@b_2_2_human_rogue
+Name:Human Rogue Token
+ManaCost:no cost
+Colors:black
+Types:Creature Human Rogue
+PT:2/2
+
+@b_2_2_knight_flanking_pro_white_haste
+Name:Knight Token
+ManaCost:no cost
+Colors:black
+Types:Creature Knight
+PT:2/2
+K:Flanking
+K:Protection from white
+K:Haste
+
+@b_2_2_phyrexian
+Name:Phyrexian Token
+ManaCost:no cost
+Colors:black
+Types:Creature Phyrexian
+PT:2/2
+
+@b_2_2_phyrexian_zombie
+Name:Phyrexian Zombie Token
+ManaCost:no cost
+Colors:black
+Types:Creature Phyrexian Zombie
+PT:2/2
+
+@b_2_2_pirate_menace
+Name:Pirate Token
+ManaCost:no cost
+Colors:black
+Types:Creature Pirate
+PT:2/2
+K:Menace
+
+@b_2_2_rogue
+Name:Rogue Token
+ManaCost:no cost
+Colors:black
+Types:Creature Rogue
+PT:2/2
+
+@b_2_2_rogue_hexproof
+Name:Rogue Token
+ManaCost:no cost
+Colors:black
+Types:Creature Rogue
+PT:2/2
+K:Hexproof
+
+@b_2_2_rogue_menace
+Name:Rogue Token
+ManaCost:no cost
+Colors:black
+Types:Creature Rogue
+PT:2/2
+K:Menace
+
+@b_2_2_romulan
+Name:Romulan Token
+ManaCost:no cost
+PT:2/2
+Colors:black
+Types:Creature Romulan
+
+@b_2_2_skeleton_pirate
+Name:Skeleton Pirate Token
+ManaCost:no cost
+Colors:black
+Types:Creature Skeleton Pirate
+PT:2/2
+
+@b_2_2_vampire_flying
+Name:Vampire Token
+ManaCost:no cost
+Colors:black
+Types:Creature Vampire
+PT:2/2
+K:Flying
+
+@b_2_2_zombie
+Name:Zombie Token
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie
+PT:2/2
+
+@b_2_2_zombie_berserker
+Name:Zombie Berserker Token
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie Berserker
+PT:2/2
+
+@b_2_2_zombie_decayed
+Name:Zombie Token
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie
+PT:2/2
+K:Decayed
+
+@b_2_2_zombie_druid
+Name:Zombie Druid Token
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie Druid
+PT:2/2
+
+@b_2_2_zombie_employee
+Name:Zombie Employee Token
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie Employee
+PT:2/2
+
+@b_2_2_zombie_knight_menace
+Name:Zombie Knight Token
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie Knight
+PT:2/2
+K:Menace
+
+@b_2_2_zombie_mutant
+Name:Zombie Mutant Token
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie Mutant
+PT:2/2
+
+@b_2_3_vampire_flying_lifelink
+Name:Vampire Token
+ManaCost:no cost
+Colors:black
+Types:Creature Vampire
+PT:2/3
+K:Flying
+K:Lifelink
+
+@b_2_4_spider_reach
+Name:Spider Token
+ManaCost:no cost
+Colors:black
+Types:Creature Spider
+PT:2/4
+K:Reach
+
+@b_3_1_mindless_one
+Name:Mindless-One Token
+ManaCost:no cost
+Colors:black
+Types:Creature Mindless-One
+PT:3/1
+
+@b_3_3_a_dalek_menace
+Name:Dalek Token
+ManaCost:no cost
+Colors:black
+Types:Artifact Creature Dalek
+PT:3/3
+K:Menace
+
+@b_3_3_angel_flying
+Name:Angel Token
+ManaCost:no cost
+Colors:black
+Types:Creature Angel
+PT:3/3
+K:Flying
+
+@b_3_3_beast_deathtouch
+Name:Beast Token
+ManaCost:no cost
+Colors:black
+Types:Creature Beast
+PT:3/3
+K:Deathtouch
+
+@b_3_3_demon
+Name:Demon Token
+ManaCost:no cost
+Colors:black
+Types:Creature Demon
+PT:3/3
+
+@b_3_3_horror
+Name:Horror Token
+ManaCost:no cost
+Colors:black
+Types:Creature Horror
+PT:3/3
+
+@b_3_3_kavu
+Name:Kavu Token
+ManaCost:no cost
+Colors:black
+Types:Creature Kavu
+PT:3/3
+
+@b_3_3_wraith_menace
+Name:Wraith Token
+ManaCost:no cost
+Colors:black
+Types:Creature Wraith
+PT:3/3
+K:Menace
+
+@b_4_1_skeleton_menace
+Name:Skeleton Token
+ManaCost:no cost
+Colors:black
+Types:Creature Skeleton
+PT:4/1
+K:Menace
+
+@b_4_3_ogre_warrior
+Name:Ogre Warrior Token
+ManaCost:no cost
+Colors:black
+Types:Creature Ogre Warrior
+PT:4/3
+
+@b_4_4_horror
+Name:Horror Token
+ManaCost:no cost
+Colors:black
+Types:Creature Horror
+PT:4/4
+
+@b_4_4_zombie_warrior_vigilance
+Name:Zombie Warrior Token
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie Warrior
+PT:4/4
+K:Vigilance
+
+@b_5_5_demon_flying
+Name:Demon Token
+ManaCost:no cost
+Colors:black
+Types:Creature Demon
+PT:5/5
+K:Flying
+
+@b_5_5_zombie_giant
+Name:Zombie Giant Token
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie Giant
+PT:5/5
+
+@b_6_6_demon_flying
+Name:Demon Token
+ManaCost:no cost
+Colors:black
+Types:Creature Demon
+PT:6/6
+K:Flying
+
+@b_6_6_demon_flying_trample_aristocrat
+Name:Demon Token
+ManaCost:no cost
+Colors:black
+Types:Creature Demon
+PT:6/6
+K:Flying
+K:Trample
+T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ DemonTrigSac | TriggerDescription$ At the beginning of your upkeep, sacrifice another creature. If you can't, this creature deals 6 damage to you.
+SVar:DemonTrigSac:DB$ Sacrifice | Defined$ You | SacValid$ Creature.Other | SubAbility$ DemonDBDamage | RememberSacrificed$ True
+SVar:DemonDBDamage:DB$ DealDamage | Defined$ You | NumDmg$ 6 | ConditionCheckSVar$ X | ConditionSVarCompare$ LT1 | SubAbility$ DemonDBCleanup
+SVar:DemonDBCleanup:DB$ Cleanup | ClearRemembered$ True
+SVar:X:Remembered$Amount
+
+@b_6_6_wurm_trample
+Name:Wurm Token
+ManaCost:no cost
+Colors:black
+Types:Creature Wurm
+PT:6/6
+K:Trample
+
+@b_aura_curse_life
+Name:Aura Curse Token
+ManaCost:no cost
+Colors:black
+Types:Enchantment Aura Curse
+K:Enchant:Player
+T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ Player.EnchantedBy | TriggerZones$ Battlefield | Execute$ TrigLife | TriggerDescription$ At the beginning of enchanted player's upkeep, that player loses 1 life.
+SVar:TrigLife:DB$ LoseLife | Defined$ TriggeredPlayer | LifeAmount$ 1
+
+@b_x_x_aetherborn
+Name:Aetherborn Token
+ManaCost:no cost
+Colors:black
+Types:Creature Aetherborn
+PT:*/*
+
+@b_x_x_demon_flying
+Name:Demon Token
+ManaCost:no cost
+Colors:black
+Types:Creature Demon
+PT:*/*
+K:Flying
+
+@b_x_x_horror
+Name:Horror Token
+ManaCost:no cost
+Colors:black
+Types:Creature Horror
+PT:*/*
+
+@b_x_x_nightmare_horror
+Name:Nightmare Horror Token
+ManaCost:no cost
+Colors:black
+Types:Creature Nightmare Horror
+PT:*/*
+
+@b_x_x_phyrexian_minion
+Name:Phyrexian Minion Token
+ManaCost:no cost
+Colors:black
+Types:Creature Phyrexian Minion
+PT:*/*
+
+@b_x_x_spirit
+Name:Spirit Token
+ManaCost:no cost
+Colors:black
+Types:Creature Spirit
+PT:*/*
+
+@b_x_x_vampire
+Name:Vampire Token
+ManaCost:no cost
+Colors:black
+Types:Creature Vampire
+PT:*/*
+
+@b_x_x_zombie
+Name:Zombie Token
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie
+PT:*/*
+
+@b_x_x_zombie_horror
+Name:Zombie Horror Token
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie Horror
+PT:*/*
+
+@ballistic_boulder
+Name:Ballistic Boulder
+ManaCost:no cost
+Types:Artifact Creature Construct
+PT:2/1
+K:Flying
+
+@banana
+Name:Banana
+ManaCost:no cost
+Types:Artifact
+A:AB$ Mana | Cost$ T Sac<1/CARDNAME/this artifact> | Produced$ Combo R G | Amount$ 1 | SubAbility$ DBGainLife | SpellDescription$ Add {R} or {G}. You gain 2 life.
+SVar:DBGainLife:DB$ GainLife | LifeAmount$ 2
+
+@bear_force_one
+Name:Vehicle Token
+ManaCost:no cost
+Types:Artifact Vehicle
+PT:0/0
+K:Flying
+K:Crew:2
+S:Mode$ Continuous | Affected$ Card.Self | AddPower$ X | AddToughness$ X | Description$ This creature gets +1/+1 for each Bear you control.
+SVar:X:Count$Valid Bear.YouCtrl
+SVar:BuffedBy:Bear
+
+@beau
+Name:Beau
+ManaCost:no cost
+Colors:blue
+Types:Legendary Creature Ox
+PT:*/*
+S:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | SetToughness$ X | Description$ This creature's power and toughness are each equal to the number of lands you control.
+SVar:X:Count$Valid Land.YouCtrl
+
+@best_shell
+Name:Best Shell
+ManaCost:no cost
+Types:Artifact
+A:AB$ Destroy | Cost$ T Sac<1/CARDNAME/this token> | ValidTgts$ Creature.greatestPower | ValidTgtsDesc$ creature with the greatest power | SpellDescription$ Destroy target creature with the greatest power.
+
+@bg_1_1_e_snake_deathtouch
+Name:Snake Token
+ManaCost:no cost
+Colors:black,green
+Types:Enchantment Creature Snake
+PT:1/1
+K:Deathtouch
+
+@bg_1_1_insect
+Name:Insect Token
+ManaCost:no cost
+Colors:black,green
+Types:Creature Insect
+PT:1/1
+
+@bg_1_1_insect_flying
+Name:Insect Token
+ManaCost:no cost
+Colors:black,green
+Types:Creature Insect
+PT:1/1
+K:Flying
+
+@bg_1_1_pest_attack_lifegain
+Name:Pest Token
+ManaCost:no cost
+Colors:black,green
+Types:Creature Pest
+PT:1/1
+T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigGainLife | TriggerDescription$ Whenever this token attacks, you gain 1 life.
+SVar:TrigGainLife:DB$ GainLife | Defined$ You | LifeAmount$ 1
+SVar:HasAttackEffect:TRUE
+
+@bg_1_1_pest_lifegain
+Name:Pest Token
+ManaCost:no cost
+Colors:black,green
+Types:Creature Pest
+PT:1/1
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigGrave | TriggerDescription$ When this token dies, you gain 1 life.
+SVar:TrigGrave:DB$ GainLife | Defined$ TriggeredCardController | LifeAmount$ 1
+
+@bg_1_1_worm
+Name:Worm Token
+ManaCost:no cost
+Colors:black,green
+Types:Creature Worm
+PT:1/1
+
+@bg_2_1_spider_menace_reach
+Name:Spider Token
+ManaCost:no cost
+Colors:black,green
+Types:Creature Spider
+PT:2/1
+K:Menace
+K:Reach
+
+@bg_2_2_elf
+Name:Elf Token
+ManaCost:no cost
+Colors:black,green
+Types:Creature Elf
+PT:2/2
+
+@bg_2_2_wolf_garruk
+Name:Wolf Token
+ManaCost:no cost
+Colors:black,green
+Types:Creature Wolf
+PT:2/2
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Creature.Self | Execute$ TrigPutCounter | TriggerDescription$ When this creature dies, put a loyalty counter on each Garruk you control.
+SVar:TrigPutCounter:DB$ PutCounterAll | ValidCards$ Garruk.YouCtrl | CounterType$ LOYALTY | CounterNum$ 1
+
+@bg_x_x_hydra
+Name:Hydra Token
+ManaCost:no cost
+Colors:black,green
+Types:Creature Hydra
+PT:*/*
+
+@bg_x_x_spirit_warrior
+Name:Spirit Warrior Token
+ManaCost:no cost
+Colors:black,green
+Types:Creature Spirit Warrior
+PT:*/*
+
+@bling
+Name:Bling
+ManaCost:no cost
+Types:Artifact Equipment
+K:Equip:1
+S:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 1 | Description$ Equipped creature gets +1/+0.
+
+@blue_horror
+Name:Blue Horror
+ManaCost:no cost
+Colors:blue,red
+Types:Creature Demon Horror
+PT:2/2
+T:Mode$ SpellCast | ValidCard$ Instant,Sorcery | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigDealDamage | TriggerDescription$ Whenever you cast an instant or sorcery spell, this creature deals 1 damage to any target.
+SVar:TrigDealDamage:DB$ DealDamage | ValidTgts$ Any | NumDmg$ 1
+
+@boo
+Name:Boo
+ManaCost:no cost
+Colors:red
+Types:Legendary Creature Hamster
+PT:1/1
+K:Trample
+K:Haste
+
+@br_1_1_goblin
+Name:Goblin Token
+ManaCost:no cost
+Colors:black,red
+Types:Creature Goblin
+PT:1/1
+
+@br_3_1_graveborn_haste
+Name:Graveborn Token
+ManaCost:no cost
+Colors:black,red
+Types:Creature Graveborn
+PT:3/1
+K:Haste
+
+@br_3_1_vampire_trample_lifelink_haste
+Name:Vampire Token
+ManaCost:no cost
+Colors:black,red
+Types:Creature Vampire
+PT:3/1
+K:Trample
+K:Lifelink
+K:Haste
+
+@br_3_6_avatar_haste_bolt
+Name:Avatar Token
+ManaCost:no cost
+Colors:black,red
+Types:Creature Avatar
+PT:3/6
+K:Haste
+T:Mode$ Attacks | ValidCard$ Creature.Self | TriggerZones$ Battlefield | Execute$ TrigDamage | TriggerDescription$ Whenever this creature attacks, it deals 3 damage to each opponent.
+SVar:TrigDamage:DB$ DealDamage | Defined$ Player.Opponent | NumDmg$ 3
+SVar:HasAttackEffect:TRUE
+
+@br_5_5_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:black,red
+Types:Creature Elemental
+PT:5/5
+
+@br_6_6_dragon_flying_menace_steal
+Name:Dragon Token
+ManaCost:no cost
+Colors:red,black
+Types:Creature Dragon
+PT:6/6
+K:Flying
+K:Menace
+T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigGainControl | TriggerDescription$ Whenever this creature deals combat damage to a player, gain control of target artifact that player controls.
+SVar:TrigGainControl:DB$ GainControl | ValidTgts$ Artifact.ControlledBy TriggeredTarget | NewController$ You
+
+@br_7_7_demon
+Name:Demon Token
+ManaCost:no cost
+Colors:black,red
+Types:Creature Demon
+PT:7/7
+
+@brg_3_3_cat_dragon_flying
+Name:Cat Dragon Token
+ManaCost:no cost
+Colors:black,red,green
+Types:Creature Cat Dragon
+PT:3/3
+K:Flying
+
+@butterfly
+Name:Butterfly
+ManaCost:no cost
+Colors:green
+Types:Creature Insect
+PT:1/1
+K:Flying
+
+@c_0_0_a_construct_total_artifacts
+Name:Construct Token
+ManaCost:no cost
+Types:Artifact Creature Construct
+PT:0/0
+S:Mode$ Continuous | Affected$ Card.Self | AddPower$ X | AddToughness$ X | Description$ This creature gets +1/+1 for each artifact you control.
+SVar:X:Count$Valid Artifact.YouCtrl
+
+@c_0_0_a_thopter_flying
+Name:Thopter Token
+ManaCost:no cost
+Colors:colorless
+Types:Artifact Creature Thopter
+PT:0/0
+K:Flying
+
+@c_0_1_a_egg
+Name:Egg Token
+ManaCost:no cost
+Types:Artifact Creature Egg
+PT:0/1
+
+@c_0_1_a_goblin_construct_noblock_ping
+Name:Goblin Construct Token
+ManaCost:no cost
+Types:Artifact Creature Goblin Construct
+PT:0/1
+S:Mode$ CantBlock | ValidCard$ Creature.Self | Description$ CARDNAME can't block.
+T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | Execute$ TrigDealDamage | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of your upkeep, CARDNAME deals 1 damage to you.
+SVar:TrigDealDamage:DB$ DealDamage | Defined$ You | NumDmg$ 1
+
+@c_0_1_a_pest
+Name:Pest Token
+ManaCost:no cost
+Types:Artifact Creature Pest
+PT:0/1
+
+@c_0_1_a_prism
+Name:Prism Token
+ManaCost:no cost
+Types:Artifact Creature Prism
+PT:0/1
+
+@c_0_1_eldrazi_spawn_sac
+Name:Eldrazi Spawn Token
+ManaCost:no cost
+Types:Creature Eldrazi Spawn
+PT:0/1
+A:AB$ Mana | Cost$ Sac<1/CARDNAME> | Produced$ C | Amount$ 1 | SpellDescription$ Add {C}.
+
+@c_0_2_a_wall_defender
+Name:Wall Token
+ManaCost:no cost
+Types:Artifact Creature Wall
+PT:0/2
+K:Defender
+
+@c_0_3_wall_defender_reach
+Name:Wall Token
+ManaCost:no cost
+Types:Creature Wall
+PT:0/3
+K:Defender
+K:Reach
+
+@c_0_4_a_wall_defender
+Name:Wall Token
+ManaCost:no cost
+Types:Artifact Creature Wall
+PT:0/4
+K:Defender
+
+@c_0_4_wall_defender
+Name:Wall Token
+ManaCost:no cost
+Types:Creature Wall
+PT:0/4
+K:Defender
+
+@c_10_10_eldrazi
+Name:Eldrazi Token
+ManaCost:no cost
+Types:Creature Eldrazi
+PT:10/10
+
+@c_1_1_a_borg
+Name:Borg Token
+ManaCost:no cost
+Types:Artifact Creature Borg
+PT:1/1
+
+@c_1_1_a_construct
+Name:Construct Token
+ManaCost:no cost
+Types:Artifact Creature Construct
+PT:1/1
+
+@c_1_1_a_construct_defender
+Name:Construct Token
+ManaCost:no cost
+Types:Artifact Creature Construct
+PT:1/1
+K:Defender
+
+@c_1_1_a_drone_flying_blockflying
+Name:Drone Token
+ManaCost:no cost
+Types:Artifact Creature Drone
+PT:1/1
+K:Flying
+S:Mode$ CantBlockBy | ValidAttacker$ Creature.withoutFlying | ValidBlocker$ Creature.Self | Description$ This token can block only creatures with flying.
+
+@c_1_1_a_gnome
+Name:Gnome Token
+ManaCost:no cost
+Types:Artifact Creature Gnome
+PT:1/1
+
+@c_1_1_a_insect_flying
+Name:Insect Token
+ManaCost:no cost
+Types:Artifact Creature Insect
+PT:1/1
+K:Flying
+
+@c_1_1_a_myr
+Name:Myr Token
+ManaCost:no cost
+Types:Artifact Creature Myr
+PT:1/1
+
+@c_1_1_a_pentavite_flying
+Name:Pentavite Token
+ManaCost:no cost
+Types:Artifact Creature Pentavite
+PT:1/1
+K:Flying
+
+@c_1_1_a_phyrexian_mite_toxic_noblock
+Name:Phyrexian Mite Token
+ManaCost:no cost
+Types:Artifact Creature Phyrexian Mite
+PT:1/1
+K:Toxic:1
+S:Mode$ CantBlock | ValidCard$ Creature.Self | Description$ This creature can't block.
+
+@c_1_1_a_phyrexian_myr
+Name:Phyrexian Myr Token
+ManaCost:no cost
+Types:Artifact Creature Phyrexian Myr
+PT:1/1
+
+@c_1_1_a_robot
+Name:Robot Token
+ManaCost:no cost
+Types:Artifact Creature Robot
+PT:1/1
+
+@c_1_1_a_robot_flying
+Name:Robot Token
+ManaCost:no cost
+Types:Artifact Creature Robot
+PT:1/1
+K:Flying
+
+@c_1_1_a_robot_hero_flying
+Name:Robot Hero Token
+ManaCost:no cost
+Types:Artifact Creature Robot Hero
+PT:1/1
+K:Flying
+
+@c_1_1_a_sculpture_treasure
+Name:Sculpture Treasure Token
+ManaCost:no cost
+Types:Artifact Creature Sculpture Treasure
+PT:1/1
+A:AB$ Mana | Cost$ T Sac<1/CARDNAME/this token> | Produced$ Any | Amount$ 1 | SpellDescription$ Add one mana of any color.
+
+@c_1_1_a_servo
+Name:Servo Token
+ManaCost:no cost
+Types:Artifact Creature Servo
+PT:1/1
+
+@c_1_1_a_snake_poison
+Name:Snake Token
+ManaCost:no cost
+Types:Artifact Creature Snake
+PT:1/1
+T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | Execute$ TrigPoison | TriggerZones$ Battlefield | TriggerDescription$ Whenever this creature deals damage to a player, that player gets a poison counter.
+SVar:TrigPoison:DB$ Poison | Defined$ TriggeredTarget | Num$ 1
+
+@c_1_1_a_soldier
+Name:Soldier Token
+ManaCost:no cost
+Types:Artifact Creature Soldier
+PT:1/1
+
+@c_1_1_a_tetravite_flying_noenchant
+Name:Tetravite Token
+ManaCost:no cost
+Types:Artifact Creature Tetravite
+PT:1/1
+K:Flying
+S:Mode$ CantAttach | ValidCard$ Card.Aura | Target$ Card.Self | Description$ CARDNAME can't be enchanted.
+
+@c_1_1_a_thopter_flying
+Name:Thopter Token
+ManaCost:no cost
+Colors:colorless
+Types:Artifact Creature Thopter
+PT:1/1
+K:Flying
+
+@c_1_1_a_triskelavite_flying_ammo
+Name:Triskelavite Token
+ManaCost:no cost
+Types:Artifact Creature Triskelavite
+PT:1/1
+K:Flying
+A:AB$ DealDamage | Cost$ Sac<1/CARDNAME> | ValidTgts$ Any | NumDmg$ 1 | SpellDescription$ It deals 1 damage to any target.
+
+@c_1_1_e_shrine
+Name:Shrine Token
+ManaCost:no cost
+Colors:colorless
+Types:Enchantment Creature Shrine
+PT:1/1
+
+@c_1_1_eldrazi_scion_sac
+Name:Eldrazi Scion Token
+ManaCost:no cost
+Types:Creature Eldrazi Scion
+PT:1/1
+A:AB$ Mana | Cost$ Sac<1/CARDNAME> | Produced$ C | Amount$ 1 | SpellDescription$ Add {C}.
+
+@c_1_1_eldrazi_sliver_sac
+Name:Eldrazi Sliver Token
+ManaCost:no cost
+Types:Creature Eldrazi Sliver
+PT:1/1
+A:AB$ Mana | Cost$ Sac<1/CARDNAME> | Produced$ C | Amount$ 1 | SpellDescription$ Add {C}.
+
+@c_1_1_gamer
+Name:Gamer Token
+ManaCost:no cost
+Types:Creature Gamer
+PT:1/1
+
+@c_1_1_hero
+Name:Hero Token
+ManaCost:no cost
+Types:Creature Hero
+PT:1/1
+
+@c_1_1_pilot_crewbuff
+Name:Pilot Token
+ManaCost:no cost
+Types:Creature Pilot
+PT:1/1
+S:Mode$ TapPowerValue | ValidSA$ Activated.Crew+Vehicle | ValidCard$ Card.Self | Value$ 2 | Description$ This creature crews Vehicles as though its power were 2 greater.
+
+@c_1_1_pilot_crewsaddlebuff
+Name:Pilot Token
+ManaCost:no cost
+Types:Creature Pilot
+PT:1/1
+S:Mode$ TapPowerValue | ValidSA$ Activated.Saddle+Mount,Activated.Crew+Vehicle | ValidCard$ Card.Self | Value$ 2 | Description$ This creature saddles Mounts and crews Vehicles as though its power were 2 greater.
+
+@c_1_1_sand
+Name:Sand Token
+ManaCost:no cost
+Types:Creature Sand
+PT:1/1
+
+@c_1_1_shapeshifter_changeling
+Name:Shapeshifter Token
+ManaCost:no cost
+Types:Creature Shapeshifter
+PT:1/1
+K:Changeling
+
+@c_1_1_sliver
+Name:Sliver Token
+ManaCost:no cost
+Types:Creature Sliver
+PT:1/1
+
+@c_1_1_spirit
+Name:Spirit Token
+ManaCost:no cost
+Types:Creature Spirit
+PT:1/1
+
+@c_1_1_spirit_lifelink_haste
+Name:Spirit Token
+ManaCost:no cost
+Types:Creature Spirit
+PT:1/1
+K:Lifelink
+K:Haste
+
+@c_1_1_spirit_spiritshadow
+Name:Spirit Token
+ManaCost:no cost
+Types:Creature Spirit
+PT:1/1
+S:Mode$ CantBlockBy | ValidAttacker$ Creature.nonSpirit | ValidBlocker$ Creature.Self | Description$ This token can't block or be blocked by non-Spirit creatures.
+S:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | ValidBlocker$ Creature.nonSpirit | Secondary$ True | Description$ This token can't block or be blocked by non-Spirit creatures.
+
+@c_2_1_a_robot_hero_flying
+Name:Robot Hero Token
+ManaCost:no cost
+Types:Artifact Creature Robot Hero
+PT:2/1
+K:Flying
+
+@c_2_2_a_assembly_worker
+Name:Assembly-Worker Token
+ManaCost:no cost
+Types:Artifact Creature Assembly-Worker
+PT:2/2
+
+@c_2_2_a_construct
+Name:Construct Token
+ManaCost:no cost
+Types:Artifact Creature Construct
+PT:2/2
+
+@c_2_2_a_drone_deathtouch_leavedrain
+Name:Drone Token
+ManaCost:no cost
+Types:Artifact Creature Drone
+PT:2/2
+K:Deathtouch
+T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Battlefield | Execute$ TrigDrain | TriggerDescription$ When this creature leaves the battlefield, each opponent loses 2 life and you gain 2 life.
+SVar:TrigDrain:DB$ LoseLife | Defined$ Opponent | LifeAmount$ 2 | SubAbility$ DBGainLife
+SVar:DBGainLife:DB$ GainLife | Defined$ You | LifeAmount$ 2
+
+@c_2_2_a_robot
+Name:Robot Token
+ManaCost:no cost
+Types:Artifact Creature Robot
+PT:2/2
+
+@c_2_2_a_robot_villain
+Name:Robot Villain Token
+ManaCost:no cost
+Types:Artifact Creature Robot Villain
+PT:2/2
+
+@c_2_2_a_spawn
+Name:Spawn Token
+ManaCost:no cost
+Types:Artifact Creature Spawn
+PT:2/2
+
+@c_2_2_homunculus
+Name:Homunculus Token
+ManaCost:no cost
+Types:Creature Homunculus
+PT:2/2
+
+@c_2_2_pincher
+Name:Pincher Token
+ManaCost:no cost
+Types:Creature Pincher
+PT:2/2
+
+@c_2_2_scarecrow
+Name:Scarecrow Token
+ManaCost:no cost
+Types:Artifact Creature Scarecrow
+PT:2/2
+
+@c_2_2_shapeshifter_changeling
+Name:Shapeshifter Token
+ManaCost:no cost
+Types:Creature Shapeshifter
+PT:2/2
+K:Changeling
+
+@c_2_2_spirit
+Name:Spirit Token
+ManaCost:no cost
+Types:Creature Spirit
+PT:2/2
+
+@c_2_2_teddy_bear
+Name:Teddy Bear Token
+ManaCost:no cost
+Types:Creature Teddy Bear
+PT:2/2
+
+@c_3_2_a_vehicle_crew_1
+Name:Vehicle Token
+ManaCost:no cost
+Types:Artifact Vehicle
+PT:3/2
+K:Crew:1
+
+@c_3_2_eldrazi_horror
+Name:Eldrazi Horror Token
+ManaCost:no cost
+Types:Creature Eldrazi Horror
+PT:3/2
+
+@c_3_2_shapeshifter_changeling
+Name:Shapeshifter Token
+ManaCost:no cost
+Types:Creature Shapeshifter
+PT:3/2
+K:Changeling
+
+@c_3_3_a_golem
+Name:Golem Token
+ManaCost:no cost
+Types:Artifact Creature Golem
+PT:3/3
+
+@c_3_3_a_golem_flying
+Name:Golem Token
+ManaCost:no cost
+Types:Artifact Creature Golem
+PT:3/3
+K:Flying
+
+@c_3_3_a_golem_trample
+Name:Golem Token
+ManaCost:no cost
+Types:Artifact Creature Golem
+PT:3/3
+K:Trample
+
+@c_3_3_a_golem_vigilance
+Name:Golem Token
+ManaCost:no cost
+Types:Artifact Creature Golem
+PT:3/3
+K:Vigilance
+
+@c_3_3_a_illusion
+Name:Illusion Token
+ManaCost:no cost
+Types:Artifact Creature Illusion
+PT:3/3
+
+@c_3_3_a_phyrexian_golem
+Name:Phyrexian Golem Token
+ManaCost:no cost
+Types:Artifact Creature Phyrexian Golem
+PT:3/3
+
+@c_3_3_a_phyrexian_wurm_deathtouch
+Name:Phyrexian Wurm Token
+ManaCost:no cost
+Types:Artifact Creature Phyrexian Wurm
+PT:3/3
+K:Deathtouch
+
+@c_3_3_a_phyrexian_wurm_lifelink
+Name:Phyrexian Wurm Token
+ManaCost:no cost
+Types:Artifact Creature Phyrexian Wurm
+PT:3/3
+K:Lifelink
+
+@c_3_3_a_robot
+Name:Robot Token
+ManaCost:no cost
+Types:Artifact Creature Robot
+PT:3/3
+
+@c_3_3_a_zombie
+Name:Zombie Token
+ManaCost:no cost
+Types:Artifact Creature Zombie
+PT:3/3
+
+@c_3_3_e_a_golem
+Name:Golem Token
+ManaCost:no cost
+Types:Enchantment Artifact Creature Golem
+PT:3/3
+
+@c_3_4_a_gargoyle_flying
+Name:Gargoyle Token
+ManaCost:no cost
+Types:Artifact Creature Gargoyle
+PT:3/4
+K:Flying
+
+@c_4_3_a_spacecraft_illusion_flying
+Name:Spacecraft Illusion Token
+ManaCost:no cost
+Types:Artifact Creature Spacecraft Illusion
+PT:4/3
+K:Flying
+
+@c_4_4_a_construct
+Name:Construct Token
+ManaCost:no cost
+Types:Artifact Creature Construct
+PT:4/4
+
+@c_4_4_a_construct_flying_haste
+Name:Construct Token
+ManaCost:no cost
+Types:Artifact Creature Construct
+PT:4/4
+K:Flying
+K:Haste
+
+@c_4_4_a_golem
+Name:Golem Token
+ManaCost:no cost
+Types:Artifact Creature Golem
+PT:4/4
+
+@c_4_4_a_robot_noblock
+Name:Robot Token
+ManaCost:no cost
+Types:Artifact Creature Robot
+PT:4/4
+S:Mode$ CantBlock | ValidCard$ Creature.Self | Description$ CARDNAME can't block.
+
+@c_4_4_a_scarecrow_vigilance
+Name:Scarecrow Token
+ManaCost:no cost
+Types:Artifact Creature Scarecrow
+PT:4/4
+K:Vigilance
+
+@c_4_4_dragon_flying
+Name:Dragon Token
+ManaCost:no cost
+Types:Creature Dragon
+PT:4/4
+K:Flying
+
+@c_4_4_eldrazi_angel_flying_vigilance
+Name:Eldrazi Angel Token
+ManaCost:no cost
+Types:Creature Eldrazi Angel
+PT:4/4
+K:Flying
+K:Vigilance
+
+@c_4_6_a_golem
+Name:Golem Token
+ManaCost:no cost
+Types:Artifact Creature Golem
+PT:4/6
+
+@c_5_5_a_djinn_flying
+Name:Djinn Token
+ManaCost:no cost
+Types:Artifact Creature Djinn
+PT:5/5
+K:Flying
+
+@c_5_5_giant_teddy_bear
+Name:Giant Teddy Bear Token
+ManaCost:no cost
+Types:Creature Giant Teddy Bear
+PT:5/5
+
+@c_6_12_a_construct_trample
+Name:Construct Token
+ManaCost:no cost
+Types:Artifact Creature Construct
+PT:6/12
+K:Trample
+
+@c_6_6_a_beast
+Name:Beast Token
+ManaCost:no cost
+Types:Artifact Creature Beast
+PT:6/6
+
+@c_7_7_eldrazi_annihilator
+Name:Eldrazi Token
+ManaCost:no cost
+Types:Creature Eldrazi
+PT:7/7
+K:Annihilator:1
+
+@c_9_9_a_golem
+Name:Golem Token
+ManaCost:no cost
+Types:Artifact Creature Golem
+PT:9/9
+
+@c_a_blood_draw
+Name:Blood Token
+ManaCost:no cost
+Types:Artifact Blood
+A:AB$ Draw | Cost$ 1 T Discard<1/Card> Sac<1/CARDNAME/this token> | NumCards$ 1 | SpellDescription$ Draw a card.
+SVar:SacMe:3
+
+@c_a_clue_draw
+Name:Clue Token
+ManaCost:no cost
+Types:Artifact Clue
+A:AB$ Draw | Cost$ 2 Sac<1/CARDNAME/this token> | NumCards$ 1 | SpellDescription$ Draw a card.
+SVar:SacMe:1
+
+@c_a_food_sac
+Name:Food Token
+ManaCost:no cost
+Types:Artifact Food
+A:AB$ GainLife | Cost$ 2 T Sac<1/CARDNAME/this token> | LifeAmount$ 3 | SpellDescription$ You gain 3 life.
+
+@c_a_gold_sac
+Name:Gold Token
+ManaCost:no cost
+Types:Artifact Gold
+A:AB$ Mana | Cost$ Sac<1/CARDNAME/this token> | Produced$ Any | SpellDescription$ Add one mana of any color.
+
+@c_a_hat_sac
+Name:Hat Token
+ManaCost:no cost
+Types:Artifact Hat
+A:AB$ Token | Cost$ 1 T Sac<1/CARDNAME/this token> | TokenScript$ w_1_1_rabbit | SpellDescription$ Create a 1/1 white Rabbit creature token.
+
+@c_a_junk_sac_exileplay
+Name:Junk Token
+ManaCost:no cost
+Types:Artifact Junk
+A:AB$ Dig | Cost$ T Sac<1/CARDNAME/this token> | SorcerySpeed$ True | Defined$ You | DigNum$ 1 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBEffect | SpellDescription$ Exile the top card of your library. You may play that card this turn. Activate only as a sorcery.
+SVar:DBEffect:DB$ Effect | StaticAbilities$ STPlay | RememberObjects$ Remembered | ForgetOnMoved$ Exile | SubAbility$ DBCleanup
+SVar:STPlay:Mode$ Continuous | MayPlay$ True | Affected$ Card.IsRemembered | AffectedZone$ Exile | Description$ You may play this card this turn.
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
+
+@c_a_lander_sac_search
+Name:Lander Token
+ManaCost:no cost
+Types:Artifact Lander
+A:AB$ ChangeZone | Cost$ 2 T Sac<1/CARDNAME> | Origin$ Library | Destination$ Battlefield | Tapped$ True | ChangeType$ Land.Basic | ChangeTypeDesc$ basic land | SpellDescription$ Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.
+
+@c_a_map_sac_explore
+Name:Map Token
+ManaCost:no cost
+Types:Artifact Map
+A:AB$ Explore | Cost$ 1 T Sac<1/CARDNAME/this token> | ValidTgtsDesc$ creature you control | ValidTgts$ Creature.YouCtrl | SorcerySpeed$ True | SpellDescription$ Target creature you control explores. Activate only as a sorcery. (Reveal the top card of your library. Put that card into your hand if it's a land. Otherwise, put a +1/+1 counter on that creature, then put the card back or put it into your graveyard.)
+
+@c_a_mutagen_sac
+Name:Mutagen Token
+ManaCost:no cost
+Types:Artifact Mutagen
+A:AB$ PutCounter | Cost$ 1 T Sac<1/CARDNAME/this token> | ValidTgts$ Creature | CounterType$ P1P1 | CounterNum$ 1 | SorcerySpeed$ True | SpellDescription$ Put a +1/+1 counter on target creature. Activate only as a sorcery.
+
+@c_a_pizza_sac
+Name:Pizza Token
+ManaCost:no cost
+Types:Artifact Food
+A:AB$ GainLife | Cost$ 2 T Sac<1/CARDNAME/this token> | LifeAmount$ 6 | SpellDescription$ You gain 6 life.
+
+@c_a_powerstone
+Name:Powerstone Token
+ManaCost:no cost
+Colors:colorless
+Types:Artifact Powerstone
+A:AB$ Mana | Cost$ T | Produced$ C | RestrictValid$ CantCastNonArtifactSpells | SpellDescription$ Add {C}. This mana can't be spent to cast a nonartifact spell.
+
+@c_a_treasure_sac
+Name:Treasure Token
+ManaCost:no cost
+Types:Artifact Treasure
+A:AB$ Mana | Cost$ T Sac<1/CARDNAME/this token> | Produced$ Any | Amount$ 1 | SpellDescription$ Add one mana of any color.
+
+@c_a_vibranium
+Name:Vibranium Token
+ManaCost:no cost
+Colors:colorless
+Types:Artifact Vibranium
+K:Indestructible
+A:AB$ Mana | Cost$ T | Produced$ C | RestrictValid$ CantCastNonArtifactSpells | SpellDescription$ Add {C}. This mana can't be spent to cast a nonartifact spell.
+
+@c_e_entropy_sac_chaos
+Name:Entropy Token
+ManaCost:no cost
+Types:Enchantment Entropy
+A:AB$ ChaosEnsues | Cost$ Sac<1/CARDNAME/this enchantment> | SorcerySpeed$ True | SpellDescription$ Chaos ensues. Activate only as a sorcery.
+
+@c_e_omenpath_sac_planeswalk
+Name:Omenpath Token
+ManaCost:no cost
+Types:Enchantment Omenpath
+A:AB$ Planeswalk | Cost$ Sac<1/CARDNAME/this enchantment> | SorcerySpeed$ True | SpellDescription$ Planeswalk. Activate only as a sorcery.
+
+@c_e_shard_draw
+Name:Shard Token
+ManaCost:no cost
+Types:Enchantment Shard
+A:AB$ Scry | Cost$ 2 Sac<1/CARDNAME/this token> | ScryNum$ 1 | SubAbility$ DBDraw | StackDescription$ SpellDescription | SpellDescription$ Scry 1, then draw a card.
+SVar:DBDraw:DB$ Draw | Defined$ You | NumCards$ 1 | StackDescription$ None
+
+@c_x_x_a_construct
+Name:Construct Token
+ManaCost:no cost
+Types:Artifact Creature Construct
+PT:*/*
+
+@c_x_x_a_golem
+Name:Golem Token
+ManaCost:no cost
+Types:Artifact Creature Golem
+PT:*/*
+
+@c_x_x_a_golem_haste
+Name:Golem Token
+ManaCost:no cost
+Types:Artifact Creature Golem
+PT:*/*
+K:Haste
+
+@c_x_x_a_horror
+Name:Horror Token
+ManaCost:no cost
+Types:Artifact Creature Horror
+PT:*/*
+
+@c_x_x_a_phyrexian_horror
+Name:Phyrexian Horror Token
+ManaCost:no cost
+Types:Artifact Creature Phyrexian Horror
+PT:*/*
+
+@c_x_x_a_sculpture_total_sculptures
+Name:Sculpture Token
+ManaCost:no cost
+Types:Artifact Creature Sculpture
+PT:*/*
+S:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ TokenX | SetToughness$ TokenX | Description$ CARDNAME's power and toughness are each equal to the number of sculptures you control.
+SVar:TokenX:Count$Valid Sculpture.YouCtrl
+
+@c_x_x_shapeshifter_changeling_deathtouch
+Name:Shapeshifter Token
+ManaCost:no cost
+Types:Creature Shapeshifter
+PT:*/*
+K:Changeling
+K:Deathtouch
+
+@cadet
+Name:Cadet
+ManaCost:no cost
+Types:Creature Wizard Soldier
+PT:2/2
+
+@carnivore
+Name:Carnivore
+ManaCost:no cost
+Colors:red
+Types:Creature Beast
+PT:3/1
+
+@cherubael
+Name:Cherubael
+ManaCost:no cost
+Colors:black
+Types:Legendary Creature Demon
+PT:4/4
+K:Flying
+
+@cloud_sprite
+Name:Cloud Sprite
+ManaCost:no cost
+Colors:blue
+Types:Creature Faerie
+PT:1/1
+K:Flying
+S:Mode$ CantBlockBy | ValidAttacker$ Creature.withoutFlying | ValidBlocker$ Creature.Self | Description$ CARDNAME can block only creatures with flying.
+
+@colossal_dreadmaw
+Name:Colossal Dreadmaw
+ManaCost:no cost
+Colors:green
+Types:Creature Dinosaur
+PT:6/6
+K:Trample
+
+@contract
+Name:Contract
+ManaCost:no cost
+Colors:white
+Types:Enchantment Aura
+K:Enchant:Creature
+T:Mode$ Attacks | ValidCard$ Card.AttachedBy | Execute$ TrigPump | TriggerZones$ Battlefield | TriggerDescription$ Whenever enchanted creature attacks, it gets +2/+0 until end of turn if it's attacking one of your opponents. Otherwise, its controller loses 2 life.
+SVar:TrigPump:DB$ Pump | Defined$ TriggeredAttackerLKICopy | NumAtt$ +2 | ConditionCheckSVar$ X | SubAbility$ DBLoseLife
+SVar:DBLoseLife:DB$ LoseLife | Defined$ TriggeredAttackerController | LifeAmount$ 2 | ConditionCheckSVar$ X | ConditionSVarCompare$ EQ0
+SVar:X:TriggeredAttacker$Valid Card.attacking Opponent
+
+@cordyceps_infected
+Name:Cordyceps Infected
+ManaCost:no cost
+Colors:black
+Types:Creature Fungus Zombie
+PT:1/1
+
+@covert_sunglasses
+Name:Covert Sunglasses
+ManaCost:no cost
+Types:Artifact Equipment
+K:Equip:2 WU
+S:Mode$ CantBlockBy | ValidAttacker$ Creature.EquippedBy | Description$ Equipped creature can't be blocked.
+
+@cragflame
+Name:Cragflame
+ManaCost:no cost
+Types:Legendary Artifact Equipment
+K:Equip:2
+S:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 1 | AddToughness$ 1 | AddKeyword$ Vigilance & Trample & Haste | Description$ Equipped creature gets +1/+1 and has vigilance, trample, and haste.
+
+@darkstar
+Name:Darkstar
+ManaCost:no cost
+Colors:white,black
+Types:Legendary Creature Dog
+PT:2/2
+
+@doombot
+Name:Doombot
+ManaCost:no cost
+Types:Artifact Creature Robot Villain
+PT:3/3
+
+@dungeon_of_the_mad_mage
+Name:Dungeon of the Mad Mage
+ManaCost:no cost
+Types:Dungeon
+K:Dungeon:DBPortal,DBDungeon,DBBazaar,DBCaverns,DBLost,DBRunestone,DBGraveyard,DBMines,DBLair
+SVar:DBPortal:DB$ GainLife | Defined$ You | LifeAmount$ 1 | RoomName$ Yawning Portal | SpellDescription$ You gain 1 life. | NextRoom$ DBDungeon
+SVar:DBDungeon:DB$ Scry | ScryNum$ 1 | RoomName$ Dungeon Level | SpellDescription$ Scry 1. | NextRoom$ DBBazaar,DBCaverns
+SVar:DBBazaar:DB$ Token | TokenScript$ c_a_treasure_sac | TokenOwner$ You | RoomName$ Goblin Bazaar | SpellDescription$ Create a Treasure token. | NextRoom$ DBLost
+SVar:DBCaverns:DB$ Pump | ValidTgts$ Creature | KW$ HIDDEN CARDNAME can't attack. | Duration$ UntilYourNextTurn | IsCurse$ True | RoomName$ Twisted Caverns | SpellDescription$ Target creature can't attack until your next turn. | NextRoom$ DBLost
+SVar:DBLost:DB$ Scry | ScryNum$ 2 | RoomName$ Lost Level | SpellDescription$ Scry 2. | NextRoom$ DBRunestone,DBGraveyard
+SVar:DBRunestone:DB$ Dig | Defined$ You | DigNum$ 2 | ChangeNum$ All | DestinationZone$ Exile | RememberChanged$ True | SubAbility$ DBPlayExiled | RoomName$ Runestone Caverns | SpellDescription$ Exile the top two cards of your library. You may play them. | NextRoom$ DBMines
+SVar:DBPlayExiled:DB$ Play | Valid$ Card.IsRemembered | ValidZone$ Exile | Controller$ You | Optional$ True | Amount$ All | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
+SVar:DBGraveyard:DB$ Token | TokenScript$ b_1_1_skeleton | TokenOwner$ You | TokenAmount$ 2 | RoomName$ Muiral's Graveyard | SpellDescription$ Create two 1/1 black Skeleton creature tokens. | NextRoom$ DBMines
+SVar:DBMines:DB$ Scry | ScryNum$ 3 | RoomName$ Deep Mines | SpellDescription$ Scry 3. | NextRoom$ DBLair
+SVar:DBLair:DB$ Draw | Defined$ You | NumCards$ 3 | RememberDrawn$ True | SubAbility$ DBReveal | RoomName$ Mad Wizard's Lair | SpellDescription$ Draw three cards and reveal them. You may cast one of them without paying its mana cost.
+SVar:DBReveal:DB$ Reveal | Defined$ You | RevealDefined$ Remembered | SubAbility$ DBPlay
+SVar:DBPlay:DB$ Play | Defined$ Remembered | ValidSA$ Spell | WithoutManaCost$ True | Optional$ True | SubAbility$ DBCleanup
+
+@etherium_cell
+Name:Etherium Cell
+ManaCost:no cost
+Types:Artifact
+A:AB$ Mana | Cost$ T Sac<1/CARDNAME> | Produced$ Any | SpellDescription$ Add one mana of any color.
+
+@everywhere
+Name:Everywhere
+ManaCost:no cost
+Types:Land Plains Island Swamp Mountain Forest
+
+@feather
+Name:Feather
+ManaCost:no cost
+Colors:red
+Types:Artifact
+A:AB$ ChangeZone | Cost$ 1 T Sac<1/CARDNAME> | TgtPrompt$ Choose target Phoenix card in your graveyard | ValidTgts$ Phoenix.YouOwn | Origin$ Graveyard | Destination$ Battlefield | Tapped$ True | SpellDescription$ Return target Phoenix card from your graveyard to the battlefield tapped.
+
+@festering_goblin
+Name:Festering Goblin
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie Goblin
+PT:1/1
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigPump | TriggerDescription$ When this token dies, target creature gets -1/-1 until end of turn.
+SVar:TrigPump:DB$ Pump | ValidTgts$ Creature | NumAtt$ -1 | NumDef$ -1 | IsCurse$ True
+
+@first_mate_ragavan
+Name:First Mate Ragavan
+ManaCost:no cost
+Colors:red
+Types:Legendary Creature Monkey
+PT:2/1
+
+@g_0_0_hydra
+Name:Hydra Token
+ManaCost:no cost
+Colors:green
+Types:Creature Hydra
+PT:0/0
+
+@g_0_0_ooze_trample
+Name:Ooze Token
+ManaCost:no cost
+Colors:green
+Types:Creature Ooze
+PT:0/0
+K:Trample
+
+@g_0_1_dinosaur_egg
+Name:Dinosaur Egg Token
+ManaCost:no cost
+Colors:green
+Types:Creature Dinosaur Egg
+PT:0/1
+
+@g_0_1_egg_defender
+Name:Egg Token
+ManaCost:no cost
+Colors:green
+Types:Creature Egg
+PT:0/1
+K:Defender
+
+@g_0_1_plant
+Name:Plant Token
+ManaCost:no cost
+Colors:green
+Types:Creature Plant
+PT:0/1
+
+@g_0_1_sheep
+Name:Sheep Token
+ManaCost:no cost
+Colors:green
+Types:Creature Sheep
+PT:0/1
+
+@g_0_2_plant_defender
+Name:Plant Token
+ManaCost:no cost
+Colors:green
+Types:Creature Plant
+PT:0/2
+K:Defender
+
+@g_1_1_ape
+Name:Ape Token
+ManaCost:no cost
+Colors:green
+Types:Creature Ape
+PT:1/1
+
+@g_1_1_boar_food
+Name:Boar Token
+ManaCost:no cost
+Colors:green
+Types:Creature Boar
+PT:1/1
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ When this token dies, create a Food token.
+SVar:TrigToken:DB$ Token | TokenScript$ c_a_food_sac | TokenOwner$ You
+
+@g_1_1_cat
+Name:Cat Token
+ManaCost:no cost
+Colors:green
+Types:Creature Cat
+PT:1/1
+
+@g_1_1_dog
+Name:Dog Token
+ManaCost:no cost
+Colors:green
+Types:Creature Dog
+PT:1/1
+
+@g_1_1_elf
+Name:Elf Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elf
+PT:1/1
+
+@g_1_1_elf_druid_g
+Name:Elf Druid Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elf Druid
+PT:1/1
+A:AB$ Mana | Cost$ T | Produced$ G | SpellDescription$ Add {G}.
+
+@g_1_1_elf_g
+Name:Elf Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elf
+PT:1/1
+A:AB$ Mana | Cost$ T | Produced$ G | SpellDescription$ Add {G}.
+
+@g_1_1_elf_warrior
+Name:Elf Warrior Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elf Warrior
+PT:1/1
+
+@g_1_1_forest_dryad
+Name:Forest Dryad Token
+ManaCost:no cost
+Colors:green
+Types:Land Creature Forest Dryad
+PT:1/1
+
+@g_1_1_forest_dryad_squirrel
+Name:Forest Dryad Squirrel Token
+ManaCost:no cost
+Colors:green
+Types:Land Creature Forest Dryad Squirrel
+PT:1/1
+
+@g_1_1_frog
+Name:Frog Token
+ManaCost:no cost
+Colors:green
+Types:Creature Frog
+PT:1/1
+
+@g_1_1_hippo
+Name:Hippo Token
+ManaCost:no cost
+Colors:green
+Types:Creature Hippo
+PT:1/1
+
+@g_1_1_human_monk_g
+Name:Human Monk Token
+ManaCost:no cost
+Colors:green
+Types:Creature Human Monk
+PT:1/1
+A:AB$ Mana | Cost$ T | Produced$ G | SpellDescription$ Add {G}.
+
+@g_1_1_insect
+Name:Insect Token
+ManaCost:no cost
+Colors:green
+Types:Creature Insect
+PT:1/1
+
+@g_1_1_insect_flying_deathtouch
+Name:Insect Token
+ManaCost:no cost
+Colors:green
+Types:Creature Insect
+PT:1/1
+K:Flying
+K:Deathtouch
+
+@g_1_1_insect_infect
+Name:Insect Token
+ManaCost:no cost
+Colors:green
+Types:Creature Insect
+PT:1/1
+K:Infect
+
+@g_1_1_ooze
+Name:Ooze Token
+ManaCost:no cost
+Colors:green
+Types:Creature Ooze
+PT:1/1
+
+@g_1_1_phyrexian_insect_infect
+Name:Phyrexian Insect Token
+ManaCost:no cost
+Colors:green
+Types:Creature Phyrexian Insect
+PT:1/1
+K:Infect
+
+@g_1_1_phyrexian_saproling
+Name:Phyrexian Saproling Token
+ManaCost:no cost
+Colors:green
+Types:Creature Phyrexian Saproling
+PT:1/1
+
+@g_1_1_plant
+Name:Plant Token
+ManaCost:no cost
+Colors:green
+Types:Creature Plant
+PT:1/1
+
+@g_1_1_saproling
+Name:Saproling Token
+ManaCost:no cost
+Colors:green
+Types:Creature Saproling
+PT:1/1
+
+@g_1_1_snake
+Name:Snake Token
+ManaCost:no cost
+Colors:green
+Types:Creature Snake
+PT:1/1
+
+@g_1_1_snake_deathtouch
+Name:Snake Token
+ManaCost:no cost
+Colors:green
+Types:Creature Snake
+PT:1/1
+K:Deathtouch
+
+@g_1_1_spike
+Name:Spike Token
+ManaCost:no cost
+Colors:green
+Types:Creature Spike
+PT:1/1
+
+@g_1_1_splinter_flying_cum
+Name:Splinter Token
+ManaCost:no cost
+Colors:green
+Types:Creature Splinter
+PT:1/1
+K:Flying
+K:Cumulative upkeep:G
+
+@g_1_1_squirrel
+Name:Squirrel Token
+ManaCost:no cost
+Colors:green
+Types:Creature Squirrel
+PT:1/1
+
+@g_1_1_tyranid
+Name:Tyranid Token
+ManaCost:no cost
+Colors:green
+Types:Creature Tyranid
+PT:1/1
+
+@g_1_1_wolf_sound_the_call
+Name:Wolf Token
+ManaCost:no cost
+Colors:green
+Types:Creature Wolf
+PT:1/1
+S:Mode$ Continuous | Affected$ Card.Self | AddPower$ CallCount | AddToughness$ CallCount | EffectZone$ Battlefield | Description$ This creature gets +1/+1 for each card named Sound the Call in each graveyard.
+SVar:CallCount:Count$ValidGraveyard Card.namedSound the Call
+
+@g_1_2_spider_reach
+Name:Spider Token
+ManaCost:no cost
+Colors:green
+Types:Creature Spider
+PT:1/2
+K:Reach
+
+@g_1_3_e_spider_reach
+Name:Spider Token
+ManaCost:no cost
+Colors:green
+Types:Enchantment Creature Spider
+PT:1/3
+K:Reach
+
+@g_2_1_spider_reach
+Name:Spider Token
+ManaCost:no cost
+Colors:green
+Types:Creature Spider
+PT:2/1
+K:Reach
+
+@g_2_1_varmint
+Name:Varmint Token
+ManaCost:no cost
+Colors:green
+Types:Creature Varmint
+PT:2/1
+
+@g_2_2_alien_salamander_islandwalk
+Name:Alien Salamander Token
+ManaCost:no cost
+Colors:green
+Types:Creature Alien Salamander
+PT:2/2
+K:Landwalk:Island
+
+@g_2_2_bear
+Name:Bear Token
+ManaCost:no cost
+Colors:green
+Types:Creature Bear
+PT:2/2
+
+@g_2_2_beast
+Name:Beast Token
+ManaCost:no cost
+Colors:green
+Types:Creature Beast
+PT:2/2
+
+@g_2_2_bird_landfall
+Name:Bird Token
+ManaCost:no cost
+Colors:green
+Types:Creature Bird
+PT:2/2
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Land.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigPump | TriggerDescription$ Whenever a land you control enters, this token gets +1/+0 until end of turn.
+SVar:TrigPump:DB$ Pump | Defined$ Self | NumAtt$ +1
+SVar:BuffedBy:Land
+
+@g_2_2_boar
+Name:Boar Token
+ManaCost:no cost
+Colors:green
+Types:Creature Boar
+PT:2/2
+
+@g_2_2_cat
+Name:Cat Token
+ManaCost:no cost
+Colors:green
+Types:Creature Cat
+PT:2/2
+
+@g_2_2_cat_haste
+Name:Cat Token
+ManaCost:no cost
+Colors:green
+Types:Creature Cat
+PT:2/2
+K:Haste
+
+@g_2_2_cat_warrior_forestwalk
+Name:Cat Warrior Token
+ManaCost:no cost
+Colors:green
+Types:Creature Cat Warrior
+PT:2/2
+K:Landwalk:Forest
+
+@g_2_2_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elemental
+PT:2/2
+
+@g_2_2_gorilla
+Name:Gorilla Token
+ManaCost:no cost
+Colors:green
+Types:Creature Gorilla
+PT:2/2
+
+@g_2_2_lizard
+Name:Lizard Token
+ManaCost:no cost
+Colors:green
+Types:Creature Lizard
+PT:2/2
+
+@g_2_2_monkey
+Name:Monkey Token
+ManaCost:no cost
+Colors:green
+Types:Creature Monkey
+PT:2/2
+
+@g_2_2_ooze
+Name:Ooze Token
+ManaCost:no cost
+Colors:green
+Types:Creature Ooze
+PT:2/2
+
+@g_2_2_ooze_mitotic
+Name:Ooze Token
+ManaCost:no cost
+Colors:green
+Types:Creature Ooze
+PT:2/2
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigTokenJunior | TriggerDescription$ When this creature dies, create two 1/1 green Ooze creature tokens.
+SVar:TrigTokenJunior:DB$ Token | TokenScript$ g_1_1_ooze | TokenOwner$ You | TokenAmount$ 2
+
+@g_2_2_sheep
+Name:Sheep Token
+ManaCost:no cost
+Colors:green
+Types:Creature Sheep
+PT:2/2
+
+@g_2_2_spider_reach
+Name:Spider Token
+ManaCost:no cost
+Colors:green
+Types:Creature Spider
+PT:2/2
+K:Reach
+
+@g_2_2_wolf
+Name:Wolf Token
+ManaCost:no cost
+Colors:green
+Types:Creature Wolf
+PT:2/2
+
+@g_2_3_antelope_forestwalk
+Name:Antelope Token
+ManaCost:no cost
+Colors:green
+Types:Creature Antelope
+PT:2/3
+K:Landwalk:Forest
+
+@g_2_5_treefolk_shaman
+Name:Treefolk Shaman Token
+ManaCost:no cost
+Colors:green
+Types:Creature Treefolk Shaman
+PT:2/5
+
+@g_3_1_boar
+Name:Boar Token
+ManaCost:no cost
+Colors:green
+Types:Creature Boar
+PT:3/1
+
+@g_3_1_dog_vigilance
+Name:Dog Token
+ManaCost:no cost
+Colors:green
+Types:Creature Dog
+PT:3/1
+K:Vigilance
+
+@g_3_2_cat_shroud
+Name:Cat Token
+ManaCost:no cost
+Colors:green
+Types:Creature Cat
+PT:3/2
+K:Shroud
+
+@g_3_3_ape
+Name:Ape Token
+ManaCost:no cost
+Colors:green
+Types:Creature Ape
+PT:3/3
+
+@g_3_3_badger
+Name:Badger Token
+ManaCost:no cost
+Colors:green
+Types:Creature Badger
+PT:3/3
+
+@g_3_3_beast
+Name:Beast Token
+ManaCost:no cost
+Colors:green
+Types:Creature Beast
+PT:3/3
+
+@g_3_3_boar
+Name:Boar Token
+ManaCost:no cost
+Colors:green
+Types:Creature Boar
+PT:3/3
+
+@g_3_3_centaur
+Name:Centaur Token
+ManaCost:no cost
+Colors:green
+Types:Creature Centaur
+PT:3/3
+
+@g_3_3_centaur_pro_black
+Name:Centaur Token
+ManaCost:no cost
+Colors:green
+Types:Creature Centaur
+PT:3/3
+K:Protection from black
+
+@g_3_3_dinosaur
+Name:Dinosaur Token
+ManaCost:no cost
+Colors:green
+Types:Creature Dinosaur
+PT:3/3
+
+@g_3_3_dinosaur_trample
+Name:Dinosaur Token
+ManaCost:no cost
+Colors:green
+Types:Creature Dinosaur
+PT:3/3
+K:Trample
+
+@g_3_3_e_centaur
+Name:Centaur Token
+ManaCost:no cost
+Colors:green
+Types:Enchantment Creature Centaur
+PT:3/3
+
+@g_3_3_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elemental
+PT:3/3
+
+@g_3_3_elephant
+Name:Elephant Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elephant
+PT:3/3
+
+@g_3_3_elk
+Name:Elk Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elk
+PT:3/3
+
+@g_3_3_forest_tentacle
+Name:Forest Tentacle Token
+ManaCost:no cost
+Colors:green
+Types:Land Creature Forest Tentacle
+PT:3/3
+
+@g_3_3_frog_lizard
+Name:Frog Lizard Token
+ManaCost:no cost
+Colors:green
+Types:Creature Frog Lizard
+PT:3/3
+
+@g_3_3_hippo
+Name:Hippo Token
+ManaCost:no cost
+Colors:green
+Types:Creature Hippo
+PT:3/3
+
+@g_3_3_insect
+Name:Insect Token
+ManaCost:no cost
+Colors:green
+Types:Creature Insect
+PT:3/3
+
+@g_3_3_mutant_deathtouch
+Name:Mutant Token
+ManaCost:no cost
+Colors:green
+Types:Creature Mutant
+PT:3/3
+K:Deathtouch
+
+@g_3_3_ooze
+Name:Ooze Token
+ManaCost:no cost
+Colors:green
+Types:Creature Ooze
+PT:3/3
+
+@g_3_3_phyrexian_beast_toxic
+Name:Phyrexian Beast Token
+ManaCost:no cost
+Colors:green
+Types:Creature Phyrexian Beast
+PT:3/3
+K:Toxic:1
+
+@g_3_3_raccoon
+Name:Raccoon Token
+ManaCost:no cost
+Colors:green
+Types:Creature Raccoon
+PT:3/3
+
+@g_3_3_tyranid_warrior_trample
+Name:Tyranid Warrior Token
+ManaCost:no cost
+Colors:green
+Types:Creature Tyranid Warrior
+PT:3/3
+K:Trample
+
+@g_3_4_treefolk_reach
+Name:Treefolk Token
+ManaCost:no cost
+Colors:green
+Types:Creature Treefolk
+PT:3/4
+K:Reach
+
+@g_4_2_beast
+Name:Beast Token
+ManaCost:no cost
+Colors:green
+Types:Creature Beast
+PT:4/2
+
+@g_4_2_plant_warrior_reach
+Name:Plant Warrior Token
+ManaCost:no cost
+Colors:green
+Types:Creature Plant Warrior
+PT:4/2
+K:Reach
+
+@g_4_4_bear
+Name:Bear Token
+ManaCost:no cost
+Colors:green
+Types:Creature Bear
+PT:4/4
+
+@g_4_4_beast
+Name:Beast Token
+ManaCost:no cost
+Colors:green
+Types:Creature Beast
+PT:4/4
+
+@g_4_4_beast_trample
+Name:Beast Token
+ManaCost:no cost
+Colors:green
+Types:Creature Beast
+PT:4/4
+K:Trample
+
+@g_4_4_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elemental
+PT:4/4
+
+@g_4_4_fungus_beast_trample
+Name:Fungus Beast Token
+ManaCost:no cost
+Colors:green
+Types:Creature Fungus Beast
+PT:4/4
+K:Trample
+
+@g_4_4_ox
+Name:Ox Token
+ManaCost:no cost
+Colors:green
+Types:Creature Ox
+PT:4/4
+
+@g_4_4_phyrexian_beast
+Name:Phyrexian Beast Token
+ManaCost:no cost
+Colors:green
+Types:Creature Phyrexian Beast
+PT:4/4
+
+@g_4_4_rhino_trample
+Name:Rhino Token
+ManaCost:no cost
+Colors:green
+Types:Creature Rhino
+PT:4/4
+K:Trample
+
+@g_4_4_rhino_warrior
+Name:Rhino Warrior Token
+ManaCost:no cost
+Colors:green
+Types:Creature Rhino Warrior
+PT:4/4
+
+@g_4_4_troll_warrior_trample
+Name:Troll Warrior Token
+ManaCost:no cost
+Colors:green
+Types:Creature Troll Warrior
+PT:4/4
+K:Trample
+
+@g_4_4_wurm
+Name:Wurm Token
+ManaCost:no cost
+Colors:green
+Types:Creature Wurm
+PT:4/4
+
+@g_4_5_spirit
+Name:Spirit Token
+ManaCost:no cost
+Colors:green
+Types:Creature Spirit
+PT:4/5
+
+@g_5_3_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elemental
+PT:5/3
+
+@g_5_4_snake
+Name:Snake Token
+ManaCost:no cost
+Colors:green
+Types:Creature Snake
+PT:5/4
+
+@g_5_5_beast
+Name:Beast Token
+ManaCost:no cost
+Colors:green
+Types:Creature Beast
+PT:5/5
+
+@g_5_5_beast_trample
+Name:Beast Token
+ManaCost:no cost
+Colors:green
+Types:Creature Beast
+PT:5/5
+K:Trample
+
+@g_5_5_elephant
+Name:Elephant Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elephant
+PT:5/5
+
+@g_5_5_tyranid
+Name:Tyranid Token
+ManaCost:no cost
+Colors:green
+Types:Creature Tyranid
+PT:5/5
+
+@g_5_5_wurm
+Name:Wurm Token
+ManaCost:no cost
+Colors:green
+Types:Creature Wurm
+PT:5/5
+
+@g_5_5_wurm_trample
+Name:Wurm Token
+ManaCost:no cost
+Colors:green
+Types:Creature Wurm
+PT:5/5
+K:Trample
+
+@g_6_1_insect_shroud
+Name:Insect Token
+ManaCost:no cost
+Colors:green
+Types:Creature Insect
+PT:6/1
+K:Shroud
+
+@g_6_6_wurm
+Name:Wurm Token
+ManaCost:no cost
+Colors:green
+Types:Creature Wurm
+PT:6/6
+
+@g_7_7_elemental_trample
+Name:Elemental Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elemental
+PT:7/7
+K:Trample
+
+@g_7_7_giant
+Name:Giant Token
+ManaCost:no cost
+Colors:green
+Types:Creature Giant
+PT:7/7
+
+@g_x_x_dinosaur_beast_trample
+Name:Dinosaur Beast Token
+ManaCost:no cost
+Colors:green
+Types:Creature Dinosaur Beast
+PT:*/*
+K:Trample
+
+@g_x_x_dinosaur_trample
+Name:Dinosaur Token
+ManaCost:no cost
+Colors:green
+Types:Creature Dinosaur
+PT:*/*
+K:Trample
+
+@g_x_x_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elemental
+PT:*/*
+
+@g_x_x_elephant_resurgence
+Name:Elephant Token
+ManaCost:no cost
+Colors:green
+Types:Creature Elephant
+PT:*/*
+S:Mode$ Continuous | SetPower$ ResurgenceX | SetToughness$ ResurgenceX | EffectZone$ Battlefield | CharacteristicDefining$ True | Description$ CARDNAME's power and toughness are each equal to the number of creature cards in its controller's graveyard.
+SVar:ResurgenceX:Count$ValidGraveyard Creature.YouOwn
+
+@g_x_x_fungus_dinosaur
+Name:Fungus Dinosaur Token
+ManaCost:no cost
+Colors:green
+Types:Creature Fungus Dinosaur
+PT:*/*
+
+@g_x_x_hydra
+Name:Hydra Token
+ManaCost:no cost
+Colors:green
+Types:Creature Hydra
+PT:*/*
+
+@g_x_x_ooze
+Name:Ooze Token
+ManaCost:no cost
+Colors:green
+Types:Creature Ooze
+PT:*/*
+
+@g_x_x_ooze_gutter_grime
+Name:Ooze Token
+ManaCost:no cost
+Colors:green
+Types:Creature Ooze
+PT:*/*
+S:Mode$ Continuous | SetPower$ GutterGrimePT | SetToughness$ GutterGrimePT | CharacteristicDefining$ True | Description$ This creature's power and toughness are each equal to the number of slime counters on Gutter Grime.
+SVar:GutterGrimePT:Remembered$CardCounters.SLIME
+
+@g_x_x_phyrexian_horror
+Name:Phyrexian Horror Token
+ManaCost:no cost
+Colors:green
+Types:Creature Phyrexian Horror
+PT:*/*
+
+@g_x_x_phyrexian_wurm_trample_toxic
+Name:Phyrexian Wurm Token
+ManaCost:no cost
+Colors:green
+Types:Creature Phyrexian Wurm
+PT:*/*
+K:Trample
+K:Toxic:1
+
+@g_x_x_saproling_burst
+Name:Saproling Token
+ManaCost:no cost
+Colors:green
+Types:Creature Saproling
+PT:*/*
+S:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ TokenX | SetToughness$ TokenX | Description$ This creature's power and toughness are each equal to the number of fade counters on Saproling Burst.
+SVar:TokenX:Remembered$CardCounters.FADE
+
+@g_x_x_spirit
+Name:Spirit Token
+ManaCost:no cost
+Colors:green
+Types:Creature Spirit
+PT:*/*
+
+@g_x_x_treefolk
+Name:Treefolk Token
+ManaCost:no cost
+Colors:green
+Types:Creature Treefolk
+PT:*/*
+
+@g_x_x_treefolk_reach_total_lands
+Name:Treefolk Token
+ManaCost:no cost
+Colors:green
+Types:Creature Treefolk
+PT:*/*
+K:Reach
+S:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | SetToughness$ X | Description$ This creature's power and toughness are each equal to the number of lands you control.
+SVar:X:Count$Valid Land.YouCtrl
+
+@g_x_x_treefolk_warrior_total_forests
+Name:Treefolk Warrior Token
+ManaCost:no cost
+Colors:green
+Types:Creature Treefolk Warrior
+PT:*/*
+S:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | SetToughness$ X | Description$ This token's power and toughness are each equal to the number of Forests you control.
+SVar:X:Count$Valid Forest.YouCtrl
+SVar:BuffedBy:Forest
+
+@g_x_x_wurm
+Name:Wurm Token
+ManaCost:no cost
+Colors:green
+Types:Creature Wurm
+PT:*/*
+
+@g_x_y_ooze_types_graveyard
+Name:Ooze Token
+ManaCost:no cost
+Colors:green
+Types:Creature Ooze
+PT:*/*+1
+S:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | SetToughness$ Y | Description$ This creature's power is equal to the number of card types among cards in your graveyard and its toughness is equal to that number plus 1.
+SVar:X:Count$ValidGraveyard Card.YouOwn$CardTypes
+SVar:Y:SVar$X/Plus.1
+
+@galactus
+Name:Galactus
+ManaCost:no cost
+Colors:black
+Types:Legendary Creature Elder Alien
+PT:16/16
+K:Flying
+K:Trample
+T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigDestroy | TriggerDescription$ Whenever CARDNAME attacks, destroy target land.
+SVar:TrigDestroy:DB$ Destroy | ValidTgts$ Land
+SVar:HasAttackEffect:TRUE
+
+@goldmeadow_harrier
+Name:Goldmeadow Harrier
+ManaCost:no cost
+Colors:white
+Types:Creature Kithkin Soldier
+PT:1/1
+A:AB$ Tap | Cost$ W T | ValidTgts$ Creature | SpellDescription$ Tap target creature.
+SVar:NonCombatPriority:1
+
+@gu_0_0_fractal
+Name:Fractal Token
+ManaCost:no cost
+Colors:green,blue
+Types:Creature Fractal
+PT:0/0
+
+@gu_1_1_snake
+Name:Snake Token
+ManaCost:no cost
+Colors:green,blue
+Types:Creature Snake
+PT:1/1
+
+@gu_2_2_drake_flying
+Name:Drake Token
+ManaCost:no cost
+Colors:green,blue
+Types:Creature Drake
+PT:2/2
+K:Flying
+
+@guenhwyvar
+Name:Guenhwyvar
+ManaCost:no cost
+Colors:green
+Types:Legendary Creature Cat
+PT:4/1
+K:Trample
+
+@gw_1_1_alien_insect_flying
+Name:Alien Insect Token
+ManaCost:no cost
+Colors:green,white
+Types:Creature Alien Insect
+PT:1/1
+K:Flying
+
+@gw_1_1_citizen
+Name:Citizen Token
+ManaCost:no cost
+Colors:green,white
+Types:Creature Citizen
+PT:1/1
+
+@gw_1_1_elf_warrior
+Name:Elf Warrior Token
+ManaCost:no cost
+Colors:green,white
+Types:Creature Elf Warrior
+PT:1/1
+
+@gw_1_1_human_citizen
+Name:Human Citizen Token
+ManaCost:no cost
+Colors:green,white
+Types:Creature Human Citizen
+PT:1/1
+
+@gw_1_1_human_soldier_training
+Name:Human Soldier Token
+ManaCost:no cost
+Colors:white,green
+Types:Creature Human Soldier
+PT:1/1
+K:Training
+
+@gw_1_1_kithkin
+Name:Kithkin Token
+ManaCost:no cost
+Colors:green,white
+Types:Creature Kithkin
+PT:1/1
+
+@gw_2_2_elf_knight_vigilance
+Name:Elf Knight Token
+ManaCost:no cost
+Colors:white,green
+Types:Creature Elf Knight
+PT:2/2
+K:Vigilance
+
+@gw_3_3_phyrexian_hydra_lifelink
+Name:Phyrexian Hydra Token
+ManaCost:no cost
+Colors:white,green
+Types:Creature Phyrexian Hydra
+PT:3/3
+K:Lifelink
+
+@gw_3_3_phyrexian_hydra_reach
+Name:Phyrexian Hydra Token
+ManaCost:no cost
+Colors:white,green
+Types:Creature Phyrexian Hydra
+PT:3/3
+K:Reach
+
+@gw_8_8_elemental_vigilance
+Name:Elemental Token
+ManaCost:no cost
+Colors:green,white
+Types:Creature Elemental
+PT:8/8
+K:Vigilance
+
+@gw_x_x_elemental_total_creatures
+Name:Elemental Token
+ManaCost:no cost
+Colors:green,white
+Types:Creature Elemental
+PT:*/*
+S:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ TokenX | SetToughness$ TokenX | Description$ CARDNAME's power and toughness are each equal to the number of creatures you control.
+SVar:TokenX:Count$Valid Creature.YouCtrl
+
+@hornet
+Name:Hornet
+ManaCost:no cost
+Colors:colorless
+Types:Artifact Creature Insect
+PT:1/1
+K:Flying
+K:Haste
+
+@icingdeath_frost_tongue
+Name:Icingdeath, Frost Tongue
+ManaCost:no cost
+Colors:white
+Types:Legendary Artifact Equipment
+S:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 2 | Description$ Equipped creature gets +2/+0.
+T:Mode$ Attacks | ValidCard$ Card.AttachedBy | Execute$ TrigTap | TriggerDescription$ Whenever equipped creature attacks, tap target creature defending player controls.
+SVar:TrigTap:DB$ Tap | ValidTgts$ Creature.ControlledBy TriggeredDefendingPlayer | TgtPrompt$ Select target creature defending player controls
+K:Equip:2
+
+@icy_manalith
+Name:Icy Manalith
+ManaCost:no cost
+Colors:colorless
+Types:Snow Artifact
+A:AB$ Mana | Cost$ T | Produced$ Any | SpellDescription$ Add one mana of any color.
+
+@incubator_c_0_0_a_phyrexian
+Name:Incubator Token
+ManaCost:no cost
+Types:Artifact Incubator
+A:AB$ SetState | Cost$ 2 | Mode$ Transform | SpellDescription$ Transform this token.
+AlternateMode:DoubleFaced
+ALTERNATE
+Name:Phyrexian Token
+ManaCost:no cost
+Types:Artifact Creature Phyrexian
+PT:0/0
+
+@incubator_dark_confidant
+Name:Incubator Dark Confidant
+ManaCost:no cost
+Types:Artifact Incubator
+A:AB$ SetState | Cost$ 2 | Mode$ Transform | SpellDescription$ Transform this artifact.
+AlternateMode:DoubleFaced
+ALTERNATE
+Name:Dark Confidant
+ManaCost:1 B
+Types:Creature Phyrexian Human Wizard
+PT:2/1
+T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigDig | TriggerDescription$ At the beginning of your upkeep, reveal the top card of your library and put that card into your hand. You lose life equal to its mana value.
+SVar:TrigDig:DB$ Dig | DigNum$ 1 | Reveal$ True | ChangeNum$ All | ChangeValid$ Card | DestinationZone$ Hand | RememberChanged$ True | SubAbility$ DBLose
+SVar:DBLose:DB$ LoseLife | LifeAmount$ X | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
+SVar:X:Remembered$CardManaCost
+
+@jumblebones
+Name:Jumblebones
+ManaCost:no cost
+Colors:black
+Types:Legendary Creature Skeleton
+PT:2/1
+S:Mode$ CantBlock | ValidCard$ Card.Self | Description$ CARDNAME can't block.
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Any | ValidCard$ Card.Self | Execute$ TrigReturn | TriggerDescription$ When this creature leaves the battlefield, return target card named Ozox, the Clattering King from your graveyard to your hand.
+SVar:TrigReturn:DB$ ChangeZone | Origin$ Graveyard | Destination$ Hand | TgtPrompt$ Choose target card named Ozox, the Clattering King in your graveyard | ValidTgts$ Card.YouOwn+namedOzox; the Clattering King
+
+@kaldra
+Name:Kaldra
+ManaCost:no cost
+Types:Legendary Creature Avatar
+PT:4/4
+
+@karox_bladewing
+Name:Karox Bladewing
+ManaCost:no cost
+Colors:red
+Types:Legendary Creature Dragon
+PT:4/4
+K:Flying
+
+@keimi
+Name:Keimi
+ManaCost:no cost
+Colors:black,green
+Types:Legendary Creature Frog
+PT:3/3
+T:Mode$ SpellCast | ValidCard$ Enchantment | ValidActivatingPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigLoseLife | TriggerDescription$ Whenever you cast an enchantment spell, each opponent loses 1 life and you gain 1 life.
+SVar:TrigLoseLife:DB$ LoseLife | LifeAmount$ 1 | Defined$ Opponent | SubAbility$ DBGainLife
+SVar:DBGainLife:DB$ GainLife | LifeAmount$ 1
+
+@kelp
+Name:Kelp
+ManaCost:no cost
+Colors:blue
+Types:Creature Plant Wall
+PT:0/1
+K:Defender
+
+@kobolds_of_kher_keep
+Name:Kobolds of Kher Keep
+ManaCost:no cost
+Colors:red
+Types:Creature Kobold
+PT:0/1
+
+@komas_coil
+Name:Koma's Coil
+ManaCost:no cost
+Colors:blue
+Types:Creature Serpent
+PT:3/3
+
+@land_mine
+Name:Land Mine
+ManaCost:no cost
+Types:Artifact
+A:AB$ DealDamage | Cost$ R Sac<1/CARDNAME> | ValidTgts$ Creature.attacking+withoutFlying | TgtPrompt$ Select target attacking creature without flying | NumDmg$ 2 | SpellDescription$ It deals 2 damage to target attacking creature without flying.
+
+@laserbeak
+Name:Laserbeak
+ManaCost:no cost
+Colors:blue
+Types:Legendary Artifact Creature Robot
+PT:2/2
+K:Flying
+K:Hexproof
+
+@lightning_rager
+Name:Lightning Rager
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:5/1
+K:Trample
+K:Haste
+T:Mode$ Phase | Phase$ End of Turn | TriggerZones$ Battlefield | Execute$ TrigSac | TriggerDescription$ At the beginning of the end step, sacrifice this creature.
+SVar:TrigSac:DB$ Sacrifice | SacValid$ Self
+SVar:EndOfTurnLeavePlay:True
+
+@llanowar_elves
+Name:Llanowar Elves
+ManaCost:no cost
+Colors:green
+Types:Creature Elf Druid
+PT:1/1
+A:AB$ Mana | Cost$ T | Produced$ G | SpellDescription$ Add {G}.
+
+@lost_mine_of_phandelver
+Name:Lost Mine of Phandelver
+ManaCost:no cost
+Types:Dungeon
+K:Dungeon:DBEntrance,DBGoblinLair,DBMineTunnels,DBStoreroom,DBDarkPool,DBFungiCavern,DBTempleDumathoin
+SVar:DBEntrance:DB$ Scry | ScryNum$ 1 | RoomName$ Cave Entrance | SpellDescription$ Scry 1. | NextRoom$ DBGoblinLair,DBMineTunnels
+SVar:DBGoblinLair:DB$ Token | TokenScript$ r_1_1_goblin | TokenOwner$ You | RoomName$ Goblin Lair | SpellDescription$ Create a 1/1 red Goblin creature token. | NextRoom$ DBStoreroom,DBDarkPool
+SVar:DBMineTunnels:DB$ Token | TokenScript$ c_a_treasure_sac | TokenOwner$ You | RoomName$ Mine Tunnels | SpellDescription$ Create a Treasure token. | NextRoom$ DBDarkPool,DBFungiCavern
+SVar:DBStoreroom:DB$ PutCounter | ValidTgts$ Creature | CounterType$ P1P1 | CounterNum$ 1 | RoomName$ Storeroom | SpellDescription$ Put a +1/+1 counter on target creature. | NextRoom$ DBTempleDumathoin
+SVar:DBDarkPool:DB$ LoseLife | Defined$ Player.Opponent | LifeAmount$ 1 | SubAbility$ DBGainLife | RoomName$ Dark Pool | SpellDescription$ Each opponent loses 1 life and you gain 1 life. | NextRoom$ DBTempleDumathoin
+SVar:DBGainLife:DB$ GainLife | Defined$ You | LifeAmount$ 1
+SVar:DBFungiCavern:DB$ Pump | ValidTgts$ Creature | NumAtt$ -4 | Duration$ UntilYourNextTurn | IsCurse$ True | RoomName$ Fungi Cavern | SpellDescription$ Target creature gets -4/-0 until your next turn. | NextRoom$ DBTempleDumathoin
+SVar:DBTempleDumathoin:DB$ Draw | Defined$ You | NumCards$ 1 | RoomName$ Temple of Dumathoin | SpellDescription$ Draw a card.
+
+@lotus
+Name:Lotus
+ManaCost:no cost
+Types:Artifact
+A:AB$ Mana | Cost$ T Sac<1/CARDNAME/this token> | Produced$ Any | Amount$ 3 | SpellDescription$ Add three mana of any one color.
+
+@marit_lage
+Name:Marit Lage
+ManaCost:no cost
+Colors:black
+Types:Legendary Creature Avatar
+PT:20/20
+K:Flying
+K:Indestructible
+
+@mark_of_the_rani
+Name:Mark of the Rani
+ManaCost:no cost
+Colors:red
+Types:Enchantment Aura
+K:Enchant:Creature
+SVar:AttachAILogic:Curse
+S:Mode$ Continuous | Affected$ Creature.EnchantedBy | AddPower$ 2 | AddToughness$ 2 | Goad$ True | Description$ Enchanted creature gets +2/+2 and is goaded.
+
+@mask
+Name:Mask
+ManaCost:no cost
+Colors:white
+Types:Enchantment Aura
+K:Enchant:Permanent:permanent
+SVar:AttachAILogic:Pump
+K:Umbra armor
+
+@mechtitan
+Name:Mechtitan
+ManaCost:no cost
+Colors:all
+Types:Legendary Artifact Creature Construct
+PT:10/10
+K:Flying
+K:Vigilance
+K:Trample
+K:Lifelink
+K:Haste
+
+@metallic_sliver
+Name:Metallic Sliver
+ManaCost:no cost
+Types:Artifact Creature Sliver
+PT:1/1
+
+@meteorite
+Name:Meteorite
+ManaCost:no cost
+Types:Artifact
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDealDamage | TriggerDescription$ When CARDNAME enters, it deals 2 damage to any target.
+SVar:TrigDealDamage:DB$ DealDamage | ValidTgts$ Any | NumDmg$ 2
+A:AB$ Mana | Cost$ T | Produced$ Any | SpellDescription$ Add one mana of any color.
+
+@minor_demon
+Name:Minor Demon
+ManaCost:no cost
+Colors:black,red
+Types:Creature Demon
+PT:1/1
+
+@moloid
+Name:Moloid
+ManaCost:no cost
+Colors:green
+Types:Creature Minion
+PT:1/1
+T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigMill | TriggerDescription$ Whenever this token attacks, you may mill a card.
+SVar:TrigMill:DB$ Mill | NumCards$ 1 | Defined$ You | Optional$ True
+SVar:HasAttackEffect:TRUE
+
+@mowu
+Name:Mowu
+ManaCost:no cost
+Colors:green
+Types:Legendary Creature Dog
+PT:3/3
+
+@munitions
+Name:Munitions
+ManaCost:no cost
+Types:Artifact
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Any | ValidCard$ Card.Self | Execute$ TrigDamage | TriggerDescription$ When this token leaves the battlefield, it deals 2 damage to any target.
+SVar:TrigDamage:DB$ DealDamage | ValidTgts$ Any | NumDmg$ 2
+
+@murf
+Name:Murf
+ManaCost:no cost
+Colors:green
+Types:Legendary Creature Ooze Slug
+PT:0/1
+K:Indestructible
+
+@nalaar_aetherjet
+Name:Nalaar Aetherjet
+ManaCost:no cost
+Types:Artifact Vehicle
+PT:*/*
+K:Flying
+K:Crew:2
+
+@neuroflux_heirloom
+Name:Neuroflux Heirloom
+ManaCost:no cost
+Types:Artifact Equipment
+S:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 1 | AddToughness$ 1 | Description$ Equipped creature gets +1/+1.
+K:Equip:2
+
+@new_planet
+Name:New Planet
+ManaCost:no cost
+Types:Land Planet
+A:AB$ Mana | Cost$ T | Produced$ Any | SpellDescription$ Add one mana of any color.
+
+@ornithopter
+Name:Ornithopter
+ManaCost:no cost
+Types:Artifact Creature Thopter
+PT:0/2
+K:Flying
+
+@phobos
+Name:Phobos
+ManaCost:no cost
+Colors:red
+Types:Legendary Creature Horse
+PT:3/2
+
+@plaguebearer_of_nurgle
+Name:Plaguebearer of Nurgle
+ManaCost:no cost
+Colors:black
+Types:Creature Demon
+PT:1/3
+
+@porthos
+Name:Porthos
+ManaCost:no cost
+Colors:green
+Types:Legendary Creature Dog
+PT:1/1
+
+@primo_the_indivisible
+Name:Primo, the Indivisible
+ManaCost:no cost
+Colors:green,blue
+Types:Legendary Creature Fractal
+PT:0/0
+
+@r_0_0_a_gremlin
+Name:Gremlin Token
+ManaCost:no cost
+Colors:red
+Types:Artifact Creature Gremlin
+PT:0/0
+
+@r_0_1_elemental_rekindling_phoenix
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:0/1
+T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ RekindlingPhoenixTrigSac | TriggerDescription$ At the beginning of your upkeep, sacrifice this creature and return target card named Rekindling Phoenix from your graveyard to the battlefield. It gains haste until end of turn.
+SVar:RekindlingPhoenixTrigSac:DB$ Sacrifice | SacValid$ Self | SubAbility$ RekindlingPhoenixDBChangeZone
+SVar:RekindlingPhoenixDBChangeZone:DB$ ChangeZone | Origin$ Graveyard | Destination$ Battlefield | ValidTgts$ Card.YouCtrl+namedRekindling Phoenix | ChangeNum$ 1 | TgtPrompt$ Choose target card named Rekindling Phoenix in your graveyard | SubAbility$ RekindlingPhoenixDBAnimate
+SVar:RekindlingPhoenixDBAnimate:DB$ Animate | Defined$ Targeted | Keywords$ Haste
+
+@r_0_2_dragon_egg_defender_hatches_dragon
+Name:Dragon Egg Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dragon Egg
+PT:0/2
+K:Defender
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ When this token dies, create a 2/2 red Dragon creature token with flying. It has "{R}: This token gets +1/+0 until end of turn."
+SVar:TrigToken:DB$ Token | TokenOwner$ You | TokenScript$ r_2_2_dragon_flying_firebreathing
+SVar:SacMe:4
+
+@r_1_1_alien_haste_must_attack
+Name:Alien Token
+ManaCost:no cost
+Colors:red
+Types:Creature Alien
+PT:1/1
+K:Haste
+S:Mode$ MustAttack | ValidCreature$ Card.Self | Description$ This token attacks each combat if able.
+
+@r_1_1_balloon_flying
+Name:Balloon Token
+ManaCost:no cost
+Colors:red
+Types:Creature Balloon
+PT:1/1
+K:Flying
+
+@r_1_1_brainiac
+Name:Brainiac Token
+ManaCost:no cost
+Colors:red
+Types:Creature Brainiac
+PT:1/1
+
+@r_1_1_devil_burn
+Name:Devil Token
+ManaCost:no cost
+Colors:red
+Types:Creature Devil
+PT:1/1
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ DevilTrigDamage | TriggerDescription$ When this creature dies, it deals 1 damage to any target.
+SVar:DevilTrigDamage:DB$ DealDamage | ValidTgts$ Any | NumDmg$ 1
+
+@r_1_1_dinosaur_haste
+Name:Dinosaur Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dinosaur
+PT:1/1
+K:Haste
+
+@r_1_1_dwarf
+Name:Dwarf Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dwarf
+PT:1/1
+
+@r_1_1_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:1/1
+
+@r_1_1_elemental_cat_haste
+Name:Elemental Cat Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental Cat
+PT:1/1
+K:Haste
+
+@r_1_1_elemental_haste
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:1/1
+K:Haste
+
+@r_1_1_elemental_ping
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:1/1
+T:Mode$ Taps | ValidCard$ Card.Self | TriggerZones$ Battlefield | Execute$ TrigDealDamage | TriggerDescription$ Whenever this creature becomes tapped, it deals 1 damage to target player.
+SVar:TrigDealDamage:DB$ DealDamage | ValidTgts$ Player | NumDmg$ 1
+
+@r_1_1_employee
+Name:Employee Token
+ManaCost:no cost
+Colors:red
+Types:Creature Employee
+PT:1/1
+
+@r_1_1_goblin
+Name:Goblin Token
+ManaCost:no cost
+Colors:red
+Types:Creature Goblin
+PT:1/1
+
+@r_1_1_goblin_all_attack
+Name:Goblin Token
+ManaCost:no cost
+Colors:red
+Types:Creature Goblin
+PT:1/1
+S:Mode$ MustAttack | ValidCreature$ Creature.YouCtrl | Description$ Creatures you control attack each combat if able.
+
+@r_1_1_goblin_haste
+Name:Goblin Token
+ManaCost:no cost
+Colors:red
+Types:Creature Goblin
+PT:1/1
+K:Haste
+
+@r_1_1_goblin_noblock
+Name:Goblin Token
+ManaCost:no cost
+Colors:red
+Types:Creature Goblin
+PT:1/1
+S:Mode$ CantBlock | ValidCard$ Creature.Self | Description$ CARDNAME can't block.
+
+@r_1_1_goblin_scout_mountainwalk
+Name:Goblin Scout Token
+ManaCost:no cost
+Colors:red
+Types:Creature Goblin Scout
+PT:1/1
+K:Landwalk:Mountain
+
+@r_1_1_goblin_wizard_prowess
+Name:Goblin Wizard Token
+ManaCost:no cost
+Colors:red
+Types:Creature Goblin Wizard
+PT:1/1
+K:Prowess
+
+@r_1_1_gremlin
+Name:Gremlin Token
+ManaCost:no cost
+Colors:red
+Types:Creature Gremlin
+PT:1/1
+
+@r_1_1_hamster
+Name:Hamster Token
+ManaCost:no cost
+Colors:red
+Types:Creature Hamster
+PT:1/1
+
+@r_1_1_human
+Name:Human Token
+ManaCost:no cost
+Colors:red
+Types:Creature Human
+PT:1/1
+
+@r_1_1_human_haste
+Name:Human Token
+ManaCost:no cost
+Colors:red
+Types:Creature Human
+PT:1/1
+K:Haste
+
+@r_1_1_mercenary_tappump
+Name:Mercenary Token
+ManaCost:no cost
+Colors:red
+Types:Creature Mercenary
+PT:1/1
+A:AB$ Pump | Cost$ T | NumAtt$ +1 | ValidTgts$ Creature.YouCtrl | SorcerySpeed$ True | TgtPrompt$ Select target creature you control | SpellDescription$ Target creature you control gets +1/+0 until end of turn. Activate only as a sorcery.
+
+@r_1_1_monk_prowess
+Name:Monk Token
+ManaCost:no cost
+Colors:red
+Types:Creature Monk
+PT:1/1
+K:Prowess
+
+@r_1_1_officer
+Name:Officer Token
+ManaCost:no cost
+Colors:red
+Types:Creature Officer
+PT:1/1
+
+@r_1_1_performer_flying
+Name:Performer Token
+ManaCost:no cost
+Colors:red
+Types:Creature Performer
+PT:1/1
+K:Flying
+
+@r_1_1_performer_flying_haste
+Name:Performer Token
+ManaCost:no cost
+Colors:red
+Types:Creature Performer
+PT:1/1
+K:Flying
+K:Haste
+
+@r_1_1_phyrexian_goblin
+Name:Phyrexian Goblin Token
+ManaCost:no cost
+Colors:red
+Types:Creature Phyrexian Goblin
+PT:1/1
+
+@r_1_1_phyrexian_goblin_haste
+Name:Phyrexian Goblin Token
+ManaCost:no cost
+Colors:red
+Types:Creature Phyrexian Goblin
+PT:1/1
+K:Haste
+
+@r_1_1_pirate_menace_haste
+Name:Pirate Token
+ManaCost:no cost
+Colors:red
+Types:Creature Pirate
+PT:1/1
+K:Menace
+K:Haste
+
+@r_1_1_pirate_noblock_all_attack
+Name:Pirate Token
+ManaCost:no cost
+Colors:red
+Types:Creature Pirate
+PT:1/1
+S:Mode$ CantBlock | ValidCard$ Creature.Self | Description$ CARDNAME can't block.
+S:Mode$ MustAttack | ValidCreature$ Creature.YouCtrl | Description$ Creatures you control attack each combat if able.
+
+@r_1_1_satyr_noblock
+Name:Satyr Token
+ManaCost:no cost
+Colors:red
+Types:Creature Satyr
+PT:1/1
+S:Mode$ CantBlock | ValidCard$ Creature.Self | Description$ CARDNAME can't block.
+
+@r_1_1_soldier
+Name:Soldier Token
+ManaCost:no cost
+Colors:red
+Types:Creature Soldier
+PT:1/1
+
+@r_1_1_soldier_haste
+Name:Soldier Token
+ManaCost:no cost
+Colors:red
+Types:Creature Soldier
+PT:1/1
+K:Haste
+
+@r_1_1_survivor
+Name:Survivor Token
+ManaCost:no cost
+Colors:red
+Types:Creature Survivor
+PT:1/1
+
+@r_1_1_warrior
+Name:Warrior Token
+ManaCost:no cost
+Colors:red
+Types:Creature Warrior
+PT:1/1
+
+@r_1_1_wizard_mana_restrict
+Name:Wizard Token
+ManaCost:no cost
+Colors:red
+Types:Creature Wizard
+PT:1/1
+A:AB$ Mana | Cost$ T | Produced$ R | RestrictValid$ Spell.Planeswalker | SpellDescription$ Add {R}. Spend this mana only to cast a planeswalker spell.
+
+@r_2_1_dwarf_berserker
+Name:Dwarf Berserker Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dwarf Berserker
+PT:2/1
+
+@r_2_1_elemental_trample_haste
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:2/1
+K:Trample
+K:Haste
+
+@r_2_1_goblin_haste
+Name:Goblin Token
+ManaCost:no cost
+Colors:red
+Types:Creature Goblin
+PT:2/1
+K:Haste
+
+@r_2_1_human_wizard
+Name:Human Wizard Token
+ManaCost:no cost
+Colors:red
+Types:Creature Human Wizard
+PT:2/1
+
+@r_2_1_klingon_warrior_haste
+Name:Klingon Warrior Token
+ManaCost:no cost
+Colors:red
+Types:Creature Klingon Warrior
+PT:2/1
+K:Haste
+
+@r_2_2_alien_warrior
+Name:Alien Warrior Token
+ManaCost:no cost
+Colors:red
+Types:Creature Alien Warrior
+PT:2/2
+
+@r_2_2_dragon_flying_firebreathing
+Name:Dragon Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dragon
+PT:2/2
+K:Flying
+A:AB$ Pump | Cost$ R | Defined$ Self | NumAtt$ +1 | SpellDescription$ This token gets +1/+0 until end of turn.
+
+@r_2_2_dwarf
+Name:Dwarf Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dwarf
+PT:2/2
+
+@r_2_2_goblin_shaman_treasure
+Name:Goblin Shaman Token
+ManaCost:no cost
+Colors:red
+Types:Creature Goblin Shaman
+PT:2/2
+T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ Whenever this creature attacks, create a Treasure token.
+SVar:TrigToken:DB$ Token | TokenScript$ c_a_treasure_sac
+SVar:HasAttackEffect:TRUE
+
+@r_2_2_gremlin
+Name:Gremlin Token
+ManaCost:no cost
+Colors:red
+Types:Creature Gremlin
+PT:2/2
+
+@r_2_2_human_knight_trample_haste
+Name:Human Knight Token
+ManaCost:no cost
+Colors:red
+Types:Creature Human Knight
+PT:2/2
+K:Trample
+K:Haste
+
+@r_2_2_imp_burn_opp
+Name:Imp Token
+ManaCost:no cost
+Colors:red
+Types:Creature Imp
+PT:2/2
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ ImpTrigDamage | TriggerDescription$ When this creature dies, it deals 2 damage to each opponent.
+SVar:ImpTrigDamage:DB$ DealDamage | Defined$ Opponent | NumDmg$ 2
+
+@r_2_2_mutant
+Name:Mutant Token
+ManaCost:no cost
+Colors:red
+Types:Creature Mutant
+PT:2/2
+
+@r_2_2_rebel
+Name:Rebel Token
+ManaCost:no cost
+Colors:red
+Types:Creature Rebel
+PT:2/2
+
+@r_2_2_soldier
+Name:Soldier Token
+ManaCost:no cost
+Colors:red
+Types:Creature Soldier
+PT:2/2
+
+@r_2_2_soldier_firebending_1
+Name:Soldier Token
+ManaCost:no cost
+Colors:red
+Types:Creature Soldier
+PT:2/2
+K:Firebending:1
+
+@r_2_2_spirit_menace
+Name:Spirit Token
+ManaCost:no cost
+Colors:red
+Types:Creature Spirit
+PT:2/2
+K:Menace
+
+@r_2_2_warrior_haste_coward
+Name:Warrior Token
+ManaCost:no cost
+Colors:red
+Types:Creature Warrior
+PT:2/2
+K:Haste
+S:Mode$ CantBlockBy | ValidBlocker$ Creature.Coward | ValidAttacker$ Creature.Warrior | Description$ Cowards can't block Warriors.
+
+@r_2_3_demon_berserker_menace
+Name:Demon Berserker Token
+ManaCost:no cost
+Colors:red
+Types:Creature Demon Berserker
+PT:2/3
+K:Menace
+
+@r_2_3_minotaur
+Name:Minotaur Token
+ManaCost:no cost
+Colors:red
+Types:Creature Minotaur
+PT:2/3
+
+@r_2_3_minotaur_haste
+Name:Minotaur Token
+ManaCost:no cost
+Colors:red
+Types:Creature Minotaur
+PT:2/3
+K:Haste
+
+@r_3_1_a_construct_haste
+Name:Construct Token
+ManaCost:no cost
+Colors:red
+Types:Artifact Creature Construct
+PT:3/1
+K:Haste
+
+@r_3_1_dinosaur
+Name:Dinosaur Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dinosaur
+PT:3/1
+
+@r_3_1_e_elemental_haste
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Enchantment Creature Elemental
+PT:3/1
+K:Haste
+
+@r_3_1_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:3/1
+
+@r_3_1_elemental_haste
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:3/1
+K:Haste
+
+@r_3_1_elemental_shaman
+Name:Elemental Shaman Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental Shaman
+PT:3/1
+
+@r_3_1_elemental_shaman_haste
+Name:Elemental Shaman Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental Shaman
+PT:3/1
+K:Haste
+
+@r_3_1_elemental_trample_haste
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:3/1
+K:Trample
+K:Haste
+
+@r_3_1_knight
+Name:Knight Token
+ManaCost:no cost
+Colors:red
+Types:Creature Knight
+PT:3/1
+
+@r_3_2_wolf
+Name:Wolf Token
+ManaCost:no cost
+Colors:red
+Types:Creature Wolf
+PT:3/2
+
+@r_3_3_ape_villain_haste
+Name:Ape Villain Token
+ManaCost:no cost
+Colors:red
+Types:Creature Ape Villain
+PT:3/3
+K:Haste
+
+@r_3_3_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:3/3
+
+@r_3_3_fighter_first_strike
+Name:Fighter Token
+ManaCost:no cost
+Colors:red
+Types:Creature Fighter
+PT:3/3
+K:First Strike
+
+@r_3_3_ogre
+Name:Ogre Token
+ManaCost:no cost
+Colors:red
+Types:Creature Ogre
+PT:3/3
+
+@r_3_3_spawn
+Name:Spawn Token
+ManaCost:no cost
+Colors:red
+Types:Creature Spawn
+PT:3/3
+
+@r_4_2_pirate_noblock
+Name:Pirate Token
+ManaCost:no cost
+Colors:red
+Types:Creature Pirate
+PT:4/2
+S:Mode$ CantBlock | ValidCard$ Creature.Self | Description$ CARDNAME can't block.
+
+@r_4_4_bird_flying
+Name:Bird Token
+ManaCost:no cost
+Colors:red
+Types:Creature Bird
+PT:4/4
+K:Flying
+
+@r_4_4_devil_haste_treasure
+Name:Devil Token
+ManaCost:no cost
+Colors:red
+Types:Creature Devil
+PT:4/4
+K:Haste
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ When this creature dies, create a Treasure token.
+SVar:TrigToken:DB$ Token | TokenScript$ c_a_treasure_sac | TokenOwner$ You
+
+@r_4_4_dinosaur_dragon_flying
+Name:Dinosaur Dragon Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dinosaur Dragon
+PT:4/4
+K:Flying
+
+@r_4_4_dragon_elemental_flying_prowess
+Name:Dragon Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dragon Elemental
+PT:4/4
+K:Flying
+K:Prowess
+
+@r_4_4_dragon_flying
+Name:Dragon Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dragon
+PT:4/4
+K:Flying
+
+@r_4_4_dragon_flying_firebending_4
+Name:Dragon Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dragon
+PT:4/4
+K:Flying
+K:Firebending:4
+
+@r_4_4_giant
+Name:Giant Token
+ManaCost:no cost
+Colors:red
+Types:Creature Giant
+PT:4/4
+
+@r_4_4_giant_bird
+Name:Giant Bird Token
+ManaCost:no cost
+Colors:red
+Types:Creature Giant Bird
+PT:4/4
+
+@r_4_4_hellion
+Name:Hellion Token
+ManaCost:no cost
+Colors:red
+Types:Creature Hellion
+PT:4/4
+
+@r_4_4_hellion_haste
+Name:Hellion Token
+ManaCost:no cost
+Colors:red
+Types:Creature Hellion
+PT:4/4
+K:Haste
+
+@r_4_4_ogre
+Name:Ogre Token
+ManaCost:no cost
+Colors:red
+Types:Creature Ogre
+PT:4/4
+
+@r_4_4_scorpion_dragon_flying_haste
+Name:Scorpion Dragon Token
+ManaCost:no cost
+Colors:red
+Types:Creature Scorpion Dragon
+PT:4/4
+K:Flying
+K:Haste
+
+@r_5_5_dragon_flying
+Name:Dragon Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dragon
+PT:5/5
+K:Flying
+
+@r_5_5_dragon_spirit_flying
+Name:Dragon Spirit Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dragon Spirit
+PT:5/5
+K:Flying
+
+@r_6_6_dragon_flying
+Name:Dragon Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dragon
+PT:6/6
+K:Flying
+
+@r_7_1_elemental_trample_haste
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:7/1
+K:Trample
+K:Haste
+
+@r_8_8_lizard
+Name:Lizard Token
+ManaCost:no cost
+Colors:red
+Types:Creature Lizard
+PT:8/8
+
+@r_x_1_elemental_trample_haste
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:*/1
+K:Trample
+K:Haste
+
+@r_x_1_phyrexian_horror_trample_haste
+Name:Phyrexian Horror Token
+ManaCost:no cost
+Colors:red
+Types:Creature Phyrexian Horror
+PT:*/1
+K:Trample
+K:Haste
+
+@r_x_x_dragon_illusion_flying_haste
+Name:Dragon Illusion Token
+ManaCost:no cost
+Colors:red
+Types:Creature Dragon Illusion
+PT:*/*
+K:Flying
+K:Haste
+
+@r_x_x_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:*/*
+
+@r_x_x_elemental_trample_grave_exile
+Name:Elemental Token
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:*/*
+K:Trample
+S:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | SetToughness$ X | Description$ This creature's power and toughness are each equal to the number of instant and sorcery cards in your graveyard, plus the number of cards with flashback you own in exile.
+SVar:X:Count$ValidGraveyard Instant.YouOwn,Sorcery.YouOwn/Plus.Y
+SVar:Y:Count$ValidExile Card.YouOwn+withFlashback
+
+@rabid_sheep
+Name:Rabid Sheep
+ManaCost:no cost
+Colors:green
+Types:Creature Sheep
+PT:2/2
+
+@ragavan
+Name:Ragavan
+ManaCost:no cost
+Colors:red
+Types:Legendary Creature Monkey
+PT:2/1
+
+@ravage
+Name:Ravage
+ManaCost:no cost
+Colors:black
+Types:Legendary Artifact Creature Robot
+PT:3/3
+K:Menace
+K:Deathtouch
+
+@redwing
+Name:Redwing
+ManaCost:no cost
+Colors:blue
+Types:Legendary Creature Bird Scout
+PT:1/1
+K:Flying
+T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigSurveil | TriggerZones$ Battlefield | TriggerDescription$ Whenever CARDNAME attacks, surveil 1.
+SVar:TrigSurveil:DB$ Surveil | Amount$ 1
+SVar:HasAttackEffect:TRUE
+
+@reliquary_dragon
+Name:Reliquary Dragon
+ManaCost:no cost
+Colors:all
+Types:Creature Dragon
+PT:4/4
+K:Flying
+K:Lifelink
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDealDamage | TriggerDescription$ When this token enters, it deals 3 damage to any target.
+SVar:TrigDealDamage:DB$ DealDamage | ValidTgts$ Any | NumDmg$ 3
+
+@replicated_ring
+Name:Replicated Ring
+ManaCost:no cost
+Types:Snow Artifact
+A:AB$ Mana | Cost$ T | Produced$ Any | SpellDescription$ Add one mana of any color.
+
+@rg_1_1_dragon_flying_devour
+Name:Dragon Token
+ManaCost:no cost
+Colors:red,green
+Types:Creature Dragon
+PT:1/1
+K:Flying
+K:Devour:2
+
+@rg_1_1_goblin_warrior
+Name:Goblin Warrior Token
+ManaCost:no cost
+Colors:red,green
+Types:Creature Goblin Warrior
+PT:1/1
+
+@rg_2_2_satyr_haste
+Name:Satyr Token
+ManaCost:no cost
+Colors:red,green
+Types:Creature Satyr
+PT:2/2
+K:Haste
+
+@rg_2_2_worm_noblock
+Name:Worm Token
+ManaCost:no cost
+Colors:red,green
+Types:Creature Worm
+PT:2/2
+S:Mode$ CantBlock | ValidCard$ Creature.Self | Description$ This token can't block.
+
+@rg_4_4_beast_trample
+Name:Beast Token
+ManaCost:no cost
+Colors:red,green
+Types:Creature Beast
+PT:4/4
+K:Trample
+
+@rg_4_4_giant_warrior_haste
+Name:Giant Warrior Token
+ManaCost:no cost
+Colors:red,green
+Types:Creature Giant Warrior
+PT:4/4
+K:Haste
+
+@rg_5_4_dragon_spirit_damagesac
+Name:Dragon Spirit Token
+ManaCost:no cost
+Colors:red,green
+Types:Creature Dragon Spirit
+PT:5/4
+T:Mode$ DamageDealtOnce | ValidSource$ Card.Self | Execute$ TrigSac | TriggerZones$ Battlefield | TriggerDescription$ When this creature deals damage, sacrifice it.
+SVar:TrigSac:DB$ Sacrifice
+
+@rg_5_5_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:red,green
+Types:Creature Elemental
+PT:5/5
+
+@rg_a_heartwood
+Name:Heartwood
+ManaCost:no cost
+Colors:red,green
+Types:Artifact Heartwood
+A:AB$ Mana | Cost$ T | Produced$ Combo R G | Amount$ 1 | SpellDescription$ Add {R} or {G}.
+
+@rgw_1_1_sand_warrior
+Name:Sand Warrior Token
+ManaCost:no cost
+Colors:red,green,white
+Types:Creature Sand Warrior
+PT:1/1
+
+@rgw_8_8_beast
+Name:Beast Token
+ManaCost:no cost
+Colors:red,green,white
+Types:Creature Beast
+PT:8/8
+
+@riptide_replicator
+Name:ChosenType Token
+ManaCost:no cost
+Types:Creature
+PT:*/*
+
+@rock
+Name:Rock
+ManaCost:no cost
+Types:Artifact Equipment
+S:Mode$ Continuous | Affected$ Creature.EquippedBy | AddAbility$ ThrowRock | Description$ Equipped creature has "{1}, {T}, Sacrifice CARDNAME: This creature deals 2 damage to any target."
+SVar:ThrowRock:AB$ DealDamage | Cost$ 1 T Sac<1/OriginalHost/Rock> | CostDesc$ {1}, {T}, Sacrifice ORIGINALHOST: | ValidTgts$ Any | NumDmg$ 2 | SpellDescription$ CARDNAME deals 2 damage to any target.
+K:Equip:1
+
+@role_cursed
+Name:Cursed
+ManaCost:no cost
+Types:Enchantment Aura Role
+K:Enchant:Creature
+SVar:AttachAILogic:Curse
+S:Mode$ Continuous | Affected$ Creature.EnchantedBy | SetPower$ 1 | SetToughness$ 1 | Description$ Enchanted creature is 1/1.
+SVar:SacMe:2
+
+@role_huntsman
+Name:Huntsman
+ManaCost:no cost
+Types:Enchantment Aura Role
+K:Enchant:Creature
+SVar:AttachAILogic:Pump
+S:Mode$ Continuous | Affected$ Creature.EnchantedBy | AddPower$ 1 | AddToughness$ 1 | AddAbility$ ABMana | Description$ Enchanted creature gets +1/+1 and has "{T}: Add {G}."
+SVar:ABMana:AB$ Mana | Cost$ T | Produced$ G | SpellDescription$ Add {G}.
+
+@role_monster
+Name:Monster
+ManaCost:no cost
+Types:Enchantment Aura Role
+K:Enchant:Creature
+SVar:AttachAILogic:Pump
+S:Mode$ Continuous | Affected$ Creature.EnchantedBy | AddPower$ 1 | AddToughness$ 1 | AddKeyword$ Trample | Description$ Enchanted creature gets +1/+1 and has trample.
+
+@role_questing
+Name:Questing
+ManaCost:no cost
+Types:Enchantment Aura Role
+K:Enchant:Creature
+SVar:AttachAILogic:Pump
+S:Mode$ Continuous | Affected$ Creature.EnchantedBy | AddKeyword$ Vigilance & Deathtouch & Haste | AddTrigger$ TrigChomp | AddStaticAbility$ StaticNoBlock & StaticNoFog | Description$ Enchanted creature has vigilance, deathtouch, haste, "This creature can't be blocked by creatures with power 2 or less," "Combat damage that would be dealt by creatures you control can't be prevented," and "Whenever this creature deals combat damage to an opponent, it deals that much damage to target planeswalker that player controls."
+SVar:StaticNoBlock:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | ValidBlocker$ Creature.powerLE2 | Description$ This creature can't be blocked by creatures with power 2 or less.
+SVar:StaticNoFog:Mode$ CantPreventDamage | IsCombat$ True | ValidSource$ Creature.YouCtrl | Description$ Combat damage that would be dealt by creatures you control can't be prevented.
+SVar:TrigChomp:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Opponent | CombatDamage$ True | TriggerZones$ Battlefield | Execute$ MoreDamage | TriggerDescription$ Whenever this creature deals combat damage to an opponent, it deals that much damage to target planeswalker that player controls.
+SVar:MoreDamage:DB$ DealDamage | ValidTgts$ Planeswalker.ControlledBy TriggeredTarget | ValidTgtsDesc$ planeswalker that player controls | NumDmg$ X
+SVar:X:TriggerCount$DamageAmount
+
+@role_royal
+Name:Royal
+ManaCost:no cost
+Types:Enchantment Aura Role
+K:Enchant:Creature
+SVar:AttachAILogic:Pump
+S:Mode$ Continuous | Affected$ Creature.EnchantedBy | AddPower$ 1 | AddToughness$ 1 | AddKeyword$ Ward:1 | Description$ Enchanted creature gets +1/+1 and has ward {1}. (Whenever enchanted creature becomes the target of a spell or ability an opponent controls, counter it unless that player pays {1}.)
+
+@role_sorcerer
+Name:Sorcerer
+ManaCost:no cost
+Types:Enchantment Aura Role
+K:Enchant:Creature
+SVar:AttachAILogic:Pump
+S:Mode$ Continuous | Affected$ Creature.EnchantedBy | AddPower$ 1 | AddToughness$ 1 | AddTrigger$ AttackTrig | Description$ Enchanted creature gets +1/+1 and has "Whenever this creature attacks, scry 1."
+SVar:AttackTrig:Mode$ Attacks | ValidCard$ Card.Self | Execute$ TrigScry | TriggerDescription$ Whenever this creature attacks, scry 1.
+SVar:TrigScry:DB$ Scry | ScryNum$ 1
+
+@role_virtuous
+Name:Virtuous
+ManaCost:no cost
+Types:Enchantment Aura Role
+K:Enchant:Creature
+SVar:AttachAILogic:Pump
+S:Mode$ Continuous | Affected$ Creature.EnchantedBy | AddPower$ X | AddToughness$ X | Description$ Enchanted creature gets +1/+1 for each enchantment you control.
+SVar:X:Count$Valid Enchantment.YouCtrl
+
+@role_wicked
+Name:Wicked
+ManaCost:no cost
+Types:Enchantment Aura Role
+K:Enchant:Creature
+SVar:AttachAILogic:Pump
+S:Mode$ Continuous | Affected$ Creature.EnchantedBy | AddPower$ 1 | AddToughness$ 1 | Description$ Enchanted creature gets +1/+1.
+T:Mode$ ChangesZone | ValidCard$ Card.Self | Origin$ Battlefield | Destination$ Graveyard | Execute$ TrigDamage | TriggerDescription$ When this token is put into a graveyard, each opponent loses 1 life.
+SVar:TrigDamage:DB$ LoseLife | LifeAmount$ 1 | Defined$ Opponent
+
+@role_young_hero
+Name:Young Hero
+ManaCost:no cost
+Types:Enchantment Aura Role
+K:Enchant:Creature
+SVar:AttachAILogic:Pump
+S:Mode$ Continuous | Affected$ Creature.EnchantedBy | AddTrigger$ AttackTrig | Description$ Enchanted creature has "Whenever this creature attacks, if its toughness is 3 or less, put a +1/+1 counter on it."
+SVar:AttackTrig:Mode$ Attacks | ValidCard$ Card.Self | IsPresent$ Card.Self+toughnessLE3 | Execute$ TrigCounter | TriggerDescription$ Whenever this creature attacks, if its toughness is 3 or less, put a +1/+1 counter on it.
+SVar:TrigCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1
+
+@rw_1_1_goblin_soldier
+Name:Goblin Soldier Token
+ManaCost:no cost
+Colors:red,white
+Types:Creature Goblin Soldier
+PT:1/1
+
+@rw_1_1_soldier
+Name:Soldier Token
+ManaCost:no cost
+Colors:red,white
+Types:Creature Soldier
+PT:1/1
+
+@rw_1_1_soldier_haste
+Name:Soldier Token
+ManaCost:no cost
+Colors:red,white
+Types:Creature Soldier
+PT:1/1
+K:Haste
+
+@rw_1_2_human_rogue_haste_damage
+Name:Human Rogue Token
+ManaCost:no cost
+Colors:red,white
+Types:Creature Human Rogue
+PT:1/2
+K:Haste
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDealDamage | TriggerDescription$ When this creature enters, it deals 1 damage to any target.
+SVar:TrigDealDamage:DB$ DealDamage | ValidTgts$ Any | NumDmg$ 1
+
+@rw_2_1_human_cleric_lifelink_haste
+Name:Human Cleric Token
+ManaCost:no cost
+Colors:red,white
+Types:Creature Human Cleric
+PT:2/1
+K:Lifelink
+K:Haste
+
+@rw_2_2_dinosaur_cat
+Name:Dinosaur Cat Token
+ManaCost:no cost
+Colors:red,white
+Types:Creature Dinosaur Cat
+PT:2/2
+
+@rw_2_2_dinosaur_flying_haste
+Name:Dinosaur Token
+ManaCost:no cost
+Colors:red,white
+Types:Creature Dinosaur
+PT:2/2
+K:Flying
+K:Haste
+
+@rw_2_2_spirit
+Name:Spirit Token
+ManaCost:no cost
+Colors:red,white
+Types:Creature Spirit
+PT:2/2
+
+@rw_3_1_human_warrior_trample_haste
+Name:Human Warrior Token
+ManaCost:no cost
+Colors:red,white
+Types:Creature Human Warrior
+PT:3/1
+K:Trample
+K:Haste
+
+@rw_3_2_spirit
+Name:Spirit Token
+ManaCost:no cost
+Colors:red,white
+Types:Creature Spirit
+PT:3/2
+
+@rw_3_2_warrior_symbiotic_attack
+Name:Warrior Token
+ManaCost:no cost
+Colors:red,white
+Types:Creature Warrior
+PT:3/2
+T:Mode$ Attacks | ValidCard$ Card.Self | TriggerZones$ Battlefield | IsPresent$ Creature.attacking+token+Other | NoResolvingCheck$ True | Execute$ TrigPutCounter | TriggerDescription$ Whenever CARDNAME and at least one other creature token attack, put a +1/+1 counter on CARDNAME.
+SVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1
+
+@rw_4_4_a_golem
+Name:Golem Token
+ManaCost:no cost
+Colors:red,white
+Types:Artifact Creature Golem
+PT:4/4
+
+@sanctum
+Name:Sanctum
+ManaCost:no cost
+Types:Land
+A:AB$ Mana | Cost$ T | Produced$ Any | SpellDescription$ Add one mana of any color.
+
+@scion_of_the_deep
+Name:Scion of the Deep
+ManaCost:no cost
+Colors:blue
+Types:Legendary Creature Octopus
+PT:8/8
+
+@scrap
+Name:Scrap
+ManaCost:no cost
+Types:Artifact
+
+@selenias_curse
+Name:Selenia's Curse
+ManaCost:no cost
+Colors:black
+Types:Legendary Enchantment Aura Curse
+K:Enchant:Player
+SVar:AttachAILogic:Curse
+R:Event$ LifeReduced | ValidPlayer$ Player.EnchantedBy | ReplaceWith$ LoseTwice | ActiveZones$ Battlefield | Description$ If enchanted player would lose life, they lose twice that much life instead.
+SVar:LoseTwice:DB$ ReplaceEffect | VarName$ Amount | VarValue$ ReplaceCount$Amount/Twice
+
+@settlement
+Name:Settlement
+ManaCost:no cost
+Colors:green
+Types:Enchantment Aura
+K:Enchant:Land
+SVar:AttachAILogic:Pump
+S:Mode$ Continuous | Affected$ Card.EnchantedBy | AddAbility$ SettlementTap | Description$ Enchanted land has "{T}: Add one mana of any color."
+SVar:SettlementTap:AB$ Mana | Cost$ T | Produced$ Any | SpellDescription$ Add one mana of any color.
+
+@shell
+Name:Shell
+ManaCost:no cost
+Types:Artifact
+A:AB$ DealDamage | Cost$ T Sac<1/CARDNAME/this token> | ValidTgts$ Any | NumDmg$ 2 | SpellDescription$ It deals 2 damage to any target.
+
+@smaug
+Name:Smaug
+ManaCost:no cost
+Colors:red
+Types:Legendary Creature Dragon
+PT:6/6
+K:Flying
+K:Haste
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ When this creature dies, create fourteen Treasure tokens.
+SVar:TrigToken:DB$ Token | TokenAmount$ 14 | TokenScript$ c_a_treasure_sac
+
+@smoke_blessing
+Name:Smoke Blessing
+ManaCost:no cost
+Colors:red
+Types:Enchantment Aura
+K:Enchant:Creature
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.EnchantedBy | Execute$ TrigDamage | TriggerDescription$ When enchanted creature dies, it deals 1 damage to its controller and you create a Treasure token.
+SVar:TrigDamage:DB$ DealDamage | Defined$ TriggeredCardController | DamageSource$ TriggeredCard | NumDmg$ 1 | SubAbility$ DBTreasure
+SVar:DBTreasure:DB$ Token | TokenScript$ c_a_treasure_sac
+
+@spark_elemental
+Name:Spark Elemental
+ManaCost:no cost
+Colors:red
+Types:Creature Elemental
+PT:3/1
+K:Trample
+K:Haste
+T:Mode$ Phase | Phase$ End of Turn | TriggerZones$ Battlefield | Execute$ TrigSac | TriggerDescription$ At the beginning of the end step, sacrifice CARDNAME.
+SVar:TrigSac:DB$ Sacrifice | SacValid$ Self
+SVar:EndOfTurnLeavePlay:True
+
+@spawn_of_azar
+Name:Spawn of Azar
+ManaCost:no cost
+Colors:black
+Types:Creature Spawn
+PT:*/*
+K:Landwalk:Swamp
+
+@stangg_twin
+Name:Stangg Twin
+ManaCost:no cost
+Colors:red,green
+Types:Legendary Creature Human Warrior
+PT:3/4
+
+@star
+Name:Star
+ManaCost:no cost
+Types:Artifact
+A:AB$ Pump | Cost$ T Sac<1/CARDNAME/this token> | ValidTgts$ Creature | KW$ Deathtouch & Indestructible | SpellDescription$ Target creature gains deathtouch and indestructible until end of turn.
+
+@stone_boulder
+Name:Stone Boulder
+ManaCost:no cost
+Types:Artifact Creature Wall
+PT:3/1
+K:Defender
+
+@stoneforged_blade
+Name:Stoneforged Blade
+ManaCost:no cost
+Types:Artifact Equipment
+K:Indestructible
+K:Equip:0
+S:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 5 | AddToughness$ 5 | AddKeyword$ Double Strike | Description$ Equipped creature gets +5/+5 and has double strike.
+
+@storm_crow
+Name:Storm Crow
+ManaCost:no cost
+Colors:blue
+Types:Creature Bird
+PT:1/2
+K:Flying
+
+@sturdy_shield
+Name:Sturdy Shield
+ManaCost:no cost
+Types:Artifact Equipment
+S:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 1 | AddToughness$ 2 | Description$ Equipped creature gets +1/+2.
+K:Equip:2
+
+@sword
+Name:Sword
+ManaCost:no cost
+Types:Artifact Equipment
+K:Equip:2
+S:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 1 | AddToughness$ 1 | Description$ Equipped creature gets +1/+1.
+
+@syr_acha
+Name:Syr Acha
+ManaCost:no cost
+Colors:red
+Types:Legendary Artifact Creature Food Knight
+PT:1/1
+A:AB$ GainLife | Cost$ 2 T Sac<1/CARDNAME> | LifeAmount$ 3 | SubAbility$ DBEffect | SpellDescription$ You gain 3 life.
+SVar:DBEffect:DB$ Effect | ReplacementEffects$ CardDrawn | StackDescription$ Until end of turn, if {p:You} would draw a card, they draw two cards instead. | SpellDescription$ Until end of turn, if you would draw a card, draw two cards instead.
+SVar:CardDrawn:Event$ Draw | ActiveZones$ Battlefield | ValidPlayer$ You | ReplaceWith$ DrawTwo | Description$ If you would draw a card, draw two cards instead.
+SVar:DrawTwo:DB$ Draw | Defined$ You | NumCards$ 2
+
+@tamiyos_notebook
+Name:Tamiyo's Notebook
+ManaCost:no cost
+Types:Legendary Artifact Book
+S:Mode$ ReduceCost | Type$ Spell | Activator$ You | Amount$ 2 | Description$ Spells you cast cost {2} less to cast.
+A:AB$ Draw | Cost$ T | SpellDescription$ Draw a card.
+
+@the_atropal
+Name:The Atropal
+ManaCost:no cost
+Colors:black
+Types:Legendary Creature God Horror
+PT:4/4
+K:Deathtouch
+
+@the_blackjack
+Name:The Blackjack
+ManaCost:no cost
+Types:Legendary Artifact Vehicle
+PT:3/3
+K:Flying
+K:Crew:2
+
+@the_hollow_sentinel
+Name:The Hollow Sentinel
+ManaCost:no cost
+Types:Legendary Artifact Creature Phyrexian Golem
+PT:3/3
+
+@the_tiger_god
+Name:The Tiger God
+ManaCost:no cost
+Colors:green
+Types:Legendary Creature Cat God
+PT:4/4
+S:Mode$ MinMaxBlocker | ValidCard$ Card.Self | Max$ 1 | Description$ CARDNAME can't be blocked by more than one creature.
+
+@the_void
+Name:The Void
+ManaCost:no cost
+Colors:black
+Types:Legendary Creature Horror Villain
+PT:5/5
+K:Flying
+K:Indestructible
+S:Mode$ MustAttack | ValidCreature$ Card.Self | Description$ CARDNAME attacks each combat if able.
+
+@tiny
+Name:Tiny
+ManaCost:no cost
+Colors:green
+Types:Legendary Creature Dog Detective
+PT:2/2
+K:Trample
+
+@tomb_of_annihilation
+Name:Tomb of Annihilation
+ManaCost:no cost
+Types:Dungeon
+K:Dungeon:DBEntry,DBVeilsOfFear,DBOubliette,DBSandfallCell,DBCradleDeathGod
+SVar:DBEntry:DB$ LoseLife | Defined$ Player | LifeAmount$ 1 | RoomName$ Trapped Entry | SpellDescription$ Each player loses 1 life. | NextRoom$ DBVeilsOfFear,DBOubliette
+SVar:DBVeilsOfFear:DB$ RepeatEach | RepeatSubAbility$ DBLoseLife1 | RepeatPlayers$ Player | RoomName$ Veils of Fear | SpellDescription$ Each player loses 2 life unless they discard a card. | NextRoom$ DBSandfallCell
+SVar:DBLoseLife1:DB$ LoseLife | Defined$ Player.IsRemembered | LifeAmount$ 2 | UnlessCost$ Discard<1/Card> | UnlessPayer$ Remembered
+SVar:DBOubliette:DB$ Discard | Defined$ You | NumCards$ 1 | Mode$ TgtChoose | SubAbility$ DBSacArtifact | RoomName$ Oubliette | SpellDescription$ Discard a card and sacrifice an artifact, a creature, and a land. | NextRoom$ DBCradleDeathGod
+SVar:DBSacArtifact:DB$ Sacrifice | Defined$ You | SacValid$ Artifact & Creature & Land | SacEachValid$ True
+SVar:DBSandfallCell:DB$ RepeatEach | RepeatSubAbility$ DBLoseLife2 | RepeatPlayers$ Player | RoomName$ Sandfall Cell | SpellDescription$ Each player loses 2 life unless they sacrifice an artifact, a creature, or a land. | NextRoom$ DBCradleDeathGod
+SVar:DBLoseLife2:DB$ LoseLife | Defined$ Player.IsRemembered | LifeAmount$ 2 | UnlessCost$ Sac<1/Artifact;Creature;Land/an artifact, a creature, or a land> | UnlessPayer$ Remembered
+SVar:DBCradleDeathGod:DB$ Token | TokenScript$ the_atropal | TokenOwner$ You | RoomName$ Cradle of the Death God | SpellDescription$ Create The Atropal, a legendary 4/4 black God Horror creature token with deathtouch.
+
+@tombspawn
+Name:Tombspawn
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie
+PT:2/2
+K:Haste
+
+@toskis_coil
+Name:Toski's Coil
+ManaCost:no cost
+Types:Artifact Creature Phyrexian Serpent Squirrel
+PT:1/1
+T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigDraw | TriggerZones$ Battlefield | TriggerDescription$ Whenever this creature deals combat damage to a player, draw a card.
+SVar:TrigDraw:DB$ Draw | Defined$ You | NumCards$ 1
+
+@tuktuk_the_returned
+Name:Tuktuk the Returned
+ManaCost:no cost
+Types:Legendary Artifact Creature Goblin Golem
+PT:5/5
+
+@twin
+Name:Twin
+ManaCost:no cost
+Types:Artifact Creature Construct
+PT:*/*
+
+@u_0_0_alien
+Name:Alien Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Alien
+PT:0/0
+
+@u_0_0_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Elemental
+PT:0/0
+
+@u_0_1_a_homunculus
+Name:Homunculus Token
+ManaCost:no cost
+Colors:blue
+Types:Artifact Creature Homunculus
+PT:0/1
+
+@u_0_1_starfish
+Name:Starfish Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Starfish
+PT:0/1
+
+@u_0_2_illusion_mesmerize
+Name:Illusion Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Illusion
+PT:0/2
+T:Mode$ AttackerBlocked | ValidBlocker$ Card.Self | Execute$ TrigPump | TriggerDescription$ Whenever this creature blocks a creature, that creature doesn't untap during its controller's next untap step.
+SVar:TrigPump:DB$ Pump | Defined$ TriggeredAttackerLKICopy | KW$ HIDDEN This card doesn't untap during your next untap step. | Duration$ Permanent
+SVar:HasBlockEffect:TRUE
+
+@u_0_3_crab
+Name:Crab Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Crab
+PT:0/3
+
+@u_1_0_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Elemental
+PT:1/0
+
+@u_1_1_a_thopter_flying
+Name:Thopter Token
+ManaCost:no cost
+Colors:blue
+Types:Artifact Creature Thopter
+PT:1/1
+K:Flying
+
+@u_1_1_beeble
+Name:Beeble Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Beeble
+PT:1/1
+
+@u_1_1_bird_flying
+Name:Bird Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Bird
+PT:1/1
+K:Flying
+
+@u_1_1_bird_flying_blockflying
+Name:Bird Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Bird
+PT:1/1
+K:Flying
+S:Mode$ CantBlockBy | ValidAttacker$ Creature.withoutFlying | ValidBlocker$ Creature.Self | Description$ This creature can block only creatures with flying.
+
+@u_1_1_bird_flying_vigilance
+Name:Bird Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Bird
+PT:1/1
+K:Flying
+K:Vigilance
+
+@u_1_1_bird_illusion_flying
+Name:Bird Illusion Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Bird Illusion
+PT:1/1
+K:Flying
+
+@u_1_1_camarid
+Name:Camarid Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Camarid
+PT:1/1
+
+@u_1_1_faerie_dragon_flying
+Name:Faerie Dragon Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Faerie Dragon
+PT:1/1
+K:Flying
+
+@u_1_1_faerie_flying
+Name:Faerie Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Faerie
+PT:1/1
+K:Flying
+
+@u_1_1_faerie_flying_blockflying
+Name:Faerie Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Faerie
+PT:1/1
+K:Flying
+S:Mode$ CantBlockBy | ValidAttacker$ Creature.withoutFlying | ValidBlocker$ Creature.Self | Description$ This token can block only creatures with flying.
+
+@u_1_1_faerie_spy_flying_haste_draw
+Name:Faerie Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Faerie
+PT:1/1
+K:Flying
+K:Haste
+T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigDraw | TriggerDescription$ Whenever CARDNAME deals combat damage to a player, draw a card.
+SVar:TrigDraw:DB$ Draw | Defined$ You | NumCards$ 1
+
+@u_1_1_fish
+Name:Fish Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Fish
+PT:1/1
+
+@u_1_1_fish_unblockable
+Name:Fish Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Fish
+PT:1/1
+S:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | Description$ This creature can't be blocked.
+
+@u_1_1_human_wizard
+Name:Human Wizard Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Human Wizard
+PT:1/1
+
+@u_1_1_illusion
+Name:Illusion Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Illusion
+PT:1/1
+
+@u_1_1_illusion_flying
+Name:Illusion Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Illusion
+PT:1/1
+K:Flying
+
+@u_1_1_illusion_other_illusions
+Name:Illusion Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Illusion
+PT:1/1
+S:Mode$ Continuous | Affected$ Card.Self | AddPower$ X | Description$ This creature gets +1/+0 for each other Illusion you control.
+SVar:X:Count$Valid Illusion.Other+YouCtrl
+
+@u_1_1_jellyfish_flying
+Name:Jellyfish Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Jellyfish
+PT:1/1
+K:Flying
+
+@u_1_1_kraken_trample
+Name:Kraken Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Kraken
+PT:1/1
+K:Trample
+
+@u_1_1_merfolk
+Name:Merfolk Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Merfolk
+PT:1/1
+
+@u_1_1_merfolk_hexproof
+Name:Merfolk Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Merfolk
+PT:1/1
+K:Hexproof
+
+@u_1_1_merfolk_wizard
+Name:Merfolk Wizard Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Merfolk Wizard
+PT:1/1
+
+@u_1_1_ninja_unblockable
+Name:Ninja Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Ninja
+PT:1/1
+S:Mode$ CantBlockBy | ValidAttacker$ Creature.Self | Description$ This creature can't be blocked.
+
+@u_1_1_spirit_flying
+Name:Spirit Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Spirit
+PT:1/1
+K:Flying
+
+@u_1_1_squid_islandwalk
+Name:Squid Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Squid
+PT:1/1
+K:Landwalk:Island
+
+@u_1_1_tentacle
+Name:Tentacle Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Tentacle
+PT:1/1
+
+@u_1_1_tyranid_gargoyle_flying
+Name:Tyranid Gargoyle Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Tyranid Gargoyle
+PT:1/1
+K:Flying
+
+@u_1_1_wizard_countersac
+Name:Wizard Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Wizard
+PT:1/1
+A:AB$ Counter | Cost$ 1 Sac<1/CARDNAME> | TargetType$ Spell | ValidTgts$ Card.nonCreature | UnlessCost$ 1 | TgtPrompt$ Select target noncreature spell | SpellDescription$ Counter target noncreature spell unless its controller pays {1}.
+
+@u_1_1_wizard_flying
+Name:Wizard Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Wizard
+PT:1/1
+K:Flying
+
+@u_1_2_moonfolk_flying
+Name:Moonfolk Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Moonfolk
+PT:1/2
+K:Flying
+
+@u_2_1_a_myr
+Name:Myr Token
+ManaCost:no cost
+Colors:blue
+Types:Artifact Creature Myr
+PT:2/1
+
+@u_2_1_a_phyrexian_myr
+Name:Phyrexian Myr Token
+ManaCost:no cost
+Colors:blue
+Types:Artifact Creature Phyrexian Myr
+PT:2/1
+
+@u_2_1_ninja
+Name:Ninja Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Ninja
+PT:2/1
+
+@u_2_2_bird_flying
+Name:Bird Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Bird
+PT:2/2
+K:Flying
+
+@u_2_2_djinn_monk_flying
+Name:Djinn Monk Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Djinn Monk
+PT:2/2
+K:Flying
+
+@u_2_2_drake_flying
+Name:Drake Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Drake
+PT:2/2
+K:Flying
+
+@u_2_2_e_bird_flying
+Name:Bird Token
+ManaCost:no cost
+Colors:blue
+Types:Enchantment Creature Bird
+PT:2/2
+K:Flying
+
+@u_2_2_elemental_flying
+Name:Elemental Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Elemental
+PT:2/2
+K:Flying
+
+@u_2_2_homunculus
+Name:Homunculus Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Homunculus
+PT:2/2
+
+@u_2_2_illusion
+Name:Illusion Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Illusion
+PT:2/2
+
+@u_2_2_illusion_illusory
+Name:Illusion Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Illusion
+PT:2/2
+T:Mode$ BecomesTarget | ValidTarget$ Card.Self | ValidSource$ Spell | TriggerZones$ Battlefield | Execute$ DoSac | TriggerDescription$ When CARDNAME becomes the target of a spell, sacrifice it.
+SVar:TokenTgtDies:SVar:Targeting:Dies
+SVar:DoSac:DB$ Sacrifice
+
+@u_2_2_shapeshifter_changeling
+Name:Shapeshifter Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Shapeshifter
+PT:2/2
+K:Changeling
+
+@u_2_2_spirit_vigilance_drawcounter
+Name:Spirit Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Spirit
+PT:2/2
+K:Vigilance
+T:Mode$ Drawn | ValidCard$ Card.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Whenever you draw a card, put a +1/+1 counter on this creature.
+SVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1
+
+@u_2_2_wizard
+Name:Wizard Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Wizard
+PT:2/2
+
+@u_3_2_reflection
+Name:Reflection Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Reflection
+PT:3/2
+
+@u_3_3_a_robot_warrior
+Name:Robot Warrior Token
+ManaCost:no cost
+Colors:blue
+Types:Artifact Creature Robot Warrior
+PT:3/3
+
+@u_3_3_angel_flying
+Name:Angel Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Angel
+PT:3/3
+K:Flying
+
+@u_3_3_fish_hatches_whale
+Name:Fish Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Fish
+PT:3/3
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ When this token dies, create a 6/6 blue Whale creature token with "When this token dies, create a 9/9 blue Kraken creature token."
+SVar:TrigToken:DB$ Token | TokenScript$ u_6_6_whale_hatches_kraken | TokenOwner$ You
+SVar:SacMe:4
+
+@u_3_3_illusion_villain
+Name:Illusion Villain Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Illusion Villain
+PT:3/3
+
+@u_3_3_shark
+Name:Shark Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Shark
+PT:3/3
+
+@u_3_3_weird_defender_flying
+Name:Weird Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Weird
+PT:3/3
+K:Defender
+K:Flying
+
+@u_4_3_salamander_warrior
+Name:Salamander Warrior Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Salamander Warrior
+PT:4/3
+
+@u_4_4_elemental_bird_flying
+Name:Elemental Bird Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Elemental Bird
+PT:4/4
+K:Flying
+
+@u_4_4_giant_wizard
+Name:Giant Wizard Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Giant Wizard
+PT:4/4
+
+@u_4_4_sphinx_flying
+Name:Sphinx Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Sphinx
+PT:4/4
+K:Flying
+
+@u_5_5_dragon_spirit_flying
+Name:Dragon Spirit Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Dragon Spirit
+PT:5/5
+K:Flying
+
+@u_5_5_wall_defender
+Name:Wall Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Wall
+PT:5/5
+K:Defender
+
+@u_6_5_leviathan_hexproof
+Name:Leviathan Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Leviathan
+PT:6/5
+K:Hexproof
+
+@u_6_6_whale_hatches_kraken
+Name:Whale Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Whale
+PT:6/6
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ When this token dies, create a 9/9 blue Kraken creature token.
+SVar:TrigToken:DB$ Token | TokenScript$ u_9_9_kraken | TokenOwner$ You
+SVar:SacMe:1
+
+@u_8_8_kraken
+Name:Kraken Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Kraken
+PT:8/8
+
+@u_8_8_kraken_hexproof
+Name:Kraken Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Kraken
+PT:8/8
+K:Hexproof
+
+@u_8_8_leviathan_hexproof
+Name:Leviathan Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Leviathan
+PT:8/8
+K:Hexproof
+
+@u_8_8_octopus
+Name:Octopus Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Octopus
+PT:8/8
+
+@u_9_9_kraken
+Name:Kraken Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Kraken
+PT:9/9
+
+@u_empower
+Name:Token
+ManaCost:no cost
+Colors:blue
+Types:Planeswalker
+Loyalty:0
+A:AB$ Surveil | Cost$ SubCounter<1/LOYALTY> | Amount$ 1 | Planeswalker$ True | SpellDescription$ Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)
+A:AB$ Draw | Cost$ SubCounter<3/LOYALTY> | Planeswalker$ True | Defined$ You | NumCards$ 1 | SpellDescription$ Draw a card.
+
+@u_empower_jace
+Name:Jace Token
+ManaCost:no cost
+Colors:blue
+Types:Planeswalker Jace
+Loyalty:0
+A:AB$ Surveil | Cost$ SubCounter<1/LOYALTY> | Amount$ 1 | Planeswalker$ True | SpellDescription$ Surveil 1. (Look at the top card of your library. You may put it into your graveyard.)
+A:AB$ Draw | Cost$ SubCounter<3/LOYALTY> | Planeswalker$ True | Defined$ You | NumCards$ 1 | SpellDescription$ Draw a card.
+
+@u_m1_m1_squid
+Name:Squid Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Squid
+PT:-1/-1
+
+@u_x_x_dog_illusion_cardsinhand
+Name:Dog Illusion Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Dog Illusion
+PT:*/*
+S:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ X | SetToughness$ X | Description$ This creature's power and toughness are each equal to twice the number of cards in your hand.
+SVar:X:Count$ValidHand Card.YouOwn/Times.2
+
+@u_x_x_illusion
+Name:Illusion Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Illusion
+PT:*/*
+
+@u_x_x_orb_flying
+Name:Orb Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Orb
+PT:*/*
+K:Flying
+
+@u_x_x_shark_flying
+Name:Shark Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Shark
+PT:*/*
+K:Flying
+
+@u_x_x_spirit_flying
+Name:Spirit Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Spirit
+PT:*/*
+K:Flying
+
+@u_x_x_zombie
+Name:Zombie Token
+ManaCost:no cost
+Colors:blue
+Types:Creature Zombie
+PT:*/*
+
+@ub_1_1_faerie_flying
+Name:Faerie Token
+ManaCost:no cost
+Colors:blue,black
+Types:Creature Faerie
+PT:1/1
+K:Flying
+
+@ub_1_1_faerie_rogue_flying
+Name:Faerie Rogue Token
+ManaCost:no cost
+Colors:blue,black
+Types:Creature Faerie Rogue
+PT:1/1
+K:Flying
+
+@ub_1_1_horror_flying
+Name:Horror Token
+ManaCost:no cost
+Colors:blue,black
+Types:Creature Horror
+PT:1/1
+K:Flying
+
+@ub_1_1_zombie_wizard
+Name:Zombie Wizard Token
+ManaCost:no cost
+Colors:blue,black
+Types:Creature Zombie Wizard
+PT:1/1
+
+@ub_2_2_zombie_rogue
+Name:Zombie Rogue Token
+ManaCost:no cost
+Colors:blue,black
+Types:Creature Zombie Rogue
+PT:2/2
+
+@ub_2_3_nightmare_mill
+Name:Nightmare Token
+ManaCost:no cost
+Colors:blue,black
+Types:Creature Nightmare
+PT:2/3
+T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ DBExile | TriggerDescription$ Whenever this creature attacks or blocks, each opponent exiles the top two cards of their library.
+T:Mode$ Blocks | ValidCard$ Card.Self | Execute$ DBExile | Secondary$ True | TriggerDescription$ Whenever this creature attacks or blocks, each opponent exiles the top two cards of their library.
+SVar:DBExile:DB$ Dig | Defined$ Player.Opponent | DigNum$ 2 | ChangeNum$ All | DestinationZone$ Exile
+
+@ub_x_x_zombie_menace
+Name:Zombie Token
+ManaCost:no cost
+Colors:blue,black
+Types:Creature Zombie
+PT:*/*
+K:Menace
+
+@undercity
+Name:Undercity
+ManaCost:no cost
+Types:Dungeon Undercity
+K:You can't enter this dungeon unless you "venture into Undercity."
+K:Dungeon:Entrance,Forge,Well,Trap,Arena,Stash,Archives,Catacombs,Throne
+SVar:Entrance:DB$ ChangeZone | Origin$ Library | Destination$ Hand | ChangeType$ Land.Basic | ChangeTypeDesc$ basic land | RoomName$ Secret Entrance | NextRoom$ Forge,Well | SpellDescription$ Search your library for a basic land card, reveal it, put it into your hand, then shuffle.
+SVar:Forge:DB$ PutCounter | ValidTgts$ Creature | CounterType$ P1P1 | CounterNum$ 2 | RoomName$ Forge | NextRoom$ Trap,Arena | SpellDescription$ Put two +1/+1 counters on target creature.
+SVar:Well:DB$ Scry | ScryNum$ 2 | RoomName$ Lost Well | NextRoom$ Arena,Stash | SpellDescription$ Scry 2.
+SVar:Trap:DB$ LoseLife | ValidTgts$ Player | LifeAmount$ 5 | RoomName$ Trap! | NextRoom$ Archives | SpellDescription$ Target player loses 5 life.
+SVar:Arena:DB$ Goad | ValidTgts$ Creature | RoomName$ Arena | NextRoom$ Archives,Catacombs | SpellDescription$ Goad target creature.
+SVar:Stash:DB$ Token | TokenScript$ c_a_treasure_sac | RoomName$ Stash | NextRoom$ Catacombs | SpellDescription$ Create a Treasure token.
+SVar:Archives:DB$ Draw | RoomName$ Archive | NextRoom$ Throne | SpellDescription$ Draw a card.
+SVar:Catacombs:DB$ Token | TokenScript$ b_4_1_skeleton_menace | RoomName$ Catacombs | NextRoom$ Throne | SpellDescription$ Create a 4/1 black Skeleton creature token with menace.
+SVar:Throne:DB$ Dig | DigNum$ 10 | Reveal$ True | ChangeValid$ Creature | DestinationZone$ Battlefield | WithCounters$ P1P1 | WithCountersAmount$ 3 | RememberChanged$ True | LibraryPosition2$ 0 | SkipReorder$ True | SubAbility$ DBPump | RoomName$ Throne of the Dead Three | SpellDescription$ Reveal the top ten cards of your library. Put a creature card from among them onto the battlefield with three +1/+1 counters on it. It gains hexproof until your next turn. Then shuffle.
+SVar:DBPump:DB$ Pump | Defined$ Remembered | KW$ Hexproof | Duration$ UntilYourNextTurn | SubAbility$ DBShuffle
+SVar:DBShuffle:DB$ Shuffle | SubAbility$ DBCleanup
+SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
+
+@ur_1_1_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:blue,red
+Types:Creature Elemental
+PT:1/1
+
+@ur_1_1_insect_flying_haste
+Name:Insect Token
+ManaCost:no cost
+Colors:blue,red
+Types:Creature Insect
+PT:1/1
+K:Flying
+K:Haste
+
+@ur_1_1_otter_prowess
+Name:Otter Token
+ManaCost:no cost
+Colors:blue,red
+Types:Creature Otter
+PT:1/1
+K:Prowess
+
+@ur_3_3_elemental_flying
+Name:Elemental Token
+ManaCost:no cost
+Colors:blue,red
+Types:Creature Elemental
+PT:3/3
+K:Flying
+
+@ur_4_4_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:blue,red
+Types:Creature Elemental
+PT:4/4
+
+@ur_5_5_elemental_flying
+Name:Elemental Token
+ManaCost:no cost
+Colors:blue,red
+Types:Creature Elemental
+PT:5/5
+K:Flying
+
+@ur_x_x_elemental_flying_haste
+Name:Elemental Token
+ManaCost:no cost
+Colors:blue,red
+Types:Creature Elemental
+PT:*/*
+K:Flying
+K:Haste
+
+@ur_x_x_weird
+Name:Weird Token
+ManaCost:no cost
+Colors:blue,red
+Types:Creature Weird
+PT:*/*
+
+@urami
+Name:Urami
+ManaCost:no cost
+Colors:black
+Types:Legendary Creature Demon Spirit
+PT:5/5
+K:Flying
+
+@vecna
+Name:Vecna
+ManaCost:no cost
+Colors:black
+Types:Legendary Creature Zombie God
+PT:8/8
+K:Indestructible
+
+@voja
+Name:Voja
+ManaCost:no cost
+Colors:white,green
+Types:Legendary Creature Wolf
+PT:2/2
+
+@voja_fenstalker
+Name:Voja Fenstalker
+ManaCost:no cost
+Colors:white,green
+Types:Legendary Creature Wolf
+PT:5/5
+K:Trample
+
+@voja_friend_to_elves
+Name:Voja, Friend to Elves
+ManaCost:no cost
+Colors:white,green
+Types:Legendary Creature Wolf
+PT:3/3
+
+@volos_journal
+Name:Volo's Journal
+ManaCost:no cost
+Types:Legendary Artifact Book
+K:Hexproof
+T:Mode$ SpellCast | ValidCard$ Creature | ValidActivatingPlayer$ You | Execute$ TrigNoteType | TriggerZones$ Battlefield | TriggerDescription$ Whenever you cast a creature spell, note one of its creature types that hasn't been noted for CARDNAME.
+SVar:TrigNoteType:DB$ ChooseType | Type$ Creature | TypesFromDefined$ TriggeredCard | Note$ True
+
+@volraths_laboratory
+Name:ChosenType Token
+ManaCost:no cost
+Types:Creature
+PT:2/2
+
+@w_0_0_spirit_flying
+Name:Spirit Token
+ManaCost:no cost
+Colors:white
+Types:Creature Spirit
+PT:0/0
+K:Flying
+
+@w_0_1_caribou
+Name:Caribou Token
+ManaCost:no cost
+Colors:white
+Types:Creature Caribou
+PT:0/1
+
+@w_0_1_deserter
+Name:Deserter Token
+ManaCost:no cost
+Colors:white
+Types:Creature Deserter
+PT:0/1
+
+@w_0_1_goat
+Name:Goat Token
+ManaCost:no cost
+Colors:white
+Types:Creature Goat
+PT:0/1
+
+@w_0_1_human_nophasingin
+Name:Human Token
+ManaCost:no cost
+Colors:white
+Types:Creature Human
+PT:0/1
+S:Mode$ CantPhaseIn | ValidCard$ Card.phasedOutPermanent | Description$ Permanents can't phase in.
+
+@w_0_3_wall_defender
+Name:Wall Token
+ManaCost:no cost
+Colors:white
+Types:Creature Wall
+PT:0/3
+K:Defender
+
+@w_0_4_wall_defender
+Name:Wall Token
+ManaCost:no cost
+Colors:white
+Types:Creature Wall
+PT:0/4
+K:Defender
+
+@w_0_4_wall_defender_flying
+Name:Wall Token
+ManaCost:no cost
+Colors:white
+Types:Creature Wall
+PT:0/4
+K:Defender
+K:Flying
+
+@w_1_1_a_clown_robot
+Name:Clown Robot Token
+ManaCost:no cost
+Colors:white
+Types:Artifact Creature Clown Robot
+PT:1/1
+
+@w_1_1_a_toy
+Name:Toy Token
+ManaCost:no cost
+Colors:white
+Types:Artifact Creature Toy
+PT:1/1
+
+@w_1_1_ally
+Name:Ally Token
+ManaCost:no cost
+Colors:white
+Types:Creature Ally
+PT:1/1
+
+@w_1_1_bird_flying
+Name:Bird Token
+ManaCost:no cost
+Colors:white
+Types:Creature Bird
+PT:1/1
+K:Flying
+
+@w_1_1_bird_soldier_flying
+Name:Bird Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Creature Bird Soldier
+PT:1/1
+K:Flying
+
+@w_1_1_cat
+Name:Cat Token
+ManaCost:no cost
+Colors:white
+Types:Creature Cat
+PT:1/1
+
+@w_1_1_cat_bird_flying
+Name:Cat Bird Token
+ManaCost:no cost
+Colors:white
+Types:Creature Cat Bird
+PT:1/1
+K:Flying
+
+@w_1_1_cat_lifelink
+Name:Cat Token
+ManaCost:no cost
+Colors:white
+Types:Creature Cat
+PT:1/1
+K:Lifelink
+
+@w_1_1_cat_loyalty
+Name:Cat Token
+ManaCost:no cost
+Colors:white
+Types:Creature Cat
+PT:1/1
+A:AB$ PutCounterAll | Cost$ T | ValidCards$ Planeswalker.YouCtrl | CounterType$ LOYALTY | CounterNum$ 1 | SpellDescription$ Put a loyalty counter on each planeswalker you control.
+
+@w_1_1_cat_soldier_vigilance
+Name:Cat Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Creature Cat Soldier
+PT:1/1
+K:Vigilance
+
+@w_1_1_citizen
+Name:Citizen Token
+ManaCost:no cost
+Colors:white
+Types:Creature Citizen
+PT:1/1
+
+@w_1_1_cleric_lifelink
+Name:Cleric Token
+ManaCost:no cost
+Colors:white
+Types:Creature Cleric
+PT:1/1
+K:Lifelink
+
+@w_1_1_dog
+Name:Dog Token
+ManaCost:no cost
+Colors:white
+Types:Creature Dog
+PT:1/1
+
+@w_1_1_e_glimmer
+Name:Glimmer Token
+ManaCost:no cost
+Colors:white
+Types:Enchantment Creature Glimmer
+PT:1/1
+
+@w_1_1_e_soldier
+Name:Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Enchantment Creature Soldier
+PT:1/1
+
+@w_1_1_halfling
+Name:Halfling Token
+ManaCost:no cost
+Colors:white
+Types:Creature Halfling
+PT:1/1
+
+@w_1_1_human
+Name:Human Token
+ManaCost:no cost
+Colors:white
+Types:Creature Human
+PT:1/1
+
+@w_1_1_human_doctor_reduce
+Name:Human Token
+ManaCost:no cost
+Colors:white
+Types:Creature Human
+PT:1/1
+S:Mode$ ReduceCost | ValidCard$ Doctor | Type$ Spell | Activator$ You | Amount$ 1 | Description$ Doctor spells you cast cost {1} less to cast.
+
+@w_1_1_human_noble_vanishing_prevention
+Name:Human Noble Token
+ManaCost:no cost
+Colors:white
+Types:Creature Human Noble
+PT:1/1
+K:Vanishing:3
+K:Prevent all damage that would be dealt to CARDNAME.
+
+@w_1_1_human_rogue
+Name:Human Rogue Token
+ManaCost:no cost
+Colors:white
+Types:Creature Human Rogue
+PT:1/1
+
+@w_1_1_human_soldier
+Name:Human Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Creature Human Soldier
+PT:1/1
+
+@w_1_1_human_ward
+Name:Human Token
+ManaCost:no cost
+Colors:white
+Types:Creature Human
+PT:1/1
+K:Ward:2
+
+@w_1_1_human_warrior
+Name:Human Warrior Token
+ManaCost:no cost
+Colors:white
+Types:Creature Human Warrior
+PT:1/1
+
+@w_1_1_kithkin_soldier
+Name:Kithkin Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Creature Kithkin Soldier
+PT:1/1
+
+@w_1_1_knight_banding
+Name:Knight Token
+ManaCost:no cost
+Colors:white
+Types:Creature Knight
+PT:1/1
+K:Banding
+
+@w_1_1_kor_ally
+Name:Kor Ally Token
+ManaCost:no cost
+Colors:white
+Types:Creature Kor Ally
+PT:1/1
+
+@w_1_1_kor_soldier
+Name:Kor Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Creature Kor Soldier
+PT:1/1
+
+@w_1_1_kor_warrior
+Name:Kor Warrior Token
+ManaCost:no cost
+Colors:white
+Types:Creature Kor Warrior
+PT:1/1
+
+@w_1_1_monk_prowess
+Name:Monk Token
+ManaCost:no cost
+Colors:white
+Types:Creature Monk
+PT:1/1
+K:Prowess
+
+@w_1_1_mouse
+Name:Mouse Token
+ManaCost:no cost
+Colors:white
+Types:Creature Mouse
+PT:1/1
+
+@w_1_1_ninja_turtle_spirit
+Name:Ninja Turtle Spirit Token
+ManaCost:no cost
+Colors:white
+Types:Creature Ninja Turtle Spirit
+PT:1/1
+
+@w_1_1_pegasus_flying
+Name:Pegasus Token
+ManaCost:no cost
+Colors:white
+Types:Creature Pegasus
+PT:1/1
+K:Flying
+
+@w_1_1_rabbit
+Name:Rabbit Token
+ManaCost:no cost
+Colors:white
+Types:Creature Rabbit
+PT:1/1
+
+@w_1_1_sheep
+Name:Sheep Token
+ManaCost:no cost
+Colors:white
+Types:Creature Sheep
+PT:1/1
+
+@w_1_1_soldier
+Name:Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Creature Soldier
+PT:1/1
+
+@w_1_1_soldier_ally
+Name:Soldier Ally Token
+ManaCost:no cost
+Colors:white
+Types:Creature Soldier Ally
+PT:1/1
+
+@w_1_1_soldier_lifelink
+Name:Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Creature Soldier
+PT:1/1
+K:Lifelink
+
+@w_1_1_spirit
+Name:Spirit Token
+ManaCost:no cost
+Colors:white
+Types:Creature Spirit
+PT:1/1
+
+@w_1_1_spirit_flying
+Name:Spirit Token
+ManaCost:no cost
+Colors:white
+Types:Creature Spirit
+PT:1/1
+K:Flying
+
+@w_1_1_tribble_noblock
+Name:Tribble Token
+ManaCost:no cost
+Colors:white
+Types:Creature Tribble
+PT:1/1
+S:Mode$ CantBlock | ValidCard$ Creature.Self | Description$ This token can't block.
+
+@w_1_1_vampire_lifelink
+Name:Vampire Token
+ManaCost:no cost
+Colors:white
+Types:Creature Vampire
+PT:1/1
+K:Lifelink
+
+@w_1_1_warrior
+Name:Warrior Token
+ManaCost:no cost
+Colors:white
+Types:Creature Warrior
+PT:1/1
+
+@w_1_1_warrior_vigilance
+Name:Warrior Token
+ManaCost:no cost
+Colors:white
+Types:Creature Warrior
+PT:1/1
+K:Vigilance
+
+@w_1_1_zombie
+Name:Zombie Token
+ManaCost:no cost
+Colors:white
+Types:Creature Zombie
+PT:1/1
+
+@w_1_2_moogle_lifelink
+Name:Moogle Token
+ManaCost:no cost
+Colors:white
+Types:Creature Moogle
+PT:1/2
+K:Lifelink
+
+@w_1_2_soldier_defender
+Name:Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Creature Soldier
+PT:1/2
+K:Defender
+
+@w_1_3_wall_defender
+Name:Wall Token
+ManaCost:no cost
+Colors:white
+Types:Creature Wall
+PT:1/3
+K:Defender
+
+@w_2_1_cat_warrior
+Name:Cat Warrior Token
+ManaCost:no cost
+Colors:white
+Types:Creature Cat Warrior
+PT:2/1
+
+@w_2_1_e_cleric
+Name:Cleric Token
+ManaCost:no cost
+Colors:white
+Types:Enchantment Creature Cleric
+PT:2/1
+
+@w_2_1_insect_flying
+Name:Insect Token
+ManaCost:no cost
+Colors:white
+Types:Creature Insect
+PT:2/1
+K:Flying
+
+@w_2_2_alien
+Name:Alien Token
+ManaCost:no cost
+Colors:white
+Types:Creature Alien
+PT:2/2
+
+@w_2_2_astartes_warrior_vigilance
+Name:Astartes Warrior Token
+ManaCost:no cost
+Colors:white
+Types:Creature Astartes Warrior
+PT:2/2
+K:Vigilance
+
+@w_2_2_cat
+Name:Cat Token
+ManaCost:no cost
+Colors:white
+Types:Creature Cat
+PT:2/2
+
+@w_2_2_cat_beast
+Name:Cat Beast Token
+ManaCost:no cost
+Colors:white
+Types:Creature Cat Beast
+PT:2/2
+
+@w_2_2_cat_flying
+Name:Cat Token
+ManaCost:no cost
+Colors:white
+Types:Creature Cat
+PT:2/2
+K:Flying
+
+@w_2_2_dinosaur_soldier
+Name:Dinosaur Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Creature Dinosaur Soldier
+PT:2/2
+
+@w_2_2_e_nymph
+Name:Nymph Token
+ManaCost:no cost
+Colors:white
+Types:Enchantment Creature Nymph
+PT:2/2
+
+@w_2_2_fox_vigilance
+Name:Fox Token
+ManaCost:no cost
+Colors:white
+Types:Creature Fox
+PT:2/2
+K:Vigilance
+
+@w_2_2_griffin_flying
+Name:Griffin Token
+ManaCost:no cost
+Colors:white
+Types:Creature Griffin
+PT:2/2
+K:Flying
+
+@w_2_2_horse_horsemanship
+Name:Horse Token
+ManaCost:no cost
+Colors:white
+Types:Creature Horse
+PT:2/2
+S:Mode$ Continuous | Affected$ Doctor.YouCtrl | AddKeyword$ Horsemanship | Description$ Doctors you control have horsemanship. (They can't be blocked except by creatures with horsemanship.)
+
+@w_2_2_human_knight_artifact_pump
+Name:Human Knight Token
+ManaCost:no cost
+Colors:white
+Types:Creature Human Knight
+PT:2/2
+S:Mode$ Continuous | Affected$ Card.Self | CheckSVar$ X | AddPower$ 2 | AddToughness$ 2 | Description$ This token gets +2/+2 as long as an artifact entered the battlefield under your control this turn.
+SVar:X:Count$ThisTurnEntered_Battlefield_Artifact.YouCtrl
+
+@w_2_2_knight
+Name:Knight Token
+ManaCost:no cost
+Colors:white
+Types:Creature Knight
+PT:2/2
+
+@w_2_2_knight_ally
+Name:Knight Ally Token
+ManaCost:no cost
+Colors:white
+Types:Creature Knight Ally
+PT:2/2
+
+@w_2_2_knight_first_strike
+Name:Knight Token
+ManaCost:no cost
+Colors:white
+Types:Creature Knight
+PT:2/2
+K:First Strike
+
+@w_2_2_knight_pro_red
+Name:Knight Token
+ManaCost:no cost
+Colors:white
+Types:Creature Knight
+PT:2/2
+K:Protection from red
+
+@w_2_2_knight_vigilance
+Name:Knight Token
+ManaCost:no cost
+Colors:white
+Types:Creature Knight
+PT:2/2
+K:Vigilance
+
+@w_2_2_ox
+Name:Ox Token
+ManaCost:no cost
+Colors:white
+Types:Creature Ox
+PT:2/2
+
+@w_2_2_pegasus_flying
+Name:Pegasus Token
+ManaCost:no cost
+Colors:white
+Types:Creature Pegasus
+PT:2/2
+K:Flying
+
+@w_2_2_performer
+Name:Performer Token
+ManaCost:no cost
+Colors:white
+Types:Creature Performer
+PT:2/2
+
+@w_2_2_reflection
+Name:Reflection Token
+ManaCost:no cost
+Colors:white
+Types:Creature Reflection
+PT:2/2
+
+@w_2_2_samurai_double_strike
+Name:Samurai Token
+ManaCost:no cost
+Colors:white
+Types:Creature Samurai
+PT:2/2
+K:Double Strike
+
+@w_2_2_samurai_vigilance
+Name:Samurai Token
+ManaCost:no cost
+Colors:white
+Types:Creature Samurai
+PT:2/2
+K:Vigilance
+
+@w_2_2_soldier
+Name:Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Creature Soldier
+PT:2/2
+
+@w_2_2_soldier_vigilance
+Name:Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Creature Soldier
+PT:2/2
+K:Vigilance
+
+@w_2_2_spirit_flying
+Name:Spirit Token
+ManaCost:no cost
+Colors:white
+Types:Creature Spirit
+PT:2/2
+K:Flying
+
+@w_2_2_unicorn
+Name:Unicorn Token
+ManaCost:no cost
+Colors:white
+Types:Creature Unicorn
+PT:2/2
+
+@w_2_4_ox
+Name:Ox Token
+ManaCost:no cost
+Colors:white
+Types:Creature Ox
+PT:2/4
+
+@w_3_1_spirit_flying
+Name:Spirit Token
+ManaCost:no cost
+Colors:white
+Types:Creature Spirit
+PT:3/1
+K:Flying
+
+@w_3_2_hero_vigilance
+Name:Hero Token
+ManaCost:no cost
+Colors:white
+Types:Creature Hero
+PT:3/2
+K:Vigilance
+
+@w_3_3_angel_flying
+Name:Angel Token
+ManaCost:no cost
+Colors:white
+Types:Creature Angel
+PT:3/3
+K:Flying
+
+@w_3_3_bird_flying
+Name:Bird Token
+ManaCost:no cost
+Colors:white
+Types:Creature Bird
+PT:3/3
+K:Flying
+
+@w_3_3_bird_flying_attacks
+Name:Bird Token
+ManaCost:no cost
+Colors:white
+Types:Creature Bird
+PT:3/3
+K:Flying
+T:Mode$ Attacks | ValidCard$ Card.Self | TriggerZones$ Battlefield | Execute$ TrigPump | TriggerDescription$ Whenever this creature attacks, target attacking creature gains flying until end of turn.
+SVar:TrigPump:DB$ Pump | ValidTgts$ Creature.attacking | TgtPrompt$ Select target attacking creature | KW$ Flying
+SVar:HasAttackEffect:TRUE
+
+@w_3_3_knight
+Name:Knight Token
+ManaCost:no cost
+Colors:white
+Types:Creature Knight
+PT:3/3
+
+@w_3_3_spirit_flying
+Name:Spirit Token
+ManaCost:no cost
+Colors:white
+Types:Creature Spirit
+PT:3/3
+K:Flying
+
+@w_3_4_bird_flying
+Name:Bird Token
+ManaCost:no cost
+Colors:white
+Types:Creature Bird
+PT:3/4
+K:Flying
+
+@w_4_4_alien_rhino
+Name:Alien Rhino Token
+ManaCost:no cost
+Colors:white
+Types:Creature Alien Rhino
+PT:4/4
+
+@w_4_4_angel_flying
+Name:Angel Token
+ManaCost:no cost
+Colors:white
+Types:Creature Angel
+PT:4/4
+K:Flying
+
+@w_4_4_angel_flying_vigilance
+Name:Angel Token
+ManaCost:no cost
+Colors:white
+Types:Creature Angel
+PT:4/4
+K:Flying
+K:Vigilance
+
+@w_4_4_angel_warrior_flying
+Name:Angel Warrior Token
+ManaCost:no cost
+Colors:white
+Types:Creature Angel Warrior
+PT:4/4
+K:Flying
+
+@w_4_4_angel_warrior_flying_vigilance
+Name:Angel Warrior Token
+ManaCost:no cost
+Colors:white
+Types:Creature Angel Warrior
+PT:4/4
+K:Flying
+K:Vigilance
+
+@w_4_4_avatar_flying
+Name:Avatar Token
+ManaCost:no cost
+Colors:white
+Types:Creature Avatar
+PT:4/4
+K:Flying
+
+@w_4_4_beast_lonely
+Name:Beast Token
+ManaCost:no cost
+Colors:white
+Types:Creature Beast
+PT:4/4
+K:CARDNAME can't attack or block alone.
+
+@w_4_4_bird_soldier_flying
+Name:Bird Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Creature Bird Soldier
+PT:4/4
+K:Flying
+
+@w_4_4_elemental_flying
+Name:Elemental Token
+ManaCost:no cost
+Colors:white
+Types:Creature Elemental
+PT:4/4
+K:Flying
+
+@w_4_4_spirit_flying
+Name:Spirit Token
+ManaCost:no cost
+Colors:white
+Types:Creature Spirit
+PT:4/4
+K:Flying
+
+@w_5_5_giant_warrior
+Name:Giant Warrior Token
+ManaCost:no cost
+Colors:white
+Types:Creature Giant Warrior
+PT:5/5
+
+@w_5_5_horse
+Name:Horse Token
+ManaCost:no cost
+Colors:white
+Types:Creature Horse
+PT:5/5
+
+@w_x_x_a_gnome_soldier_total_artifacts_creatures
+Name:Gnome Soldier Token
+ManaCost:no cost
+Colors:white
+Types:Artifact Creature Gnome Soldier
+PT:*/*
+S:Mode$ Continuous | SetPower$ X | SetToughness$ X | CharacteristicDefining$ True | Description$ This creature's power and toughness are each equal to the number of artifacts and/or creatures you control.
+SVar:X:Count$Valid Artifact.YouCtrl,Creature.YouCtrl
+
+@w_x_x_avatar
+Name:Avatar Token
+ManaCost:no cost
+Colors:white
+Types:Creature Avatar
+PT:*/*
+
+@w_x_x_avatar_life_total
+Name:Avatar Token
+ManaCost:no cost
+Colors:white
+Types:Creature Avatar
+PT:*/*
+S:Mode$ Continuous | SetPower$ X | SetToughness$ X | CharacteristicDefining$ True | Description$ This creature's power and toughness are each equal to your life total.
+SVar:X:Count$YourLifeTotal
+
+@w_x_x_reflection
+Name:Reflection Token
+ManaCost:no cost
+Colors:white
+Types:Creature Reflection
+PT:*/*
+
+@w_x_x_spirit
+Name:Spirit Token
+ManaCost:no cost
+Colors:white
+Types:Creature Spirit
+PT:*/*
+
+@w_x_x_spirit_cleric_total_spirits
+Name:Spirit Cleric Token
+ManaCost:no cost
+Colors:white
+Types:Creature Spirit Cleric
+PT:*/*
+S:Mode$ Continuous | CharacteristicDefining$ True | SetPower$ TokenX | SetToughness$ TokenX | Description$ This creature's power and toughness are each equal to the number of Spirits you control.
+SVar:TokenX:Count$Valid Spirit.YouCtrl
+
+@walker
+Name:Walker
+ManaCost:no cost
+Colors:black
+Types:Creature Zombie
+PT:2/2
+
+@wasp
+Name:Wasp
+ManaCost:no cost
+Types:Artifact Creature Insect
+PT:1/1
+K:Flying
+
+@wasteland_survival_guide
+Name:Wasteland Survival Guide
+ManaCost:no cost
+Types:Artifact Book Equipment
+S:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ X | AddToughness$ X | Description$ Equipped creature gets +1/+1 for each quest counter among permanents you control.
+SVar:X:Count$Valid Card.Permanent+YouCtrl$CardCounters.QUEST
+K:Equip:1
+
+@wb_1_1_cleric_deathpact
+Name:Cleric Token
+ManaCost:no cost
+Colors:white,black
+Types:Creature Cleric
+PT:1/1
+A:AB$ ChangeZone | Cost$ 3 W B B T Sac<1/CARDNAME> | ChangeType$ Card.namedDeathpact Angel+YouOwn | Mandatory$ True | ChangeNum$ 1 | Origin$ Graveyard | Destination$ Battlefield | Hidden$ True | SpellDescription$ Return a card named Deathpact Angel from your graveyard to the battlefield.
+
+@wb_1_1_human_cleric
+Name:Human Cleric Token
+ManaCost:no cost
+Colors:white,black
+Types:Creature Human Cleric
+PT:1/1
+
+@wb_1_1_inkling_flying
+Name:Inkling Token
+ManaCost:no cost
+Colors:white,black
+Types:Creature Inkling
+PT:1/1
+K:Flying
+
+@wb_1_1_spirit_flying
+Name:Spirit Token
+ManaCost:no cost
+Colors:white,black
+Types:Creature Spirit
+PT:1/1
+K:Flying
+
+@wb_1_1_vampire_lifelink
+Name:Vampire Token
+ManaCost:no cost
+Colors:white,black
+Types:Creature Vampire
+PT:1/1
+K:Lifelink
+
+@wb_2_1_inkling_flying
+Name:Inkling Token
+ManaCost:no cost
+Colors:white,black
+Types:Creature Inkling
+PT:2/1
+K:Flying
+
+@wb_4_3_vampire_demon_flying
+Name:Vampire Demon Token
+ManaCost:no cost
+Colors:white,black
+Types:Creature Vampire Demon
+PT:4/3
+K:Flying
+
+@wb_x_x_e_spirit_experience
+Name:Spirit Token
+ManaCost:no cost
+Colors:white,black
+Types:Enchantment Creature Spirit
+PT:*/*
+S:Mode$ Continuous | SetPower$ X | SetToughness$ X | CharacteristicDefining$ True | Description$ This creature's power and toughness are each equal to the number of experience counters you have.
+SVar:X:Count$YourCountersExperience
+
+@wirefly
+Name:Wirefly
+ManaCost:no cost
+Types:Artifact Creature Insect
+PT:2/2
+K:Flying
+
+@wolves_of_the_hunt
+Name:Wolves of the Hunt
+ManaCost:no cost
+Colors:green
+Types:Creature Wolf
+PT:1/1
+K:Bands with other:Creature.namedWolves of the Hunt:creatures named Wolves of the Hunt
+
+@wood
+Name:Wood
+ManaCost:no cost
+Colors:green
+Types:Creature Wall
+PT:0/1
+K:Defender
+
+@wu_1_1_bird_flying
+Name:Bird Token
+ManaCost:no cost
+Colors:white,blue
+Types:Creature Bird
+PT:1/1
+K:Flying
+
+@wu_1_1_merfolk
+Name:Merfolk Token
+ManaCost:no cost
+Colors:white,blue
+Types:Creature Merfolk
+PT:1/1
+
+@wu_2_2_detective
+Name:Detective Token
+ManaCost:no cost
+Colors:white,blue
+Types:Creature Detective
+PT:2/2
+
+@wu_2_2_knight_vigilance
+Name:Knight Token
+ManaCost:no cost
+Colors:white,blue
+Types:Creature Knight
+PT:2/2
+K:Vigilance
+
+@wu_4_4_a_golem
+Name:Golem Token
+ManaCost:no cost
+Colors:white,blue
+Types:Artifact Creature Golem
+PT:4/4
+
+@wu_4_4_elemental
+Name:Elemental Token
+ManaCost:no cost
+Colors:white,blue
+Types:Creature Elemental
+PT:4/4
+
+@wu_4_4_sphinx_flying_vigilance
+Name:Sphinx Token
+ManaCost:no cost
+Colors:white,blue
+Types:Creature Sphinx
+PT:4/4
+K:Flying
+K:Vigilance
+
+@yellow_hat
+Name:Yellow Hat
+ManaCost:no cost
+Types:Legendary Artifact Equipment
+K:Equip:2
+S:Mode$ Continuous | Affected$ Creature.EquippedBy | AddPower$ 4 | AddToughness$ 4 | AddKeyword$ Lifelink | Description$ Equipped creature gets +4/+4 and gains lifelink.
+
+@zabu
+Name:Zabu
+ManaCost:no cost
+Colors:green
+Types:Legendary Creature Cat
+PT:2/2
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Land.YouCtrl | TriggerZones$ Battlefield | Execute$ TrigPutCounter | TriggerDescription$ Landfall — Whenever a land you control enters, put a +1/+1 counter on CARDNAME.
+SVar:TrigPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1
+SVar:BuffedBy:Land
+
+@zeppelin
+Name:Zeppelin
+ManaCost:no cost
+Types:Artifact Vehicle
+PT:5/5
+K:Flying
+K:Crew:3

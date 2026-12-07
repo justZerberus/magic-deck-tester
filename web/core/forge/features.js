@@ -1,0 +1,113 @@
+// Everything a Forge script needs from the engine, as feature strings ("api:Draw", "api:Draw.NumCards",
+// "valid:YouCtrl", "count:Valid", "cost:Sac", "kw:Flying" …). A card runs fully automatically when the registry
+// supports every feature of it; a top-level ability runs when its own features are supported.
+import { parseScript, params, svarParams } from './parse.js';
+import { supported } from './registry.js';
+
+// Parameters that only feed texts, prompts or Forge's AI: they never change what happens.
+const IGNORE = /^(?:SpellDescription|TriggerDescription|StackDescription|Description|TgtPrompt|IsCurse|Secondary|Image|SacMessage|ListTitle|Separator|ShowChoice|ChoiceTitle|AITgts|AILogic|AIPreference|Activation|PumpZone)$|Desc(?:ription)?$|Prompt$|Title$|^AI/;
+const VALID = /^Valid|^Affected$|Present$|^ChangeType$|^SacValid$|^Choices$|^ChangeValid$|^RestrictValid$|^DiscardValid$|^TargetsValid$|^RevealValid$|^AllValid$/;
+const DEFINED = /Defined/;
+const COST = /^(?:Cost|UnlessCost)$/;
+const HEADS = { SP: 'api', AB: 'api', DB: 'api', ST: 'api', Mode: 'trig', Event: 'repl' };
+const CMP = /^([A-Za-z]+?)(EQ|NE|LT|LE|GT|GE)/;
+// Words in Valid expressions that name a kind of object rather than a property ("Card.Self", "Player.Opponent").
+const OBJECT_WORDS = new Set(['Card', 'Permanent', 'Spell', 'Any', 'Player', 'Opponent', 'You', 'Emblem', 'Ability', 'Activated', 'Triggered', 'Object']);
+const COLORS = new Set(['White', 'Blue', 'Black', 'Red', 'Green']);
+
+/** Feature names of one Valid property: "cmcLE2" -> cmc#cmp, "nonLand" -> nonType, "Goblin" -> Type. */
+function prop(p, types) {
+  let n = p.replace(/^!/, '').split(' ')[0];
+  if (!n) return null;
+  if (types.has(n) || OBJECT_WORDS.has(n)) return 'Type';
+  if (COLORS.has(n)) return 'Color';
+  if (/^non/.test(n) && (types.has(n.slice(3)) || COLORS.has(n.slice(3)))) return 'nonType';
+  const m = n.match(CMP);
+  if (m) return `${m[1]}#cmp`;
+  return n.replace(/_.*$/, '').replace(/\d.*$/, '');
+}
+
+export function validFeats(v, types, out) {
+  for (const alt of v.split(/[,&]/)) {
+    const parts = alt.trim().split(/[.+]/);
+    for (const p of parts.slice(1)) { const n = prop(p, types); if (n) out.add(`valid:${n}`); }
+    if (parts[0] && !types.has(parts[0]) && !OBJECT_WORDS.has(parts[0]) && !COLORS.has(parts[0])) out.add(`valid:${prop(parts[0], types)}`);
+  }
+}
+
+function countFeats(v, types, out) {
+  const m = v.match(/^(\w+)\$(\w*)/);
+  if (!m) { if (!/^-?\d+$/.test(v.trim())) out.add('count:?'); return; }
+  out.add(m[1] === 'Count' ? `count:${m[2]}` : `count:${m[1]}.${m[2]}`);
+  if (m[1] === 'Count' && /^Valid/.test(m[2])) validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
+  for (const op of v.matchAll(/\/(\w+)\./g)) out.add(`countop:${op[1]}`);
+}
+
+export function costFeats(v, out) {
+  for (const part of v.trim().split(/\s+(?![^<]*>)/)) {
+    if (!part) continue;
+    if (/^(?:\d+|[WUBRGCSX]|[WUBRG2C]\/[WUBRGP])$/.test(part)) out.add('cost:Mana');
+    else out.add(`cost:${part.replace(/<.*$/, '')}`);
+  }
+}
+
+/** Walk one ability/trigger/static/replacement (params) and everything it refers to. */
+function walk(p, kind, face, types, out, seen) {
+  const [head, name] = Object.entries(p)[0] || [];
+  const k = HEADS[head] === 'trig' && kind !== 'trig' ? kind : HEADS[head] || kind;
+  const id = `${k}:${name}`;
+  out.add(id);
+  for (const [pk, v] of Object.entries(p).slice(1)) {
+    if (IGNORE.test(pk)) continue;
+    out.add(`${id}.${pk}`);
+    const refs = v.split(/[,&]/).map(s => s.trim());
+    if (refs.every(r => r in face.svars)) { // SubAbility$ DBDraw, Execute$ TrigToken, NumCards$ X …
+      const sub = /Static/.test(pk) ? 'static' : /Replacement/.test(pk) ? 'repl' : 'trig';
+      for (const r of refs) {
+        const sp = svarParams(face.svars[r]);
+        if (sp) { if (!seen.has(r)) { seen.add(r); walk(sp, sub, face, types, out, seen); } }
+        else countFeats(face.svars[r], types, out);
+      }
+      continue;
+    }
+    if (VALID.test(pk)) validFeats(v, types, out);
+    else if (DEFINED.test(pk)) out.add(`defined:${v.split(/[ .,&]/)[0]}`);
+    else if (COST.test(pk)) costFeats(v, out);
+  }
+}
+
+/**
+ * Features of a card's script, per top-level part: [{id: 'A0' | 'T1' | 'S0' | 'R0' | 'K:Flying' | 'card', feats: Set}].
+ * types: every card type and subtype word (typeWords()), to tell types from properties in Valid expressions.
+ */
+export function scriptParts(block, types) {
+  const card = parseScript(block), parts = [];
+  if (card.mode) parts.push({ id: 'card', feats: new Set([`mode:${card.mode}`]) });
+  card.faces.forEach((f, fi) => {
+    const tag = fi ? `${fi}:` : '', add = (id, fn) => { const out = new Set(); fn(out); parts.push({ id: tag + id, feats: out }); };
+    f.abilities.forEach((p, i) => add(`A${i}`, o => walk(p, 'api', f, types, o, new Set())));
+    f.triggers.forEach((p, i) => add(`T${i}`, o => walk(p, 'trig', f, types, o, new Set())));
+    f.statics.forEach((p, i) => add(`S${i}`, o => walk(p, 'static', f, types, o, new Set())));
+    f.replacements.forEach((p, i) => add(`R${i}`, o => walk(p, 'repl', f, types, o, new Set())));
+    for (const kw of f.keywords) {
+      const [name, ...args] = kw.split(':');
+      add(`K:${name}`, o => {
+        o.add(`kw:${name}`);
+        for (const a of args) { const sp = a in f.svars && svarParams(f.svars[a]); if (sp) walk(sp, 'api', f, types, o, new Set([a])); }
+      });
+    }
+  });
+  return parts;
+}
+
+export const scriptFeatures = (block, types) => new Set(scriptParts(block, types).flatMap(p => [...p.feats]));
+export const missing = feats => [...feats].filter(f => !supported(f));
+
+/** All type words of the scripts (card types, supertypes, subtypes). */
+export function typeWords(cardsText) {
+  const t = new Set();
+  for (const m of cardsText.matchAll(/^Types:(.*)$/gm)) for (const w of m[1].trim().split(/\s+/)) t.add(w);
+  return t;
+}
+
+export { params };

@@ -100,7 +100,7 @@ Was die App nicht versteht, zeigt sie als **„manuell ausführen“** mit dem K
 
 ### Grenzen
 
-Eine vollständige Regel-Engine für alle über 27.000 Karten gibt es hier nicht. Gemessen an den 5250 meistgespielten Commander-Karten (EDHREC-Rang bei Scryfall) laufen derzeit rund 57 % aller Karten komplett ohne Handarbeit, bei den Top 100 alle und bei den Top 1000 rund 81 %. `node tools/coverage.mjs <Ordner mit Scryfall-Suchseiten>` misst das nach. Bekannte Vereinfachungen:
+Eine vollständige Regel-Engine für alle über 32.000 Commander-legalen Karten gibt es hier noch nicht. Gemessen an den 5000 meistgespielten Commander-Karten (EDHREC-Rang bei Scryfall) laufen derzeit rund 58 % aller Karten komplett ohne Handarbeit, bei den Top 100 alle und bei den Top 1000 rund 81 %. `node tools/coverage.mjs` misst das nach (lädt einmal die Scryfall-Bulk-Daten) und zeigt auch den Stand der neuen Engine mit Forge-Skripten. Bekannte Vereinfachungen:
 
 - Im Solo-Spiel sind Gegner „Goldfische“: keine Gegnerzüge, keine Blocker, keine Antworten. Echte Gegner gibt es am Mehrspieler-Tisch.
 - Am Tisch handelst du nur in deinem eigenen Zug oder wenn du gefragt wirst (Blocker, Abwerfen …). Spontanzauber im Zug eines anderen und Neutralisieren gibt es nicht. Zaubersprüche verrechnen sich sofort.
@@ -127,6 +127,8 @@ Die App ist eine Web-App ohne Build-Schritt (`web/`, Preact + htm), die eine sch
 ```bash
 npm test                      # Regel-Engine (Node 22)
 npm run test:live             # Abgleich mit echten Scryfall-Daten
+node tools/coverage.mjs       # Abdeckung: welche Karten automatisch laufen, was fehlt
+node tools/forge-import.mjs   # Forge-Kartenskripte neu einlesen (z. B. nach neuen Sets)
 python3 -m http.server -d web # im Browser testen: http://localhost:8000
 ./gradlew assembleDebug       # APK bauen (Android SDK nötig)
 ```
