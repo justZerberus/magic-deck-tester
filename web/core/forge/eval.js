@@ -242,3 +242,38 @@ support('count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount'].map(w => `c
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount');
 support('valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
   ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`));
+
+// --- conditions ----------------------------------------------------------------------------------------------------
+export const ZONES = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
+const zoneIds = (s, zone) => (zone === 'battlefield' ? s.battlefield : zone === 'stack' ? s.stack : zone === 'exile' ? s.exile : zone === 'command' ? s.command : s.players.flatMap(p => p[zone]));
+/** Number of objects in a Forge zone matching a Valid expression. */
+export const present = (s, sa, expr, zone = 'Battlefield') => zoneIds(s, ZONES[zone] || 'battlefield').filter(id => valid(s, id, expr, sa)).length;
+const NAMED = { // Forge Condition$ words (ability words)
+  PlayerTurn: (s, sa) => s.turn.active === sa.ctrl,
+  NotPlayerTurn: (s, sa) => s.turn.active !== sa.ctrl,
+  Metalcraft: (s, sa) => present(s, sa, 'Artifact.YouCtrl') >= 3, // 702.? ability word: three or more artifacts
+  Threshold: (s, sa) => s.players[sa.ctrl].graveyard.length >= 7,
+  Hellbent: (s, sa) => s.players[sa.ctrl].hand.length === 0,
+  Delirium: (s, sa) => new Set(s.players[sa.ctrl].graveyard.flatMap(id => ch(s, s.objs[id]).types)).size >= 4,
+};
+/**
+ * Forge conditions of an ability (Condition…$), a trigger or a static (CheckSVar$, IsPresent$, Condition$): all must hold.
+ * Unknown named conditions throw (the part is then reported as not automated).
+ */
+export function conditionsHold(s, sa, p) {
+  const chk = p.ConditionCheckSVar ?? p.CheckSVar;
+  if (chk != null && !compare(s, sa, amount(s, sa, chk), p.ConditionSVarCompare ?? p.SVarCompare ?? 'GE1')) return false;
+  const pres = p.ConditionPresent ?? p.IsPresent;
+  if (pres != null) {
+    const n = p.ConditionDefined ? defined(s, sa, p.ConditionDefined).filter(r => valid(s, r, pres, sa)).length : present(s, sa, pres, p.ConditionZone ?? p.PresentZone);
+    if (!compare(s, sa, n, p.ConditionCompare ?? p.PresentCompare ?? 'GE1')) return false;
+  }
+  if (p.Condition) {
+    if (!NAMED[p.Condition]) throw new Error(`Bedingung ${p.Condition} nicht unterstützt`);
+    if (!NAMED[p.Condition](s, sa)) return false;
+  }
+  return true;
+}
+const CONDS = ['ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDefined'];
+support(...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
+  ...Object.keys(NAMED).map(n => `cond:${n}`));

@@ -26,7 +26,7 @@ function moveAll(s, sa, p, ids) {
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal',
   'RememberChanged', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber'], (s, sa, p) => {
   const origins = zones(p.Origin);
-  if (p.ValidTgts || (p.Defined && !p.Hidden)) {
+  if (p.ValidTgts || p.Defined) { // Hidden$ with Defined$: those cards (Forge)
     const ids = affectedObjects(s, sa, p).filter(id => s.objs[id] && (!origins.length || origins.includes(s.objs[id].zone)));
     if (p.Optional && ids.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Ausführen?', default: true })) return;
     moveAll(s, sa, p, ids);

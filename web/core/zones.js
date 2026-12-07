@@ -27,6 +27,9 @@ function unlink(s, o) {
   }
 }
 
+/** Set by replace.js: replacement effects for zone changes (614). */
+export const hooks = { moving: null, entering: null };
+
 /**
  * Move object `id` to zone `to` (for library/hand/graveyard: its owner's). opts: {ctrl, pos: 'top'|'bottom', tapped, face}.
  * Returns the new object (or null if a commander went to the command zone instead, or a token ceased to exist).
@@ -37,6 +40,7 @@ export function move(s, id, to, opts = {}) {
   // 903.9b: a commander that would go to its owner's hand or library may go to the command zone instead
   if ((to === 'hand' || to === 'library') && isCommander(s, o) && o.zone !== 'command' &&
       ask(s, { seat: o.owner, kind: 'yesno', prompt: `${def(o.def).name} in die Kommandozone statt ${to === 'hand' ? 'auf die Hand' : 'in die Bibliothek'}?`, default: true })) to = 'command';
+  if (hooks.moving && hooks.moving(s, o, to) === null) return null; // 614: the move was replaced
   s.lki[id] = snapshot(s, o);
   unlink(s, o);
   delete s.objs[id];
@@ -47,6 +51,7 @@ export function move(s, id, to, opts = {}) {
   if (to === 'battlefield') Object.assign(n, { tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: entryCounters(s, n) });
   if (to === 'graveyard' || to === 'exile') { if (isCommander(s, n)) n.cmdReturn = true; } // 704.6d
   s.objs[n.id] = n;
+  if (to === 'battlefield') hooks.entering?.(s, n, o.zone); // 614.12
   s.events.push({ type: 'ChangesZone', id: n.id, old: id, origin: o.zone, destination: to });
   if (o.zone === 'battlefield') s.left.push(id); // 603.10a look-back
   const list = zoneOf(s, to, n.owner);

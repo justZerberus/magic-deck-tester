@@ -1,6 +1,6 @@
 // Primitive game actions used by rules and card effects (701 keyword actions, 120 damage, 119 life).
 import { ch, hasKw, is, newObj, isCommander, log } from './state.js';
-import { move, obj, entryCounters } from './zones.js';
+import { move, obj, entryCounters, hooks as zoneHooks } from './zones.js';
 import { shuffle as rngShuffle } from './rng.js';
 
 const P = seat => `p${seat}`;
@@ -132,6 +132,7 @@ export function createToken(s, defKey, ctrl, opts = {}) {
   const o = newObj(s, { card: null, def: defKey, owner: ctrl, ctrl, zone: 'battlefield', token: true,
     tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: {} });
   o.counters = entryCounters(s, o);
+  zoneHooks.entering?.(s, o, null); // 614.12
   s.battlefield.push(o.id);
   s.events.push({ type: 'ChangesZone', id: o.id, old: null, origin: null, destination: 'battlefield' }, { type: 'TokenCreated', card: o.id });
   return o;

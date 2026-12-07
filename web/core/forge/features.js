@@ -72,6 +72,7 @@ function walk(p, kind, face, types, out, seen) {
     }
     if (VALID.test(pk)) validFeats(v, types, out);
     else if (DEFINED.test(pk)) out.add(`defined:${v.split(/[ .,&]/)[0]}`);
+    else if (pk === 'Condition') out.add(`cond:${v}`);
     else if (COST.test(pk)) costFeats(v, out);
   }
 }

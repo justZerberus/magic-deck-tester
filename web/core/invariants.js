@@ -11,7 +11,8 @@ export function invariants(s) {
     if (!s.objs[id]) out.push(`Objekt ${id} in ${z} fehlt`);
     else if (s.objs[id].zone !== z) out.push(`Objekt ${id}: zone ${s.objs[id].zone}, liegt aber in ${z}`);
   }
-  for (const id of Object.keys(s.objs)) if (!seen.has(+id)) out.push(`Objekt ${id} liegt in keiner Zone`);
+  // while a decision is pending, the unit is half done: an object can be between zones (e.g. "pay 2 life or it enters tapped")
+  if (!s.decision) for (const id of Object.keys(s.objs)) if (!seen.has(+id)) out.push(`Objekt ${id} liegt in keiner Zone`);
   for (const p of s.players) {
     if (!p.lost && p.life <= 0 && !s.decision) out.push(`${p.name} lebt mit ${p.life} Leben`); // 704.5a
     if (p.lost && [...p.library, ...p.hand, ...p.graveyard].length) out.push(`${p.name} ist ausgeschieden, hat aber noch Karten`); // 800.4a

@@ -2,7 +2,7 @@
 // A stack object stores {ab, face, targets: {nodeKey: [ref]}, x}; at runtime it becomes an "sa" with helpers.
 import { svarParams } from './parse.js';
 import { support } from './registry.js';
-import { valid, amount, defined } from './eval.js';
+import { valid, amount, defined, conditionsHold } from './eval.js';
 import { ch, hasKw, log, living } from '../state.js';
 import { obj } from '../zones.js';
 import { isPlayerRef, seatOf, playerRef, protectedFrom } from '../ops.js';
@@ -146,7 +146,7 @@ export function execute(s, sa, tree) {
     const api = apiOf(p), fn = EFFECTS[api];
     if (!fn) { log(s, `Nicht automatisch: ${api} (${def(sa.def).name})`); continue; }
     try {
-      if (!conditionsMet(s, sa, p)) continue;
+      if (!conditionsHold(s, sa, p)) continue;
       if (p.UnlessCost && unlessPaid(s, sa, p)) continue;
       if (p.RememberTargets === 'True') sa.remembered.push(...(sa.targets[key] || [])); // before fn: the old ids stay readable as LKI
       fn(s, sa, p);
@@ -167,17 +167,6 @@ function unlessPaid(s, sa, p) {
   return false;
 }
 support('api:*.UnlessCost', 'api:*.UnlessPayer');
-
-/** Forge conditions (ConditionCheckSVar, ConditionDefined …) — only the common ones for now. */
-function conditionsMet(s, sa, p) {
-  if (p.ConditionCheckSVar) {
-    const v = amount(s, sa, p.ConditionCheckSVar), cmp = p.ConditionSVarCompare || 'GE1';
-    const m = cmp.match(/^(EQ|NE|LT|LE|GT|GE)(.+)$/), rhs = amount(s, sa, m[2]);
-    return { EQ: v === rhs, NE: v !== rhs, LT: v < rhs, LE: v <= rhs, GT: v > rhs, GE: v >= rhs }[m[1]];
-  }
-  return true;
-}
-support('api:*.ConditionCheckSVar', 'api:*.ConditionSVarCompare');
 
 /** Helpers for effects: players and objects a node acts on (targets, else Defined, else a default). */
 export function affected(s, sa, p, dflt = 'You') {

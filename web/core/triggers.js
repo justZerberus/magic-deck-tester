@@ -7,7 +7,7 @@ import { ch, hasKw, apnap, log, living, is } from './state.js';
 import { def } from './db.js';
 import { ask, Illegal } from './ask.js';
 import { obj } from './zones.js';
-import { valid, amount } from './forge/eval.js';
+import { valid, amount, conditionsHold } from './forge/eval.js';
 import { support } from './forge/registry.js';
 import { chooseTargets, runtime, nodes, paramsOf, apiOf } from './forge/ability.js';
 import { playerRef, isPlayerRef } from './ops.js';
@@ -127,19 +127,8 @@ export function triggersOf(s, o) {
   return [...printed, ...(c.grantedTriggers || []), ...keywordTriggers(c.keywords || [])];
 }
 
-const CMP = { EQ: (a, b) => a === b, NE: (a, b) => a !== b, LT: (a, b) => a < b, LE: (a, b) => a <= b, GT: (a, b) => a > b, GE: (a, b) => a >= b };
-const compare = (n, cmp, sa, s) => { const m = (cmp || 'GE1').match(/^(EQ|NE|LT|LE|GT|GE)(.+)$/); return CMP[m[1]](n, amount(s, sa, m[2])); };
-
 /** 603.4 intervening "if" (Forge CheckSVar / IsPresent conditions on the trigger). */
-export function conditionHolds(s, t, sa) {
-  if (t.CheckSVar && !compare(amount(s, sa, t.CheckSVar), t.SVarCompare, sa, s)) return false;
-  if (t.IsPresent) {
-    const zone = Z[t.PresentZone || 'Battlefield'] || 'battlefield';
-    const ids = zone === 'battlefield' ? s.battlefield : zone === 'stack' ? s.stack : zone === 'exile' ? s.exile : s.players.flatMap(p => p[zone]);
-    if (!compare(ids.filter(id => valid(s, id, t.IsPresent, sa)).length, t.PresentCompare || 'GE1', sa, s)) return false;
-  }
-  return true;
-}
+export const conditionHolds = (s, t, sa) => conditionsHold(s, sa, t);
 
 /** Objects whose triggers can see the current events: battlefield, objects that just left it (LKI), other zones on request. */
 function candidates(s) {

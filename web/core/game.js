@@ -8,6 +8,7 @@ import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters } from 
 import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf } from './triggers.js';
+import { cantUntap } from './replace.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan } from './mana.js';
 import { parseCost, manaOf, tapsSelf } from './costs.js';
@@ -141,7 +142,7 @@ function nextStep(s) {
   const a = t.active;
   switch (t.step) {
     case 'untap': // 502.3
-      for (const id of s.battlefield) if (s.objs[id].ctrl === a) s.objs[id].tapped = false;
+      for (const id of s.battlefield) if (s.objs[id].ctrl === a && !cantUntap(s, s.objs[id])) s.objs[id].tapped = false;
       t.priority = null; // 502.4
       break;
     case 'draw': draw(s, a, 1); break; // 504.1, 103.8c
@@ -427,7 +428,7 @@ hooks.payUnless = (s, seat, costStr, sa, p) => {
   const str = /^[A-Z]\w*$/.test(costStr) && sa.svars[costStr] ? String(amount(s, sa, costStr)) : costStr;
   const parts = parseCost(str);
   if (!canPay(s, seat, parts, null)) return false;
-  if (!ask(s, { seat, kind: 'yesno', prompt: `${str} bezahlen? (sonst: ${p.SpellDescription || apiOf(p)})`, default: true })) return false;
+  if (!ask(s, { seat, kind: 'yesno', prompt: `${str} bezahlen? (sonst: ${p.SpellDescription || (p.ETB ? 'kommt getappt ins Spiel' : apiOf(p))})`, default: true })) return false;
   payCost(s, seat, parts, { src: null, x: 0, label: `${def(sa.def).name}`, sa });
   log(s, `${s.players[seat].name} bezahlt ${str}`);
   return true;
