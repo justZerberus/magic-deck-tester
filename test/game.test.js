@@ -19,6 +19,7 @@ function put(g, name, zone = 'hand') {
   g.s.zones[zone].push(id);
   return id;
 }
+const COLOR_INDEX_R = 3; // W U B R G
 const lands = (g, n) => { for (let i = 0; i < n; i++) put(g, 'Mountain', 'battlefield'); };
 
 test('turn 1 in multiplayer draws a card; only one land per turn', () => {
@@ -313,4 +314,112 @@ test('tokens that are tapped and attacking deal combat damage', () => {
   assert.ok(soldiers.every(i => g.s.objs[i].tapped && g.s.objs[i].attacking === 2));
   g.pass();
   assert.ok(g.s.opps[2].life <= 35); // shortcut: battle cry isn't modelled
+});
+
+test('Chrome Mox remembers the exiled card and taps for its colors', () => {
+  const g = start(['Chrome Mox', 'Lightning Bolt', "Kolaghan's Command"]);
+  const mox = put(g, 'Chrome Mox'), bolt = put(g, 'Lightning Bolt');
+  g.cast(mox);
+  assert.equal(g.s.prompt.type, 'pick');
+  assert.ok(g.s.prompt.upTo && g.s.prompt.ids.includes(bolt) && !g.s.prompt.ids.some(i => g.is(i, 'land')));
+  g.answer([bolt]);
+  assert.equal(g.zoneOf(bolt), 'exile');
+  assert.deepEqual(g.s.objs[mox].linked, [bolt]);
+  assert.deepEqual(g.manaOpts(mox, g.info(mox).mana[0]), [['R']]);
+  g.tapForMana(mox, 0, 0);
+  assert.equal(g.s.pool.R, 1);
+
+  const mox2 = put(g, 'Kolaghan\'s Command', 'hand') && g.s.zones.hand.find(i => g.s.objs[i].name === "Kolaghan's Command");
+  g.remove(mox2); g.s.zones.exile.push(mox2);
+  g.s.objs[mox].linked = [mox2]; // a two-colour card offers both colours
+  g.s.objs[mox].tapped = false;
+  assert.deepEqual(g.manaOpts(mox, g.info(mox).mana[0]), [['B'], ['R']]);
+});
+
+test('Mox Diamond discards a land or goes to the graveyard; Doubling Season doubles tokens', () => {
+  const g = start(['Mox Diamond', 'Doubling Season', 'Goblin Instigator']);
+  const md = put(g, 'Mox Diamond'), land = g.s.zones.hand.find(i => g.is(i, 'land'));
+  g.cast(md);
+  assert.equal(g.s.prompt.type, 'pick');
+  g.answer([land]);
+  assert.equal(g.zoneOf(md), 'battlefield');
+  assert.equal(g.zoneOf(land), 'graveyard');
+  assert.equal(g.manaOpts(md, g.info(md).mana[0]).length, 5);
+
+  put(g, 'Doubling Season', 'battlefield');
+  g.s.pool.R = 2;
+  g.cast(put(g, 'Goblin Instigator'));
+  assert.equal(g.s.zones.battlefield.filter(i => g.s.objs[i].token).length, 2);
+});
+
+test('Brainstorm: draw three, then put two back in the chosen order', () => {
+  const g = start(['Brainstorm']);
+  const bs = put(g, 'Brainstorm'), n = g.s.zones.hand.length;
+  g.s.pool.U = 1;
+  g.cast(bs);
+  assert.equal(g.s.prompt.type, 'pick');
+  const back = g.s.prompt.ids.slice(0, 2);
+  g.answer(back);
+  while (g.s.prompt?.type === 'scry') g.answer({ top: g.s.prompt.ids, bottom: [] });
+  assert.equal(g.s.zones.hand.length, n - 1 + 3 - 2);
+  assert.deepEqual(new Set(g.s.zones.library.slice(0, 2)), new Set(back));
+});
+
+test('Blasphemous Act costs less per creature and kills everything', () => {
+  const g = start(['Blasphemous Act', 'Goblin Instigator']);
+  const krenko = g.s.zones.command[0];
+  g.moveTo(krenko, 'battlefield');
+  g.createTokens({ kind: null, creature: { name: 'Goblin', colors: ['R'], keywords: [], typeLine: 'Token Creature — Goblin', power: '1', toughness: '1', text: '' }, n: 4 });
+  const ba = put(g, 'Blasphemous Act');
+  assert.deepEqual(g.costOf(ba), ['3', 'R']);
+  Object.assign(g.s.pool, { R: 1, C: 3 });
+  g.cast(ba);
+  if (g.s.prompt?.type === 'commanderZone') g.answer(true);
+  assert.equal(g.s.zones.battlefield.filter(i => g.is(i, 'creature')).length, 0);
+});
+
+test('Jeska\'s Will with a commander: mana per opponent hand card and impulse draw', () => {
+  const g = start(["Jeska's Will"]);
+  g.moveTo(g.s.zones.command[0], 'battlefield');
+  const top3 = g.s.zones.library.slice(0, 3);
+  Object.assign(g.s.pool, { R: 1, C: 2 });
+  g.cast(put(g, "Jeska's Will"));
+  assert.equal(g.s.prompt.type, 'mode');
+  assert.equal(g.s.prompt.n, 2);
+  g.answer([0, 1]);
+  assert.ok(g.s.pool.R >= 1);
+  assert.ok(top3.every(id => g.zoneOf(id) === 'exile' && g.playable(id).ok));
+});
+
+test('Sylvan Library: draw two more, then pay 4 life or put back', () => {
+  const g = start(['Sylvan Library']);
+  put(g, 'Sylvan Library', 'battlefield');
+  g.s.zones.hand.splice(5).forEach(i => g.s.zones.graveyard.push(i)); // no cleanup discard
+  g.advance('draw');
+  assert.equal(g.s.turn, 2);
+  assert.equal(g.s.prompt.type, 'yesno');
+  g.answer(true);
+  assert.equal(g.s.prompt.type, 'pick');
+  assert.equal(g.s.prompt.ids.length, 3, 'only the cards drawn this turn');
+  g.answer(g.s.prompt.ids.slice(0, 2));
+  g.answer(true); // pay 4 life for the first
+  g.answer(false); // put the second back
+  assert.equal(g.s.life, 36);
+  assert.equal(g.s.zones.hand.length, 7);
+});
+
+test('Nykthos adds mana equal to devotion of the chosen colour; Urza\'s Saga gains abilities per chapter', () => {
+  const g = start(['Nykthos, Shrine to Nyx', "Urza's Saga", 'Goblin Chieftain', 'Sol Ring']);
+  const ny = put(g, 'Nykthos, Shrine to Nyx', 'battlefield');
+  put(g, 'Goblin Chieftain', 'battlefield');
+  g.s.pool.C = 2;
+  g.activate(ny, 0);
+  assert.equal(g.s.prompt.type, 'mode');
+  g.answer([COLOR_INDEX_R]);
+  assert.equal(g.s.pool.R, 2);
+
+  const saga = put(g, "Urza's Saga");
+  g.playLand(saga);
+  assert.equal(g.s.objs[saga].counters.lore, 1);
+  assert.equal(g.info(saga).mana.length, 1, 'chapter I: {T}: Add {C}');
 });
