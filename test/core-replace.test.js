@@ -52,3 +52,45 @@ test('replace: "exile it instead" (Rest in Peace): no graveyard, no dies trigger
   assert.deepEqual(s.players.map(p => p.graveyard.length), [0, 0]);
   assert.equal(s.stack.length, 0, 'Blood Artist did not trigger');
 });
+
+// --- damage (614.1a, 615, 616.1) ------------------------------------------------------------------------------
+const bolt = (s, target, seat = 0) => passRound(answer(act(s, seat, { type: 'cast', id: find(s, 'Lightning Bolt') }), [target]));
+
+test('replace: damage doubled (Furnace of Rath), +2 (Torbran); with both the affected player picks the order (616.1)', () => {
+  let s = bolt(table([{ hand: ['Lightning Bolt'], battlefield: ['Furnace of Rath', 'Mountain'] }, {}]), 'p1');
+  assert.equal(s.players[1].life, 34);
+  s = table([{ hand: ['Lightning Bolt'], battlefield: ['Furnace of Rath', 'Torbran, Thane of Red Fell', 'Mountain'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  s = passRound(answer(s, ['p1']));
+  assert.equal(s.decision?.seat, 1, 'the damaged player chooses');
+  const torbran = s.decision.ask.options.find(o => /plus 2/.test(o.label)).i;
+  s = answer(s, [torbran]); // (3 + 2) * 2
+  assert.equal(s.players[1].life, 30);
+  assert.ok(s.log.some(l => /Schaden 3 → 5/.test(l)));
+});
+
+test('replace: damage redirected to the enchanted creature (Pariah, 614.9)', () => {
+  let s = table([{ battlefield: ['Pariah', 'Grizzly Bears'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { active: 1 });
+  s.objs[find(s, 'Pariah')].attachedTo = find(s, 'Grizzly Bears');
+  s = bolt(s, 'p0', 1);
+  assert.equal(s.players[0].life, 40);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
+});
+
+test('replace: Fog prevents all combat damage this turn (615); the effect ends with the turn', () => {
+  let s = table([{ battlefield: ['Grizzly Bears'] }, { hand: ['Fog'], battlefield: ['Forest'] }], { step: 'begincombat' });
+  s = pass(s);
+  s = passRound(act(s, 1, { type: 'cast', id: find(s, 'Fog') }));
+  while (s.decision?.ask.kind !== 'attackers') s = pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+  while (s.turn.step !== 'main2') s = s.decision ? answer(s, s.decision.ask.default) : pass(s);
+  assert.equal(s.players[1].life, 40);
+  assert.ok(s.log.some(l => /verhindert/.test(l)));
+  while (s.turn.active === 0) s = s.decision ? answer(s, s.decision.ask.default) : pass(s);
+  assert.ok(!s.command.some(id => s.objs[id].effect), 'gone at end of turn');
+});
+
+test('replace: prevent half the damage, rounded up (Gisela, ReplaceDamage 615.7)', () => {
+  const s = bolt(table([{ hand: ['Lightning Bolt'], battlefield: ['Mountain'] }, { battlefield: ['Gisela, Blade of Goldnight'] }]), 'p1');
+  assert.equal(s.players[1].life, 39);
+});

@@ -1,47 +1,85 @@
-// 614 replacement effects from Forge R: lines: zone changes (614.1, 614.12 "enters tapped/with counters") and
-// "can't happen" untaps (Layer$ CantHappen).
+// 614 replacement effects from Forge R: lines: zone changes (614.1, 614.12 "enters tapped/with counters"), damage
+// (614.1a, 615 prevention; 616 order) and "can't happen" untaps (Layer$ CantHappen). Effects (Forge Effect$ with
+// ReplacementEffects$) carry their own in the command zone.
 import { hooks } from './zones.js';
 import { def } from './db.js';
 import { ch, log } from './state.js';
 import { ask, Ask, Illegal } from './ask.js';
-import { valid, conditionsHold, ZONES, amount } from './forge/eval.js';
-import { addCounters } from './ops.js';
+import { valid, conditionsHold, ZONES, amount, CMP } from './forge/eval.js';
+import { addCounters, isPlayerRef, seatOf } from './ops.js';
 import { runtime, nodes, execute } from './forge/ability.js';
 import { support } from './forge/registry.js';
 
 const zoneOk = (v, zone) => !v || v === 'Any' || v === 'All' || v.split(',').some(z => ZONES[z.trim()] === zone);
 const applied = new Set(); // 614.5: a replacement effect applies to an event only once (per running replacement)
 
-/** Replacement effects for an event that could apply to o: its own (614.12, from wherever it is) and those of permanents. */
+/** Replacement effects of one object for an event: a card's R: lines (none if it lost its abilities), an effect's own. */
+function replacementsOf(s, o, event) {
+  const list = o.effect ? o.replacements || [] : def(o.def)?.faces[o.face || 0]?.replacements || [];
+  return list.some(r => r.Event === event) && (o.effect || !ch(s, o).noAbilities) ? list : [];
+}
+
+/** Replacement effects for an event that could apply to o: its own (614.12, from wherever it is), those of permanents and of effects. */
 function candidates(s, o, event) {
   const out = [];
-  const add = (src, self) => {
-    const f = def(src.def)?.faces[src.face || 0];
-    if (!f?.replacements.some(r => r.Event === event) || ch(s, src).noAbilities) return;
-    f.replacements.forEach((r, i) => {
-      if (r.Event !== event || /Card\.Self\b/.test(r.ValidCard || '') !== self) return;
-      if (!self && r.ActiveZones && !zoneOk(r.ActiveZones, 'battlefield')) return; // shortcut: replacements active outside the battlefield only for the card itself
-      out.push({ src, r, k: `${src.id}:${i}` });
-    });
-  };
-  add(o, true);
-  for (const id of s.battlefield) if (id !== o.id) add(s.objs[id], false);
+  const add = (src, self) => replacementsOf(s, src, event).forEach((r, i) => {
+    if (r.Event !== event || (!src.effect && /Card\.Self\b/.test(r.ValidCard || '') !== self)) return;
+    if (!self && !src.effect && r.ActiveZones && !zoneOk(r.ActiveZones, 'battlefield')) return; // shortcut: replacements active outside the battlefield only for the card itself
+    out.push({ src, r, k: `${src.id}:${i}` });
+  });
+  if (o) add(o, true);
+  for (const id of [...s.battlefield, ...s.command.filter(id => s.objs[id].effect)]) if (id !== o?.id) add(s.objs[id], false);
   return out;
 }
 
-const sourceSa = (s, c, extra) => Object.assign(runtime(s, { src: c.src.id, ctrl: c.src.ctrl ?? c.src.owner, def: c.src.def, face: c.src.face, ab: c.r.ReplaceWith, ability: true }), extra);
+const sourceSa = (s, c, extra) => Object.assign(runtime(s, { src: c.src.id, ctrl: c.src.ctrl ?? c.src.owner, def: c.src.def, face: c.src.face, ab: c.r.ReplaceWith,
+  ability: true, remembered: c.src.remembered }), extra);
 
-/** 616.1: if several apply, the affected object's controller chooses one, then the rest are checked again. */
+/** 616.1: if several apply, the affected player (or the affected object's controller) chooses one. */
+const pick = (s, seat, list) => (list.length === 1 ? list[0] : list[ask(s, { seat, kind: 'mode', prompt: 'Welcher Ersatzeffekt zuerst?',
+  options: list.map((x, i) => ({ i, label: x.r.Description || def(x.src.def).name })), min: 1, max: 1, default: [0] })[0]]);
+
 function applyAll(s, o, list, run) {
   let todo = list;
   while (todo.length) {
-    const c = todo.length === 1 ? todo[0] : todo[ask(s, { seat: o.ctrl ?? o.owner, kind: 'choose', prompt: 'Welcher Ersatzeffekt zuerst?',
-      options: todo.map((x, i) => ({ i, label: x.r.Description || def(x.src.def).name })), min: 1, max: 1, default: [0] })[0].i ?? 0];
+    const c = pick(s, o.ctrl ?? o.owner, todo);
     applied.add(c.k);
     try { if (run(c) === false) return false; } finally { applied.delete(c.k); }
     todo = todo.filter(x => x !== c);
   }
   return true;
+}
+
+/**
+ * Damage about to be dealt (ops.js dealDamages): d = {src, target, n, combat}. Each applicable effect is applied once (614.5),
+ * in the order the affected player chooses (616.1); after each, the rest are checked again (616.1e: the target may have changed).
+ * Prevent$: 615 prevents it all; ReplaceWith$: ReplaceEffect (amount, target) and ReplaceDamage (prevent some) update d,
+ * anything else replaces the damage (614.6).
+ */
+hooks.damage = (s, d) => guard(s, s.objs[d.src] || { def: null }, () => {
+  const done = new Set();
+  while (d.n > 0) {
+    const list = candidates(s, null, 'DamageDone').filter(c => !done.has(c.k) && (guard(s, c.src, () => damageApplies(s, c, d)) || (done.add(c.k), false)));
+    if (!list.length) return;
+    const c = pick(s, isPlayerRef(d.target) ? seatOf(d.target) : s.objs[d.target]?.ctrl ?? 0, list), name = def(c.src.def)?.name;
+    done.add(c.k);
+    if (c.r.Prevent === 'True') { log(s, `${name}: ${d.n} Schaden verhindert`); d.n = 0; return; }
+    const sa = sourceSa(s, c, { replacing: d }), before = d.n;
+    d.updated = false;
+    execute(s, sa, nodes(sa.face, c.r.ReplaceWith));
+    if (!d.updated && c.r.ReplacementResult !== 'Updated') { log(s, `${name}: Schaden ersetzt`); d.n = 0; return; }
+    if (d.n !== before) log(s, `${name}: Schaden ${before} → ${d.n}`);
+  }
+});
+
+function damageApplies(s, c, d) {
+  const r = c.r;
+  if (r.IsCombat && (r.IsCombat === 'True') !== !!d.combat) return false;
+  const sa = sourceSa(s, c, { replacing: d });
+  if (r.ValidSource && !valid(s, d.src, r.ValidSource, sa)) return false;
+  if (r.ValidTarget && !valid(s, d.target, r.ValidTarget, sa)) return false;
+  if (r.DamageAmount) { const m = r.DamageAmount.match(/^(EQ|NE|LT|LE|GT|GE)(.+)$/); if (!CMP[m[1]](d.n, amount(s, sa, m[2]))) return false; }
+  return conditionsHold(s, sa, r);
 }
 
 /** Unsupported parts of a replacement are logged and skipped (like effects in execute). */
@@ -88,5 +126,6 @@ export function cantUntap(s, o) {
 }
 
 support(...['ValidCard', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer'].map(p => `repl:Moved.${p}`), 'repl:Moved',
+  'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition'].map(c => `repl:*.${c}`));

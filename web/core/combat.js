@@ -2,7 +2,7 @@
 // (802.4), first-strike damage step (510.4), damage divided among blockers as the attacker's controller chooses (510.1c).
 import { ch, is, hasKw, opponents, apnap, sick, log } from './state.js';
 import { ask } from './ask.js';
-import { dealDamage, playerRef, isPlayerRef, seatOf, protectedFrom } from './ops.js';
+import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom } from './ops.js';
 import { support } from './forge/registry.js';
 import { cantBlock, cantBeBlockedBy, mustAttack } from './statics.js';
 import { valid } from './forge/eval.js';
@@ -149,6 +149,6 @@ export function combatDamage(s, first) {
     const p = ch(s, s.objs[id]).p;
     if (p > 0) deals.push([id, attacker, p]); // 510.1d
   }
-  for (const [src, target, n] of deals) dealDamage(s, src, target, n, true); // 510.2 (shortcut: one by one, not one simultaneous event; M9 with damage replacement)
+  dealDamages(s, deals.map(([src, target, n]) => ({ src, target, n, combat: true }))); // 510.2: all at once
   if (first) c.dealtFirst = [...new Set(deals.map(d => d[0]))];
 }

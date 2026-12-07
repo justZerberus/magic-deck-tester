@@ -8,7 +8,7 @@ import { isTypeWord } from '../db.js';
 
 const COLORS = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
 const OBJECT_WORDS = { Card: () => true, Object: () => true, Any: () => true, Permanent: o => o.zone === 'battlefield', Spell: o => o.zone === 'stack' && !o.ability };
-const CMP = { EQ: (a, b) => a === b, NE: (a, b) => a !== b, LT: (a, b) => a < b, LE: (a, b) => a <= b, GT: (a, b) => a > b, GE: (a, b) => a >= b };
+export const CMP = { EQ: (a, b) => a === b, NE: (a, b) => a !== b, LT: (a, b) => a < b, LE: (a, b) => a <= b, GT: (a, b) => a > b, GE: (a, b) => a >= b };
 
 /** Object or LKI plus its characteristics (LKI already holds them). */
 function view(s, o) { if (o.lki) return o; const c = ch(s, o); return { ...c, ...o, name: c.name }; }
@@ -48,7 +48,7 @@ const PROPS = {
   ChosenType: () => false, // shortcut: "choose a creature type" is not chosen yet, comes with M9 (ChooseType, ETBReplacement)
   'cmc#cmp': null, 'power#cmp': null, 'toughness#cmp': null, // handled below
 };
-for (const [n, c] of Object.entries(COLORS)) { PROPS[n] = (s, o, cc) => cc.colors.includes(c); PROPS[`non${n}`] = (s, o, cc) => !cc.colors.includes(c); }
+for (const [n, c] of Object.entries(COLORS)) { PROPS[n] = PROPS[`${n}Source`] = (s, o, cc) => cc.colors.includes(c); PROPS[`non${n}`] = (s, o, cc) => !cc.colors.includes(c); }
 const KW = ['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender', 'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Suspend'];
 for (const k of KW) { const n = k.replace(' ', ''); PROPS[`with${n}`] = (s, o, c) => hasKw(c, k); PROPS[`without${n}`] = (s, o, c) => !hasKw(c, k); }
 
@@ -149,6 +149,12 @@ function definedOne(s, sa, d) {
     case 'ParentTarget': return [...(sa.parentTargets?.() || [])];
     case 'Remembered': return [...(sa.remembered || [])];
     case 'ReplacedCard': return sa.replaced ? [sa.replaced] : [];
+    case 'ReplacedSource': return sa.replacing ? [sa.replacing.src] : [];
+    case 'ReplacedTarget': return sa.replacing ? [sa.replacing.target] : [];
+    case 'ReplacedSourceController': case 'ReplacedTargetController': {
+      const r = sa.replacing?.[d === 'ReplacedSourceController' ? 'src' : 'target'];
+      return r == null ? [] : [toPlayer(s, r, 'Controller')].filter(Boolean);
+    }
     case 'DelayTriggerRemembered': case 'DelayTriggerRememberedLKI': return [...(sa.remembered || [])];
     case 'TargetedPlayer.Controller': return tg.filter(isPlayerRef);
     case 'Parent': return [...(sa.parentTargets?.() || [])];
@@ -159,6 +165,7 @@ function definedOne(s, sa, d) {
     default: throw new Error(`Defined nicht unterstützt: ${d}`);
   }
 }
+support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount');
 support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
@@ -255,6 +262,7 @@ function countBase(s, sa, e) {
   }
   if (kind === 'Targeted') return cardStat(s, sa, sa.targetsFor?.() || [], what);
   if (kind === 'TriggerCount') return sa.trig?.[what] ?? 0;
+  if (kind === 'ReplaceCount' && what === 'DamageAmount') return sa.replacing?.n ?? 0;
   if (kind.startsWith('Triggered')) {
     const refs = triggered(s, sa, kind) || [];
     if (what === 'CardsInHand') return refs.filter(isPlayerRef).reduce((n, r) => n + s.players[seatOf(r)].hand.length, 0);

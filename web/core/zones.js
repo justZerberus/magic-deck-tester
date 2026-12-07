@@ -28,7 +28,7 @@ function unlink(s, o) {
 }
 
 /** Set by replace.js: replacement effects for zone changes (614). */
-export const hooks = { moving: null, entering: null };
+export const hooks = { moving: null, entering: null, damage: null };
 
 /**
  * Move object `id` to zone `to` (for library/hand/graveyard: its owner's). opts: {ctrl, pos: 'top'|'bottom', tapped, face, carry}

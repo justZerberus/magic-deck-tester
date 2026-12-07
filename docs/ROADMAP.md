@@ -76,8 +76,7 @@ Stand nach M8. Welche Bausteine Karten noch brauchen, misst `node tools/coverage
 
 | Was | Regel | wann |
 |---|---|---|
-| Schaden ersetzen und verhindern („prevent all damage“, Schaden verdoppeln), Ziehen ersetzen | 614, 615 | M9 |
-| Schaden als ein gleichzeitiges Ereignis (heute einzeln nacheinander, auch im Kampf) | 120.3, 510.2 | M9 |
+| Ziehen, Lebensgewinn, Marken ersetzen (`repl:Draw`, `GainLife`, `AddCounter`); Schaden teilweise umleiten (`ReplaceSplitDamage`) | 614 | M9 |
 | Abhängigkeiten im Layersystem | 613.8 | M9 |
 | Kopier-Layer (Clone, Spark Double); Kontrollwechsel als Layer 2 (heute direkt am Objekt) | 613.2, 707 | M9 |
 | Adventure (138 Commander-Karten, keine in den Decks) | 716 | M9 |
@@ -94,7 +93,8 @@ Stand nach M8. Welche Bausteine Karten noch brauchen, misst `node tools/coverage
 | X in Nicht-Mana-Kosten (Opfere X …) zählt bei der Vorprüfung als 0; beim Bezahlen stimmt es | 107.3 | M9 |
 | Werte des gewirkten Zaubers in Auslösern (`CastSA>`) kommen von der Quelle des Auslösers | – | M9 |
 | „Diesen Zug aktiviert“ gibt es nur für Ausrüsten | – | M9 |
-| Ersetzungseffekte außerhalb des Schlachtfelds wirken nur für die Karte selbst | 614.12 | M9 |
+| Ersetzungseffekte außerhalb des Schlachtfelds wirken nur für die Karte selbst (Effekte in der Kommandozone ausgenommen) | 614.12 | M9 |
+| Schutzschild über mehrere Ereignisse („verhindere die nächsten 3 Schaden“ als `Number$`-SVar) verhindert jedes Mal den vollen Betrag | 615.7 | M9 |
 | Stärke/Widerstand „*“ ist außerhalb des Schlachtfelds 0 | 208.2 | M9 |
 | Bots nutzen von Forges KI-Hinweisen nur `IsCurse$`; Schwer ist in der Simulation nicht klar stärker als Mittel | – | M9 |
 | Bots kennen ihr Mana nur grob (ungetappte Länder und Manasteine) und nehmen nie Mana von Hand | – | M9 |
@@ -107,7 +107,7 @@ Stand nach M8. Welche Bausteine Karten noch brauchen, misst `node tools/coverage
 | Stapel zeigt Ziele als Namen, keine Pfeile; Zielwahl im Dialog statt auf dem Spielfeld | – | bleibt vorerst |
 | Kein Rückgängig (wie Arena); nur „Abbrechen“ beim Wirken und Aktivieren | – | bleibt |
 
-**Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 7.12.2026; Zahl = Karten, die ihn brauchen): Schaden-Ersetzung `repl:DamageDone` 438, Ersetzungen in Effekten `api:Effect.ReplacementEffects` 397, „as … enters“ `kw:ETBReplacement` 391, Ziel ohne Effekt `api:TargetOnly` 356, Fähigkeiten verleihen `static:Continuous.AddAbility` 322, Kopie eines Permanents `api:CopyPermanent` 315, `api:ImmediateTrigger` 284, `api:RepeatEach` 272, `api:ChooseCard` 266, `api:Regenerate` 266, Sagas `kw:Chapter` 236, `kw:Crew` 185, `kw:Morph` 153.
+**Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 7.12.2026; Zahl = Karten, die ihn brauchen): „as … enters“ `kw:ETBReplacement` 391, Ziel ohne Effekt `api:TargetOnly` 356, Fähigkeiten verleihen `static:Continuous.AddAbility` 322, Kopie eines Permanents `api:CopyPermanent` 315, `api:ImmediateTrigger` 284, `api:RepeatEach` 272, `api:ChooseCard` 266, `api:Regenerate` 266, Sagas `kw:Chapter` 236, `kw:Crew` 185, `kw:Morph` 153.
 
 ## Abdeckung (Verlauf)
 
@@ -117,3 +117,4 @@ Stand nach M8. Welche Bausteine Karten noch brauchen, misst `node tools/coverage
 | 7.12.2026 | 1,1 % (nur Vanilla) | 54,3 % alle · 80,7 % Top 1000 · 83,4 % Decks | 54,3 % | M2: neues Messwerkzeug, 7671 Forge-Merkmale, in den Decks fehlen 566 |
 | 7.12.2026 | 16,6 % alle · 24,1 % Top 1000 · 34,1 % Decks | unverändert | 56,8 % | M3: neuer Kern, erste Effekte; Auslöser/Statics fehlen noch (häufigste Lücken) |
 | 7.12.2026 | 47,1 % alle · 67,8 % Top 1000 · 91 % Top 100 · 100 % Decks | unverändert | 66,2 % | M4: Auslöser, Ersetzung, Layer, Schlüsselwörter, Kopien, Phasen |
+| 7.12.2026 | 47,6 % alle · 68,5 % Top 1000 | unverändert | 66,5 % | Schaden als gleichzeitiges Ereignis mit Ersetzung und Verhinderung (614, 615, 616.1), Nebel, Ersetzungen in Effekten |

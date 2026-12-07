@@ -36,15 +36,35 @@ export function loseLife(s, seat, n) {
   return n;
 }
 
+/** 120.3: damage from source (object id or LKI) to a player or permanent. combat: combat damage (510). Returns the damage dealt. */
+export const dealDamage = (s, src, target, n, combat = false) => dealDamages(s, [{ src, target, n, combat }])[0];
+
 /**
- * 120.3: damage from source (object id or LKI) to a player or permanent. combat: combat damage (510).
- * Returns the damage dealt.
+ * 120.3, 510.2: several damage events dealt at the same time ([{src, target, n, combat}]). Each first passes protection
+ * (702.16e) and the replacement and prevention effects (614, 615; replace.js), then all are dealt; lifelink gains
+ * come after (702.15b). Returns the damage dealt per event.
  */
-export function dealDamage(s, srcId, target, n, combat = false) {
-  if (n <= 0) return 0;
-  const src = obj(s, srcId);
-  if (!src) return 0;
-  const sc = s.objs[srcId] ? ch(s, src) : src;
+export function dealDamages(s, list) {
+  const ds = list.map(x => ({ ...x, dealt: 0 })), lifelink = new Map();
+  for (const d of ds) {
+    if (!(d.n > 0) || !obj(s, d.src)) { d.n = 0; continue; }
+    const t = isPlayerRef(d.target) ? null : s.objs[d.target];
+    if (t?.zone === 'battlefield' && protectedFrom(s, ch(s, t), sourceChars(s, d.src))) { d.n = 0; continue; } // 702.16e: damage is prevented
+    zoneHooks.damage?.(s, d); // may change amount and target (redirection), or replace the event (d.n = 0)
+  }
+  for (const d of ds) {
+    if (!(d.n > 0)) continue;
+    d.dealt = dealOne(s, d);
+    if (d.dealt && hasKw(sourceChars(s, d.src), 'Lifelink')) { const c = obj(s, d.src).ctrl; lifelink.set(c, (lifelink.get(c) || 0) + d.dealt); }
+  }
+  for (const [seat, n] of lifelink) gainLife(s, seat, n); // 702.15b
+  return ds.map(d => d.dealt);
+}
+
+const sourceChars = (s, id) => (s.objs[id] ? ch(s, s.objs[id]) : obj(s, id));
+
+function dealOne(s, d) {
+  const { src: srcId, target, n, combat } = d, src = obj(s, srcId), sc = sourceChars(s, srcId);
   if (isPlayerRef(target)) {
     const p = s.players[seatOf(target)];
     if (p.lost) return 0; // 800.4e
@@ -56,7 +76,6 @@ export function dealDamage(s, srcId, target, n, combat = false) {
     const t = s.objs[target];
     if (!t || t.zone !== 'battlefield') return 0;
     const tc = ch(s, t);
-    if (protectedFrom(s, tc, sc)) return 0; // 702.16e: damage is prevented
     if (is(tc, 'Creature')) { // 120.3d–e, 702.90c infect / 702.80c wither: -1/-1 counters instead
       if (hasKw(sc, 'Infect') || hasKw(sc, 'Wither')) addCounters(s, t.id, 'M1M1', n); else t.damage = (t.damage || 0) + n;
       if (hasKw(sc, 'Deathtouch')) t.deathtouched = true; // 704.5h
@@ -66,7 +85,6 @@ export function dealDamage(s, srcId, target, n, combat = false) {
     log(s, `${sc.name} fügt ${tc.name} ${n} Schaden zu`);
   }
   s.events.push({ type: 'DamageDone', source: srcId, target, amount: n, combat });
-  if (hasKw(sc, 'Lifelink')) gainLife(s, src.ctrl, n); // 702.15b
   return n;
 }
 
