@@ -41,9 +41,10 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 - Was noch fehlt: Abschnitt „Bekannte Lücken im neuen Kern“ unten.
 
 ## M5 Bots und Simulation
-- [ ] Bots Leicht / Mittel / Schwer auf Stapel und Priorität
-- [ ] `invariants.js`
-- [ ] Simulationstest: 4 Bots, Decks aus `web/decks/`, feste Seeds, bis Spielende
+- [x] Bots Leicht / Mittel / Schwer auf Stapel und Priorität (`web/core/bot.js`), entscheiden nur aus ihrer `view`
+- [x] `invariants.js`: Zonen, Kartenzahl, Leben, ausgeschiedene Spieler ohne Objekte, Priorität erst nach SBA und Auslösern (117.5); `leaks()`: keine verdeckten Infos in Sichten
+- [x] Simulationstest: 4 Bots, Decks aus `web/decks/`, feste Seeds, bis Spielende, Prüfung nach jedem Zug (5 Partien, rund 11 s)
+- [x] Leistung: Eigenschaften und Statics einmal pro lesendem Abschnitt, auch für `view` (Partien bis 3× schneller)
 
 ## M6 Oberfläche (erster großer Engine-Meilenstein mit M3–M5)
 - [ ] Spielfeld auf `view`, Stapel, Priorität, Auto-Pass, „Volle Kontrolle“, Stopps
@@ -64,7 +65,7 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 
 ## Bekannte Lücken im neuen Kern
 
-Stand nach M4. Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
+Stand nach M5. Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
 
 **Regeln, die noch fehlen**
 
@@ -86,7 +87,6 @@ Stand nach M4. Welche Bausteine Karten noch brauchen, misst `node tools/coverage
 | Kopie eines Zaubers: alle Ziele neu wählen oder keins (erlaubt wäre, einzelne zu behalten) | 707.10c | M6 |
 | Fact or Fiction: „ein Gegner“ teilt, es ist der nächste Gegner statt einer Wahl | – | M6 |
 | „Schau dir die Hand an“: steht nicht im Protokoll, sichtbar erst mit der Oberfläche | – | M6 |
-| `invariants.js` prüft nur Zonen, Leben und Stapel | – | M5 |
 | Aussetzen: der letzte Zeitmarker ist kein eigener Auslöser; die Eile bleibt auch nach einem Kontrollwechsel | 702.62a | M9 |
 | „Teilt einen Kreaturtyp“: alle Untertypen zählen (falsch nur bei Stammes-/Kindred-Karten) | 205.3m | M9 |
 | X in Nicht-Mana-Kosten (Opfere X …) zählt bei der Vorprüfung als 0; beim Bezahlen stimmt es | 107.3 | M9 |
@@ -94,6 +94,9 @@ Stand nach M4. Welche Bausteine Karten noch brauchen, misst `node tools/coverage
 | „Diesen Zug aktiviert“ gibt es nur für Ausrüsten | – | M9 |
 | Ersetzungseffekte außerhalb des Schlachtfelds wirken nur für die Karte selbst | 614.12 | M9 |
 | Stärke/Widerstand „*“ ist außerhalb des Schlachtfelds 0 | 208.2 | M9 |
+| Bots nutzen von Forges KI-Hinweisen nur `IsCurse$` und `AILogic$ Curse`; Schwer ist in der Simulation nicht klar stärker als Mittel | – | M9 |
+| Bots kennen ihr Mana nur grob (ungetappte Länder und Manasteine) und nehmen nie Mana von Hand | – | M9 |
+| Invariante „Manapool leer zwischen Segmenten“ fehlt: dafür bräuchte die Prüfung den Verlauf; die Engine leert die Pools selbst (500.4) | – | bleibt |
 | Automatisches Tappen sucht gierig und kann ausgefallene Lösungen übersehen; der Spieler kann von Hand tappen | 601.2g | bleibt |
 | Karten ohne Forge-Skript haben keine Fähigkeiten | – | M8 (Oracle-Parser) |
 | Nicht unterstützte Teile einer Fähigkeit werden übersprungen und protokolliert; Karten mit nicht unterstützten Zielen oder Kosten werden nicht angeboten | – | M8 („manuell ausführen“) |

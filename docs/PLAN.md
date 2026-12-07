@@ -56,7 +56,7 @@ web/core/            Regel-Engine (läuft in Browser und Node, keine DOM-Abhäng
   invariants.js      Prüfregeln für Tests und Simulation
   forge/             Forge-Skripte: Parser und Interpreter
   oracle/            Adapter für den alten Oracle-Parser
-  bot/               Bots (Leicht/Mittel/Schwer)
+  bot.js             Bots (Leicht/Mittel/Schwer)
 web/net/             Transport (PeerJS jetzt, WebSocket-Server später)
 web/forge/           importierte Forge-Skripte (Daten)
 web/decks/           mitgelieferte Decks + index.json

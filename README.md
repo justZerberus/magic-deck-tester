@@ -143,7 +143,7 @@ keytool -genkeypair -keystore release.jks -alias release -keyalg RSA -keysize 40
 
 Dann in GitHub unter *Settings → Secrets → Actions* `SIGNING_KEYSTORE_BASE64` (Ausgabe von `base64 -w0 release.jks`) und `SIGNING_PASSWORD` anlegen.
 
-**Umbau:** Die App bekommt eine neue Regel-Engine mit gemeinsamem Stapel, Priorität für alle Spieler und Karteneffekten aus Forge-Skripten. Plan und Stand: [`docs/PLAN.md`](docs/PLAN.md), [`docs/ROADMAP.md`](docs/ROADMAP.md). Der neue Regelkern liegt in `web/core/` und läuft bisher nur in den Tests; die App nutzt bis Meilenstein M6 die alte Engine. Stand M4: Alle Karten der mitgelieferten Decks laufen im neuen Kern aus Forge-Skripten, bei den 1000 meistgespielten Commander-Karten sind es 68 %.
+**Umbau:** Die App bekommt eine neue Regel-Engine mit gemeinsamem Stapel, Priorität für alle Spieler und Karteneffekten aus Forge-Skripten. Plan und Stand: [`docs/PLAN.md`](docs/PLAN.md), [`docs/ROADMAP.md`](docs/ROADMAP.md). Der neue Regelkern liegt in `web/core/` und läuft bisher nur in den Tests; die App nutzt bis Meilenstein M6 die alte Engine. Stand M5: Alle Karten der mitgelieferten Decks laufen im neuen Kern aus Forge-Skripten, bei den 1000 meistgespielten Commander-Karten sind es 68 %. Bots in drei Stufen (Leicht, Mittel, Schwer) spielen im Test Partien zu viert bis zum Sieg.
 
 ## Lizenz und Quellen
 
