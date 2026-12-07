@@ -49,6 +49,8 @@ export function newObj(s, props) {
 
 export const zoneOf = (s, zone, seat) => (PRIVATE_ZONES.includes(zone) ? s.players[seat][zone] : s[zone]);
 export const living = s => s.players.filter(p => !p.lost).map(p => p.seat);
+/** What happened this turn (activations, resolutions); reset by beginTurn. */
+export const thisTurn = s => (s.turn.record ||= { activated: [], resolved: {} });
 /** Seats still in the game in turn order, starting with `from` (APNAP order from the active player, 101.4). */
 export function apnap(s, from = s.turn.active) {
   const n = s.players.length, out = [];
@@ -73,7 +75,8 @@ export function ch(s, o) {
   if (c.keywords.includes('Devoid')) c.colors = []; // 702.114a
   if (typeof c.p === 'string') c.p = 0;
   if (typeof c.t === 'string') c.t = 0;
-  if (o.zone !== 'battlefield' && o.zone !== 'stack') return c;
+  if (o.face > 0 && d.mode === 'DoubleFaced') c.cmc = d.faces[0].cmc; // 712.6d
+  if (o.zone !== 'battlefield' && o.zone !== 'stack') return layers.apply && s.effects.some(e => e.ids.includes(o.id)) ? layers.apply(s, o, c) : c;
   if (o.counters?.LOYALTY != null) c.loyalty = o.counters.LOYALTY;
   if (o.zone === 'stack') return c;
   return layers.apply ? layers.apply(s, o, c) : c;

@@ -4,7 +4,10 @@ import { amount, valid, defined } from '../eval.js';
 import { move } from '../../zones.js';
 import { shuffleLibrary, isPlayerRef, seatOf, attach } from '../../ops.js';
 import { ask } from '../../ask.js';
-import { ch } from '../../state.js';
+import { ch, log } from '../../state.js';
+import { modOf } from '../../statics.js';
+import { svarParams } from '../parse.js';
+import { shuffle } from '../../rng.js';
 
 const Z = { Library: 'library', Hand: 'hand', Graveyard: 'graveyard', Battlefield: 'battlefield', Exile: 'exile', Stack: 'stack', Command: 'command' };
 const zones = v => (v || '').split(',').map(z => Z[z.trim()]).filter(Boolean);
@@ -22,6 +25,8 @@ function moveAll(s, sa, p, ids) {
     if (n) out.push(n.id);
   }
   if (p.RememberChanged) sa.remembered.push(...out);
+  const live = out.filter(id => s.objs[id]?.zone === 'battlefield');
+  if (p.StaticEffect && live.length) s.effects.push({ ts: s.ts++, ids: live, mod: modOf(s, sa, svarParams(sa.svars[p.StaticEffect])), until: null }); // "that creature is a Vampire in addition …"
   if (p.ForgetChanged) sa.remembered = sa.remembered.filter(r => !ids.includes(r));
   if (p.AttachAfter && dest === 'battlefield') for (const id of out) { // "… and attach it to a creature you control"
     const opts = s.battlefield.filter(c => c !== id && valid(s, c, p.AttachAfter, sa));
@@ -33,7 +38,7 @@ function moveAll(s, sa, p, ids) {
 
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal',
   'RememberChanged', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
-  'ShareLandType', 'Reorder', 'ForgetChanged', 'AttachAfter', 'Chooser', 'SelectPrompt'], (s, sa, p) => {
+  'ShareLandType', 'Reorder', 'ForgetChanged', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect'], (s, sa, p) => {
   const origins = zones(p.Origin);
   const targetsPlayers = p.ValidTgts && (sa.targets[sa.cur] || []).some(isPlayerRef);
   if ((p.ValidTgts && !targetsPlayers) || (p.Defined && !p.DefinedPlayer)) { // Hidden$ with Defined$: those cards (Forge)
@@ -79,4 +84,22 @@ effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuf
     .filter(id => !p.ChangeType || valid(s, id, p.ChangeType, sa));
   moveAll(s, sa, p, ids);
   if (origins.includes('library') && p.Shuffle === 'True') for (const pl of s.players) if (!pl.lost) shuffleLibrary(s, pl.seat);
+});
+
+/** "Reveal cards from the top of your library until you reveal a … card": found cards and the rest go where the params say. */
+effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
+  'RememberRevealed', 'Shuffle'], (s, sa, p) => {
+  for (const seat of affectedPlayers(s, sa, p, 'You')) {
+    const want = amount(s, sa, p.Amount ?? 1), found = [], rest = [];
+    for (const id of [...s.players[seat].library]) { if (found.length >= want) break; (valid(s, id, p.Valid, sa) ? found : rest).push(id); }
+    log(s, `${s.players[seat].name} deckt auf: ${[...rest, ...found].map(id => ch(s, s.objs[id]).name).join(', ') || '(nichts)'}`);
+    if (p.RememberRevealed) sa.remembered.push(...rest, ...found);
+    for (const id of found) { // without FoundDestination the card stays on top for the next part (Forge)
+      const n = p.FoundDestination ? move(s, id, Z[p.FoundDestination]) : s.objs[id];
+      if (n && p.RememberFound) sa.remembered.push(n.id);
+    }
+    if (p.RevealRandomOrder === 'True') shuffle(s, rest);
+    for (const id of rest) move(s, id, Z[p.RevealedDestination || 'Graveyard'], { pos: p.RevealedLibraryPosition === '-1' ? 'bottom' : 'top' });
+    if (p.Shuffle === 'True') shuffleLibrary(s, seat);
+  }
 });

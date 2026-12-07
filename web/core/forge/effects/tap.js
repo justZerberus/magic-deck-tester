@@ -1,7 +1,7 @@
 // Tap, Untap (701.26), TapAll, UntapAll, PutCounter (122).
-import { effect, affectedObjects } from '../ability.js';
+import { effect, affectedObjects, affected } from '../ability.js';
 import { amount, valid } from '../eval.js';
-import { addCounters } from '../../ops.js';
+import { addCounters, isPlayerRef, seatOf } from '../../ops.js';
 import { ask } from '../../ask.js';
 
 effect('Tap', ['Defined', 'ETB'], (s, sa, p) => { for (const id of affectedObjects(s, sa, p)) if (s.objs[id]) s.objs[id].tapped = true; });
@@ -15,7 +15,21 @@ effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount'], (s, sa, p) => {
 });
 effect('TapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) s.objs[id].tapped = true; });
 effect('UntapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) s.objs[id].tapped = false; });
-effect('PutCounter', ['CounterType', 'CounterNum', 'Defined'], (s, sa, p) => {
-  const n = amount(s, sa, p.CounterNum ?? 1);
-  for (const id of affectedObjects(s, sa, p)) addCounters(s, id, p.CounterType, n);
+effect('PutCounter', ['CounterType', 'CounterNum', 'Defined', 'Adapt'], (s, sa, p) => {
+  const n = amount(s, sa, p.Adapt ?? p.CounterNum ?? 1), type = p.Adapt ? 'P1P1' : p.CounterType;
+  for (const r of affected(s, sa, p, 'Self')) {
+    if (isPlayerRef(r)) { const pl = s.players[seatOf(r)]; if (type === 'POISON') pl.poison += n; else (pl.counters ||= {})[type] = (pl.counters[type] || 0) + n; continue; } // 122.1
+    if (p.Adapt && s.objs[r]?.counters?.P1P1 > 0) continue; // 701.46a adapt: only without +1/+1 counters
+    addCounters(s, r, type, n);
+  }
+});
+
+effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined'], (s, sa, p) => {
+  for (const id of affectedObjects(s, sa, p)) {
+    const o = s.objs[id], have = o?.counters?.[p.CounterType] || 0;
+    const n = Math.min(have, p.CounterNum === 'All' ? have : amount(s, sa, p.CounterNum ?? 1));
+    if (!n) continue;
+    o.counters[p.CounterType] -= n;
+    s.events.push({ type: 'CounterRemoved', card: id, kind: p.CounterType, amount: n });
+  }
 });

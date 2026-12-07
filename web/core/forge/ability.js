@@ -97,7 +97,8 @@ const ZONES = { Battlefield: 'battlefield', Stack: 'stack', Graveyard: 'graveyar
 /** Candidate targets of a node. */
 export const targetOptions = (s, sa, p, targeting = true) => readOnly(s, () => optionsOf(s, sa, p, targeting));
 function optionsOf(s, sa, p, targeting) {
-  const zones = p.TgtZone ? p.TgtZone.split(',').map(z => ZONES[z.trim()]) : /Spell|Activated|Triggered/.test(p.TargetType || '') ? ['stack'] : ['battlefield'];
+  const zones = p.TgtZone ? p.TgtZone.split(',').map(z => ZONES[z.trim()]) : /Spell|Activated|Triggered/.test(p.TargetType || '') ? ['stack']
+    : apiOf(p) === 'ChangeZone' && p.Origin && !p.Origin.includes('Battlefield') ? p.Origin.split(',').map(z => ZONES[z.trim()]).filter(Boolean) : ['battlefield']; // "target creature card from your graveyard"
   const ids = zones.flatMap(z => (z === 'graveyard' || z === 'hand' ? s.players.flatMap(pl => pl[z]) : s[z]));
   if (zones.includes('stack') && p.TargetType && !/Activated|Triggered/.test(p.TargetType)) ids.splice(0, ids.length, ...ids.filter(id => !s.objs[id].ability));
   const refs = [...living(s).map(playerRef), ...ids];
@@ -166,8 +167,8 @@ export function execute(s, sa, tree) {
     const api = apiOf(p), fn = EFFECTS[api];
     if (!fn) { log(s, `Nicht automatisch: ${api} (${def(sa.def).name})`); continue; }
     try {
-      if (!conditionsHold(s, sa, p)) continue;
-      if (p.UnlessCost && unlessPaid(s, sa, p)) continue;
+      if (!conditionsHold(s, sa, p.AB || p.SP ? { ...p, IsPresent: undefined } : p)) continue; // IsPresent$ of an ability is a restriction on activating it (602.5b)
+      if (p.UnlessCost && unlessPaid(s, sa, p) !== (p.UnlessSwitched === 'True')) continue; // switched: only if paid
       if (p.OptionalDecider && !optionalYes(s, sa, p)) continue; // "you may"
       if (p.RememberTargets === 'True') sa.remembered.push(...(sa.targets[key] || [])); // before fn: the old ids stay readable as LKI
       fn(s, sa, p);
@@ -191,7 +192,7 @@ function unlessPaid(s, sa, p) {
   for (const seat of payers) if (hooks.payUnless(s, seat, p.UnlessCost, sa, p)) return true;
   return false;
 }
-support('api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.OptionalDecider');
+support('api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.UnlessSwitched', 'api:*.OptionalDecider');
 
 /** Helpers for effects: players and objects a node acts on (targets, else Defined, else a default). */
 export function affected(s, sa, p, dflt = 'You') {

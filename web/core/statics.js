@@ -114,10 +114,11 @@ const affectedBy = (s, x) => s.battlefield.filter(id => affects(s, x, id));
 /** Layer modifications that apply to o: statics, then resolved effects (s.effects). */
 layers.apply = (s, o, c) => {
   const mods = [];
-  if (!busy) {
+  if (!busy && o.zone === 'battlefield') {
     for (const x of activeStatics(s, 'Continuous')) {
       busy++;
-      try { if (affects(s, x, o.id)) mods.push({ ts: x.src.ts, mod: modOf(s, x.sa, x.st) }); } catch { /* unsupported part: skipped */ } finally { busy--; }
+      // AffectedX: an amount counted from the affected object ("+2/+0 for each Equipment attached to it")
+      try { if (affects(s, x, o.id)) mods.push({ ts: x.src.ts, mod: modOf(s, Object.values(x.st).includes('AffectedX') ? { ...x.sa, src: o.id } : x.sa, x.st) }); } catch { /* unsupported part: skipped */ } finally { busy--; }
     }
   }
   for (const e of s.effects) if (e.ids.includes(o.id)) mods.push(e);
@@ -191,6 +192,9 @@ export function mayPlay(s, seat, id, active = activeStatics(s, 'Continuous')) {
   return [...active, ...ownStatics(s, id, 'Continuous')].some(({ st, sa }) => st.MayPlay === 'True' && sa.ctrl === seat
     && (st.AffectedZone || '').split(',').some(z => z.toLowerCase() === zone) && valid(s, id, st.Affected, sa));
 }
+/** 118.9: alternative costs for equip abilities (Forge AlternativeCost ValidSA$ Activated.Equip), as cost strings. */
+export const equipAltCosts = (s, seat) => activeStatics(s, 'AlternativeCost')
+  .filter(({ st, sa }) => st.ValidSA === 'Activated.Equip' && (!st.ValidPlayer || st.ValidPlayer === 'You') && sa.ctrl === seat).map(x => x.st.Cost);
 export const mayPlayStatics = s => activeStatics(s, 'Continuous').filter(x => x.st.MayPlay === 'True');
 
 // 509.1b restrictions and 508.1d requirements

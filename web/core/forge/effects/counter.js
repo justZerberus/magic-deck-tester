@@ -1,7 +1,6 @@
 // Counter (701.6).
 import { effect, affectedObjects } from '../ability.js';
 import { counter } from '../../ops.js';
-import { move } from '../../zones.js';
 import { ch } from '../../state.js';
 
 effect('Counter', ['Defined', 'Destination', 'RememberCountered', 'RememberCounteredCMC'], (s, sa, p) => {
@@ -9,7 +8,7 @@ effect('Counter', ['Defined', 'Destination', 'RememberCountered', 'RememberCount
     const o = s.objs[id];
     if (!o || o.zone !== 'stack') continue;
     if (p.RememberCounteredCMC === 'True') sa.rememberedNumber = (sa.rememberedNumber ?? 0) + (o.ability ? 0 : ch(s, o).cmc);
-    if (p.Destination && !o.ability) move(s, id, { Exile: 'exile', Hand: 'hand', Library: 'library', Graveyard: 'graveyard' }[p.Destination] || 'graveyard');
-    else counter(s, id);
+    const n = counter(s, id, sa.id, { Exile: 'exile', Hand: 'hand', Library: 'library' }[p.Destination] || 'graveyard');
+    if (n && p.RememberCountered === 'True') sa.remembered.push(n.id);
   }
 });

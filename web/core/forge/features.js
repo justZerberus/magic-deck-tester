@@ -12,7 +12,7 @@ const COST = /^(?:Cost|UnlessCost)$/;
 const HEADS = { SP: 'api', AB: 'api', DB: 'api', ST: 'api', Mode: 'trig', Event: 'repl' };
 const CMP = /^([A-Za-z]+?)(EQ|NE|LT|LE|GT|GE)/;
 // Words in Valid expressions that name a kind of object rather than a property ("Card.Self", "Player.Opponent").
-const OBJECT_WORDS = new Set(['Card', 'Permanent', 'Spell', 'Any', 'Player', 'Opponent', 'You', 'Emblem', 'Ability', 'Activated', 'Triggered', 'Object']);
+const OBJECT_WORDS = new Set(['Card', 'Permanent', 'Spell', 'Any', 'Player', 'Opponent', 'You', 'Emblem', 'Ability', 'Activated', 'Triggered', 'Object', 'SpellAbility']);
 const COLORS = new Set(['White', 'Blue', 'Black', 'Red', 'Green']);
 
 /** Feature names of one Valid property: "cmcLE2" -> cmc#cmp, "nonLand" -> nonType, "Goblin" -> Type. */

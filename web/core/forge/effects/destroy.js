@@ -1,6 +1,6 @@
 // Destroy (701.8), DestroyAll, Sacrifice (701.21), SacrificeAll.
 import { effect, affectedObjects, affectedPlayers } from '../ability.js';
-import { valid, amount } from '../eval.js';
+import { valid, amount, defined } from '../eval.js';
 import { destroy, sacrifice } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch } from '../../state.js';
@@ -36,7 +36,8 @@ effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'Sac
   remember(sa, p, out);
 });
 
-effect('SacrificeAll', ['ValidCards', 'Defined'], (s, sa, p) => {
-  const ids = p.ValidCards ? s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)) : affectedObjects(s, sa, p);
+effect('SacrificeAll', ['ValidCards', 'Defined', 'Controller'], (s, sa, p) => {
+  let ids = p.ValidCards ? s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)) : affectedObjects(s, sa, p);
+  if (p.Controller) { const who = defined(s, sa, p.Controller); ids = ids.filter(id => s.objs[id]?.zone === 'battlefield' && who.includes(`p${s.objs[id].ctrl}`)); } // 701.21a: only your own
   for (const id of ids) sacrifice(s, id);
 });

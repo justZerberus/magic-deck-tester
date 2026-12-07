@@ -46,8 +46,15 @@ export function kwTriggers(k) {
     svars: { MentorCounter: 'DB$ PutCounter | ValidTgts$ Creature.attacking+powerLTMentorX | CounterType$ P1P1 | CounterNum$ 1', MentorX: 'Count$CardPower' } };
   if (name === 'Echo') return { t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', TriggerZones: 'Battlefield', IsPresent: 'Card.Self+echoDue', Execute: 'EchoPay' },
     svars: { EchoPay: `DB$ Sacrifice | Defined$ Self | UnlessCost$ ${args[0]} | UnlessPayer$ You | SubAbility$ EchoDone`, EchoDone: 'DB$ EchoPaid' } };
+  if (name === 'Suspend') return { t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', TriggerZones: 'Exile', IsPresent: 'Card.Self+counters_GE1_TIME', PresentZone: 'Exile', Execute: 'SuspendTick' },
+    // shortcut: "when the last time counter is removed" is part of the upkeep trigger, not a trigger of its own; nobody can respond in between
+    svars: { SuspendTick: 'DB$ RemoveCounter | Defined$ Self | CounterType$ TIME | CounterNum$ 1 | SubAbility$ SuspendCast',
+      SuspendCast: 'DB$ Play | Defined$ Self | WithoutManaCost$ True | Optional$ True | Suspended$ True | ConditionPresent$ Card.Self+counters_EQ0_TIME | ConditionZone$ Exile' } };
   return null;
 }
 
-support('kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor',
+/** 702.62a: "Suspend N—[cost]": [{n, cost}] of a card's keywords. */
+export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
+
+support('kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

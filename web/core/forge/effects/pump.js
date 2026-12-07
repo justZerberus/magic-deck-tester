@@ -3,7 +3,8 @@ import { effect, affectedObjects } from '../ability.js';
 import { amount, valid } from '../eval.js';
 
 function pump(s, sa, p, ids) {
-  ids = ids.filter(id => s.objs[id]?.zone === 'battlefield');
+  const zone = (p.PumpZone || 'Battlefield').toLowerCase();
+  ids = ids.filter(id => s.objs[id]?.zone === zone);
   if (!ids.length) return;
   const mod = { AddPower: amount(s, sa, p.NumAtt ?? 0), AddToughness: amount(s, sa, p.NumDef ?? 0) };
   if (p.KW) mod.AddKeyword = p.KW.split(/\s*&\s*/);

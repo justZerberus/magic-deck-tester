@@ -8,7 +8,7 @@ import { ch } from '../../state.js';
 
 const cheapest = (s, ids, n) => [...ids].sort((a, b) => ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc).slice(0, n);
 
-effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDiscarded', 'AnyNumber', 'Optional'], (s, sa, p) => {
+effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDiscarded', 'AnyNumber', 'Optional', 'UnlessType'], (s, sa, p) => {
   const mode = p.Mode || 'TgtChoose';
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     const hand = s.players[seat].hand;
@@ -18,6 +18,11 @@ effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDisca
     if (mode === 'Hand') pick = [...ids];
     else if (mode === 'Random') { pick = []; for (let i = 0; i < n; i++) pick.push(ids.splice(int(s, ids.length), 1)[0]); }
     else if (mode === 'RevealYouChoose' || mode === 'RevealDiscardAll') pick = mode === 'RevealDiscardAll' ? ids : ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Karte zum Abwerfen wählen', options: ids, min: n, max: n, reveal: hand, default: ids.slice(0, n) });
+    else if (p.UnlessType && ids.some(id => valid(s, id, p.UnlessType, sa))) { // one card of that type or n cards
+      const typed = ids.filter(id => valid(s, id, p.UnlessType, sa));
+      pick = ask(s, { seat, kind: 'choose', prompt: `${n} Karten abwerfen oder eine Karte vom Typ ${p.UnlessType}`, options: ids, min: 1, max: n, default: cheapest(s, typed, 1),
+        validate: v => (v.length === n || (v.length === 1 && typed.includes(v[0])) ? null : `${n} Karten oder eine Karte vom Typ ${p.UnlessType}`) });
+    }
     else pick = ask(s, { seat, kind: 'choose', prompt: `${n} Karte(n) abwerfen`, options: ids, min: p.AnyNumber ? 0 : n, max: n, default: cheapest(s, ids, n) });
     for (const id of pick) { const o = discard(s, id); if (o && p.RememberDiscarded) sa.remembered.push(o.id); }
   }

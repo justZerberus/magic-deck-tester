@@ -34,7 +34,8 @@ export function sba(s) {
     }
     if (is(c, 'Planeswalker') && (o.counters?.LOYALTY || 0) <= 0) { toGrave.push(id); continue; } // 704.5i
     if (is(c, 'Battle') && (o.counters?.DEFENSE || 0) <= 0 && o.counters?.DEFENSE != null) { toGrave.push(id); continue; } // 704.5w
-    if (c.subtypes.includes('Aura') && (o.attachedTo == null || !s.objs[o.attachedTo] || !enchantable(s, o, c))) { toGrave.push(id); continue; } // 704.5m
+    const gone = t => t == null || (typeof t === 'string' ? s.players[+t.slice(1)]?.lost !== false : !s.objs[t]);
+    if (c.subtypes.includes('Aura') && (gone(o.attachedTo) || !enchantable(s, o, c))) { toGrave.push(id); continue; } // 704.5m
     if ((c.subtypes.includes('Equipment')) && o.attachedTo != null && (!s.objs[o.attachedTo] || !is(ch(s, s.objs[o.attachedTo]), 'Creature'))) o.attachedTo = null; // 704.5n
     if (c.supertypes.includes('Legendary')) { const k = `${o.ctrl}|${c.name}`; legends.set(k, [...(legends.get(k) || []), id]); }
     const pc = o.counters?.P1P1 || 0, mc = o.counters?.M1M1 || 0; // 704.5q

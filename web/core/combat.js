@@ -19,14 +19,26 @@ export function canAttack(s, o) {
   return is(c, 'Creature') && !o.tapped && (!sick(s, o) || hasKw(c, 'Haste')) && !hasKw(c, 'Defender') && !hasKw(c, "CARDNAME can't attack."); // 508.1a, 302.6
 }
 
+/** What the active player's creatures can attack: opponents and their planeswalkers and battles (802.1). */
+const attackTargets = (s, a) => [...opponents(s, a).map(playerRef),
+  ...s.battlefield.filter(id => { const o = s.objs[id], c = ch(s, o); return o.ctrl !== a && (is(c, 'Planeswalker') || is(c, 'Battle')); })];
+
+/** 508.4: a creature put onto the battlefield attacking; its controller chooses what it attacks. It was never declared (no "attacks" triggers). */
+export function enterAttacking(s, id, seat, prefer) {
+  if (!s.combat || s.turn.active !== seat) return;
+  const targets = attackTargets(s, seat);
+  if (!targets.length) return;
+  const [t] = ask(s, { seat, kind: 'choose', prompt: 'Was greift die Kreatur an?', options: targets, min: 1, max: 1, default: [targets.includes(prefer) ? prefer : targets[0]] });
+  s.combat.attackers[id] = { target: t, blockers: [], blocked: false };
+}
+
 /** 508.1: the active player declares attackers. */
 export function declareAttackers(s) {
   const a = s.turn.active;
   s.combat = { attackers: {}, blockers: {}, dealtFirst: [] };
   if (s.players[a].lost) return;
   const cands = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === a && canAttack(s, o));
-  const targets = [...opponents(s, a).map(playerRef),
-    ...s.battlefield.filter(id => { const o = s.objs[id], c = ch(s, o); return o.ctrl !== a && (is(c, 'Planeswalker') || is(c, 'Battle')); })];
+  const targets = attackTargets(s, a);
   if (!cands.length || !targets.length) return;
   const must = cands.filter(o => mustAttack(s, o.id)).map(o => o.id); // 508.1d: requirements, as many as possible
   const decl = ask(s, { seat: a, kind: 'attackers', prompt: 'Angreifer bestimmen', options: cands.map(o => ({ id: o.id, targets, must: must.includes(o.id) })),

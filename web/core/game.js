@@ -1,6 +1,6 @@
 // The rules engine: actions, priority (117), turn structure (500–514), casting (601), activating (602),
 // resolving (608). act() is the only way to change a game: (state, seat, action) -> new state.
-import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, sick } from './state.js';
+import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, sick, thisTurn } from './state.js';
 import { def } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish } from './zones.js';
@@ -9,14 +9,14 @@ import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf } from './triggers.js';
 import { cantUntap } from './replace.js';
-import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly } from './statics.js';
-import { kwActivated, kwAltCosts, kickers } from './keywords.js';
+import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts } from './statics.js';
+import { kwActivated, kwAltCosts, kickers, suspendOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan } from './mana.js';
 import { parseCost, manaOf, tapsSelf } from './costs.js';
 import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf } from './forge/ability.js';
 export { treeOf };
-import { defined } from './forge/eval.js';
+import { defined, conditionsHold } from './forge/eval.js';
 import { valid, amount } from './forge/eval.js';
 import { support } from './forge/registry.js';
 import { emptyPool, COLORS } from '../engine/mana.js';
@@ -92,6 +92,7 @@ function doAction(s, seat, a) {
     case 'cast': return castSpell(s, seat, a);
     case 'activate': return activate(s, seat, a);
     case 'mana': return manualMana(s, seat, a);
+    case 'suspend': return suspend(s, seat, a);
     default: throw new Illegal(`Unbekannte Aktion ${a.type}`);
   }
 }
@@ -134,12 +135,21 @@ function nextStep(s) {
   const t = s.turn;
   for (const p of s.players) p.pool = emptyPool(); // 500.4
   if (t.step === 'endcombat') { s.combat = null; endEffects(s, 'combat'); } // 511.3
-  let i = t.step === 'cleanup' && t.again ? STEPS.indexOf('cleanup') : STEPS.indexOf(t.step) + 1;
-  t.again = false;
-  if (i <= 0 || i >= STEPS.length) { beginTurn(s); i = 0; }
   const noAttackers = () => !s.combat || !Object.keys(s.combat.attackers).length;
-  while (['blockers', 'firststrike', 'damage'].includes(STEPS[i]) && noAttackers() || (STEPS[i] === 'firststrike' && !anyFirstStrike(s))) i++; // 508.8, 510.4
-  t.step = STEPS[i];
+  const skip = n => ['blockers', 'firststrike', 'damage'].includes(n) && noAttackers() || (n === 'firststrike' && !anyFirstStrike(s)); // 508.8, 510.4
+  const added = (t.added || []).filter(x => x.after === t.step && !t.again); // 500.8: added phases come directly after the specified one
+  if (added.length) { t.added = t.added.filter(x => !added.includes(x)); t.queue = [...added.flatMap(x => x.steps), ...(t.queue || [])]; t.resume ??= STEPS.indexOf(t.step) + 1; }
+  while (t.queue?.length && skip(t.queue[0])) t.queue.shift();
+  let extra = false;
+  if (t.queue?.length && !t.again) { t.step = t.queue.shift(); extra = true; }
+  else {
+    let i = t.step === 'cleanup' && t.again ? STEPS.indexOf('cleanup') : t.resume ?? STEPS.indexOf(t.step) + 1;
+    t.again = false;
+    t.resume = null;
+    if (i <= 0 || i >= STEPS.length) { beginTurn(s); i = 0; }
+    while (skip(STEPS[i])) i++;
+    t.step = STEPS[i];
+  }
   t.passes = 0;
   t.priority = holder(s);
   const a = t.active;
@@ -155,7 +165,7 @@ function nextStep(s) {
     case 'damage': combatDamage(s, false); break;
     case 'cleanup': cleanup(s); break;
   }
-  if (t.step !== 'cleanup') s.events.push({ type: 'Phase', step: t.step, player: a }); // "at the beginning of …" (503.1, 513.1 …)
+  if (t.step !== 'cleanup') s.events.push({ type: 'Phase', step: t.step, player: a, extra }); // "at the beginning of …" (503.1, 513.1 …)
 }
 
 function beginTurn(s) {
@@ -165,6 +175,8 @@ function beginTurn(s) {
   s.players[t.active].lastTurn = t.n;
   s.players[t.active].landsPlayed = 0;
   for (const id of s.battlefield) delete s.objs[id].activated; // "only once each turn" (606.3, ActivationLimit$)
+  t.record = { activated: [], resolved: {} };
+  Object.assign(t, { added: [], queue: [], resume: null });
   for (const p of s.players) { p.drawn = 0; p.gained = 0; p.spells = 0; }
   s.lki = {};
   s.events.push({ type: 'NewTurn', player: t.active });
@@ -286,25 +298,44 @@ function castable(s, seat, o, opt, may) {
   let parts = reduceGeneric(spellCost(s, o, face, opt.ab, o.zone, opt.alt), costReduction(s, seat, o.id, { spell: true }));
   if (face.keywords.includes('Delve')) parts = reduceGeneric(parts, s.players[seat].graveyard.length); // 702.66a
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
-  return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : []));
+  const root = opt.ab ? paramsOf(face, opt.ab) : {};
+  return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null) : null))
+    && conditionsHold(s, sa, { IsPresent: root?.IsPresent, PresentCompare: root?.PresentCompare, PresentZone: root?.PresentZone }); // "cast only if …"
 }
 
 const treeFor = (face, ab) => nodes(face, ab);
 
-function targetsAvailable(s, sa, face, tree) {
+/** 601.2c: can the targets be chosen? Targets that depend on X ("mana value X") need some X from 0 to xmax to have them. */
+function targetsAvailable(s, sa, face, tree, xmax = null) {
   const root = tree[0]?.p;
   if (root && apiOf(root) === 'Charm') { // at least the minimum number of modes must be choosable
     const choices = root.Choices.split(','), n = root.MinCharmNum != null ? +root.MinCharmNum : amount(s, sa, root.CharmNum ?? 1);
-    return choices.filter(c => targetsAvailable(s, sa, face, nodes(face, c))).length >= n;
+    return choices.filter(c => targetsAvailable(s, sa, face, nodes(face, c), xmax)).length >= n;
   }
   for (const { p } of tree) {
     if (!p.ValidTgts) continue;
-    const min = p.TargetMin != null ? amount(s, sa, p.TargetMin) : 1;
-    if (p.TargetMax != null) amount(s, sa, p.TargetMax); // throws for unsupported amounts (the card is then not offered)
-    if (min > 0 && targetOptions(s, sa, p).length < min) return false;
+    const xs = X_TARGET.test(p.ValidTgts) && xmax != null ? Array.from({ length: Math.min(xmax, 30) + 1 }, (_, i) => i) : [sa.x || 0];
+    const ok = xs.some(x => {
+      const sx = { ...sa, x };
+      const min = p.TargetMin != null ? amount(s, sx, p.TargetMin) : 1;
+      if (p.TargetMax != null) amount(s, sx, p.TargetMax); // throws for unsupported amounts (the card is then not offered)
+      return min <= 0 || targetOptions(s, sx, p).length >= min;
+    });
+    if (!ok) return false;
   }
   return true;
 }
+const X_TARGET = /(EQ|NE|LT|LE|GT|GE)X\b/;
+
+/** 107.3, 601.2b: the largest X the player can pay for (mana and X in other costs: sacrifice X, remove X counters …). */
+function xMax(s, seat, parts, src) {
+  const mana = manaOf(parts), xParts = parts.filter(x => x.kind !== 'mana' && x.n === 'X');
+  let max = mana.includes('X') ? maxX(s.players[seat].pool, mana, manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [])) : Infinity;
+  for (const x of xParts) max = Math.min(max, x.kind === 'PayLife' ? s.players[seat].life : x.kind === 'SubCounter' ? s.objs[src]?.counters?.[x.counter] || 0
+    : x.kind === 'PayEnergy' ? s.players[seat].counters?.ENERGY || 0 : COST_WORD[x.kind] ? costChoices(s, seat, x, src).length : 0);
+  return max === Infinity ? 0 : max;
+}
+const hasX = parts => manaOf(parts).includes('X') || parts.some(x => x.kind !== 'mana' && x.n === 'X');
 
 /** 601.2 */
 function castSpell(s, seat, a) {
@@ -317,7 +348,7 @@ function castSpell(s, seat, a) {
 }
 
 /** Cast a spell while another resolves (Forge Play$, 608.2g): timing doesn't matter; free: without paying its mana cost (118.9). */
-hooks.castNow = (s, seat, id, { free = false, check = false } = {}) => {
+hooks.castNow = (s, seat, id, { free = false, check = false, extra = {} } = {}) => {
   const o = s.objs[id];
   for (const opt of spellOptions(s, o).filter(x => x.type === 'cast' && !x.alt)) {
     const face = def(o.def).faces[opt.face];
@@ -325,15 +356,16 @@ hooks.castNow = (s, seat, id, { free = false, check = false } = {}) => {
     parts = free ? parts.filter(x => x.kind !== 'mana') : reduceGeneric(parts, costReduction(s, seat, o.id, { spell: true }));
     const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
     if (!safe(() => canPay(s, seat, parts, null, o.id) && targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : []))) continue;
-    if (!check) cast(s, seat, o, opt, parts);
+    if (!check) cast(s, seat, o, opt, parts, extra);
     return true;
   }
   return false;
 };
 
-function cast(s, seat, o, opt, parts) {
+function cast(s, seat, o, opt, parts, extra = {}) {
   const from = o.zone, card = o.card, face = def(o.def).faces[opt.face];
-  const sp = move(s, o.id, 'stack', { ctrl: seat, face: opt.face }); // 601.2a
+  const sp = Object.assign(move(s, o.id, 'stack', { ctrl: seat, face: opt.face }), extra); // 601.2a
+  if (s.turn.active === seat && (s.turn.step === 'main1' || s.turn.step === 'main2')) sp.mainPhase = true; // "if you cast it during your main phase"
   Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });
   if (opt.alt) sp.alt = opt.alt; // 118.9
   for (const k of kickers(face.keywords)) { // 702.33: an optional additional cost, chosen while announcing (601.2b)
@@ -362,11 +394,13 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
     if (opts.length < min) throw new Illegal('Kein Modus hat gültige Ziele.');
     so.modes = ask(s, { seat, kind: 'mode', prompt: 'Modus wählen', options: opts, min, max: Math.min(n, opts.length), default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
   }
-  const mana = manaOf(parts), xParts = parts.filter(x => x.kind !== 'mana' && x.n === 'X');
-  if (mana.includes('X') || xParts.length) {
-    let max = mana.includes('X') ? maxX(s.players[seat].pool, mana, manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [])) : Infinity;
-    for (const x of xParts) max = Math.min(max, x.kind === 'PayLife' ? s.players[seat].life : COST_WORD[x.kind] ? costChoices(s, seat, x, src).length : 0);
-    so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min: 0, max, default: mana.includes('X') ? max : 0 });
+  if (hasX(parts)) {
+    const max = xMax(s, seat, parts, src), tree = treeOf(so);
+    const fits = x => !tree.some(n => n.p.ValidTgts && X_TARGET.test(n.p.ValidTgts)) || targetsAvailable(s, runtime(s, { ...so, x }), face, tree);
+    const xs = Array.from({ length: max + 1 }, (_, i) => i).filter(fits);
+    if (!xs.length) throw new Illegal('Für kein X gibt es ein gültiges Ziel.');
+    so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min: 0, max, default: manaOf(parts).includes('X') ? xs.at(-1) : xs[0],
+      validate: x => (fits(x) ? null : 'Für dieses X gibt es kein gültiges Ziel') });
   }
   const sa = runtime(s, so);
   if (so.alt !== 'Overload') chooseTargets(s, sa, treeOf(so), seat, adjust && (ts => canPay(s, seat, adjust(ts), src))); // 601.2c; 702.96a: overload has no targets
@@ -419,13 +453,23 @@ function activatable(s, seat, o, x) {
   if (p.ActivationLimit && (o.activated || 0) >= +p.ActivationLimit) return false;
   if (p.PlayerTurn && s.turn.active !== seat) return false;
   const sa = { ...runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true }) };
-  return canPay(s, seat, reduceGeneric(x.cost, costReduction(s, seat, o.id, { spell: false, params: p })), o.id) && targetsAvailable(s, sa, ch(s, o).face, nodes(ch(s, o).face, x.ab));
+  const cost = reduceGeneric(x.cost, abilityReduction(s, seat, o, x));
+  return canPay(s, seat, cost, o.id) && targetsAvailable(s, sa, ch(s, o).face, nodes(ch(s, o).face, x.ab), hasX(cost) ? xMax(s, seat, cost, o.id) : null)
+    && conditionsHold(s, sa, { IsPresent: p.IsPresent, PresentCompare: p.PresentCompare, PresentZone: p.PresentZone }); // 602.5b: "activate only if …"
 }
 
 /** 602.2 */
+/** 602.2b, 601.2f: generic mana an ability costs less (statics, and its own ReduceCost$ "costs {1} less for each …"). */
+const abilityReduction = (s, seat, o, x, targets = null) => costReduction(s, seat, o.id, { spell: false, params: x.params, targets })
+  + (x.params.ReduceCost ? amount(s, runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true }), x.params.ReduceCost) : 0);
+
 function activate(s, seat, a) {
   const o = s.objs[a.id];
-  const x = o && activatedAbilities(s, o).find(y => y.ab === a.ab);
+  let x = o && activatedAbilities(s, o).find(y => y.ab === a.ab);
+  if (x && a.alt != null) { // 118.9: an alternative cost for an equip ability (Bruenor Battlehammer)
+    if (!x.params.Equip || !equipAltCosts(s, seat).includes(a.alt)) throw new Illegal('Diese alternativen Kosten gibt es nicht.');
+    x = { ...x, cost: parseCost(a.alt) };
+  }
   if (!x || !activatable(s, seat, o, x)) throw new Illegal('Diese Fähigkeit kann jetzt nicht aktiviert werden.');
   const c = ch(s, o);
   const ab = { ability: true, src: o.id, def: o.def, face: o.face, ab: x.ab, ctrl: seat, owner: seat, zone: 'stack', targets: {}, x: 0, name: c.name, card: null };
@@ -433,10 +477,25 @@ function activate(s, seat, a) {
   s.objs[so.id] = so;
   s.stack.push(so.id); // 602.2a
   o.activated = (o.activated || 0) + 1;
+  thisTurn(s).activated.push({ seat, src: o.id, equip: !!x.params.Equip });
   log(s, `${s.players[seat].name} aktiviert ${c.name}`);
-  announce(s, seat, so, c.face, x.cost, o.id, targets => reduceGeneric(x.cost, costReduction(s, seat, o.id, { spell: false, params: x.params, targets })));
+  announce(s, seat, so, c.face, x.cost, o.id, targets => reduceGeneric(x.cost, abilityReduction(s, seat, o, x, targets)));
   s.events.push({ type: 'AbilityCast', source: o.id, ability: so.id, player: seat }); // 602.2e
   if (x.params.Cycling) s.events.push({ type: 'Cycled', card: o.id, player: seat }); // 702.29d
+  s.turn.passes = 0;
+}
+
+/** 702.62a, 116.2f: suspend a card from hand (a special action): pay its suspend cost, exile it with N time counters. */
+function suspendable(s, seat, o) {
+  const sus = o?.zone === 'hand' && o.owner === seat && suspendOf(def(o.def).faces[0].keywords)[0];
+  return sus && timingOk(s, seat, o, def(o.def).faces[0]) && canPay(s, seat, parseCost(sus.cost), null, o.id) ? sus : null;
+}
+function suspend(s, seat, a) {
+  const o = s.objs[a.id], sus = suspendable(s, seat, o);
+  if (!sus) throw new Illegal('Diese Karte kann jetzt nicht ausgesetzt werden.');
+  payCost(s, seat, parseCost(sus.cost), { src: null, x: 0, label: def(o.def).name, sa: null });
+  const n = move(s, o.id, 'exile');
+  if (n) addCounters(s, n.id, 'TIME', sus.n);
   s.turn.passes = 0;
 }
 
@@ -472,6 +531,8 @@ function resolveTop(s) {
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
     const root = so.ab && paramsOf(face, so.ab);
     if (n && root && apiOf(root) === 'Attach' && sa.targets[so.ab]?.[0] != null) attach(s, n.id, sa.targets[so.ab][0]); // 303.4f
+    // 702.62a: a creature cast with suspend has haste. shortcut: kept while it stays on the battlefield, also after a change of control
+    if (n && so.suspended) s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null });
     return;
   }
   if (so.trigger && !triggerStillApplies(s, so, sa)) { removeAbility(); return; }
@@ -481,6 +542,7 @@ function resolveTop(s) {
     if (!canPay(s, so.ctrl, parts, so.src) || !ask(s, { seat: so.ctrl, kind: 'yesno', prompt: `${so.name}: ${root.Cost} bezahlen? (${root.SpellDescription || apiOf(root)})`, default: true })) { removeAbility(); return; }
     payCost(s, so.ctrl, parts, { src: so.src, x: 0, label: so.name, sa });
   }
+  if (so.ability) { const r = thisTurn(s).resolved, k = `${so.src}:${so.ab}`; r[k] = (r[k] || 0) + 1; }
   execute(s, sa, tree);
   if (so.ability) removeAbility();
   else if (s.objs[id]?.zone === 'stack') move(s, id, 'graveyard'); // 608.2n
@@ -502,16 +564,17 @@ function triggerStillApplies(s, so, sa) {
 /** "… unless [player] pays [cost]": offered to the payer if they can pay. */
 hooks.payUnless = (s, seat, costStr, sa, p) => {
   if (s.players[seat].lost) return false;
-  const str = /^[A-Z]\w*$/.test(costStr) && sa.svars[costStr] ? String(amount(s, sa, costStr)) : costStr;
+  const str = (/^[A-Z]\w*$/.test(costStr) && sa.svars[costStr] ? String(amount(s, sa, costStr)) : costStr).replace(/<([A-Za-z]\w*)(?=[>/])/g, (m, v) => `<${amount(s, sa, v)}`);
   const parts = parseCost(str);
   if (!canPay(s, seat, parts, null)) return false;
-  if (!ask(s, { seat, kind: 'yesno', prompt: `${str} bezahlen? (sonst: ${p.SpellDescription || (p.ETB ? 'kommt getappt ins Spiel' : apiOf(p))})`, default: true })) return false;
+  const what = p.SpellDescription || p.StackDescription || (p.ETB ? 'kommt getappt ins Spiel' : apiOf(p));
+  if (!ask(s, { seat, kind: 'yesno', prompt: `${str} bezahlen? (${p.UnlessSwitched === 'True' ? 'dann' : 'sonst'}: ${what})`, default: true })) return false;
   payCost(s, seat, parts, { src: null, x: 0, label: `${def(sa.def).name}`, sa });
   log(s, `${s.players[seat].name} bezahlt ${str}`);
   return true;
 };
 
-support('api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
+support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
   'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PlayerTurn', 'api:*.Ultimate');
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -526,6 +589,7 @@ function payable(s, seat, parts, src, spell) {
       case 'T': if (!o || o.tapped || (is(ch(s, o), 'Creature') && sick(s, o) && !hasKw(ch(s, o), 'Haste'))) return false; break; // 302.6
       case 'Q': if (!o || !o.tapped || (is(ch(s, o), 'Creature') && sick(s, o) && !hasKw(ch(s, o), 'Haste'))) return false; break;
       case 'PayLife': if (p.life < amount(s, { ctrl: seat, svars: {} }, x.n)) return false; break; // 119.4
+      case 'PayEnergy': if ((p.counters?.ENERGY || 0) < num(x.n)) return false; break; // 107.14
       case 'Sac': if (!x.self && costChoices(s, seat, x, src).length < num(x.n)) return false; if (x.self && !o) return false; break;
       case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, src).length < num(x.n)) return false; break;
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, src).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
@@ -565,6 +629,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa }) {
       case 'T': o.tapped = true; break;
       case 'Q': o.tapped = false; break;
       case 'PayLife': loseLife(s, seat, n); break; // 119.4
+      case 'PayEnergy': s.players[seat].counters.ENERGY -= n; break;
       case 'SubCounter': o.counters[part.counter] -= n; break;
       case 'AddCounter': addCounters(s, o.id, part.counter, n); break;
       case 'Draw': draw(s, seat, n); break;
@@ -665,10 +730,15 @@ function actionsOf(s, seat) {
       }
     }
   }
+  for (const id of p.hand) if (safe(() => suspendable(s, seat, s.objs[id]))) out.push({ type: 'suspend', id, label: `${def(s.objs[id].def).name} aussetzen` });
   for (const id of [...s.battlefield, ...p.hand, ...p.graveyard]) { // abilities of cards in hand/graveyard: ActivationZone$
     const o = s.objs[id];
     if (o.zone === 'battlefield' && o.ctrl !== seat) continue;
-    for (const x of activatedAbilities(s, o)) if (safe(() => activatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, label: `${ch(s, o).name}: ${x.params.SpellDescription || x.params.AB}` });
+    for (const x of activatedAbilities(s, o)) {
+      const label = `${ch(s, o).name}: ${x.params.SpellDescription || x.params.AB}`;
+      if (safe(() => activatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, label });
+      if (x.params.Equip) for (const alt of equipAltCosts(s, seat)) if (safe(() => activatable(s, seat, o, { ...x, cost: parseCost(alt) }))) out.push({ type: 'activate', id, ab: x.ab, alt, label: `${label} (für ${alt})` });
+    }
   }
   return out;
 }

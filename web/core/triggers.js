@@ -47,8 +47,8 @@ mode('ChangesZoneAll', ['ValidCards', 'Origin', 'Destination'], 'ChangesZoneAll'
   const ids = ev.moves.filter(m => inZones(t.Origin, m.origin) && inZones(t.Destination, m.destination) && v(s, m.origin === 'battlefield' ? m.old : m.id ?? m.old, t.ValidCards, ctx));
   return ids.length ? { Cards: ids.map(m => m.id ?? m.old), Amount: ids.length } : null;
 });
-mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep'], 'Phase', (s, t, ev, ctx) =>
-  t.Phase.split(',').some(p => PHASES[ev.step].includes(p.trim())) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
+mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep'], 'Phase', (s, t, ev, ctx) => !(t.FirstUpkeep === 'True' && ev.extra) &&
+  (t.Phase || 'Upkeep').split(',').some(p => PHASES[ev.step].includes(p.trim())) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
 mode('Attacks', ['ValidCard', 'Attacked', 'Alone'], 'Attacks', (s, t, ev, ctx) => {
   if (!v(s, ev.attacker, t.ValidCard, ctx) || (t.Attacked && !v(s, ev.target, t.Attacked, ctx))) return null;
   if (t.Alone && ev.count !== 1) return null;
@@ -144,7 +144,7 @@ function candidates(s) {
   for (const id of s.left) if (s.lki[id]) out.push({ o: s.lki[id], zone: 'battlefield' });
   for (const o of Object.values(s.objs)) {
     if (o.zone === 'battlefield' || o.ability) continue;
-    if (def(o.def)?.faces[o.face || 0]?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield'))) out.push({ o, zone: o.zone });
+    if (def(o.def)?.faces[o.face || 0]?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield')) || (o.zone === 'exile' && hasKw(ch(s, o), 'Suspend'))) out.push({ o, zone: o.zone });
   }
   return out;
 }

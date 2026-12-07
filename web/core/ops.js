@@ -159,12 +159,13 @@ export function addCounters(s, id, kind, n) {
 }
 
 /** 701.6: counter a spell or ability on the stack. */
-export function counter(s, id, cause = null) {
+export function counter(s, id, cause = null, to = 'graveyard') {
   const o = s.objs[id];
-  if (!o || o.zone !== 'stack') return false;
-  if (o.ability) { s.stack.splice(s.stack.indexOf(id), 1); delete s.objs[id]; }
-  else { const n = move(s, id, 'graveyard'); s.events.push({ type: 'Countered', id: n?.id, old: id, cause }); }
-  return true;
+  if (!o || o.zone !== 'stack') return null;
+  if (o.ability) { s.stack.splice(s.stack.indexOf(id), 1); delete s.objs[id]; return null; }
+  const n = move(s, id, to);
+  s.events.push({ type: 'Countered', id: n?.id, old: id, cause });
+  return n;
 }
 
 export const commanderCard = (s, o) => isCommander(s, o) ? o.card : null;

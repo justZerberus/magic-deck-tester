@@ -1,6 +1,6 @@
 // Evaluating Forge expressions against the game state: Valid$ filters (CardProperty.java), Defined$ references,
 // amounts (SVar "Count$…", AbilityUtils.calculateAmount). sa = the running spell/ability (see ability.js).
-import { ch, is, hasKw, opponents, living, isCommander } from '../state.js';
+import { ch, is, hasKw, opponents, living, isCommander, thisTurn } from '../state.js';
 import { obj } from '../zones.js';
 import { isPlayerRef, seatOf, playerRef } from '../ops.js';
 import { support } from './registry.js';
@@ -30,7 +30,8 @@ const PROPS = {
   untapped: (s, o) => !o.tapped,
   attacking: (s, o) => !!s.combat?.attackers[o.id],
   blocking: (s, o) => !!s.combat?.blockers[o.id],
-  Attached: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
+  Attached: (s, o, c, sa) => o.attachedTo != null && o.attachedTo === sa.src, // attached to the source (Forge CardProperty)
+  equipped: (s, o) => s.battlefield.some(id => s.objs[id].attachedTo === o.id && ch(s, s.objs[id]).subtypes.includes('Equipment')),
   EnchantedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
   EquippedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
   AttachedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
@@ -48,7 +49,7 @@ const PROPS = {
   'cmc#cmp': null, 'power#cmp': null, 'toughness#cmp': null, // handled below
 };
 for (const [n, c] of Object.entries(COLORS)) { PROPS[n] = (s, o, cc) => cc.colors.includes(c); PROPS[`non${n}`] = (s, o, cc) => !cc.colors.includes(c); }
-const KW = ['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender', 'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash'];
+const KW = ['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender', 'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Suspend'];
 for (const k of KW) { const n = k.replace(' ', ''); PROPS[`with${n}`] = (s, o, c) => hasKw(c, k); PROPS[`without${n}`] = (s, o, c) => !hasKw(c, k); }
 
 function compare(s, sa, v, rhs) {
@@ -65,7 +66,13 @@ function cardProp(s, o, c, sa, p) {
   else if (/^cmc(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.cmc, p.slice(3));
   else if (/^power(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.p ?? 0, p.slice(5));
   else if (/^toughness(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.t ?? 0, p.slice(9));
+  else if (/^counters_(EQ|NE|LT|LE|GT|GE)\w+_\w+$/.test(p)) { const [, cmp, kind] = p.split('_'); r = compare(s, sa, o.counters?.[kind] || 0, cmp); } // "counters_GE1_TIME"
   else if (isTypeWord(p)) r = typeMatch(c, p);
+  else if (/^sharesCreatureTypeWith( \w+)?$/.test(p)) { // shortcut: all subtypes count, fine for creatures (205.3m), not for kindred cards
+    const ref = p.split(' ')[1], others = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean);
+    r = others.some(x => view(s, x).subtypes.some(t => c.subtypes.includes(t)));
+  }
+  else if (/^Triggered[A-Z]\w*$/.test(p)) r = defined(s, sa, p).includes(o.id); // "!TriggeredAttacker": not that object
   else throw new Error(`Valid-Eigenschaft nicht unterstützt: ${p}`);
   return neg ? !r : r;
 }
@@ -78,6 +85,7 @@ function playerMatch(s, seat, sa, head, props) {
   for (const pr of props) {
     if (pr === 'Opponent' || pr === 'OppNotYou' || pr === 'NonYou' || pr === 'Other') { if (seat === sa.ctrl) return false; }
     else if (pr === 'You') { if (seat !== sa.ctrl) return false; }
+    else if (pr === 'EnchantedBy') { if (s.objs[sa.src]?.attachedTo !== `p${seat}`) return false; } // an Aura with enchant player
     else throw new Error(`Spieler-Eigenschaft nicht unterstützt: ${pr}`);
   }
   return true;
@@ -221,6 +229,12 @@ function countBase(s, sa, e) {
     switch (what) {
       case 'xPaid': return sa.x || obj(s, sa.src)?.x || 0; // a trigger reads its source's X (Forge: the host card)
       case 'TriggerRememberAmount': return sa.rememberedNumber ?? 0;
+      case 'IfCastInOwnMainPhase': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.mainPhase ? +a : +b; } // "Count$IfCastInOwnMainPhase.2.1"
+      case 'ResolvedThisTurn': return thisTurn(s).resolved[`${sa.src}:${sa.ab}`] || 0;
+      case 'YourCountersEnergy': return s.players[sa.ctrl].counters?.ENERGY || 0;
+      case 'ThisTurnActivated_Activated': // shortcut: "Activated.Equip+YouCtrl" and plain "Activated" only, extend with more cards
+        if (!/^\.?(Equip)?(\+YouCtrl)?$/.test(arg.trim())) throw new Error(`ThisTurnActivated ${arg} nicht unterstützt`);
+        return thisTurn(s).activated.filter(a => (!/Equip/.test(arg) || a.equip) && (!/YouCtrl/.test(arg) || a.seat === sa.ctrl)).length;
       case 'Valid': return zoneCount(s, sa, 'battlefield', arg);
       case 'ValidGraveyard': return zoneCount(s, sa, 'graveyard', arg);
       case 'ValidHand': return zoneCount(s, sa, 'hand', arg);
@@ -249,15 +263,23 @@ function countBase(s, sa, e) {
   }
   if (kind === 'ParentTargeted') return cardStat(s, sa, sa.parentTargets?.() || [], what);
   if (kind === 'Sacrificed') return cardStat(s, sa, sa.sacrificed || [], what); // sacrificed as a cost, read via LKI
+  if (kind === 'SVar') return amount(s, sa, what); // "SVar$X/Twice"
+  if (/^PlayerCount(Opponents|Players)$/.test(kind)) {
+    const lives = (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).map(seat => s.players[seat].life);
+    if (what === 'Amount') return lives.length;
+    if (what === 'LowestLifeTotal') return lives.length ? Math.min(...lives) : 0;
+    if (what === 'HighestLifeTotal') return lives.length ? Math.max(...lives) : 0;
+  }
   if (kind === 'Remembered') return what === 'Amount' ? (sa.remembered || []).length : cardStat(s, sa, sa.remembered || [], what);
   throw new Error(`${kind}$ nicht unterstützt`);
 }
 support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower', 'count:Sacrificed.CardToughness', 'count:Sacrificed.CardManaCost', 'count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount'].map(w => `count:TriggerCount.${w}`),
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
-  'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
+  'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
+  ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal'].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount');
-support('valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
+support('valid:sharesCreatureTypeWith', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
   ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`));
 
 // --- conditions ----------------------------------------------------------------------------------------------------

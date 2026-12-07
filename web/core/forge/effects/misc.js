@@ -9,6 +9,8 @@ import { ask, Illegal } from '../../ask.js';
 import { ch, log, newObj, opponents } from '../../state.js';
 import { leave } from '../../sba.js';
 import { modOf } from '../../statics.js';
+import { def } from '../../db.js';
+import { support } from '../registry.js';
 
 // --- Animate ------------------------------------------------------------------------------------------------------
 const ANIMATE = ['Power', 'Toughness', 'Types', 'Colors', 'OverwriteColors', 'Keywords', 'RemoveKeywords', 'RemoveAllAbilities', 'OverwriteTypes',
@@ -132,7 +134,7 @@ effect('TapOrUntap', ['Defined'], (s, sa, p) => {
 const playerOf = (s, sa, v) => (v ? defined(s, sa, v).filter(isPlayerRef).map(seatOf)[0] : null) ?? sa.ctrl;
 
 /** "You may cast a spell with mana value 5 or less from your hand without paying its mana cost" (608.2g, 118.9). */
-effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined'], (s, sa, p) => {
+effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended'], (s, sa, p) => {
   const seat = playerOf(s, sa, p.Controller), free = p.WithoutManaCost === 'True', zone = (p.ValidZone || 'Hand').toLowerCase();
   const pool = p.Defined ? defined(s, sa, p.Defined).filter(r => typeof r === 'number') : zone === 'exile' ? s.exile : s.players.flatMap(pl => pl[zone] || []);
   const ok = pool.filter(id => s.objs[id] && (!p.Valid || valid(s, id, p.Valid, sa)) && (!p.ValidSA || valid(s, id, p.ValidSA.replace(/\bSpell\b/g, 'Card'), sa))
@@ -140,7 +142,7 @@ effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'C
   const n = Math.min(amount(s, sa, p.Amount ?? 1), ok.length);
   if (!n) return;
   const pick = ask(s, { seat, kind: 'choose', prompt: `Karte wirken${free ? ' (ohne Manakosten)' : ''}`, options: ok, min: p.Optional === 'True' ? 0 : n, max: n, default: ok.slice(0, n) });
-  for (const id of pick) if (s.objs[id]) hooks.castNow(s, seat, id, { free });
+  for (const id of pick) if (s.objs[id]) hooks.castNow(s, seat, id, { free, extra: p.Suspended === 'True' ? { suspended: true } : {} });
 });
 
 /** 707.10: put copies of a spell or ability on the stack; with MayChooseTarget the copy's controller may choose new targets (707.10c). */
@@ -163,3 +165,34 @@ effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'
     }
   }
 });
+
+// --- turn structure, transforming ----------------------------------------------------------------------------------
+const PHASE_STEPS = { Beginning: ['untap', 'upkeep', 'draw'], Upkeep: ['upkeep'], Combat: ['combat', 'attackers', 'blockers', 'firststrike', 'damage', 'endcombat'],
+  Main: ['main2'], End: ['end', 'cleanup'] }; // 505.1a: an additional main phase is a postcombat main phase
+const PHASE_OF = { untap: 'Beginning', upkeep: 'Beginning', draw: 'Beginning', main1: 'Main', main2: 'Main', combat: 'Combat', attackers: 'Combat', blockers: 'Combat',
+  firststrike: 'Combat', damage: 'Combat', endcombat: 'Combat', end: 'End', cleanup: 'End' };
+const LAST_STEP = { Beginning: 'draw', Combat: 'endcombat', EndCombat: 'endcombat', End: 'cleanup', Upkeep: 'upkeep' };
+
+/** 500.8: "after this phase, there is an additional combat phase (followed by an additional main phase)". */
+effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases'], (s, sa, p) => {
+  if (p.ConditionPhases && !p.ConditionPhases.split(',').some(ph => ph === PHASE_OF[s.turn.step] || ph.toLowerCase() === s.turn.step)) return;
+  const steps = [...(PHASE_STEPS[p.ExtraPhase] || []), ...(p.FollowedBy ? PHASE_STEPS[p.FollowedBy] || [] : [])];
+  if (!steps.length) throw new Error(`Zusätzliche Phase ${p.ExtraPhase} nicht unterstützt`);
+  // the added steps follow the end of the named phase, by default of the current one ("this step" for an upkeep step)
+  const after = p.AfterPhase ? (p.AfterPhase === 'Main' ? s.turn.step : LAST_STEP[p.AfterPhase]) : p.ExtraPhase === 'Upkeep' ? s.turn.step
+    : PHASE_OF[s.turn.step] === 'Main' ? s.turn.step : LAST_STEP[PHASE_OF[s.turn.step]];
+  (s.turn.added ||= []).push({ after, steps });
+});
+
+/** 701.27a transform: a double-faced permanent turns to its other face; it stays the same object (701.27c). */
+effect('SetState', ['Defined', 'Mode'], (s, sa, p) => {
+  if (p.Mode !== 'Transform') throw new Error(`SetState ${p.Mode} nicht unterstützt`);
+  for (const id of affectedObjects(s, sa, p)) {
+    const o = s.objs[id];
+    if (o?.zone !== 'battlefield' || def(o.def)?.mode !== 'DoubleFaced') continue; // 701.27d
+    o.face = o.face ? 0 : 1;
+    log(s, `${ch(s, o).name}: verwandelt`);
+    s.events.push({ type: 'Transformed', card: id });
+  }
+});
+support('mode:DoubleFaced');
