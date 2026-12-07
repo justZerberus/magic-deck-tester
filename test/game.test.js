@@ -143,7 +143,7 @@ test('lands entering tapped: shock pays life, check land looks at basic types', 
   assert.equal(g.s.life, 38);
   assert.equal(g.s.objs[sg].tapped, false);
   g.advance('next');
-  if (g.s.prompt) g.answer(g.s.zones.hand.slice(0, g.s.prompt.n)); // cleanup discard, then on to main 1
+  if (g.s.prompt) g.answer(g.s.zones.hand.filter(i => g.s.objs[i].name === 'Mountain').slice(0, g.s.prompt.n)); // cleanup discard, then on to main 1
   const crag = put(g, 'Rootbound Crag');
   g.playLand(crag);
   assert.equal(g.s.objs[crag].tapped, false, 'Stomping Ground is a Mountain Forest');
