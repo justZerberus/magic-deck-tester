@@ -4,6 +4,7 @@ import { ch, is, hasKw, opponents, apnap, sick, log } from './state.js';
 import { ask } from './ask.js';
 import { dealDamage, playerRef, isPlayerRef, seatOf, protectedFrom } from './ops.js';
 import { support } from './forge/registry.js';
+import { cantBlock, cantBeBlockedBy, mustAttack } from './statics.js';
 
 // Keywords the rules code handles (combat, targeting, damage, state-based actions, timing).
 support(...['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender',
@@ -26,10 +27,13 @@ export function declareAttackers(s) {
   const targets = [...opponents(s, a).map(playerRef),
     ...s.battlefield.filter(id => { const o = s.objs[id], c = ch(s, o); return o.ctrl !== a && (is(c, 'Planeswalker') || is(c, 'Battle')); })];
   if (!cands.length || !targets.length) return;
-  const decl = ask(s, { seat: a, kind: 'attackers', prompt: 'Angreifer bestimmen', options: cands.map(o => ({ id: o.id, targets })), default: [],
+  const must = cands.filter(o => mustAttack(s, o.id)).map(o => o.id); // 508.1d: requirements, as many as possible
+  const decl = ask(s, { seat: a, kind: 'attackers', prompt: 'Angreifer bestimmen', options: cands.map(o => ({ id: o.id, targets, must: must.includes(o.id) })),
+    default: must.map(id => ({ id, target: targets[0] })),
     validate: v => (!Array.isArray(v) ? 'Liste erwartet'
       : v.some(x => !cands.some(o => String(o.id) === String(x.id)) || !targets.map(String).includes(String(x.target))) ? 'ungültiger Angreifer oder ungültiges Ziel'
-      : new Set(v.map(x => String(x.id))).size !== v.length ? 'doppelt' : null) });
+      : new Set(v.map(x => String(x.id))).size !== v.length ? 'doppelt'
+      : must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich' : null) });
   for (const { id, target } of decl) {
     const o = s.objs[id];
     if (!hasKw(ch(s, o), 'Vigilance')) o.tapped = true; // 508.1f
@@ -45,7 +49,7 @@ export function declareAttackers(s) {
 /** Can blocker b block attacker a? (509.1a/b: flying 702.9b, reach, protection 702.16f, menace checked as a whole) */
 export function canBlock(s, b, a) {
   const bc = ch(s, b), ac = ch(s, a);
-  if (!is(bc, 'Creature') || b.tapped) return false;
+  if (!is(bc, 'Creature') || b.tapped || cantBlock(s, b.id) || cantBeBlockedBy(s, a.id, b.id)) return false; // 509.1b
   if (hasKw(ac, 'Flying') && !hasKw(bc, 'Flying') && !hasKw(bc, 'Reach')) return false;
   if (protectedFrom(s, ac, bc)) return false;
   if (hasKw(ac, 'Unblockable') || hasKw(ac, "CARDNAME can't be blocked.")) return false;

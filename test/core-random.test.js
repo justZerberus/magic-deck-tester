@@ -23,7 +23,7 @@ test('core: random legal play with four bundled decks keeps the invariants', () 
       if (s.decision) {
         const q = s.decision.ask;
         let v = q.default;
-        if (q.kind === 'attackers') v = q.options.filter(() => rnd() < 0.6).map(o => ({ id: o.id, target: o.targets[Math.floor(rnd() * o.targets.length)] }));
+        if (q.kind === 'attackers') v = q.options.filter(o => o.must || rnd() < 0.6).map(o => ({ id: o.id, target: o.targets[Math.floor(rnd() * o.targets.length)] }));
         s = act(s, s.decision.seat, { type: 'answer', value: v });
       } else {
         const acts = legalActions(s, s.turn.priority).filter(a => a.type !== 'pass');

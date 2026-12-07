@@ -121,3 +121,61 @@ support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 
   'AddKeyword', 'RemoveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes',
   'RemoveAllAbilities', 'CharacteristicDefining', 'AdjustLandPlays', 'SetMaxHandSize', 'AddSVar'].map(p => `static:Continuous.${p}`),
   'static:*.EffectZone');
+
+// --- statics outside the layer system ----------------------------------------------------------------------------
+/** A card's own statics of a mode that work from any zone (EffectZone$ All), e.g. "this spell costs {1} less". */
+function ownStatics(s, id, mode) {
+  const o = s.objs[id];
+  if (!o || o.zone === 'battlefield' || o.zone === 'command') return []; // those are in activeStatics
+  const f = def(o.def)?.faces[o.face || 0];
+  return (f?.statics || []).filter(st => st.Mode === mode && st.EffectZone === 'All')
+    .map(st => ({ src: o, st, sa: runtime(s, { src: id, ctrl: o.ctrl ?? o.owner, def: o.def, face: o.face, ability: true }) }))
+    .filter(x => { try { return conditionsHold(s, x.sa, x.st); } catch { return false; } });
+}
+const statics = (s, mode, id) => [...activeStatics(s, mode), ...(id != null ? ownStatics(s, id, mode) : [])];
+const who = (s, seat, sa, v) => !v || (v === 'You' ? seat === sa.ctrl : v === 'Opponent' ? seat !== sa.ctrl : true);
+
+/**
+ * 601.2f: generic mana a spell (card id) or an activated ability (source id, its params) costs less.
+ * targets: the chosen targets, or null before they are chosen (reductions that depend on them are assumed to apply).
+ */
+export function costReduction(s, seat, id, { spell, params = {}, targets = null }) {
+  let n = 0;
+  for (const { st, sa } of statics(s, 'ReduceCost', spell ? id : null)) {
+    if (!who(s, seat, sa, st.Activator)) continue;
+    const forSpells = st.ValidSpell ? /^Spell/.test(st.ValidSpell) : !st.Type || st.Type === 'Spell';
+    if (spell !== forSpells) continue;
+    if (!spell && st.ValidSpell && !(st.ValidSpell === 'Activated' || (st.ValidSpell === 'Activated.Equip' && params.Equip))) continue;
+    try {
+      if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) continue;
+      if (st.ValidTarget && targets && !targets.some(t => valid(s, t, st.ValidTarget, sa))) continue;
+      n += amount(s, sa, st.Amount ?? 1);
+    } catch { /* unsupported part: no reduction */ }
+  }
+  return n;
+}
+
+/** 601.3e, 702.8: "you may cast … as though it had flash". */
+export const castWithFlash = (s, seat, id) => statics(s, 'CastWithFlash', id).some(({ st, sa }) => who(s, seat, sa, st.Caster) && (!st.ValidCard || valid(s, id, st.ValidCard, sa)));
+
+/** Alternative costs a card grants itself (Forge AlternativeCost with ValidSA$ Spell.Self / ValidCard$ Card.Self): [{alt, cost, st}]. */
+export function ownAltCosts(face) {
+  return face.statics.map((st, i) => ({ st, alt: `S${i}`, cost: st.Cost }))
+    .filter(({ st }) => st.Mode === 'AlternativeCost' && /^Spell/.test(st.ValidSA || '') && (/Self/.test(st.ValidSA) || st.ValidCard === 'Card.Self'));
+}
+/** Can seat use the alternative cost of static st on card id now (its conditions, ValidPlayer)? */
+export function altCostUsable(s, seat, id, st) {
+  const o = s.objs[id], sa = runtime(s, { src: id, ctrl: seat, def: o.def, face: o.face, ability: true });
+  try { return (!st.ValidPlayer || st.ValidPlayer === 'You') && conditionsHold(s, sa, st); } catch { return false; }
+}
+
+// 509.1b restrictions and 508.1d requirements
+export const cantBlock = (s, id) => activeStatics(s, 'CantBlock').some(({ st, sa }) => valid(s, id, st.ValidCard, sa));
+export const cantBeBlockedBy = (s, a, b) => activeStatics(s, 'CantBlockBy').some(({ st, sa }) => (!st.ValidAttacker || valid(s, a, st.ValidAttacker, sa)) && (!st.ValidBlocker || valid(s, b, st.ValidBlocker, sa)));
+export const mustAttack = (s, id) => activeStatics(s, 'MustAttack').some(({ st, sa }) => valid(s, id, st.ValidCreature, sa));
+
+support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:ReduceCost.${p}`),
+  'static:CastWithFlash', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
+  'static:AlternativeCost', ...['ValidSA', 'ValidCard', 'ValidPlayer', 'Cost'].map(p => `static:AlternativeCost.${p}`),
+  'static:CantBlock', 'static:CantBlock.ValidCard', 'static:CantBlockBy', 'static:CantBlockBy.ValidAttacker', 'static:CantBlockBy.ValidBlocker',
+  'static:MustAttack', 'static:MustAttack.ValidCreature');
