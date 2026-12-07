@@ -43,6 +43,7 @@ const PROPS = {
   MonoColor: (s, o, c) => c.colors.length === 1,
   Colorless: (s, o, c) => c.colors.length === 0,
   nonColorless: (s, o, c) => c.colors.length > 0,
+  kicked: (s, o) => !!o.kicked, evoked: (s, o) => !!o.evoked, echoDue: (s, o) => !!o.echoDue, // keywords.js
   ChosenType: () => false, // shortcut: "choose a creature type" arrives with M4
   'cmc#cmp': null, 'power#cmp': null, 'toughness#cmp': null, // handled below
 };
@@ -254,6 +255,7 @@ const NAMED = { // Forge Condition$ words (ability words)
   Metalcraft: (s, sa) => present(s, sa, 'Artifact.YouCtrl') >= 3, // 702.? ability word: three or more artifacts
   Threshold: (s, sa) => s.players[sa.ctrl].graveyard.length >= 7,
   Hellbent: (s, sa) => s.players[sa.ctrl].hand.length === 0,
+  Kicked: (s, sa) => !!obj(s, sa.src)?.kicked, // 702.33d
   Delirium: (s, sa) => new Set(s.players[sa.ctrl].graveyard.flatMap(id => ch(s, s.objs[id]).types)).size >= 4,
 };
 /**

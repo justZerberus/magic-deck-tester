@@ -15,7 +15,7 @@ export function parseCost(str) {
     }
     const [n, valid = '', desc = ''] = m[2].split('/');
     const part = { kind: m[1], n: /^\d+$/.test(n) ? +n : n, valid, desc };
-    if (m[1] === 'Sac' || m[1] === 'Exile' || m[1] === 'Return') part.self = valid === 'CARDNAME';
+    if (m[1] === 'Sac' || m[1] === 'Exile' || m[1] === 'Return' || m[1] === 'Discard') part.self = valid === 'CARDNAME';
     if (m[1] === 'AddCounter' || m[1] === 'SubCounter') part.counter = valid;
     parts.push(part);
   }
@@ -24,7 +24,7 @@ export function parseCost(str) {
 }
 
 export const manaOf = parts => parts.filter(p => p.kind === 'mana').flatMap(p => p.syms);
-export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q' || (p.self && p.kind !== 'Return'));
+export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q' || (p.self && p.kind !== 'Return' && p.kind !== 'Discard'));
 
 // Cost parts the engine pays (game.js payCost).
 export const COST_KINDS = ['T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType'];

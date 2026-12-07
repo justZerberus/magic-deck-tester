@@ -4,6 +4,10 @@ import { move, vanish } from './zones.js';
 import { destroy } from './ops.js';
 import { ask } from './ask.js';
 import { def } from './db.js';
+import { valid } from './forge/eval.js';
+
+/** 303.4d: an Aura's "enchant" keyword says what it can be attached to. */
+const enchantable = (s, o, c) => { const k = c.keywords.find(x => x.startsWith('Enchant:')); return !k || valid(s, o.attachedTo, k.split(':')[1], { src: o.id, ctrl: o.ctrl, svars: {} }); };
 
 /** Perform all applicable state-based actions once, simultaneously (704.3). Returns true if any was performed. */
 export function sba(s) {
@@ -29,7 +33,7 @@ export function sba(s) {
     }
     if (is(c, 'Planeswalker') && (o.counters?.LOYALTY || 0) <= 0) { toGrave.push(id); continue; } // 704.5i
     if (is(c, 'Battle') && (o.counters?.DEFENSE || 0) <= 0 && o.counters?.DEFENSE != null) { toGrave.push(id); continue; } // 704.5w
-    if (c.subtypes.includes('Aura') && (o.attachedTo == null || !s.objs[o.attachedTo])) { toGrave.push(id); continue; } // 704.5m
+    if (c.subtypes.includes('Aura') && (o.attachedTo == null || !s.objs[o.attachedTo] || !enchantable(s, o, c))) { toGrave.push(id); continue; } // 704.5m
     if ((c.subtypes.includes('Equipment')) && o.attachedTo != null && (!s.objs[o.attachedTo] || !is(ch(s, s.objs[o.attachedTo]), 'Creature'))) o.attachedTo = null; // 704.5n
     if (c.supertypes.includes('Legendary')) { const k = `${o.ctrl}|${c.name}`; legends.set(k, [...(legends.get(k) || []), id]); }
     const pc = o.counters?.P1P1 || 0, mc = o.counters?.M1M1 || 0; // 704.5q

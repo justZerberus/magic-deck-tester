@@ -2,9 +2,10 @@
 // "can't happen" untaps (Layer$ CantHappen).
 import { hooks } from './zones.js';
 import { def } from './db.js';
-import { ch } from './state.js';
-import { ask } from './ask.js';
-import { valid, conditionsHold, ZONES } from './forge/eval.js';
+import { ch, log } from './state.js';
+import { ask, Ask, Illegal } from './ask.js';
+import { valid, conditionsHold, ZONES, amount } from './forge/eval.js';
+import { addCounters } from './ops.js';
 import { runtime, nodes, execute } from './forge/ability.js';
 import { support } from './forge/registry.js';
 
@@ -43,8 +44,17 @@ function applyAll(s, o, list, run) {
   return true;
 }
 
+/** Unsupported parts of a replacement are logged and skipped (like effects in execute). */
+function guard(s, o, fn) {
+  try { return fn(); } catch (e) {
+    if (e instanceof Ask || e instanceof Illegal) throw e;
+    log(s, `Nicht automatisch: Ersatzeffekt (${def(o.def)?.name}): ${e.message}`);
+  }
+}
+
 /** An object is about to move from its zone to `to` (not the battlefield): replaced moves return null, else undefined. */
-hooks.moving = (s, o, to) => {
+hooks.moving = (s, o, to) => guard(s, o, () => moving(s, o, to));
+function moving(s, o, to) {
   if (to === 'battlefield') return undefined;
   const list = candidates(s, o, 'Moved').filter(c => !applied.has(c.k) && zoneOk(c.r.Destination, to) && zoneOk(c.r.Origin, o.zone) &&
     (!c.r.ValidCard || valid(s, o.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r));
@@ -56,13 +66,19 @@ hooks.moving = (s, o, to) => {
     if (c.r.ReplacementResult !== 'Updated') { replaced = true; return false; }
   });
   return replaced ? null : undefined;
-};
+}
 
 /** 614.12: o has just been put onto the battlefield (not yet in the zone list, no event seen): "enters tapped" etc. */
 hooks.entering = (s, n, from) => {
-  const list = candidates(s, n, 'Moved').filter(c => zoneOk(c.r.Destination, 'battlefield') && (!c.r.Origin || zoneOk(c.r.Origin, from)) &&
-    (!c.r.ValidCard || valid(s, n.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r));
+  const list = guard(s, n, () => candidates(s, n, 'Moved').filter(c => zoneOk(c.r.Destination, 'battlefield') && (!c.r.Origin || zoneOk(c.r.Origin, from)) &&
+    (!c.r.ValidCard || valid(s, n.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r))) || [];
   applyAll(s, n, list, c => { const sa = sourceSa(s, c, { replaced: n.id, etb: n.id }); execute(s, sa, nodes(sa.face, c.r.ReplaceWith)); });
+  for (const k of ch(s, n).keywords) { // 702.? etbCounter: "enters with N counters" (Forge K:etbCounter:<type>:<n>[:<condition>])
+    const [name, type, num = '1', cond] = k.split(':');
+    if (name !== 'etbCounter' || (cond && cond !== 'no Condition')) continue;
+    const sa = runtime(s, { src: n.id, ctrl: n.ctrl, def: n.def, face: n.face, ability: true, x: n.x });
+    guard(s, n, () => addCounters(s, n.id, type, amount(s, sa, num)));
+  }
 };
 
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */

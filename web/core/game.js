@@ -4,16 +4,17 @@ import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, sick }
 import { def } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish } from './zones.js';
-import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters } from './ops.js';
+import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf } from './triggers.js';
 import { cantUntap } from './replace.js';
 import { landLimit, maxHandSize } from './statics.js';
+import { kwActivated, kwAltCosts, kickers } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan } from './mana.js';
 import { parseCost, manaOf, tapsSelf } from './costs.js';
-import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, hooks } from './forge/ability.js';
+import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks } from './forge/ability.js';
 import { defined } from './forge/eval.js';
 import { valid, amount } from './forge/eval.js';
 import { support } from './forge/registry.js';
@@ -231,7 +232,10 @@ function keepDefault(s, seat, mulls) {
 const PERMANENT = ['Artifact', 'Creature', 'Enchantment', 'Land', 'Planeswalker', 'Battle'];
 export const isPermanentFace = f => f.types.some(t => PERMANENT.includes(t)); // 110.4
 
-/** Ways to cast or play a card: [{type: 'cast'|'play', face, ab}] (ab: spell ability key, null for a permanent spell). */
+/**
+ * Ways to cast or play a card: [{type: 'cast'|'play', face, ab, alt?, zone}] (ab: spell ability key, null for a permanent spell;
+ * alt: alternative cost from a keyword, e.g. Flashback; zone: where the card must be).
+ */
 export function spellOptions(s, o) {
   const d = def(o.def);
   if (!d) return [];
@@ -243,8 +247,12 @@ export function spellOptions(s, o) {
     if (face.types.includes('Land')) { out.push({ type: 'play', face: f }); continue; }
     if (face.cost == null) continue; // no mana cost: can't be cast normally (202.1b)
     const sp = face.abilities.map((p, i) => [p, `A${i}`]).filter(([p]) => p.SP);
-    if (isPermanentFace(face)) out.push({ type: 'cast', face: f, ab: sp.find(([p]) => p.SP === 'Attach')?.[1] ?? null });
-    else for (const [, k] of sp) out.push({ type: 'cast', face: f, ab: k });
+    const enchant = face.keywords.find(k => k.startsWith('Enchant:'));
+    const abs = isPermanentFace(face) ? [sp.find(([p]) => p.SP === 'Attach')?.[1] ?? (enchant ? `K:${enchant}` : null)] : sp.map(([, k]) => k);
+    for (const ab of abs) {
+      out.push({ type: 'cast', face: f, ab, zone: 'hand' });
+      for (const a of kwAltCosts(face.keywords)) out.push({ type: 'cast', face: f, ab, zone: a.zone, alt: a.alt });
+    }
   }
   return out;
 }
@@ -266,21 +274,23 @@ export function treeOf(so) {
 }
 
 /** Full cost of casting: Forge Cost$ of the spell ability (includes the mana cost) or the face's mana cost, + commander tax. */
-function spellCost(s, o, face, ab, from) {
+function spellCost(s, o, face, ab, from, alt) {
   const p = ab ? paramsOf(face, ab) : null;
-  const parts = p?.Cost ? parseCost(p.Cost) : [{ kind: 'mana', syms: [...face.cost] }];
+  const altCost = alt && kwAltCosts(face.keywords).find(a => a.alt === alt)?.cost;
+  const parts = altCost ? parseCost(altCost) : p?.Cost ? parseCost(p.Cost) : [{ kind: 'mana', syms: [...face.cost] }];
   const tax = from === 'command' ? 2 * s.cards[o.card].tax : 0; // 903.8
   if (tax) { const m = parts.find(x => x.kind === 'mana'); if (m) m.syms = [...m.syms, String(tax)]; else parts.unshift({ kind: 'mana', syms: [String(tax)] }); }
   return parts;
 }
 
 function castable(s, seat, o, opt) {
-  if (o.zone === 'command' ? !(s.cards[o.card]?.commander && o.owner === seat) : !(o.zone === 'hand' && o.owner === seat)) return false;
+  if (o.owner !== seat) return false;
+  if (o.zone === 'command' ? !(s.cards[o.card]?.commander && !opt.alt) : o.zone !== opt.zone) return false; // 903.8
   const face = def(o.def).faces[opt.face];
   if (!timingOk(s, seat, o, face)) return false;
-  const parts = spellCost(s, o, face, opt.ab, o.zone);
+  const parts = spellCost(s, o, face, opt.ab, o.zone, opt.alt);
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
-  return canPay(s, seat, parts, null, o.id) && targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : []);
+  return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : []));
 }
 
 const treeFor = (face, ab) => nodes(face, ab);
@@ -304,12 +314,20 @@ function targetsAvailable(s, sa, face, tree) {
 function castSpell(s, seat, a) {
   const o = s.objs[a.id];
   if (!o) throw new Illegal('Karte nicht gefunden.');
-  const opt = spellOptions(s, o).find(x => x.type === 'cast' && x.face === (a.face ?? 0) && (a.ab === undefined || x.ab === a.ab));
+  const opt = spellOptions(s, o).find(x => x.type === 'cast' && x.face === (a.face ?? 0) && (a.ab === undefined || x.ab === a.ab) && (x.alt ?? null) === (a.alt ?? null));
   if (!opt || !castable(s, seat, o, opt)) throw new Illegal(`${ch(s, o).name} kann jetzt nicht gewirkt werden.`);
   const from = o.zone, card = o.card, face = def(o.def).faces[opt.face];
-  const parts = spellCost(s, o, face, opt.ab, from);
+  const parts = spellCost(s, o, face, opt.ab, from, opt.alt);
   const sp = move(s, o.id, 'stack', { ctrl: seat, face: opt.face }); // 601.2a
   Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });
+  if (opt.alt) sp.alt = opt.alt; // 118.9
+  for (const k of kickers(face.keywords)) { // 702.33: an optional additional cost, chosen while announcing (601.2b)
+    const kick = parseCost(k);
+    if (canPay(s, seat, [...parts, ...kick], null, sp.id) && ask(s, { seat, kind: 'yesno', prompt: `Kicker ${k} bezahlen?`, default: true })) {
+      sp.kicked = true;
+      for (const part of kick) { const m = parts.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms = [...m.syms, ...part.syms]; else parts.push(part); }
+    }
+  }
   log(s, `${s.players[seat].name} wirkt ${face.name}`);
   announce(s, seat, sp, face, parts); // 601.2b–h
   if (from === 'command') s.cards[card].tax++; // 903.8
@@ -335,7 +353,7 @@ function announce(s, seat, so, face, parts, src = null) {
     so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min: 0, max, default: max });
   }
   const sa = runtime(s, so);
-  chooseTargets(s, sa, treeOf(so), seat); // 601.2c
+  if (so.alt !== 'Overload') chooseTargets(s, sa, treeOf(so), seat); // 601.2c; 702.96a: overload has no targets
   so.targets = sa.targets;
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa });
 }
@@ -344,12 +362,13 @@ function announce(s, seat, so, face, parts, src = null) {
 export function activatedAbilities(s, o) {
   const c = ch(s, o);
   if (c.noAbilities) return []; // 613.1f
-  return c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p, cost: parseCost(p.Cost || '') }))
-    .filter(x => x.params.AB && !(x.params.AB === 'Mana' && !x.params.ValidTgts));
+  return [...c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p })), ...kwActivated(c.keywords, o.zone)]
+    .filter(x => x.params.AB && !(x.params.AB === 'Mana' && !x.params.ValidTgts) && (x.params.ActivationZone || 'Battlefield').toLowerCase() === o.zone)
+    .map(x => ({ ...x, cost: parseCost(x.params.Cost || '') }));
 }
 
 function activatable(s, seat, o, x) {
-  if (o.zone !== 'battlefield' || o.ctrl !== seat) return false;
+  if (o.zone === 'battlefield' ? o.ctrl !== seat : o.owner !== seat) return false;
   const p = x.params;
   if ((p.SorcerySpeed || p.Planeswalker) && !sorceryTime(s, seat)) return false; // 602.5d, 606.3
   if (p.Planeswalker && (o.activated || 0) >= 1) return false; // 606.3
@@ -373,6 +392,7 @@ function activate(s, seat, a) {
   log(s, `${s.players[seat].name} aktiviert ${c.name}`);
   announce(s, seat, so, c.face, x.cost, o.id);
   s.events.push({ type: 'AbilityCast', source: o.id, ability: so.id, player: seat }); // 602.2e
+  if (x.params.Cycling) s.events.push({ type: 'Cycled', card: o.id, player: seat }); // 702.29d
   s.turn.passes = 0;
 }
 
@@ -394,15 +414,20 @@ function resolveTop(s) {
   const d = def(so.def), face = d.faces[so.face || 0];
   const sa = runtime(s, so), tree = treeOf(so);
   const removeAbility = () => { const i = s.stack.indexOf(id); if (i >= 0) s.stack.splice(i, 1); delete s.objs[id]; };
-  if (!checkTargets(s, sa, tree)) { // 608.2b
+  if (so.alt === 'Overload') overloadTargets(s, sa, tree);
+  else if (!checkTargets(s, sa, tree)) { // 608.2b
     log(s, `${so.ability ? so.name : face.name}: alle Ziele ungültig`);
     if (so.ability) removeAbility(); else move(s, id, 'graveyard');
     return;
   }
   if (!so.ability && isPermanentFace(face)) { // 608.3
-    const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face });
+    const carry = { x: so.x || 0 };
+    if (so.kicked) carry.kicked = true;
+    if (so.alt === 'Evoke') carry.evoked = true;
+    if (face.keywords.some(k => k.startsWith('Echo:'))) carry.echoDue = true; // 702.30a
+    const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
     const root = so.ab && paramsOf(face, so.ab);
-    if (n && root && apiOf(root) === 'Attach') n.attachedTo = sa.targets[so.ab]?.[0] ?? null; // 303.4f
+    if (n && root && apiOf(root) === 'Attach' && sa.targets[so.ab]?.[0] != null) attach(s, n.id, sa.targets[so.ab][0]); // 303.4f
     return;
   }
   if (so.trigger && !triggerStillApplies(s, so, sa)) { removeAbility(); return; }
@@ -436,7 +461,7 @@ hooks.payUnless = (s, seat, costStr, sa, p) => {
   return true;
 };
 
-support('mode:Split', 'mode:Modal', 'api:Attach', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
+support('mode:Split', 'mode:Modal', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
   'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PlayerTurn', 'api:*.Ultimate');
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -452,7 +477,7 @@ function canPay(s, seat, parts, src, spell = null) {
       case 'PayLife': if (p.life < amount(s, { ctrl: seat, svars: {} }, x.n)) return false; break; // 119.4
       case 'Sac': if (!x.self && costChoices(s, seat, x, src).length < num(x.n)) return false; if (x.self && !o) return false; break;
       case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, src).length < num(x.n)) return false; break;
-      case 'Discard': if (costChoices(s, seat, x, src).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
+      case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, src).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
       case 'tapXType': if (costChoices(s, seat, x, src).length < num(x.n)) return false; break;
       case 'SubCounter': if (!o || (o.counters?.[x.counter] || 0) < num(x.n)) return false; break;
       case 'AddCounter': if (!o) return false; break;
@@ -567,18 +592,21 @@ export function legalActions(s, seat) {
   if (s.over || s.decision || s.turn.priority !== seat) return [];
   const out = [{ type: 'pass', label: 'Weiter' }];
   const p = s.players[seat];
-  for (const id of [...p.hand, ...s.command.filter(id => s.objs[id].owner === seat)]) {
+  for (const id of [...p.hand, ...p.graveyard, ...s.command.filter(id => s.objs[id].owner === seat)]) {
     const o = s.objs[id];
     for (const opt of spellOptions(s, o)) {
       const name = def(o.def).faces[opt.face].name;
       if (opt.type === 'play') {
         if (o.zone === 'hand' && sorceryTime(s, seat) && p.landsPlayed < landLimit(s, seat)) out.push({ type: 'play', id, face: opt.face, label: `${name} spielen` });
-      } else if (safe(() => castable(s, seat, o, opt))) out.push({ type: 'cast', id, face: opt.face, ab: opt.ab, label: `${name} wirken` });
+      } else if (safe(() => castable(s, seat, o, opt))) {
+        const alt = opt.alt ? kwAltCosts(def(o.def).faces[opt.face].keywords).find(a => a.alt === opt.alt) : null;
+        out.push({ type: 'cast', id, face: opt.face, ab: opt.ab, ...(alt && { alt: opt.alt }), label: `${name} wirken${alt ? ` (${alt.label})` : ''}` });
+      }
     }
   }
-  for (const id of s.battlefield) {
+  for (const id of [...s.battlefield, ...p.hand]) {
     const o = s.objs[id];
-    if (o.ctrl !== seat) continue;
+    if (o.zone === 'battlefield' && o.ctrl !== seat) continue;
     for (const x of activatedAbilities(s, o)) if (safe(() => activatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, label: `${ch(s, o).name}: ${x.params.SpellDescription || x.params.AB}` });
   }
   return out;

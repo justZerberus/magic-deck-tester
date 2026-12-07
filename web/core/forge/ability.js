@@ -8,6 +8,7 @@ import { obj } from '../zones.js';
 import { isPlayerRef, seatOf, playerRef, protectedFrom } from '../ops.js';
 import { ask, Ask, Illegal } from '../ask.js';
 import { def } from '../db.js';
+import { kwParams } from '../keywords.js';
 
 const EFFECTS = {};
 
@@ -30,6 +31,7 @@ export const apiOf = p => p.SP || p.AB || p.DB || null;
 export function paramsOf(face, k) {
   if (/^A\d+$/.test(k)) return face.abilities[+k.slice(1)];
   if (k === 'L') return { AB: 'Mana', Cost: 'T' };
+  if (k.startsWith('K:')) return kwParams(k.slice(2)); // keyword abilities (702)
   return face.svars[k] ? svarParams(face.svars[k]) : null;
 }
 
@@ -84,12 +86,17 @@ export function canTarget(s, ref, sa) {
 const ZONES = { Battlefield: 'battlefield', Stack: 'stack', Graveyard: 'graveyard', Exile: 'exile', Hand: 'hand' };
 
 /** Candidate targets of a node. */
-export function targetOptions(s, sa, p) {
+export function targetOptions(s, sa, p, targeting = true) {
   const zones = p.TgtZone ? p.TgtZone.split(',').map(z => ZONES[z.trim()]) : /Spell|Activated|Triggered/.test(p.TargetType || '') ? ['stack'] : ['battlefield'];
   const ids = zones.flatMap(z => (z === 'graveyard' || z === 'hand' ? s.players.flatMap(pl => pl[z]) : s[z]));
   if (zones.includes('stack') && p.TargetType && !/Activated|Triggered/.test(p.TargetType)) ids.splice(0, ids.length, ...ids.filter(id => !s.objs[id].ability));
   const refs = [...living(s).map(playerRef), ...ids];
-  return refs.filter(r => r !== sa.self && valid(s, r, p.ValidTgts, sa) && canTarget(s, r, sa));
+  return refs.filter(r => r !== sa.self && valid(s, r, p.ValidTgts, sa) && (!targeting || canTarget(s, r, sa)));
+}
+
+/** 702.96a overload: "target" becomes "each": every object that could have been chosen, decided on resolution (no targeting). */
+export function overloadTargets(s, sa, tree) {
+  for (const { key, p } of tree) if (p.ValidTgts) { sa.chain.push(key); sa.targets[key] = targetOptions(s, sa, p, false); sa.chain.pop(); }
 }
 
 /** 601.2c: choose targets for every node of the tree that targets. Throws Illegal if a required target is missing. */

@@ -44,6 +44,8 @@ effect('Cleanup', ['ClearRemembered', 'ClearImprinted', 'ClearChosenCard', 'Clea
 });
 
 // 603.7: delayed triggered abilities ("at the beginning of the next end step, …").
+effect('EchoPaid', [], (s, sa) => { if (s.objs[sa.src]) delete s.objs[sa.src].echoDue; }); // 702.30a: paid once
+
 effect('DelayedTrigger', ['Mode', 'Phase', 'ValidPlayer', 'Execute', 'RememberObjects', 'ThisTurn', 'ValidCard', 'Origin', 'Destination', 'DelayedTriggerDefinedPlayer', 'NextTurn'], (s, sa, p) => {
   const t = { ...p };
   delete t.DB; delete t.AB; delete t.SP;

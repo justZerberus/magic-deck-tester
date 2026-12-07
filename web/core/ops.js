@@ -138,6 +138,15 @@ export function createToken(s, defKey, ctrl, opts = {}) {
   return o;
 }
 
+/** 701.3: attach an Aura/Equipment to an object (moving it from where it was attached). */
+export function attach(s, id, to) {
+  const o = s.objs[id];
+  if (!o || o.attachedTo === to) return;
+  if (o.attachedTo != null) s.events.push({ type: 'Unattached', attachment: id, object: o.attachedTo });
+  o.attachedTo = to;
+  s.events.push({ type: 'Attached', attachment: id, object: to });
+}
+
 export function addCounters(s, id, kind, n) {
   const o = s.objs[id];
   if (!o || n <= 0) return;

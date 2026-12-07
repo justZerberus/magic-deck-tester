@@ -70,6 +70,7 @@ export function ch(s, o) {
   const c = { name: f.name, types: [...f.types], subtypes: [...f.subtypes], supertypes: [...f.supertypes], colors: [...f.colors],
     keywords: [...f.keywords], p: f.p, t: f.t, loyalty: f.loyalty, cost: f.cost, cmc: f.cmc, face: f };
   // shortcut: "*" power/toughness count as 0 outside the battlefield; there the characteristic-defining static sets them (7a)
+  if (c.keywords.includes('Devoid')) c.colors = []; // 702.114a
   if (typeof c.p === 'string') c.p = 0;
   if (typeof c.t === 'string') c.t = 0;
   if (o.zone !== 'battlefield' && o.zone !== 'stack') return c;

@@ -31,12 +31,14 @@ function unlink(s, o) {
 export const hooks = { moving: null, entering: null };
 
 /**
- * Move object `id` to zone `to` (for library/hand/graveyard: its owner's). opts: {ctrl, pos: 'top'|'bottom', tapped, face}.
+ * Move object `id` to zone `to` (for library/hand/graveyard: its owner's). opts: {ctrl, pos: 'top'|'bottom', tapped, face, carry}
+ * (carry: properties the new permanent keeps from the spell, e.g. kicked, x).
  * Returns the new object (or null if a commander went to the command zone instead, or a token ceased to exist).
  */
 export function move(s, id, to, opts = {}) {
   const o = s.objs[id];
   if (!o) return null;
+  if (o.zone === 'stack' && o.alt === 'Flashback' && to !== 'stack') to = 'exile'; // 702.34a
   // 903.9b: a commander that would go to its owner's hand or library may go to the command zone instead
   if ((to === 'hand' || to === 'library') && isCommander(s, o) && o.zone !== 'command' &&
       ask(s, { seat: o.owner, kind: 'yesno', prompt: `${def(o.def).name} in die Kommandozone statt ${to === 'hand' ? 'auf die Hand' : 'in die Bibliothek'}?`, default: true })) to = 'command';
@@ -48,7 +50,7 @@ export function move(s, id, to, opts = {}) {
   const n = { id: s.nextId++, ts: s.ts++, card: o.card, def: o.def, owner: o.owner, zone: to, face: opts.face ?? 0,
     ctrl: to === 'battlefield' || to === 'stack' ? opts.ctrl ?? o.owner : o.owner };
   if (o.token) n.token = true;
-  if (to === 'battlefield') Object.assign(n, { tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: entryCounters(s, n) });
+  if (to === 'battlefield') Object.assign(n, { tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: entryCounters(s, n) }, opts.carry);
   if (to === 'graveyard' || to === 'exile') { if (isCommander(s, n)) n.cmdReturn = true; } // 704.6d
   s.objs[n.id] = n;
   if (to === 'battlefield') hooks.entering?.(s, n, o.zone); // 614.12

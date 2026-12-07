@@ -11,6 +11,7 @@ import { valid, amount, conditionsHold } from './forge/eval.js';
 import { support } from './forge/registry.js';
 import { chooseTargets, runtime, nodes, paramsOf, apiOf } from './forge/ability.js';
 import { playerRef, isPlayerRef } from './ops.js';
+import { kwTriggers } from './keywords.js';
 
 const Z = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
 const zonesOf = v => (v || '').split(',').map(z => Z[z.trim()]).filter(Boolean);
@@ -113,6 +114,8 @@ function keywordTriggers(kws) {
       svars: { WardCounter: `DB$ Counter | Defined$ TriggeredSpellAbility | UnlessCost$ ${arg} | UnlessPayer$ TriggeredSpellAbilityController` } }); // 702.21
     if (name === 'Prowess') out.push({ key: `K:${k}`, t: { Mode: 'SpellCast', ValidCard: 'Card.nonCreature', ValidActivatingPlayer: 'You', TriggerZones: 'Battlefield', Execute: 'ProwessPump' },
       svars: { ProwessPump: 'DB$ Pump | Defined$ Self | NumAtt$ +1 | NumDef$ +1' } }); // 702.108
+    const kt = kwTriggers(k);
+    if (kt) out.push({ key: `K:${k}`, ...kt });
   }
   return out;
 }
