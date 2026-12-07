@@ -13,6 +13,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Card data for bundled decks (fetches only missing cards)
+        run: node tools/test-cards.mjs
       - run: npm test
       - name: Scryfall live check
         run: npm run test:live

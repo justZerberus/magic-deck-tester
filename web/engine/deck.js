@@ -51,6 +51,18 @@ export function guessCommanders(entries, db) {
   return [];
 }
 
+/** Commanders as the import finds them: marked in the list, else guessed from the paragraphs (needs card data). */
+export const commandersOf = (entries, db) => {
+  const marked = entries.filter(e => e.commander).map(e => e.name);
+  return marked.length ? marked : guessCommanders(entries, db);
+};
+
+/** Entries guessCommanders looks at (lone cards in the last or first paragraph), to fetch their card data first. */
+export const commanderCandidates = entries => {
+  const last = Math.max(...entries.map(e => e.block));
+  return [last, 0].flatMap(b => { const es = entries.filter(e => e.block === b); return es.length <= 2 ? es : []; });
+};
+
 const COMMANDER_OK = card => {
   const f = card.faces[0], a = analyze(f, card);
   return (a.types.includes('legendary') && a.types.includes('creature')) || /can be your commander/i.test(f.text);

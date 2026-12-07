@@ -3,7 +3,7 @@ import { html, render, useState, useReducer, useEffect } from './vendor/preact-h
 import { Game } from './engine/game.js';
 import { Table } from './engine/table.js';
 import { parseDeck } from './engine/deck.js';
-import { DeckList, DeckEditor, ensureCards, loadDecks } from './decks.js';
+import { DeckList, DeckEditor, ensureCards, allDecks, loadBundled } from './decks.js';
 import { Board } from './board.js';
 import { db, saveDb, load, save, toast, Toasts } from './ui.js';
 import * as net from './lan.js';
@@ -51,6 +51,7 @@ function App() {
   const [paused, setPaused] = useState(false);
   const setSettings = v => { setSettingsState(v); save('mdt.settings', v); };
   const speed = settings.botSpeed ?? 700;
+  useEffect(() => { loadBundled().then(tick, e => console.error('Mitgelieferte Decks:', e)); }, []);
 
   // bots play on their own, one action per tick (on the host's device)
   useEffect(() => {
@@ -121,7 +122,7 @@ function App() {
 
   /** seats: [{kind: 'human' | 'bot' | 'remote', deckId}]; remote seats open a room for the other devices first. */
   async function playTable(seats) {
-    const decks = loadDecks(), list = seats.map(st => decks.find(d => d.id === st.deckId));
+    const decks = allDecks(), list = seats.map(st => decks.find(d => d.id === st.deckId));
     if (list.some(d => !d?.commanders.length)) { toast('Jeder Platz braucht ein Deck mit Commander.'); return; }
     if (seats.some(st => st.kind === 'remote') && !lan) { openRoom(seats); return; }
     setBusy('Lade Karten …');
@@ -244,7 +245,7 @@ function App() {
   const restart = () => {
     if (guest) return;
     if (table && setup) { playTable(setup); return; }
-    const deck = loadDecks().find(d => d.id === deckId);
+    const deck = allDecks().find(d => d.id === deckId);
     if (deck) play(deck); else toast('Deck nicht mehr vorhanden.');
   };
 
@@ -285,7 +286,7 @@ function Lobby({ lan, guest, you, onStart, onLeave }) {
       ${guest.lobby && html`<ul class="decks">${guest.lobby.map((n, i) => html`<li><span>Platz ${i + 1}: <b>${n}</b></span></li>`)}</ul>`}
       <button class="wide" onClick=${onLeave}>Verlassen</button></div>`;
   }
-  const decks = loadDecks();
+  const decks = allDecks();
   return html`<div class="page"><h1>Raum ${lan.code}</h1>
     <p>Die anderen tippen auf ihrem Gerät „Einem Tisch beitreten“ und geben diesen Raumcode ein:</p>
     <p class="roomcode">${lan.code}</p>

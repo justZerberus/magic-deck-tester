@@ -1,11 +1,28 @@
 // Deck list and deck editor (import, Scryfall lookup, Commander checks).
 import { html, useState } from './vendor/preact-htm.js';
 import { db, saveDb, load, save, toast } from './ui.js';
-import { parseDeck, validate, canBeCommander, guessCommanders, key } from './engine/deck.js';
+import { parseDeck, validate, canBeCommander, commandersOf, commanderCandidates, key } from './engine/deck.js';
 import { fetchCards } from './engine/scryfall.js';
 
 export const loadDecks = () => load('mdt.decks', []);
 export const saveDecks = d => save('mdt.decks', d);
+
+/** Decks shipped in web/decks/ (listed in index.json); read-only, ids start with "b:". */
+let bundled = [];
+export const allDecks = () => [...bundled, ...loadDecks()];
+
+export async function loadBundled() {
+  const index = await (await fetch('decks/index.json')).json();
+  bundled = await Promise.all(index.map(async ({ file, name }) => {
+    const text = await (await fetch(`decks/${file}`)).text(), entries = parseDeck(text);
+    let commanders = commandersOf(entries, db);
+    if (!commanders.length) { // a list without marked commander: the guess needs the card data
+      await ensureCards(commanderCandidates(entries)).catch(() => {});
+      commanders = commandersOf(entries, db);
+    }
+    return { id: `b:${file}`, name: name || commanders[0] || file.replace(/\.txt$/, ''), text, commanders, count: entries.reduce((n, e) => n + e.qty, 0), bundled: true };
+  }));
+}
 
 /** Fetch every card of the list that is not cached yet. Returns names Scryfall doesn't know. */
 export async function ensureCards(entries, onProgress) {
@@ -49,7 +66,13 @@ function TableSetup({ decks, settings, setSettings, onTable, onJoin }) {
 }
 
 export function DeckList({ onPlay, onEdit, onResume, onTable, onJoin, hasGame, settings, setSettings }) {
-  const decks = loadDecks();
+  const decks = allDecks(), own = decks.filter(d => !d.bundled), shipped = decks.filter(d => d.bundled);
+  const item = d => html`<li key=${d.id}>
+      <div><b>${d.name}</b><div class="muted">${d.commanders.join(' & ') || 'kein Commander'} · ${d.count} Karten</div></div>
+      <div class="row"><button onClick=${() => onEdit(d.bundled ? { name: `${d.name} (Kopie)`, text: d.text, commanders: d.commanders } : d)}
+        title=${d.bundled ? 'Legt eine eigene Kopie an, das Original bleibt unverändert' : ''}>Bearbeiten</button>
+        <button class="primary" onClick=${() => onPlay(d)}>Spielen</button></div>
+    </li>`;
   const opp = n => setSettings({ ...settings, opponents: Math.min(5, Math.max(1, settings.opponents + n)) });
   return html`<div class="page">
     <h1>Magic Deck Tester</h1>
@@ -60,12 +83,10 @@ export function DeckList({ onPlay, onEdit, onResume, onTable, onJoin, hasGame, s
       <span class="muted">${settings.opponents === 1 ? '1 gegen 1: erster Zug ohne Ziehen' : 'Mehrspieler: erster Mulligan frei, Zug 1 mit Ziehen'}</span>
     </div>
     <h2>Deine Decks</h2>
-    ${!decks.length && html`<p class="muted">Noch keine Decks. Lege eins an.</p>`}
-    <ul class="decks">${decks.map(d => html`<li key=${d.id}>
-      <div><b>${d.name}</b><div class="muted">${d.commanders.join(' & ') || 'kein Commander'} · ${d.count} Karten</div></div>
-      <div class="row"><button onClick=${() => onEdit(d)}>Bearbeiten</button><button class="primary" onClick=${() => onPlay(d)}>Spielen</button></div>
-    </li>`)}</ul>
+    ${!own.length && html`<p class="muted">Noch keine eigenen Decks. Lege eins an oder bearbeite ein mitgeliefertes.</p>`}
+    <ul class="decks">${own.map(item)}</ul>
     <button class="wide" onClick=${() => onEdit(null)}>+ Neues Deck</button>
+    ${shipped.length > 0 && html`<h2>Mitgeliefert</h2><ul class="decks">${shipped.map(item)}</ul>`}
     ${decks.length > 0 && html`<${TableSetup} decks=${decks} settings=${settings} setSettings=${setSettings} onTable=${onTable} onJoin=${onJoin} />`}
     <footer class="muted small">Kartendaten und Bilder: <a href="https://scryfall.com" target="_blank">Scryfall</a>.
       Magic Deck Tester ist inoffizieller Fan-Content gemäß der Fan Content Policy und nicht von Wizards of the Coast genehmigt oder unterstützt.
@@ -94,8 +115,7 @@ export function DeckEditor({ deck, onDone, onPlay }) {
       const missing = await ensureCards(entries, (i, n) => setBusy(`Lade Karten von Scryfall … ${i}/${n}`));
       const candidates = entries.filter(e => db[key(e.name)] && canBeCommander(db[key(e.name)])).map(e => e.name);
       let commanders = chosen.filter(c => entries.some(e => key(e.name) === key(c)));
-      if (!commanders.length) commanders = entries.filter(e => e.commander).map(e => e.name);
-      if (!commanders.length) commanders = guessCommanders(entries, db);
+      if (!commanders.length) commanders = commandersOf(entries, db);
       setCmd(commanders);
       const result = { entries, missing, candidates, warnings: validate(entries, db, commanders) };
       setCheck(result);
@@ -131,7 +151,7 @@ export function DeckEditor({ deck, onDone, onPlay }) {
   };
 
   return html`<div class="page">
-    <h1>${deck ? 'Deck bearbeiten' : 'Neues Deck'}</h1>
+    <h1>${deck?.id ? 'Deck bearbeiten' : deck ? 'Kopie bearbeiten' : 'Neues Deck'}</h1>
     <label>Name<input value=${name} onInput=${e => setName(e.target.value)} placeholder="z. B. Krenko Goblins" /></label>
     <label class="file">Deckliste aus Datei (.txt) laden<input type="file" accept=".txt,.dek,.csv,text/plain" onChange=${readFile} /></label>
     <label>Deckliste (Moxfield, Archidekt, ManaBox, MTGA oder „1 Sol Ring“ je Zeile)
@@ -149,7 +169,7 @@ export function DeckEditor({ deck, onDone, onPlay }) {
         : html`<p class="good">✓ Deck ist Commander-legal.</p>`}
     </div>`}
     <div class="row end">
-      ${deck && html`<button class="danger" onClick=${remove}>Löschen</button>`}
+      ${deck?.id && html`<button class="danger" onClick=${remove}>Löschen</button>`}
       <button onClick=${onDone}>Abbrechen</button>
       <button disabled=${!!busy} onClick=${() => store(false)}>Speichern</button>
       <button class="primary" disabled=${!!busy} onClick=${() => store(true)}>Speichern & Spielen</button>

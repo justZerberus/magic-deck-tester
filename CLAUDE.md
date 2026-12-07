@@ -39,6 +39,7 @@ npm test                          # alle Tests (Node 22, offline)
 npm run test:live                 # Abgleich mit echten Scryfall-Daten (Netz)
 python3 -m http.server -d web     # App im Browser: http://localhost:8000
 node tools/coverage.mjs <Ordner>  # Abdeckung (alte Version: Scryfall-Suchseiten)
+NODE_USE_ENV_PROXY=1 node tools/test-cards.mjs  # Testdaten der Deckkarten (Proxy-Schalter nur in Cloud-Sitzungen)
 ./gradlew assembleDebug           # APK (Android SDK nötig, läuft im CI)
 ```
 

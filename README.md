@@ -13,6 +13,8 @@ Kartendaten und Bilder kommen von der kostenlosen [Scryfall-API](https://scryfal
 
 ## Benutzung
 
+Unter **Mitgeliefert** stehen fünf Beispieldecks (Goblins, Landfall-Rampe, Neutralisieren, Aristokraten, Ausrüstung). Sie sind auf jedem Gerät da und nicht löschbar. **Bearbeiten** legt eine eigene Kopie an, das Original bleibt unverändert.
+
 1. **Neues Deck** → Deckliste einfügen oder als `.txt` hochladen → **Karten laden & Deck prüfen**.
    Unterstützt Exporte aus Moxfield, Archidekt, ManaBox, MTGA und einfache Listen (`1 Sol Ring` je Zeile).
    Der Commander wird aus dem Abschnitt `Commander` (auch `Commander (1)`), aus `*CMDR*`, `[Commander]` oder als einzelne Karte im letzten Absatz (MTGO-Format) erkannt. Sonst wählst du ihn aus. Ohne Commander startet kein Spiel.
@@ -32,7 +34,7 @@ Kartendaten und Bilder kommen von der kostenlosen [Scryfall-API](https://scryfal
 
 Auf der Deckliste öffnest du **Mehrspieler-Tisch**:
 
-- 2–6 Plätze. Für jeden Platz wählst du ein Deck aus deinen gespeicherten Decks.
+- 2–6 Plätze. Für jeden Platz wählst du ein Deck aus deinen eigenen oder den mitgelieferten Decks.
 - Platz 1 bist du. Stellst du ihn auf „Bot 1“, spielen nur Bots und du schaust zu.
 - Jeder andere Platz ist ein **Bot** oder ein **Mitspieler (WLAN)**.
 
@@ -108,6 +110,15 @@ Eine vollständige Regel-Engine für alle über 27.000 Karten gibt es hier nicht
 - Erstschlag- und normaler Kampfschaden passieren in einem Schritt.
 - Gleichzeitige Auslöser werden in Schlachtfeld-Reihenfolge verrechnet. Über eine Karte → „Fähigkeit/Auslöser manuell ausführen“ löst du einen Auslöser von Hand aus.
 - Das automatische Tappen von Mana ist „gierig“ und findet in seltenen Fällen keine Lösung. Dann tappst du im Bezahldialog per Hand.
+
+## Deck hinzufügen
+
+Mitgelieferte Decks liegen als Textdatei in `web/decks/`.
+
+1. Deckliste als `.txt` in `web/decks/` speichern, im selben Format wie beim Import (Moxfield, Archidekt, MTGA, „1 Sol Ring“ je Zeile). Der Commander wird wie beim Import erkannt, z. B. über einen Abschnitt `Commander`.
+2. Die Datei in `web/decks/index.json` eintragen: `{ "file": "mein-deck.txt", "name": "Anzeigename" }`. Der Browser kann keinen Ordner auflisten, deshalb braucht die App diese Liste.
+3. `node tools/test-cards.mjs` lädt die Scryfall-Daten der neuen Karten nach `test/data/cards.json`, damit die Tests offline laufen. Fehlt das, holt die CI die Daten selbst.
+4. `npm test` prüft, dass jede Datei im Index steht, jeder Eintrag eine Datei hat und jedes Deck einen Commander hat.
 
 ## Entwicklung
 

@@ -9,12 +9,12 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 - [x] Comprehensive Rules in `docs/rules/` (Fassung 6.11.2026)
 
 ## M1 Mitgelieferte Decks
-- [ ] `web/decks/*.txt` + `index.json`, fünf Beispieldecks, alle Commander-legal
-- [ ] Deckliste: Abschnitt „Mitgeliefert“, nicht löschbar, „Bearbeiten“ legt Kopie an
-- [ ] Am Tisch und beim Beitreten wählbar
-- [ ] `test/data/cards.json` (Offline-Kartendaten) + Werkzeug, das sie erzeugt
-- [ ] Test: Index vollständig, keine verwaisten Einträge, jedes Deck hat einen Commander
-- [ ] README: „Deck hinzufügen“
+- [x] `web/decks/*.txt` + `index.json`, fünf Beispieldecks, alle Commander-legal
+- [x] Deckliste: Abschnitt „Mitgeliefert“, nicht löschbar, „Bearbeiten“ legt Kopie an
+- [x] Am Tisch und beim Beitreten wählbar
+- [x] `test/data/cards.json` (Offline-Kartendaten) + Werkzeug, das sie erzeugt
+- [x] Test: Index vollständig, keine verwaisten Einträge, jedes Deck hat einen Commander
+- [x] README: „Deck hinzufügen“
 
 ## M2 Forge-Import und Messung
 - [ ] `tools/forge-import.mjs` → `web/forge/cards.txt`, `tokens.txt`, `VERSION`
