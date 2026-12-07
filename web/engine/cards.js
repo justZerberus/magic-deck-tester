@@ -255,7 +255,7 @@ export function analyze(face, card = {}) {
   if (types.includes('land') && basics.length) a.mana.push({ cost: parseCostText('{T}'), costText: '{T}', options: basics.map(b => [BASIC[b]]), side: '' });
 
   for (const line of lines) {
-    let m, st;
+    let m, st, gr;
     if ((m = line.match(/^((?:I|II|III|IV|V|VI)(?:, (?:I|II|III|IV|V|VI))*) — (.+)$/))) { // saga chapters
       a.chapters.push({ n: m[1].split(', ').map(r => ROMAN[r]), effect: m[2] });
       continue;
@@ -275,6 +275,9 @@ export function analyze(face, card = {}) {
     else if (/^this ability triggers only once each turn\.?$/i.test(body) && a.triggers.length) a.triggers.at(-1).once = true;
     else if ((m = body.match(/^~ costs \{(\d+|X)\} less to cast(?:,? for each (.+?)|, where X is (.+?))\.?$/i)) && amount(m[2] || m[3])) a.selfReduce = { n: m[1] === 'X' ? 1 : +m[1], per: amount(m[2] || m[3]) };
     else if ((m = body.match(/^(other )?(.+?) gets? ([+-]\d+)\/([+-]\d+)(?: and (?:has|have) ([^"]+?))?(?: for each (.+?))?\.?$/i)) && (st = staticOf(m[1], m[2], +m[3], +m[4], m[5], m[6]))) a.statics.push(st);
+    // The Reaver Cleaver: "Equipped creature gets +1/+1 and has trample and "Whenever this creature deals combat damage …""
+    else if ((m = body.match(/^(other )?(.+?) (?:gets? ([+-]\d+)\/([+-]\d+) and )?(?:has|have) (?:([^"]+?),? and )?("[^"]+"(?:,? and "[^"]+")*)\.?$/i)) && (m[3] || m[5])
+      && (st = staticOf(m[1], m[2], +(m[3] || 0), +(m[4] || 0), m[5] || '')) && (gr = grantOf(m[1], m[2], [...m[6].matchAll(/"([^"]+)"/g)].map(x => x[1])))) { a.statics.push(st); a.grants.push(gr); }
     else if ((m = body.match(/^(other )?(.+?) (?:has|have) ([^"]+?)\.?$/i)) && (st = staticOf(m[1], m[2], 0, 0, m[3]))) a.statics.push(st);
     else if ((m = body.match(/^(other )?(.+?) (?:has|have) ("[^"]+"(?:,? and "[^"]+")*)\.?$/i)) && (st = grantOf(m[1], m[2], [...m[3].matchAll(/"([^"]+)"/g)].map(x => x[1])))) a.grants.push(st);
     else if ((m = body.match(/^each (land|creature|nonland permanent) is (?:a|an) (\w+) in addition to its other (?:land |creature )?types\.?$/i))) a.grants.push({ who: 'filter', filter: m[1], types: [m[2]] });

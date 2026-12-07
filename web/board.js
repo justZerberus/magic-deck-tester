@@ -304,7 +304,13 @@ export function Board({ game, act, undo, canUndo, onExit, onRestart }) {
 
   const attackMode = s.step === 'combat_attack' && !s.stack.length && !s.prompt && !game.attackers().length;
   const click = id => {
-    if (equipFor && game.zoneOf(id) === 'battlefield') { act(g => g.equip(equipFor, id)); setEquipFor(null); return; }
+    if (equipFor && game.zoneOf(id) === 'battlefield') { // equip cost goes through the payment dialog like any other cost
+      const eq = equipFor, cost = game.info(eq).equip || [];
+      setEquipFor(null);
+      if (cost.length && game.is(id, 'creature')) setPayment({ title: `${game.nameOf(eq)} ausrüsten: ${game.nameOf(id)}`, cost, run: g => g.equip(eq, id) });
+      else act(g => g.equip(eq, id));
+      return;
+    }
     if (attackMode && game.canAttack(id)) {
       const t = s.opps[target]?.out ? s.opps.findIndex(o => !o.out) : target;
       const next = { ...attack };

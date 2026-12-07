@@ -486,3 +486,18 @@ test('Ojer Axonil raises Jaws\' 1 damage to 4; Torbran adds 2; opponents order t
   g.pass();
   assert.equal(g.s.opps[0].life, 32 - 6, 'combat: Torbran +2 applies, Ojer does not');
 });
+
+test('The Reaver Cleaver: equipped creature gets +1/+1, trample and makes "that many" Treasures', () => {
+  const g = start(['The Reaver Cleaver', 'Goblin Chieftain']);
+  const rc = put(g, 'The Reaver Cleaver', 'battlefield'), gc = put(g, 'Goblin Chieftain', 'battlefield');
+  lands(g, 3);
+  g.equip(rc, gc);
+  assert.equal(g.s.objs[rc].attached, gc);
+  assert.equal(g.power(gc), 3);
+  assert.ok(g.kw(gc, 'trample'));
+  g.advance('combat_attack');
+  g.attack({ [gc]: 1 });
+  g.pass();
+  assert.equal(g.s.opps[1].life, 37);
+  assert.equal(g.s.zones.battlefield.filter(i => g.s.objs[i].name === 'Treasure').length, 3);
+});
