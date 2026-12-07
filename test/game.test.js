@@ -467,3 +467,22 @@ test('Laboratory Maniac wins instead of losing on an empty library; Cabal Ritual
   g.drawCards(1);
   assert.ok(!g.s.over && g.s.opps.every(o => o.out));
 });
+
+test('Ojer Axonil raises Jaws\' 1 damage to 4; Torbran adds 2; opponents order them to their advantage', () => {
+  const g = start(['Jaws, Relentless Predator', 'Ojer Axonil, Deepest Might // Temple of Power', 'Torbran, Thane of Red Fell', 'Sol Ring']);
+  put(g, 'Jaws, Relentless Predator', 'battlefield');
+  const ojer = put(g, 'Ojer Axonil, Deepest Might // Temple of Power', 'battlefield');
+  g.createTokens({ kind: 'treasure', n: 2 });
+  const [t1, t2] = g.s.zones.battlefield.filter(i => g.s.objs[i].name === 'Treasure');
+  g.tapForMana(t1, 0, 3); // {T}, Sacrifice: add one mana -> Jaws trigger
+  assert.deepEqual(g.s.opps.map(o => o.life), [36, 36, 36], 'noncombat 1 damage becomes Ojer\'s power 4');
+
+  put(g, 'Torbran, Thane of Red Fell', 'battlefield');
+  g.tapForMana(t2, 0, 3);
+  assert.deepEqual(g.s.opps.map(o => o.life), [32, 32, 32], '1+2 = 3 < 4 -> 4 (not 4+2 = 6)');
+
+  g.advance('combat_attack');
+  g.attack({ [ojer]: 0 });
+  g.pass();
+  assert.equal(g.s.opps[0].life, 32 - 6, 'combat: Torbran +2 applies, Ojer does not');
+});
