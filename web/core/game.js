@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf } from './triggers.js';
 import { cantUntap } from './replace.js';
-import { landLimit, maxHandSize, costReduction, castWithFlash, ownAltCosts, altCostUsable } from './statics.js';
+import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, castWithFlash, ownAltCosts, altCostUsable } from './statics.js';
 import { kwActivated, kwAltCosts, kickers } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan } from './mana.js';
@@ -113,7 +113,7 @@ function advance(s) {
 /** 117.5: state-based actions until none apply, then triggered abilities go on the stack. True if anything happened. */
 function checkState(s) {
   let any = false;
-  for (let i = 0; i < 100 && sba(s); i++) any = true;
+  for (let i = 0; i < 100 && (expireEffects(s), sba(s)); i++) any = true;
   return putOnStack(s) || any;
 }
 
@@ -132,7 +132,7 @@ function pass(s, seat) {
 function nextStep(s) {
   const t = s.turn;
   for (const p of s.players) p.pool = emptyPool(); // 500.4
-  if (t.step === 'endcombat') s.combat = null; // 511.3
+  if (t.step === 'endcombat') { s.combat = null; endEffects(s, 'combat'); } // 511.3
   let i = t.step === 'cleanup' && t.again ? STEPS.indexOf('cleanup') : STEPS.indexOf(t.step) + 1;
   t.again = false;
   if (i <= 0 || i >= STEPS.length) { beginTurn(s); i = 0; }
@@ -181,7 +181,7 @@ function cleanup(s) {
     for (const id of pick) discard(s, id);
   }
   for (const id of s.battlefield) { s.objs[id].damage = 0; delete s.objs[id].deathtouched; } // 514.2
-  s.effects = s.effects.filter(e => e.until !== 'eot');
+  endEffects(s, 'eot');
   s.delayed = s.delayed.filter(d => !d.thisTurn);
   t.priority = null;
   if (checkState(s)) { t.again = true; t.priority = holder(s); } // 514.3a
@@ -356,7 +356,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
     so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min: 0, max, default: max });
   }
   const sa = runtime(s, so);
-  if (so.alt !== 'Overload') chooseTargets(s, sa, treeOf(so), seat); // 601.2c; 702.96a: overload has no targets
+  if (so.alt !== 'Overload') chooseTargets(s, sa, treeOf(so), seat, adjust && (ts => canPay(s, seat, adjust(ts), src))); // 601.2c; 702.96a: overload has no targets
   so.targets = sa.targets;
   if (adjust) parts = adjust(Object.values(so.targets).flat()); // 601.2f: reductions that depend on the targets
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa });
@@ -497,7 +497,7 @@ hooks.payUnless = (s, seat, costStr, sa, p) => {
   return true;
 };
 
-support('mode:Split', 'mode:Modal', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
+support('api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
   'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PlayerTurn', 'api:*.Ultimate');
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -645,7 +645,7 @@ export function legalActions(s, seat) {
       }
     }
   }
-  for (const id of [...s.battlefield, ...p.hand]) {
+  for (const id of [...s.battlefield, ...p.hand, ...p.graveyard]) { // abilities of cards in hand/graveyard: ActivationZone$
     const o = s.objs[id];
     if (o.zone === 'battlefield' && o.ctrl !== seat) continue;
     for (const x of activatedAbilities(s, o)) if (safe(() => activatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, label: `${ch(s, o).name}: ${x.params.SpellDescription || x.params.AB}` });

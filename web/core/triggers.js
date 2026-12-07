@@ -12,6 +12,7 @@ import { support } from './forge/registry.js';
 import { chooseTargets, runtime, nodes, paramsOf, apiOf } from './forge/ability.js';
 import { playerRef, isPlayerRef } from './ops.js';
 import { kwTriggers } from './keywords.js';
+import { activeStatics } from './statics.js';
 
 const Z = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
 const zonesOf = v => (v || '').split(',').map(z => Z[z.trim()]).filter(Boolean);
@@ -119,7 +120,7 @@ function keywordTriggers(kws) {
   }
   return out;
 }
-support('kw:Ward', 'kw:Prowess');
+support('kw:Ward', 'kw:Prowess', 'static:Panharmonicon', ...['ValidMode', 'ValidCard', 'ValidCause', 'Origin', 'Destination'].map(p => `static:Panharmonicon.${p}`));
 
 /** Triggers of an object (printed + keyword); each {key, t, svars}. */
 export function triggersOf(s, o) {
@@ -145,6 +146,22 @@ function candidates(s) {
   return out;
 }
 
+/** 603.2d Panharmonicon-like statics: "… causes a triggered ability of a permanent you control to trigger, it triggers an additional time". */
+function extraTriggers(s, o, t, ev) {
+  if (o.lki || !['ChangesZone', 'ChangesZoneAll'].includes(t.Mode)) return 0;
+  let n = 0;
+  for (const { st, sa } of activeStatics(s, 'Panharmonicon')) {
+    if (st.ValidMode && !st.ValidMode.split(',').includes(t.Mode)) continue;
+    if (!inZones(st.Origin, ev.origin) || !inZones(st.Destination, ev.destination)) continue;
+    try {
+      if (st.ValidCard && !valid(s, o.id, st.ValidCard, sa)) continue;
+      if (st.ValidCause && !valid(s, ev.origin === 'battlefield' ? ev.old : ev.id, st.ValidCause, sa)) continue;
+    } catch { continue; }
+    n++;
+  }
+  return n;
+}
+
 /** Match recorded events against all triggers; triggered abilities wait in s.pending (603.2). */
 export function collect(s) {
   if (!s.events.length && !s.delayed.length) { s.left = []; return; }
@@ -166,8 +183,9 @@ export function collect(s) {
           continue;
         }
         if (!data) continue;
-        s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: key.startsWith('K:') ? svars : null, data,
-          optional: t.OptionalDecider || null, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null });
+        for (let k = 1 + extraTriggers(s, o, t, ev); k > 0; k--)
+          s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: key.startsWith('K:') ? svars : null, data,
+            optional: t.OptionalDecider || null, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null });
       }
     }
   }

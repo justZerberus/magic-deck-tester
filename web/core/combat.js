@@ -5,10 +5,11 @@ import { ask } from './ask.js';
 import { dealDamage, playerRef, isPlayerRef, seatOf, protectedFrom } from './ops.js';
 import { support } from './forge/registry.js';
 import { cantBlock, cantBeBlockedBy, mustAttack } from './statics.js';
+import { valid } from './forge/eval.js';
 
 // Keywords the rules code handles (combat, targeting, damage, state-based actions, timing).
 support(...['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender',
-  'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Protection'].map(k => `kw:${k}`));
+  'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Protection', 'Landwalk', 'Infect', 'Wither'].map(k => `kw:${k}`));
 
 /** Who a target ref belongs to (attacked player, or controller of an attacked planeswalker/battle). */
 const defenderOf = (s, t) => (t == null ? null : isPlayerRef(t) ? seatOf(t) : s.objs[t]?.ctrl ?? null);
@@ -53,6 +54,8 @@ export function canBlock(s, b, a) {
   if (hasKw(ac, 'Flying') && !hasKw(bc, 'Flying') && !hasKw(bc, 'Reach')) return false;
   if (protectedFrom(s, ac, bc)) return false;
   if (hasKw(ac, 'Unblockable') || hasKw(ac, "CARDNAME can't be blocked.")) return false;
+  for (const k of ac.keywords.filter(x => x.startsWith('Landwalk:'))) // 702.14c
+    if (s.battlefield.some(id => s.objs[id].ctrl === b.ctrl && valid(s, id, k.slice(9).includes('.') ? k.slice(9) : `Land.${k.slice(9)}`, { ctrl: b.ctrl, src: b.id, svars: {} }))) return false;
   return true;
 }
 

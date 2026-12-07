@@ -10,3 +10,4 @@ import './discard.js';
 import './tap.js';
 import './attach.js';
 import './library.js';
+import './misc.js';

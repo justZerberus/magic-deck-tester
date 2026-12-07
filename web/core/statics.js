@@ -75,11 +75,11 @@ export function activeStatics(s, mode) {
     const out = [];
     for (const id of [...s.battlefield, ...s.command]) {
       const o = s.objs[id], f = def(o.def)?.faces[o.face || 0];
-      for (const st of f?.statics || []) {
+      for (const st of o.statics || f?.statics || []) { // effect objects (Forge "Effect") carry their own statics
         if (st.Mode !== mode) continue;
         const zone = st.EffectZone || 'Battlefield';
-        if (o.zone === 'command' ? !['Command', 'All'].includes(zone) : !['Battlefield', 'All'].includes(zone)) continue;
-        const sa = runtime(s, { src: id, ctrl: o.ctrl ?? o.owner, def: o.def, face: o.face, ability: true });
+        if (!o.effect && (o.zone === 'command' ? !['Command', 'All'].includes(zone) : !['Battlefield', 'All'].includes(zone))) continue;
+        const sa = runtime(s, { src: id, ctrl: o.ctrl ?? o.owner, def: o.def, face: o.face, ability: true, remembered: o.remembered });
         try { if (conditionsHold(s, sa, st)) out.push({ src: o, st, sa }); } catch { /* unsupported condition: inactive */ }
       }
     }
@@ -179,3 +179,33 @@ support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'Va
   'static:AlternativeCost', ...['ValidSA', 'ValidCard', 'ValidPlayer', 'Cost'].map(p => `static:AlternativeCost.${p}`),
   'static:CantBlock', 'static:CantBlock.ValidCard', 'static:CantBlockBy', 'static:CantBlockBy.ValidAttacker', 'static:CantBlockBy.ValidBlocker',
   'static:MustAttack', 'static:MustAttack.ValidCreature');
+
+// --- duration of continuous effects (611.2) ----------------------------------------------------------------------
+function undoControl(s, { control: c }) {
+  const o = s.objs[c.id];
+  if (o?.zone === 'battlefield' && o.ctrl === c.to) { o.ctrl = c.prev; o.since = s.turn.n; }
+}
+const removeEffect = (s, id) => { s.command.splice(s.command.indexOf(id), 1); delete s.objs[id]; };
+
+/** 514.2 "until end of turn" ('eot'), 511.3 "until end of combat" ('combat'): these effects end now. */
+export function endEffects(s, when) {
+  for (const e of s.effects) if (e.until === when && e.control) undoControl(s, e);
+  s.effects = s.effects.filter(e => e.until !== when);
+  for (const id of [...s.command]) if (s.objs[id].effect && s.objs[id].until === when) removeEffect(s, id);
+}
+
+/** Effects that end because an object left the battlefield (their host, the controlled or remembered object). */
+export function expireEffects(s) {
+  const gone = id => s.objs[id]?.zone !== 'battlefield';
+  s.effects = s.effects.filter(e => {
+    if (!e.control) return true;
+    if (gone(e.control.id)) return false;
+    if (e.endIf?.includes('LeavesPlay') && gone(e.control.src)) { undoControl(s, e); return false; }
+    return true;
+  });
+  for (const id of [...s.command]) {
+    const o = s.objs[id];
+    if (o.effect && ((o.until === 'host' && gone(o.host)) || (o.exileOnMoved && o.exileOnMoved.some(gone)))) removeEffect(s, id);
+  }
+}
+support(...['StaticAbilities', 'Duration', 'ExileOnMoved'].map(p => `api:Effect.${p}`));

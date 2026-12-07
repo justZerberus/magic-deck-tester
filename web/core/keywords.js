@@ -42,10 +42,12 @@ export function kwTriggers(k) {
   const [name, ...args] = k.split(':');
   if (name === 'Evoke') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self+evoked', Execute: 'EvokeSac' },
     svars: { EvokeSac: 'DB$ Sacrifice | Defined$ Self' } };
+  if (name === 'Mentor') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'MentorCounter' }, // 702.134a
+    svars: { MentorCounter: 'DB$ PutCounter | ValidTgts$ Creature.attacking+powerLTMentorX | CounterType$ P1P1 | CounterNum$ 1', MentorX: 'Count$CardPower' } };
   if (name === 'Echo') return { t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', TriggerZones: 'Battlefield', IsPresent: 'Card.Self+echoDue', Execute: 'EchoPay' },
     svars: { EchoPay: `DB$ Sacrifice | Defined$ Self | UnlessCost$ ${args[0]} | UnlessPayer$ You | SubAbility$ EchoDone`, EchoDone: 'DB$ EchoPaid' } };
   return null;
 }
 
-support('kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid',
+support('kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor',
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

@@ -48,8 +48,8 @@ export function dealDamage(s, srcId, target, n, combat = false) {
   if (isPlayerRef(target)) {
     const p = s.players[seatOf(target)];
     if (p.lost) return 0; // 800.4e
-    p.life -= n; // 120.3a
-    s.events.push({ type: 'LifeLost', player: p.seat, amount: n });
+    if (hasKw(sc, 'Infect')) p.poison += n; // 120.3b, 702.90b
+    else { p.life -= n; s.events.push({ type: 'LifeLost', player: p.seat, amount: n }); } // 120.3a
     if (combat && src.card && s.cards[src.card]?.commander) p.cmdDamage[src.card] = (p.cmdDamage[src.card] || 0) + n; // 903.10a
     log(s, `${sc.name} fügt ${p.name} ${n} Schaden zu`);
   } else {
@@ -57,7 +57,10 @@ export function dealDamage(s, srcId, target, n, combat = false) {
     if (!t || t.zone !== 'battlefield') return 0;
     const tc = ch(s, t);
     if (protectedFrom(s, tc, sc)) return 0; // 702.16e: damage is prevented
-    if (is(tc, 'Creature')) { t.damage = (t.damage || 0) + n; if (hasKw(sc, 'Deathtouch')) t.deathtouched = true; } // 120.3e, 704.5h
+    if (is(tc, 'Creature')) { // 120.3d–e, 702.90c infect / 702.80c wither: -1/-1 counters instead
+      if (hasKw(sc, 'Infect') || hasKw(sc, 'Wither')) addCounters(s, t.id, 'M1M1', n); else t.damage = (t.damage || 0) + n;
+      if (hasKw(sc, 'Deathtouch')) t.deathtouched = true; // 704.5h
+    }
     if (is(tc, 'Planeswalker')) t.counters.LOYALTY = Math.max(0, (t.counters.LOYALTY || 0) - n); // 120.3c
     if (is(tc, 'Battle')) t.counters.DEFENSE = Math.max(0, (t.counters.DEFENSE || 0) - n); // 120.3h
     log(s, `${sc.name} fügt ${tc.name} ${n} Schaden zu`);

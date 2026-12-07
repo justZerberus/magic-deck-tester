@@ -100,7 +100,8 @@ export function overloadTargets(s, sa, tree) {
 }
 
 /** 601.2c: choose targets for every node of the tree that targets. Throws Illegal if a required target is missing. */
-export function chooseTargets(s, sa, tree, seat) {
+/** payable(targets): false if the cost could not be paid with these targets (601.2f reductions that depend on them). */
+export function chooseTargets(s, sa, tree, seat, payable = null) {
   for (const { key, p } of tree) {
     if (!p.ValidTgts) continue;
     sa.chain.push(key);
@@ -109,8 +110,10 @@ export function chooseTargets(s, sa, tree, seat) {
     const used = p.TargetUnique ? Object.values(sa.targets).flat().map(String) : [];
     const free = opts.filter(o => !used.includes(String(o)));
     if (free.length < min) throw new Illegal(`Keine gültigen Ziele (${p.TgtPrompt || p.ValidTgts})`);
+    const ok = payable ? free.filter(t => payable([t])) : free;
     sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`, options: free, min, max: Math.min(max, free.length), target: true,
-      default: defaultTargets(s, sa, p, free, min) });
+      default: defaultTargets(s, sa, p, ok.length >= min ? ok : free, min),
+      validate: payable && (v => (payable(v) ? null : 'Mit diesem Ziel sind die Kosten nicht bezahlbar')) });
   }
   sa.chain = [];
   const spell = sa.id != null && s.objs[sa.id] && !s.objs[sa.id].ability;

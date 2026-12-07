@@ -1,0 +1,129 @@
+// Effects of many kinds: Animate (layers 4–7), Effect (a continuous effect object with static abilities, 611.2),
+// GainControl (layer 2), choices (GenericChoice, ChooseNumber, TwoPiles), counters (PutCounterAll, Proliferate 701.34),
+// Investigate (701.36), LosesGame, RevealHand, TapOrUntap.
+import { effect, affectedObjects, affectedPlayers, execute, nodes, paramsOf } from '../ability.js';
+import { amount, valid, defined } from '../eval.js';
+import { svarParams } from '../parse.js';
+import { createToken, addCounters, playerRef, isPlayerRef, seatOf } from '../../ops.js';
+import { ask } from '../../ask.js';
+import { ch, log, newObj, opponents } from '../../state.js';
+import { leave } from '../../sba.js';
+import { modOf } from '../../statics.js';
+
+// --- Animate ------------------------------------------------------------------------------------------------------
+const ANIMATE = ['Power', 'Toughness', 'Types', 'Colors', 'OverwriteColors', 'Keywords', 'RemoveKeywords', 'RemoveAllAbilities', 'OverwriteTypes',
+  'RemoveCardTypes', 'RemoveCreatureTypes', 'Duration'];
+/** Animate params -> layer modification (Power/Toughness set the base, 7b). */
+function animateMod(s, sa, p) {
+  return modOf(s, sa, {
+    SetPower: p.Power, SetToughness: p.Toughness, AddType: p.Types, AddKeyword: p.Keywords, RemoveKeyword: p.RemoveKeywords,
+    RemoveAllAbilities: p.RemoveAllAbilities, RemoveCardTypes: p.OverwriteTypes === 'True' ? 'True' : p.RemoveCardTypes, RemoveCreatureTypes: p.RemoveCreatureTypes,
+    [p.OverwriteColors === 'True' ? 'SetColor' : 'AddColor']: p.Colors,
+  });
+}
+const until = p => (p.Duration === 'Permanent' ? null : p.Duration === 'UntilEndOfCombat' ? 'combat' : 'eot');
+function animate(s, sa, p, ids) {
+  ids = ids.filter(id => s.objs[id]?.zone === 'battlefield');
+  if (ids.length) s.effects.push({ ts: s.ts++, ids, mod: animateMod(s, sa, p), until: until(p) }); // 611.2c: the set is locked in
+}
+effect('Animate', ['Defined', ...ANIMATE], (s, sa, p) => animate(s, sa, p, affectedObjects(s, sa, p, 'Self')));
+effect('AnimateAll', ['ValidCards', ...ANIMATE], (s, sa, p) => animate(s, sa, p, s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))));
+
+// --- Effect: an object in the command zone that carries static abilities (Forge "Effect") ----------------------------
+effect('Effect', ['StaticAbilities', 'Duration', 'ExileOnMoved', 'RememberObjects'], (s, sa, p) => {
+  const statics = (p.StaticAbilities || '').split(',').map(k => svarParams(sa.svars[k.trim()])).filter(Boolean);
+  const remembered = p.RememberObjects ? defined(s, sa, p.RememberObjects) : [];
+  const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: sa.ctrl, ctrl: sa.ctrl, zone: 'command', effect: true, statics, remembered,
+    until: p.Duration === 'Permanent' ? null : p.Duration === 'UntilHostLeavesPlay' ? 'host' : until(p), host: sa.src,
+    exileOnMoved: p.ExileOnMoved ? remembered : null });
+  s.command.push(o.id);
+});
+
+// --- GainControl (layer 2; shortcut: applied by changing ctrl directly, undone by the recorded effect) -----------------
+effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddKWs'], (s, sa, p) => {
+  const to = p.NewController ? defined(s, sa, p.NewController).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl;
+  for (const id of affectedObjects(s, sa, p)) {
+    const o = s.objs[id];
+    if (!o || o.zone !== 'battlefield' || o.ctrl === to) continue;
+    const prev = o.ctrl;
+    o.ctrl = to;
+    o.since = s.turn.n; // 302.6: a new controller
+    if (p.Untap === 'True') o.tapped = false;
+    const lose = (p.LoseControl || '').split(',');
+    if (lose.length && lose[0]) s.effects.push({ ts: s.ts++, ids: [], mod: {}, control: { id, prev, to, src: sa.src }, until: lose.includes('EOT') ? 'eot' : null, endIf: lose });
+    log(s, `${s.players[to].name} übernimmt die Kontrolle über ${ch(s, o).name}`);
+  }
+});
+
+// --- choices ------------------------------------------------------------------------------------------------------
+effect('GenericChoice', ['Defined', 'Choices'], (s, sa, p) => {
+  const choices = p.Choices.split(',').map(c => c.trim());
+  const [seat] = affectedPlayers(s, sa, p);
+  if (seat == null) return;
+  const opts = choices.map((c, i) => ({ i, label: paramsOf(sa.face, c)?.SpellDescription || c }));
+  const [i] = ask(s, { seat, kind: 'mode', prompt: 'Wähle eins', options: opts, min: 1, max: 1, default: [0] });
+  execute(s, sa, nodes(sa.face, choices[i]));
+});
+
+effect('ChooseNumber', ['Min', 'Max', 'Defined'], (s, sa, p) => {
+  const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
+  sa.chosenNumber = ask(s, { seat, kind: 'number', prompt: 'Zahl wählen', min: amount(s, sa, p.Min ?? 0), max: amount(s, sa, p.Max ?? 0), default: amount(s, sa, p.Max ?? 0) });
+});
+
+/** Fact or Fiction: a separator splits the cards, the chooser picks a pile (ChosenPile/UnchosenPile run on the piles). */
+effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'ChosenPile', 'UnchosenPile'], (s, sa, p) => {
+  const cards = defined(s, sa, p.DefinedCards || 'Remembered').filter(r => typeof r === 'number' && s.objs[r]);
+  const [chooser = sa.ctrl] = affectedPlayers(s, sa, p);
+  // shortcut: "an opponent" is the next opponent in turn order; the controller choosing which opponent comes with the UI (M6)
+  const sep = p.Separator === 'Opponent' ? opponents(s, sa.ctrl)[0] ?? sa.ctrl : sa.ctrl;
+  const pile1 = ask(s, { seat: sep, kind: 'choose', prompt: 'Stapel 1 bilden (der Rest ist Stapel 2)', options: cards, min: 0, max: cards.length, default: cards.slice(0, 1) });
+  const pile2 = cards.filter(id => !pile1.includes(id));
+  const name = ids => ids.map(id => ch(s, s.objs[id]).name).join(', ') || '(leer)';
+  log(s, `Stapel 1: ${name(pile1)} · Stapel 2: ${name(pile2)}`);
+  const [i] = ask(s, { seat: chooser, kind: 'mode', prompt: 'Stapel wählen', options: [{ i: 0, label: name(pile1) }, { i: 1, label: name(pile2) }], min: 1, max: 1, default: [pile1.length >= pile2.length ? 0 : 1] });
+  const [chosen, other] = i === 0 ? [pile1, pile2] : [pile2, pile1];
+  for (const [key, ids] of [[p.ChosenPile, chosen], [p.UnchosenPile, other]]) {
+    if (!key) continue;
+    const keep = sa.remembered;
+    sa.remembered = ids;
+    execute(s, sa, nodes(sa.face, key));
+    sa.remembered = keep;
+  }
+});
+
+// --- counters, tokens, players ------------------------------------------------------------------------------------
+effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum'], (s, sa, p) => {
+  const n = amount(s, sa, p.CounterNum ?? 1);
+  for (const id of s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))) addCounters(s, id, p.CounterType, n);
+});
+
+effect('Proliferate', [], (s, sa) => { // 701.34a
+  const opts = [...s.battlefield.filter(id => Object.values(s.objs[id].counters || {}).some(n => n > 0)),
+    ...s.players.filter(pl => !pl.lost && pl.poison > 0).map(pl => playerRef(pl.seat))];
+  const mine = opts.filter(r => (isPlayerRef(r) ? seatOf(r) !== sa.ctrl : s.objs[r].ctrl === sa.ctrl && !s.objs[r].counters.M1M1));
+  const pick = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Vermehren: beliebig viele wählen', options: opts, min: 0, max: opts.length, default: mine });
+  for (const r of pick) {
+    if (isPlayerRef(r)) { s.players[seatOf(r)].poison++; continue; }
+    for (const [kind, n] of Object.entries(s.objs[r].counters)) if (n > 0) addCounters(s, r, kind, 1);
+  }
+});
+
+effect('Investigate', ['Num'], (s, sa, p) => { for (let i = 0; i < amount(s, sa, p.Num ?? 1); i++) createToken(s, '@c_a_clue_draw', sa.ctrl); }); // 701.36a
+
+effect('LosesGame', ['Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) leave(s, seat, 'verliert das Spiel'); }); // 104.3
+
+effect('RevealHand', ['Defined', 'Look', 'RememberRevealed'], (s, sa, p) => {
+  for (const seat of affectedPlayers(s, sa, p, 'You')) {
+    const hand = s.players[seat].hand;
+    // shortcut: "look at" a hand shows nothing in the public log; the looking player sees it in the UI (M6)
+    if (p.Look !== 'True') log(s, `${s.players[seat].name} zeigt: ${hand.map(id => ch(s, s.objs[id]).name).join(', ') || '(leer)'}`);
+    if (p.RememberRevealed) sa.remembered.push(...hand);
+  }
+});
+
+effect('TapOrUntap', ['Defined'], (s, sa, p) => {
+  for (const id of affectedObjects(s, sa, p)) {
+    const o = s.objs[id];
+    if (o) o.tapped = ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${ch(s, o).name} tappen? (Nein: enttappen)`, default: !o.tapped });
+  }
+});

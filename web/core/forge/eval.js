@@ -216,6 +216,7 @@ function countBase(s, sa, e) {
       case 'CardsInYourHand': case 'InYourHand': return s.players[sa.ctrl].hand.length;
       case 'YourLifeTotal': return s.players[sa.ctrl].life;
       case 'RememberedSize': return (sa.remembered || []).length;
+      case 'ChosenNumber': return sa.chosenNumber ?? 0;
       case 'Amount': return sa.lastAmount || 0;
       case 'Compare': { // "Count$Compare Y GE1.2.1": if Y >= 1 then 2 else 1
         const [x, rest] = arg.split(/\s+/), m = rest.match(/^(EQ|NE|LT|LE|GT|GE)([^.]+)\.([^.]+)\.(.+)$/);
@@ -240,7 +241,7 @@ function countBase(s, sa, e) {
 support('count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount'].map(w => `count:TriggerCount.${w}`),
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
   'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
-  'count:CardsInYourHand', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
+  'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount');
 support('valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
   ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`));

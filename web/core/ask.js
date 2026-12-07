@@ -65,7 +65,6 @@ function check(q, v) {
     case 'yesno':
       if (typeof v !== 'boolean') bad('ja oder nein');
       break;
-    default:
-      if (q.validate) { const err = q.validate(v); if (err) bad(err); }
   }
+  if (q.validate) { const err = q.validate(v); if (err) bad(err); }
 }

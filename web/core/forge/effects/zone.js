@@ -2,7 +2,7 @@
 import { effect, affectedObjects, affectedPlayers } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
 import { move } from '../../zones.js';
-import { shuffleLibrary, isPlayerRef, seatOf } from '../../ops.js';
+import { shuffleLibrary, isPlayerRef, seatOf, attach } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch } from '../../state.js';
 
@@ -15,37 +15,56 @@ function moveOpts(s, sa, p) {
 
 function moveAll(s, sa, p, ids) {
   const dest = Z[p.Destination], out = [];
+  if (dest === 'library' && p.Reorder === 'True' && ids.length > 1) // "in any order": the first chosen ends on top
+    ids = [...ask(s, { seat: sa.ctrl, kind: 'order', prompt: 'Reihenfolge (erste = oberste)', options: ids, default: ids })].reverse();
   for (const id of ids) {
     const n = move(s, id, dest, moveOpts(s, sa, p));
     if (n) out.push(n.id);
   }
   if (p.RememberChanged) sa.remembered.push(...out);
+  if (p.ForgetChanged) sa.remembered = sa.remembered.filter(r => !ids.includes(r));
+  if (p.AttachAfter && dest === 'battlefield') for (const id of out) { // "… and attach it to a creature you control"
+    const opts = s.battlefield.filter(c => c !== id && valid(s, c, p.AttachAfter, sa));
+    const [to] = opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Anlegen an', options: opts, min: 0, max: 1, default: opts.slice(0, 1) }) : [];
+    if (to != null) attach(s, id, to);
+  }
   return out;
 }
 
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal',
-  'RememberChanged', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber'], (s, sa, p) => {
+  'RememberChanged', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
+  'ShareLandType', 'Reorder', 'ForgetChanged', 'AttachAfter', 'Chooser', 'SelectPrompt'], (s, sa, p) => {
   const origins = zones(p.Origin);
-  if (p.ValidTgts || p.Defined) { // Hidden$ with Defined$: those cards (Forge)
+  const targetsPlayers = p.ValidTgts && (sa.targets[sa.cur] || []).some(isPlayerRef);
+  if ((p.ValidTgts && !targetsPlayers) || (p.Defined && !p.DefinedPlayer)) { // Hidden$ with Defined$: those cards (Forge)
     const ids = affectedObjects(s, sa, p).filter(id => s.objs[id] && (!origins.length || origins.includes(s.objs[id].zone)));
     if (p.Optional && ids.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Ausführen?', default: true })) return;
     moveAll(s, sa, p, ids);
     return;
   }
   // hidden zones: the player chooses among the matching cards (701.23b: may fail to find in a hidden zone)
-  const seats = p.DefinedPlayer ? defined(s, sa, p.DefinedPlayer).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
+  // ShuffleNonMandatory$: Forge marks searches whose "may" is the trigger's OptionalDecider; nothing to do here
+  const seats = targetsPlayers ? sa.targets[sa.cur].filter(isPlayerRef).map(seatOf) : p.DefinedPlayer ? defined(s, sa, p.DefinedPlayer).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
   for (const seat of seats) {
+    const chooser = p.Chooser === 'You' ? sa.ctrl : seat;
     const cands = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
       .filter(id => !p.ChangeType || valid(s, id, p.ChangeType, { ...sa, ctrl: seat }));
     const n = Math.min(p.ChangeNum === 'All' ? cands.length : amount(s, sa, p.ChangeNum ?? 1), cands.length);
     const hidden = origins.includes('library') || origins.includes('hand');
     const min = p.Mandatory || !hidden ? n : 0;
-    const pick = ask(s, { seat, kind: 'choose', prompt: `${p.ChangeTypeDesc || p.ChangeType || 'Karte'}: ${n} wählen`, options: cands, min, max: n,
-      default: pickDefault(s, cands, n) });
+    const share = p.ShareLandType === 'True' ? ids => ids.length < 2 || ch(s, s.objs[ids[0]]).subtypes.some(t => ids.every(id => ch(s, s.objs[id]).subtypes.includes(t))) : null;
+    const pick = ask(s, { seat: chooser, kind: 'choose', prompt: `${p.ChangeTypeDesc || p.ChangeType || 'Karte'}: ${n} wählen`, options: cands, min, max: n,
+      default: share ? sameName(s, cands, n) : pickDefault(s, cands, n), validate: share && (v => (share(v) ? null : 'Die Karten müssen einen Landtyp gemeinsam haben')) });
     moveAll(s, sa, p, pick);
     if (origins.includes('library') && p.Shuffle !== 'False') shuffleLibrary(s, seat); // 701.23a
   }
 });
+
+/** Default pick for "cards that share a land type": the name with the most copies. */
+function sameName(s, ids, n) {
+  const by = Map.groupBy(ids, id => ch(s, s.objs[id]).name);
+  return [...by.values()].sort((a, b) => b.length - a.length)[0]?.slice(0, n) || [];
+}
 
 /** Default pick: different names first (two different basic lands), then highest mana value. */
 function pickDefault(s, ids, n) {
