@@ -1,7 +1,7 @@
 // The game board: battlefield, hand, questions from the rules engine, card actions, mana payment.
 import { html, useState } from './vendor/preact-htm.js';
 import { STEPS, STEP_NAMES, ZONE_NAMES } from './engine/game.js';
-import { analyze, typeMatch, manaOptions } from './engine/cards.js';
+import { analyze } from './engine/cards.js';
 import { COLORS, pay, addGeneric } from './engine/mana.js';
 import { Sym, Text, Cost } from './ui.js';
 
@@ -48,10 +48,10 @@ function Scry({ game, p, answer }) {
   const [bottom, setBottom] = useState([]);
   const flip = id => top.includes(id) ? (setTop(top.filter(x => x !== id)), setBottom([...bottom, id])) : (setBottom(bottom.filter(x => x !== id)), setTop([...top, id]));
   const up = i => { const t = [...top]; [t[i - 1], t[i]] = [t[i], t[i - 1]]; setTop(t); };
-  return html`<p class="muted">Antippen: ${p.surveil ? 'auf den Friedhof' : 'unter die Bibliothek'} legen. Links = oberste Karte.</p>
-    <b>Oben</b><div class="grid">${top.map((id, i) => html`<div class="pickwrap" key=${id}><${CardView} game=${game} id=${id} onClick=${flip} />
+  return html`<p class="muted">${p.order ? 'Reihenfolge mit ◀ ändern.' : `Antippen: ${p.surveil ? 'auf den Friedhof' : 'unter die Bibliothek'} legen.`} Links = oberste Karte.</p>
+    <b>Oben</b><div class="grid">${top.map((id, i) => html`<div class="pickwrap" key=${id}><${CardView} game=${game} id=${id} onClick=${p.order ? null : flip} />
       ${i > 0 && html`<button class="small" onClick=${() => up(i)}>◀</button>`}</div>`)}</div>
-    <b>${p.surveil ? 'Friedhof' : 'Unten'}</b><div class="grid">${bottom.map(id => html`<${CardView} key=${id} game=${game} id=${id} onClick=${flip} />`)}</div>
+    ${!p.order && html`<b>${p.surveil ? 'Friedhof' : 'Unten'}</b>`}<div class="grid">${bottom.map(id => html`<${CardView} key=${id} game=${game} id=${id} onClick=${flip} />`)}</div>
     <button class="primary wide" onClick=${() => answer({ top, bottom })}>Fertig</button>`;
 }
 
@@ -90,7 +90,7 @@ function PromptDialog({ game, act }) {
       body = html`${src}<${Modes} p=${p} name=${game.nameOf(p.src)} answer=${answer} />`;
       break;
     case 'search': {
-      const ids = s.zones.library.filter(id => typeMatch(game.face(id).typeLine, p.filter)).sort((a, b) => game.nameOf(a).localeCompare(game.nameOf(b)));
+      const ids = s.zones.library.filter(id => game.matches(id, p.filter, p.src)).sort((a, b) => game.nameOf(a).localeCompare(game.nameOf(b)));
       body = html`<p class="muted">Ziel: ${p.dest === 'split' ? '1. Karte getappt aufs Schlachtfeld, 2. auf die Hand' : ZONE_NAMES[p.dest] || 'oben auf die Bibliothek'}${p.tapped ? ' (getappt)' : ''}. Danach wird gemischt.</p>
         <${Pick} game=${game} ids=${ids} n=${p.max} upTo=${true} onDone=${answer} label="Nehmen" />`;
       break;
@@ -126,9 +126,9 @@ function PayDialog({ game, act, undo, pay: p, close }) {
   for (const id of s.zones.battlefield) {
     const o = s.objs[id];
     game.info(id).mana.forEach((ab, ai) => {
-      const opts = manaOptions(ab, s.identity);
-      if (!opts || (ab.cost.tap && (o.tapped || (game.is(id, 'creature') && o.sick && !game.kw(id, 'haste'))))) return;
-      const k = `${o.name}|${ai}`;
+      const opts = game.manaOpts(id, ab);
+      if (!opts?.length || (ab.cost.tap && (o.tapped || (game.is(id, 'creature') && o.sick && !game.kw(id, 'haste'))))) return;
+      const k = `${o.name}|${ai}|${opts.join()}`; // Chrome Mox: same name, different exiled cards
       if (!groups.has(k)) groups.set(k, { ids: [], ai, opts, ab, name: o.name });
       groups.get(k).ids.push(id);
     });
@@ -160,18 +160,30 @@ function Sheet({ game, id, act, close, onEquip, onPay }) {
   // mana costs open the payment dialog; free ones run right away
   const payFor = (title, cost, run, adjustable = false) => cost.length ? { pay: { title, cost, run, adjustable } } : g => run(g, 0);
   const add = (label, run, keep = false, primary = false) => acts.push({ label, run, keep, primary });
-  const fromHandish = zone === 'hand' || zone === 'command' || (zone === 'exile' && o.adventure);
+  const pl = zone === 'battlefield' ? { ok: false } : game.playable(id); // hand, command, exile (impulse), library top, graveyard lands
   let needsX = false;
-  if (fromHandish) {
+  if (pl.ok) {
     for (const fi of game.castFaces(id)) {
       const cf = c.faces[fi], fa = analyze(cf, c), multi = c.faces.length > 1 ? `: ${cf.name}` : '';
-      if (fa.types.includes('land')) { if (zone === 'hand') add(`Land spielen${multi}`, g => g.playLand(id, fi), false, true); continue; }
-      const cost = game.costOf(id, fi);
-      needsX ||= cost.includes('X');
-      add(html`Wirken${multi} <${Cost} cost=${cost} />`, payFor(`${cf.name} wirken`, cost, (g, adjust) => g.cast(id, { face: fi, x, adjust }), true), false, true);
+      if (fa.types.includes('land')) { if (zone !== 'command' && !pl.castOnly) add(`Land spielen${multi}`, g => g.playLand(id, fi), false, true); continue; }
+      if (pl.landOnly) continue;
+      const cost = pl.life ? [] : game.costOf(id, fi);
+      needsX ||= cost.includes('X') || /\bX\b/.test(fa.spellText || '');
+      const life = pl.life ? ` (${game.mv(id)} Leben)` : '';
+      add(html`Wirken${multi} <${Cost} cost=${cost} />${life}`, payFor(`${cf.name} wirken`, cost, (g, adjust) => g.cast(id, { face: fi, x, adjust }), true), false, true);
+      if (fa.kicker && !pl.life) {
+        const kc = [...cost, ...fa.kicker];
+        add(html`Wirken mit Kicker <${Cost} cost=${kc} />`, payFor(`${cf.name} mit Kicker`, kc, (g, adjust) => g.cast(id, { face: fi, x, adjust, kicked: true }), true));
+      }
     }
     if (zone === 'hand' && a.cycling) add(html`${a.cycling.type || ''}Umwandeln <${Cost} cost=${a.cycling.cost} />`, g => g.cycle(id));
   }
+  const ability = (ab, i) => {
+    const cost = game.abilityCost(id, ab).mana;
+    needsX ||= cost.includes('X');
+    add(html`<${Text} t=${named(ab.costText, f.name)} />: <${Text} t=${named(ab.effect, f.name)} />`, payFor(f.name, cost, g => g.activate(id, i, x)));
+  };
+  if (zone === 'hand') a.abilities.forEach((ab, i) => ab.hand && ability(ab, i)); // channel, "discard ~:" 
   if (zone === 'graveyard' && a.flashback) {
     needsX ||= a.flashback.includes('X');
     const cost = game.costOf(id, 0, true);
@@ -179,14 +191,11 @@ function Sheet({ game, id, act, close, onEquip, onPay }) {
   }
   if (zone === 'battlefield') {
     a.mana.forEach((ab, ai) => {
-      const opts = manaOptions(ab, game.s.identity);
-      if (opts) opts.forEach((opt, oi) => add(html`<${Text} t=${named(ab.costText, f.name)} /> → <${Cost} cost=${opt} />`, g => g.tapForMana(id, ai, oi), false, true));
+      const opts = game.manaOpts(id, ab);
+      if (opts?.length) opts.forEach((opt, oi) => add(html`<${Text} t=${named(ab.costText, f.name)} /> → <${Cost} cost=${opt} />`, g => g.tapForMana(id, ai, oi), false, true));
       else add(html`<${Text} t=${named(ab.costText, f.name)} />: Add <${Text} t=${ab.add} />`, g => g.tapForMana(id, ai, 0));
     });
-    a.abilities.forEach((ab, i) => {
-      needsX ||= ab.cost.mana.includes('X');
-      add(html`<${Text} t=${named(ab.costText, f.name)} />: <${Text} t=${named(ab.effect, f.name)} />`, payFor(f.name, ab.cost.mana, g => g.activate(id, i, x)));
-    });
+    a.abilities.forEach((ab, i) => !ab.hand && ability(ab, i));
     a.loyalty.forEach((ab, i) => { needsX ||= ab.delta.includes('X'); add(html`[${ab.delta}]: <${Text} t=${named(ab.effect, f.name)} />`, g => g.loyalty(id, i, x)); });
     if (a.equip) add(html`Ausrüsten <${Cost} cost=${a.equip} /> …`, null);
     add(o.tapped ? 'Enttappen' : 'Tappen', g => g.toggleTap(id), true);
@@ -330,6 +339,7 @@ export function Board({ game, act, undo, canUndo, onExit, onRestart }) {
       ${s.won && !s.over ? `🎉 Alle Gegner besiegt in Zug ${s.won}!` : s.over} <button onClick=${onRestart}>Neues Spiel</button></div>`}
     <div class="zones">
       ${s.zones.command.map(id => html`<${CardView} key=${id} game=${game} id=${id} onClick=${click} />`)}
+      ${s.zones.library[0] && game.playable(s.zones.library[0]).ok && html`<span class="muted small">Oben:</span><${CardView} key="top" game=${game} id=${s.zones.library[0]} onClick=${click} />`}
       ${['library', 'graveyard', 'exile'].map(z => html`<button class="zone" onClick=${() => setZone(z)}>${ZONE_NAMES[z]}<b>${s.zones[z].length}</b></button>`)}
       <button class="zone pool" onClick=${() => setPoolEdit(true)}>Mana
         <span>${[...COLORS, 'C'].filter(c => s.pool[c]).map(c => html`<${Sym} s=${c} />${s.pool[c]} `)}${![...COLORS, 'C'].some(c => s.pool[c]) && '–'}</span></button>

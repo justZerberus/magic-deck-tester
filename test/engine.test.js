@@ -59,7 +59,7 @@ test('oracle analysis: lands, triggers, abilities', () => {
   const ew = info('Evolving Wilds').abilities[0];
   assert.equal(ew.cost.sacSelf, true);
   assert.equal(effectSteps(ew.effect)[0].op, 'search');
-  assert.deepEqual(info('Impact Tremors').triggers[0], { ev: 'enter', self: false, filter: 'creature you control', batch: false, raw: info('Impact Tremors').triggers[0].raw, effect: '~ deals 1 damage to each opponent.' });
+  assert.deepEqual(info('Impact Tremors').triggers[0], { ev: 'enter', self: false, attached: false, filter: 'creature you control', batch: false, raw: info('Impact Tremors').triggers[0].raw, effect: '~ deals 1 damage to each opponent.' });
   assert.equal(info('Goblin Instigator').triggers[0].self, true);
   assert.deepEqual(effectSteps('Create a 1/1 red Goblin creature token.')[0].creature.typeLine, 'Token Creature — Goblin');
   assert.deepEqual(effectSteps('You draw a card and you lose 1 life.').map(s => s.op), ['draw', 'life']);
@@ -67,7 +67,7 @@ test('oracle analysis: lands, triggers, abilities', () => {
   assert.deepEqual(effectSteps('~ deals 3 damage to any target.')[0], { op: 'opp', n: 3, one: true, src: undefined });
   assert.equal(effectSteps('Exchange control of two target creatures.')[0].op, 'manual');
   assert.equal(effectSteps('Destroy target creature.')[0].op, 'info', 'goldfish: removal hits nothing');
-  assert.deepEqual(effectSteps('Create X 1/1 red Goblin creature tokens, where X is the number of Goblins you control.')[0].per, 'Goblins you control');
+  assert.deepEqual(effectSteps('Create X 1/1 red Goblin creature tokens, where X is the number of Goblins you control.')[0].per, { k: 'bf', filter: 'Goblins' });
   const [mode] = effectSteps(info("Kolaghan's Command").spellText);
   assert.deepEqual([mode.op, mode.n, mode.steps.map(s => s[0].op)], ['mode', 2, ['pick', 'info', 'info', 'opp']], 'modes stay with their "Choose two" line');
 });
@@ -143,7 +143,7 @@ test('oracle analysis: cost reductions and static bonuses', () => {
   const st = t => analyze({ name: 'X', typeLine: 'Enchantment', text: t }).statics;
   assert.equal(st('Creatures you control get +1/+1.')[0].who, 'filter');
   assert.deepEqual(st('Creatures your opponents control get -1/-1.'), []);
-  assert.deepEqual(st('Creatures you control get +1/+1 for each Forest you control.'), []);
+  assert.deepEqual(st('Creatures you control get +1/+1 for each Forest you control.')[0].per, { k: 'bf', filter: 'Forest' });
   assert.deepEqual(st('Creatures you control have "{T}: Add {G}."'), []);
   assert.ok(cardMatch('Creature — Goblin', ['R'], 'a red '));
   assert.ok(!cardMatch('Instant', ['U'], 'Red '));
