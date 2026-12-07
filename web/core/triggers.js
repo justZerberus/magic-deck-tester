@@ -89,7 +89,8 @@ mode('Sacrificed', ['ValidCard', 'ValidPlayer'], 'Sacrificed', (s, t, ev, ctx) =
 mode('Destroyed', ['ValidCards', 'ValidCauser'], 'Destroyed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCards, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
 mode('Discarded', ['ValidCard', 'ValidPlayer'], 'Discarded', (s, t, ev, ctx) => (v(s, ev.id, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id], Player: [playerRef(ev.player)] } : null));
 mode('Countered', ['ValidCard', 'ValidCause', 'ValidSA'], 'Countered', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && (!t.ValidCause || (ev.cause != null && v(s, ev.cause, t.ValidCause.replace(/^SpellAbility/, 'Card'), ctx))) ? { Card: [ev.id ?? ev.old] } : null));
-mode('CounterAdded', ['ValidCard', 'CounterType'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) ? { Card: [ev.card], Amount: ev.amount } : null));
+mode('CounterAdded', ['ValidCard', 'CounterType'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind)
+  && (!t.Chapter || (ev.total - ev.amount < t.Chapter && t.Chapter <= ev.total)) ? { Card: [ev.card], Amount: ev.amount } : null)); // 714.2c: chapters passed
 mode('CounterAddedOnce', ['ValidCard', 'CounterType', 'ValidSource'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) ? { Card: [ev.card], Amount: ev.amount } : null));
 mode('LandPlayed', ['ValidCard'], 'LandPlayed', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('TokenCreated', ['ValidToken', 'ValidPlayer'], 'TokenCreated', (s, t, ev, ctx) => (v(s, ev.card, t.ValidToken, ctx) ? { Card: [ev.card] } : null));
@@ -115,12 +116,14 @@ function keywordTriggers(kws) {
       svars: { WardCounter: `DB$ Counter | Defined$ TriggeredSpellAbility | UnlessCost$ ${arg} | UnlessPayer$ TriggeredSpellAbilityController` } }); // 702.21
     if (name === 'Prowess') out.push({ key: `K:${k}`, t: { Mode: 'SpellCast', ValidCard: 'Card.nonCreature', ValidActivatingPlayer: 'You', TriggerZones: 'Battlefield', Execute: 'ProwessPump' },
       svars: { ProwessPump: 'DB$ Pump | Defined$ Self | NumAtt$ +1 | NumDef$ +1' } }); // 702.108
+    if (name === 'Chapter') k.split(':')[2].split(',').forEach((exec, i) => out.push({ key: `K:${k}#${i}`, svars: {}, // 714.2b
+      t: { Mode: 'CounterAdded', ValidCard: 'Card.Self', CounterType: 'LORE', Chapter: i + 1, TriggerZones: 'Battlefield', Execute: exec.trim() } }));
     const kt = kwTriggers(k);
     if (kt) out.push({ key: `K:${k}`, ...kt });
   }
   return out;
 }
-support('kw:Ward', 'kw:Prowess', 'static:Panharmonicon', ...['ValidMode', 'ValidCard', 'ValidCause', 'Origin', 'Destination'].map(p => `static:Panharmonicon.${p}`));
+support('kw:Ward', 'kw:Prowess', 'kw:Chapter', 'static:Panharmonicon', ...['ValidMode', 'ValidCard', 'ValidCause', 'Origin', 'Destination'].map(p => `static:Panharmonicon.${p}`));
 
 /** Triggers of an object (printed + keyword); each {key, t, svars}. */
 export function triggersOf(s, o) {

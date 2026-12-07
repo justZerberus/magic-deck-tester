@@ -100,7 +100,7 @@ export function scriptParts(block, types) {
       const name = full.replace(/ from .*$/, ''); // "Protection from red" -> Protection
       add(`K:${name}`, o => {
         o.add(`kw:${name}`);
-        for (const a of args) { const sp = a in f.svars && svarParams(f.svars[a]); if (sp) walk(sp, 'api', f, types, o, new Set([a])); }
+        for (const a of args.flatMap(x => x.split(','))) { const sp = a in f.svars && svarParams(f.svars[a]); if (sp) walk(sp, 'api', f, types, o, new Set([a])); } // Chapter:3:A,B,C
       });
     }
   });

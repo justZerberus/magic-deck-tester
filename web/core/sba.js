@@ -1,7 +1,7 @@
 // State-based actions (704) and leaving the game (800.4a, 104.3).
 import { ch, is, hasKw, living, log, nextSeat } from './state.js';
 import { move, vanish } from './zones.js';
-import { destroy } from './ops.js';
+import { destroy, sacrifice } from './ops.js';
 import { ask } from './ask.js';
 import { def } from './db.js';
 import { valid } from './forge/eval.js';
@@ -12,7 +12,7 @@ const enchantable = (s, o, c) => { const k = c.keywords.find(x => x.startsWith('
 
 /** Perform all applicable state-based actions once, simultaneously (704.3). Returns true if any was performed. */
 export function sba(s) {
-  const lose = [], toGrave = [], toDestroy = [], vanishIds = [];
+  const lose = [], toGrave = [], toDestroy = [], vanishIds = [], toSac = [];
   for (const p of s.players) {
     if (p.lost) continue;
     if (p.life <= 0) lose.push([p.seat, 'hat 0 oder weniger Leben']); // 704.5a
@@ -38,6 +38,8 @@ export function sba(s) {
     if (c.subtypes.includes('Aura') && (gone(o.attachedTo) || !enchantable(s, o, c))) { toGrave.push(id); continue; } // 704.5m
     if ((c.subtypes.includes('Equipment')) && o.attachedTo != null && (!s.objs[o.attachedTo] || !is(ch(s, s.objs[o.attachedTo]), 'Creature'))) o.attachedTo = null; // 704.5n
     if (c.supertypes.includes('Legendary')) { const k = `${o.ctrl}|${c.name}`; legends.set(k, [...(legends.get(k) || []), id]); }
+    const chapters = c.subtypes.includes('Saga') && +(c.keywords.find(k => k.startsWith('Chapter:'))?.split(':')[1] || 0);
+    if (chapters && (o.counters?.LORE || 0) >= chapters && !chapterPending(s, id)) toSac.push(id); // 714.4
     const pc = o.counters?.P1P1 || 0, mc = o.counters?.M1M1 || 0; // 704.5q
     if (pc && mc) { const n = Math.min(pc, mc); o.counters.P1P1 -= n; o.counters.M1M1 -= n; annihilated = true; }
   } });
@@ -49,11 +51,12 @@ export function sba(s) {
   }
   const cmdBack = Object.values(s.objs).filter(o => o.cmdReturn);
   for (const id of s.battlefield) delete s.objs[id].deathtouched; // 704.5h looks only since the last check
-  const any = lose.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length;
+  const any = lose.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length || toSac.length;
   if (!any) return false;
   for (const id of vanishIds) vanish(s, id);
   for (const id of toGrave) if (s.objs[id]) move(s, id, 'graveyard');
   for (const id of toDestroy) destroy(s, id);
+  for (const id of toSac) sacrifice(s, id);
   for (const o of cmdBack) { // 704.6d, 903.9a
     if (!s.objs[o.id]) continue;
     delete o.cmdReturn;
@@ -62,6 +65,10 @@ export function sba(s) {
   for (const [seat, why] of lose) leave(s, seat, why);
   return true;
 }
+
+/** 714.4: a chapter ability of this Saga has triggered (event not yet matched, waiting, or on the stack). */
+const chapterPending = (s, id) => s.events.some(e => e.type === 'CounterAdded' && e.card === id && e.kind === 'LORE')
+  || s.pending.some(p => p.src === id) || s.stack.some(x => s.objs[x].trigger && s.objs[x].src === id);
 
 /** 800.4a: a player leaves the game. Not a state-based action itself, but used by 704.5a–c, 704.6c and conceding. */
 export function leave(s, seat, why = 'gibt auf') {

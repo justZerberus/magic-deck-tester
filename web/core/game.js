@@ -175,6 +175,7 @@ function nextStep(s) {
       t.priority = null; // 502.4
       break;
     case 'draw': draw(s, a, 1); break; // 504.1, 103.8c
+    case 'main1': for (const id of s.battlefield) if (s.objs[id].ctrl === a && ch(s, s.objs[id]).subtypes.includes('Saga')) addCounters(s, id, 'LORE', 1); break; // 714.3b
     case 'attackers': declareAttackers(s); break;
     case 'blockers': declareBlockers(s); break;
     case 'firststrike': combatDamage(s, true); break;
@@ -672,6 +673,7 @@ function payable(s, seat, parts, src, spell) {
       case 'PayEnergy': if ((p.counters?.ENERGY || 0) < num(x.n)) return false; break; // 107.14
       case 'Sac': if (!x.self && costChoices(s, seat, x, src).length < num(x.n)) return false; if (x.self && !o) return false; break;
       case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, src).length < num(x.n)) return false; break;
+      case 'Crew': if (crewPower(s, seat, src, costChoices(s, seat, x, src)) < num(x.n)) return false; break; // 702.122a
       case 'ExileFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, src).length < num(x.n)) return false; break;
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, src).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
       case 'tapXType': if (costChoices(s, seat, x, src).length < num(x.n)) return false; break;
@@ -695,6 +697,7 @@ function costChoices(s, seat, x, src) {
   if (x.kind === 'Discard') return s.players[seat].hand.filter(id => x.valid === 'Hand' || x.valid === 'Random' || valid(s, id, v, sa));
   if (x.kind === 'ExileFromHand' || x.kind === 'Reveal') return s.players[seat].hand.filter(id => valid(s, id, v, sa));
   if (x.kind === 'tapXType') return s.battlefield.filter(id => s.objs[id].ctrl === seat && !s.objs[id].tapped && valid(s, id, v, sa));
+  if (x.kind === 'Crew') return s.battlefield.filter(id => id !== src && s.objs[id].ctrl === seat && !s.objs[id].tapped && is(ch(s, s.objs[id]), 'Creature')); // summoning sick ones too (702.122c)
   if (x.kind === 'ExileFromGrave') return s.players[seat].graveyard.filter(id => id !== src && valid(s, id, v, sa));
   return s.battlefield.filter(id => s.objs[id].ctrl === seat && valid(s, id, v, sa));
 }
@@ -715,6 +718,14 @@ function payCost(s, seat, parts, { src, x = 0, label, sa }) {
       case 'SubCounter': o.counters[part.counter] -= n; break;
       case 'AddCounter': addCounters(s, o.id, part.counter, n); break;
       case 'Draw': draw(s, seat, n); break;
+      case 'Crew': {
+        const opts = costChoices(s, seat, part, src);
+        const pick = ask(s, { seat, kind: 'choose', prompt: `${label}: Kreaturen mit Stärke ${n} oder mehr tappen`, options: opts, min: 1, max: opts.length,
+          default: crewDefault(s, seat, src, opts, n), validate: v => (crewPower(s, seat, src, v) >= n ? null : `Zusammen mindestens Stärke ${n}`) });
+        for (const id of pick) s.objs[id].tapped = true;
+        s.events.push({ type: 'Crewed', vehicle: src, crew: pick });
+        break;
+      }
       case 'Sac': case 'Exile': case 'Return': case 'Discard': case 'tapXType': case 'ExileFromHand': case 'Reveal': case 'ExileFromGrave': {
         let ids;
         if (part.self) ids = [o.id];
@@ -735,6 +746,13 @@ function payCost(s, seat, parts, { src, x = 0, label, sa }) {
     }
   }
 }
+const crewPower = (s, seat, src, ids) => readOnly(s, () => ids.reduce((a, id) => a + Math.max(0, ch(s, s.objs[id]).p || 0), 0));
+/** A few creatures that are enough, strongest first (bots and the dialog's suggestion). */
+const crewDefault = (s, seat, src, opts, n) => {
+  const pick = [];
+  for (const id of [...opts].sort((a, b) => crewPower(s, seat, src, [a]) - crewPower(s, seat, src, [b])).reverse()) { if (crewPower(s, seat, src, pick) >= n) break; pick.push(id); }
+  return pick;
+};
 const COST_WORD = { ExileFromGrave: 'aus dem Friedhof ins Exil', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken' };
 
 /** Tap sources (automatic plan, or the player's choice in the payment dialog) and pay `cost` from the pool. */

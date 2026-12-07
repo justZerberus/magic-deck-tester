@@ -14,6 +14,8 @@ export function kwParams(kw) {
       return { SP: 'Attach', ValidTgts: args[0] || 'Creature', SpellDescription: `Verzaubert: ${tail(args) || args[0]}` };
     case 'Cycling': // 702.29a
       return { AB: 'Draw', Cost: `${args[0]} Discard<1/CARDNAME>`, ActivationZone: 'Hand', Cycling: 'True', SpellDescription: `Umwandeln ${args[0]}` };
+    case 'Crew': // 702.122a: tap untapped creatures with total power N: it becomes an artifact creature until end of turn
+      return { AB: 'Animate', Cost: `Crew<${args[0]}>`, Defined: 'Self', Types: 'Artifact,Creature', SpellDescription: `Bemannen ${args[0]}` };
     default: return null;
   }
 }
@@ -56,5 +58,5 @@ export function kwTriggers(k) {
 /** 702.62a: "Suspend N—[cost]": [{n, cost}] of a card's keywords. */
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
-support('kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
+support('kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

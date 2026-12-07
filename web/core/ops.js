@@ -180,7 +180,7 @@ export function addCounters(s, id, kind, n) {
   if (!o || n <= 0) return;
   o.counters ||= {};
   o.counters[kind] = (o.counters[kind] || 0) + n;
-  s.events.push({ type: 'CounterAdded', card: id, kind, amount: n });
+  s.events.push({ type: 'CounterAdded', card: id, kind, amount: n, total: o.counters[kind] });
 }
 
 /** 701.6: counter a spell or ability on the stack. */

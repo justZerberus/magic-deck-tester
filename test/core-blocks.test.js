@@ -42,3 +42,36 @@ test('blocks: regenerate (701.19): instead of being destroyed it taps and loses 
   assert.ok(s.objs[sk] && s.objs[sk].tapped && !s.objs[sk].damage, 'regenerated');
   assert.ok(s.log.some(l => /regeneriert/.test(l)));
 });
+
+test('blocks: Saga (714): a lore counter as it enters and each precombat main phase, chapters trigger, sacrificed after the last', () => {
+  let s = table([{ hand: ['The Eldest Reborn'], battlefield: lands('Swamp', 5) }, { battlefield: ['Grizzly Bears'] }]);
+  s = settle(passRound(act(s, 0, { type: 'cast', id: find(s, 'The Eldest Reborn') })));
+  const saga = () => s.objs[find(s, 'The Eldest Reborn', 'battlefield')];
+  assert.equal(saga().counters.LORE, 1);
+  s = settle(passRound(s)); // chapter I
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'), 'I: each opponent sacrifices a creature');
+  const toMain = seat => { do s = s.decision ? answerDefault(s) : pass(s); while (!(s.turn.step === 'main1' && s.turn.active === seat && !s.stack.length && !s.decision)); };
+  const hand1 = () => s.players[1].hand.length;
+  toMain(1); const h = hand1(); toMain(0);
+  assert.equal(saga().counters.LORE, 2);
+  assert.equal(hand1(), h - 1, 'II: each opponent discards');
+  toMain(1); toMain(0);
+  assert.ok(find(s, 'Grizzly Bears', 'battlefield'), 'III: back under my control');
+  assert.equal(s.objs[find(s, 'Grizzly Bears', 'battlefield')].ctrl, 0);
+  assert.ok(find(s, 'The Eldest Reborn', 'graveyard'), 'sacrificed after chapter III left the stack');
+});
+
+test('blocks: crew (702.122): tap creatures with enough power, the Vehicle is an artifact creature until end of turn', () => {
+  let s = table([{ battlefield: ["Adventurer's Airship", 'Llanowar Elves', 'Grizzly Bears'] }, {}]);
+  const ship = find(s, "Adventurer's Airship");
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === ship);
+  assert.ok(a, 'crew is offered');
+  s = act(s, 0, a);
+  assert.equal(s.decision.ask.kind, 'choose');
+  assert.throws(() => answer(s, [find(s, 'Llanowar Elves')]), /Stärke/);
+  s = passRound(answer(s, [find(s, 'Grizzly Bears')]));
+  assert.ok(ch(s, s.objs[ship]).types.includes('Creature'));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].tapped, true);
+  while (s.turn.active === 0) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!ch(s, s.objs[ship]).types.includes('Creature'), 'until end of turn');
+});
