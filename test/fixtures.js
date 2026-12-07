@@ -61,6 +61,11 @@ export const CARDS = [
   c('Shadowspear', 'Legendary Artifact — Equipment', 'Equipped creature gets +1/+1 and has trample and lifelink.\n{1}: Permanents your opponents control lose hexproof and indestructible until end of turn.\nEquip {2}', { cost: '{1}' }),
   c('Anger', 'Creature — Incarnation', 'Haste\nAs long as Anger is in your graveyard and you control a Mountain, creatures you control have haste.', { cost: '{3}{R}', p: '2', t: '2', kw: ['Haste'], ci: ['R'] }),
   c('Nykthos, Shrine to Nyx', 'Legendary Land', '{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color. (Your devotion to a color is the number of mana symbols of that color in the mana costs of permanents you control.)'),
+  c('Flame Slash', 'Sorcery', 'Flame Slash deals 4 damage to target creature.', { cost: '{R}', ci: ['R'], cmc: 1 }),
+  c('Vandalblast', 'Sorcery', "Destroy target artifact you don't control.\nOverload {4}{R}", { cost: '{R}', ci: ['R'], cmc: 1 }),
+  c('Diabolic Edict', 'Instant', 'Target player sacrifices a creature.', { cost: '{1}{B}', ci: ['B'], cmc: 2 }),
+  c('Grizzly Bears', 'Creature — Bear', '', { cost: '{1}{G}', ci: ['G'], cmc: 2, p: '2', t: '2' }),
+  c('Hill Giant', 'Creature — Giant', '', { cost: '{3}{R}', ci: ['R'], cmc: 4, p: '3', t: '3' }),
 ];
 
 export const db = Object.fromEntries(CARDS.map(x => [key(x.name), x]));

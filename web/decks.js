@@ -17,7 +17,25 @@ export async function ensureCards(entries, onProgress) {
   return missing;
 }
 
-export function DeckList({ onPlay, onEdit, onResume, hasGame, settings, setSettings }) {
+/** Table with bots: 2–6 seats, each with a deck; seat 1 is you (or a bot, then you only watch). */
+function TableSetup({ decks, settings, setSettings, onTable }) {
+  const first = decks.find(d => d.commanders.length)?.id;
+  const seats = (settings.table || [{ kind: 'human' }, { kind: 'bot' }, { kind: 'bot' }, { kind: 'bot' }]).map(st => ({ ...st, deckId: decks.some(d => d.id === st.deckId) ? st.deckId : first }));
+  const set = next => setSettings({ ...settings, table: next });
+  const resize = d => set(d > 0 ? [...seats, { kind: 'bot', deckId: seats.at(-1).deckId }].slice(0, 6) : seats.slice(0, Math.max(2, seats.length - 1)));
+  return html`<details class="tablesetup"><summary><b>Gegen Bots spielen</b> <span class="muted">– jeder Platz mit eigenem Deck</span></summary>
+    ${seats.map((st, i) => html`<div class="row setting">
+      ${i === 0 ? html`<select value=${st.kind} onChange=${e => set(seats.map((x, k) => (k === i ? { ...x, kind: e.target.value } : x)))}>
+          <option value="human">Du</option><option value="bot">Bot 1 (du schaust zu)</option></select>` : html`<span>Bot ${i + 1}</span>`}
+      <select value=${st.deckId} onChange=${e => set(seats.map((x, k) => (k === i ? { ...x, deckId: e.target.value } : x)))}>
+        ${decks.map(d => html`<option value=${d.id} disabled=${!d.commanders.length}>${d.name}</option>`)}</select>
+    </div>`)}
+    <div class="row setting">Plätze: <button onClick=${() => resize(-1)}>−</button><b>${seats.length}</b><button onClick=${() => resize(1)}>+</button></div>
+    <button class="primary wide" disabled=${!first} onClick=${() => onTable(seats)}>Tisch starten</button>
+  </details>`;
+}
+
+export function DeckList({ onPlay, onEdit, onResume, onTable, hasGame, settings, setSettings }) {
   const decks = loadDecks();
   const opp = n => setSettings({ ...settings, opponents: Math.min(5, Math.max(1, settings.opponents + n)) });
   return html`<div class="page">
@@ -35,6 +53,7 @@ export function DeckList({ onPlay, onEdit, onResume, hasGame, settings, setSetti
       <div class="row"><button onClick=${() => onEdit(d)}>Bearbeiten</button><button class="primary" onClick=${() => onPlay(d)}>Spielen</button></div>
     </li>`)}</ul>
     <button class="wide" onClick=${() => onEdit(null)}>+ Neues Deck</button>
+    ${decks.length > 0 && html`<${TableSetup} decks=${decks} settings=${settings} setSettings=${setSettings} onTable=${onTable} />`}
     <footer class="muted small">Kartendaten und Bilder: <a href="https://scryfall.com" target="_blank">Scryfall</a>.
       Magic Deck Tester ist inoffizieller Fan-Content gemäß der Fan Content Policy und nicht von Wizards of the Coast genehmigt oder unterstützt.
       Teile der verwendeten Materialien sind Eigentum von Wizards of the Coast. © Wizards of the Coast LLC.</footer>

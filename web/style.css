@@ -127,3 +127,7 @@ details { margin: 8px 0; } summary { cursor: pointer; color: var(--muted); paddi
   .card .badge { font-size: 12px; }
 }
 @media (max-width: 699px) { .cardimg { width: min(70vw, 300px); } }
+.opp.active { border-color: var(--accent, #6aa0ff); }
+.ticker { padding: 2px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--panel); }
+.tablesetup { margin: 12px 0; } .tablesetup summary { cursor: pointer; padding: 6px 0; }
+.tablesetup select { min-height: 32px; max-width: 60vw; }

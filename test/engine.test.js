@@ -66,10 +66,10 @@ test('oracle analysis: lands, triggers, abilities', () => {
   assert.deepEqual(effectSteps(info('Phyrexian Arena').triggers[0].effect).map(s => s.op), ['draw', 'life']);
   assert.deepEqual(effectSteps('~ deals 3 damage to any target.')[0], { op: 'opp', n: 3, one: true, dmg: true, src: undefined });
   assert.equal(effectSteps('Exchange control of two target creatures.')[0].op, 'manual');
-  assert.equal(effectSteps('Destroy target creature.')[0].op, 'info', 'goldfish: removal hits nothing');
+  assert.deepEqual(effectSteps('Destroy target creature.')[0], { op: 'hit', act: 'destroy', filter: 'creature', n: 1, label: 'Entfernen', upTo: false, src: undefined }, 'removal: other seats at a table, nothing solo');
   assert.deepEqual(effectSteps('Create X 1/1 red Goblin creature tokens, where X is the number of Goblins you control.')[0].per, { k: 'bf', filter: 'Goblins' });
   const [mode] = effectSteps(info("Kolaghan's Command").spellText);
-  assert.deepEqual([mode.op, mode.n, mode.steps.map(s => s[0].op)], ['mode', 2, ['pick', 'info', 'info', 'opp']], 'modes stay with their "Choose two" line');
+  assert.deepEqual([mode.op, mode.n, mode.steps.map(s => s[0].op)], ['mode', 2, ['pick', 'oppDo', 'hit', 'opp']], 'modes stay with their "Choose two" line');
 });
 
 test('oracle analysis: enters tapped with more text, "enters or attacks", sacrifice/graveyard triggers', () => {
