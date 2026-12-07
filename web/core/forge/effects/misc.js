@@ -55,6 +55,8 @@ effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddK
     if (p.Untap === 'True') o.tapped = false;
     const lose = (p.LoseControl || '').split(',');
     if (lose.length && lose[0]) s.effects.push({ ts: s.ts++, ids: [], mod: {}, control: { id, prev, to, src: sa.src }, until: lose.includes('EOT') ? 'eot' : null, endIf: lose });
+    // shortcut: granted keywords end with the turn (EOT) or never, not with other ways of losing control
+    if (p.AddKWs) s.effects.push({ ts: s.ts++, ids: [id], mod: { AddKeyword: p.AddKWs.split(/\s*&\s*/) }, until: lose.includes('EOT') ? 'eot' : null });
     log(s, `${s.players[to].name} übernimmt die Kontrolle über ${ch(s, o).name}`);
   }
 });

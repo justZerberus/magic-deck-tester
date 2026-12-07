@@ -14,6 +14,7 @@ effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDisca
     const hand = s.players[seat].hand;
     let ids = hand.filter(id => !p.DiscardValid || valid(s, id, p.DiscardValid, { ...sa, ctrl: seat }));
     const n = mode === 'Hand' ? ids.length : Math.min(amount(s, sa, p.NumCards ?? 1), ids.length);
+    if (p.Optional && (!n || !ask(s, { seat, kind: 'yesno', prompt: `${n} Karte(n) abwerfen?`, default: true }))) continue;
     let pick;
     if (mode === 'Hand') pick = [...ids];
     else if (mode === 'Random') { pick = []; for (let i = 0; i < n; i++) pick.push(ids.splice(int(s, ids.length), 1)[0]); }

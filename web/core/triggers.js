@@ -7,7 +7,7 @@ import { ch, hasKw, apnap, log, living, is } from './state.js';
 import { def } from './db.js';
 import { ask, Illegal } from './ask.js';
 import { obj } from './zones.js';
-import { valid, amount, conditionsHold } from './forge/eval.js';
+import { valid, amount, conditionsHold, CMP } from './forge/eval.js';
 import { support } from './forge/registry.js';
 import { chooseTargets, runtime, nodes, paramsOf, apiOf } from './forge/ability.js';
 import { playerRef, isPlayerRef } from './ops.js';
@@ -64,13 +64,17 @@ mode('Blocks', ['ValidCard', 'ValidBlocked'], 'Blocks', (s, t, ev, ctx) =>
 mode('AttackerBlocked', ['ValidCard', 'ValidBlocker'], 'AttackerBlocked', (s, t, ev, ctx) =>
   v(s, ev.attacker, t.ValidCard, ctx) && (!t.ValidBlocker || ev.blockers.some(b => v(s, b, t.ValidBlocker, ctx))) ? { Attacker: [ev.attacker], Blockers: ev.blockers, Card: [ev.attacker] } : null);
 mode('AttackerUnblocked', ['ValidCard'], 'AttackerUnblocked', (s, t, ev, ctx) => (v(s, ev.attacker, t.ValidCard, ctx) ? { Attacker: [ev.attacker], Card: [ev.attacker], Defender: [ev.target] } : null));
+/** "that targets …": one of the stack object's targets matches. */
+const targetsOk = (s, id, tv, ctx) => !tv || Object.values(s.objs[id]?.targets || {}).flat().some(x => v(s, x, tv, ctx));
 for (const m of ['SpellCast', 'SpellCastOrCopy']) {
-  mode(m, ['ValidCard', 'ValidActivatingPlayer', 'ValidSA', 'ActivatorThisTurnCast'], 'SpellCast', (s, t, ev, ctx) =>
-    v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx)
+  mode(m, ['ValidCard', 'ValidActivatingPlayer', 'ActivatorThisTurnCast', 'TargetsValid'], 'SpellCast', (s, t, ev, ctx) =>
+    v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.card, t.TargetsValid, ctx)
+    && (!t.ActivatorThisTurnCast || CMP[t.ActivatorThisTurnCast.slice(0, 2)](ev.nth, +t.ActivatorThisTurnCast.slice(2))) // "your second spell each turn"
       ? { Card: [ev.card], SpellAbility: [ev.card], Activator: [playerRef(ev.player)], Player: [playerRef(ev.player)] } : null);
 }
-mode('AbilityCast', ['ValidCard', 'ValidActivatingPlayer', 'ValidSA'], 'AbilityCast', (s, t, ev, ctx) =>
-  v(s, ev.source, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) ? { Card: [ev.source], SpellAbility: [ev.ability], Activator: [playerRef(ev.player)] } : null);
+mode('AbilityCast', ['ValidCard', 'ValidActivatingPlayer', 'TargetsValid'], 'AbilityCast', (s, t, ev, ctx) =>
+  v(s, ev.source, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.ability, t.TargetsValid, ctx)
+    ? { Card: [ev.source], SpellAbility: [ev.ability], Activator: [playerRef(ev.player)] } : null);
 mode('DamageDone', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageDone', (s, t, ev, ctx) => {
   if (t.CombatDamage === 'True' && !ev.combat) return null;
   if (t.CombatDamage === 'False' && ev.combat) return null;
@@ -83,17 +87,17 @@ mode('DamageDoneOnce', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageBa
   return { Sources: [...new Set(ds.map(d => d.source))], Target: [ds[0].target], DamageAmount: ds.reduce((n, d) => n + d.amount, 0) };
 });
 mode('Drawn', ['ValidCard', 'Number'], 'Drawn', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.Number || +t.Number === ev.number) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
-mode('LifeGained', ['ValidPlayer', 'ValidSource'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
+mode('LifeGained', ['ValidPlayer'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('LifeLost', ['ValidPlayer'], 'LifeLost', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('Sacrificed', ['ValidCard', 'ValidPlayer'], 'Sacrificed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
-mode('Destroyed', ['ValidCards', 'ValidCauser'], 'Destroyed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCards, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
+mode('Destroyed', ['ValidCards'], 'Destroyed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCards, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
 mode('Discarded', ['ValidCard', 'ValidPlayer'], 'Discarded', (s, t, ev, ctx) => (v(s, ev.id, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id], Player: [playerRef(ev.player)] } : null));
-mode('Countered', ['ValidCard', 'ValidCause', 'ValidSA'], 'Countered', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && (!t.ValidCause || (ev.cause != null && v(s, ev.cause, t.ValidCause.replace(/^SpellAbility/, 'Card'), ctx))) ? { Card: [ev.id ?? ev.old] } : null));
+mode('Countered', ['ValidCard', 'ValidCause'], 'Countered', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && (!t.ValidCause || (ev.cause != null && v(s, ev.cause, t.ValidCause.replace(/^SpellAbility/, 'Card'), ctx))) ? { Card: [ev.id ?? ev.old] } : null));
 mode('CounterAdded', ['ValidCard', 'CounterType'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind)
   && (!t.Chapter || (ev.total - ev.amount < t.Chapter && t.Chapter <= ev.total)) ? { Card: [ev.card], Amount: ev.amount } : null)); // 715.2c: chapters passed
-mode('CounterAddedOnce', ['ValidCard', 'CounterType', 'ValidSource'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) ? { Card: [ev.card], Amount: ev.amount } : null));
+mode('CounterAddedOnce', ['ValidCard', 'CounterType'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) ? { Card: [ev.card], Amount: ev.amount } : null));
 mode('LandPlayed', ['ValidCard'], 'LandPlayed', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
-mode('TokenCreated', ['ValidToken', 'ValidPlayer'], 'TokenCreated', (s, t, ev, ctx) => (v(s, ev.card, t.ValidToken, ctx) ? { Card: [ev.card] } : null));
+mode('TokenCreated', ['ValidToken', 'ValidPlayer'], 'TokenCreated', (s, t, ev, ctx) => (v(s, ev.card, t.ValidToken, ctx) && (!t.ValidPlayer || (s.objs[ev.card] && v(s, playerRef(s.objs[ev.card].ctrl), t.ValidPlayer, ctx))) ? { Card: [ev.card] } : null));
 mode('BecomesTarget', ['ValidTarget', 'ValidSource', 'SourceType'], 'BecomesTarget', (s, t, ev, ctx) => {
   if (!v(s, ev.target, t.ValidTarget, ctx) || !v(s, ev.source, t.ValidSource, ctx)) return null;
   if (t.SourceType === 'Spell' && !ev.spell) return null;

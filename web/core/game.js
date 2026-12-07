@@ -430,7 +430,8 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   if (from === 'command') s.cards[card].tax++; // 903.8
   s.players[seat].spells = (s.players[seat].spells || 0) + 1;
   (thisTurn(s).cast ||= []).push(sp.id); // "spells cast this turn" (read via LKI)
-  s.events.push({ type: 'SpellCast', card: sp.id, player: seat, from }); // 601.2i
+  const nth = thisTurn(s).cast.filter(id => (s.objs[id] ?? s.lki[id])?.ctrl === seat).length;
+  s.events.push({ type: 'SpellCast', card: sp.id, player: seat, from, nth }); // 601.2i
   s.turn.passes = 0; // 117.3c
 }
 
