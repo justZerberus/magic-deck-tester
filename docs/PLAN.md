@@ -39,14 +39,14 @@ Die alte Engine bleibt lauffähig, bis die neue Oberfläche fertig ist (Meilenst
 ```
 web/core/            Regel-Engine (läuft in Browser und Node, keine DOM-Abhängigkeit)
   state.js           Spielzustand als reines JSON
-  game.js            Game-Klasse: act(seat, action), view(seat), legalActions(seat)
-  turn.js            Phasen, Segmente, Priorität (117, 500–514)
-  stack.js           Wirken (601), Aktivieren (602), Verrechnen (608)
+  game.js            act(state, seat, action), legalActions; Schritte und Priorität (117, 500–514),
+                     Wirken (601), Aktivieren (602), Verrechnen (608), Kosten
   zones.js           Zonenwechsel, neue Objekte (400.7), LKI
   sba.js             Zustandsbasierte Aktionen (704)
   triggers.js        Ereignisse, Auslöser, APNAP (603)
   replace.js         Ersetzung und Verhinderung (614–616)
-  layers.js          Eigenschaften über das Layersystem (613), zwischengespeichert
+  statics.js         Layersystem (613) und Forge-Statics
+  keywords.js        Schlüsselwörter aus Forge-`K:` als Fähigkeiten
   combat.js          Kampf inkl. Erstschlag-Segment (506–511)
   targets.js         Ziele inkl. Spieler, Hexproof/Shroud/Ward/Protection (115, 702)
   costs.js           Kosten, Commander-Steuer, Reduktionen
@@ -77,7 +77,7 @@ Jede Regelentscheidung im Code nennt die Regelnummer (`// 704.5a`). Die Regeln l
 - **Auslöser** (603): Ereignisse aller Spieler laufen über einen Bus. Ausgelöste Fähigkeiten werden gesammelt und, bevor ein Spieler Priorität bekommt, in APNAP-Reihenfolge auf den Stapel gelegt (603.3b). Hat ein Spieler mehrere, wählt er die Reihenfolge (abschaltbar: „automatisch ordnen“). Leaves-the-battlefield-Auslöser schauen zurück (603.10) über LKI.
 - **Zustandsbasierte Aktionen** (704): alle gleichzeitig, wiederholt bis nichts mehr passiert, danach Auslöser.
 - **Ersetzung/Verhinderung** (614–616): Jedes ersetzbare Ereignis (Zonenwechsel, Schaden, Ziehen, Spielsteine, Marken, Lebensgewinn …) läuft durch `replace()`. Bei mehreren wählt der betroffene Spieler bzw. Beherrscher die Reihenfolge (616.1), jede Ersetzung höchstens einmal pro Ereignis (614.5).
-- **Layer** (613): Kopie, Kontrolle, Text, Typ, Farbe, Fähigkeiten, Stärke/Widerstand (7a–7d), innerhalb eines Layers nach Zeitstempel. Abhängigkeiten (613.8) zuerst für die bekannten Fälle (z. B. Typ ändern vor „alle Kreaturen …“), allgemein später. Ergebnisse werden pro Zustandsversion zwischengespeichert.
+- **Layer** (613): Kopie, Kontrolle, Text, Typ, Farbe, Fähigkeiten, Stärke/Widerstand (7a–7d), innerhalb eines Layers nach Zeitstempel. Abhängigkeiten (613.8) zuerst für die bekannten Fälle (z. B. Typ ändern vor „alle Kreaturen …“), allgemein später. Die aktiven statischen Fähigkeiten werden in rein lesenden Abschnitten (Aktionen anbieten, SBA prüfen, Kosten, Ziele) einmal berechnet.
 - **Ziele** (115): Kandidaten sind alle Spieler und Objekte am Tisch, gefiltert nach Forge-`ValidTgts`. Hexproof, Shroud, Protection (702.16) und Ward (702.21, als Auslöser) werden beachtet. Ziele werden beim Verrechnen erneut geprüft (608.2b).
 - **Kampf**: Angriff auf Spieler, Planeswalker und Kampfkarten, verschiedene Gegner gleichzeitig (802). Jeder verteidigende Spieler blockt für sich. Eigenes Erstschlag-Schadenssegment (510.4). Schadensverteilung nach aktuellen Regeln (510.1).
 - **Commander** (903): Kommandozone, Steuer (903.8), Commanderschaden (903.10a, 704.6c), Ersatz bei Hand/Bibliothek (903.9b), SBA bei Friedhof/Exil (903.9a), Farbidentität.

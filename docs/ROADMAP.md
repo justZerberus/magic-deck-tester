@@ -32,11 +32,13 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 - [x] Zufallsspiel-Test mit den mitgelieferten Decks + `invariants.js` (Zonen, Leben, Priorität)
 
 ## M4 Auslöser, Ersetzung, Layer
-- [ ] Ereignisbus, APNAP mit Reihenfolgewahl (603.3b), LKI (603.10), Ward
-- [ ] Schlüsselwort-Fähigkeiten aus Forge-`K:` (Equip, Cycling, Flashback, Enchant …), Adventure, Scry/Dig/Surveil
-- [ ] Ersetzung und Verhinderung (614–616)
-- [ ] Layersystem (613), Forge-Statics
-- [ ] Alle Karten in `web/decks/` voll ausführbar
+- [x] Ereignisbus, APNAP mit Reihenfolgewahl (603.3b), LKI (603.10), Ward, verzögerte Auslöser, „wenn du diesen Zauber wirkst“
+- [x] Schlüsselwort-Fähigkeiten aus Forge-`K:` (Equip, Cycling, Flashback, Enchant, Kicker, Evoke, Echo, Overload, Delve, Mentor, Suspend …), Scry/Dig/Surveil
+- [x] Ersetzung (614–616) für Zonenwechsel, „kommt getappt ins Spiel“, Enttappen; Schaden/Ziehen folgen mit M9
+- [x] Layersystem (613) ohne Abhängigkeiten (613.8), Forge-Statics (Continuous, Kostensenkung, alternative Kosten, MayPlay, Kampfregeln)
+- [x] Kopien von Zaubern (707.10), Wirken während der Verrechnung, zusätzliche Phasen (500.8), Transformieren (701.27), Energie
+- [x] Alle Karten in `web/decks/` voll ausführbar (Zufallsspiele: 16 × 30 Züge ohne Absturz, rund 0,7 s pro Spiel)
+- Adventure fehlt noch (keine Deckkarte), kommt mit M9.
 
 ## M5 Bots und Simulation
 - [ ] Bots Leicht / Mittel / Schwer auf Stapel und Priorität
@@ -67,3 +69,4 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 | 7.12.2026 | 0 % | ca. 57 % (Top 5250, alte Messung) | – | Ausgangslage |
 | 7.12.2026 | 1,1 % (nur Vanilla) | 54,3 % alle · 80,7 % Top 1000 · 83,4 % Decks | 54,3 % | M2: neues Messwerkzeug, 7671 Forge-Merkmale, in den Decks fehlen 566 |
 | 7.12.2026 | 16,6 % alle · 24,1 % Top 1000 · 34,1 % Decks | unverändert | 56,8 % | M3: neuer Kern, erste Effekte; Auslöser/Statics fehlen noch (häufigste Lücken) |
+| 7.12.2026 | 47,1 % alle · 67,8 % Top 1000 · 91 % Top 100 · 100 % Decks | unverändert | 66,2 % | M4: Auslöser, Ersetzung, Layer, Schlüsselwörter, Kopien, Phasen |

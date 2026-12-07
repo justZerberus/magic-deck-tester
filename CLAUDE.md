@@ -16,13 +16,15 @@ Der Spieler trifft nur echte Entscheidungen (Ziele, Modi, welche Karte, „may�
 - `web/core/` – neuer Regelkern (ab M3): ein gemeinsamer JSON-Zustand für alle Spieler, Objekte und den Stapel. Siehe `docs/PLAN.md` §2. Die App nutzt ihn ab M6, bis dahin nur Tests.
   - `game.js`: `newGame`, `act(state, seat, action)` (einziger Weg, ein Spiel zu ändern), Schleife (SBA → Priorität mit Auto-Pass → Schritte), Wirken/Aktivieren/Verrechnen, Kosten, `legalActions`, `autoplay`.
   - `ask.js`: Entscheidungen per Wiederholung. Engine-Code ruft `ask(s, q)`; fehlt die Antwort, wirft es `Ask`, `act` speichert `s.decision = {seat, ask, base, journal}` und spielt beim Antworten ab `base` neu ab. Daraus folgt: Engine-Code muss deterministisch sein und Fragen bei der Wiederholung in derselben Reihenfolge stellen.
-  - `state.js` (Zustand, Eigenschaften `ch(s, o)`), `zones.js` (Zonenwechsel mit neuer id 400.7, LKI), `ops.js` (Ziehen, Schaden, Zerstören, Spielsteine …), `sba.js` (704, Ausscheiden 800.4a), `combat.js`, `mana.js` (Manaquellen, Auto-Bezahlen), `costs.js`, `db.js` (Kartendefinitionen aus Forge + Scryfall), `rng.js`, `view.js` (Sicht pro Spieler), `invariants.js`.
+  - `triggers.js` (Ereignisse → Auslöser, APNAP, verzögerte Auslöser), `replace.js` (Ersetzung 614 über Hooks in `zones.js`), `statics.js` (Layer 613 und Forge-Statics: Kostensenkung, alternative Kosten, MayPlay, Kampfregeln, Wirkungsdauer), `keywords.js` (Schlüsselwörter aus `K:` als Fähigkeiten: Equip, Cycling, Suspend …).
+  - Leistung: `readOnly(s, fn)` aus `statics.js` berechnet die aktiven Statics einmal für einen rein lesenden Abschnitt (`legalActions`, SBA-Prüfung, Kosten, Ziele, Auslöser sammeln). Darin nichts am Zustand ändern.
+  - `state.js` (Zustand, Eigenschaften `ch(s, o)`, `thisTurn(s)` für „diesen Zug“), `zones.js` (Zonenwechsel mit neuer id 400.7, LKI), `ops.js` (Ziehen, Schaden, Zerstören, Spielsteine …), `sba.js` (704, Ausscheiden 800.4a), `combat.js`, `mana.js` (Manaquellen, Auto-Bezahlen), `costs.js`, `db.js` (Kartendefinitionen aus Forge + Scryfall), `rng.js`, `view.js` (Sicht pro Spieler), `invariants.js`.
 - `web/core/forge/` – Forge-Skripte: `parse.js`, `features.js`, `registry.js`, `eval.js` (Valid$, Defined$, Zahlen/Count$), `ability.js` (Fähigkeitsbaum, Ziele, Verrechnung, `effect()`), `effects/*.js` (ein Modul pro Effektfamilie).
 - `web/forge/` – importierte Forge-Skripte (Daten, von `tools/forge-import.mjs` erzeugt, nicht von Hand ändern).
 - `web/decks/` – mitgelieferte Decklisten (`*.txt`) und `index.json`.
 - `web/decks.js`, `web/board.js`, `web/app.js`, `web/ui.js`, `web/lan.js` – Oberfläche, Netzwerk.
 - `tools/` – Werkzeuge (Abdeckung, Import). Laufen in Node 22, nie in der App.
-- `test/` – `node --test`. `test/data/` enthält Offline-Kartendaten für Tests. `test/core-helpers.js`: `table([...])` baut eine Spielsituation (Hand, Schlachtfeld, Bibliothek pro Platz), `find`, `passRound`, `answer`.
+- `test/` – `node --test`. `test/data/` enthält Offline-Kartendaten für Tests. `test/core-helpers.js`: `table([...])` baut eine Spielsituation (Hand, Schlachtfeld, Bibliothek pro Platz), `find`, `passRound`, `answer`. Kern-Tests nach Bereich: `core-triggers`, `core-replace`, `core-layers`, `core-keywords`, `core-library`, `core-costs`, `core-effects`, `core-stack` (Kopien, Wirken aus anderen Zonen), `core-cards` (einzelne Deckkarten).
 - `docs/rules/MagicCompRules-20261106.txt` – Comprehensive Rules.
 
 ## Konventionen
