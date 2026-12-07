@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCost, pay, autoTapPlan, parseAdd } from '../web/engine/mana.js';
-import { analyze, typeMatch } from '../web/engine/cards.js';
-import { parseDeck, validate, key } from '../web/engine/deck.js';
+import { analyze, typeMatch, cardMatch } from '../web/engine/cards.js';
+import { parseDeck, validate, guessCommanders, key } from '../web/engine/deck.js';
 import { effectSteps } from '../web/engine/effects.js';
 import { normalize } from '../web/engine/scryfall.js';
 import { db } from './fixtures.js';
@@ -113,4 +113,31 @@ test('scryfall normalize: double-faced card', () => {
   });
   assert.equal(n.faces[1].image, 'b.jpg');
   assert.equal(n.faces[0].manaCost, '{2}{R}');
+});
+
+test('oracle analysis: cost reductions and static bonuses', () => {
+  assert.deepEqual(info('Ruby Medallion').reductions, [{ filter: 'Red', n: 1 }]);
+  assert.deepEqual(info('Thalia, Guardian of Thraben').reductions, [{ filter: 'Noncreature', n: -1 }]);
+  assert.deepEqual(analyze({ name: 'K', typeLine: 'Creature', text: 'Creature spells you cast with mana value 6 or greater cost {2} less to cast.' }).reductions, []);
+  const [lord] = info('Goblin Chieftain').statics;
+  assert.deepEqual([lord.who, lord.other, lord.p, lord.t, lord.kw], ['filter', true, 1, 1, ['haste']]);
+  assert.deepEqual(info('Rancor').statics[0], { who: 'attached', p: 2, t: 0, kw: ['trample'] });
+  assert.equal(info('Rancor').enchant, 'creature');
+  const st = t => analyze({ name: 'X', typeLine: 'Enchantment', text: t }).statics;
+  assert.equal(st('Creatures you control get +1/+1.')[0].who, 'filter');
+  assert.deepEqual(st('Creatures your opponents control get -1/-1.'), []);
+  assert.deepEqual(st('Creatures you control get +1/+1 for each Forest you control.'), []);
+  assert.deepEqual(st('Creatures you control have "{T}: Add {G}."'), []);
+  assert.ok(cardMatch('Creature — Goblin', ['R'], 'a red '));
+  assert.ok(!cardMatch('Instant', ['U'], 'Red '));
+  assert.ok(cardMatch('Sorcery', ['U', 'R'], 'multicolored '));
+});
+
+test('decklist: section headers with counts, commander guess for MTGO lists', () => {
+  const d = parseDeck('Commander (1)\n1 Krenko, Mob Boss\n\nCreatures (2)\n1 Goblin Instigator\n1 Raging Goblin\n\nSideboard (1)\n1 Lightning Bolt');
+  assert.deepEqual(d.map(e => [e.name, e.commander]), [['Krenko, Mob Boss', true], ['Goblin Instigator', false], ['Raging Goblin', false]]);
+  const mtgo = parseDeck('1 Sol Ring\n30 Mountain\n\n1 Krenko, Mob Boss');
+  assert.ok(mtgo.every(e => !e.commander));
+  assert.deepEqual(guessCommanders(mtgo, db), ['Krenko, Mob Boss']);
+  assert.deepEqual(guessCommanders(parseDeck('1 Sol Ring\n1 Krenko, Mob Boss'), db), []);
 });

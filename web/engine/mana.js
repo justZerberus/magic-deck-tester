@@ -84,3 +84,12 @@ export function parseAdd(text, identity = COLORS) {
   if (m) return COLORS.map(c => Array(m[1].toLowerCase() === 'two' ? 2 : 3).fill(c));
   return null;
 }
+
+/** Colours of a mana cost string ("{1}{R/G}" -> ['R','G']). */
+export const colorsIn = (cost = '') => COLORS.filter(c => cost.includes(c));
+
+/** Raise (d > 0) or lower (d < 0) the generic part of a cost; it never drops below 0 (601.2f). */
+export function addGeneric(cost, d) {
+  const g = cost.filter(c => /^\d+$/.test(c)).reduce((n, c) => n + +c, 0) + d;
+  return [...(g > 0 ? [String(g)] : []), ...cost.filter(c => !/^\d+$/.test(c))];
+}

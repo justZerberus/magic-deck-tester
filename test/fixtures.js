@@ -26,6 +26,11 @@ export const CARDS = [
   c('Krenko, Mob Boss', 'Legendary Creature — Goblin Warrior', '{T}: Create X 1/1 red Goblin creature tokens, where X is the number of Goblins you control.', { cost: '{2}{R}{R}', p: '3', t: '3', ci: ['R'] }),
   c('Grim Monolith', 'Artifact', "Grim Monolith doesn't untap during your untap step.\n{T}: Add {C}{C}{C}.\n{4}: Untap Grim Monolith.", { cost: '{2}' }),
   c('Goblin Instigator', 'Creature — Goblin Rogue', 'When this creature enters, create a 1/1 red Goblin creature token.', { cost: '{1}{R}', p: '1', t: '1', ci: ['R'] }),
+  c('Ruby Medallion', 'Artifact', 'Red spells you cast cost {1} less to cast.', { cost: '{2}' }),
+  c('Goblin Chieftain', 'Creature — Goblin', 'Haste\nOther Goblin creatures you control get +1/+1 and have haste.', { cost: '{1}{R}{R}', p: '2', t: '2', kw: ['Haste'], ci: ['R'] }),
+  c('Bonesplitter', 'Artifact — Equipment', 'Equipped creature gets +2/+0.\nEquip {1}', { cost: '{1}' }),
+  c('Rancor', 'Enchantment — Aura', "Enchant creature\nEnchanted creature gets +2/+0 and has trample.\nWhen Rancor is put into a graveyard from the battlefield, return Rancor to its owner's hand.", { cost: '{G}', ci: ['G'] }),
+  c('Thalia, Guardian of Thraben', 'Legendary Creature — Human Soldier', 'First strike\nNoncreature spells cost {1} more to cast.', { cost: '{1}{W}', p: '2', t: '1', kw: ['First strike'], ci: ['W'] }),
   c('Black Lotus', 'Artifact', '{T}, Sacrifice Black Lotus: Add three mana of any one color.', { cost: '{0}', legal: 'banned' }),
 ];
 

@@ -22,6 +22,45 @@ export function selfRefs(text, name) {
   return t.replace(/\bthis (creature|artifact|enchantment|land|planeswalker|permanent|card|spell|battle|equipment|vehicle|aura|saga|token)\b/gi, '~');
 }
 
+const COLOR_WORD = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+const COLOR_RE = /\b(white|blue|black|red|green|multicolored|monocolored|colorless)\b/gi;
+
+/** typeMatch plus colour words ("red spell", "white creatures"); `colors` are the object's colours. */
+export function cardMatch(typeLine, colors, filter, isToken = false) {
+  const words = filter.toLowerCase().split(/[\s,]+/);
+  const want = words.map(w => COLOR_WORD[w]).filter(Boolean);
+  if (want.length && !want.some(c => colors.includes(c))) return false;
+  if (words.includes('multicolored') && colors.length < 2) return false;
+  if (words.includes('monocolored') && colors.length !== 1) return false;
+  if (words.includes('colorless') && colors.length) return false;
+  return typeMatch(typeLine, filter.replace(COLOR_RE, ' '), isToken);
+}
+
+export const KEYWORDS = ['flying', 'first strike', 'double strike', 'deathtouch', 'haste', 'hexproof', 'indestructible', 'lifelink',
+  'menace', 'reach', 'shroud', 'trample', 'vigilance', 'infect', 'defender'];
+/** "flying and first strike" -> ['flying','first strike'], or null if anything else is in the list. */
+export function kwList(text) {
+  const l = text.toLowerCase().split(/,? and |, /).map(x => x.trim());
+  return l.every(k => KEYWORDS.includes(k)) ? l : null;
+}
+
+/** Static p/t and keyword bonus ("Other Goblins you control get +1/+1", "Equipped creature has trample"). */
+function staticOf(other, subject, p, t, kwText) {
+  const kw = kwText ? kwList(kwText) : [];
+  const s = subject.trim();
+  if (!kw) return null;
+  if (/^(equipped|enchanted) creature$/i.test(s)) return { who: 'attached', p, t, kw };
+  if (s === '~') return { who: 'self', p, t, kw };
+  if (/[~,:"]|\b(with|without|that|opponents?|blocking|tapped|untapped|power|toughness|target|chosen|named|equipped|enchanted|of|as|if)\b/i.test(s)) return null;
+  if (!/creature|^(all |other |attacking )*[A-Z]\w+s\b/i.test(s)) return null;
+  return { who: 'filter', other: !!other, attacking: /\battacking\b/i.test(s), filter: s.replace(/\b(all|each|attacking|creatures?)\b/gi, ' '), p, t, kw };
+}
+
+/** Filter words a cost reduction may use: colours, card types (also non-), subtypes. */
+const plainFilter = f => f.split(/[\s,]+/).filter(Boolean).every(w =>
+  COLOR_WORD[w.toLowerCase()] || /^(and|or|multicolored|monocolored|colorless)$/i.test(w) ||
+  CARD_TYPES.includes(w.toLowerCase().replace(/^non-?/, '')) || /^[A-Z]/.test(w));
+
 const singular = w => w.replace(/ves$/, 'f').replace(/ies$/, 'y').replace(/s$/, '');
 
 /** Does a type line satisfy a filter phrase like "basic Forest or Island", "nontoken creature", "another Goblin"? */
@@ -131,7 +170,7 @@ export function analyze(face, card = {}) {
   const a = {
     types, subtypes, kw, lines, mana: [], abilities: [], loyalty: [], triggers: [],
     noUntap: false, mayNotUntap: false, entersTapped: null, entersCounters: null, noMaxHand: false, extraLands: 0,
-    cycling: null, equip: null, flashback: null,
+    cycling: null, equip: null, flashback: null, enchant: null, statics: [], reductions: [],
     spellText: lines.filter(l => !KEYWORD_LINE.test(l)).join(' '),
   };
   a.permanent = types.some(t => PERMANENT_TYPES.includes(t));
@@ -140,8 +179,14 @@ export function analyze(face, card = {}) {
 
   for (const line of lines) {
     const body = line.replace(/^[A-Z][\w' ,-]*? — /, ''); // ability word ("Landfall — ")
-    let m;
-    if (/^~ doesn't untap during your untap step\.?$/i.test(body)) a.noUntap = true;
+    let m, st;
+    if ((m = body.match(/^enchant (.+)$/i))) a.enchant = m[1];
+    else if ((m = body.match(/^(.*?)spells(?: you cast)? cost \{(\d+)\} (less|more) to cast\.?$/i)) && plainFilter(m[1])) {
+      a.reductions.push({ filter: m[1].trim(), n: m[3].toLowerCase() === 'less' ? +m[2] : -m[2] });
+    }
+    else if ((m = body.match(/^(other )?(.+?) gets? ([+-]\d+)\/([+-]\d+)(?: and (?:has|have) (.+?))?\.?$/i)) && (st = staticOf(m[1], m[2], +m[3], +m[4], m[5]))) a.statics.push(st);
+    else if ((m = body.match(/^(other )?(.+?) (?:has|have) (.+?)\.?$/i)) && (st = staticOf(m[1], m[2], 0, 0, m[3]))) a.statics.push(st);
+    else if (/^~ doesn't untap during your untap step\.?$/i.test(body)) a.noUntap = true;
     else if (/^you may choose not to untap ~ during your untap step/i.test(body)) a.mayNotUntap = true;
     else if (/^you have no maximum hand size/i.test(body)) a.noMaxHand = true;
     else if ((m = body.match(/^you may play (an|one|two|three) additional lands? on each of your turns/i))) a.extraLands += num(m[1]);

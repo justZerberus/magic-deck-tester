@@ -1,11 +1,14 @@
 // Effect text -> engine steps. Sentences we understand run automatically,
 // everything else becomes a "manual" step the player carries out by hand.
-import { num } from './cards.js';
+import { num, kwList } from './cards.js';
 import { parseAdd } from './mana.js';
 
 const N = '(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\\d+)';
 const TOKEN_KINDS = 'treasure|clue|food|blood|gold|powerstone|map';
 const COLOR_WORDS = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+
+/** "until end of turn" bonus; null if a granted ability isn't a plain keyword. */
+const pump = (kwText, o) => { const kw = kwText ? kwList(kwText) : []; return kw && { op: 'pump', ...o, kw }; };
 
 const RULES = [
   [new RegExp(`^(?:you )?draws? ${N} cards?$`, 'i'), m => ({ op: 'draw', n: num(m[1]) })],
@@ -21,6 +24,10 @@ const RULES = [
     op: 'token', n: num(m[1]), tapped: !!m[2], creature: creatureToken(m[3], m[4], m[5], m[6]),
   })],
   [/^untap ~$/i, () => ({ op: 'untapSelf' })],
+  [/^(other )?creatures you control get ([+-]\d+)\/([+-]\d+)(?: and gain (.+?))? until end of turn$/i, m => pump(m[4], { other: !!m[1], p: +m[2], t: +m[3] })],
+  [/^(other )?creatures you control gain (.+?) until end of turn$/i, m => pump(m[2], { other: !!m[1], p: 0, t: 0 })],
+  [/^~ gets ([+-]\d+)\/([+-]\d+)(?: and gains (.+?))? until end of turn$/i, m => pump(m[3], { self: true, p: +m[1], t: +m[2] })],
+  [/^~ gains (.+?) until end of turn$/i, m => pump(m[1], { self: true, p: 0, t: 0 })],
   [new RegExp(`^scry ${N}$`, 'i'), m => ({ op: 'scry', n: num(m[1]) })],
   [new RegExp(`^surveil ${N}$`, 'i'), m => ({ op: 'scry', n: num(m[1]), surveil: true })],
   [new RegExp(`^(?:you )?mill ${N} cards?$`, 'i'), m => ({ op: 'mill', n: num(m[1]) })],

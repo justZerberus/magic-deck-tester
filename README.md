@@ -15,28 +15,31 @@ Kartendaten und Bilder kommen von der kostenlosen [Scryfall-API](https://scryfal
 
 1. **Neues Deck** → Deckliste einfügen oder als `.txt` hochladen → **Karten laden & Deck prüfen**.
    Unterstützt Exporte aus Moxfield, Archidekt, ManaBox, MTGA und einfache Listen (`1 Sol Ring` je Zeile).
-   Der Commander wird aus dem Abschnitt `Commander`, aus `*CMDR*` oder `[Commander]` erkannt. Sonst wählst du ihn aus.
+   Der Commander wird aus dem Abschnitt `Commander` (auch `Commander (1)`), aus `*CMDR*`, `[Commander]` oder als einzelne Karte im letzten Absatz (MTGO-Format) erkannt. Sonst wählst du ihn aus. Ohne Commander startet kein Spiel.
+   Der Commander beginnt immer in der Kommandozone, nie in der Bibliothek.
 2. Die App prüft die Commander-Regeln: 100 Karten, Singleton, Farbidentität, Bannliste, ob der Commander zulässig ist und Partner.
 3. **Spielen**: Mulligan (London; im Mehrspieler ist der erste gratis), dann führt die App durch die Segmente.
-   - **Weiter** gibt die Priorität ab: Liegt etwas auf dem Stapel, wird das oberste Objekt verrechnet, sonst geht es zum nächsten Segment.
-   - **⚔ Kampf** und **Zugende ⏭** springen vorwärts und halten bei jedem Auslöser und jeder Frage an.
+   - **Weiter** geht zum nächsten Segment. **⚔ Kampf** und **Zugende ⏭** springen vorwärts und halten bei jeder Frage an.
+   - Es gibt keine Gegner, die antworten. Deshalb verrechnet die App Zaubersprüche und Auslöser sofort, ohne Klick auf den Stapel. Was ein Auslöser getan hat, zeigt eine kurze Meldung (⚡) und das Protokoll.
    - Karte antippen: wirken, Land spielen, Mana erzeugen, Fähigkeiten aktivieren, Marken setzen, Zonen wechseln.
+   - **Bezahlen:** Beim Wirken öffnet sich ein Dialog mit den Kosten (nach Reduktionen und Commander-Steuer) und deinen ungetappten Manaquellen. Tippe die Quellen an, die du tappen willst, oder lass die App den Rest tappen. „Abbrechen“ enttappt wieder.
    - **↶** macht jede Aktion rückgängig. Der Spielstand wird automatisch gespeichert.
 
 ## Was die Regel-Engine kann
 
 - Zugstruktur mit allen Segmenten. Der Manapool leert sich nach jedem Segment. Im 1-gegen-1 zieht der Startspieler in Zug 1 nicht.
 - Ein Land pro Zug, plus Effekte wie „play an additional land“. Hexerei-Timing für alles außer Spontanzaubern und Aufblitzen.
-- Manakosten inklusive Hybrid-, Phyrexia- und X-Kosten. Fehlendes Mana wird automatisch getappt. Commander-Steuer.
+- Manakosten inklusive Hybrid-, Phyrexia- und X-Kosten. Commander-Steuer. Kostenreduktionen und -erhöhungen wie Ruby Medallion („Red spells you cast cost {1} less“) oder Thalia. Für unbekannte Kostenänderungen (Affinität, Konvokation) gibt es im Bezahldialog „Kosten anpassen“.
+- Statische Effekte: Anthems und Lords („Other Goblin creatures you control get +1/+1 and have haste“), Ausrüstungen und Auren („Equipped/Enchanted creature gets …“) mit Stärke, Widerstand und Schlüsselwörtern. Auren werden beim Eintreten angelegt und gehen ohne verzauberte Kreatur auf den Friedhof.
 - Manafähigkeiten aus dem Oracle-Text: Standardländer, „any color“, „commander's color identity“, Signets, Schätze und mehr.
-- Stapel mit Zaubersprüchen, ausgelösten und aktivierten Fähigkeiten, Loyalitätsfähigkeiten (eine pro Zug), Ausrüsten, Umwandeln und Rückblende.
+- Zaubersprüche, ausgelöste und aktivierte Fähigkeiten, Loyalitätsfähigkeiten (eine pro Zug), Ausrüsten, Umwandeln und Rückblende.
 - Auslöser: Versorgung, Ziehen, Hauptphase, Kampf, Endsegment, ETB, Landfall, Angriff, Stirbt, Wirken, Kampfschaden, Ziehen und Lebensgewinn, mit „intervening if“-Bedingungen.
 - „Doesn't untap“ und „You may choose not to untap“. Getappt ins Spiel kommende Länder, auch Shocklands, Checklands, Fastlands, Slowlands und Bondlands.
 - Zustandsbasierte Aktionen: 0 Leben, 10 Gift, Ziehen aus leerer Bibliothek, Legendenregel, Toughness 0, Planeswalker mit 0 Loyalität, Spielsteine außerhalb des Schlachtfelds.
 - Commander zurück in die Kommandozone (Abfrage), Commander-Schaden, Handkartenlimit.
 - Kampf gegen 1–5 Gegner mit je 40 Leben: Eile, Einsatzverzögerung, Wachsamkeit, Verteidiger, Erstschlag/Doppelschlag, Lebensverknüpfung und Infizieren.
 
-Häufige Effekte laufen automatisch: Karten ziehen, Leben gewinnen und verlieren, Schaden an Gegnern, Spielsteine, Hellsicht, Überwachen, Mahlen, Marken, Bibliothek durchsuchen, Mana und „you may pay … If you do …“.
+Häufige Effekte laufen automatisch: Karten ziehen, Leben gewinnen und verlieren, Schaden an Gegnern, Spielsteine, Hellsicht, Überwachen, Mahlen, Marken, Bibliothek durchsuchen, Mana, „you may pay … If you do …“ und „Creatures you control get +X/+X (and gain …) until end of turn“.
 Alles andere zeigt die App als **„manuell ausführen“** mit dem Kartentext an. Du erledigst es mit den Werkzeugen (Karten bewegen, Marken, Menü) und tippst auf **Erledigt**.
 
 ### Grenzen
@@ -44,10 +47,10 @@ Alles andere zeigt die App als **„manuell ausführen“** mit dem Kartentext a
 Eine vollständige Regel-Engine für alle über 27.000 Karten gibt es hier nicht. Bekannte Vereinfachungen:
 
 - Gegner sind „Goldfische“: keine Gegnerzüge, keine Blocker, keine Antworten.
-- Statische Effekte (Anthems, Ausrüstungsboni, Kostenreduktionen) werden nicht berechnet. Dafür gibt es „Bis Zugende ±1/±1“ und Marken.
+- Statische Effekte mit Bedingungen („as long as …“, „for each …“) rechnet die App nicht. Dafür gibt es „Bis Zugende ±1/±1“ und Marken.
 - Erstschlag- und normaler Kampfschaden passieren in einem Schritt.
-- Gleichzeitige Auslöser landen in Schlachtfeld-Reihenfolge auf dem Stapel. Du kannst sie entfernen oder manuell neu auslösen.
-- Das automatische Tappen von Mana ist „gierig“ und findet in seltenen Fällen keine Lösung. Dann tappst du per Hand.
+- Gleichzeitige Auslöser werden in Schlachtfeld-Reihenfolge verrechnet. Über eine Karte → „Fähigkeit/Auslöser manuell ausführen“ löst du einen Auslöser von Hand aus.
+- Das automatische Tappen von Mana ist „gierig“ und findet in seltenen Fällen keine Lösung. Dann tappst du im Bezahldialog per Hand.
 
 ## Entwicklung
 
