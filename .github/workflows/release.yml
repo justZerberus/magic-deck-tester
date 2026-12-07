@@ -1,9 +1,15 @@
 name: Release
 
-# Push a tag like v1.0.0 to build the APK and publish a GitHub release with it.
+# Build the APK and publish it as GitHub release: push a tag like v1.0.0,
+# or run this workflow by hand (Actions → Release → Run workflow) with a version.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, z. B. 1.0.0'
+        required: true
 
 permissions:
   contents: write
@@ -12,7 +18,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,4 +48,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk "MagicDeckTester-$TAG.apk"
-          gh release create "$TAG" "MagicDeckTester-$TAG.apk" --title "Magic Deck Tester $TAG" --generate-notes
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "MagicDeckTester-$TAG.apk" --clobber
+          else
+            gh release create "$TAG" "MagicDeckTester-$TAG.apk" --target "$GITHUB_SHA" --title "Magic Deck Tester $TAG" --generate-notes
+          fi

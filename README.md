@@ -59,7 +59,7 @@ python3 -m http.server -d web # im Browser testen: http://localhost:8000
 ./gradlew assembleDebug       # APK bauen (Android SDK nötig)
 ```
 
-**Release:** Ein Tag `v*` pushen. Die Action baut die APK und veröffentlicht sie als GitHub-Release.
+**Release:** Auf GitHub unter *Actions → Release → Run workflow* eine Version eingeben (z. B. `1.0.0`), oder ein Tag `v*` pushen. Die Action baut die APK und veröffentlicht sie als GitHub-Release.
 
 **Signatur:** Ohne Secrets wird die Release-APK mit einem Debug-Schlüssel signiert, der bei jedem Build neu entsteht. Updates lassen sich dann nur nach Deinstallation einspielen. Für eine feste Signatur:
 
