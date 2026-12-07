@@ -63,7 +63,7 @@ export function applyMods(c, mods, counters) {
   return c;
 }
 
-// shortcut: statics are recomputed on every ch() call (about 5x slower games); cache per read-only query when bots need speed (M5)
+// shortcut: statics are recomputed on every ch() call; cache per read-only query if bots (M5) need more speed
 // While statics are being evaluated, ch() answers without statics (their conditions and affected sets read the
 // unmodified objects). shortcut: wrong only when one static's affected set depends on another static (613.8), rare.
 let busy = 0;
@@ -88,13 +88,12 @@ export function activeStatics(s, mode) {
   } finally { busy--; }
 }
 
-/** Objects on the battlefield a Continuous static affects. */
-function affectedBy(s, { st, sa }) {
-  let ids = st.AffectedDefined ? defined(s, sa, st.AffectedDefined).filter(r => typeof r === 'number')
-    : st.Affected && (!st.AffectedZone || st.AffectedZone === 'Battlefield') ? s.battlefield : [];
-  if (st.Affected) ids = ids.filter(id => s.objs[id]?.zone === 'battlefield' && valid(s, id, st.Affected, sa));
-  return ids;
+/** Does a Continuous static affect the battlefield object id? */
+function affects(s, { st, sa }, id) {
+  if (st.AffectedDefined ? !defined(s, sa, st.AffectedDefined).includes(id) : !st.Affected || (st.AffectedZone && st.AffectedZone !== 'Battlefield')) return false;
+  return !st.Affected || valid(s, id, st.Affected, sa);
 }
+const affectedBy = (s, x) => s.battlefield.filter(id => affects(s, x, id));
 
 /** Layer modifications that apply to o: statics, then resolved effects (s.effects). */
 layers.apply = (s, o, c) => {
@@ -102,7 +101,7 @@ layers.apply = (s, o, c) => {
   if (!busy) {
     for (const x of activeStatics(s, 'Continuous')) {
       busy++;
-      try { if (affectedBy(s, x).includes(o.id)) mods.push({ ts: x.src.ts, mod: modOf(s, x.sa, x.st) }); } catch { /* unsupported part: skipped */ } finally { busy--; }
+      try { if (affects(s, x, o.id)) mods.push({ ts: x.src.ts, mod: modOf(s, x.sa, x.st) }); } catch { /* unsupported part: skipped */ } finally { busy--; }
     }
   }
   for (const e of s.effects) if (e.ids.includes(o.id)) mods.push(e);

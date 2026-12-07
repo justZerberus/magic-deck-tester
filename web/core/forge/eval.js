@@ -11,7 +11,7 @@ const OBJECT_WORDS = { Card: () => true, Object: () => true, Any: () => true, Pe
 const CMP = { EQ: (a, b) => a === b, NE: (a, b) => a !== b, LT: (a, b) => a < b, LE: (a, b) => a <= b, GT: (a, b) => a > b, GE: (a, b) => a >= b };
 
 /** Object or LKI plus its characteristics (LKI already holds them). */
-function view(s, o) { return o.lki ? o : { ...ch(s, o), ...o, name: ch(s, o).name }; }
+function view(s, o) { if (o.lki) return o; const c = ch(s, o); return { ...c, ...o, name: c.name }; }
 
 const typeMatch = (c, w) => c.types.includes(w) || c.subtypes.includes(w) || c.supertypes.includes(w);
 
@@ -85,6 +85,7 @@ function playerMatch(s, seat, sa, head, props) {
 
 /** Does a target reference (object id or "p<seat>") match a Valid expression ("Creature.OppCtrl,Player")? */
 export function valid(s, ref, expr, sa) {
+  let o, c; // characteristics are computed once, on demand
   for (const alt of String(expr).split(',')) {
     const [head, ...props] = alt.trim().split(/[.+]/);
     if (isPlayerRef(ref)) {
@@ -92,9 +93,9 @@ export function valid(s, ref, expr, sa) {
       continue;
     }
     if (['Player', 'Opponent', 'You'].includes(head)) continue;
-    const o = obj(s, ref);
+    o ??= obj(s, ref);
     if (!o) continue;
-    const c = view(s, o);
+    c ??= view(s, o);
     if (head === 'Any') { if ((o.zone === 'battlefield' || o.lki) && ['Creature', 'Planeswalker', 'Battle'].some(t => c.types.includes(t))) return true; continue; } // 115.4
     if (OBJECT_WORDS[head] ? !OBJECT_WORDS[head](o) : !typeMatch(c, head)) continue;
     if (props.every(p => p === '' || cardProp(s, o, c, sa, p))) return true;
