@@ -415,8 +415,8 @@ export function Board({ game, act, undo, canUndo, onExit, onRestart, table, me =
       <div class="turn">${table && html`<b>${table.name(game.seat)}</b> · `}<b>Zug ${s.turn}</b> · ${waiting ? 'wartet' : STEP_NAMES[s.step]}</div>
       <button class="life" disabled=${ro} onClick=${() => setLife(true)}>❤ ${s.life}${s.poison ? ` ☠${s.poison}` : ''}</button>
     </header>
-    <div class="opps">${s.opps.map((o, k) => html`<button class=${cls('opp', o.out && 'out', attackMode && k === target && 'target', table?.t.active === o.seat && 'active')}
-        onClick=${() => attackMode ? setTarget(k) : table ? onSeat(o.seat) : setLife(true)}>${attackMode && Object.values(attack).filter(t => t === k).length ? `⚔${Object.values(attack).filter(t => t === k).length} ` : ''}${table?.t.active === o.seat ? '▶ ' : ''}${o.name}: ${o.life}${o.poison ? ` ☠${o.poison}` : ''}${Object.values(o.cmd).some(Boolean) ? ` ♛${Math.max(...Object.values(o.cmd))}` : ''}${table ? ` ✋${o.hand ?? 0}` : ''}</button>`)}</div>
+    <div class="opps">${s.opps.map((o, k) => html`<button class=${cls('opp', o.out && 'out', attackMode && k === target && 'target', table && table.t.active === o.seat && 'active')}
+        onClick=${() => attackMode ? setTarget(k) : table ? onSeat(o.seat) : setLife(true)}>${attackMode && Object.values(attack).filter(t => t === k).length ? `⚔${Object.values(attack).filter(t => t === k).length} ` : ''}${table && table.t.active === o.seat ? '▶ ' : ''}${o.name}: ${o.life}${o.poison ? ` ☠${o.poison}` : ''}${Object.values(o.cmd).some(Boolean) ? ` ♛${Math.max(...Object.values(o.cmd))}` : ''}${table ? ` ✋${o.hand ?? 0}` : ''}</button>`)}</div>
     ${table && !table.t.over && table.t.active !== game.seat && html`<div class="ticker muted small">▶ ${table.name(table.t.active)}: ${(table.games[table.t.active].s.log[0] || '').replace(/^Z\d+: /, '')}</div>`}
     ${table?.t.over ? html`<div class="result win">🏁 ${table.t.over} ${onRestart && html`<button onClick=${onRestart}>Neues Spiel</button>`}</div>`
       : (s.over || s.won > 0) && html`<div class=${cls('result', s.won && !s.over ? 'win' : 'lose')}>
