@@ -1213,6 +1213,11 @@ export class Game {
 
   // ---------- manual tools ----------
   toggleTap(id) { this.s.objs[id].tapped = !this.s.objs[id].tapped; this.run(); }
+  /** Arrange cards by hand: put `ids` in front of `before` (null: at the end) in their zone. Also sets the order of simultaneous triggers. */
+  reorder(ids, before = null) {
+    const z = this.s.zones[this.zoneOf(ids[0])], rest = z.filter(x => !ids.includes(x)), i = before && rest.includes(before) ? rest.indexOf(before) : rest.length;
+    z.splice(0, z.length, ...rest.slice(0, i), ...ids, ...rest.slice(i));
+  }
   addCounter(id, kind, d) {
     const c = this.s.objs[id].counters;
     c[kind] = Math.max(0, (c[kind] || 0) + d);

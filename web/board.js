@@ -14,15 +14,20 @@ function Peek() {
 }
 
 const cls = (...c) => c.filter(Boolean).join(' ');
+/** Battlefield rows: creatures on top, lands at the bottom, everything else in between. */
+const section = (game, id) => (game.is(id, 'creature') ? 0 : game.is(id, 'land') ? 2 : 1);
+const rowOf = (game, id) => (game.zoneOf(id) === 'hand' ? game.s.zones.hand : game.s.zones.battlefield.filter(x => section(game, x) === section(game, id)));
 const named = (t, n) => String(t || '').replace(/~/g, n); // engine texts use ~ for the card's own name
 
-export function CardView({ game, id, onClick, sel, big, count = 1, tag }) {
+export function CardView({ game, id, onClick, sel, big, count = 1, tag, drag }) {
   const o = game.s.objs[id];
   const img = useTokenImage(o?.token ? game.face(id) : null, o?.token && game.card(id).colorIdentity);
   if (!o) return null;
   const f = game.face(id), creature = game.is(id, 'creature'), onBf = game.zoneOf(id) === 'battlefield';
   const counters = Object.entries(o.counters).filter(([, n]) => n);
   return html`<div class=${cls('card', big && 'big', onBf && o.tapped && 'tapped', sel && 'sel', o.attacking != null && 'attacking', count > 1 && 'stack')}
+      draggable=${!!drag} onDragStart=${e => { peek(null); e.dataTransfer.setData('text/plain', drag.join(',')); }}
+      onDragOver=${e => drag && e.preventDefault()} onDrop=${e => { e.preventDefault(); e.stopPropagation(); drag?.drop(e.dataTransfer.getData('text/plain').split(','), id); }}
       onClick=${() => { peek(null); onClick?.(id); }} onMouseEnter=${() => peek(img || f.image)} onMouseLeave=${() => peek(null)} title=${f.name}>
     ${img || f.image ? html`<img src=${img || f.image} alt=${f.name} loading="lazy" draggable="false" />`
       : html`<div class="textcard"><b>${f.name}</b><small>${f.typeLine}</small><small>${f.text}</small></div>`}
@@ -232,6 +237,9 @@ function Sheet({ game, id, act, close, onEquip, onPay }) {
           ${cf.text.split('\n').map(l => html`<p><${Text} t=${l} /></p>`)}
           ${cf.power != null && html`<p><b>${cf.power}/${cf.toughness}</b></p>`}${cf.loyalty != null && html`<p>Loyalität ${cf.loyalty}</p>`}</div>`)}
         <div class="muted small">Zone: ${ZONE_NAMES[zone] || '–'}</div>
+        ${['hand', 'battlefield'].includes(zone) && rowOf(game, id).length > 1 && html`<div class="row counter">Position
+          <button disabled=${rowOf(game, id)[0] === id} onClick=${() => { const r = rowOf(game, id); act(g => g.reorder([id], r[r.indexOf(id) - 1])); }}>◀</button>
+          <button disabled=${rowOf(game, id).at(-1) === id} onClick=${() => { const r = rowOf(game, id); act(g => g.reorder([r[r.indexOf(id) + 1]], id)); }}>▶</button></div>`}
       </div>
     </div>
     ${needsX && html`<div class="row counter">X = <button onClick=${() => setX(Math.max(0, x - 1))}>−</button><b>${x}</b><button onClick=${() => setX(x + 1)}>+</button></div>`}
@@ -338,15 +346,25 @@ export function Board({ game, act, undo, canUndo, onExit, onRestart }) {
     const m = new Map();
     for (const id of ids) {
       const o = s.objs[id], pt = game.is(id, 'creature') && [game.power(id), game.toughness(id)];
-      const k = o.token ? JSON.stringify([o.name, o.tapped, o.sick, o.counters, pt, o.attacking, o.gained, o.damage, bf.some(x => s.objs[x].attached === id), attackMode && attack[id]]) : id;
+      const sick = pt && o.sick && !game.kw(id, 'haste'); // summoning sickness only matters for creatures
+      const k = o.token ? JSON.stringify([o.name, o.tapped, sick, o.counters, pt, o.attacking ?? null, o.gained?.length ? o.gained : 0, o.damage || 0, bf.some(x => s.objs[x].attached === id), attackMode && attack[id]]) : id;
       m.set(k, [...(m.get(k) || []), id]);
     }
     return [...m.values()];
   };
+  /** Drag a card (or token stack) onto another card of the same row: it goes in front of that card. */
+  const dragRow = (ids, row) => Object.assign([...ids], {
+    drop: (moved, onto) => {
+      const rest = row.filter(x => !moved.includes(x));
+      if (!moved.every(x => row.includes(x)) || !rest.length || (onto !== null && !rest.includes(onto))) return;
+      const z = s.zones[game.zoneOf(rest[0])], before = onto ?? z[z.indexOf(rest.at(-1)) + 1] ?? null; // free space: behind the row's last card
+      act(g => g.reorder(moved, before));
+    },
+  });
   const groups = [
-    ['Kreaturen', bf.filter(id => game.is(id, 'creature'))],
-    ['Weitere bleibende Karten', bf.filter(id => !game.is(id, 'creature') && !game.is(id, 'land'))],
-    ['Länder', bf.filter(id => game.is(id, 'land') && !game.is(id, 'creature'))],
+    ['Kreaturen', bf.filter(id => section(game, id) === 0)],
+    ['Weitere bleibende Karten', bf.filter(id => section(game, id) === 1)],
+    ['Länder', bf.filter(id => section(game, id) === 2)],
   ];
   let i = STEPS.indexOf(s.step) + 1;
   if (s.step === 'combat_attack' && !game.attackers().length) i = STEPS.indexOf('combat_end');
@@ -373,8 +391,8 @@ export function Board({ game, act, undo, canUndo, onExit, onRestart }) {
         <span>${[...COLORS, 'C'].filter(c => s.pool[c]).map(c => html`<${Sym} s=${c} />${s.pool[c]} `)}${![...COLORS, 'C'].some(c => s.pool[c]) && '–'}</span></button>
     </div>
     <main class="field">
-      ${groups.map(([title, ids]) => ids.length > 0 && html`<section><h3>${title}</h3><div class="cards">
-        ${stacks(ids).map(([id, ...more]) => html`<${CardView} key=${id} game=${game} id=${id} count=${1 + more.length} onClick=${click} sel=${id in attack && attackMode} tag=${attackMode && id in attack ? s.opps[attack[id]]?.name : null} />`)}</div></section>`)}
+      ${groups.map(([title, ids]) => ids.length > 0 && html`<section><h3>${title}</h3><div class="cards" onDragOver=${e => e.preventDefault()} onDrop=${e => { e.preventDefault(); dragRow([], ids).drop(e.dataTransfer.getData('text/plain').split(','), null); }}>
+        ${stacks(ids).map(st => html`<${CardView} key=${st[0]} game=${game} id=${st[0]} count=${st.length} onClick=${click} sel=${st[0] in attack && attackMode} tag=${attackMode && st[0] in attack ? s.opps[attack[st[0]]]?.name : null} drag=${dragRow(st, ids)} />`)}</div></section>`)}
       ${!bf.length && html`<p class="muted center">Schlachtfeld ist leer. Tippe auf eine Handkarte, um sie zu spielen.</p>`}
     </main>
     ${equipFor && html`<div class="banner">Wähle eine Kreatur für ${game.nameOf(equipFor)}. <button onClick=${() => setEquipFor(null)}>Abbrechen</button></div>`}
@@ -382,7 +400,7 @@ export function Board({ game, act, undo, canUndo, onExit, onRestart }) {
       <button onClick=${() => setAttack({ ...attack, ...Object.fromEntries(bf.filter(x => game.canAttack(x) && !(x in attack)).map(x => [x, target])) })}>Alle übrigen → ${s.opps[target]?.name}</button>
       <button class="primary" disabled=${!nAttack} onClick=${() => { act(g => g.attack(Object.fromEntries(Object.entries(attack).filter(([id]) => game.canAttack(id))))); setAttack({}); }}>Angreifen (${nAttack})</button></div>`}
     ${s.prompt && !modal && html`<${Banner} game=${game} act=${act} />`}
-    <div class="hand">${s.zones.hand.map(id => html`<${CardView} key=${id} game=${game} id=${id} onClick=${click} big />`)}</div>
+    <div class="hand">${s.zones.hand.map(id => html`<${CardView} key=${id} game=${game} id=${id} onClick=${click} big drag=${dragRow([id], s.zones.hand)} />`)}</div>
     <footer class="actionsbar">
       <button class="icon" disabled=${!canUndo} onClick=${undo} aria-label="Rückgängig">↶</button>
       <button class="primary grow" disabled=${!!s.prompt} onClick=${() => act(g => g.pass())}>${nextLabel}</button>
