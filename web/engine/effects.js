@@ -21,8 +21,22 @@ const pump = (kwText, o) => { const kw = kwText ? kwList(kwText) : []; return kw
 /** Choose cards in a zone, then run `then` on each of them (discard, sacrifice, return, target your creature …). */
 const pick = (zone, filter, k, then, verb, o = {}) => ({ op: 'pick', zone, filter: filter.trim(), n: k, then, verb, ...o });
 const none = what => ({ op: 'info', text: `${what}: zielt im Solo-Spiel auf Gegner – keine Wirkung` });
+const OPP_SUFFIX = /,? (?:that )?(?:an opponent controls|you don't control|your opponents control|defending player controls|that player controls|target opponent controls)$/i;
+/** Removal aimed at other players' permanents: at a table the caster picks targets among the other seats; solo it does nothing (game.js). */
+const hit = (act, what, k, label, o = {}) => {
+  const f = what.replace(OPP_SUFFIX, '').replace(/^(?:another|other) /i, '').replace(/\b(creature|artifact|enchantment|land|permanent|planeswalker)s\b/gi, '$1').trim();
+  return /\b(spell|card|player|graveyard|library|hand|ability)\b/i.test(f) || !filterOk(f) ? none(label) : { op: 'hit', act, filter: f, n: k, label, ...o };
+};
+/** "Each opponent discards a card", "Target opponent sacrifices a creature": the other seats choose at a table. */
+const oppDo = (one, verb, rest, label) => {
+  let m;
+  if (/^discards?$/i.test(verb) && (m = rest.match(new RegExp(`^${N} cards?( at random)?$`, 'i')))) return { op: 'oppDo', what: 'discard', n: n(m[1]), random: !!m[2], one, label };
+  if (/^mills?$/i.test(verb) && (m = rest.match(new RegExp(`^${N} cards?$`, 'i')))) return { op: 'oppDo', what: 'mill', n: n(m[1]), one, label };
+  if (/^sacrifices?$/i.test(verb) && (m = rest.match(new RegExp(`^${N} (.+?)(?: of (?:their|his or her) choice)?$`, 'i'))) && filterOk(m[2]) && /\b(creature|artifact|enchantment|land|permanent|planeswalker)s?$/i.test(m[2])) return { op: 'oppDo', what: 'sacrifice', n: n(m[1]), filter: m[2].replace(/s$/, ''), one, label };
+  return none(label);
+};
 const note = text => ({ op: 'info', text });
-const upTo = w => (w ? num(w.split(' ').pop()) : null);
+const upTo = w => (w ? num(w.trim().split(' ').pop()) : null);
 const self = to => ({ op: 'move', to, self: true });
 
 /** Filters the engine can test on a permanent or card (types, colours, tapped, counters, power/mana value …). */
@@ -118,8 +132,8 @@ const RULES = [
   [/^untap (?:all|each) (.+?)(?: you control)?$/i, m => ({ op: 'untapAll', filter: m[1] })],
   [/^untap (up to (?:one|two|three|four|five|X) )?(?:target )?(lands?|creatures?|artifacts?|permanents?|nonland permanents?)(?: you control)?$/i,
     m => pick('battlefield', `tapped ${m[2].replace(/s$/, '')}`, upTo(m[1]) || 1, [{ op: 'untap' }], 'Enttappen', { upTo: !!m[1] })],
-  [/^(untap|tap) (up to (?:one|two|three) )?(?:another )?target (.+)$/i, m => (m[1].toLowerCase() === 'tap' || AT_OPP.test(m[3])
-    ? none('Tappen') : pick('battlefield', m[3], upTo(m[2]) || 1, [{ op: 'untap' }], 'Enttappen', { upTo: !!m[2] }))],
+  [/^(untap|tap) (up to (?:one|two|three) )?(?:another )?target (.+)$/i, m => (m[1].toLowerCase() === 'tap' ? hit('tap', m[3], upTo(m[2]) || 1, 'Tappen', { upTo: !!m[2] })
+    : AT_OPP.test(m[3]) ? none('Enttappen') : pick('battlefield', m[3], upTo(m[2]) || 1, [{ op: 'untap' }], 'Enttappen', { upTo: !!m[2] }))],
   [/^(other |all )?((?:[\w-]+ )*?)creatures you control get ([+-](?:\d+|X))\/([+-](?:\d+|X))(?: and gain (.+?))? until end of turn$/i, m => pump(m[5], { other: /other/i.test(m[1] || ''), filter: `${m[2]}creature`, p: +m[3].replace('X', '1'), t: +m[4].replace('X', '1') })],
   [/^(other |all )?((?:[\w-]+ )*?)creatures you control gain (.+?) and get ([+-](?:\d+|X))\/([+-](?:\d+|X)) until end of turn$/i, m => pump(m[3], { other: /other/i.test(m[1] || ''), filter: `${m[2]}creature`, p: +m[4].replace('X', '1'), t: +m[5].replace('X', '1') })],
   [/^(other )?((?:[\w-]+ )*?)(creatures|permanents|artifacts|lands) you control gain (.+?) until end of turn$/i, m => pump(m[4], { other: !!m[1], filter: `${m[2]}${m[3].replace(/s$/, '')}`, p: 0, t: 0 })],
@@ -189,16 +203,20 @@ const RULES = [
   [/^shuffle your graveyard into your library$/i, () => [{ op: 'moveAll', from: 'graveyard', filter: '', to: 'library' }, { op: 'shuffle' }]],
   [/^shuffles? (?:your|their) hand and graveyard into (?:your|their) library$/i, () => [{ op: 'moveAll', from: 'hand', filter: '', to: 'library' }, { op: 'moveAll', from: 'graveyard', filter: '', to: 'library' }, { op: 'shuffle' }]],
   [/^return (?:up to one )?(?:another )?target (.+?) to (?:its owner's|your) hand$/i, m => (/you control/i.test(m[1])
-    ? pick('battlefield', m[1], 1, [{ op: 'move', to: 'hand' }], 'Zurück auf die Hand') : none('Zurückschicken'))],
+    ? pick('battlefield', m[1], 1, [{ op: 'move', to: 'hand' }], 'Zurück auf die Hand') : hit('bounce', m[1], 1, 'Zurückschicken', { upTo: /^up to/i.test(m[0].slice(7)) }))],
   [/^exile (up to one |two |up to two )?(?:another )?target (.+? you control)(?:, then return (?:it|that card|those cards|them) to the battlefield under (?:its owner's|your|their owner's|their owners') control)?$/i,
     m => pick('battlefield', m[2].replace(/,? and\/or /gi, ' or ').replace(/s\b/g, ''), upTo(m[1]?.trim()) || num(m[1]?.trim() || 'one') || 1, [{ op: 'move', to: 'exile' }, ...(/return/i.test(m[0]) ? [{ op: 'move', to: 'battlefield' }] : [])], 'Exil', { upTo: /up to/i.test(m[1] || '') })],
-  [/^(destroy|exile) all (.+)$/i, m => (AT_OPP.test(m[2]) ? none('Vernichten')
+  [/^(destroy|exile) all (.+)$/i, m => (AT_OPP.test(m[2]) ? (OPP_SUFFIX.test(m[2]) && filterOk(m[2].replace(OPP_SUFFIX, '')) ? { op: 'wipe', filter: m[2].replace(OPP_SUFFIX, ''), exile: m[1].toLowerCase() === 'exile', opp: true } : none('Vernichten'))
     : /\b(creature|artifact|enchantment|planeswalker|land|permanent|battle)s?\b/i.test(m[2]) && filterOk(m[2].replace(/^other /i, ''))
       ? { op: 'wipe', filter: m[2], exile: m[1].toLowerCase() === 'exile' } : null)],
+  [/^(destroy|exile) (up to (?:one|two|three) |(?:one|two|three) )?target (.+)$/i, m => (/you control|your graveyard/i.test(m[3]) ? null : hit(m[1].toLowerCase(), m[3], upTo(m[2] && m[2].trim()) || 1, 'Entfernen', { upTo: /^up to/i.test(m[2] || '') }))],
   [/^(?:destroy|exile|counter|tap|goad) (?:up to \w+ )?(?:another )?(?:target|each|all) .+$/i, m => (/you control|your graveyard/i.test(m[0]) ? null : none('Entfernen'))],
+  [/^return (up to one )?target ((?:nonland permanent|creature|artifact|enchantment|permanent)(?: or (?:creature|artifact|enchantment|planeswalker))?(?: an opponent controls| you don't control)?) to its owner's hand$/i, m => hit('bounce', m[2], 1, 'Zurückschicken', { upTo: !!m[1] })],
   [/^(?:return|put) (?:up to \w+ )?target (?:spell|nonland permanent|creature|artifact|enchantment|permanent|card from an opponent's graveyard).+$/i, () => none('Zurückschicken')],
-  [new RegExp(`^(?:~|it) deals ${N} damage to (?:up to one )?(?:another )?target (?:creature|planeswalker|creature or planeswalker|attacking creature|attacking or blocking creature|creature or player|battle)(?: an opponent controls)?$`, 'i'), () => none('Schaden')],
+  [new RegExp(`^(?:~|it) deals ${N} damage to (up to one )?(?:another )?target (creature|planeswalker|creature or planeswalker|creature or player|battle)( an opponent controls)?$`, 'i'), m => hit('damage', m[3].replace(/ or (?:player|planeswalker)$/, ''), 1, 'Schaden', { amt: n(m[1]), upTo: !!m[2] })],
+  [new RegExp(`^(?:~|it) deals ${N} damage to (?:up to one )?(?:another )?target (?:attacking creature|attacking or blocking creature)$`, 'i'), () => none('Schaden')],
   [/^(?:target creature you control )?fights? .+$/i, () => none('Kampf')],
+  [/^(each|target) opponent (discards|sacrifices|mills) (.+)$/i, m => oppDo(m[1].toLowerCase() === 'target', m[2], m[3], 'Gegner')],
   [/^(?:each|target) opponent (?:discards|sacrifices|mills|exiles|reveals|puts|shuffles|creates|chooses|gains|draws|loses|can't|may)\b.*$/i, () => none('Gegner')],
   [/^(?:target creature|target creatures|creatures your opponents control|up to (?:one|two) target creatures?|each creature your opponents control) (?:can't|attacks?|blocks?).*$/i, () => none('Blocken/Angreifen')],
   [/^(?:target creature(?: with power \d+ or less)?|~|up to (?:one|two) target creatures?) can't be blocked this turn$/i, () => note('Kann nicht geblockt werden – im Solo-Spiel blockt ohnehin niemand')],
@@ -296,8 +314,10 @@ function split(t) {
 }
 
 function sentence(s) {
+  let m0;
   const raw = s.trim().replace(/\.$/, '');
   if (OTHERS.test(raw) && !/sacrifices it$/i.test(raw)) return [none('Andere Spieler')];
+  if ((m0 = raw.match(/^target player (discards|sacrifices|mills) (.+)$/i))) return [oppDo(true, m0[1], m0[2], 'Gegner')];
   if (/^target player (?:mills|discards|sacrifices|reveals|exiles|shuffles)\b/i.test(raw)) return [none('Gegner')];
   const t = norm(s).replace(/^until end of turn, (.+)$/i, '$1 until end of turn').replace(/^(\w+ )?also /i, '$1');
   let m;

@@ -17,7 +17,38 @@ export async function ensureCards(entries, onProgress) {
   return missing;
 }
 
-export function DeckList({ onPlay, onEdit, onResume, hasGame, settings, setSettings }) {
+/** Table with bots and players on other devices: 2–6 seats, each with a deck; seat 1 is you (or a bot, then you only watch). */
+function TableSetup({ decks, settings, setSettings, onTable, onJoin }) {
+  const [code, setCode] = useState('');
+  const first = decks.find(d => d.commanders.length)?.id;
+  const seats = (settings.table || [{ kind: 'human' }, { kind: 'bot' }, { kind: 'bot' }, { kind: 'bot' }]).map(st => ({ ...st, deckId: decks.some(d => d.id === st.deckId) ? st.deckId : first }));
+  const set = next => setSettings({ ...settings, table: next });
+  const resize = d => set(d > 0 ? [...seats, { kind: 'bot', deckId: seats.at(-1).deckId }].slice(0, 6) : seats.slice(0, Math.max(2, seats.length - 1)));
+  const kind = (i, v) => set(seats.map((x, k) => (k === i ? { ...x, kind: v } : x)));
+  const remote = seats.some(st => st.kind === 'remote'), deckOf = settings.joinDeck && decks.some(d => d.id === settings.joinDeck) ? settings.joinDeck : first;
+  const name = html`<label class="row setting">Dein Name <input value=${settings.playerName || ''} placeholder="Spieler" maxlength="24"
+    onChange=${e => setSettings({ ...settings, playerName: e.target.value.trim() })} /></label>`;
+  return html`<details class="tablesetup"><summary><b>Mehrspieler-Tisch</b> <span class="muted">– Bots und Mitspieler im selben WLAN</span></summary>
+    ${seats.map((st, i) => html`<div class="row setting">
+      ${i === 0 ? html`<select value=${st.kind} onChange=${e => kind(i, e.target.value)}>
+          <option value="human">Du</option><option value="bot">Bot 1 (du schaust zu)</option></select>`
+        : html`<select value=${st.kind} onChange=${e => kind(i, e.target.value)}><option value="bot">Bot ${i + 1}</option><option value="remote">Mitspieler (WLAN)</option></select>`}
+      <select value=${st.deckId} title=${st.kind === 'remote' ? 'Deck für den Bot, falls niemand beitritt' : ''} onChange=${e => set(seats.map((x, k) => (k === i ? { ...x, deckId: e.target.value } : x)))}>
+        ${decks.map(d => html`<option value=${d.id} disabled=${!d.commanders.length}>${d.name}</option>`)}</select>
+    </div>`)}
+    <div class="row setting">Plätze: <button onClick=${() => resize(-1)}>−</button><b>${seats.length}</b><button onClick=${() => resize(1)}>+</button></div>
+    ${remote && name}
+    <button class="primary wide" disabled=${!first} onClick=${() => onTable(seats)}>${remote ? 'Raum öffnen' : 'Tisch starten'}</button>
+    <h3>Einem Tisch im WLAN beitreten</h3>
+    ${name}
+    <div class="row setting">Dein Deck <select value=${deckOf} onChange=${e => setSettings({ ...settings, joinDeck: e.target.value })}>
+      ${decks.map(d => html`<option value=${d.id} disabled=${!d.commanders.length}>${d.name}</option>`)}</select></div>
+    <div class="row setting"><input value=${code} placeholder="Raumcode" maxlength="5" class="code" onInput=${e => setCode(e.target.value.toUpperCase())} />
+      <button class="primary" disabled=${code.trim().length !== 5 || !deckOf} onClick=${() => onJoin(code, decks.find(d => d.id === deckOf))}>Beitreten</button></div>
+  </details>`;
+}
+
+export function DeckList({ onPlay, onEdit, onResume, onTable, onJoin, hasGame, settings, setSettings }) {
   const decks = loadDecks();
   const opp = n => setSettings({ ...settings, opponents: Math.min(5, Math.max(1, settings.opponents + n)) });
   return html`<div class="page">
@@ -35,6 +66,7 @@ export function DeckList({ onPlay, onEdit, onResume, hasGame, settings, setSetti
       <div class="row"><button onClick=${() => onEdit(d)}>Bearbeiten</button><button class="primary" onClick=${() => onPlay(d)}>Spielen</button></div>
     </li>`)}</ul>
     <button class="wide" onClick=${() => onEdit(null)}>+ Neues Deck</button>
+    ${decks.length > 0 && html`<${TableSetup} decks=${decks} settings=${settings} setSettings=${setSettings} onTable=${onTable} onJoin=${onJoin} />`}
     <footer class="muted small">Kartendaten und Bilder: <a href="https://scryfall.com" target="_blank">Scryfall</a>.
       Magic Deck Tester ist inoffizieller Fan-Content gemäß der Fan Content Policy und nicht von Wizards of the Coast genehmigt oder unterstützt.
       Teile der verwendeten Materialien sind Eigentum von Wizards of the Coast. © Wizards of the Coast LLC.</footer>

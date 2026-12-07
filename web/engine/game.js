@@ -30,6 +30,7 @@ export const TOKENS = {
 };
 // shortcut: goldfish opponents have no real hand; "cards in target opponent's hand" assumes a typical mid-game hand
 const OPP_HAND = 5;
+const HIT_NAME = { destroy: 'Zerstören', exile: 'Exilieren', bounce: 'Auf die Hand', tap: 'Tappen', damage: 'Schaden' };
 const BASIC_MANA = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
 const COLOR_NAME = { W: 'Weiß', U: 'Blau', B: 'Schwarz', R: 'Rot', G: 'Grün' };
 const COLOR_EN = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green' };
@@ -121,7 +122,7 @@ export class Game {
       case 'opps': return s.opps.filter(o => !o.out).length;
       case 'it': return prop(s.it, d.prop);
       case 'linked': return prop(s.objs[src]?.linked?.[0], d.prop);
-      case 'oppHand': return OPP_HAND;
+      case 'oppHand': return this.table ? Math.max(0, ...s.opps.filter(o => !o.out).map(o => o.hand ?? 0)) : OPP_HAND;
       case 'self': return prop(src, d.prop);
       case 'max': return Math.max(0, ...bf.filter(id => this.matches(id, d.filter, src)).map(id => prop(id, d.prop)));
       case 'devotion': return bf.reduce((n, id) => n + parseCost(this.face(id).manaCost).filter(c => d.colors.some(x => c.split('/').includes(x))).length, 0);
@@ -242,7 +243,7 @@ export class Game {
     switch (st.op) {
       case 'ask': s.prompt = st.p; break;
       case 'begin': this.beginStep(st.step); break;
-      case 'turn': this.newTurn(); break;
+      case 'turn': if (this.table) this.table.turnOver(this); else this.newTurn(); break;
       case 'draw': this.draw(st.n); break;
       case 'life': this.changeLife(st.n); break;
       case 'opp': {
@@ -284,7 +285,9 @@ export class Game {
       case 'untapAll': for (const x of this.bf) if (this.matches(x, st.filter, src)) s.objs[x].tapped = false; break;
       case 'wipe': {
         const other = /\bother\b/i.test(st.filter);
-        for (const x of this.bf.filter(x => !(other && x === src) && this.matches(x, st.filter, src) && (st.exile || !this.kw(x, 'indestructible')))) this.move(x, st.exile ? 'exile' : 'graveyard');
+        if (!st.opp) for (const x of this.bf.filter(x => !(other && x === src) && this.matches(x, st.filter, src) && (st.exile || !this.kw(x, 'indestructible')))) this.move(x, st.exile ? 'exile' : 'graveyard');
+        if (this.table && !st.mine && !/\byou control\b/i.test(st.filter)) this.table.broadcast(this, { op: 'wipe', filter: st.filter, exile: st.exile, mine: true });
+        else if (st.opp && !this.table) this.log(`ⓘ ${this.nameOf(src)}: Vernichten: zielt im Solo-Spiel auf Gegner – keine Wirkung`);
         break;
       }
       case 'damage': {
@@ -292,6 +295,7 @@ export class Game {
         const hit = ids.filter(x => this.bf.includes(x) && this.is(x, 'creature'));
         for (const x of hit) s.objs[x].damage = (s.objs[x].damage || 0) + st.n;
         if (hit.length) { this.log(`${st.n} Schaden an ${hit.length} Kreatur(en)`); this.lifelink(src, st.n * hit.length); }
+        if (this.table && st.filter && !st.mine && !/\byou control\b/i.test(st.filter)) this.table.broadcast(this, { op: 'damage', n: st.n, filter: st.filter, mine: true });
         break;
       }
       case 'discardHand': s.discarded = s.zones.hand.length; for (const x of [...s.zones.hand]) this.move(x, 'graveyard', { discard: true }); break;
@@ -320,7 +324,7 @@ export class Game {
         if (st.random) chosen = [...ids].sort(() => Math.random() - 0.5).slice(0, k);
         else if (!st.upTo && ids.length === k) chosen = ids; // no real choice
         if (chosen) this.now(...chosen.flatMap(x => st.then.map(t => ({ ...t, id: x, src }))));
-        else this.ask({ type: 'pick', modal: true, ids, n: k, upTo: !!st.upTo, then: st.then, else: st.else, src, text: `${this.nameOf(src)}: ${st.verb} (${st.upTo ? 'bis zu ' : ''}${k})` });
+        else this.ask({ type: 'pick', modal: true, ids, n: k, upTo: !!st.upTo, then: st.then, else: st.else, src, text: `${st.by || this.nameOf(src)}: ${st.verb} (${st.upTo ? 'bis zu ' : ''}${k})` });
         break;
       }
       case 'dig': { // look at the top N, take some, the rest to the bottom/graveyard
@@ -343,6 +347,21 @@ export class Game {
       }
       case 'mode': this.ask({ type: 'mode', modal: true, n: st.both && this.bf.some(x => s.objs[x].cmdr) ? st.options.length : st.n, upTo: st.upTo, options: st.options, steps: st.steps, src, text: `${this.nameOf(src)}: ${st.text}` }); break;
       case 'info': this.log(`ⓘ ${this.nameOf(src)}: ${st.text}`); break;
+      case 'hit': { // removal aimed at other players' permanents (table only)
+        if (!this.table) { this.log(`ⓘ ${this.nameOf(src)}: ${st.label}: zielt im Solo-Spiel auf Gegner – keine Wirkung`); break; }
+        const cands = this.table.targets(this.seat, st.filter), k = Math.min(st.n, cands.length);
+        if (!k) { this.log(`ⓘ ${this.nameOf(src)}: ${st.label}: kein Ziel`); break; }
+        if (!st.upTo && cands.length === k) this.table.hit(this, st, cands);
+        else this.ask({ type: 'tablePick', modal: true, cands, n: k, upTo: !!st.upTo, st, src, text: `${this.nameOf(src)}: ${HIT_NAME[st.act]} (${st.upTo ? 'bis zu ' : ''}${k})` });
+        break;
+      }
+      case 'oppDo': { // "each opponent discards / sacrifices / mills"
+        if (!this.table) { this.log(`ⓘ ${this.nameOf(src)}: ${st.label}: zielt im Solo-Spiel auf Gegner – keine Wirkung`); break; }
+        const alive = s.opps.filter(o => !o.out);
+        if (st.one && alive.length > 1) this.ask({ type: 'chooseOpp', modal: true, st, src, text: `${this.nameOf(src)}: Welcher Gegner?` });
+        else for (const o of st.one ? alive.slice(0, 1) : alive) this.table.oppDo(o.seat, st, this);
+        break;
+      }
       case 'shuffle': this.shuffle(); this.log('Bibliothek gemischt'); break;
       case 'search': this.ask({ type: 'search', modal: true, filter: st.filter, max: st.max, dest: st.dest, tapped: !!st.tapped, src, text: `Bibliothek durchsuchen: ${st.filter || 'beliebige Karte'}` }); break;
       case 'mana': for (const c of st.mana) s.pool[c]++; break;
@@ -589,6 +608,7 @@ export class Game {
 
   pass() {
     this.guard();
+    if (this.s.step === 'waiting') throw new Error('Du bist nicht am Zug.');
     this.nextStep();
     this.run();
   }
@@ -605,7 +625,7 @@ export class Game {
     for (let i = 0; s.goal && i < 60; i++) {
       const { target, start } = s.goal;
       if (s.prompt) return;
-      if (s.over || (target === 'next' ? s.turn > start && s.step === 'main1' : s.step === target && s.goal.moved)) { s.goal = null; return; }
+      if (s.over || s.step === 'waiting' || (target === 'next' ? s.turn > start && s.step === 'main1' : s.step === target && s.goal.moved)) { s.goal = null; return; }
       s.goal.moved = true;
       this.pass();
     }
@@ -637,20 +657,21 @@ export class Game {
         return;
       case 'draw':
         if (this.bf.some(id => this.base(id).skipDraw)) this.log('Ziehsegment übersprungen');
-        else if (!(s.turn === 1 && s.opps.length === 1)) this.draw(1); // 103.8: only 1v1 skips the first draw
+        else if (!(s.turn === 1 && s.opps.length === 1 && !(this.seat > 0))) this.draw(1); // 103.8: only the starting player of a 1v1 skips the first draw
         break;
       case 'main1': for (const id of this.bf) if (this.base(id).chapters.length) this.addLore(id); break; // 714.3b
-      case 'combat_begin': for (const id of this.bf) s.objs[id].attacking = null; break;
+      case 'combat_begin': for (const id of this.bf) s.objs[id].attacking = null; s.blocks = {}; break;
       case 'end': if (s.monarch) { this.log('Monarch: ziehe eine Karte'); this.draw(1); } break;
       case 'combat_block':
         this.later({ op: 'begin', step: 'combat_damage' }); // goldfish: nobody blocks
+        if (this.table) this.table.askBlocks(this);
         return;
       case 'combat_damage': this.combatDamage(); break;
       case 'main2': for (const id of this.bf) s.objs[id].attacking = null; break;
       case 'cleanup': {
         const n = s.zones.hand.length - (this.bf.some(id => this.info(id).noMaxHand) ? Infinity : 7);
         if (n > 0) this.later({ op: 'ask', p: { type: 'discard', modal: true, n, text: `Handkartenlimit: wirf ${n} Karte${n > 1 ? 'n' : ''} ab.` } });
-        for (const id of this.bf) Object.assign(s.objs[id], { mod: { p: 0, t: 0 }, damage: 0 }); // damage and "until end of turn" end (514.2)
+        for (const id of this.bf) Object.assign(s.objs[id], { mod: { p: 0, t: 0 }, damage: 0, dt: false }); // damage and "until end of turn" end (514.2)
         this.later({ op: 'turn' });
         return;
       }
@@ -771,7 +792,7 @@ export class Game {
     const att = {}; // "Whenever equipped creature dies": what was attached to it as it left
     for (const x of this.bf) if (s.objs[x].attached === id) { att[x] = id; s.objs[x].attached = null; }
     if (this.base(id).reanimate && this.bf.includes(o.attached)) s.queue.push({ op: 'move', id: o.attached, to: 'graveyard', sac: true }); // Animate Dead leaves
-    Object.assign(o, { tapped: false, counters: {}, mod: { p: 0, t: 0 }, attacking: null, attached: null, sick: false, damage: 0, gained: [], grants: [], chosen: null, kicked: false, copy: null });
+    Object.assign(o, { tapped: false, counters: {}, mod: { p: 0, t: 0 }, attacking: null, attached: null, sick: false, damage: 0, dt: false, gained: [], grants: [], chosen: null, kicked: false, copy: null });
     if (to === 'graveyard' && wasCreature) this.emit('dies', [id], {}, att);
     if (to === 'graveyard') this.emit('toGrave', [id]);
     if (how.sac) this.emit('sacrifice', [id]);
@@ -885,7 +906,7 @@ export class Game {
       const c = s.objs[id].counters, a = this.info(id);
       if (c['+1/+1'] && c['-1/-1']) { const n = Math.min(c['+1/+1'], c['-1/-1']); c['+1/+1'] -= n; c['-1/-1'] -= n; }
       if (a.types.includes('creature') && (/^-?\d+$/.test(this.face(id).toughness ?? '') || a.cda) && this.toughness(id) <= 0) { this.move(id, 'graveyard'); return true; }
-      if (a.types.includes('creature') && s.objs[id].damage > 0 && s.objs[id].damage >= this.toughness(id) && !this.kw(id, 'indestructible')) { this.log(`${this.nameOf(id)} erleidet tödlichen Schaden`); this.move(id, 'graveyard'); return true; }
+      if (a.types.includes('creature') && this.lethal(id)) { this.log(`${this.nameOf(id)} erleidet tödlichen Schaden`); this.move(id, 'graveyard'); return true; }
       if (a.chapters.length && (c.lore || 0) >= Math.max(...a.chapters.flatMap(ch => ch.n)) && !s.stack.some(x => x.src === id) && !s.queue.length) { this.move(id, 'graveyard', { sac: true }); return true; } // 714.4
       if (a.types.includes('planeswalker') && (c.loyalty || 0) <= 0) { this.move(id, 'graveyard'); return true; }
       if (a.enchant && !/player|opponent/i.test(a.enchant) && !s.objs[id].attached) { this.log(`${this.nameOf(id)} ist an nichts angelegt`); this.move(id, 'graveyard'); return true; } // 704.5m
@@ -896,6 +917,12 @@ export class Game {
       if (ids.length > 1) { this.ask({ type: 'legend', modal: true, ids, text: 'Legendenregel: Welche bleibt im Spiel?' }); return true; }
     }
     return false;
+  }
+
+  /** Lethal damage marked on a creature (deathtouch: any damage). */
+  lethal(id) {
+    const o = this.s.objs[id];
+    return o.damage > 0 && (o.dt || o.damage >= this.toughness(id)) && !this.kw(id, 'indestructible');
   }
 
   // ---------- mana & costs ----------
@@ -1192,15 +1219,47 @@ export class Game {
     this.run();
   }
 
+  canBlock(id) { return this.bf.includes(id) && this.is(id, 'creature') && !this.s.objs[id].tapped; }
+  unblockable(id) { const f = this.face(id); return (f.text || '').split('\n').some(l => [f.name, 'This creature'].some(n => l === `${n} can't be blocked.`)); }
+
+  /** Combat damage; at a table s.blocks holds the blockers ({attacker: [{seat, id}]}): blocked attackers hit them (trample: the rest to the player). */
   combatDamage() {
-    const s = this.s, att = this.attackers().filter(id => this.is(id, 'creature'));
-    const fs = id => this.kw(id, 'first strike') || this.kw(id, 'double strike');
-    // shortcut: first-strike and regular damage happen in one step (no priority in between)
-    const groups = att.some(fs) ? [att.filter(fs), att.filter(id => !this.kw(id, 'first strike'))] : [att];
-    for (const group of groups) {
-      const hit = [], dealt = {};
-      for (const id of group) {
-        const opp = s.opps[s.objs[id].attacking], p = this.dmgToOpp(this.power(id), id, true);
+    const s = this.s, blocks = s.blocks || {};
+    const att = this.attackers().filter(id => this.is(id, 'creature'));
+    const blk = id => (blocks[id] || []).map(b => ({ ...b, g: this.table.games[b.seat] }));
+    const fs = (g, id) => g.kw(id, 'first strike') || g.kw(id, 'double strike');
+    const strikes = (g, id, first) => (first ? fs(g, id) : !g.kw(id, 'first strike') || g.kw(id, 'double strike'));
+    const alive = (g, id) => g.bf.includes(id) && !g.lethal(id);
+    const two = att.some(id => fs(this, id) || blk(id).some(b => fs(b.g, b.id)));
+    for (const first of two ? [true, false] : [false]) {
+      const hit = [], dealt = {}, liveA = att.filter(id => alive(this, id)), liveB = Object.fromEntries(liveA.map(id => [id, blk(id).filter(b => alive(b.g, b.id))]));
+      for (const id of liveA) {
+        for (const b of liveB[id]) { // the blockers strike back
+          const d = strikes(b.g, b.id, first) ? b.g.power(b.id) : 0;
+          if (d <= 0) continue;
+          s.objs[id].damage = (s.objs[id].damage || 0) + d;
+          if (b.g.kw(b.id, 'deathtouch')) s.objs[id].dt = true;
+          b.g.lifelink(b.id, d);
+        }
+      }
+      for (const id of liveA.filter(x => strikes(this, x, first))) {
+        let p = this.power(id);
+        if (blocks[id]?.length) {
+          const bs = liveB[id], tr = this.kw(id, 'trample');
+          bs.forEach((b, k) => {
+            const o = b.g.s.objs[b.id], need = this.kw(id, 'deathtouch') ? 1 : Math.max(0, b.g.toughness(b.id) - (o.damage || 0));
+            const d = k === bs.length - 1 && !tr ? p : Math.min(p, need);
+            if (d <= 0) return;
+            o.damage = (o.damage || 0) + d;
+            if (this.kw(id, 'deathtouch')) o.dt = true;
+            this.lifelink(id, d);
+            this.log(`${this.nameOf(id)} macht ${d} Schaden an ${b.g.nameOf(b.id)}`);
+            p -= d;
+          });
+          if (!tr || p <= 0) continue;
+        }
+        const opp = s.opps[s.objs[id].attacking];
+        p = this.dmgToOpp(p, id, true);
         if (p <= 0 || !opp || opp.out) continue;
         if (this.kw(id, 'infect')) opp.poison += p; else this.oppLoses(s.objs[id].attacking, p);
         if (s.objs[id].cmdr) opp.cmd[id] = (opp.cmd[id] || 0) + p;
@@ -1211,6 +1270,7 @@ export class Game {
       }
       if (hit.length) this.emit('combatDamage', hit, dealt);
     }
+    if (this.table) for (const g of this.table.games) if (g !== this) g.run(); // blockers with lethal damage die in their own game
   }
 
   // ---------- manual tools ----------
@@ -1233,6 +1293,7 @@ export class Game {
   doStep(step) { this.guard(true); this.now(step); this.run(); }
   lifeDelta(n) { this.changeLife(n); this.run(); }
   oppDelta(i, k, n) { this.s.opps[i][k] += n; this.run(); }
+  poisonDelta(n) { this.s.poison = Math.max(0, this.s.poison + n); this.run(); }
   poolAdd(c, n) { this.s.pool[c] = Math.max(0, this.s.pool[c] + n); }
   token(kind, n = 1) { this.guard(true); this.createTokens({ kind, n }); this.run(); }
   creatureToken(p, t, name, kws = []) {
@@ -1302,7 +1363,31 @@ const ANSWERS = {
     this.log('Bibliothek durchsucht und gemischt');
   },
   legend(p, keep) { for (const id of p.ids) if (id !== keep) this.move(id, 'graveyard'); },
-  chooseOpp(p, i) { if (p.dmg) this.damageOpp(i, p.n, p.src); else this.oppLoses(i, p.n); },
+  chooseOpp(p, i) {
+    if (!this.s.opps[i] || this.s.opps[i].out) { this.s.prompt = p; throw new Error('Bitte einen Gegner wählen.'); }
+    if (p.st) this.table.oppDo(this.s.opps[i].seat, p.st, this);
+    else if (p.dmg) this.damageOpp(i, p.n, p.src); else this.oppLoses(i, p.n);
+  },
+  wait() {},
+  /** Targets on other seats: v = indexes into p.cands. */
+  tablePick(p, v) {
+    if ((p.upTo ? v.length > p.n : v.length !== p.n) || v.some(i => !p.cands[i])) { this.s.prompt = p; throw new Error(`Wähle ${p.upTo ? 'bis zu' : 'genau'} ${p.n} Ziel(e).`); }
+    if (v.length) this.table.hit(this, p.st, v.map(i => p.cands[i]));
+  },
+  /** Declare blockers against p.from's attackers: v = {blocker: attacker}. */
+  block(p, v) {
+    const a = this.table.games[p.from], n = {};
+    const no = msg => { this.s.prompt = p; throw new Error(msg); };
+    for (const [b, at] of Object.entries(v)) {
+      if (!this.canBlock(b) || !p.attackers.includes(at)) no('Ungültiger Blocker.');
+      if (a.kw(at, 'flying') && !this.kw(b, 'flying') && !this.kw(b, 'reach')) no(`${this.nameOf(b)} kann ${a.nameOf(at)} nicht blocken (Flugfähigkeit).`);
+      if (a.unblockable(at)) no(`${a.nameOf(at)} kann nicht geblockt werden.`);
+      n[at] = (n[at] || 0) + 1;
+    }
+    for (const at in n) if (a.kw(at, 'menace') && n[at] < 2) no(`${a.nameOf(at)} braucht mindestens zwei Blocker (Bedrohlich).`);
+    this.s.blocking = { from: p.from, v };
+    if (Object.keys(v).length) this.log(`Blockt: ${Object.entries(v).map(([b, at]) => `${this.nameOf(b)} → ${a.nameOf(at)}`).join(', ')}`);
+  },
   pick(p, ids) {
     if ((p.upTo ? ids.length > p.n : ids.length !== p.n) || ids.some(id => !p.ids.includes(id))) { this.s.prompt = p; throw new Error(`Wähle ${p.upTo ? 'bis zu' : 'genau'} ${p.n} Karte(n).`); }
     if (!ids.length) return this.now(...(p.else || []));

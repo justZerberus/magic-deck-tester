@@ -62,7 +62,7 @@ const ops = n => effectSteps(a(n).spellText).map(s => s.op);
 check('Faithless Looting', () => assert.deepEqual(ops('Faithless Looting'), ['draw', 'pick']));
 check('Cathartic Reunion', () => assert.deepEqual(ops('Cathartic Reunion'), ['pick', 'draw']));
 check("Krenko's Command", () => assert.deepEqual(ops("Krenko's Command"), ['token']));
-check("Kolaghan's Command", () => assert.deepEqual(effectSteps(a("Kolaghan's Command").spellText)[0].steps.map(s => s[0].op), ['pick', 'info', 'info', 'opp']));
+check("Kolaghan's Command", () => assert.deepEqual(effectSteps(a("Kolaghan's Command").spellText)[0].steps.map(s => s[0].op), ['pick', 'oppDo', 'hit', 'opp']));
 check('Raise Dead', () => assert.deepEqual(ops('Raise Dead'), ['pick']));
 check('Wrath of God', () => assert.deepEqual(ops('Wrath of God'), ['wipe']));
 check("Night's Whisper", () => assert.deepEqual(ops("Night's Whisper"), ['draw', 'life']));
