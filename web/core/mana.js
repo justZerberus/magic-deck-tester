@@ -4,6 +4,7 @@ import { ch, is, sick, hasKw } from './state.js';
 import { def } from './db.js';
 import { parseCost } from './costs.js';
 import { readOnly } from './statics.js';
+import { valid } from './forge/eval.js';
 
 const BASIC = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
 
@@ -50,11 +51,42 @@ export function manaAbilities(s, o) {
 const simpleCost = cost => cost.every(x => x.kind === 'T' || x.kind === 'mana' || (x.kind === 'Sac' && x.self));
 
 /**
- * Untapped permanents of `seat` usable for automatic payment: [{id, options, pen, abil: [ability index per option], costs}].
- * except: ids that the payment itself taps or sacrifices.
+ * 106.6: may mana with this restriction (Forge RestrictValid$, from source src) pay for ctx: {spell: id} or {src: id} (an ability)?
+ * shortcut: restrictions other than "Spell…"/"Activated…" (CostContainsX, CumulativeUpkeep …) never allow spending.
  */
-export const manaSources = (s, seat, except = []) => readOnly(s, () => sourcesOf(s, seat, except));
-function sourcesOf(s, seat, except) {
+export function restrictionOk(s, seat, r, ctx) {
+  const sa = { ctrl: seat, src: r.src, svars: def(s.objs[r.src]?.def ?? s.lki[r.src]?.def)?.faces[0]?.svars || {} };
+  return r.valid.split(',').some(v => {
+    const [head, ...rest] = v.trim().split('.'), what = ['Card', ...rest].join('.');
+    try {
+      if (head === 'Spell') return ctx.spell != null && valid(s, ctx.spell, what, sa);
+      if (head === 'Activated') return ctx.spell == null && ctx.src != null && valid(s, ctx.src, what, sa);
+    } catch { /* unsupported property: not allowed */ }
+    return false;
+  });
+}
+
+/** Pool usable for ctx: free mana plus restricted mana that may pay for it. */
+export function poolFor(s, seat, ctx) {
+  const p = s.players[seat], pool = { ...p.pool };
+  if (ctx) for (const r of p.restricted || []) if (restrictionOk(s, seat, r, ctx)) pool[r.c]++;
+  return pool;
+}
+
+/** After paying from poolFor(…): keep `after`, spending restricted mana first. */
+export function settlePool(s, seat, ctx, after) {
+  const p = s.players[seat], use = ctx ? (p.restricted || []).filter(r => restrictionOk(s, seat, r, ctx)) : [], left = {}, pool = {};
+  for (const c of Object.keys(after)) { pool[c] = Math.min(after[c], p.pool[c] ?? 0); left[c] = after[c] - pool[c]; }
+  p.restricted = (p.restricted || []).filter(r => !use.includes(r) || left[r.c]-- > 0);
+  p.pool = pool;
+}
+
+/**
+ * Untapped permanents of `seat` usable for automatic payment: [{id, options, pen, abil: [ability index per option], costs}].
+ * except: ids that the payment itself taps or sacrifices; ctx: what is paid for (restricted mana abilities only if they may pay for it).
+ */
+export const manaSources = (s, seat, except = [], ctx = null) => readOnly(s, () => sourcesOf(s, seat, except, ctx));
+function sourcesOf(s, seat, except, ctx) {
   const out = [];
   for (const id of s.battlefield) {
     const o = s.objs[id];
@@ -63,6 +95,7 @@ function sourcesOf(s, seat, except) {
     const src = { id, options: [], pen: [], abil: [], costs: [] };
     for (const a of manaAbilities(s, o)) {
       if (!a.cost.some(x => x.kind === 'T') || !simpleCost(a.cost)) continue;
+      if (a.params.RestrictValid && ctx && !restrictionOk(s, seat, { valid: a.params.RestrictValid, src: id }, ctx)) continue;
       const mana = a.cost.filter(x => x.kind === 'mana').flatMap(x => x.syms);
       for (const opt of a.opts) { src.options.push(opt); src.pen.push(a.pen); src.abil.push(a.key); src.costs.push(mana); }
     }

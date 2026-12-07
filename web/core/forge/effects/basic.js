@@ -29,14 +29,15 @@ effect('Mill', ['NumCards', 'Defined'], (s, sa, p) => {
 });
 
 // Mana abilities resolve immediately (605.3); sa.manaSyms is the option picked by the payment plan.
-effect('Mana', ['Produced', 'Amount'], (s, sa, p) => {
-  if (sa.manaSyms) { for (const c of sa.manaSyms) s.players[sa.ctrl].pool[c]++; return; }
+effect('Mana', ['Produced', 'Amount', 'RestrictValid'], (s, sa, p) => {
+  const pl = s.players[sa.ctrl], add = c => (p.RestrictValid ? (pl.restricted ||= []).push({ c, valid: p.RestrictValid, src: sa.src }) : pl.pool[c]++); // 106.6
+  if (sa.manaSyms) { for (const c of sa.manaSyms) add(c); return; }
   const opts = produced(s, sa.ctrl, { ...p, Amount: String(amount(s, sa, p.Amount ?? 1)) }) || [];
   let i = 0;
   if (opts.length > 1) {
     [i] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Welches Mana?', options: opts.map((o, j) => ({ i: j, label: o.map(c => `{${c}}`).join('') })), min: 1, max: 1, default: [0] });
   }
-  for (const c of opts[i] || []) s.players[sa.ctrl].pool[c]++;
+  for (const c of opts[i] || []) add(c);
 });
 
 effect('Cleanup', ['ClearRemembered', 'ClearImprinted', 'ClearChosenCard', 'ClearChosenType'], (s, sa, p) => {

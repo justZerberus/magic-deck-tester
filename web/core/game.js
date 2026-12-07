@@ -12,7 +12,7 @@ import { cantUntap } from './replace.js';
 import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
-import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan } from './mana.js';
+import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool } from './mana.js';
 import { parseCost, manaOf, tapsSelf, COST_KINDS } from './costs.js';
 import { manual, editError, applyEdits } from './manual.js';
 import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf } from './forge/ability.js';
@@ -168,7 +168,7 @@ function pass(s, seat) {
 
 function nextStep(s) {
   const t = s.turn;
-  for (const p of s.players) p.pool = emptyPool(); // 500.4
+  for (const p of s.players) { p.pool = emptyPool(); p.restricted = []; } // 500.4
   if (t.step === 'endcombat') { s.combat = null; endEffects(s, 'combat'); } // 511.3
   const noAttackers = () => !s.combat || !Object.keys(s.combat.attackers).length;
   const skip = n => ['blockers', 'firststrike', 'damage'].includes(n) && noAttackers() || (n === 'firststrike' && !anyFirstStrike(s)); // 508.8, 510.4
@@ -340,7 +340,7 @@ function castable(s, seat, o, opt, may) {
   if (face.keywords.includes('Convoke')) parts = reduceGeneric(parts, convokers(s, seat).length);
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
   const root = opt.ab ? paramsOf(face, opt.ab) : {};
-  return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null) : null))
+  return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null, o.id) : null))
     && conditionsHold(s, sa, { IsPresent: root?.IsPresent, PresentCompare: root?.PresentCompare, PresentZone: root?.PresentZone }); // "cast only if …"
 }
 
@@ -369,9 +369,9 @@ function targetsAvailable(s, sa, face, tree, xmax = null) {
 const X_TARGET = /(EQ|NE|LT|LE|GT|GE)X\b/;
 
 /** 107.3, 601.2b: the largest X the player can pay for (mana and X in other costs: sacrifice X, remove X counters …). */
-function xMax(s, seat, parts, src) {
-  const mana = manaOf(parts), xParts = parts.filter(x => x.kind !== 'mana' && x.n === 'X');
-  let max = mana.includes('X') ? maxX(s.players[seat].pool, mana, manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [])) : Infinity;
+function xMax(s, seat, parts, src, spell = null) {
+  const mana = manaOf(parts), xParts = parts.filter(x => x.kind !== 'mana' && x.n === 'X'), ctx = payCtx(src, spell);
+  let max = mana.includes('X') ? maxX(poolFor(s, seat, ctx), mana, manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx)) : Infinity;
   for (const x of xParts) max = Math.min(max, x.kind === 'PayLife' ? s.players[seat].life : x.kind === 'SubCounter' ? s.objs[src]?.counters?.[x.counter] || 0
     : x.kind === 'PayEnergy' ? s.players[seat].counters?.ENERGY || 0 : COST_WORD[x.kind] ? costChoices(s, seat, x, src).length : 0);
   return max === Infinity ? 0 : max;
@@ -445,7 +445,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
     so.modes = ask(s, { seat, kind: 'mode', prompt: 'Modus wählen', options: opts, min, max: Math.min(n, opts.length), default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
   }
   if (hasX(parts)) {
-    const max = xMax(s, seat, parts, src), tree = treeOf(so);
+    const max = xMax(s, seat, parts, src, so.ability ? null : so.id), tree = treeOf(so);
     const fits = x => !tree.some(n => n.p.ValidTgts && X_TARGET.test(n.p.ValidTgts)) || targetsAvailable(s, runtime(s, { ...so, x }), face, tree);
     const xs = Array.from({ length: max + 1 }, (_, i) => i).filter(fits);
     if (!xs.length) throw new Illegal('Für kein X gibt es ein gültiges Ziel.');
@@ -456,7 +456,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   if (so.alt !== 'Overload') chooseTargets(s, sa, treeOf(so), seat, adjust && (ts => canPay(s, seat, adjust(ts), src))); // 601.2c; 702.96a: overload has no targets
   so.targets = sa.targets;
   if (adjust) parts = adjust(Object.values(so.targets).flat()); // 601.2f: reductions that depend on the targets
-  payCost(s, seat, parts, { src, x: so.x, label: face.name, sa });
+  payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;
 }
 
@@ -608,7 +608,7 @@ function announceManual(s, seat, so, parts, src) {
   const { auto, rest } = splitCost(s, seat, parts, src);
   if (hasX(auto)) { const max = xMax(s, seat, auto, src); so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min: 0, max, default: max }); }
   const sa = runtime(s, so);
-  payCost(s, seat, auto, { src, x: so.x, label: so.name || def(so.def).faces[so.face || 0].name, sa });
+  payCost(s, seat, auto, { src, x: so.x, label: so.name || def(so.def).faces[so.face || 0].name, sa, spell: so.ability ? null : so.id });
   if (rest.length) manual(s, sa, { SpellDescription: `Restliche Kosten von Hand bezahlen: ${rest.map(c => c.desc || `${c.kind} ${c.n} ${c.valid}`).join(', ')}` }, rest.map(c => `cost:${c.kind}`));
 }
 
@@ -749,8 +749,11 @@ function payable(s, seat, parts, src, spell) {
   }
   const mana = manaOf(parts).filter(c => c !== 'X');
   if (!mana.length) return true;
-  return !!plan(p.pool, mana, manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : []));
+  const ctx = payCtx(src, spell);
+  return !!plan(poolFor(s, seat, ctx), mana, manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx));
 }
+/** What a payment is for (106.6 restricted mana): a spell (card or stack object) or an ability of src. */
+const payCtx = (src, spell) => (spell != null ? { spell } : { src });
 
 const num = n => (typeof n === 'number' ? n : 0); // shortcut: X in non-mana costs counts as 0 for the check
 
@@ -766,10 +769,10 @@ function costChoices(s, seat, x, src) {
 }
 
 /** Pay a cost: mana first (601.2g: mana abilities), then the other parts. */
-function payCost(s, seat, parts, { src, x = 0, label, sa }) {
-  if (!canPay(s, seat, parts, src)) throw new Illegal(`${label}: Kosten können nicht bezahlt werden.`);
+function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
+  if (!canPay(s, seat, parts, src, spell)) throw new Illegal(`${label}: Kosten können nicht bezahlt werden.`);
   const mana = withX(manaOf(parts), x);
-  if (mana.length) payMana(s, seat, mana, tapsSelf(parts) && src != null ? [src] : [], label);
+  if (mana.length) payMana(s, seat, mana, tapsSelf(parts) && src != null ? [src] : [], label, payCtx(src, spell));
   const o = src != null ? s.objs[src] : null;
   for (const part of parts) {
     const n = typeof part.n === 'number' ? part.n : amount(s, sa, part.n);
@@ -819,19 +822,19 @@ const crewDefault = (s, seat, src, opts, n) => {
 const COST_WORD = { ExileFromGrave: 'aus dem Friedhof ins Exil', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken' };
 
 /** Tap sources (automatic plan, or the player's choice in the payment dialog) and pay `cost` from the pool. */
-function payMana(s, seat, cost, except, label) {
-  const p = s.players[seat], srcs = manaSources(s, seat, except);
-  const dflt = plan(p.pool, cost, srcs);
+function payMana(s, seat, cost, except, label, ctx) {
+  const p = s.players[seat], srcs = manaSources(s, seat, except, ctx), pool = poolFor(s, seat, ctx);
+  const dflt = plan(pool, cost, srcs);
   let choice = dflt;
   if (p.settings.confirmPay) {
-    choice = ask(s, { seat, kind: 'pay', prompt: `${label} bezahlen`, cost, pool: { ...p.pool }, sources: srcs, plan: dflt, default: dflt,
-      validate: v => checkPlan(p.pool, cost, srcs, v) });
+    choice = ask(s, { seat, kind: 'pay', prompt: `${label} bezahlen`, cost, pool, sources: srcs, plan: dflt, default: dflt,
+      validate: v => checkPlan(pool, cost, srcs, v) });
   }
   if (!choice) throw new Illegal(`${label}: nicht genug Mana.`);
   for (const { src, opt } of orderPlan(choice, srcs)) runMana(s, seat, s.objs[src.id], src.abil[opt], src.options[opt]);
-  const r = pay(p.pool, cost, 0);
+  const r = pay(poolFor(s, seat, ctx), cost, 0);
   if (!r.ok) throw new Illegal(`${label}: nicht genug Mana.`);
-  p.pool = r.pool;
+  settlePool(s, seat, ctx, r.pool);
   if (r.life) loseLife(s, seat, r.life); // 107.4f Phyrexian mana
 }
 

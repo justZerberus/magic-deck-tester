@@ -204,3 +204,16 @@ test('blocks: "you may choose not to untap" (Endoskeleton)', () => {
   s = answer(s, false);
   assert.ok(s.objs[find(s, 'Endoskeleton')].tapped && s.turn.active === 0);
 });
+
+test('blocks: mana with a spending restriction (106.6, Ancient Ziggurat)', () => {
+  let s = table([{ hand: ['Grizzly Bears', 'Opt'], battlefield: ['Ancient Ziggurat', 'Forest'] }, {}]);
+  const castable = n => legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, n));
+  assert.ok(castable('Grizzly Bears') && !castable('Opt'), 'only for a creature spell');
+  s = act(s, 0, { type: 'mana', id: find(s, 'Ancient Ziggurat'), opt: 1 });
+  assert.equal(s.players[0].restricted.length, 1);
+  assert.ok(!castable('Opt'), 'not from the pool either');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') }));
+  assert.ok(find(s, 'Grizzly Bears', 'battlefield'));
+  assert.equal(s.players[0].restricted.length, 0, 'spent first');
+  assert.ok(s.objs[find(s, 'Forest')].tapped);
+});

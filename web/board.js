@@ -387,6 +387,7 @@ export function Board({ v, send, onExit, onRestart, bots }) {
           <b>${t.priority === me.seat && !v.decision ? '◆ ' : ''}${me.name}</b>
           <span class="muted small">📚${me.library}</span>
           ${POOL.some(c => me.pool[c]) && html`<span>${POOL.filter(c => me.pool[c]).map(c => html`<${Sym} s=${c} />${me.pool[c]} `)}</span>`}
+          ${me.restricted?.length > 0 && html`<span title=${`Nur für: ${me.restricted.map(r => r.valid).join(' · ')}`}>${me.restricted.map(r => html`<${Sym} s=${r.c} />`)}*</span>`}
           <button class="small" onClick=${() => graveyard(me)}>Friedhof ${me.graveyard.length}</button>
           ${v.exile.length > 0 && html`<button class="small" onClick=${() => setZone({ title: 'Exil', ids: [...v.exile].reverse() })}>Exil ${v.exile.length}</button>`}
           ${commanders(me.seat).map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${setSheet} sel=${v.actions.some(a => same(a.id, id))} />`)}
