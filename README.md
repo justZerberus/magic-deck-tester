@@ -50,14 +50,19 @@ Karteneffekte laufen automatisch und in der Reihenfolge des Kartentexts. Wo du e
 - „You may … If you do …“ und „You may pay … If you do …“.
 - Massenvernichtung („Destroy all creatures“), Unzerstörbare bleiben liegen.
 - Effekte, die nur Gegner betreffen (gezieltes Zerstören, Neutralisieren, „each opponent discards“), haben im Solo-Spiel keine Wirkung. Die App meldet das mit ⓘ.
+- Karten merken sich, was sie exiliert haben: Chrome Mox tappt danach für die Farben der exilierten Karte, Mox Diamond fragt nach dem abzuwerfenden Land.
+- Gewählte Farben und Kreaturtypen („As ~ enters, choose …“), Manaquellen wie Exotic Orchard, Nykthos (Hingabe), Utopia Sprawl, Chromatic Lantern und Urza's Saga (Kapitel, verliehene Fähigkeiten).
+- Ersetzungseffekte: Doubling Season, Hardened Scales, Panharmonicon, Laboratory Maniac.
+- Impulse-Draw (Jeska's Will, „Exile the top card … you may play it this turn“), Spielen von oben (Bolas's Citadel, Mystic Forge), Länder aus dem Friedhof (Crucible), Klone (Clone, Spark Double), Animate Dead, verzögerte Auslöser (Pacts, „at the beginning of the next end step“), Kicker, Channel, Kaskade, Discover.
 Was die App nicht versteht, zeigt sie als **„manuell ausführen“** mit dem Kartentext an. Du erledigst es mit den Werkzeugen (Karten bewegen, Marken, Menü) und tippst auf **Erledigt**.
 
 ### Grenzen
 
-Eine vollständige Regel-Engine für alle über 27.000 Karten gibt es hier nicht. Bekannte Vereinfachungen:
+Eine vollständige Regel-Engine für alle über 27.000 Karten gibt es hier nicht. Gemessen an den 5250 meistgespielten Commander-Karten (EDHREC-Rang bei Scryfall) laufen derzeit rund 57 % aller Karten komplett ohne Handarbeit, bei den Top 100 alle und bei den Top 1000 rund 80 %. `node tools/coverage.mjs <Ordner mit Scryfall-Suchseiten>` misst das nach. Bekannte Vereinfachungen:
 
 - Gegner sind „Goldfische“: keine Gegnerzüge, keine Blocker, keine Antworten.
-- Statische Effekte mit Bedingungen („as long as …“, „for each …“) rechnet die App nicht. Dafür gibt es „Bis Zugende ±1/±1“ und Marken.
+- Statische Effekte mit „as long as …“ rechnet die App nicht. Dafür gibt es „Bis Zugende ±1/±1“ und Marken.
+- Annahmen für Gegner: 5 Handkarten (Jeska's Will), Exotic Orchard und ähnliche Länder geben jede Farbe.
 - Erstschlag- und normaler Kampfschaden passieren in einem Schritt.
 - Gleichzeitige Auslöser werden in Schlachtfeld-Reihenfolge verrechnet. Über eine Karte → „Fähigkeit/Auslöser manuell ausführen“ löst du einen Auslöser von Hand aus.
 - Das automatische Tappen von Mana ist „gierig“ und findet in seltenen Fällen keine Lösung. Dann tappst du im Bezahldialog per Hand.

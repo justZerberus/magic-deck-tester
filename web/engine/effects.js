@@ -48,6 +48,7 @@ export function amount(expr) {
   if (/^spells? you've cast this turn$/i.test(e)) return { k: 'spells' };
   if (/^colors? in your commanders?'s? color identity$/i.test(e)) return { k: 'identity' };
   if ((m = e.match(/^(.+?) you control (with .+)$/i)) && filterOk(m[1]) && filterOk(m[2])) return { k: 'bf', filter: `${m[1]} ${m[2]}` };
+  if ((m = e.match(/^(.+?) you control of the chosen type$/i)) && filterOk(m[1])) return { k: 'bf', filter: `${m[1]} of the chosen type` };
   if (/^(?:the greatest number of )?cards? (?:a player )?discarded this way$/i.test(e)) return { k: 'discarded' };
   if (/^(?:the )?life (?:lost|gained) this way$/i.test(e)) return { k: 'lost' };
   if ((m = e.match(/^(.+?) (?:you control|on the battlefield)$/i)) && filterOk(m[1])) return { k: 'bf', filter: m[1] };
@@ -141,7 +142,7 @@ const RULES = [
   [new RegExp(`^(?:look at|reveal) the top ${N} cards? of your library,? then put them back in any order$`, 'i'), m => ({ op: 'scry', n: n(m[1]), order: true })],
   [new RegExp(`^mill ${N} cards?$`, 'i'), m => ({ op: 'mill', n: n(m[1]) })],
   [new RegExp(`^put the top ${N} cards? of your library into your graveyard$`, 'i'), m => ({ op: 'mill', n: n(m[1]) })],
-  [new RegExp(`^exile the top ${N} cards? of your library$`, 'i'), m => ({ op: 'exileTop', n: n(m[1]) })],
+  [new RegExp(`^exile the top (?:${N} )?cards? of your library$`, 'i'), m => ({ op: 'exileTop', n: n(m[1] || 'one') })],
   [new RegExp(`^put ${N} ${KIND} counters? on ${WHO}$`, 'i'), m => ({ op: 'counter', kind: m[2].toLowerCase(), n: n(m[1]), ...who(m[3]) })],
   [new RegExp(`^put ${N} ${KIND} counters? on each (other )?(.+?)(?: you control)?$`, 'i'), m => (AT_OPP.test(m[4]) ? none('Marken')
     : filterOk(m[4]) ? { op: 'counter', kind: m[2].toLowerCase(), n: n(m[1]), all: true, other: !!m[3], filter: m[4] } : null)],
@@ -170,6 +171,9 @@ const RULES = [
     : pick('battlefield', `${m[2] ? 'another ' : ''}${m[3]}`, m[2] ? 1 : n(m[1]), [{ op: 'move', to: 'graveyard', sac: true }], 'Opfern'))],
   [/^tap (an|one|two|three|X) untapped (.+?) you control$/i, m => pick('battlefield', `untapped ${m[2]}`, n(m[1]), [{ op: 'tap' }], 'Tappen')],
   [/^return (a|an|one|two) (.+?) you control to (?:its|their) owner's hand$/i, m => pick('battlefield', m[2], num(m[1]), [{ op: 'move', to: 'hand' }], 'Auf die Hand')],
+  // bounce: in a goldfish game only your own permanents are there (re-use ETBs); choosing none is fine
+  [/^return (?:up to one )?target (nonland permanent|creature|artifact|enchantment|permanent|nonland permanent you control|creature you control)(?: you control)? to (?:its|their) owner's hand$/i, m => pick('battlefield', m[1], 1, [{ op: 'move', to: 'hand' }], 'Auf die Hand (optional)', { upTo: true })],
+  [/^(?:return target spell(?: or nonland permanent)?|change the target|you may choose new targets|exile any number of target spells)\b.*$/i, () => none('Zauber der Gegner')],
   [/^exile (a|an|one|up to one) (.+?) cards? from your hand$/i, m => pick('hand', m[2], 1, [{ op: 'move', to: 'exile', link: true }], 'Exilieren', { upTo: /up to/i.test(m[1]) })],
   [/^put (a|an|up to (?:one|two|three)) (.+?) cards? from your hand onto the battlefield( tapped)?$/i,
     m => pick('hand', m[2], upTo(m[1].startsWith('up') ? m[1] : null) || 1, [{ op: 'move', to: 'battlefield', tapped: !!m[3] }], 'Ins Spiel bringen', { upTo: true })],
@@ -204,8 +208,8 @@ const RULES = [
   [/^you may shuffle(?: your library)?$/i, () => ({ op: 'may', text: 'Bibliothek mischen?', then: [{ op: 'shuffle' }] })],
   [/^search your library for up to two (.+?) cards(?: that share a land type)?, reveal (?:those cards|them), put one onto the battlefield tapped and the other into your hand, then shuffle$/i,
     m => ({ op: 'search', filter: m[1], max: 2, dest: 'split' })],
-  [/^search your library for (?:a|an|(up to (?:one|two|three|four|five|X|\w+))) (?:(.+?) )?cards?(?: with (?:mana value|power) [^,]+| that share a land type| with different names)?,(?: reveal (?:it|them|that card|those cards),)? put (?:it|them|that card|those cards|one of them) (onto the battlefield( tapped)?|into your hand|on top of your library|into your graveyard)(?:, discard a card at random)?(?:,? then shuffle)?$/i,
-    m => [{ op: 'search', filter: (m[2] || '') + (m[0].match(/ with (mana value|power) ([^,]+)/i) ? ` with ${m[0].match(/ with (mana value|power) ([^,]+)/i).slice(1).join(' ')}` : ''), max: m[1] ? n(m[1].split(' ').pop()) : 1, dest: m[3].includes('battlefield') ? 'battlefield' : m[3].includes('hand') ? 'hand' : m[3].includes('graveyard') ? 'graveyard' : 'top', tapped: !!m[4] },
+  [/^search your library for (?:a|an|(up to (?:one|two|three|four|five|X|\w+))) (?:(.+?) )?cards?(?: with (?:mana value|power) [^,]+?| that share a land type| with different names)?(?:,| and)(?: reveal (?:it|them|that card|those cards),)? put (?:it|them|that card|those cards|one of them) (onto the battlefield( tapped)?|into your hand|on top of your library|into your graveyard)(?:, discard a card at random)?(?:,? then shuffle)?$/i,
+    m => [{ op: 'search', filter: (m[2] || '') + (m[0].match(/ with (mana value|power) ([^,]+?)(?=,| and put)/i) ? ` with ${m[0].match(/ with (mana value|power) ([^,]+?)(?=,| and put)/i).slice(1).join(' ')}` : ''), max: m[1] ? n(m[1].split(' ').pop()) : 1, dest: m[3].includes('battlefield') ? 'battlefield' : m[3].includes('hand') ? 'hand' : m[3].includes('graveyard') ? 'graveyard' : 'top', tapped: !!m[4] },
       ...(/at random/i.test(m[0]) ? [pick('hand', '', 1, [{ op: 'move', to: 'graveyard', discard: true }], 'Abwerfen', { random: true })] : [])]],
   [/^search your library for (?:a|an) (?:(.+?) )?cards?(?: with mana cost \{0\} or \{1\})?,(?: reveal (?:it|that card),)? then shuffle and put (?:that|the) card on top(?: of your library)?$/i,
     m => ({ op: 'search', filter: m[1] || '', max: 1, dest: 'top' })],
@@ -254,6 +258,7 @@ const VERBS = 'draw|lose|gain|discard|sacrifice|mill|create|put|scry|surveil|unt
 /** "Target player draws", "you lose", "Each player discards", "Then shuffle" -> imperative form the rules use. */
 const norm = s => s.replace(/\.$/, '').trim()
   .replace(/^then /i, '')
+  .replace(/\byour library and\/or graveyard\b/i, 'your library')
   .replace(/^as an additional cost to cast (?:this spell|~), /i, '')
   .replace(new RegExp(`^(?:you|target player|each player|you each) (?=(?:${VERBS})s?\\b)`, 'i'), '')
   .replace(new RegExp(`^(${VERBS})s\\b`, 'i'), '$1');
@@ -263,6 +268,7 @@ const EQUAL = [
   [/^draw (?:cards|a number of cards) equal to (.+)$/i, 'draw a card'],
   [/^gain (?:life|an amount of life) equal to (.+)$/i, 'gain 1 life'],
   [/^lose (?:life|an amount of life) equal to (.+)$/i, 'lose 1 life'],
+  [/^pay (?:life|an amount of life) equal to (.+)$/i, 'lose 1 life'],
   [/^mill (?:cards|a number of cards) equal to (.+)$/i, 'mill a card'],
   [/^(?:~|it) deals damage equal to (.+?) to (each opponent|any target|target player|target opponent|you)$/i, (m) => `~ deals 1 damage to ${m[2]}`],
   [/^each opponent loses life equal to (.+)$/i, 'each opponent loses 1 life'],
@@ -328,7 +334,7 @@ const COND = /^if (.+?), (.+)$/i;
 
 /** Several sentences that only work together: "Look at the top N … Put one into your hand and the rest …", "Exile the top card … You may play it this turn." */
 function combined(sents, i, src) {
-  const a = sents[i] || '', b = sents[i + 1] || '', c = sents[i + 2] || '';
+  const [a, b, c] = [0, 1, 2].map(k => (sents[i + k] || '').replace(ABILITY_WORD, ''));
   let m;
   // impulse draw
   if ((m = a.match(new RegExp(`^exile the top (?:${N} )?cards? of your library\\.?$`, 'i'))) &&
@@ -355,6 +361,13 @@ function combined(sents, i, src) {
   if (/^choose a color\.?$/i.test(a) && (m = b.match(/^add an amount of mana of that color equal to (.+?)\.?$/i))) {
     const per = /^your devotion to that color$/i.test(m[1]) ? { k: 'devotion' } : amount(m[1]);
     if (per) return { used: 2, steps: [{ op: 'colorMana', amt: per, src }] }; // not `per`: exec would multiply generically
+  }
+  // "Add {B}{B}{B}. Add {B}{B}{B}{B}{B} instead if …" (Cabal Ritual) / "If COND, instead X" (Entish Restoration)
+  const inst = b.match(/^(.+?) instead if (.+?)\.?$/i), ifInst = b.match(/^if (.+?), instead (.+?)\.?$/i);
+  if (inst || ifInst) {
+    const [body, cond] = inst ? [inst[1], inst[2]] : [ifInst[2], ifInst[1]];
+    const yes = effectSteps(body, src), no = effectSteps(a, src);
+    if (!yes.some(x => x.op === 'manual') && !no.some(x => x.op === 'manual')) return { used: 2, steps: [{ op: 'if', cond, then: yes, else: no, src }] };
   }
   // Sylvan Library
   if ((m = a.match(/^choose (\w+) cards in your hand drawn this turn\.?$/i)) && (m = b.match(/^for each of those cards, pay (\d+) life or put the card on top of your library\.?$/i))) {
@@ -398,6 +411,11 @@ export function effectSteps(text, src) {
     sents[i] = sents[i].replace(ABILITY_WORD, ''); // ability word ("Metalcraft — If …")
     const s = sents[i], ifYouDo = /^if you do, /i.test(sents[i + 1] || '');
     let m;
+    if ((m = s.match(/^at the beginning of (the next end step|the next turn's upkeep|your next upkeep|your next end step), (.+)$/i)) && /^if you (?:do|don't), /i.test(sents[i + 1] || '')) {
+      const inner = effectSteps(`${m[2]} ${sents[++i]}`, src);
+      if (!inner.some(x => x.op === 'manual')) { steps.push({ op: 'delay', step: /upkeep/i.test(m[1]) ? 'upkeep' : 'end', steps: inner, src }); continue; }
+      i--;
+    }
     const comb = combined(sents, i, src);
     if (comb) { steps.push(...comb.steps); i += comb.used - 1; continue; }
     const ifDo = () => { // "If you do, choose two cards … For each of those cards, …": a two-sentence pattern stays together

@@ -160,12 +160,13 @@ function Sheet({ game, id, act, close, onEquip, onPay }) {
   // mana costs open the payment dialog; free ones run right away
   const payFor = (title, cost, run, adjustable = false) => cost.length ? { pay: { title, cost, run, adjustable } } : g => run(g, 0);
   const add = (label, run, keep = false, primary = false) => acts.push({ label, run, keep, primary });
-  const pl = zone === 'battlefield' || zone === 'graveyard' ? { ok: false } : game.playable(id); // hand, command, exile (impulse), library top
+  const pl = zone === 'battlefield' ? { ok: false } : game.playable(id); // hand, command, exile (impulse), library top, graveyard lands
   let needsX = false;
   if (pl.ok) {
     for (const fi of game.castFaces(id)) {
       const cf = c.faces[fi], fa = analyze(cf, c), multi = c.faces.length > 1 ? `: ${cf.name}` : '';
       if (fa.types.includes('land')) { if (zone !== 'command' && !pl.castOnly) add(`Land spielen${multi}`, g => g.playLand(id, fi), false, true); continue; }
+      if (pl.landOnly) continue;
       const cost = pl.life ? [] : game.costOf(id, fi);
       needsX ||= cost.includes('X') || /\bX\b/.test(fa.spellText || '');
       const life = pl.life ? ` (${game.mv(id)} Leben)` : '';

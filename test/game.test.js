@@ -423,3 +423,47 @@ test('Nykthos adds mana equal to devotion of the chosen colour; Urza\'s Saga gai
   assert.equal(g.s.objs[saga].counters.lore, 1);
   assert.equal(g.info(saga).mana.length, 1, 'chapter I: {T}: Add {C}');
 });
+
+test('Clone copies a creature (and its enter trigger); Panharmonicon doubles it', () => {
+  const g = start(['Clone', 'Goblin Instigator', 'Panharmonicon']);
+  put(g, 'Panharmonicon', 'battlefield');
+  Object.assign(g.s.pool, { R: 1, C: 1 });
+  g.cast(put(g, 'Goblin Instigator'));
+  const goblins = () => g.s.zones.battlefield.filter(i => g.s.objs[i].name === 'Goblin').length;
+  assert.equal(goblins(), 2, 'Panharmonicon: the enter trigger happens twice');
+  Object.assign(g.s.pool, { U: 1, C: 3 });
+  const clone = put(g, 'Clone');
+  g.cast(clone);
+  assert.equal(g.s.prompt.type, 'pick');
+  g.answer([g.s.zones.battlefield.find(i => g.s.objs[i].name === 'Goblin Instigator')]);
+  assert.equal(g.face(clone).name, 'Goblin Instigator');
+  assert.equal(g.power(clone), 1);
+  assert.equal(goblins(), 4, 'the copy has the enter trigger, doubled too');
+  g.moveTo(clone, 'hand');
+  assert.equal(g.face(clone).name, 'Clone', 'a copy ends when it leaves');
+});
+
+test('Animate Dead returns a creature and attaches; it dies when the aura leaves', () => {
+  const g = start(['Animate Dead', 'Goblin Chieftain']);
+  const gc = put(g, 'Goblin Chieftain', 'graveyard');
+  Object.assign(g.s.pool, { B: 1, C: 1 });
+  const ad = put(g, 'Animate Dead');
+  g.cast(ad);
+  assert.equal(g.zoneOf(gc), 'battlefield');
+  assert.equal(g.s.objs[ad].attached, gc);
+  assert.equal(g.power(gc), 1, '-1/-0');
+  g.moveTo(ad, 'graveyard');
+  assert.equal(g.zoneOf(gc), 'graveyard');
+});
+
+test('Laboratory Maniac wins instead of losing on an empty library; Cabal Ritual threshold', () => {
+  const g = start(['Laboratory Maniac', 'Cabal Ritual']);
+  put(g, 'Laboratory Maniac', 'battlefield');
+  const cr = put(g, 'Cabal Ritual');
+  Object.assign(g.s.pool, { B: 1, C: 1 });
+  g.cast(cr);
+  assert.equal(g.s.pool.B, 3, 'fewer than seven cards in the graveyard');
+  g.s.zones.library.length = 0;
+  g.drawCards(1);
+  assert.ok(!g.s.over && g.s.opps.every(o => o.out));
+});

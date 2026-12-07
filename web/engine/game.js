@@ -68,7 +68,7 @@ export class Game {
     return id;
   }
   uid() { return 's' + this.s.next++; }
-  card(id) { const o = this.s.objs[id]; return o.token || this.db[key(o.name)] || tok(o.name, '', 'Unknown'); }
+  card(id) { const o = this.s.objs[id]; return o.copy || o.token || this.db[key(o.name)] || tok(o.name, '', 'Unknown'); }
   face(id) { const c = this.card(id); return c.faces[this.s.objs[id].face] || c.faces[0]; }
   base(id) { return analyze(this.face(id), this.card(id)); }
   /** Card analysis plus abilities other permanents grant it ("Lands you control have …", Urza's Saga, Chromatic Lantern). */
@@ -354,8 +354,8 @@ export class Game {
       case 'may': this.ask({ type: 'yesno', modal: true, src, text: st.text, yes: st.then, no: st.else }); break;
       case 'if': {
         const ok = this.cond(st.cond, src);
-        if (ok === null) this.ask({ type: 'yesno', modal: true, src, text: `Ist das erfüllt: „${st.cond}“?`, yes: st.then });
-        else if (ok) this.now(...st.then);
+        if (ok === null) this.ask({ type: 'yesno', modal: true, src, text: `Ist das erfüllt: „${st.cond}“?`, yes: st.then, no: st.else });
+        else this.now(...(ok ? st.then : st.else || []));
         break;
       }
       case 'manual': this.ask({ type: 'manual', modal: false, src, text: st.text }); break;
@@ -388,6 +388,20 @@ export class Game {
       case 'choose': if (s.objs[st.id]) { s.objs[st.id].chosen = st.value; this.log(`${this.nameOf(st.id)}: gewählt ${COLOR_NAME[st.value] || st.value}`); } break;
       case 'monarch': s.monarch = true; this.log('Du bist der Monarch (ziehst am Zugende eine Karte)'); break;
       case 'win': for (const o of s.opps) o.out ||= s.turn || 1; this.log('Du gewinnst das Spiel!'); break;
+      case 'becomeCopy': { // st.id: the copied permanent, src: the clone
+        const ex = this.base(src).entersCopy?.except || '', c = structuredClone(this.card(st.id)), f = c.faces[s.objs[st.id].face] || c.faces[0];
+        c.faces = [f];
+        if (/isn't legendary|not legendary/i.test(ex)) f.typeLine = f.typeLine.replace(/\bLegendary /, '');
+        if (/artifact in addition/i.test(ex) && !/\bArtifact\b/.test(f.typeLine)) f.typeLine = `Artifact ${f.typeLine}`;
+        if (/has haste/i.test(ex)) c.keywords = [...c.keywords, 'Haste'];
+        Object.assign(s.objs[src], { copy: c, face: 0 });
+        this.log(`${s.objs[src].name} kopiert ${c.name}`);
+        if (/additional \+1\/\+1 counter/i.test(ex) && this.is(src, 'creature')) this.addCounters(src, '+1/+1', 1);
+        if (this.is(src, 'planeswalker')) s.objs[src].counters.loyalty = (+f.loyalty || 0) + (/additional loyalty counter/i.test(ex) ? 1 : 0);
+        this.emit('enter', [src]);
+        break;
+      }
+      case 'entered': this.emit('enter', [st.id]); break;
       case 'lose': s.over ||= `Verloren: ${this.nameOf(src)}`; break;
       case 'manaColors': for (const c of COLORS) if (this.bf.some(x => this.colorsOf(x).includes(c))) s.pool[c]++; break;
       case 'manaAny': {
@@ -501,7 +515,7 @@ export class Game {
     if ((m = t.match(/^you have (\w+) or (more|fewer) cards in (?:your )?hand$/i))) return m[2] === 'more' ? s.zones.hand.length >= num(m[1]) : s.zones.hand.length <= num(m[1]);
     if ((m = t.match(/^(?:there are )?(\w+) or more (.*?)cards are in your graveyard$|^there are (\w+) or more (.*?)cards in your graveyard$/i))) return this.count({ k: 'zone', zone: 'graveyard', filter: m[2] || m[4] || '' }, src) >= num(m[1] || m[3]);
     if ((m = t.match(/^you have (\d+) or more life$/i))) return s.life >= +m[1];
-    if (/^it's your turn$/i.test(t)) return true;
+    if (/^it's your turn$/i.test(t) || /^you search(?:ed)? your library this way$/i.test(t)) return true;
     if (/^it's not your turn$/i.test(t)) return false;
     if (/^you control (?:your|a) commander$/i.test(t)) return this.bf.some(x => s.objs[x].cmdr);
     if (/^you're the monarch$/i.test(t)) return !!s.monarch;
@@ -656,13 +670,15 @@ export class Game {
   emit(ev, ids = [], amounts = {}, attachedTo = {}) {
     const s = this.s, LEAVING = ['dies', 'leave', 'toGrave', 'sacrifice', 'discard'];
     const leaving = ids.filter(id => LEAVING.includes(ev) && !this.bf.includes(id));
+    const etb2 = ev === 'enter' ? this.bf.filter(x => this.base(x).repl.includes('etb2')).length : 0; // Panharmonicon
+    const times = id => 1 + (etb2 && (this.is(id, 'artifact') || this.is(id, 'creature')) ? etb2 : 0);
     const watchers = [...this.bf, ...leaving, ...s.zones.graveyard.filter(id => !leaving.includes(id) && this.base(id).triggers.some(t => t.zone === 'graveyard'))];
     for (const w of watchers) {
       if (!s.objs[w]) continue;
       const inGrave = s.zones.graveyard.includes(w) && !leaving.includes(w);
       for (const t of this.info(w).triggers) {
         if (t.ev !== ev || inGrave !== (t.zone === 'graveyard')) continue;
-        if (t.self) { if (ids.includes(w)) this.trigger(w, t, amounts[w], w); continue; }
+        if (t.self) { if (ids.includes(w)) for (let k = times(w); k--;) this.trigger(w, t, amounts[w], w); continue; }
         if (t.attached) { for (const id of ids) if ((attachedTo[w] ?? s.objs[w].attached) === id) this.trigger(w, t, amounts[id], id); continue; }
         if (ev === 'draw') { if (t.filter !== 'second' || s.draws === 2) this.trigger(w, t); continue; }
         if (ev === 'castNth') { if (num(t.filter) === s.spells) this.trigger(w, t, undefined, ids[0]); continue; }
@@ -670,7 +686,7 @@ export class Game {
         const other = /\b(another|other)\b/i.test(t.filter);
         const hits = ids.filter(id => s.objs[id] && (!other || id !== w) && this.matches(id, t.filter, w));
         if (t.batch) { if (hits.length) this.trigger(w, t, hits.some(id => amounts[id] != null) ? hits.reduce((n, id) => n + (amounts[id] || 0), 0) : undefined, hits[0]); }
-        else hits.forEach(id => this.trigger(w, t, amounts[id], id));
+        else hits.forEach(id => { for (let k = times(id); k--;) this.trigger(w, t, amounts[id], id); });
       }
     }
   }
@@ -680,6 +696,7 @@ export class Game {
     const s = this.s;
     for (let i = 0; i < n; i++) {
       const id = s.zones.library.shift();
+      if (!id && this.bf.some(x => this.base(x).repl.includes('labman'))) { this.exec({ op: 'win' }); return; }
       if (!id) { s.over ||= 'Verloren: Von einer leeren Bibliothek gezogen.'; return; }
       s.zones.hand.push(id);
       s.objs[id].drawnTurn = s.turn;
@@ -725,7 +742,8 @@ export class Game {
     const s = this.s, o = s.objs[id], wasCreature = this.base(id).types.includes('creature');
     const att = {}; // "Whenever equipped creature dies": what was attached to it as it left
     for (const x of this.bf) if (s.objs[x].attached === id) { att[x] = id; s.objs[x].attached = null; }
-    Object.assign(o, { tapped: false, counters: {}, mod: { p: 0, t: 0 }, attacking: null, attached: null, sick: false, damage: 0, gained: [], grants: [], chosen: null, kicked: false });
+    if (this.base(id).reanimate && this.bf.includes(o.attached)) s.queue.push({ op: 'move', id: o.attached, to: 'graveyard', sac: true }); // Animate Dead leaves
+    Object.assign(o, { tapped: false, counters: {}, mod: { p: 0, t: 0 }, attacking: null, attached: null, sick: false, damage: 0, gained: [], grants: [], chosen: null, kicked: false, copy: null });
     if (to === 'graveyard' && wasCreature) this.emit('dies', [id], {}, att);
     if (to === 'graveyard') this.emit('toGrave', [id]);
     if (how.sac) this.emit('sacrifice', [id]);
@@ -734,7 +752,7 @@ export class Game {
   }
 
   enter(ids, o = {}) {
-    const s = this.s;
+    const s = this.s, deferred = [];
     for (const id of ids) {
       const obj = s.objs[id], a = this.info(id), et = a.entersTapped;
       Object.assign(obj, { tapped: !!o.tapped, sick: true, counters: {}, mod: { p: 0, t: 0 }, attacking: null, damage: 0 });
@@ -743,6 +761,12 @@ export class Game {
       if (a.entersOther) this.addCounters(id, a.entersOther.kind, a.entersOther.n === 'X' ? obj.x || 0 : num(a.entersOther.n) || 0);
       if (a.choose) this.askChoice(id, a.choose);
       if (a.chapters.length) this.addLore(id);
+      const cands = a.entersCopy ? this.bf.filter(x => x !== id && this.matches(x, a.entersCopy.filter, id)) : [];
+      if (cands.length) { // clone: its enter triggers wait until it knows what it copies
+        deferred.push(id);
+        this.ask({ type: 'pick', modal: true, ids: cands, n: 1, upTo: true, then: [{ op: 'becomeCopy', src: id }], else: [{ op: 'entered', id }], src: id, text: `${obj.name}: Als Kopie von … ins Spiel (optional)` });
+      }
+      if (a.reanimate) this.now({ op: 'pick', zone: 'graveyard', filter: 'creature', n: 1, then: [{ op: 'move', to: 'battlefield' }, { op: 'attach', toIt: true }], verb: 'Zurück aufs Schlachtfeld', src: id });
       if (a.enchant && !/player|opponent/i.test(a.enchant)) {
         const ids = this.bf.filter(x => x !== id && this.matches(x, a.enchant));
         if (ids.length) this.ask({ type: 'attach', modal: true, id, ids, text: `${obj.name}: Woran anlegen? (Enchant ${a.enchant})` });
@@ -759,7 +783,7 @@ export class Game {
         else if (met === null) this.ask({ type: 'yesno', modal: true, src: id, text: `${obj.name} kommt getappt ins Spiel, außer: „${et.unless}“. Ist das erfüllt?`, no: [{ op: 'tap', id }] });
       }
     }
-    this.emit('enter', ids);
+    this.emit('enter', ids.filter(id => !deferred.includes(id)));
   }
 
   /** "As ~ enters, choose a creature type / a color (other than red) / a basic land type". */
@@ -926,6 +950,7 @@ export class Game {
   playable(id) {
     const s = this.s, o = s.objs[id], z = this.zoneOf(id);
     if (z === 'hand' || z === 'command') return { ok: true };
+    if (z === 'graveyard') return { ok: this.is(id, 'land') && this.bf.some(x => this.base(x).playGrave), landOnly: true }; // Crucible, Ramunap
     if (z === 'exile' && (o.adventure || o.mayPlay >= s.turn)) return { ok: true, castOnly: o.castOnly };
     if (z === 'library' && s.zones.library[0] === id) {
       for (const x of this.bf) {
@@ -985,7 +1010,7 @@ export class Game {
   cast(id, { face = 0, x = 0, flashback = false, adjust = 0, kicked = false } = {}) {
     this.guard();
     const s = this.s, o = s.objs[id], from = this.zoneOf(id), pl = this.playable(id);
-    const allowed = flashback ? from === 'graveyard' : pl.ok;
+    const allowed = flashback ? from === 'graveyard' : pl.ok && !pl.landOnly;
     if (!allowed) throw new Error('Von hier aus kannst du diese Karte nicht wirken.');
     let cost = addGeneric(this.costOf(id, face, flashback), adjust);
     if (kicked) cost = [...cost, ...(this.base(id).kicker || [])];

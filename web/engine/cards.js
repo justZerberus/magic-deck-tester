@@ -1,7 +1,7 @@
 // Oracle text analysis: turns Scryfall card text into rule hooks
 // (mana abilities, activated/loyalty abilities, triggers, untap and enter rules).
 import { parseCost, parseAdd, COLORS as COLORS_ALL } from './mana.js';
-import { effectSteps, amount, filterOk } from './effects.js';
+import { effectSteps, amount, filterOk, ABILITY_WORD } from './effects.js';
 
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 export const num = w => NUM[String(w).toLowerCase()] ?? (/^\d+$/.test(w) ? +w : null);
@@ -17,7 +17,7 @@ const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Replace self references (full name, short legendary name, "this creature") with "~". */
 export function selfRefs(text, name) {
-  const names = [name, name.split(',')[0]].filter((n, i, a) => n && a.indexOf(n) === i).sort((a, b) => b.length - a.length);
+  const names = [name, name.split(',')[0], name.split(' of the ')[0]].filter((n, i, a) => n && a.indexOf(n) === i).sort((a, b) => b.length - a.length);
   let t = text;
   for (const n of names) t = t.replace(new RegExp(`\\b${esc(n)}\\b`, 'g'), '~');
   return t.replace(/\bthis (creature|artifact|enchantment|land|planeswalker|permanent|card|spell|battle|equipment|vehicle|aura|saga|token)\b/gi, '~');
@@ -135,6 +135,7 @@ const EVENT_TRIGGERS = [
   [/^whenever you cast (.+?spells?(?: of the chosen type)?)/i, 'cast'],
   [/^whenever you draw (?:a card|your (second) card each turn)/i, 'draw'],
   [/^whenever you gain life/i, 'gainLife'],
+  [/^whenever an opponent loses life/i, 'oppLoseLife'],
 ];
 
 /** "At the beginning of your upkeep, if ~ is tapped, it deals 1 damage to you." -> trigger hook */
@@ -194,6 +195,8 @@ const REPLACEMENTS = [
   [/^if one or more \+1\/\+1 counters would be put on a creature you control, twice that many \+1\/\+1 counters are put on (?:it|that creature) instead\.?$/i, 'plus2'],
   [/^if one or more \+1\/\+1 counters would be put on (?:a creature|a permanent|an artifact or creature) you control, that many plus one \+1\/\+1 counters are put on (?:it|that creature|that permanent) instead\.?$/i, 'plus1'],
   [/^if you would gain life, you gain twice that much life instead\.?$/i, 'life2'],
+  [/^if you would draw a card while your library has no cards in it, you win the game instead\.?$/i, 'labman'],
+  [/^if (?:an artifact or creature|a permanent|a creature) entering(?: the battlefield)? causes a triggered ability of (?:a|another) permanent you control to trigger, that ability triggers an additional time\.?$/i, 'etb2'],
 ];
 
 /** Lines with no effect in a goldfish game: they only restrict or punish opponents, or are about blocking/targeting. */
@@ -207,6 +210,7 @@ export const GOLDFISH_NOOP = new RegExp([
   '^~ can be your commander', "^untap all (?:permanents|creatures|lands) you control during each other player's untap step",
   "^if a (?:card|creature|source) (?:an opponent|you don't)", "^players can't", '^each player can\'t', "^during your turn, (?:your )?opponents",
   "^if an opponent would", "^creatures your opponents control", "^(?:cards|permanents|spells) your opponents (?:own|control|cast)",
+  "during each other player's untap step", '^play with the top card of your library revealed', '\\ban opponent owns\\b', '\\bspell or ability\\b',
 ].join('|'), 'i');
 
 /** "Lands you control have "{T}: Add one mana of any color."" -> abilities granted to matching permanents. */
@@ -251,7 +255,7 @@ export function analyze(face, card = {}) {
       a.chapters.push({ n: m[1].split(', ').map(r => ROMAN[r]), effect: m[2] });
       continue;
     }
-    let body = line.replace(/^[A-Z][\w' ,-]*? — /, ''); // ability word ("Landfall — ")
+    let body = line.replace(ABILITY_WORD, ''); // ability word ("Landfall — ")
     if ((m = body.match(/\bas (?:~|it) enters(?: the battlefield)?, (?:you )?choose (?:a|an) (.+?)\.?$/i))) {
       a.choose = m[1].replace(/\.$/, '');
       body = body.slice(0, m.index).trim();
@@ -259,6 +263,7 @@ export function analyze(face, card = {}) {
     }
     if ((m = body.match(/^kicker ((?:\{[^}]+\})+)$/i))) a.kicker = parseCost(m[1]);
     else if ((m = body.match(/^enchant (.+)$/i))) a.enchant = m[1];
+    else if ((m = body.match(/^each spell you cast that's (.+?) costs \{(\d+)\} less to cast\.?$/i)) && plainFilter(m[1])) a.reductions.push({ filter: m[1], n: +m[2] });
     else if ((m = body.match(/^(.*?)spells(?: you cast)?( of the chosen type)? cost \{(\d+)\} (less|more) to cast\.?$/i)) && plainFilter(m[1])) {
       a.reductions.push({ filter: m[1].trim() + (m[2] ? ' of the chosen type' : ''), n: m[4].toLowerCase() === 'less' ? +m[3] : -m[3] });
     }
@@ -273,12 +278,18 @@ export function analyze(face, card = {}) {
     else if ((m = body.match(/^~'s power and toughness are each equal to (.+?)\.?$/i)) && amount(m[1])) a.cda = { p: amount(m[1]), t: amount(m[1]) };
     else if ((m = body.match(/^~'s power is equal to (.+?)\.?$/i)) && amount(m[1])) a.cda = { p: amount(m[1]) };
     else if ((st = REPLACEMENTS.find(([re]) => re.test(body)))) a.repl.push(st[1]);
-    else if ((m = body.match(/^whenever (enchanted land|a land you control|you tap (?:a|an) (.+?) for mana|(?:a|an) (.+?) you control is tapped for mana)(?: is tapped for mana)?, (?:its controller|you) adds? (?:an )?additional (.+?)(?: to (?:your|their) mana pool)?\.?$/i))) {
+    else if ((m = body.match(/^whenever (enchanted (?:land|forest|plains|island|swamp|mountain)|a land you control|you tap (?:a|an) (.+?) for mana|(?:a|an) (.+?) you control is tapped for mana)(?: is tapped for mana)?, (?:(?:its controller|you) )?adds? (?:an )?additional (.+?)(?: to (?:your|their) mana pool)?\.?$/i))) {
       a.manaTrig.push({ attached: /enchanted/i.test(m[1]), filter: m[2] || m[3] || (/land/i.test(m[1]) ? 'land' : ''), add: m[4] });
     }
-    else if ((m = body.match(/^you may (play lands|cast spells|play lands and cast spells|cast (.+?) spells|play cards)(?: and (?:play lands|cast spells))? from the top of your library\.?$/i))) {
-      a.playTop = { lands: /lands|cards/i.test(m[1]) || /lands/i.test(body), spells: /spells|cards/i.test(body) ? (m[2] || '') : null };
+    else if ((m = body.match(/^you may (play lands|cast spells|play lands and cast spells|cast (.+?) spells|play cards)(?: and (?:play lands|cast spells))? from the top of your library\.?( if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost\.?)?$/i))) {
+      a.playTop = { lands: /lands|cards/i.test(m[1]) || /lands/i.test(body.split('.')[0]), spells: /spells|cards/i.test(body.split('.')[0]) ? (m[2] || '') : null, life: !!m[3] };
     }
+    else if (/^you may play lands from your graveyard\.?$/i.test(body)) a.playGrave = true;
+    else if ((m = body.match(/^(?:you may have ~ enter(?: the battlefield)? as|as ~ enters(?: the battlefield)?, you may have it become) a copy of (?:any|a|an) (.+?)(?: on the battlefield)?(?: until end of turn)?(?:,? except (.+?))?\.?$/i)) && filterOk(m[1].replace(/ you control$/i, ''))) {
+      a.entersCopy = { filter: m[1], except: m[2] || '' };
+    }
+    else if (/^when ~ enters, if it's on the battlefield, it loses "enchant creature card in a graveyard"/i.test(body) && /graveyard/i.test(a.enchant || '')) a.reanimate = true; // Animate Dead family
+    else if (a.reanimate && /^when ~ leaves the battlefield, (?:that creature's controller sacrifices it|sacrifice that creature)\.?$/i.test(body)) continue;
     else if (/^you may look at the top card of your library(?: any time)?\.?$/i.test(body)) a.noop.push(line);
     else if (/^if you cast a spell this way, pay life equal to its mana value rather than pay its mana cost\.?$/i.test(body) && a.playTop) a.playTop.life = true;
     else if (/^skip your draw step\.?$/i.test(body)) a.skipDraw = true;
