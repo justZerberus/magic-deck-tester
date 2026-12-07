@@ -170,7 +170,7 @@ function nextStep(s) {
 
 function beginTurn(s) {
   const t = s.turn;
-  if (t.n > 0) t.active = nextSeat(s, t.active); // 800.4k: players who left get no turn
+  if (t.n > 0) do t.active = nextSeat(s, t.active); while (s.players[t.active].dummy); // 800.4k: players who left get no turn; dummies get none
   t.n++;
   s.players[t.active].lastTurn = t.n;
   s.players[t.active].landsPlayed = 0;
@@ -207,9 +207,10 @@ const cheapest = (s, ids, n, desc) => [...ids].sort((a, b) => (ch(s, s.objs[a]).
 
 function start(s) {
   const n = s.players.length;
-  s.turn.active = int(s, n); // 103.1
-  for (const p of s.players) { shuffleLibrary(s, p.seat); draw(s, p.seat, 7); } // 103.3, 103.5
-  const mulls = Array(n).fill(0), kept = new Set();
+  const real = s.players.filter(p => !p.dummy).map(p => p.seat);
+  s.turn.active = real[int(s, real.length)]; // 103.1
+  for (const seat of real) { shuffleLibrary(s, seat); draw(s, seat, 7); } // 103.3, 103.5
+  const mulls = Array(n).fill(0), kept = new Set(s.players.filter(p => p.dummy).map(p => p.seat));
   for (let round = 0; kept.size < n; round++) { // 103.5: declare in turn order, then all mulligans at once
     const again = [];
     for (const seat of apnap(s, s.turn.active)) {
@@ -749,6 +750,7 @@ function safe(fn) { try { return fn(); } catch (e) { if (e instanceof Ask || e i
 /** Arena-style auto-pass: halt only when the player can do something and wants to (stops, stack, full control). */
 function autoPass(s, seat) {
   const p = s.players[seat];
+  if (p.dummy) return true;
   if (p.settings.fullControl) return false;
   if (legalActions(s, seat).length <= 1) return true;
   if (s.stack.length) return s.objs[s.stack.at(-1)].ctrl === seat; // your own spell on top: let it resolve

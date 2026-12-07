@@ -16,7 +16,7 @@ export function sba(s) {
   for (const p of s.players) {
     if (p.lost) continue;
     if (p.life <= 0) lose.push([p.seat, 'hat 0 oder weniger Leben']); // 704.5a
-    else if (p.drewEmpty) lose.push([p.seat, 'musste aus leerer Bibliothek ziehen']); // 704.5b
+    else if (p.drewEmpty && !p.dummy) lose.push([p.seat, 'musste aus leerer Bibliothek ziehen']); // 704.5b
     else if (p.poison >= 10) lose.push([p.seat, 'hat 10 Giftmarken']); // 704.5c
     else if (Object.values(p.cmdDamage).some(n => n >= 21)) lose.push([p.seat, 'hat 21 Kampfschaden von einem Commander']); // 704.6c, 903.10a
   }
@@ -73,8 +73,12 @@ export function leave(s, seat, why = 'gibt auf') {
   for (const id of [...s.stack]) { const o = s.objs[id]; if (o?.ability && o.ctrl === seat) vanish(s, id); }
   for (const id of [...s.battlefield]) if (s.objs[id].ctrl === seat) move(s, id, 'exile'); // still controlled -> exiled
   if (s.combat) for (const [id, a] of Object.entries(s.combat.attackers)) if (a.target === `p${seat}`) a.target = null; // 800.4e
-  const alive = living(s);
-  if (alive.length <= 1) { s.over = true; s.winner = alive[0] ?? null; log(s, alive.length ? `${s.players[alive[0]].name} gewinnt.` : 'Unentschieden.'); return; }
+  const alive = living(s), real = alive.filter(x => !s.players[x].dummy);
+  if (alive.length <= 1 || !real.length) { // only dummies left: the goldfish game is lost
+    s.over = true; s.winner = real.length === 1 ? real[0] : null;
+    log(s, s.winner != null ? `${s.players[s.winner].name} gewinnt.` : alive.length ? 'Verloren.' : 'Unentschieden.');
+    return;
+  }
   s.turn.passes = 0;
   if (s.turn.priority === seat) s.turn.priority = nextSeat(s, seat);
 }

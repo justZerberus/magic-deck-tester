@@ -112,3 +112,19 @@ test('simulation: four bots with the bundled decks play to a winner, invariants 
     assert.ok(s.over && s.winner != null, `Partie ${g} hat einen Sieger`);
   }
 });
+
+test('solo: goldfish dummies take no turns, never decide, and the game is won when they are dead', () => {
+  const dummy = i => ({ name: `Gegner ${i}`, cards: [], commanders: [], dummy: true });
+  let s = newGame({ players: [{ ...decks[0], name: 'Du' }, dummy(1), dummy(2)], seed: 3 });
+  for (let i = 0; i < 3000 && s.turn.n < 7; i++) {
+    assert.equal(s.turn.active, 0);
+    if (s.decision) assert.equal(s.decision.seat, 0);
+    s = s.decision ? act(s, 0, { type: 'answer', value: s.decision.ask.default }) : pass(s);
+  }
+  assert.ok(s.turn.n >= 7 && !s.players.some(p => p.lost));
+  s.players[1].life = 0;
+  s.players[2].life = 0;
+  s = s.decision ? act(s, 0, { type: 'answer', value: s.decision.ask.default }) : pass(s);
+  assert.equal(s.winner, 0);
+  assert.ok(s.over);
+});

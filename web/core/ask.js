@@ -32,6 +32,7 @@ export const answersUsed = () => rt.i;
  * A choose/mode question with no real choice (exactly min = max options) is answered without asking.
  */
 export function ask(s, q) {
+  if (s.players[q.seat]?.dummy) return q.default; // goldfish opponents decide nothing
   if ((q.kind === 'choose' || q.kind === 'mode') && q.min === q.max && q.options.length === q.min) return q.options.map(o => o.i ?? o);
   if (q.kind === 'choose' && q.max === 0) return [];
   if (rt.i < rt.answers.length) {

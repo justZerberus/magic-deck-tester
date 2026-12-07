@@ -17,7 +17,8 @@ export const defaultSettings = bot => ({
 });
 
 /**
- * New game. players: [{name, cards: [{name, qty}], commanders: [name], bot?: 'easy'|'medium'|'hard'}], seed: integer.
+ * New game. players: [{name, cards: [{name, qty}], commanders: [name], bot?: 'easy'|'medium'|'hard', dummy?: true}], seed: integer.
+ * A dummy is a goldfish opponent (solo mode): no cards, no turns, always passes, never asked; it can be attacked and lose.
  * The game starts with the mulligan (game.js start()).
  */
 export function createState({ players, seed = 1 }) {
@@ -29,7 +30,7 @@ export function createState({ players, seed = 1 }) {
     combat: null, decision: null, log: [], over: false, winner: null,
   };
   players.forEach((p, seat) => {
-    const pl = { seat, name: p.name, bot: p.bot || null, life: 40, poison: 0, lost: false, library: [], hand: [], graveyard: [],
+    const pl = { seat, name: p.name, bot: p.bot || null, dummy: !!p.dummy, life: 40, poison: 0, lost: false, library: [], hand: [], graveyard: [],
       pool: emptyPool(), landsPlayed: 0, lastTurn: -1, cmdDamage: {}, drewEmpty: false, commanders: [], settings: defaultSettings(p.bot) };
     s.players.push(pl);
     const cmd = new Set((p.commanders || []).map(key));

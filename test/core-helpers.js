@@ -14,7 +14,7 @@ loadCards(JSON.parse(readFileSync(new URL('./data/cards.json', import.meta.url),
  * stops everywhere (fullControl) unless fullControl: false.
  */
 export function table(spec, { active = 0, step = 'main1', fullControl = true, seed = 7 } = {}) {
-  const s = createState({ players: spec.map((p, i) => ({ name: `P${i + 1}`, cards: [], commanders: [] })), seed });
+  const s = createState({ players: spec.map((p, i) => ({ name: `P${i + 1}`, cards: [], commanders: [], dummy: p.dummy })), seed });
   spec.forEach((p, seat) => {
     const pl = s.players[seat];
     pl.settings.fullControl = fullControl;
