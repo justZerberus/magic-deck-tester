@@ -7,7 +7,9 @@ import { ch, hasKw, log, living } from '../state.js';
 import { obj } from '../zones.js';
 import { isPlayerRef, seatOf, playerRef, protectedFrom } from '../ops.js';
 import { ask, Ask, Illegal } from '../ask.js';
-import { def } from '../db.js';
+import { def, TYPE_WORDS } from '../db.js';
+import { manual } from '../manual.js';
+import { nodeFeatures, missing } from './features.js';
 import { kwParams } from '../keywords.js';
 import { readOnly } from '../statics.js';
 
@@ -164,15 +166,15 @@ export function checkTargets(s, sa, tree) {
   return !any || legal;
 }
 
-/** 608.2c: follow the instructions in order. Unsupported parts are logged and skipped (manual fallback: M8). */
+/** 608.2c: follow the instructions in order. A part the engine lacks is done by hand (manual.js). */
 export function execute(s, sa, tree) {
   for (const { key, p } of tree) {
     sa.chain.push(key);
     sa.cur = key;
-    const api = apiOf(p), fn = EFFECTS[api];
-    if (!fn) { log(s, `Nicht automatisch: ${api} (${def(sa.def).name})`); continue; }
+    const api = apiOf(p), fn = EFFECTS[api], gaps = fn ? nodeGaps(def(sa.def).faces[sa.faceIndex], key, p) : [`api:${api}`];
     try {
       if (!conditionsHold(s, sa, p.AB || p.SP ? { ...p, IsPresent: undefined } : p)) continue; // IsPresent$ of an ability is a restriction on activating it (602.5b)
+      if (gaps.length && !manual(s, sa, p, gaps, !!fn)) continue; // M8: the player does it by hand, or lets the engine try
       if (p.UnlessCost && unlessPaid(s, sa, p) !== (p.UnlessSwitched === 'True')) continue; // switched: only if paid
       if (p.OptionalDecider && !optionalYes(s, sa, p)) continue; // "you may"
       if (p.RememberTargets === 'True') sa.remembered.push(...(sa.targets[key] || [])); // before fn: the old ids stay readable as LKI
@@ -180,10 +182,21 @@ export function execute(s, sa, tree) {
       if (p.RememberObjects) sa.remembered.push(...defined(s, sa, p.RememberObjects));
     } catch (e) {
       if (e instanceof Ask || e instanceof Illegal) throw e;
-      // shortcut: the effect may have done part of its work; manual fallback per ability comes with M8
+      // shortcut: the effect may have done part of its work before failing; the player finishes it by hand
       log(s, `Nicht automatisch: ${api} (${def(sa.def).name}): ${e.message}`);
+      manual(s, sa, p, [e.message]);
     }
   }
+}
+
+/** Features of one node of the card's script the engine doesn't support (costs are paid before, not here); cached per face. */
+const GAPS = new WeakMap();
+function nodeGaps(face, key, p) {
+  if (!/^A\d+$/.test(key) && !(key in face.svars)) return []; // keyword abilities and their svars are the engine's own
+  let m = GAPS.get(face);
+  if (!m) GAPS.set(face, (m = new Map()));
+  if (!m.has(key)) m.set(key, missing(nodeFeatures(p, face, TYPE_WORDS)).filter(f => !f.startsWith('cost:')));
+  return m.get(key);
 }
 
 /** Hooks set by game.js: "… unless [player] pays [cost]" (118.12) and casting a spell during resolution (Play). */

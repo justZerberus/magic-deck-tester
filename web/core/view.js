@@ -2,11 +2,14 @@
 import { ch } from './state.js';
 import { legalActions } from './game.js';
 import { readOnly } from './statics.js';
+import { def } from './db.js';
+import { manaSources } from './mana.js';
 
 export function chars(s, o) {
-  const c = ch(s, o);
+  const c = ch(s, o), gaps = (def(o.def)?.gaps || []).filter(g => g.face === (o.face || 0)).map(g => g.text); // M8: what is done by hand
   return { name: c.name, types: c.types, subtypes: c.subtypes, supertypes: c.supertypes, colors: c.colors, p: c.p, t: c.t,
-    loyalty: c.loyalty, keywords: c.keywords, cmc: c.cmc, cost: c.cost, text: c.face?.text || '', image: c.face?.image || null };
+    loyalty: c.loyalty, keywords: c.keywords, cmc: c.cmc, cost: c.cost, text: c.face?.text || '', image: c.face?.image || null,
+    ...(gaps.length && { gaps }) };
 }
 
 /** View for `seat` (null: spectator). */
@@ -29,5 +32,6 @@ function viewOf(s, seat) {
     objs, cards, turn: { ...s.turn }, combat: s.combat, log: s.log.slice(-100), over: s.over, winner: s.winner,
     decision: d ? (mine ? { seat: d.seat, ask: d.ask, cancelable: d.cancelable && d.journal.seat === seat } : { seat: d.seat, kind: d.ask.kind }) : null,
     actions: seat != null ? legalActions(s, seat) : [],
+    mana: seat != null && s.turn.priority === seat && !d && !s.over ? manaSources(s, seat).map(m => ({ id: m.id, options: m.options })) : [], // 605.3a: tap for mana ahead
   };
 }

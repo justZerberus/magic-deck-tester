@@ -56,8 +56,12 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 ## M7 Netzwerk auf neuem Kern
 - [ ] Austauschbarer Transport, Test mit zwei Transporten im Speicher (fremde Hände nie sichtbar, Aktionen fremder Plätze abgelehnt), Wiederverbinden. Gastgeber-Zustand, Aktionen als Nachrichten und Sichten pro Gerät laufen seit M6.
 
-## M8 Rückfallebenen
-- [ ] Oracle-Adapter, „manuell ausführen“ pro Fähigkeit
+## M8 Rückfallebene „von Hand“
+- [x] Pro Effektknoten: fehlt ein Baustein oder Parameter (`missing` aus `features.js`), fragt die Engine `manual` („von Hand ausführen“, mit Text und fehlenden Merkmalen); kennt sie den Effekt, bietet sie „Automatisch versuchen“ an. Bricht ein Effekt mit Fehler ab, ebenfalls (`web/core/manual.js`)
+- [x] Werkzeuge als prüfbare Änderungen (`editError`, Vertrauensgrenze für Gäste): verschieben, Marken, tappen, +X/+X bis Zugende, anlegen, Leben, ziehen, mischen, Spielsteine. Während der Frage sind sie Antworten (Wiederholung bleibt deterministisch), sonst die Aktion `{type: 'manual', edits}` mit Priorität
+- [x] Karten mit unbekannten Zielen oder Kosten und Karten ohne Forge-Skript „von Hand wirken“, Fähigkeiten mit Lücken „von Hand aktivieren“: Mana, Tappen, Leben usw. zahlt die Engine, den Rest der Spieler; Auren von Hand fragen, was sie verzaubern
+- [x] Spielfeld: Dialog, Werkzeuge in der Kartenansicht, ☰ → „Von Hand“, Mana vorab erzeugen (`view.mana`), Lücken pro Karte in der Ansicht und im Protokoll beim Betreten des Spielfelds; Bots ignorieren Aktionen „von Hand“
+- Oracle-Adapter verworfen: Sein „versteht die Karte“ zählt auch Schritte, die im Goldfish nichts taten, und er wäre ein zweites Regelmodell neben Forge (Stapel, Ersetzung, Layer). `engine/cards.js`/`effects.js` bleiben nur für den Vergleich in `tools/coverage.mjs`.
 
 ## M9 ff. Abdeckung
 - [ ] Top 1000 ≥ 90 %
@@ -66,7 +70,7 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 
 ## Bekannte Lücken im neuen Kern
 
-Stand nach M6. Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
+Stand nach M8. Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
 
 **Regeln, die noch fehlen**
 
@@ -96,12 +100,12 @@ Stand nach M6. Welche Bausteine Karten noch brauchen, misst `node tools/coverage
 | Bots kennen ihr Mana nur grob (ungetappte Länder und Manasteine) und nehmen nie Mana von Hand | – | M9 |
 | Invariante „Manapool leer zwischen Segmenten“ fehlt: dafür bräuchte die Prüfung den Verlauf; die Engine leert die Pools selbst (500.4) | – | bleibt |
 | Automatisches Tappen sucht gierig und kann ausgefallene Lösungen übersehen; der Spieler kann von Hand tappen | 601.2g | bleibt |
-| Karten ohne Forge-Skript haben keine Fähigkeiten | – | M8 (Oracle-Parser) |
-| Kein Eingreifen von Hand (Karte bewegen, Marken, Leben ändern); kam mit der alten Engine weg | – | M8 |
-| Mana nur im Bezahldialog tappen; die Aktion `mana` gibt es im Kern, im Spielfeld nicht | 117.1d | M8 |
+| Karten ohne Forge-Skript: nur Werte von Scryfall, alle Fähigkeiten von Hand | – | M9 |
+| Statische Fähigkeiten und Auslöser mit fehlenden Bausteinen wirken nicht (nur Hinweis im Protokoll); Fähigkeiten und Effekte fragen „von Hand“ | – | M9 (Bausteine) |
+| Von Hand gewirkte Zauber und Fähigkeiten haben keine Ziele: Fluchsicher, Schutz und „alle Ziele ungültig“ prüft der Spieler; restliche Kosten zahlt er beim Wirken von Hand | 601.2c, 608.2b | bleibt |
+| Von Hand aufs Schlachtfeld gebrachte Karten kontrolliert der Handelnde | – | bleibt |
 | Stapel zeigt Ziele als Namen, keine Pfeile; Zielwahl im Dialog statt auf dem Spielfeld | – | bleibt vorerst |
 | Kein Rückgängig (wie Arena); nur „Abbrechen“ beim Wirken und Aktivieren | – | bleibt |
-| Nicht unterstützte Teile einer Fähigkeit werden übersprungen und protokolliert; Karten mit nicht unterstützten Zielen oder Kosten werden nicht angeboten | – | M8 („manuell ausführen“) |
 
 **Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 7.12.2026; Zahl = Karten, die ihn brauchen): Schaden-Ersetzung `repl:DamageDone` 438, Ersetzungen in Effekten `api:Effect.ReplacementEffects` 397, „as … enters“ `kw:ETBReplacement` 391, Ziel ohne Effekt `api:TargetOnly` 356, Fähigkeiten verleihen `static:Continuous.AddAbility` 322, Kopie eines Permanents `api:CopyPermanent` 315, `api:ImmediateTrigger` 284, `api:RepeatEach` 272, `api:ChooseCard` 266, `api:Regenerate` 266, Sagas `kw:Chapter` 236, `kw:Crew` 185, `kw:Morph` 153.
 

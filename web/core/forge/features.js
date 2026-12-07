@@ -108,6 +108,12 @@ export function scriptParts(block, types) {
 }
 
 export const scriptFeatures = (block, types) => new Set(scriptParts(block, types).flatMap(p => [...p.feats]));
+/** Features of one ability node alone (not its sub-abilities): what executing just this node needs. */
+export function nodeFeatures(p, face, types) {
+  const out = new Set();
+  walk(p, 'api', face, types, out, new Set(Object.keys(face.svars || {})));
+  return out;
+}
 export const missing = feats => [...feats].filter(f => !supported(f));
 
 /** All type words of the scripts (card types, supertypes, subtypes). */

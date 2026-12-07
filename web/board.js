@@ -2,6 +2,7 @@
 // local play, bots and players on other devices all go through the same `send(action)`.
 import { html, useState, useEffect, useRef } from './vendor/preact-htm.js';
 import { Sym, Text, Cost, useTokenImage } from './ui.js';
+import { TOKENS } from './core/manual.js';
 
 export const STEP_NAMES = {
   mulligan: 'Mulligan', untap: 'Enttappen', upkeep: 'Versorgung', draw: 'Ziehen', main1: 'Hauptphase 1', begincombat: 'Kampfbeginn',
@@ -179,16 +180,30 @@ function Look({ v, q, answer }) {
     <${Confirm} onClick=${() => answer(true)}>OK</${Confirm}>`;
 }
 
-const DIALOGS = { look: Look, choose: Choose, mode: Modes, number: NumberPick, order: Order, pay: Pay, attackers: Attackers, blockers: Blockers, damage: Damage, yesno: YesNo };
-const WIDE = ['choose', 'attackers', 'blockers', 'look'];
+/** M8: the engine can't do this (or only try): the player does it with the tools (card sheet, menu "Von Hand"), then confirms. */
+function Manual({ v, q, answer, hide, onCard }) {
+  const done = html`<button class=${q.auto ? '' : 'primary confirm'} onClick=${() => answer(true)}>Erledigt</button>`;
+  return html`<p><${Text} t=${q.text || ''} /></p>
+    ${q.why?.length > 0 && html`<p class="muted small">Nicht automatisch: ${q.why.join(', ')}</p>`}
+    <p class="muted small">Ausführen: Karten antippen (verschieben, Marken, tappen) oder im Menü „Von Hand“ (Leben, Karten, Spielsteine). Danach „Erledigt“.</p>
+    ${q.reveal?.length > 0 && html`<h3>Deine Bibliothek (oben zuerst)</h3>
+      <div class="grid">${q.reveal.map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${onCard} />`)}</div>`}
+    <div class="row end">
+      <button onClick=${hide}>Von Hand ausführen</button>
+      ${q.auto ? html`${done}<button class="primary confirm" onClick=${() => answer('auto')}>Automatisch versuchen</button>` : done}
+    </div>`;
+}
 
-function AskDialog({ v, send, hide }) {
+const DIALOGS = { manual: Manual, look: Look, choose: Choose, mode: Modes, number: NumberPick, order: Order, pay: Pay, attackers: Attackers, blockers: Blockers, damage: Damage, yesno: YesNo };
+const WIDE = ['choose', 'attackers', 'blockers', 'look', 'manual'];
+
+function AskDialog({ v, send, hide, onCard }) {
   const q = v.decision.ask, D = DIALOGS[q.kind] || YesNo;
   const answer = value => send({ type: 'answer', value });
   return html`<${Modal} title=${q.prompt || 'Entscheidung'} wide=${WIDE.includes(q.kind) || q.mulligan} cls="ask">
-    <${D} key=${JSON.stringify(q)} v=${v} q=${q} answer=${answer} />
+    <${D} key=${JSON.stringify(q)} v=${v} q=${q} answer=${answer} hide=${hide} onCard=${id => { hide(); onCard(id); }} />
     <div class="row end">
-      <button onClick=${hide}>Spielfeld ansehen</button>
+      ${q.kind !== 'manual' && html`<button onClick=${hide}>Spielfeld ansehen</button>`}
       ${v.decision.cancelable && html`<button onClick=${() => send({ type: 'cancel' })}>Abbrechen</button>`}
     </div>
   </${Modal}>`;
@@ -199,10 +214,30 @@ function AskDialog({ v, send, hide }) {
 
 const ZONES = { battlefield: 'Schlachtfeld', hand: 'Hand', graveyard: 'Friedhof', exile: 'Exil', command: 'Kommandozone', stack: 'Stapel', library: 'Bibliothek' };
 
-function Sheet({ v, id, send, close }) {
+const MOVES = [['hand', 'Hand'], ['battlefield', 'Schlachtfeld'], ['graveyard', 'Friedhof'], ['exile', 'Exil'], ['library', 'Bibliothek oben'], ['bottom', 'Bibliothek unten']];
+
+/** M8: change a card by hand (core/manual.js checks every edit). */
+function Tools({ v, o, edit }) {
+  const id = o.id, onBf = o.zone === 'battlefield';
+  const counters = [...new Set(['P1P1', ...(o.ch.loyalty != null ? ['LOYALTY'] : []), ...Object.keys(o.counters || {})])];
+  return html`<details class="tools"><summary>Von Hand ändern</summary>
+    <div class="row wrap">${MOVES.filter(([z]) => z !== o.zone).map(([to, label]) => html`<button class="small" onClick=${() => edit({ op: 'move', id, to })}>→ ${label}</button>`)}
+      ${o.card && v.cards[o.card]?.commander && o.zone !== 'command' && html`<button class="small" onClick=${() => edit({ op: 'move', id, to: 'command' })}>→ Kommandozone</button>`}</div>
+    ${onBf && html`<div class="row wrap">
+      <button class="small" onClick=${() => edit({ op: 'tap', id, tapped: !o.tapped })}>${o.tapped ? 'Enttappen' : 'Tappen'}</button>
+      ${isCreature(o) && html`<button class="small" onClick=${() => edit({ op: 'pump', id, p: 1, t: 1 })}>+1/+1 bis Zugende</button>
+        <button class="small" onClick=${() => edit({ op: 'pump', id, p: -1, t: -1 })}>−1/−1 bis Zugende</button>`}</div>
+      ${counters.map(k => html`<div class="row counter"><span class="grow">Marke ${COUNTER_NAMES[k] || k}</span>
+        <button onClick=${() => edit({ op: 'counter', id, counter: k, n: -1 })} disabled=${!o.counters?.[k]}>−</button><b>${o.counters?.[k] || 0}</b>
+        <button onClick=${() => edit({ op: 'counter', id, counter: k, n: 1 })}>+</button></div>`)}`}
+  </details>`;
+}
+
+function Sheet({ v, id, send, close, edit }) {
   const o = v.objs[id];
   if (!o) return null;
   const c = o.ch, acts = v.actions.filter(a => a.id != null && same(a.id, id));
+  const reach = o.owner === v.seat || o.zone === 'battlefield' || ['graveyard', 'exile', 'command'].includes(o.zone); // what manual.js lets you change
   const counters = Object.entries(o.counters || {}).filter(([, n]) => n);
   return html`<${Modal} title=${c.name} close=${close}>
     <div class="sheet-top">
@@ -215,11 +250,28 @@ function Sheet({ v, id, send, close }) {
         ${c.loyalty != null && html`<p>Loyalität ${c.loyalty}</p>`}
         ${counters.length > 0 && html`<p>Marken: ${counters.map(([k, n]) => `${n}× ${COUNTER_NAMES[k] || k}`).join(', ')}</p>`}
         ${c.keywords.length > 0 && html`<p class="muted small">${c.keywords.join(', ')}</p>`}
+        ${c.gaps && html`<p class="muted small">Von Hand: ${c.gaps.join(' · ')}</p>`}
         <div class="muted small">${ZONES[o.zone] || o.zone} · ${v.players[o.ctrl ?? o.owner]?.name}${o.token ? ' · Spielstein' : ''}</div>
       </div>
     </div>
     <div class="actions sheet-actions">${acts.map((a, i) => html`<button class=${i === 0 ? 'primary' : ''}
-      onClick=${() => { const { label, ...action } = a; close(); send(action); }}>${a.label}</button>`)}</div>
+      onClick=${() => { const { label, ...action } = a; close(); send(action); }}>${a.label}</button>`)}
+      ${(v.mana || []).filter(m => same(m.id, id)).flatMap(m => m.options.map((opt, i) => html`<button onClick=${() => { close(); send({ type: 'mana', id, opt: i }); }}>
+        Mana erzeugen <${Cost} cost=${syms(opt)} /></button>`))}</div>
+    ${edit && reach && !o.ability && o.zone !== 'stack' && html`<${Tools} v=${v} o=${o} edit=${edit} />`}
+  </${Modal}>`;
+}
+
+/** M8: life, cards and tokens by hand. */
+function ManualMenu({ v, edit, tokens, close }) {
+  const [tok, setTok] = useState(Object.keys(tokens)[0]);
+  return html`<${Modal} title="Von Hand" close=${close}>
+    ${v.players.filter(p => !p.lost).map(p => html`<div class="row counter"><span class="grow">${p.name} ❤ ${p.life}</span>
+      ${[-5, -1, 1, 5].map(n => html`<button onClick=${() => edit({ op: 'life', seat: p.seat, n })}>${n > 0 ? '+' : '−'}${Math.abs(n)}</button>`)}</div>`)}
+    <div class="row wrap"><button onClick=${() => edit({ op: 'draw', n: 1 })}>Karte ziehen</button><button onClick=${() => edit({ op: 'shuffle' })}>Bibliothek mischen</button></div>
+    <div class="row"><select class="grow" value=${tok} onChange=${e => setTok(e.target.value)}>
+      ${Object.entries(tokens).map(([k, label]) => html`<option value=${k}>${label}</option>`)}</select>
+      <button onClick=${() => edit({ op: 'token', script: tok })}>Spielstein erzeugen</button></div>
   </${Modal}>`;
 }
 
@@ -281,14 +333,17 @@ export function Board({ v, send, onExit, onRestart, bots }) {
   const [log, setLog] = useState(false);
   const [settings, setSettings] = useState(false);
   const [hidden, setHidden] = useState(false); // decision dialog minimised to look at the board
+  const [tools, setTools] = useState(false);
   const me = v.seat != null ? v.players[v.seat] : null, t = v.turn;
   const ask = v.decision?.ask, prio = v.actions.length > 0;
+  // M8: edits by hand answer a pending "do it by hand" question, or are an action of their own (needs priority)
+  const edit = ask?.kind === 'manual' ? e => send({ type: 'answer', value: [e] }) : prio ? e => send({ type: 'manual', edits: [e] }) : null;
   useEffect(() => setHidden(false), [JSON.stringify(ask)]);
   const field = useRef(null);
   useEffect(() => { field.current.scrollTop = field.current.scrollHeight; }, []); // your own side is at the bottom: show it first
 
   window.boardBack = () => {
-    for (const [open, shut] of [[sheet != null && v.objs[sheet], setSheet], [zone, setZone], [menu, setMenu], [log, setLog], [settings, setSettings]]) {
+    for (const [open, shut] of [[sheet != null && v.objs[sheet], setSheet], [zone, setZone], [menu, setMenu], [log, setLog], [settings, setSettings], [tools, setTools]]) {
       if (open) { shut(typeof open === 'boolean' ? false : null); return true; }
     }
     if (ask && !hidden) { setHidden(true); return true; }
@@ -339,7 +394,8 @@ export function Board({ v, send, onExit, onRestart, bots }) {
         <${Field} v=${v} seat=${me.seat} onCard=${setSheet} mine />
       </section>`}
     </main>
-    ${ask && hidden && html`<div class="banner">${ask.prompt} <button class="primary" onClick=${() => setHidden(false)}>Entscheiden</button></div>`}
+    ${ask && hidden && html`<div class="banner">${ask.prompt} <button class="primary" onClick=${() => setHidden(false)}>Entscheiden</button>
+      ${ask.kind === 'manual' && html`<button onClick=${() => send({ type: 'answer', value: true })}>Erledigt</button>`}</div>`}
     ${me && html`<div class="hand">${me.hand.map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${setSheet} big
       sel=${v.actions.some(a => same(a.id, id))} />`)}</div>`}
     <footer class="actionsbar">
@@ -355,6 +411,7 @@ export function Board({ v, send, onExit, onRestart, bots }) {
       <div class="grid">${zone.ids.map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${id => { setZone(null); setSheet(id); }} />`)}</div></${Modal}>`}
     ${menu && html`<${Modal} title="Menü" close=${() => setMenu(false)}><div class="actions">
       <button onClick=${() => { setMenu(false); setLog(true); }}>Protokoll</button>
+      ${edit && html`<button onClick=${() => { setMenu(false); setTools(true); }}>Von Hand (Leben, Karten, Spielsteine)</button>`}
       ${me && html`<button onClick=${() => { setMenu(false); setSettings(true); }}>Einstellungen (Stopps, volle Kontrolle)</button>`}
       ${me && !me.lost && !v.over && html`<button class="danger" onClick=${() => { if (confirm('Aufgeben?')) { setMenu(false); send({ type: 'concede' }); } }}>Aufgeben</button>`}
       ${onRestart && html`<button onClick=${() => { if (confirm('Neues Spiel mit denselben Decks starten?')) { setMenu(false); onRestart(); } }}>Neues Spiel</button>`}
@@ -362,8 +419,9 @@ export function Board({ v, send, onExit, onRestart, bots }) {
     </div></${Modal}>`}
     ${log && html`<${Modal} title="Protokoll" close=${() => setLog(false)}><ul class="log">${[...v.log].reverse().map(l => html`<li>${l}</li>`)}</ul></${Modal}>`}
     ${settings && me && html`<${Settings} me=${me} send=${send} close=${() => setSettings(false)} />`}
-    ${sheet != null && v.objs[sheet] && html`<${Sheet} v=${v} id=${sheet} send=${send} close=${() => setSheet(null)} />`}
-    ${ask && !hidden && html`<${AskDialog} v=${v} send=${send} hide=${() => setHidden(true)} />`}
+    ${tools && edit && html`<${ManualMenu} v=${v} edit=${edit} tokens=${TOKENS} close=${() => setTools(false)} />`}
+    ${sheet != null && v.objs[sheet] && html`<${Sheet} v=${v} id=${sheet} send=${send} edit=${edit} close=${() => setSheet(null)} />`}
+    ${ask && !hidden && html`<${AskDialog} v=${v} send=${send} hide=${() => setHidden(true)} onCard=${setSheet} />`}
     <${Peek} />
   </div>`;
 }

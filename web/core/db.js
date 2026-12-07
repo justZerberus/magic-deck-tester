@@ -1,6 +1,7 @@
 // Card definitions: Forge script (rules) + Scryfall card (text, image, colour identity). Shared by every game in
 // this process; game states only store definition keys (card name key, or "@<token script>").
 import { parseScript, indexScripts, indexTokens } from './forge/parse.js';
+import { scriptParts, missing } from './forge/features.js';
 import { key } from '../engine/deck.js';
 import { parseCost } from '../engine/mana.js';
 
@@ -19,6 +20,17 @@ export function loadForge(cardsText, tokensText = '') {
 
 /** Is w a card type, supertype or subtype ("Goblin", "Basic", "Equipment")? */
 export const isTypeWord = w => db.typeWords.has(w) || CARD_TYPES.has(w) || SUPERTYPES.has(w);
+export const TYPE_WORDS = { has: isTypeWord }; // for features.js
+
+/** Parts of a script the engine can't run (M8: they are done by hand): [{face, part, text, missing}]. */
+function gapsOf(block, sc) {
+  return scriptParts(block, TYPE_WORDS).map(x => ({ ...x, miss: missing(x.feats) })).filter(x => x.miss.length).map(x => {
+    const m = x.id.match(/^(\d+):(.*)$/), fi = m ? +m[1] : 0, id = m ? m[2] : x.id, f = sc.faces[fi] || sc.faces[0];
+    const q = { A: f.abilities, T: f.triggers, S: f.statics, R: f.replacements }[id[0]]?.[+id.slice(1)];
+    const text = id === 'card' ? `Kartenart ${sc.mode}` : id.startsWith('K:') ? id.slice(2) : q?.SpellDescription || q?.TriggerDescription || q?.Description || id;
+    return { face: fi, part: id, text: text.replace(/CARDNAME|NICKNAME/g, f.name), missing: x.miss };
+  });
+}
 
 /** Scryfall cards ({key: normalized card}, as web/engine/scryfall.js returns them). */
 export function loadCards(cards) {
@@ -76,11 +88,12 @@ export function def(k) {
     if (block) {
       const sc = parseScript(block);
       const faces = sc.faces.map((f, i) => faceDef(f, scry?.faces[i] || scry?.faces.find(sf => key(sf.name) === key(f.name))));
-      d = { key: k, name: scry?.name || sc.name, mode: sc.mode, faces, scripted: true,
+      d = { key: k, name: scry?.name || sc.name, mode: sc.mode, faces, scripted: true, gaps: gapsOf(block, sc),
         colorIdentity: scry?.colorIdentity || [...new Set(faces.flatMap(f => f.colors))], layout: scry?.layout };
     } else if (scry) {
-      // shortcut: no Forge script -> characteristics from Scryfall, no abilities (Oracle fallback comes with M8)
+      // no Forge script: characteristics from Scryfall, every ability is done by hand (M8)
       d = { key: k, name: scry.name, mode: null, scripted: false, colorIdentity: scry.colorIdentity, layout: scry.layout,
+        gaps: scry.faces.map((sf, face) => ({ face, part: 'card', text: sf.text || '', missing: ['(kein Forge-Skript)'] })).filter(g => g.text),
         faces: scry.faces.map(sf => {
           const [left, right = ''] = sf.typeLine.split(/\s+—\s+/);
           return faceDef({ name: sf.name, manaCost: null, types: [...left.split(/\s+/), ...right.split(/\s+/)].filter(Boolean),

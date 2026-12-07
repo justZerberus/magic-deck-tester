@@ -13,7 +13,8 @@ import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, castW
 import { kwActivated, kwAltCosts, kickers, suspendOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan } from './mana.js';
-import { parseCost, manaOf, tapsSelf } from './costs.js';
+import { parseCost, manaOf, tapsSelf, COST_KINDS } from './costs.js';
+import { manual, editError, applyEdits } from './manual.js';
 import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf } from './forge/ability.js';
 export { treeOf };
 import { defined, conditionsHold } from './forge/eval.js';
@@ -95,6 +96,13 @@ function doAction(s, seat, a) {
   if (a.type === 'settings') { Object.assign(s.players[seat].settings, a.settings); return; }
   if (s.turn.priority !== seat) throw new Illegal('Du hast keine Priorität.');
   switch (a.type) {
+    case 'manual': { // M8: tools for what the engine can't do; a player with priority may use them
+      const err = editError(s, seat, a.edits);
+      if (err) throw new Illegal(err);
+      applyEdits(s, seat, a.edits);
+      s.turn.passes = 0;
+      return;
+    }
     case 'pass': return pass(s, seat);
     case 'play': return playLand(s, seat, a);
     case 'cast': return castSpell(s, seat, a);
@@ -350,6 +358,11 @@ const hasX = parts => manaOf(parts).includes('X') || parts.some(x => x.kind !== 
 function castSpell(s, seat, a) {
   const o = s.objs[a.id];
   if (!o) throw new Illegal('Karte nicht gefunden.');
+  if (a.manual) {
+    const opt = manualCast(s, seat, o, a.face ?? 0);
+    if (!opt) throw new Illegal(`${ch(s, o).name} kann jetzt nicht von Hand gewirkt werden.`);
+    return cast(s, seat, o, opt, opt.parts, { manual: true });
+  }
   const opt = spellOptions(s, o).find(x => x.type === 'cast' && x.face === (a.face ?? 0) && (a.ab === undefined || x.ab === a.ab) && (x.alt ?? null) === (a.alt ?? null));
   if (!opt || !castable(s, seat, o, opt)) throw new Illegal(`${ch(s, o).name} kann jetzt nicht gewirkt werden.`);
   const face = def(o.def).faces[opt.face];
@@ -377,7 +390,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   if (s.turn.active === seat && (s.turn.step === 'main1' || s.turn.step === 'main2')) sp.mainPhase = true; // "if you cast it during your main phase"
   Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });
   if (opt.alt) sp.alt = opt.alt; // 118.9
-  for (const k of kickers(face.keywords)) { // 702.33: an optional additional cost, chosen while announcing (601.2b)
+  for (const k of extra.manual ? [] : kickers(face.keywords)) { // 702.33: an optional additional cost, chosen while announcing (601.2b)
     const kick = parseCost(k);
     if (canPay(s, seat, [...parts, ...kick], null, sp.id) && ask(s, { seat, kind: 'yesno', prompt: `Kicker ${k} bezahlen?`, default: true })) {
       sp.kicked = true;
@@ -385,8 +398,9 @@ function cast(s, seat, o, opt, parts, extra = {}) {
     }
   }
   if (face.keywords.includes('Delve')) delve(s, seat, parts);
-  log(s, `${s.players[seat].name} wirkt ${face.name}`);
-  announce(s, seat, sp, face, parts); // 601.2b–h
+  log(s, `${s.players[seat].name} wirkt ${face.name}${sp.manual ? ' (von Hand)' : ''}`);
+  if (sp.manual) announceManual(s, seat, sp, parts, null);
+  else announce(s, seat, sp, face, parts); // 601.2b–h
   if (from === 'command') s.cards[card].tax++; // 903.8
   s.players[seat].spells = (s.players[seat].spells || 0) + 1;
   s.events.push({ type: 'SpellCast', card: sp.id, player: seat, from }); // 601.2i
@@ -479,7 +493,7 @@ function activate(s, seat, a) {
     if (!x.params.Equip || !equipAltCosts(s, seat).includes(a.alt)) throw new Illegal('Diese alternativen Kosten gibt es nicht.');
     x = { ...x, cost: parseCost(a.alt) };
   }
-  if (!x || !activatable(s, seat, o, x)) throw new Illegal('Diese Fähigkeit kann jetzt nicht aktiviert werden.');
+  if (!x || !(a.manual ? manualActivatable(s, seat, o, x) : activatable(s, seat, o, x))) throw new Illegal('Diese Fähigkeit kann jetzt nicht aktiviert werden.');
   const c = ch(s, o);
   const ab = { ability: true, src: o.id, def: o.def, face: o.face, ab: x.ab, ctrl: seat, owner: seat, zone: 'stack', targets: {}, x: 0, name: c.name, card: null };
   const so = { id: s.nextId++, ts: s.ts++, ...ab };
@@ -487,11 +501,55 @@ function activate(s, seat, a) {
   s.stack.push(so.id); // 602.2a
   o.activated = (o.activated || 0) + 1;
   thisTurn(s).activated.push({ seat, src: o.id, equip: !!x.params.Equip });
-  log(s, `${s.players[seat].name} aktiviert ${c.name}`);
-  announce(s, seat, so, c.face, x.cost, o.id, targets => reduceGeneric(x.cost, abilityReduction(s, seat, o, x, targets)));
+  log(s, `${s.players[seat].name} aktiviert ${c.name}${a.manual ? ' (von Hand)' : ''}`);
+  if (a.manual) { so.manual = true; announceManual(s, seat, so, x.cost, o.id); }
+  else announce(s, seat, so, c.face, x.cost, o.id, targets => reduceGeneric(x.cost, abilityReduction(s, seat, o, x, targets)));
   s.events.push({ type: 'AbilityCast', source: o.id, ability: so.id, player: seat }); // 602.2e
   if (x.params.Cycling) s.events.push({ type: 'Cycled', card: o.id, player: seat }); // 702.29d
   s.turn.passes = 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// M8 manual fallback: a spell or ability the engine can't cast or activate is put on the stack by hand. The engine
+// pays what it can (mana, {T}, life …), the player does the rest of the cost and, on resolution, the effect.
+
+/** Script parts the engine can't run (db.js gaps) of face f: of ability ab, or (ab null) of casting the card itself. */
+function gapsAt(o, f, ab) {
+  const d = def(o.def), part = g => g.part.replace(/^\d+:/, '');
+  return (d.gaps || []).filter(g => g.face === f && (ab ? part(g) === ab : g.part === 'card' || paramsOf(d.faces[f], part(g))?.SP));
+}
+
+/** The parts of a cost the engine pays itself (known kinds whose choices it can evaluate) and the rest. */
+function splitCost(s, seat, parts, src) {
+  const auto = [], rest = [];
+  for (const c of parts) (c.kind === 'mana' || (COST_KINDS.includes(c.kind) && safe(() => (canPay(s, seat, [c], src), true))) ? auto : rest).push(c);
+  return { auto, rest };
+}
+
+/** Can card o (face f) be cast by hand now? {face, ab, parts} or null. Only cards with gaps in casting them (or no script). */
+function manualCast(s, seat, o, f) {
+  const face = def(o.def).faces[f];
+  if (!face || face.cost == null || face.types.includes('Land') || !(o.owner === seat && (o.zone === 'hand' || (o.zone === 'command' && s.cards[o.card]?.commander)))) return null;
+  if (!gapsAt(o, f, null).length || !safe(() => timingOk(s, seat, o, face))) return null;
+  const ab = spellOptions(s, o).find(x => x.type === 'cast' && x.face === f && !x.alt)?.ab ?? null;
+  const parts = reduceGeneric(spellCost(s, o, face, ab, o.zone, null), safe(() => costReduction(s, seat, o.id, { spell: true })) || 0);
+  return canPay(s, seat, splitCost(s, seat, parts, null).auto, null, o.id) ? { face: f, ab: null, parts } : null;
+}
+
+function manualActivatable(s, seat, o, x) {
+  if (o.zone === 'battlefield' ? o.ctrl !== seat : o.owner !== seat) return false;
+  if ((x.params.SorcerySpeed || x.params.Planeswalker) && !sorceryTime(s, seat)) return false; // 602.5d, 606.3
+  if (x.params.Planeswalker && (o.activated || 0) >= 1) return false;
+  return canPay(s, seat, splitCost(s, seat, x.cost, o.id).auto, o.id);
+}
+
+/** 601.2b–h for a spell or ability put on the stack by hand: X, the costs the engine can pay; targets and the rest by hand. */
+function announceManual(s, seat, so, parts, src) {
+  const { auto, rest } = splitCost(s, seat, parts, src);
+  if (hasX(auto)) { const max = xMax(s, seat, auto, src); so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min: 0, max, default: max }); }
+  const sa = runtime(s, so);
+  payCost(s, seat, auto, { src, x: so.x, label: so.name || def(so.def).faces[so.face || 0].name, sa });
+  if (rest.length) manual(s, sa, { SpellDescription: `Restliche Kosten von Hand bezahlen: ${rest.map(c => c.desc || `${c.kind} ${c.n} ${c.valid}`).join(', ')}` }, rest.map(c => `cost:${c.kind}`));
 }
 
 /** 702.62a, 116.2f: suspend a card from hand (a special action): pay its suspend cost, exile it with N time counters. */
@@ -526,6 +584,11 @@ function resolveTop(s) {
   const d = def(so.def), face = d.faces[so.face || 0];
   const sa = runtime(s, so), tree = treeOf(so);
   const removeAbility = () => { const i = s.stack.indexOf(id); if (i >= 0) s.stack.splice(i, 1); delete s.objs[id]; };
+  if (so.manual && (so.ability || !isPermanentFace(face))) { // M8: put on the stack by hand; the player carries out its effect
+    manual(s, sa, so.ability ? paramsOf(face, so.ab) : null, gapsAt(so, so.face || 0, so.ability ? so.ab : null).flatMap(g => g.missing));
+    if (so.ability) removeAbility(); else if (s.objs[id]?.zone === 'stack') move(s, id, 'graveyard'); // 608.2n
+    return;
+  }
   if (so.alt === 'Overload') overloadTargets(s, sa, tree);
   else if (!checkTargets(s, sa, tree)) { // 608.2b
     log(s, `${so.ability ? so.name : face.name}: alle Ziele ungültig`);
@@ -538,8 +601,15 @@ function resolveTop(s) {
     if (so.alt === 'Evoke') carry.evoked = true;
     if (face.keywords.some(k => k.startsWith('Echo:'))) carry.echoDue = true; // 702.30a
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
+    const passive = (d.gaps || []).filter(g => g.face === (so.face || 0) && !/^(\d+:)?A\d+$/.test(g.part)); // abilities ask when used; statics and triggers can't
+    if (n && passive.length) log(s, `⚠ ${face.name}: von Hand – ${passive.map(g => g.text).join(' · ')}`);
     const root = so.ab && paramsOf(face, so.ab);
     if (n && root && apiOf(root) === 'Attach' && sa.targets[so.ab]?.[0] != null) attach(s, n.id, sa.targets[so.ab][0]); // 303.4f
+    else if (n && so.manual && face.subtypes.includes('Aura')) { // 303.4f: an Aura cast by hand: the player names what it enchants
+      const opts = [...s.battlefield.filter(x => x !== n.id), ...living(s).map(i => `p${i}`)];
+      const [to] = ask(s, { seat: so.ctrl, kind: 'choose', prompt: `${face.name}: was verzaubert sie?`, options: opts, min: 1, max: 1, default: opts.slice(0, 1) });
+      attach(s, n.id, to);
+    }
     // 702.62a: a creature cast with suspend has haste. shortcut: kept while it stays on the battlefield, also after a change of control
     if (n && so.suspended) s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null });
     return;
@@ -739,6 +809,14 @@ function actionsOf(s, seat) {
       }
     }
   }
+  const offered = new Set(out.map(a => a.id));
+  for (const id of [...p.hand, ...s.command.filter(id => s.objs[id].owner === seat)]) { // M8: cards the engine can't cast are cast by hand
+    if (offered.has(id)) continue;
+    const o = s.objs[id], d = def(o.def);
+    for (const f of d.mode === 'Split' || d.mode === 'Modal' ? [0, 1] : [0]) {
+      if (manualCast(s, seat, o, f)) out.push({ type: 'cast', id, face: f, manual: true, label: `${d.faces[f].name} wirken (von Hand)` });
+    }
+  }
   for (const id of p.hand) if (safe(() => suspendable(s, seat, s.objs[id]))) out.push({ type: 'suspend', id, label: `${def(s.objs[id].def).name} aussetzen` });
   for (const id of [...s.battlefield, ...p.hand, ...p.graveyard]) { // abilities of cards in hand/graveyard: ActivationZone$
     const o = s.objs[id];
@@ -746,13 +824,14 @@ function actionsOf(s, seat) {
     for (const x of activatedAbilities(s, o)) {
       const label = `${ch(s, o).name}: ${x.params.SpellDescription || x.params.AB}`;
       if (safe(() => activatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, label });
+      else if (gapsAt(o, o.face || 0, x.ab).length && safe(() => manualActivatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, manual: true, label: `${label} (von Hand)` });
       if (x.params.Equip) for (const alt of equipAltCosts(s, seat)) if (safe(() => activatable(s, seat, o, { ...x, cost: parseCost(alt) }))) out.push({ type: 'activate', id, ab: x.ab, alt, label: `${label} (für ${alt})` });
     }
   }
   return out;
 }
 
-/** shortcut: a card using an unsupported Forge feature in its targets or costs is not offered (manual fallback: M8). */
+/** A card using an unsupported Forge feature in its targets or costs is not offered normally (it is offered by hand). */
 function safe(fn) { try { return fn(); } catch (e) { if (e instanceof Ask || e instanceof Illegal) throw e; return false; } }
 
 /** Arena-style auto-pass: halt only when the player can do something and wants to (stops, stack, full control). */

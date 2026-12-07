@@ -181,7 +181,7 @@ function collectNow(s) {
         if (ev.type !== m.event) continue;
         let data;
         try { data = m.match(s, t, ev, ctx); if (data && !conditionHolds(s, t, { ...ctx, trig: data })) data = null; }
-        catch (e) { // shortcut: a trigger using unsupported Forge parts does not trigger (manual fallback: M8)
+        catch (e) { // shortcut: a trigger whose condition uses unsupported Forge parts does not trigger (logged), until the part is built (M9)
           if (e instanceof Illegal || e.q) throw e;
           log(s, `Nicht automatisch: Auslöser ${def(o.def)?.name}: ${e.message}`);
           continue;

@@ -26,7 +26,7 @@ Der Regelkern (`game.js`, `table.js`, `bot.js`) wird neu geschrieben, mit **eine
 | `engine/deck.js` (Import, Commander-Erkennung, Prüfung) | unverändert |
 | `engine/scryfall.js` (API, `normalize`) | unverändert, plus Bulk-Daten für Werkzeuge |
 | `engine/mana.js` (`pay`, `autoTapPlan`, Kosten) | weiterverwendet, um Forge-Kostenformat erweitert |
-| `engine/cards.js`, `engine/effects.js` (Oracle-Parser) | als Rückfallebene hinter Forge (siehe 3.4) |
+| `engine/cards.js`, `engine/effects.js` (Oracle-Parser) | nur noch für den Abdeckungsvergleich in `tools/coverage.mjs` (siehe 3.4) |
 | `decks.js`, `ui.js`, `style.css` | weiterverwendet, `decks.js` bekommt mitgelieferte Decks |
 | UI-Bausteine aus `board.js` (`CardView`, `Modal`, `Pick`, `Scry`, `Modes`, `PayDialog`) | in die neue Spieloberfläche übernommen |
 | `lan.js` (PeerJS, Herzschlag, Raumcode) | wird eine austauschbare Transportschicht |
@@ -147,8 +147,10 @@ Gierig sortiert (jeweils der Baustein, der die meisten Karten freischaltet) brau
 
 Pro Karte:
 1. Forge-Skript voll unterstützt → Forge.
-2. Sonst, wenn der alte Oracle-Parser die Karte vollständig versteht → Oracle-Parser über einen Adapter, der seine Schritte (`draw`, `token`, `pick` …) auf den neuen Zustand abbildet.
-3. Sonst Forge mit „manuell ausführen“ nur für die nicht unterstützten Fähigkeiten. Der Spieler erledigt sie mit den Werkzeugen (Karte bewegen, Marken, Leben) und tippt „Erledigt“. Bots überspringen sie. Eine Runde bleibt nie hängen.
+2. Sonst Forge mit „von Hand ausführen“ nur für die Effektknoten, denen ein Baustein oder Parameter fehlt. Der Spieler erledigt sie mit den Werkzeugen (Karte bewegen, Marken, Leben, Spielsteine) und tippt „Erledigt“; kennt die Engine den Effekt, kann er ihn „automatisch versuchen“ lassen. Bots nehmen den Versuch oder überspringen. Eine Runde bleibt nie hängen.
+3. Kann die Engine eine Karte gar nicht wirken (unbekannte Ziele oder Kosten, kein Forge-Skript), wird sie „von Hand gewirkt“: Die Engine zahlt Mana und Tappen, der Spieler den Rest und den Effekt.
+
+Verworfen (M8): ein Adapter für den alten Oracle-Parser als Stufe dazwischen. Dessen „versteht die Karte“ zählt auch Schritte, die im Goldfish nichts taten, und er wäre ein zweites Regelmodell neben Forge (Stapel, Ersetzung, Layer). Die Arbeit geht stattdessen in Forge-Bausteine (M9 ff.).
 
 ### 3.5 Abdeckung messen
 
@@ -199,8 +201,9 @@ Jeder Meilenstein endet mit grünem CI, laufender APK und Browser-Version, aktua
 *Prüfbar:* Test mit zwei Transporten im Speicher: Ein Client sieht nie fremde Handkarten oder Bibliotheken, Aktionen fremder Plätze werden abgelehnt.
 
 **M8 Rückfallebenen**
-- Oracle-Adapter und „manuell ausführen“ pro Fähigkeit.
-*Prüfbar:* Coverage zeigt Forge, Oracle und kombiniert. Karte mit unbekanntem Baustein ergibt eine manuelle Frage statt eines Absturzes.
+- „Von Hand ausführen“ pro Effektknoten, von Hand wirken und aktivieren, Werkzeuge.
+*Prüfbar:* Karte mit unbekanntem Baustein ergibt eine manuelle Frage statt eines Absturzes (`test/core-manual.test.js`).
+*Umgesetzt:* `web/core/manual.js` (Werkzeuge, Prüfung, Frage), Lücken pro Karte aus `db.js` (`gaps`), Knoten-Lücken in `forge/ability.js` (`execute`), Angebote in `game.js` (`manualCast`, `manualActivatable`), Dialog und Werkzeuge in `board.js`. Oracle-Adapter verworfen (3.4).
 
 **M9 ff. Abdeckung ausbauen** – in Paketen nach EDHREC-Rang, jeweils mit Zielwert, z. B. Top 1000 ≥ 90 %, Top 5000 ≥ 80 %, danach alle Commander-legalen Karten. Jedes Paket enthält Kartentests für die freigeschalteten Bausteine.
 

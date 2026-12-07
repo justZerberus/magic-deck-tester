@@ -24,12 +24,13 @@ Unter **Mitgeliefert** stehen fünf Beispieldecks (Goblins, Landfall-Rampe, Neut
 **Am Spielfeld:**
 
 - Oben stehen die Gegner mit Leben, Gift, Commanderschaden (♛), Handkarten (✋) und Bibliothek (📚), darunter ihre bleibenden Karten. Unten liegt dein Spielfeld, ganz unten deine Hand. ◆ zeigt, wer Priorität hat, die Zeile unter dem Kopf das letzte Ereignis (antippen: Protokoll).
-- Karten, die du jetzt spielen kannst, sind markiert. Antippen zeigt die Karte und was du mit ihr tun kannst: Land spielen, wirken, Fähigkeit aktivieren, aussetzen.
+- Karten, die du jetzt spielen kannst, sind markiert. Antippen zeigt die Karte und was du mit ihr tun kannst: Land spielen, wirken, Fähigkeit aktivieren, aussetzen, Mana erzeugen.
 - Die Regeln laufen automatisch: Segmente, Auslöser, zustandsbasierte Aktionen, Kampfschaden. Die App fragt nur, wenn du etwas entscheiden musst: Ziele (Spieler und Karten), Modi, X, Reihenfolge eigener Auslöser, „may“, Angreifer, Blocker, Schadensverteilung. Jeder Dialog ist mit einem Vorschlag vorbelegt. **Spielfeld ansehen** blendet ihn kurz aus, **Abbrechen** nimmt einen halb gewirkten Zauber zurück.
 - **Bezahlen:** Der Dialog zeigt die Kosten und schlägt vor, welche Manaquellen getappt werden. Tippe andere Quellen an, um den Vorschlag zu ändern. Wer das nicht will, schaltet es unter ☰ → Einstellungen ab.
 - **Weiter** passt die Priorität. Liegt etwas auf dem Stapel, steht dort **Passen**; der Stapel ist mit Beherrscher und Zielen zu sehen.
 - **Auto-Pass:** Kannst du nichts tun, passt die App für dich. Sonst hält sie in deinen Hauptphasen und immer, wenn ein fremder Zauber auf dem Stapel liegt. Unter ☰ → Einstellungen wählst du weitere Stopps pro Segment (eigener Zug, Gegnerzug). **⚡ Auto / ✋ Voll** schaltet „Volle Kontrolle“ um: Dann hältst du bei jeder Priorität an.
 - Am PC zeigt die App die Karte unter dem Mauszeiger groß am rechten Rand.
+- **Von Hand:** Was die Engine bei einer Karte nicht kann, fragt sie als „von Hand ausführen“ mit dem Kartentext. Du erledigst es mit den Werkzeugen und tippst **Erledigt**: Karte antippen → **Von Hand ändern** (verschieben, tappen, Marken, +1/+1 bis Zugende), ☰ → **Von Hand** (Leben, Karte ziehen, mischen, Spielsteine). Kann die Engine es wenigstens versuchen, steht dort zusätzlich **Automatisch versuchen**. Die Werkzeuge gehen auch sonst, wenn du Priorität hast; alles steht im Protokoll.
 - Der Spielstand wird automatisch gespeichert. Ein Rückgängig gibt es nicht (wie in Arena).
 
 ## Mehrspieler: Bots und Mitspieler im WLAN
@@ -70,11 +71,9 @@ Die Karteneffekte kommen aus den Kartenskripten von [Forge](https://github.com/C
 
 Eine vollständige Engine für alle über 32.000 Commander-legalen Karten gibt es noch nicht. Mit Forge-Skripten laufen 100 % der mitgelieferten Decks, 68 % der 1000 meistgespielten Commander-Karten und 47 % aller Commander-Karten vollständig (`node tools/coverage.mjs` misst das nach). Bei den anderen gilt:
 
-- Teile einer Fähigkeit, die die Engine nicht kennt, werden übersprungen und im Protokoll vermerkt.
-- Karten, deren Ziele oder Kosten die Engine nicht kennt, werden nicht zum Wirken angeboten.
-- Karten ohne Forge-Skript haben keine Fähigkeiten.
-- Werkzeuge zum Eingreifen von Hand (Karte bewegen, Marken setzen, Leben ändern, „manuell ausführen“) gibt es mit der neuen Engine noch nicht. Sie kommen zusammen mit dem alten Oracle-Parser als Rückfallebene zurück.
-- Mana tappst du nur im Bezahldialog, nicht vorab.
+- Teile einer Fähigkeit, die die Engine nicht kennt, führst du von Hand aus (siehe oben). Bots lassen die Engine versuchen, was sie kann, und überspringen den Rest.
+- Karten, deren Ziele oder Kosten die Engine nicht kennt, und Karten ohne Forge-Skript wirkst du „von Hand“: Die App bezahlt Mana und Tappen, Ziele, restliche Kosten und Effekt erledigst du. Bots wirken solche Karten nicht.
+- Statische Fähigkeiten und Auslöser mit unbekannten Bausteinen wirken nicht. Das Protokoll weist darauf hin, wenn so eine Karte ins Spiel kommt; die Kartenansicht zeigt unter „Von Hand“, was fehlt.
 
 Was noch fehlt und wann, steht in [`docs/ROADMAP.md`](docs/ROADMAP.md) unter „Bekannte Lücken“.
 
@@ -111,7 +110,7 @@ keytool -genkeypair -keystore release.jks -alias release -keyalg RSA -keysize 40
 
 Dann in GitHub unter *Settings → Secrets → Actions* `SIGNING_KEYSTORE_BASE64` (Ausgabe von `base64 -w0 release.jks`) und `SIGNING_PASSWORD` anlegen.
 
-**Umbau:** Plan und Stand der neuen Regel-Engine: [`docs/PLAN.md`](docs/PLAN.md), [`docs/ROADMAP.md`](docs/ROADMAP.md). Stand M6: Die App läuft vollständig auf dem neuen Kern, die alte Engine ist entfernt.
+**Umbau:** Plan und Stand der neuen Regel-Engine: [`docs/PLAN.md`](docs/PLAN.md), [`docs/ROADMAP.md`](docs/ROADMAP.md). Stand M8: Die App läuft vollständig auf dem neuen Kern; was er nicht kann, erledigst du von Hand.
 
 ## Lizenz und Quellen
 

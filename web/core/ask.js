@@ -30,6 +30,7 @@ export const answersUsed = () => rt.i;
  *   damage  {amount, recipients, lethal}    -> {ref: n}
  *   order   {options: [ref]}                -> [ref] (all, in order)
  *   look    {options: [ref]}                -> true         (hidden cards shown to this player only, e.g. "look at a hand")
+ *   manual  {text, why, auto, src}          -> [edit] | true | 'auto'  (manual.js: do it by hand; repeats until true/'auto')
  * A choose/mode question with no real choice (exactly min = max options) is answered without asking.
  */
 export function ask(s, q) {
@@ -69,6 +70,9 @@ function check(q, v) {
       break;
     case 'look':
       if (v !== true) bad('bestätigen');
+      break;
+    case 'manual':
+      if (v !== true && !(q.auto && v === 'auto') && !Array.isArray(v)) bad('Erledigt, automatisch oder Änderungen');
       break;
   }
   if (q.validate) { const err = q.validate(v); if (err) bad(err); }
