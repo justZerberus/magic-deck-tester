@@ -68,7 +68,8 @@ test('oracle analysis: lands, triggers, abilities', () => {
   assert.equal(effectSteps('Exchange control of two target creatures.')[0].op, 'manual');
   assert.equal(effectSteps('Destroy target creature.')[0].op, 'info', 'goldfish: removal hits nothing');
   assert.deepEqual(effectSteps('Create X 1/1 red Goblin creature tokens, where X is the number of Goblins you control.')[0].per, 'Goblins you control');
-  assert.equal(info("Krenko's Command").spellText.includes('•'), true, 'modes stay with their "Choose one" line');
+  const [mode] = effectSteps(info("Kolaghan's Command").spellText);
+  assert.deepEqual([mode.op, mode.n, mode.steps.map(s => s[0].op)], ['mode', 2, ['pick', 'info', 'info', 'opp']], 'modes stay with their "Choose two" line');
 });
 
 test('type filters', () => {

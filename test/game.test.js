@@ -257,8 +257,8 @@ test('card text order: Cathartic Reunion discards first (additional cost), then 
   assert.ok(top3.every(id => g.s.zones.hand.includes(id)));
 });
 
-test('Krenko: X = Goblins you control; modal Krenko\'s Command; Raise Dead; Wrath of God', () => {
-  const g = start(["Krenko's Command", 'Raise Dead', 'Wrath of God', 'Goblin Instigator']);
+test('Krenko: X = Goblins you control; modal Kolaghan\'s Command; Wrath of God', () => {
+  const g = start(["Kolaghan's Command", 'Wrath of God', 'Goblin Instigator']);
   const krenko = g.s.zones.command[0];
   g.moveTo(krenko, 'battlefield');
   g.s.objs[krenko].sick = false;
@@ -267,17 +267,15 @@ test('Krenko: X = Goblins you control; modal Krenko\'s Command; Raise Dead; Wrat
   g.activate(krenko, 0); // 2 Goblins -> 2 tokens
   assert.equal(g.s.zones.battlefield.filter(i => g.s.objs[i].token).length, 3);
 
-  lands(g, 2);
-  g.cast(put(g, "Krenko's Command"));
-  assert.equal(g.s.prompt.type, 'mode');
-  g.answer([1]);
-  assert.equal(g.power(krenko), 4);
-  assert.ok(g.kw(krenko, 'first strike'));
-
   const inst = put(g, 'Goblin Instigator', 'graveyard');
-  g.s.pool.B = 1;
-  g.cast(put(g, 'Raise Dead')); // only one creature card in the graveyard: no question
-  assert.equal(g.zoneOf(inst), 'hand');
+  Object.assign(g.s.pool, { B: 1, R: 1, C: 1 });
+  g.cast(put(g, "Kolaghan's Command"));
+  assert.equal(g.s.prompt.type, 'mode');
+  g.answer([3, 0]); // modes still happen in printed order
+  assert.equal(g.zoneOf(inst), 'hand', 'only one creature card in the graveyard: no question');
+  assert.equal(g.s.prompt.type, 'chooseOpp');
+  g.answer(2);
+  assert.deepEqual(g.s.opps.map(o => o.life), [40, 40, 38]);
 
   g.s.pool.W = 2; g.s.pool.C = 2;
   g.cast(put(g, 'Wrath of God'));
