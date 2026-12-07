@@ -211,7 +211,7 @@ test('static effects: lord, equipment, aura; aura without creature goes to the g
   g.answer([chief]);
   assert.deepEqual([g.power(chief), g.kw(chief, 'trample')], [4, true]);
   g.moveTo(chief, 'graveyard');
-  assert.equal(g.zoneOf(rancor), 'graveyard', '704.5m');
+  assert.equal(g.zoneOf(rancor), 'hand', '704.5m puts it into the graveyard, its own trigger returns it');
   assert.deepEqual([g.power(inst), g.toughness(inst)], [3, 1]);
 });
 
@@ -283,4 +283,34 @@ test('Krenko: X = Goblins you control; modal Kolaghan\'s Command; Wrath of God',
   g.answer(true);
   assert.equal(g.s.zones.battlefield.filter(i => g.is(i, 'creature')).length, 0);
   assert.equal(g.zoneOf(krenko), 'command');
+});
+
+test('Jaws: combat damage creates "that many" Blood tokens; sacrificing one pings each opponent', () => {
+  const g = start(['Jaws, Relentless Predator']);
+  const jaws = put(g, 'Jaws, Relentless Predator', 'battlefield');
+  lands(g, 1);
+  g.advance('combat_attack');
+  g.attack({ [jaws]: 0 });
+  g.pass(); // combat damage
+  const blood = g.s.zones.battlefield.filter(i => g.s.objs[i].name === 'Blood');
+  assert.equal(blood.length, 5);
+  assert.equal(g.s.opps[0].life, 35);
+  const n = g.s.zones.hand.length;
+  g.activate(blood[0], 0); // {1}, {T}, Discard a card, Sacrifice: Draw a card
+  assert.equal(g.s.prompt.type, 'pick');
+  g.answer([g.s.zones.hand[0]]);
+  assert.equal(g.s.zones.hand.length, n);
+  assert.deepEqual(g.s.opps.map(o => o.life), [34, 39, 39]);
+});
+
+test('tokens that are tapped and attacking deal combat damage', () => {
+  const g = start(['Hero of Bladehold']);
+  const hero = put(g, 'Hero of Bladehold', 'battlefield');
+  g.advance('combat_attack');
+  g.attack({ [hero]: 2 });
+  const soldiers = g.s.zones.battlefield.filter(i => g.s.objs[i].name === 'Soldier');
+  assert.equal(soldiers.length, 2);
+  assert.ok(soldiers.every(i => g.s.objs[i].tapped && g.s.objs[i].attacking === 2));
+  g.pass();
+  assert.ok(g.s.opps[2].life <= 35); // shortcut: battle cry isn't modelled
 });

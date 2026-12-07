@@ -33,17 +33,18 @@ Kartendaten und Bilder kommen von der kostenlosen [Scryfall-API](https://scryfal
 - Statische Effekte: Anthems und Lords („Other Goblin creatures you control get +1/+1 and have haste“), Ausrüstungen und Auren („Equipped/Enchanted creature gets …“) mit Stärke, Widerstand und Schlüsselwörtern. Auren werden beim Eintreten angelegt und gehen ohne verzauberte Kreatur auf den Friedhof.
 - Manafähigkeiten aus dem Oracle-Text: Standardländer, „any color“, „commander's color identity“, Signets, Schätze und mehr.
 - Zaubersprüche, ausgelöste und aktivierte Fähigkeiten, Loyalitätsfähigkeiten (eine pro Zug), Ausrüsten, Umwandeln und Rückblende.
-- Auslöser: Versorgung, Ziehen, Hauptphase, Kampf, Endsegment, ETB, Landfall, Angriff, Stirbt, Wirken, Kampfschaden, Ziehen und Lebensgewinn, mit „intervening if“-Bedingungen.
-- „Doesn't untap“ und „You may choose not to untap“. Getappt ins Spiel kommende Länder, auch Shocklands, Checklands, Fastlands, Slowlands und Bondlands.
+- Auslöser: Versorgung, Ziehen, Hauptphase, Kampf, Endsegment, ETB, Landfall, Angriff („enters or attacks“), Stirbt, „put into a graveyard from the battlefield“, Opfern, Abwerfen, Spielsteine erzeugen, Wirken, Kampfschaden, Ziehen und Lebensgewinn, mit „intervening if“-Bedingungen.
+- „Doesn't untap“ und „You may choose not to untap“. Getappt ins Spiel kommende Länder, auch Shocklands, Checklands, Fastlands, Slowlands, Bondlands und Thriving-Länder.
 - Zustandsbasierte Aktionen: 0 Leben, 10 Gift, Ziehen aus leerer Bibliothek, Legendenregel, Toughness 0, Planeswalker mit 0 Loyalität, Spielsteine außerhalb des Schlachtfelds.
-- Commander zurück in die Kommandozone (Abfrage), Commander-Schaden, Handkartenlimit.
+- Commander zurück in die Kommandozone (Abfrage): bei Hand/Bibliothek als Ersatz (903.9b), bei Friedhof/Exil danach (903.9a), damit „dies“-Auslöser auslösen. Commander-Schaden, Handkartenlimit.
 - Kampf gegen 1–5 Gegner mit je 40 Leben: Eile, Einsatzverzögerung, Wachsamkeit, Verteidiger, Erstschlag/Doppelschlag, Lebensverknüpfung und Infizieren.
 
 Karteneffekte laufen automatisch und in der Reihenfolge des Kartentexts. Wo du etwas auswählen musst, fragt die App nach der Auswahl und führt den Rest selbst aus. Beispiele:
 
 - „Draw two cards, then discard two cards“: erst ziehen, dann wählst du die Karten zum Abwerfen. Bei „Discard …, then draw …“ und bei Zusatzkosten („As an additional cost …, discard two cards“) ist es umgekehrt.
 - Karten ziehen, Leben gewinnen und verlieren, Schaden an Gegnern („any target“ → Gegner wählen), Spielsteine (auch mit Fähigkeiten in Anführungszeichen), Hellsicht, Überwachen, Mahlen, Wucherung, Bibliothek durchsuchen, Mana.
-- Zählungen wie „for each opponent“ oder „where X is the number of Goblins you control“ (Krenko).
+- Zählungen wie „for each opponent“ oder „where X is the number of Goblins you control“ (Krenko) und „that many“ / „that much“: Jaws erzeugt so viele Blood-Spielsteine, wie er Kampfschaden verursacht hat.
+- Spielsteine „that are tapped and attacking“ greifen denselben Gegner an und machen Kampfschaden.
 - Opfern, Abwerfen (auch zufällig oder die ganze Hand), Karten aus dem Friedhof zurückholen, Kopien als Spielstein, Enttappen, +1/+1-Marken, Pumps bis Zugende auf eine eigene Kreatur.
 - Modale Zauber („Choose one — •…“): du tippst den Modus an.
 - „You may … If you do …“ und „You may pay … If you do …“.
