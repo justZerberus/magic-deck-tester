@@ -301,6 +301,7 @@ export function analyze(face, card = {}) {
     else if (/^you have no maximum hand size/i.test(body)) a.noMaxHand = true;
     else if ((m = body.match(/^you may play (an|one|two|three) additional lands? on each of your turns/i))) a.extraLands += num(m[1]);
     else if ((m = body.match(/^when(?:ever)? ~ enters or (attacks|dies), (.+)$/i))) a.triggers.push(parseTrigger(`When ~ enters, ${m[2]}`), parseTrigger(`Whenever ~ ${m[1]}, ${m[2]}`));
+    else if (!a.permanent && /^at the beginning of (?:the|your) next\b/i.test(body)) continue; // delayed trigger: part of the spell's effect (Pacts)
     else if (/^(when|whenever|at)\b/i.test(body)) { const t = parseTrigger(body); if (t) a.triggers.push(t); else (GOLDFISH_NOOP.test(body) ? a.noop : a.unknown).push(line); }
     else if (/^~ enters(?: the battlefield)? tapped(?:\.|$)/i.test(body)) a.entersTapped = { always: true }; // also "… tapped. As it enters, choose a color …"
     else if ((m = body.match(/^~ enters(?: the battlefield)? with (\w+) (\+1\/\+1|\w+) counters? on it/i))) { if (m[2] === '+1/+1') a.entersCounters = m[1]; else a.entersOther = { n: m[1], kind: m[2].toLowerCase() }; }
