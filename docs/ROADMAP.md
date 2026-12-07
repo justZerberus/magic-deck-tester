@@ -47,13 +47,14 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 - [x] Leistung: Eigenschaften und Statics einmal pro lesendem Abschnitt, auch für `view` (Partien bis 3× schneller)
 
 ## M6 Oberfläche (erster großer Engine-Meilenstein mit M3–M5)
-- [ ] Spielfeld auf `view`, Stapel, Priorität, Auto-Pass, „Volle Kontrolle“, Stopps
-- [ ] Zielwahl auf Spieler und Objekte, Bezahldialog mit Überschreiben
-- [ ] Solo-Modus als Tisch, alte Engine entfernt
-- [ ] Playwright-Test: Mensch + 3 Bots im Browser bis Spielende
+- [x] Spielfeld nur aus `view` (`web/board.js`), jede Eingabe eine Aktion für `act()`; Stapel mit Zielen, Prioritätsanzeige, Auto-Pass, „Volle Kontrolle“, Stopps pro Segment (☰ → Einstellungen)
+- [x] Dialoge für alle Fragearten, vorbelegt mit der Standardantwort: Ziele auf Spieler und Objekte, Modi, X, Reihenfolge, Bezahlen mit Überschreiben, Angreifer, Blocker, Schadensverteilung, „Hand ansehen“
+- [x] Solo-Modus als Tisch mit Platzhalter-Gegnern (`dummy`: keine Züge, keine Fragen), alte Engine (`engine/game.js`, `table.js`, `bot.js`) entfernt; Bot-Stufe am Tisch wählbar
+- [x] WLAN schon auf dem Kern: Gastgeber hält den Zustand, Gäste schicken Aktionen und bekommen `view` ihres Platzes
+- [x] Playwright-Test (`npm run test:e2e`, eigener CI-Job): du + 3 Bots bis Spielende, danach Solo bis Zug 5 (rund 20 s)
 
 ## M7 Netzwerk auf neuem Kern
-- [ ] Gastgeber-Zustand, Aktionen als Nachrichten, Sichten pro Gerät, austauschbarer Transport
+- [ ] Austauschbarer Transport, Test mit zwei Transporten im Speicher (fremde Hände nie sichtbar, Aktionen fremder Plätze abgelehnt), Wiederverbinden. Gastgeber-Zustand, Aktionen als Nachrichten und Sichten pro Gerät laufen seit M6.
 
 ## M8 Rückfallebenen
 - [ ] Oracle-Adapter, „manuell ausführen“ pro Fähigkeit
@@ -65,7 +66,7 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 
 ## Bekannte Lücken im neuen Kern
 
-Stand nach M5. Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
+Stand nach M6. Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
 
 **Regeln, die noch fehlen**
 
@@ -84,9 +85,6 @@ Stand nach M5. Welche Bausteine Karten noch brauchen, misst `node tools/coverage
 
 | Was | Regel | wann |
 |---|---|---|
-| Kopie eines Zaubers: alle Ziele neu wählen oder keins (erlaubt wäre, einzelne zu behalten) | 707.10c | M6 |
-| Fact or Fiction: „ein Gegner“ teilt, es ist der nächste Gegner statt einer Wahl | – | M6 |
-| „Schau dir die Hand an“: steht nicht im Protokoll, sichtbar erst mit der Oberfläche | – | M6 |
 | Aussetzen: der letzte Zeitmarker ist kein eigener Auslöser; die Eile bleibt auch nach einem Kontrollwechsel | 702.62a | M9 |
 | „Teilt einen Kreaturtyp“: alle Untertypen zählen (falsch nur bei Stammes-/Kindred-Karten) | 205.3m | M9 |
 | X in Nicht-Mana-Kosten (Opfere X …) zählt bei der Vorprüfung als 0; beim Bezahlen stimmt es | 107.3 | M9 |
@@ -94,11 +92,15 @@ Stand nach M5. Welche Bausteine Karten noch brauchen, misst `node tools/coverage
 | „Diesen Zug aktiviert“ gibt es nur für Ausrüsten | – | M9 |
 | Ersetzungseffekte außerhalb des Schlachtfelds wirken nur für die Karte selbst | 614.12 | M9 |
 | Stärke/Widerstand „*“ ist außerhalb des Schlachtfelds 0 | 208.2 | M9 |
-| Bots nutzen von Forges KI-Hinweisen nur `IsCurse$` und `AILogic$ Curse`; Schwer ist in der Simulation nicht klar stärker als Mittel | – | M9 |
+| Bots nutzen von Forges KI-Hinweisen nur `IsCurse$`; Schwer ist in der Simulation nicht klar stärker als Mittel | – | M9 |
 | Bots kennen ihr Mana nur grob (ungetappte Länder und Manasteine) und nehmen nie Mana von Hand | – | M9 |
 | Invariante „Manapool leer zwischen Segmenten“ fehlt: dafür bräuchte die Prüfung den Verlauf; die Engine leert die Pools selbst (500.4) | – | bleibt |
 | Automatisches Tappen sucht gierig und kann ausgefallene Lösungen übersehen; der Spieler kann von Hand tappen | 601.2g | bleibt |
 | Karten ohne Forge-Skript haben keine Fähigkeiten | – | M8 (Oracle-Parser) |
+| Kein Eingreifen von Hand (Karte bewegen, Marken, Leben ändern); kam mit der alten Engine weg | – | M8 |
+| Mana nur im Bezahldialog tappen; die Aktion `mana` gibt es im Kern, im Spielfeld nicht | 117.1d | M8 |
+| Stapel zeigt Ziele als Namen, keine Pfeile; Zielwahl im Dialog statt auf dem Spielfeld | – | bleibt vorerst |
+| Kein Rückgängig (wie Arena); nur „Abbrechen“ beim Wirken und Aktivieren | – | bleibt |
 | Nicht unterstützte Teile einer Fähigkeit werden übersprungen und protokolliert; Karten mit nicht unterstützten Zielen oder Kosten werden nicht angeboten | – | M8 („manuell ausführen“) |
 
 **Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 7.12.2026; Zahl = Karten, die ihn brauchen): Schaden-Ersetzung `repl:DamageDone` 438, Ersetzungen in Effekten `api:Effect.ReplacementEffects` 397, „as … enters“ `kw:ETBReplacement` 391, Ziel ohne Effekt `api:TargetOnly` 356, Fähigkeiten verleihen `static:Continuous.AddAbility` 322, Kopie eines Permanents `api:CopyPermanent` 315, `api:ImmediateTrigger` 284, `api:RepeatEach` 272, `api:ChooseCard` 266, `api:Regenerate` 266, Sagas `kw:Chapter` 236, `kw:Crew` 185, `kw:Morph` 153.

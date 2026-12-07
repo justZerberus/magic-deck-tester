@@ -32,7 +32,7 @@ Der Regelkern (`game.js`, `table.js`, `bot.js`) wird neu geschrieben, mit **eine
 | `lan.js` (PeerJS, Herzschlag, Raumcode) | wird eine austauschbare Transportschicht |
 | Tests für Deck, Mana, Oracle-Parser | bleiben; Tests der alten Engine werden auf die neue übertragen, wo die Regel gleich bleibt |
 
-Die alte Engine bleibt lauffähig, bis die neue Oberfläche fertig ist (Meilenstein 6). So funktionieren APK und Browser-Version nach jedem Commit.
+Die alte Engine bleibt lauffähig, bis die neue Oberfläche fertig ist (Meilenstein 6). So funktionieren APK und Browser-Version nach jedem Commit. *Stand M6: entfernt; aus `web/engine/` bleiben `deck.js`, `scryfall.js`, `mana.js`, `cards.js`, `effects.js`.*
 
 ## 2. Architektur des neuen Kerns
 
@@ -85,10 +85,11 @@ Jede Regelentscheidung im Code nennt die Regelnummer (`// 704.5a`). Die Regeln l
 
 ### 2.3 Bedienung
 
-- **Stapel sichtbar**, mit Quelle, Beherrscher und Zielen (Pfeile bzw. Markierung).
+- **Stapel sichtbar**, mit Quelle, Beherrscher und Zielen (seit M6 als Namen; Pfeile später).
 - **Priorität**: Jeder Spieler bekommt sie und kann im Zug anderer Spontanzauber wirken, neutralisieren und Fähigkeiten aktivieren.
 - **Auto-Pass**: Die Engine weiß pro Spieler, ob er gerade etwas Sinnvolles tun kann (wirkbare Karte mit verfügbarem Mana, aktivierbare Fähigkeit). Wenn nicht, passt sie für ihn. Einstellungen pro Spieler im Zustand: Stopps pro Segment (Voreinstellung wie in Arena: eigene Hauptphasen, gegnerischer Zauber auf dem Stapel, Blocker deklarieren, gegnerisches Endsegment wenn Spontanzauber vorhanden) und „Volle Kontrolle“. Weil der Gastgeber das entscheidet, kostet ein Pass keine Netzwerkrunde.
-- **Zielwahl**: gültige Ziele leuchten auf, Spieler sind über ihre Lebensanzeige wählbar.
+- **Zielwahl**: im Dialog stehen genau die gültigen Spieler und Objekte, vorbelegt mit dem Vorschlag der Engine (schädliche Effekte auf Gegner). Jeder Entscheidungsdialog startet mit der Standardantwort, Bestätigen allein ist also immer gültig.
+- **Kein Rückgängig** (wie Arena). Ein Zauber oder eine Fähigkeit lässt sich abbrechen, solange Ziele und Kosten noch gewählt werden.
 - **Bezahlen**: Die Engine tappt automatisch (vorhandener `autoTapPlan`, erweitert auf Forge-Manafähigkeiten). Im Bezahldialog kann man Quellen selbst antippen.
 - **Solo-Modus** („Goldfish“) wird ein Tisch mit Platzhalter-Gegnern, die keine Züge haben. Damit gibt es nur noch einen Spielablauf.
 
@@ -191,6 +192,7 @@ Jeder Meilenstein endet mit grünem CI, laufender APK und Browser-Version, aktua
 - Neue `board.js` auf `view`: vier Spielerbereiche, Stapel, Prioritätsanzeige, Auto-Pass, „Volle Kontrolle“, Stopps pro Segment, Zielwahl auf Spieler und Objekte, Bezahldialog mit Überschreiben, Solo-Modus als Tisch. Alte Engine wird entfernt.
 - Playwright-Test im CI: Browser, 1 Mensch + 3 Bots, der Test spielt den Menschen über die Oberfläche bis Spielende.
 *Prüfbar:* Playwright-Test grün; APK baut. **Mit M3–M6 ist der erste große Engine-Meilenstein erreicht.**
+*Umgesetzt:* `web/board.js` zeichnet nur aus `view(state, seat)` und schickt Aktionen über `send(action)`; dasselbe Spielfeld dient lokal, für Zuschauer (nur Bots) und für WLAN-Gäste. `web/app.js` hält den Zustand (`localStorage['mdt.core']`), lässt Bots ziehen (unsichtbare Pässe ohne Wartezeit) und schickt WLAN-Gästen ihre Sicht. Die Forge-Skripte lädt der Browser beim ersten Spiel (`fetch('forge/cards.txt')`).
 
 **M7 Netzwerk auf neuem Kern**
 - Gastgeber führt den Zustand, Aktionen als Nachrichten, Sichten pro Gerät, austauschbarer Transport, Wiederverbinden.

@@ -10,10 +10,10 @@ Der Spieler trifft nur echte Entscheidungen (Ziele, Modi, welche Karte, „may�
 
 ## Aufbau
 
-- `web/engine/` – alte Engine (ein `Game` pro Platz, `table.js` synchronisiert). Wird mit M6 entfernt, bis auf:
+- `web/engine/` – Reste der alten Engine (seit M6 entfernt), die weiter gebraucht werden:
   - `deck.js` (Decklisten-Import, Commander-Erkennung, Prüfung), `scryfall.js` (API, `normalize`), `mana.js` (Bezahlen, Auto-Tap),
-  - `cards.js` + `effects.js` (Oracle-Text-Parser, wird Rückfallebene hinter Forge).
-- `web/core/` – neuer Regelkern (ab M3): ein gemeinsamer JSON-Zustand für alle Spieler, Objekte und den Stapel. Siehe `docs/PLAN.md` §2. Die App nutzt ihn ab M6, bis dahin nur Tests.
+  - `cards.js` + `effects.js` (Oracle-Text-Parser, wird mit M8 Rückfallebene hinter Forge).
+- `web/core/` – neuer Regelkern (ab M3): ein gemeinsamer JSON-Zustand für alle Spieler, Objekte und den Stapel. Siehe `docs/PLAN.md` §2. Die App nutzt ihn seit M6.
   - `game.js`: `newGame`, `act(state, seat, action)` (einziger Weg, ein Spiel zu ändern), Schleife (SBA → Priorität mit Auto-Pass → Schritte), Wirken/Aktivieren/Verrechnen, Kosten, `legalActions`, `autoplay`.
   - `ask.js`: Entscheidungen per Wiederholung. Engine-Code ruft `ask(s, q)`; fehlt die Antwort, wirft es `Ask`, `act` speichert `s.decision = {seat, ask, base, journal}` und spielt beim Antworten ab `base` neu ab. Daraus folgt: Engine-Code muss deterministisch sein und Fragen bei der Wiederholung in derselben Reihenfolge stellen.
   - `triggers.js` (Ereignisse → Auslöser, APNAP, verzögerte Auslöser), `replace.js` (Ersetzung 614 über Hooks in `zones.js`), `statics.js` (Layer 613 und Forge-Statics: Kostensenkung, alternative Kosten, MayPlay, Kampfregeln, Wirkungsdauer), `keywords.js` (Schlüsselwörter aus `K:` als Fähigkeiten: Equip, Cycling, Suspend …).
@@ -23,8 +23,11 @@ Der Spieler trifft nur echte Entscheidungen (Ziele, Modi, welche Karte, „may�
 - `web/core/forge/` – Forge-Skripte: `parse.js`, `features.js`, `registry.js`, `eval.js` (Valid$, Defined$, Zahlen/Count$), `ability.js` (Fähigkeitsbaum, Ziele, Verrechnung, `effect()`), `effects/*.js` (ein Modul pro Effektfamilie).
 - `web/forge/` – importierte Forge-Skripte (Daten, von `tools/forge-import.mjs` erzeugt, nicht von Hand ändern).
 - `web/decks/` – mitgelieferte Decklisten (`*.txt`) und `index.json`.
-- `web/decks.js`, `web/board.js`, `web/app.js`, `web/ui.js`, `web/lan.js` – Oberfläche, Netzwerk.
+- `web/board.js` – Spielfeld, nur aus `view(s, seat)`; jede Eingabe geht als Aktion über `send(action)` (lokal, Zuschauer, WLAN-Gast gleich). Dialoge pro Frageart (`DIALOGS`), vorbelegt mit `ask.default`; Bestätigen-Knopf hat die Klasse `confirm` (der Browser-Test klickt ihn).
+- `web/app.js` – hält den Zustand (`localStorage['mdt.core']`: `{s, seats, setup, me}`), lädt Forge-Skripte beim ersten Spiel, Bots per `botStep`, Solo = Tisch mit `dummy`-Gegnern, WLAN-Gastgeber schickt `{t:'view'}`, Gäste `{t:'act', action}`.
+- `web/decks.js`, `web/ui.js`, `web/lan.js` (PeerJS-Transport) – Deckliste/Editor, Hilfen, Netzwerk.
 - `tools/` – Werkzeuge (Abdeckung, Import). Laufen in Node 22, nie in der App.
+- `test/e2e.mjs` – Browser-Test mit Playwright (`npm run test:e2e`, nicht Teil von `npm test`): du + 3 Bots bis Spielende, dann Solo. Läuft offline (Kartendaten aus `test/data/cards.json`, fremde Hosts blockiert).
 - `test/` – `node --test`. `test/data/` enthält Offline-Kartendaten für Tests. `test/core-helpers.js`: `table([...])` baut eine Spielsituation (Hand, Schlachtfeld, Bibliothek pro Platz), `find`, `passRound`, `answer`. Kern-Tests nach Bereich: `core-triggers`, `core-replace`, `core-layers`, `core-keywords`, `core-library`, `core-costs`, `core-effects`, `core-stack` (Kopien, Wirken aus anderen Zonen), `core-cards` (einzelne Deckkarten), `core-bots` (Bots, Invarianten, 4-Bot-Simulation bis Spielende).
 - `docs/rules/MagicCompRules-20261106.txt` – Comprehensive Rules.
 
@@ -43,6 +46,7 @@ Der Spieler trifft nur echte Entscheidungen (Ziele, Modi, welche Karte, „may�
 ```bash
 npm test                          # alle Tests (Node 22, offline)
 npm run test:live                 # Abgleich mit echten Scryfall-Daten (Netz)
+npm run test:e2e                  # Browser-Test (Playwright + Chromium; in Cloud-Sitzungen vorinstalliert)
 python3 -m http.server -d web     # App im Browser: http://localhost:8000
 node tools/coverage.mjs           # Abdeckung Forge/Oracle/kombiniert + fehlende Bausteine (--decks, --cards N, --feature X)
 node tools/forge-import.mjs       # Forge-Skripte → web/forge/ (Sparse-Clone; --forge <Checkout> nimmt einen vorhandenen)
