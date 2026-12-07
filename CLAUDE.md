@@ -1,0 +1,49 @@
+# Magic Deck Tester – Arbeitsnotizen für Claude
+
+Commander-App (4 Spieler, regelkonform wie MTG Arena). Web-App ohne Build-Schritt in `web/` (Preact + htm), Android-Hülle in `app/` (WebView lädt `web/` aus den Assets), Browser-Version über GitHub Pages (`web/`).
+
+**Zuerst lesen:** `docs/PLAN.md` (Architekturentscheidung, Begründungen), `docs/ROADMAP.md` (was fertig ist, was als Nächstes kommt). Nach jedem Meilenstein beide Dateien und `README.md` aktualisieren.
+
+## Grundsatz
+
+Der Spieler trifft nur echte Entscheidungen (Ziele, Modi, welche Karte, „may“, Reihenfolge eigener Auslöser). Alles andere erledigt die Engine.
+
+## Aufbau
+
+- `web/engine/` – alte Engine (ein `Game` pro Platz, `table.js` synchronisiert). Wird mit M6 entfernt, bis auf:
+  - `deck.js` (Decklisten-Import, Commander-Erkennung, Prüfung), `scryfall.js` (API, `normalize`), `mana.js` (Bezahlen, Auto-Tap),
+  - `cards.js` + `effects.js` (Oracle-Text-Parser, wird Rückfallebene hinter Forge).
+- `web/core/` – neuer Regelkern (ab M3): ein gemeinsamer JSON-Zustand für alle Spieler, Objekte und den Stapel. Siehe `docs/PLAN.md` §2.
+- `web/core/forge/` – Parser und Interpreter für Forge-Kartenskripte (ab M2).
+- `web/forge/` – importierte Forge-Skripte (Daten, von `tools/forge-import.mjs` erzeugt, nicht von Hand ändern).
+- `web/decks/` – mitgelieferte Decklisten (`*.txt`) und `index.json`.
+- `web/decks.js`, `web/board.js`, `web/app.js`, `web/ui.js`, `web/lan.js` – Oberfläche, Netzwerk.
+- `tools/` – Werkzeuge (Abdeckung, Import). Laufen in Node 22, nie in der App.
+- `test/` – `node --test`. `test/data/` enthält Offline-Kartendaten für Tests.
+- `docs/rules/MagicCompRules-20261106.txt` – Comprehensive Rules.
+
+## Konventionen
+
+- Code-Kommentare und Bezeichner auf Englisch, alles für Nutzer (UI, README, Doku) auf Deutsch.
+- Regelentscheidungen im Code nennen die Regelnummer: `// 704.5a`.
+- Kein Build-Schritt, keine Laufzeit-Abhängigkeiten außer `web/vendor/`. Reine ES-Module, der Kern (`web/core/`) ohne DOM, damit er in Node läuft.
+- Im Kern kein `Math.random`/`Date.now`: Zufall nur über den Seed im Zustand (Wiederholbarkeit, Netzwerk).
+- Abkürzungen mit bekannter Grenze bekommen einen Kommentar `// shortcut: <Grenze>, <wann ausbauen>`.
+- Kleine Commits, Tests zuerst oder gleichzeitig. Branch `claude/…`, CI läuft auf `main` und `claude/**`.
+- README-Texte: kurz, Deutsch, keine Werbesprache.
+
+## Befehle
+
+```bash
+npm test                          # alle Tests (Node 22, offline)
+npm run test:live                 # Abgleich mit echten Scryfall-Daten (Netz)
+python3 -m http.server -d web     # App im Browser: http://localhost:8000
+node tools/coverage.mjs <Ordner>  # Abdeckung (alte Version: Scryfall-Suchseiten)
+./gradlew assembleDebug           # APK (Android SDK nötig, läuft im CI)
+```
+
+## Netzwerk in Cloud-Sitzungen
+
+Umgebung „magic-deck-tester“ erlaubt `api.scryfall.com`, `data.scryfall.io` (Bulk-Daten), `magic.wizards.com`, `media.wizards.com` (Regeln). GitHub geht über git (`git clone --depth 1 --filter=blob:none --sparse https://github.com/Card-Forge/forge`), `raw.githubusercontent.com` per curl. `api.github.com` ist ohne Token gesperrt.
+
+Scryfall-Bulk „Oracle Cards“ (mit `edhrec_rank`): `curl -s -A 'mdt-tools/1.0' https://api.scryfall.com/bulk-data` → `oracle_cards.jsonl_download_uri`. Nicht ins Repo legen (25 MB).
