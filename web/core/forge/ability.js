@@ -1,0 +1,172 @@
+// Running Forge abilities: the ability tree (SubAbility chain), targets (115, 601.2c, 608.2b) and resolution (608.2c).
+// A stack object stores {ab, face, targets: {nodeKey: [ref]}, x}; at runtime it becomes an "sa" with helpers.
+import { svarParams } from './parse.js';
+import { support } from './registry.js';
+import { valid, amount, defined } from './eval.js';
+import { ch, hasKw, log, living } from '../state.js';
+import { obj } from '../zones.js';
+import { isPlayerRef, seatOf, playerRef, protectedFrom } from '../ops.js';
+import { ask, Ask, Illegal } from '../ask.js';
+import { def } from '../db.js';
+
+const EFFECTS = {};
+
+/**
+ * Register an effect type: effect('Draw', ['NumCards', 'Defined'], (s, sa, p) => …).
+ * The listed parameters become supported features ("api:Draw.NumCards").
+ */
+export function effect(api, paramNames, fn) {
+  EFFECTS[api] = fn;
+  support(`api:${api}`, ...paramNames.map(p => `api:${api}.${p}`));
+}
+
+// Parameters every effect understands (handled here).
+support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'Cost', 'RememberObjects', 'StackDescription', 'SpellDescription']
+  .map(p => `api:*.${p}`));
+
+export const apiOf = p => p.SP || p.AB || p.DB || null;
+
+/** Params of an ability key on a face: 'A2' -> face.abilities[2]; svar name -> parsed svar. */
+export function paramsOf(face, k) {
+  if (/^A\d+$/.test(k)) return face.abilities[+k.slice(1)];
+  if (k === 'L') return { AB: 'Mana', Cost: 'T' };
+  return face.svars[k] ? svarParams(face.svars[k]) : null;
+}
+
+/** The ability tree in execution order: [{key, p}] (root then SubAbility chain). */
+export function nodes(face, rootKey, root = paramsOf(face, rootKey)) {
+  const out = [];
+  for (let k = rootKey, p = root, guard = 0; p && guard < 50; guard++) {
+    out.push({ key: k, p });
+    k = p.SubAbility;
+    p = k ? svarParams(face.svars[k] || '') : null;
+  }
+  return out;
+}
+
+/**
+ * Runtime spell ability. stackObj: a spell (card on the stack) or ability object; for abilities that do not use
+ * the stack (mana abilities) a plain {src, ctrl, def, face, ab} works too.
+ */
+export function runtime(s, so) {
+  const d = def(so.def), face = d.faces[so.face || 0];
+  const sa = {
+    src: so.src ?? so.id, ctrl: so.ctrl, def: so.def, face, svars: face.svars, ab: so.ab,
+    targets: so.targets || {}, x: so.x || 0, remembered: [], chain: [], cur: null,
+    self: so.ability || so.zone !== 'stack' ? null : so.id, // 115.5: a spell can't target itself
+  };
+  sa.targetsFor = () => { for (let i = sa.chain.length - 1; i >= 0; i--) if (sa.targets[sa.chain[i]]) return sa.targets[sa.chain[i]]; return []; };
+  sa.parentTargets = () => { let seen = false; for (let i = sa.chain.length - 1; i >= 0; i--) { if (sa.targets[sa.chain[i]]) { if (seen) return sa.targets[sa.chain[i]]; seen = true; } } return []; };
+  return sa;
+}
+
+/** Characteristics of the source for protection/hexproof checks: the spell itself or the ability's source (LKI). */
+function sourceChars(s, sa) {
+  const o = obj(s, sa.src);
+  return !o ? { colors: [], types: [], keywords: [] } : s.objs[sa.src] ? ch(s, o) : o;
+}
+
+/** 115, 702.11 hexproof, 702.18 shroud, 702.16b protection: can sa target ref? */
+export function canTarget(s, ref, sa) {
+  if (isPlayerRef(ref)) return !s.players[seatOf(ref)].lost;
+  const o = s.objs[ref];
+  if (!o) return false;
+  if (o.zone !== 'battlefield') return true;
+  const c = ch(s, o);
+  if (hasKw(c, 'Shroud')) return false;
+  if (hasKw(c, 'Hexproof') && o.ctrl !== sa.ctrl) return false;
+  if (protectedFrom(s, c, sourceChars(s, sa))) return false;
+  return true;
+}
+
+const ZONES = { Battlefield: 'battlefield', Stack: 'stack', Graveyard: 'graveyard', Exile: 'exile', Hand: 'hand' };
+
+/** Candidate targets of a node. */
+export function targetOptions(s, sa, p) {
+  const zones = p.TgtZone ? p.TgtZone.split(',').map(z => ZONES[z.trim()]) : /Spell|Activated|Triggered/.test(p.TargetType || '') ? ['stack'] : ['battlefield'];
+  const ids = zones.flatMap(z => (z === 'graveyard' || z === 'hand' ? s.players.flatMap(pl => pl[z]) : s[z]));
+  if (zones.includes('stack') && p.TargetType && !/Activated|Triggered/.test(p.TargetType)) ids.splice(0, ids.length, ...ids.filter(id => !s.objs[id].ability));
+  const refs = [...living(s).map(playerRef), ...ids];
+  return refs.filter(r => r !== sa.self && valid(s, r, p.ValidTgts, sa) && canTarget(s, r, sa));
+}
+
+/** 601.2c: choose targets for every node of the tree that targets. Throws Illegal if a required target is missing. */
+export function chooseTargets(s, sa, tree, seat) {
+  for (const { key, p } of tree) {
+    if (!p.ValidTgts) continue;
+    sa.chain.push(key);
+    const opts = targetOptions(s, sa, p);
+    const min = p.TargetMin != null ? amount(s, sa, p.TargetMin) : 1, max = p.TargetMax != null ? amount(s, sa, p.TargetMax) : 1;
+    const used = p.TargetUnique ? Object.values(sa.targets).flat().map(String) : [];
+    const free = opts.filter(o => !used.includes(String(o)));
+    if (free.length < min) throw new Illegal(`Keine gültigen Ziele (${p.TgtPrompt || p.ValidTgts})`);
+    sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`, options: free, min, max: Math.min(max, free.length), target: true,
+      default: defaultTargets(s, sa, p, free, min) });
+  }
+  sa.chain = [];
+}
+
+/** Default target choice: opponents' things for harmful effects, own for helpful ones. */
+function defaultTargets(s, sa, p, opts, min) {
+  const n = Math.max(min, 1);
+  const curse = /DealDamage|Destroy|ChangeZone|Counter|Discard|LoseLife|Sacrifice|Tap|Mill|PumpCurse/.test(apiOf(p)) && !/Pump|GainLife|Untap/.test(apiOf(p));
+  const mine = r => (isPlayerRef(r) ? seatOf(r) === sa.ctrl : s.objs[r]?.ctrl === sa.ctrl);
+  const sorted = [...opts].sort((a, b) => (mine(a) === mine(b) ? 0 : mine(a) === curse ? 1 : -1));
+  return sorted.slice(0, n);
+}
+
+/** 608.2b: is a chosen target still legal? */
+export function stillLegal(s, sa, key, p, ref) {
+  if (isPlayerRef(ref)) return !s.players[seatOf(ref)].lost && valid(s, ref, p.ValidTgts, sa);
+  return !!s.objs[ref] && valid(s, ref, p.ValidTgts, sa) && canTarget(s, ref, sa);
+}
+
+/** 608.2b: drop illegal targets; returns false if the spell/ability targets and all its targets are illegal. */
+export function checkTargets(s, sa, tree) {
+  let any = false, legal = false;
+  for (const { key, p } of tree) {
+    if (!sa.targets[key]) continue;
+    sa.chain.push(key);
+    for (const r of sa.targets[key]) { any = true; if (stillLegal(s, sa, key, p, r)) legal = true; }
+    sa.targets[key] = sa.targets[key].filter(r => stillLegal(s, sa, key, p, r));
+  }
+  sa.chain = [];
+  return !any || legal;
+}
+
+/** 608.2c: follow the instructions in order. Unsupported parts are logged and skipped (manual fallback: M8). */
+export function execute(s, sa, tree) {
+  for (const { key, p } of tree) {
+    sa.chain.push(key);
+    sa.cur = key;
+    const api = apiOf(p), fn = EFFECTS[api];
+    if (!conditionsMet(s, sa, p)) continue;
+    if (!fn) { log(s, `Nicht automatisch: ${api} (${def(sa.def).name})`); continue; }
+    try { fn(s, sa, p); }
+    catch (e) {
+      if (e instanceof Ask || e instanceof Illegal) throw e;
+      // shortcut: the effect may have done part of its work; manual fallback per ability comes with M8
+      log(s, `Nicht automatisch: ${api} (${def(sa.def).name}): ${e.message}`);
+    }
+    if (p.RememberObjects) sa.remembered.push(...defined(s, sa, p.RememberObjects));
+  }
+}
+
+/** Forge conditions (ConditionCheckSVar, ConditionDefined …) — only the common ones for now. */
+function conditionsMet(s, sa, p) {
+  if (p.ConditionCheckSVar) {
+    const v = amount(s, sa, p.ConditionCheckSVar), cmp = p.ConditionSVarCompare || 'GE1';
+    const m = cmp.match(/^(EQ|NE|LT|LE|GT|GE)(.+)$/), rhs = amount(s, sa, m[2]);
+    return { EQ: v === rhs, NE: v !== rhs, LT: v < rhs, LE: v <= rhs, GT: v > rhs, GE: v >= rhs }[m[1]];
+  }
+  return true;
+}
+support('api:*.ConditionCheckSVar', 'api:*.ConditionSVarCompare');
+
+/** Helpers for effects: players and objects a node acts on (targets, else Defined, else a default). */
+export function affected(s, sa, p, dflt = 'You') {
+  if (p.ValidTgts) return sa.targets[sa.cur] || [];
+  return defined(s, sa, p.Defined || dflt);
+}
+export const affectedPlayers = (s, sa, p, dflt) => affected(s, sa, p, dflt).filter(isPlayerRef).map(seatOf).filter(x => !s.players[x].lost);
+export const affectedObjects = (s, sa, p, dflt = 'Self') => affected(s, sa, p, dflt).filter(r => !isPlayerRef(r));

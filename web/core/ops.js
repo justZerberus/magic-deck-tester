@@ -1,0 +1,140 @@
+// Primitive game actions used by rules and card effects (701 keyword actions, 120 damage, 119 life).
+import { ch, hasKw, is, newObj, isCommander, log } from './state.js';
+import { move, obj, entryCounters } from './zones.js';
+import { shuffle as rngShuffle } from './rng.js';
+
+const P = seat => `p${seat}`;
+export const isPlayerRef = r => typeof r === 'string' && r[0] === 'p';
+export const seatOf = r => +r.slice(1);
+export { P as playerRef };
+
+export function draw(s, seat, n = 1) {
+  const p = s.players[seat];
+  for (let i = 0; i < n; i++) {
+    if (!p.library.length) { p.drewEmpty = true; continue; } // 704.5b
+    move(s, p.library[0], 'hand');
+  }
+}
+
+export function shuffleLibrary(s, seat) { rngShuffle(s, s.players[seat].library); }
+
+export function gainLife(s, seat, n) {
+  if (n <= 0 || s.players[seat].lost) return 0;
+  s.players[seat].life += n;
+  log(s, `${s.players[seat].name} erhält ${n} Leben`);
+  return n;
+}
+
+export function loseLife(s, seat, n) {
+  if (n <= 0 || s.players[seat].lost) return 0;
+  s.players[seat].life -= n;
+  log(s, `${s.players[seat].name} verliert ${n} Leben`);
+  return n;
+}
+
+/**
+ * 120.3: damage from source (object id or LKI) to a player or permanent. combat: combat damage (510).
+ * Returns the damage dealt.
+ */
+export function dealDamage(s, srcId, target, n, combat = false) {
+  if (n <= 0) return 0;
+  const src = obj(s, srcId);
+  if (!src) return 0;
+  const sc = s.objs[srcId] ? ch(s, src) : src;
+  if (isPlayerRef(target)) {
+    const p = s.players[seatOf(target)];
+    if (p.lost) return 0; // 800.4e
+    p.life -= n; // 120.3a (infect/wither come with M4)
+    if (combat && src.card && s.cards[src.card]?.commander) p.cmdDamage[src.card] = (p.cmdDamage[src.card] || 0) + n; // 903.10a
+    log(s, `${sc.name} fügt ${p.name} ${n} Schaden zu`);
+  } else {
+    const t = s.objs[target];
+    if (!t || t.zone !== 'battlefield') return 0;
+    const tc = ch(s, t);
+    if (protectedFrom(s, tc, sc)) return 0; // 702.16e: damage is prevented
+    if (is(tc, 'Creature')) { t.damage = (t.damage || 0) + n; if (hasKw(sc, 'Deathtouch')) t.deathtouched = true; } // 120.3e, 704.5h
+    if (is(tc, 'Planeswalker')) t.counters.LOYALTY = Math.max(0, (t.counters.LOYALTY || 0) - n); // 120.3c
+    if (is(tc, 'Battle')) t.counters.DEFENSE = Math.max(0, (t.counters.DEFENSE || 0) - n); // 120.3h
+    log(s, `${sc.name} fügt ${tc.name} ${n} Schaden zu`);
+  }
+  if (hasKw(sc, 'Lifelink')) gainLife(s, src.ctrl, n); // 702.15b
+  return n;
+}
+
+/** 702.16: protection from a quality of the source ("Protection from red", Forge "Protection:Artifact", "Protection:Card.MultiColor"). */
+export function protectedFrom(s, tc, sc) {
+  const COLOR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+  const has = w => [...(sc.types || []), ...(sc.subtypes || []), ...(sc.supertypes || [])].includes(w);
+  for (const k of tc.keywords) {
+    let m = k.match(/^Protection from (.+)$/i);
+    if (m) {
+      const q = m[1].toLowerCase();
+      if (q === 'everything') return true;
+      if (q === 'all colors' || q === 'each color') { if (sc.colors?.length) return true; continue; }
+      if (COLOR[q] && sc.colors?.includes(COLOR[q])) return true;
+      if (has(q[0].toUpperCase() + q.slice(1).replace(/s$/, ''))) return true;
+      continue;
+    }
+    m = k.match(/^Protection:([^:]+)/);
+    if (!m) continue;
+    for (const alt of m[1].split(',')) {
+      const [head, ...props] = alt.split(/[.+]/);
+      if (!['Card', 'Spell', 'Permanent'].includes(head) && !has(head)) continue;
+      const ok = props.every(p => (p === 'MultiColor' ? sc.colors?.length > 1 : p === 'MonoColor' ? sc.colors?.length === 1
+        : p === 'nonColorless' ? sc.colors?.length > 0 : COLOR[p.toLowerCase()] ? sc.colors?.includes(COLOR[p.toLowerCase()]) : false));
+      if (ok) return true;
+    }
+  }
+  return false;
+}
+
+/** 701.8: destroy (indestructible 702.12b; regeneration with M4). Returns the new object (graveyard) or null. */
+export function destroy(s, id) {
+  const o = s.objs[id];
+  if (!o || o.zone !== 'battlefield') return null;
+  if (hasKw(ch(s, o), 'Indestructible')) return null;
+  return move(s, id, 'graveyard');
+}
+
+/** 701.21: sacrifice (only your own permanents; ignores indestructible). */
+export function sacrifice(s, id) {
+  const o = s.objs[id];
+  if (!o || o.zone !== 'battlefield') return null;
+  return move(s, id, 'graveyard');
+}
+
+export const discard = (s, id) => move(s, id, 'graveyard'); // 701.9
+
+export function mill(s, seat, n) {
+  const out = [];
+  for (let i = 0; i < n && s.players[seat].library.length; i++) out.push(move(s, s.players[seat].library[0], 'graveyard'));
+  return out;
+}
+
+/** 111: create a token from a definition key ("@w_1_1_soldier") under `ctrl`. */
+export function createToken(s, defKey, ctrl, opts = {}) {
+  if (s.players[ctrl].lost) return null; // 800.4b
+  const o = newObj(s, { card: null, def: defKey, owner: ctrl, ctrl, zone: 'battlefield', token: true,
+    tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: {} });
+  o.counters = entryCounters(s, o);
+  s.battlefield.push(o.id);
+  return o;
+}
+
+export function addCounters(s, id, kind, n) {
+  const o = s.objs[id];
+  if (!o || n <= 0) return;
+  o.counters ||= {};
+  o.counters[kind] = (o.counters[kind] || 0) + n;
+}
+
+/** 701.6: counter a spell or ability on the stack. */
+export function counter(s, id) {
+  const o = s.objs[id];
+  if (!o || o.zone !== 'stack') return false;
+  if (o.ability) { s.stack.splice(s.stack.indexOf(id), 1); delete s.objs[id]; }
+  else move(s, id, 'graveyard');
+  return true;
+}
+
+export const commanderCard = (s, o) => isCommander(s, o) ? o.card : null;

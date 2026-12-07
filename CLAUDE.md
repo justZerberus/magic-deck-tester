@@ -13,13 +13,16 @@ Der Spieler trifft nur echte Entscheidungen (Ziele, Modi, welche Karte, „may�
 - `web/engine/` – alte Engine (ein `Game` pro Platz, `table.js` synchronisiert). Wird mit M6 entfernt, bis auf:
   - `deck.js` (Decklisten-Import, Commander-Erkennung, Prüfung), `scryfall.js` (API, `normalize`), `mana.js` (Bezahlen, Auto-Tap),
   - `cards.js` + `effects.js` (Oracle-Text-Parser, wird Rückfallebene hinter Forge).
-- `web/core/` – neuer Regelkern (ab M3): ein gemeinsamer JSON-Zustand für alle Spieler, Objekte und den Stapel. Siehe `docs/PLAN.md` §2.
-- `web/core/forge/` – Parser und Interpreter für Forge-Kartenskripte (ab M2).
+- `web/core/` – neuer Regelkern (ab M3): ein gemeinsamer JSON-Zustand für alle Spieler, Objekte und den Stapel. Siehe `docs/PLAN.md` §2. Die App nutzt ihn ab M6, bis dahin nur Tests.
+  - `game.js`: `newGame`, `act(state, seat, action)` (einziger Weg, ein Spiel zu ändern), Schleife (SBA → Priorität mit Auto-Pass → Schritte), Wirken/Aktivieren/Verrechnen, Kosten, `legalActions`, `autoplay`.
+  - `ask.js`: Entscheidungen per Wiederholung. Engine-Code ruft `ask(s, q)`; fehlt die Antwort, wirft es `Ask`, `act` speichert `s.decision = {seat, ask, base, journal}` und spielt beim Antworten ab `base` neu ab. Daraus folgt: Engine-Code muss deterministisch sein und Fragen bei der Wiederholung in derselben Reihenfolge stellen.
+  - `state.js` (Zustand, Eigenschaften `ch(s, o)`), `zones.js` (Zonenwechsel mit neuer id 400.7, LKI), `ops.js` (Ziehen, Schaden, Zerstören, Spielsteine …), `sba.js` (704, Ausscheiden 800.4a), `combat.js`, `mana.js` (Manaquellen, Auto-Bezahlen), `costs.js`, `db.js` (Kartendefinitionen aus Forge + Scryfall), `rng.js`, `view.js` (Sicht pro Spieler), `invariants.js`.
+- `web/core/forge/` – Forge-Skripte: `parse.js`, `features.js`, `registry.js`, `eval.js` (Valid$, Defined$, Zahlen/Count$), `ability.js` (Fähigkeitsbaum, Ziele, Verrechnung, `effect()`), `effects/*.js` (ein Modul pro Effektfamilie).
 - `web/forge/` – importierte Forge-Skripte (Daten, von `tools/forge-import.mjs` erzeugt, nicht von Hand ändern).
 - `web/decks/` – mitgelieferte Decklisten (`*.txt`) und `index.json`.
 - `web/decks.js`, `web/board.js`, `web/app.js`, `web/ui.js`, `web/lan.js` – Oberfläche, Netzwerk.
 - `tools/` – Werkzeuge (Abdeckung, Import). Laufen in Node 22, nie in der App.
-- `test/` – `node --test`. `test/data/` enthält Offline-Kartendaten für Tests.
+- `test/` – `node --test`. `test/data/` enthält Offline-Kartendaten für Tests. `test/core-helpers.js`: `table([...])` baut eine Spielsituation (Hand, Schlachtfeld, Bibliothek pro Platz), `find`, `passRound`, `answer`.
 - `docs/rules/MagicCompRules-20261106.txt` – Comprehensive Rules.
 
 ## Konventionen
@@ -48,6 +51,7 @@ NODE_USE_ENV_PROXY=1 node tools/test-cards.mjs  # Testdaten der Deckkarten (Prox
 
 - `web/forge/cards.txt`: ein Block pro Karte (Leerzeile dazwischen), `Oracle:`/`DeckHints:` usw. entfernt. Nachschlagen über `indexScripts()` mit dem Scryfall-Namen (`"A // B"` bei Split/DFC/Adventure, sonst Vorderseite).
 - `web/forge/tokens.txt`: Blöcke beginnen mit `@<Dateiname>` (so verweisen `TokenScript$` darauf).
+- Neuer Effekt: in `web/core/forge/effects/<familie>.js` `effect('Name', ['Param', …], (s, sa, p) => …)`, Modul in `effects/index.js` eintragen. Die Parameter werden damit als unterstützt gemeldet; `node tools/coverage.mjs --feature api:Name` zeigt, welche Karten das freischaltet. Unbekannte Valid-/Count-Teile werfen einen Fehler: bei der Verrechnung wird der Teil protokolliert und übersprungen, in `legalActions` wird die Karte nicht angeboten.
 - `web/core/forge/features.js` zerlegt ein Skript in Merkmale (`api:Draw`, `api:Draw.NumCards`, `valid:YouCtrl`, `count:Valid`, `cost:Sac`, `kw:Flying`, `defined:Remembered` …). `registry.js` hält, was die Engine kann; jedes Effektmodul meldet dort seine Merkmale an (`support(...)`). Eine Karte gilt als voll ausführbar, wenn kein Merkmal fehlt.
 - Forges Java-Code als Referenz: `git clone --depth 1 --filter=blob:none --sparse https://github.com/Card-Forge/forge` und `git sparse-checkout set forge-game/src/main/java/forge/game` (Effekte in `ability/effects/*Effect.java`, Valid-Eigenschaften in `card/CardProperty.java`, Zählungen in `ability/AbilityUtils.java`).
 

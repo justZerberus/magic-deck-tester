@@ -1,0 +1,42 @@
+// Destroy (701.8), DestroyAll, Sacrifice (701.21), SacrificeAll.
+import { effect, affectedObjects, affectedPlayers } from '../ability.js';
+import { valid, amount } from '../eval.js';
+import { destroy, sacrifice } from '../../ops.js';
+import { ask } from '../../ask.js';
+import { ch } from '../../state.js';
+
+const remember = (sa, p, ids) => { if (p.RememberDestroyed || p.RememberSacrificed) sa.remembered.push(...ids); };
+
+effect('Destroy', ['Defined', 'NoRegen', 'RememberDestroyed', 'Sacrifice'], (s, sa, p) => {
+  const out = [];
+  for (const id of affectedObjects(s, sa, p)) { const n = p.Sacrifice ? sacrifice(s, id) : destroy(s, id); if (n) out.push(n.id); }
+  remember(sa, p, out);
+});
+
+effect('DestroyAll', ['ValidCards', 'NoRegen', 'RememberDestroyed'], (s, sa, p) => {
+  const ids = s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)); // 701.8: all at once
+  const out = ids.map(id => destroy(s, id)).filter(Boolean).map(o => o.id);
+  remember(sa, p, out);
+});
+
+effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage'], (s, sa, p) => {
+  const n = amount(s, sa, p.Amount ?? 1), out = [];
+  if ((p.SacValid || 'Self') === 'Self' || p.SacValid === 'Card.Self') {
+    const n2 = sacrifice(s, sa.src);
+    if (n2) out.push(n2.id);
+  } else {
+    for (const seat of affectedPlayers(s, sa, p)) {
+      const opts = s.battlefield.filter(id => s.objs[id].ctrl === seat && valid(s, id, p.SacValid, { ...sa, ctrl: seat }));
+      const k = Math.min(n, opts.length);
+      const pick = ask(s, { seat, kind: 'choose', prompt: `${k} opfern (${p.SacValid})`, options: opts, min: k, max: k,
+        default: [...opts].sort((a, b) => (ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc)).slice(0, k) });
+      for (const id of pick) { const o = sacrifice(s, id); if (o) out.push(o.id); }
+    }
+  }
+  remember(sa, p, out);
+});
+
+effect('SacrificeAll', ['ValidCards', 'Defined'], (s, sa, p) => {
+  const ids = p.ValidCards ? s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)) : affectedObjects(s, sa, p);
+  for (const id of ids) sacrifice(s, id);
+});

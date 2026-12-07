@@ -1,0 +1,93 @@
+// Card definitions: Forge script (rules) + Scryfall card (text, image, colour identity). Shared by every game in
+// this process; game states only store definition keys (card name key, or "@<token script>").
+import { parseScript, indexScripts, indexTokens } from './forge/parse.js';
+import { key } from '../engine/deck.js';
+import { parseCost } from '../engine/mana.js';
+
+const CARD_TYPES = new Set(['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Tribal', 'Land', 'Planeswalker', 'Sorcery', 'Conspiracy', 'Dungeon', 'Phenomenon', 'Plane', 'Scheme', 'Vanguard']);
+const SUPERTYPES = new Set(['Basic', 'Legendary', 'Snow', 'World', 'Ongoing']);
+const COLOR_NAMES = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+
+const db = { scripts: new Map(), tokens: new Map(), scry: {}, defs: new Map(), typeWords: new Set() };
+
+export function loadForge(cardsText, tokensText = '') {
+  db.scripts = indexScripts(cardsText);
+  db.tokens = indexTokens(tokensText);
+  db.defs.clear();
+  for (const m of `${cardsText}\n${tokensText}`.matchAll(/^Types:(.*)$/gm)) for (const w of m[1].trim().split(/\s+/)) db.typeWords.add(w);
+}
+
+/** Is w a card type, supertype or subtype ("Goblin", "Basic", "Equipment")? */
+export const isTypeWord = w => db.typeWords.has(w) || CARD_TYPES.has(w) || SUPERTYPES.has(w);
+
+/** Scryfall cards ({key: normalized card}, as web/engine/scryfall.js returns them). */
+export function loadCards(cards) {
+  Object.assign(db.scry, cards);
+  db.defs.clear();
+}
+
+export const hasScript = name => db.scripts.has(key(name));
+
+/** Forge mana cost "2 R R", "WB", "2/B", "UP", "X R" -> symbol list. */
+export function forgeCost(str) {
+  if (!str || str === 'no cost') return [];
+  return str.trim().split(/\s+/).map(p => {
+    if (/^\d+$|^[WUBRGCSX]$/.test(p)) return p;
+    if (p.includes('/')) return p;
+    if (/^[WUBRG]P$/.test(p)) return `${p[0]}/P`;
+    if (/^[WUBRGC]{2}$/.test(p)) return `${p[0]}/${p[1]}`;
+    return p;
+  }).flatMap(p => (p === 'XX' ? ['X', 'X'] : [p]));
+}
+
+const cmcOf = cost => cost.reduce((n, c) => n + (/^\d+$/.test(c) ? +c : c === 'X' ? 0 : /^\d\//.test(c) ? +c[0] : 1), 0);
+const colorsOf = cost => ['W', 'U', 'B', 'R', 'G'].filter(c => cost.some(s => s.split('/').includes(c)));
+const num = v => (v == null || v === '' ? null : /^-?\d+$/.test(v) ? +v : v); // "*" and "1+*" stay strings
+
+function faceDef(f, scryFace) {
+  const words = f.types;
+  const cost = scryFace?.manaCost ? parseCost(scryFace.manaCost) : f.manaCost == null ? null : forgeCost(f.manaCost);
+  const colors = f.colors ? f.colors.map(c => COLOR_NAMES[c]).filter(Boolean) : colorsOf(cost || []);
+  return {
+    name: f.name.replace(/ Token$/, ''),
+    cost, // null: no mana cost (lands, tokens); [] for {0}
+    cmc: cmcOf(cost || []),
+    supertypes: words.filter(w => SUPERTYPES.has(w)),
+    types: words.filter(w => CARD_TYPES.has(w)),
+    subtypes: words.filter(w => !SUPERTYPES.has(w) && !CARD_TYPES.has(w)),
+    colors,
+    p: f.pt ? num(f.pt.p) : null, t: f.pt ? num(f.pt.t) : null,
+    loyalty: num(f.loyalty), defense: num(f.defense),
+    keywords: f.keywords, abilities: f.abilities, triggers: f.triggers, statics: f.statics, replacements: f.replacements,
+    svars: f.svars, props: f.props,
+    text: scryFace?.text ?? '', image: scryFace?.image ?? null,
+  };
+}
+
+/** Definition of a card name or token ("@r_1_1_goblin"); null if unknown. */
+export function def(k) {
+  if (db.defs.has(k)) return db.defs.get(k);
+  let d = null;
+  if (k.startsWith('@')) {
+    const block = db.tokens.get(k.slice(1));
+    if (block) { const sc = parseScript(block); d = { key: k, name: sc.faces[0].name.replace(/ Token$/, ''), token: true, mode: null, faces: sc.faces.map(f => faceDef(f, null)), colorIdentity: [] }; }
+  } else {
+    const block = db.scripts.get(k), scry = db.scry[k];
+    if (block) {
+      const sc = parseScript(block);
+      const faces = sc.faces.map((f, i) => faceDef(f, scry?.faces[i] || scry?.faces.find(sf => key(sf.name) === key(f.name))));
+      d = { key: k, name: scry?.name || sc.name, mode: sc.mode, faces, scripted: true,
+        colorIdentity: scry?.colorIdentity || [...new Set(faces.flatMap(f => f.colors))], layout: scry?.layout };
+    } else if (scry) {
+      // shortcut: no Forge script -> characteristics from Scryfall, no abilities (Oracle fallback comes with M8)
+      d = { key: k, name: scry.name, mode: null, scripted: false, colorIdentity: scry.colorIdentity, layout: scry.layout,
+        faces: scry.faces.map(sf => {
+          const [left, right = ''] = sf.typeLine.split(/\s+—\s+/);
+          return faceDef({ name: sf.name, manaCost: null, types: [...left.split(/\s+/), ...right.split(/\s+/)].filter(Boolean),
+            pt: sf.power != null ? { p: sf.power, t: sf.toughness } : null, loyalty: sf.loyalty, keywords: [], abilities: [], triggers: [], statics: [], replacements: [], svars: {}, props: {} }, sf);
+        }) };
+    }
+  }
+  db.defs.set(k, d);
+  return d;
+}

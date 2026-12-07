@@ -90,7 +90,8 @@ export function scriptParts(block, types) {
     f.statics.forEach((p, i) => add(`S${i}`, o => walk(p, 'static', f, types, o, new Set())));
     f.replacements.forEach((p, i) => add(`R${i}`, o => walk(p, 'repl', f, types, o, new Set())));
     for (const kw of f.keywords) {
-      const [name, ...args] = kw.split(':');
+      const [full, ...args] = kw.split(':');
+      const name = full.replace(/ from .*$/, ''); // "Protection from red" -> Protection
       add(`K:${name}`, o => {
         o.add(`kw:${name}`);
         for (const a of args) { const sp = a in f.svars && svarParams(f.svars[a]); if (sp) walk(sp, 'api', f, types, o, new Set([a])); }

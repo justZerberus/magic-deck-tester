@@ -1,0 +1,31 @@
+// Costs (118, 601.2f–h, 602.2b): Forge cost strings ("2 R T Sac<1/Creature>") -> parts, checks, payment.
+import { forgeCost } from './db.js';
+import { support } from './forge/registry.js';
+
+/** "1 R T Sac<1/CARDNAME> PayLife<2>" -> [{kind: 'mana', syms}, {kind: 'T'}, {kind: 'Sac', n, valid, self}, …] */
+export function parseCost(str) {
+  const parts = [], mana = [];
+  for (const tok of (str || '').trim().split(/\s+(?![^<]*>)/)) {
+    if (!tok) continue;
+    const m = tok.match(/^(\w+)<([^>]*)>$/);
+    if (!m) {
+      if (tok === 'T' || tok === 'Q') parts.push({ kind: tok });
+      else mana.push(...forgeCost(tok));
+      continue;
+    }
+    const [n, valid = '', desc = ''] = m[2].split('/');
+    const part = { kind: m[1], n: /^\d+$/.test(n) ? +n : n, valid, desc };
+    if (m[1] === 'Sac' || m[1] === 'Exile' || m[1] === 'Return') part.self = valid === 'CARDNAME';
+    if (m[1] === 'AddCounter' || m[1] === 'SubCounter') part.counter = valid;
+    parts.push(part);
+  }
+  if (mana.length) parts.unshift({ kind: 'mana', syms: mana });
+  return parts;
+}
+
+export const manaOf = parts => parts.filter(p => p.kind === 'mana').flatMap(p => p.syms);
+export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q' || (p.self && p.kind !== 'Return'));
+
+// Cost parts the engine pays (game.js payCost).
+export const COST_KINDS = ['T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType'];
+support('cost:Mana', 'cost:X', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost');

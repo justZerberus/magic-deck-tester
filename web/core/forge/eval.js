@@ -1,0 +1,204 @@
+// Evaluating Forge expressions against the game state: Valid$ filters (CardProperty.java), Defined$ references,
+// amounts (SVar "Count$…", AbilityUtils.calculateAmount). sa = the running spell/ability (see ability.js).
+import { ch, is, hasKw, opponents, living, isCommander } from '../state.js';
+import { obj } from '../zones.js';
+import { isPlayerRef, seatOf, playerRef } from '../ops.js';
+import { support } from './registry.js';
+import { isTypeWord } from '../db.js';
+
+const COLORS = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
+const OBJECT_WORDS = { Card: () => true, Object: () => true, Any: () => true, Permanent: o => o.zone === 'battlefield', Spell: o => o.zone === 'stack' && !o.ability };
+const CMP = { EQ: (a, b) => a === b, NE: (a, b) => a !== b, LT: (a, b) => a < b, LE: (a, b) => a <= b, GT: (a, b) => a > b, GE: (a, b) => a >= b };
+
+/** Object or LKI plus its characteristics (LKI already holds them). */
+function view(s, o) { return o.lki ? o : { ...ch(s, o), ...o, name: ch(s, o).name }; }
+
+const typeMatch = (c, w) => c.types.includes(w) || c.subtypes.includes(w) || c.supertypes.includes(w);
+
+// Card properties ("Creature.<prop>+<prop>"); value: (s, o, c, sa, arg) -> boolean.
+const PROPS = {
+  YouCtrl: (s, o, c, sa) => o.ctrl === sa.ctrl,
+  OppCtrl: (s, o, c, sa) => o.ctrl !== sa.ctrl,
+  YouOwn: (s, o, c, sa) => o.owner === sa.ctrl,
+  OppOwn: (s, o, c, sa) => o.owner !== sa.ctrl,
+  YouDontCtrl: (s, o, c, sa) => o.ctrl !== sa.ctrl,
+  Other: (s, o, c, sa) => o.id !== sa.src,
+  Self: (s, o, c, sa) => o.id === sa.src,
+  token: (s, o) => !!o.token,
+  nonToken: (s, o) => !o.token,
+  tapped: (s, o) => !!o.tapped,
+  untapped: (s, o) => !o.tapped,
+  attacking: (s, o) => !!s.combat?.attackers[o.id],
+  blocking: (s, o) => !!s.combat?.blockers[o.id],
+  Attached: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
+  EnchantedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
+  EquippedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
+  IsRemembered: (s, o, c, sa) => (sa.remembered || []).some(r => String(r) === String(o.id)),
+  IsCommander: (s, o) => isCommander(s, o),
+  Multicolor: (s, o, c) => c.colors.length > 1,
+  MonoColor: (s, o, c) => c.colors.length === 1,
+  Colorless: (s, o, c) => c.colors.length === 0,
+  nonColorless: (s, o, c) => c.colors.length > 0,
+  ChosenType: () => false, // shortcut: "choose a creature type" arrives with M4
+  'cmc#cmp': null, 'power#cmp': null, 'toughness#cmp': null, // handled below
+};
+for (const [n, c] of Object.entries(COLORS)) { PROPS[n] = (s, o, cc) => cc.colors.includes(c); PROPS[`non${n}`] = (s, o, cc) => !cc.colors.includes(c); }
+const KW = ['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender', 'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash'];
+for (const k of KW) { const n = k.replace(' ', ''); PROPS[`with${n}`] = (s, o, c) => hasKw(c, k); PROPS[`without${n}`] = (s, o, c) => !hasKw(c, k); }
+
+function compare(s, sa, v, rhs) {
+  const m = rhs.match(/^(EQ|NE|LT|LE|GT|GE)(.+)$/);
+  return m ? CMP[m[1]](v, amount(s, sa, m[2])) : false;
+}
+
+function cardProp(s, o, c, sa, p) {
+  const neg = p.startsWith('!');
+  if (neg) p = p.slice(1);
+  let r;
+  if (PROPS[p]) r = PROPS[p](s, o, c, sa);
+  else if (/^non/.test(p) && isTypeWord(p.slice(3))) r = !typeMatch(c, p.slice(3));
+  else if (/^cmc(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.cmc, p.slice(3));
+  else if (/^power(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.p ?? 0, p.slice(5));
+  else if (/^toughness(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.t ?? 0, p.slice(9));
+  else if (isTypeWord(p)) r = typeMatch(c, p);
+  else throw new Error(`Valid-Eigenschaft nicht unterstützt: ${p}`);
+  return neg ? !r : r;
+}
+
+function playerMatch(s, seat, sa, head, props) {
+  const p = s.players[seat];
+  if (p.lost) return false;
+  if (head === 'Opponent' && seat === sa.ctrl) return false;
+  if (head === 'You' && seat !== sa.ctrl) return false;
+  for (const pr of props) {
+    if (pr === 'Opponent' || pr === 'OppNotYou' || pr === 'NonYou' || pr === 'Other') { if (seat === sa.ctrl) return false; }
+    else if (pr === 'You') { if (seat !== sa.ctrl) return false; }
+    else throw new Error(`Spieler-Eigenschaft nicht unterstützt: ${pr}`);
+  }
+  return true;
+}
+
+/** Does a target reference (object id or "p<seat>") match a Valid expression ("Creature.OppCtrl,Player")? */
+export function valid(s, ref, expr, sa) {
+  for (const alt of String(expr).split(',')) {
+    const [head, ...props] = alt.trim().split(/[.+]/);
+    if (isPlayerRef(ref)) {
+      if (['Player', 'Opponent', 'You', 'Any'].includes(head) && playerMatch(s, seatOf(ref), sa, head, head === 'Any' ? [] : props)) return true;
+      continue;
+    }
+    if (['Player', 'Opponent', 'You'].includes(head)) continue;
+    const o = obj(s, ref);
+    if (!o) continue;
+    const c = view(s, o);
+    if (head === 'Any') { if ((o.zone === 'battlefield' || o.lki) && ['Creature', 'Planeswalker', 'Battle'].some(t => c.types.includes(t))) return true; continue; } // 115.4
+    if (OBJECT_WORDS[head] ? !OBJECT_WORDS[head](o) : !typeMatch(c, head)) continue;
+    if (props.every(p => p === '' || cardProp(s, o, c, sa, p))) return true;
+  }
+  return false;
+}
+
+/** Defined$ -> list of references (player refs "p<seat>" and object ids). */
+export function defined(s, sa, d) {
+  if (!d) return [];
+  const [head, ...rest] = d.split(/\s*&\s*/);
+  const out = definedOne(s, sa, head.trim());
+  for (const r of rest) out.push(...definedOne(s, sa, r.trim()));
+  return out;
+}
+
+function definedOne(s, sa, d) {
+  const tg = sa.targetsFor?.() || [];
+  switch (d) {
+    case 'You': return [playerRef(sa.ctrl)];
+    case 'Self': case 'Card.Self': return [sa.src];
+    case 'Targeted': return [...tg];
+    case 'TargetedPlayer': return tg.filter(isPlayerRef);
+    case 'TargetedCard': return tg.filter(r => !isPlayerRef(r));
+    case 'TargetedController': return [...new Set(tg.filter(r => !isPlayerRef(r)).map(r => obj(s, r)).filter(Boolean).map(o => playerRef(o.ctrl)))];
+    case 'TargetedOwner': return [...new Set(tg.filter(r => !isPlayerRef(r)).map(r => obj(s, r)).filter(Boolean).map(o => playerRef(o.owner)))];
+    case 'ParentTarget': return [...(sa.parentTargets?.() || [])];
+    case 'Remembered': return [...(sa.remembered || [])];
+    case 'Enchanted': case 'Equipped': { const a = s.objs[sa.src]?.attachedTo; return a != null ? [a] : []; }
+    case 'Player': return living(s).map(playerRef);
+    case 'Opponent': case 'Player.Opponent': return opponents(s, sa.ctrl).map(playerRef);
+    case 'Player.Other': case 'Player.NonYou': return opponents(s, sa.ctrl).map(playerRef);
+    default: throw new Error(`Defined nicht unterstützt: ${d}`);
+  }
+}
+support(...['You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'Enchanted', 'Equipped', 'Player', 'Opponent'].map(d => `defined:${d}`));
+
+const zoneCount = (s, sa, zone, expr) => {
+  const ids = zone === 'battlefield' ? s.battlefield : zone === 'exile' ? s.exile : s.players.flatMap(p => p[zone]);
+  return ids.filter(id => valid(s, id, expr, sa)).length;
+};
+
+/** Amount: integer literal, SVar name (Count$…, Targeted$CardPower …) with /Plus.N style operations. */
+export function amount(s, sa, v) {
+  if (v == null || v === '') return 0;
+  v = String(v).trim();
+  if (/^[+-]?\d+$/.test(v)) return +v;
+  const neg = v.startsWith('-');
+  if (neg) v = v.slice(1);
+  const sv = sa.svars?.[v] ?? (v.includes('$') ? v : null);
+  const n = sv != null ? countExpr(s, sa, sv) : v === 'X' ? sa.x || 0 : (() => { throw new Error(`Zahl nicht unterstützt: ${v}`); })();
+  return neg ? -n : n;
+}
+
+const OPS = {
+  Plus: (n, a) => n + a, Minus: (n, a) => n - a, Times: (n, a) => n * a, Twice: n => 2 * n, Thrice: n => 3 * n,
+  HalfUp: n => Math.ceil(n / 2), HalfDown: n => Math.floor(n / 2), Negative: n => -n, LimitMax: (n, a) => Math.min(n, a), LimitMin: (n, a) => Math.max(n, a),
+};
+support(...Object.keys(OPS).map(o => `countop:${o}`));
+
+function countExpr(s, sa, expr) {
+  const [main, ...ops] = expr.split('/');
+  let n = countBase(s, sa, main.trim());
+  for (const op of ops) {
+    const [name, arg] = op.split('.');
+    if (!OPS[name]) throw new Error(`Rechenart nicht unterstützt: ${name}`);
+    n = OPS[name](n, arg == null ? 0 : amount(s, sa, arg));
+  }
+  return n;
+}
+
+const cardStat = (s, sa, refs, stat) => {
+  const o = refs.map(r => obj(s, r)).find(Boolean);
+  if (!o) return 0;
+  const c = view(s, o);
+  return stat === 'CardPower' ? c.p ?? 0 : stat === 'CardToughness' ? c.t ?? 0 : stat === 'CardManaCost' ? c.cmc : stat === 'CardCounters' ? 0 : 0;
+};
+
+function countBase(s, sa, e) {
+  const m = e.match(/^(\w+)\$(\w*)\s*(.*)$/);
+  if (!m) return amount(s, sa, e);
+  const [, kind, what, arg] = m;
+  if (kind === 'Count') {
+    switch (what) {
+      case 'xPaid': return sa.x || 0;
+      case 'Valid': return zoneCount(s, sa, 'battlefield', arg);
+      case 'ValidGraveyard': return zoneCount(s, sa, 'graveyard', arg);
+      case 'ValidHand': return zoneCount(s, sa, 'hand', arg);
+      case 'ValidLibrary': return zoneCount(s, sa, 'library', arg);
+      case 'ValidExile': return zoneCount(s, sa, 'exile', arg);
+      case 'CardsInYourHand': case 'InYourHand': return s.players[sa.ctrl].hand.length;
+      case 'YourLifeTotal': return s.players[sa.ctrl].life;
+      case 'RememberedSize': return (sa.remembered || []).length;
+      case 'Amount': return sa.lastAmount || 0;
+      case 'Compare': { // "Count$Compare Y GE1.2.1": if Y >= 1 then 2 else 1
+        const [x, rest] = arg.split(/\s+/), m = rest.match(/^(EQ|NE|LT|LE|GT|GE)([^.]+)\.([^.]+)\.(.+)$/);
+        return CMP[m[1]](amount(s, sa, x), amount(s, sa, m[2])) ? amount(s, sa, m[3]) : amount(s, sa, m[4]);
+      }
+      case 'CardPower': case 'CardToughness': case 'CardManaCost': return cardStat(s, sa, [sa.src], what);
+      default: throw new Error(`Count$${what} nicht unterstützt`);
+    }
+  }
+  if (kind === 'Targeted') return cardStat(s, sa, sa.targetsFor?.() || [], what);
+  if (kind === 'ParentTargeted') return cardStat(s, sa, sa.parentTargets?.() || [], what);
+  if (kind === 'Remembered') return what === 'Amount' ? (sa.remembered || []).length : cardStat(s, sa, sa.remembered || [], what);
+  throw new Error(`${kind}$ nicht unterstützt`);
+}
+support('count:Compare', 'count:xPaid', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
+  'count:CardsInYourHand', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
+  ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount');
+support('valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
+  ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`));

@@ -1,2 +1,10 @@
-// Loads every implemented Forge effect, trigger, static, replacement, keyword and cost; each module registers
-// its features (registry.js). Import this before asking what a card needs.
+// All effect modules; importing this registers what the engine can run (registry.js).
+import './basic.js';
+import './damage.js';
+import './destroy.js';
+import './zone.js';
+import './counter.js';
+import './token.js';
+import './pump.js';
+import './discard.js';
+import './tap.js';

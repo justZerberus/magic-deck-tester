@@ -1,0 +1,92 @@
+// The game state: one plain JSON object shared by all players (docs/PLAN.md §2.1). Helpers to read it.
+import { def } from './db.js';
+import { emptyPool } from '../engine/mana.js';
+import { key } from '../engine/deck.js';
+
+export const STEPS = ['untap', 'upkeep', 'draw', 'main1', 'begincombat', 'attackers', 'blockers', 'firststrike', 'damage', 'endcombat', 'main2', 'end', 'cleanup'];
+export const PRIVATE_ZONES = ['library', 'hand', 'graveyard'];
+
+/** Settings a player can change at any time; stops: steps where auto-pass halts with an empty stack. */
+export const defaultSettings = bot => ({
+  fullControl: false,
+  confirmPay: !bot,
+  stops: { own: ['main1', 'main2'], opp: bot ? ['end'] : [] },
+});
+
+/**
+ * New game. players: [{name, cards: [{name, qty}], commanders: [name], bot?: 'easy'|'medium'|'hard'}], seed: integer.
+ * The game starts with the mulligan (game.js start()).
+ */
+export function createState({ players, seed = 1 }) {
+  const s = {
+    v: 1, rng: seed >>> 0, nextId: 1, ts: 1,
+    players: [], battlefield: [], stack: [], exile: [], command: [],
+    objs: {}, cards: {}, lki: {}, effects: [], pending: [],
+    turn: { n: 0, active: 0, step: 'mulligan', priority: null, passes: 0 },
+    combat: null, decision: null, log: [], over: false, winner: null,
+  };
+  players.forEach((p, seat) => {
+    const pl = { seat, name: p.name, bot: p.bot || null, life: 40, poison: 0, lost: false, library: [], hand: [], graveyard: [],
+      pool: emptyPool(), landsPlayed: 0, lastTurn: -1, cmdDamage: {}, drewEmpty: false, commanders: [], settings: defaultSettings(p.bot) };
+    s.players.push(pl);
+    const cmd = new Set((p.commanders || []).map(key));
+    for (const e of p.cards) for (let i = 0; i < e.qty; i++) {
+      const k = key(e.name), isCmd = cmd.has(k) && !pl.commanders.some(c => s.cards[c].def === k);
+      const card = `c${Object.keys(s.cards).length + 1}`;
+      s.cards[card] = { def: k, owner: seat, commander: isCmd, tax: 0 };
+      const o = newObj(s, { card, def: k, owner: seat, ctrl: seat, zone: isCmd ? 'command' : 'library' });
+      if (isCmd) { pl.commanders.push(card); s.command.push(o.id); } else pl.library.push(o.id); // 903.6
+    }
+  });
+  return s;
+}
+
+export function newObj(s, props) {
+  const o = { id: s.nextId++, ts: s.ts++, face: 0, ...props };
+  s.objs[o.id] = o;
+  return o;
+}
+
+export const zoneOf = (s, zone, seat) => (PRIVATE_ZONES.includes(zone) ? s.players[seat][zone] : s[zone]);
+export const living = s => s.players.filter(p => !p.lost).map(p => p.seat);
+/** Seats still in the game in turn order, starting with `from` (APNAP order from the active player, 101.4). */
+export function apnap(s, from = s.turn.active) {
+  const n = s.players.length, out = [];
+  for (let i = 0; i < n; i++) { const seat = (from + i) % n; if (!s.players[seat].lost) out.push(seat); }
+  return out;
+}
+export const nextSeat = (s, seat) => apnap(s, (seat + 1) % s.players.length)[0];
+export const opponents = (s, seat) => living(s).filter(p => p !== seat);
+export const log = (s, text) => { s.log.push(text); if (s.log.length > 300) s.log.splice(0, s.log.length - 300); };
+
+const bump = (v, d) => (typeof v === 'number' ? v + d : v);
+
+/** Characteristics of an object now (613): its face, counters and continuous effects in timestamp order. */
+export function ch(s, o) {
+  const d = def(o.def), f = d?.faces[o.face || 0];
+  if (!f) return { name: o.def, types: [], subtypes: [], supertypes: [], colors: [], keywords: [], abilities: [], p: null, t: null, cost: null, cmc: 0 };
+  const c = { name: f.name, types: [...f.types], subtypes: [...f.subtypes], supertypes: [...f.supertypes], colors: [...f.colors],
+    keywords: [...f.keywords], p: f.p, t: f.t, loyalty: f.loyalty, cost: f.cost, cmc: f.cmc, face: f };
+  // shortcut: "*" power/toughness (characteristic-defining abilities) count as 0 until layer 7a lands in M4
+  if (typeof c.p === 'string') c.p = 0;
+  if (typeof c.t === 'string') c.t = 0;
+  if (o.zone !== 'battlefield' && o.zone !== 'stack') return c;
+  for (const e of s.effects) {
+    if (!e.ids.includes(o.id)) continue;
+    if (e.kw) c.keywords.push(...e.kw); // layer 6
+  }
+  // layer 7c: counters and modifications, in timestamp order (613.4c)
+  const n = (o.counters?.P1P1 || 0) - (o.counters?.M1M1 || 0);
+  c.p = bump(c.p, n); c.t = bump(c.t, n);
+  for (const e of s.effects) if (e.ids.includes(o.id)) { c.p = bump(c.p, e.p || 0); c.t = bump(c.t, e.t || 0); }
+  if (o.counters?.LOYALTY != null) c.loyalty = o.counters.LOYALTY;
+  return c;
+}
+
+export const is = (c, type) => c.types.includes(type);
+/** Keyword check: hasKw(c, 'Flying'); prefix match for parametrised ones ('Protection', 'Ward'). */
+export const hasKw = (c, k) => c.keywords.some(x => x === k || x.startsWith(k + ':') || x.startsWith(k + ' '));
+export const isCommander = (s, o) => !!(o.card && s.cards[o.card]?.commander);
+
+/** Summoning sickness (302.6): not controlled continuously since its controller's most recent turn began. */
+export const sick = (s, o) => o.since >= s.players[o.ctrl].lastTurn;

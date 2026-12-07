@@ -1,0 +1,74 @@
+// State-based actions (704) and leaving the game (800.4a, 104.3).
+import { ch, is, hasKw, living, log, nextSeat } from './state.js';
+import { move, vanish } from './zones.js';
+import { destroy } from './ops.js';
+import { ask } from './ask.js';
+import { def } from './db.js';
+
+/** Perform all applicable state-based actions once, simultaneously (704.3). Returns true if any was performed. */
+export function sba(s) {
+  const lose = [], toGrave = [], toDestroy = [], vanishIds = [];
+  for (const p of s.players) {
+    if (p.lost) continue;
+    if (p.life <= 0) lose.push([p.seat, 'hat 0 oder weniger Leben']); // 704.5a
+    else if (p.drewEmpty) lose.push([p.seat, 'musste aus leerer Bibliothek ziehen']); // 704.5b
+    else if (p.poison >= 10) lose.push([p.seat, 'hat 10 Giftmarken']); // 704.5c
+    else if (Object.values(p.cmdDamage).some(n => n >= 21)) lose.push([p.seat, 'hat 21 Kampfschaden von einem Commander']); // 704.6c, 903.10a
+  }
+  for (const o of Object.values(s.objs)) {
+    if (o.token && o.zone !== 'battlefield') vanishIds.push(o.id); // 704.5d
+    if (o.copy && o.zone !== 'stack') vanishIds.push(o.id); // 704.5e
+  }
+  const legends = new Map();
+  let annihilated = false;
+  for (const id of s.battlefield) {
+    const o = s.objs[id], c = ch(s, o);
+    if (is(c, 'Creature')) {
+      if (c.t <= 0) { toGrave.push(id); continue; } // 704.5f
+      if (!hasKw(c, 'Indestructible') && o.damage > 0 && (o.damage >= c.t || o.deathtouched)) { toDestroy.push(id); continue; } // 704.5g, 704.5h (702.12b)
+    }
+    if (is(c, 'Planeswalker') && (o.counters?.LOYALTY || 0) <= 0) { toGrave.push(id); continue; } // 704.5i
+    if (is(c, 'Battle') && (o.counters?.DEFENSE || 0) <= 0 && o.counters?.DEFENSE != null) { toGrave.push(id); continue; } // 704.5w
+    if (c.subtypes.includes('Aura') && (o.attachedTo == null || !s.objs[o.attachedTo])) { toGrave.push(id); continue; } // 704.5m
+    if ((c.subtypes.includes('Equipment')) && o.attachedTo != null && (!s.objs[o.attachedTo] || !is(ch(s, s.objs[o.attachedTo]), 'Creature'))) o.attachedTo = null; // 704.5n
+    if (c.supertypes.includes('Legendary')) { const k = `${o.ctrl}|${c.name}`; legends.set(k, [...(legends.get(k) || []), id]); }
+    const pc = o.counters?.P1P1 || 0, mc = o.counters?.M1M1 || 0; // 704.5q
+    if (pc && mc) { const n = Math.min(pc, mc); o.counters.P1P1 -= n; o.counters.M1M1 -= n; annihilated = true; }
+  }
+  for (const ids of legends.values()) {
+    if (ids.length < 2) continue;
+    const seat = s.objs[ids[0]].ctrl; // 704.5j legend rule: the controller keeps one
+    const [keep] = ask(s, { seat, kind: 'choose', prompt: `Legendenregel: welche ${ch(s, s.objs[ids[0]]).name} behalten?`, options: ids, min: 1, max: 1, default: [ids.at(-1)] });
+    toGrave.push(...ids.filter(id => id !== keep));
+  }
+  const cmdBack = Object.values(s.objs).filter(o => o.cmdReturn);
+  for (const id of s.battlefield) delete s.objs[id].deathtouched; // 704.5h looks only since the last check
+  const any = lose.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length;
+  if (!any) return false;
+  for (const id of vanishIds) vanish(s, id);
+  for (const id of toGrave) if (s.objs[id]) move(s, id, 'graveyard');
+  for (const id of toDestroy) destroy(s, id);
+  for (const o of cmdBack) { // 704.6d, 903.9a
+    if (!s.objs[o.id]) continue;
+    delete o.cmdReturn;
+    if (ask(s, { seat: o.owner, kind: 'yesno', prompt: `${def(o.def).name} in die Kommandozone zurücklegen?`, default: true })) move(s, o.id, 'command');
+  }
+  for (const [seat, why] of lose) leave(s, seat, why);
+  return true;
+}
+
+/** 800.4a: a player leaves the game. Not a state-based action itself, but used by 704.5a–c, 704.6c and conceding. */
+export function leave(s, seat, why = 'gibt auf') {
+  const p = s.players[seat];
+  if (p.lost) return;
+  p.lost = true;
+  log(s, `${p.name} scheidet aus (${why}).`);
+  for (const o of Object.values(s.objs)) if (o.owner === seat) vanish(s, o.id); // owned objects leave the game
+  for (const id of [...s.stack]) { const o = s.objs[id]; if (o?.ability && o.ctrl === seat) vanish(s, id); }
+  for (const id of [...s.battlefield]) if (s.objs[id].ctrl === seat) move(s, id, 'exile'); // still controlled -> exiled
+  if (s.combat) for (const [id, a] of Object.entries(s.combat.attackers)) if (a.target === `p${seat}`) a.target = null; // 800.4e
+  const alive = living(s);
+  if (alive.length <= 1) { s.over = true; s.winner = alive[0] ?? null; log(s, alive.length ? `${s.players[alive[0]].name} gewinnt.` : 'Unentschieden.'); return; }
+  s.turn.passes = 0;
+  if (s.turn.priority === seat) s.turn.priority = nextSeat(s, seat);
+}

@@ -1,0 +1,569 @@
+// The rules engine: actions, priority (117), turn structure (500–514), casting (601), activating (602),
+// resolving (608). act() is the only way to change a game: (state, seat, action) -> new state.
+import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, sick } from './state.js';
+import { def } from './db.js';
+import { ask, Ask, Illegal, withAnswers } from './ask.js';
+import { move, vanish } from './zones.js';
+import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters } from './ops.js';
+import { int } from './rng.js';
+import { sba, leave } from './sba.js';
+import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
+import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan } from './mana.js';
+import { parseCost, manaOf, tapsSelf } from './costs.js';
+import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions } from './forge/ability.js';
+import { valid, amount } from './forge/eval.js';
+import { support } from './forge/registry.js';
+import { emptyPool, COLORS } from '../engine/mana.js';
+import './forge/effects/index.js';
+
+export { Illegal };
+const clone = x => structuredClone(x);
+const plain = q => JSON.parse(JSON.stringify(q)); // questions keep no functions in the state
+
+// ---------------------------------------------------------------------------------------------------------------
+// act: one action, replayed from its base state with the answers given so far (docs/PLAN.md §2.2)
+
+/** New game; runs the mulligan up to the first decision. opts: see createState. */
+export function newGame(opts) {
+  return runUnit(createState(opts), { seat: null, action: { type: 'start' }, answers: [] });
+}
+
+/**
+ * Apply an action of `seat`. Actions: pass, play {id, face}, cast {id, face, ab}, activate {id, ab}, mana {id, opt},
+ * answer {value}, cancel, concede, settings {settings}. Throws Illegal for illegal actions (the old state stays valid).
+ */
+export function act(s0, seat, action) {
+  if (s0.over) throw new Illegal('Das Spiel ist vorbei.');
+  if (action.type === 'settings' && s0.decision) { // settings never wait for the decision
+    const s = clone(s0);
+    for (const st of [s, s.decision.base]) Object.assign(st.players[seat].settings, action.settings);
+    return s;
+  }
+  if (action.type === 'concede') { // 104.3a: any time; a half-done action of this unit is undone
+    const base = s0.decision ? s0.decision.base : s0;
+    return runUnit(base, { seat, action, answers: [] });
+  }
+  const d = s0.decision;
+  if (d) {
+    if (action.type === 'cancel') {
+      if (seat !== d.journal.seat || !d.cancelable) throw new Illegal('Abbrechen ist jetzt nicht möglich.');
+      return clone(d.base);
+    }
+    if (action.type !== 'answer' || seat !== d.seat) throw new Illegal(`Platz ${d.seat} muss zuerst entscheiden.`);
+    return runUnit(d.base, { ...d.journal, answers: [...d.journal.answers, { seat, value: action.value }] });
+  }
+  return runUnit(s0, { seat, action, answers: [] });
+}
+
+function runUnit(base, journal, auto = false) {
+  const s = clone(base);
+  let inAction = true;
+  try {
+    withAnswers([...journal.answers], () => {
+      doAction(s, journal.seat, journal.action);
+      inAction = false;
+      advance(s);
+    }, auto);
+    return s;
+  } catch (e) {
+    if (!(e instanceof Ask)) throw e;
+    s.decision = { seat: e.q.seat, ask: plain(e.q), base, journal, cancelable: inAction && ['cast', 'activate'].includes(journal.action.type) };
+    return s;
+  }
+}
+
+/** Answer the pending decision with its default (bots, tests). */
+export const answerDefault = s => act(s, s.decision.seat, { type: 'answer', value: s.decision.ask.default });
+
+function doAction(s, seat, a) {
+  if (a.type === 'start') return start(s);
+  if (a.type === 'concede') return leave(s, seat, 'gibt auf');
+  if (a.type === 'settings') { Object.assign(s.players[seat].settings, a.settings); return; }
+  if (s.turn.priority !== seat) throw new Illegal('Du hast keine Priorität.');
+  switch (a.type) {
+    case 'pass': return pass(s, seat);
+    case 'play': return playLand(s, seat, a);
+    case 'cast': return castSpell(s, seat, a);
+    case 'activate': return activate(s, seat, a);
+    case 'mana': return manualMana(s, seat, a);
+    default: throw new Illegal(`Unbekannte Aktion ${a.type}`);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Game loop: state-based actions, priority with auto-pass, steps
+
+function advance(s) {
+  for (let guard = 0; ; guard++) {
+    if (guard > 20000) throw new Error('Engine: keine Entscheidung nach 20000 Schritten');
+    if (s.over) return;
+    const t = s.turn;
+    if (t.priority == null) { nextStep(s); continue; }
+    if (checkState(s)) continue; // 117.5
+    if (autoPass(s, t.priority)) { pass(s, t.priority); continue; }
+    return;
+  }
+}
+
+/** 117.5: state-based actions until none apply, then triggered abilities (M4). True if anything happened. */
+function checkState(s) {
+  let any = false;
+  for (let i = 0; i < 100 && sba(s); i++) any = true;
+  return any;
+}
+
+const holder = s => (s.players[s.turn.active].lost ? nextSeat(s, s.turn.active) : s.turn.active); // 800.4j
+
+/** 117.3d / 117.4 */
+function pass(s, seat) {
+  const t = s.turn;
+  t.passes++;
+  if (t.passes < living(s).length) { t.priority = nextSeat(s, seat); return; }
+  t.passes = 0;
+  if (s.stack.length) { resolveTop(s); if (!s.over) t.priority = holder(s); } // 117.3b
+  else t.priority = null; // the step ends
+}
+
+function nextStep(s) {
+  const t = s.turn;
+  for (const p of s.players) p.pool = emptyPool(); // 500.4
+  if (t.step === 'endcombat') s.combat = null; // 511.3
+  let i = t.step === 'cleanup' && t.again ? STEPS.indexOf('cleanup') : STEPS.indexOf(t.step) + 1;
+  t.again = false;
+  if (i <= 0 || i >= STEPS.length) { beginTurn(s); i = 0; }
+  const noAttackers = () => !s.combat || !Object.keys(s.combat.attackers).length;
+  while (['blockers', 'firststrike', 'damage'].includes(STEPS[i]) && noAttackers() || (STEPS[i] === 'firststrike' && !anyFirstStrike(s))) i++; // 508.8, 510.4
+  t.step = STEPS[i];
+  t.passes = 0;
+  t.priority = holder(s);
+  const a = t.active;
+  switch (t.step) {
+    case 'untap': // 502.3
+      for (const id of s.battlefield) if (s.objs[id].ctrl === a) s.objs[id].tapped = false;
+      t.priority = null; // 502.4
+      break;
+    case 'draw': draw(s, a, 1); break; // 504.1, 103.8c
+    case 'attackers': declareAttackers(s); break;
+    case 'blockers': declareBlockers(s); break;
+    case 'firststrike': combatDamage(s, true); break;
+    case 'damage': combatDamage(s, false); break;
+    case 'cleanup': cleanup(s); break;
+  }
+}
+
+function beginTurn(s) {
+  const t = s.turn;
+  if (t.n > 0) t.active = nextSeat(s, t.active); // 800.4k: players who left get no turn
+  t.n++;
+  s.players[t.active].lastTurn = t.n;
+  s.players[t.active].landsPlayed = 0;
+  for (const id of s.battlefield) delete s.objs[id].activated; // "only once each turn" (606.3, ActivationLimit$)
+  s.combat = null;
+  log(s, `— Zug ${t.n}: ${s.players[t.active].name} —`);
+}
+
+/** 514 */
+function cleanup(s) {
+  const t = s.turn, p = s.players[t.active];
+  if (!p.lost && p.hand.length > 7) { // 514.1
+    const n = p.hand.length - 7;
+    const pick = ask(s, { seat: p.seat, kind: 'choose', prompt: `${n} Karte(n) abwerfen (Handkartenlimit)`, options: [...p.hand], min: n, max: n, default: cheapest(s, p.hand, n, true) });
+    for (const id of pick) discard(s, id);
+  }
+  for (const id of s.battlefield) { s.objs[id].damage = 0; delete s.objs[id].deathtouched; } // 514.2
+  s.effects = s.effects.filter(e => e.until !== 'eot');
+  s.lki = {};
+  t.priority = null;
+  if (checkState(s)) { t.again = true; t.priority = holder(s); } // 514.3a
+}
+
+const cheapest = (s, ids, n, desc) => [...ids].sort((a, b) => (ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc) * (desc ? -1 : 1)).slice(0, n);
+
+// ---------------------------------------------------------------------------------------------------------------
+// Start: 103
+
+function start(s) {
+  const n = s.players.length;
+  s.turn.active = int(s, n); // 103.1
+  for (const p of s.players) { shuffleLibrary(s, p.seat); draw(s, p.seat, 7); } // 103.3, 103.5
+  const mulls = Array(n).fill(0), kept = new Set();
+  for (let round = 0; kept.size < n; round++) { // 103.5: declare in turn order, then all mulligans at once
+    const again = [];
+    for (const seat of apnap(s, s.turn.active)) {
+      if (kept.has(seat)) continue;
+      const keep = mulls[seat] >= 7 || ask(s, { seat, kind: 'yesno', prompt: mulls[seat] ? `Hand behalten? (${mulls[seat]}. Mulligan)` : 'Starthand behalten?', mulligan: true,
+        default: keepDefault(s, seat, mulls[seat]) });
+      if (keep) kept.add(seat); else { again.push(seat); mulls[seat]++; }
+    }
+    for (const seat of again) {
+      for (const id of [...s.players[seat].hand]) move(s, id, 'library');
+      shuffleLibrary(s, seat);
+      draw(s, seat, 7);
+    }
+  }
+  for (const seat of apnap(s, s.turn.active)) {
+    const k = Math.max(0, mulls[seat] - 1); // 103.5c: the first mulligan is free in multiplayer
+    if (!k) continue;
+    const hand = s.players[seat].hand;
+    const pick = ask(s, { seat, kind: 'choose', prompt: `${k} Karte(n) unter die Bibliothek legen`, options: [...hand], min: k, max: k, default: cheapest(s, hand, k, true) });
+    for (const id of pick) move(s, id, 'library', { pos: 'bottom' });
+  }
+  log(s, `${s.players[s.turn.active].name} beginnt.`);
+}
+
+function keepDefault(s, seat, mulls) {
+  const lands = s.players[seat].hand.filter(id => is(ch(s, s.objs[id]), 'Land')).length;
+  return mulls >= 2 || (lands >= 2 && lands <= 5);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Spells and abilities
+
+const PERMANENT = ['Artifact', 'Creature', 'Enchantment', 'Land', 'Planeswalker', 'Battle'];
+export const isPermanentFace = f => f.types.some(t => PERMANENT.includes(t)); // 110.4
+
+/** Ways to cast or play a card: [{type: 'cast'|'play', face, ab}] (ab: spell ability key, null for a permanent spell). */
+export function spellOptions(s, o) {
+  const d = def(o.def);
+  if (!d) return [];
+  const faces = d.mode === 'Split' || d.mode === 'Modal' ? [0, 1] : [0];
+  const out = [];
+  for (const f of faces) {
+    const face = d.faces[f];
+    if (!face) continue;
+    if (face.types.includes('Land')) { out.push({ type: 'play', face: f }); continue; }
+    if (face.cost == null) continue; // no mana cost: can't be cast normally (202.1b)
+    const sp = face.abilities.map((p, i) => [p, `A${i}`]).filter(([p]) => p.SP);
+    if (isPermanentFace(face)) out.push({ type: 'cast', face: f, ab: sp.find(([p]) => p.SP === 'Attach')?.[1] ?? null });
+    else for (const [, k] of sp) out.push({ type: 'cast', face: f, ab: k });
+  }
+  return out;
+}
+
+const sorceryTime = (s, seat) => s.turn.active === seat && (s.turn.step === 'main1' || s.turn.step === 'main2') && !s.stack.length; // 307.1
+
+/** 117.1a, 702.8 flash */
+function timingOk(s, seat, o, face) {
+  if (face.types.includes('Instant') || hasKw({ keywords: face.keywords }, 'Flash')) return true;
+  return sorceryTime(s, seat);
+}
+
+/** The tree of a stack object or ability: Charm modes, else the ability's SubAbility chain. */
+export function treeOf(so) {
+  const face = def(so.def).faces[so.face || 0];
+  if (so.modes) return so.modes.flatMap(m => nodes(face, m));
+  return so.ab ? nodes(face, so.ab) : [];
+}
+
+/** Full cost of casting: Forge Cost$ of the spell ability (includes the mana cost) or the face's mana cost, + commander tax. */
+function spellCost(s, o, face, ab, from) {
+  const p = ab ? paramsOf(face, ab) : null;
+  const parts = p?.Cost ? parseCost(p.Cost) : [{ kind: 'mana', syms: [...face.cost] }];
+  const tax = from === 'command' ? 2 * s.cards[o.card].tax : 0; // 903.8
+  if (tax) { const m = parts.find(x => x.kind === 'mana'); if (m) m.syms = [...m.syms, String(tax)]; else parts.unshift({ kind: 'mana', syms: [String(tax)] }); }
+  return parts;
+}
+
+function castable(s, seat, o, opt) {
+  if (o.zone === 'command' ? !(s.cards[o.card]?.commander && o.owner === seat) : !(o.zone === 'hand' && o.owner === seat)) return false;
+  const face = def(o.def).faces[opt.face];
+  if (!timingOk(s, seat, o, face)) return false;
+  const parts = spellCost(s, o, face, opt.ab, o.zone);
+  const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
+  return canPay(s, seat, parts, null, o.id) && targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : []);
+}
+
+const treeFor = (face, ab) => nodes(face, ab);
+
+function targetsAvailable(s, sa, face, tree) {
+  const root = tree[0]?.p;
+  if (root && apiOf(root) === 'Charm') { // at least the minimum number of modes must be choosable
+    const choices = root.Choices.split(','), n = root.MinCharmNum != null ? +root.MinCharmNum : amount(s, sa, root.CharmNum ?? 1);
+    return choices.filter(c => targetsAvailable(s, sa, face, nodes(face, c))).length >= n;
+  }
+  for (const { p } of tree) {
+    if (!p.ValidTgts) continue;
+    const min = p.TargetMin != null ? amount(s, sa, p.TargetMin) : 1;
+    if (p.TargetMax != null) amount(s, sa, p.TargetMax); // throws for unsupported amounts (the card is then not offered)
+    if (min > 0 && targetOptions(s, sa, p).length < min) return false;
+  }
+  return true;
+}
+
+/** 601.2 */
+function castSpell(s, seat, a) {
+  const o = s.objs[a.id];
+  if (!o) throw new Illegal('Karte nicht gefunden.');
+  const opt = spellOptions(s, o).find(x => x.type === 'cast' && x.face === (a.face ?? 0) && (a.ab === undefined || x.ab === a.ab));
+  if (!opt || !castable(s, seat, o, opt)) throw new Illegal(`${ch(s, o).name} kann jetzt nicht gewirkt werden.`);
+  const from = o.zone, card = o.card, face = def(o.def).faces[opt.face];
+  const parts = spellCost(s, o, face, opt.ab, from);
+  const sp = move(s, o.id, 'stack', { ctrl: seat, face: opt.face }); // 601.2a
+  Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });
+  log(s, `${s.players[seat].name} wirkt ${face.name}`);
+  announce(s, seat, sp, face, parts); // 601.2b–h
+  if (from === 'command') s.cards[card].tax++; // 903.8
+  s.turn.passes = 0; // 117.3c
+}
+
+/** 601.2b modes and X, 601.2c targets, 601.2f–h costs; for spells and activated abilities alike (602.2b). */
+function announce(s, seat, so, face, parts, src = null) {
+  const root = so.ab ? paramsOf(face, so.ab) : null;
+  if (root && apiOf(root) === 'Charm') { // 700.2
+    const choices = root.Choices.split(','), sa0 = runtime(s, so);
+    const n = amount(s, sa0, root.CharmNum ?? 1), min = root.MinCharmNum != null ? +root.MinCharmNum : n;
+    const opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c })).filter(o => targetsAvailable(s, sa0, face, nodes(face, choices[o.i]))); // 601.2c
+    if (opts.length < min) throw new Illegal('Kein Modus hat gültige Ziele.');
+    so.modes = ask(s, { seat, kind: 'mode', prompt: 'Modus wählen', options: opts, min, max: Math.min(n, opts.length), default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
+  }
+  const mana = manaOf(parts);
+  if (mana.includes('X')) {
+    const srcs = manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : []);
+    const max = maxX(s.players[seat].pool, mana, srcs);
+    so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min: 0, max, default: max });
+  }
+  const sa = runtime(s, so);
+  chooseTargets(s, sa, treeOf(so), seat); // 601.2c
+  so.targets = sa.targets;
+  payCost(s, seat, parts, { src, x: so.x, label: face.name, sa });
+}
+
+/** Activated abilities of a permanent other than mana abilities: [{ab, params, cost}]. */
+export function activatedAbilities(s, o) {
+  const c = ch(s, o);
+  return c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p, cost: parseCost(p.Cost || '') }))
+    .filter(x => x.params.AB && !(x.params.AB === 'Mana' && !x.params.ValidTgts));
+}
+
+function activatable(s, seat, o, x) {
+  if (o.zone !== 'battlefield' || o.ctrl !== seat) return false;
+  const p = x.params;
+  if ((p.SorcerySpeed || p.Planeswalker) && !sorceryTime(s, seat)) return false; // 602.5d, 606.3
+  if (p.Planeswalker && (o.activated || 0) >= 1) return false; // 606.3
+  if (p.ActivationLimit && (o.activated || 0) >= +p.ActivationLimit) return false;
+  if (p.PlayerTurn && s.turn.active !== seat) return false;
+  const sa = { ...runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true }) };
+  return canPay(s, seat, x.cost, o.id) && targetsAvailable(s, sa, ch(s, o).face, nodes(ch(s, o).face, x.ab));
+}
+
+/** 602.2 */
+function activate(s, seat, a) {
+  const o = s.objs[a.id];
+  const x = o && activatedAbilities(s, o).find(y => y.ab === a.ab);
+  if (!x || !activatable(s, seat, o, x)) throw new Illegal('Diese Fähigkeit kann jetzt nicht aktiviert werden.');
+  const c = ch(s, o);
+  const ab = { ability: true, src: o.id, def: o.def, face: o.face, ab: x.ab, ctrl: seat, owner: seat, zone: 'stack', targets: {}, x: 0, name: c.name, card: null };
+  const so = { id: s.nextId++, ts: s.ts++, ...ab };
+  s.objs[so.id] = so;
+  s.stack.push(so.id); // 602.2a
+  o.activated = (o.activated || 0) + 1;
+  log(s, `${s.players[seat].name} aktiviert ${c.name}`);
+  announce(s, seat, so, c.face, x.cost, o.id);
+  s.turn.passes = 0;
+}
+
+/** 305: playing a land is a special action (116.2a). */
+function playLand(s, seat, a) {
+  const o = s.objs[a.id];
+  const opt = o && spellOptions(s, o).find(x => x.type === 'play' && x.face === (a.face ?? 0));
+  if (!opt || o.zone !== 'hand' || o.owner !== seat || !sorceryTime(s, seat)) throw new Illegal('Land kann jetzt nicht gespielt werden.');
+  if (s.players[seat].landsPlayed >= landLimit(s, seat)) throw new Illegal('Du hast in diesem Zug schon ein Land gespielt.'); // 305.2
+  s.players[seat].landsPlayed++;
+  move(s, o.id, 'battlefield', { face: opt.face });
+  s.turn.passes = 0;
+}
+const landLimit = () => 1; // shortcut: "play an additional land" statics come with M4 (Aesi)
+
+/** 608 */
+function resolveTop(s) {
+  const id = s.stack.at(-1), so = s.objs[id];
+  const d = def(so.def), face = d.faces[so.face || 0];
+  const sa = runtime(s, so), tree = treeOf(so);
+  const removeAbility = () => { const i = s.stack.indexOf(id); if (i >= 0) s.stack.splice(i, 1); delete s.objs[id]; };
+  if (!checkTargets(s, sa, tree)) { // 608.2b
+    log(s, `${so.ability ? so.name : face.name}: alle Ziele ungültig`);
+    if (so.ability) removeAbility(); else move(s, id, 'graveyard');
+    return;
+  }
+  if (!so.ability && isPermanentFace(face)) { // 608.3
+    const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face });
+    const root = so.ab && paramsOf(face, so.ab);
+    if (n && root && apiOf(root) === 'Attach') n.attachedTo = sa.targets[so.ab]?.[0] ?? null; // 303.4f
+    return;
+  }
+  execute(s, sa, tree);
+  if (so.ability) removeAbility();
+  else if (s.objs[id]?.zone === 'stack') move(s, id, 'graveyard'); // 608.2n
+}
+support('mode:Split', 'mode:Modal', 'api:Attach', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
+  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PlayerTurn', 'api:*.Ultimate');
+
+// ---------------------------------------------------------------------------------------------------------------
+// Costs (118, 601.2g–h)
+
+function canPay(s, seat, parts, src, spell = null) {
+  const p = s.players[seat], o = src != null ? s.objs[src] : null;
+  for (const x of parts) {
+    switch (x.kind) {
+      case 'mana': break;
+      case 'T': if (!o || o.tapped || (is(ch(s, o), 'Creature') && sick(s, o) && !hasKw(ch(s, o), 'Haste'))) return false; break; // 302.6
+      case 'Q': if (!o || !o.tapped || (is(ch(s, o), 'Creature') && sick(s, o) && !hasKw(ch(s, o), 'Haste'))) return false; break;
+      case 'PayLife': if (p.life < amount(s, { ctrl: seat, svars: {} }, x.n)) return false; break; // 119.4
+      case 'Sac': if (!x.self && costChoices(s, seat, x, src).length < num(x.n)) return false; if (x.self && !o) return false; break;
+      case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, src).length < num(x.n)) return false; break;
+      case 'Discard': if (costChoices(s, seat, x, src).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
+      case 'tapXType': if (costChoices(s, seat, x, src).length < num(x.n)) return false; break;
+      case 'SubCounter': if (!o || (o.counters?.[x.counter] || 0) < num(x.n)) return false; break;
+      case 'AddCounter': if (!o) return false; break;
+      default: return false; // unknown cost part: not payable automatically
+    }
+  }
+  const mana = manaOf(parts).filter(c => c !== 'X');
+  if (!mana.length) return true;
+  return !!plan(p.pool, mana, manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : []));
+}
+
+const num = n => (typeof n === 'number' ? n : 0); // shortcut: X in non-mana costs counts as 0 for the check
+
+function costChoices(s, seat, x, src) {
+  const sa = { ctrl: seat, src, svars: {}, remembered: [] };
+  const v = x.valid.replace(/;/g, ',');
+  if (x.kind === 'Discard') return s.players[seat].hand.filter(id => x.valid === 'Hand' || x.valid === 'Random' || valid(s, id, v, sa));
+  if (x.kind === 'tapXType') return s.battlefield.filter(id => s.objs[id].ctrl === seat && !s.objs[id].tapped && valid(s, id, v, sa));
+  return s.battlefield.filter(id => s.objs[id].ctrl === seat && valid(s, id, v, sa));
+}
+
+/** Pay a cost: mana first (601.2g: mana abilities), then the other parts. */
+function payCost(s, seat, parts, { src, x = 0, label, sa }) {
+  if (!canPay(s, seat, parts, src)) throw new Illegal(`${label}: Kosten können nicht bezahlt werden.`);
+  const mana = withX(manaOf(parts), x);
+  if (mana.length) payMana(s, seat, mana, tapsSelf(parts) && src != null ? [src] : [], label);
+  const o = src != null ? s.objs[src] : null;
+  for (const part of parts) {
+    const n = typeof part.n === 'number' ? part.n : amount(s, sa, part.n);
+    switch (part.kind) {
+      case 'T': o.tapped = true; break;
+      case 'Q': o.tapped = false; break;
+      case 'PayLife': loseLife(s, seat, n); break; // 119.4
+      case 'SubCounter': o.counters[part.counter] -= n; break;
+      case 'AddCounter': addCounters(s, o.id, part.counter, n); break;
+      case 'Sac': case 'Exile': case 'Return': case 'Discard': case 'tapXType': {
+        let ids;
+        if (part.self) ids = [o.id];
+        else if (part.valid === 'Hand') ids = [...s.players[seat].hand];
+        else {
+          const opts = costChoices(s, seat, part, src);
+          ids = ask(s, { seat, kind: 'choose', prompt: `${label}: ${COST_WORD[part.kind]} (${part.desc || part.valid})`, options: opts, min: n, max: n, default: cheapest(s, opts, n) });
+        }
+        for (const id of ids) {
+          if (part.kind === 'Sac') sacrifice(s, id);
+          else if (part.kind === 'Exile') move(s, id, 'exile');
+          else if (part.kind === 'Return') move(s, id, 'hand');
+          else if (part.kind === 'Discard') discard(s, id);
+          else s.objs[id].tapped = true;
+        }
+      }
+    }
+  }
+}
+const COST_WORD = { Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen' };
+
+/** Tap sources (automatic plan, or the player's choice in the payment dialog) and pay `cost` from the pool. */
+function payMana(s, seat, cost, except, label) {
+  const p = s.players[seat], srcs = manaSources(s, seat, except);
+  const dflt = plan(p.pool, cost, srcs);
+  let choice = dflt;
+  if (p.settings.confirmPay) {
+    choice = ask(s, { seat, kind: 'pay', prompt: `${label} bezahlen`, cost, pool: { ...p.pool }, sources: srcs, plan: dflt, default: dflt,
+      validate: v => checkPlan(p.pool, cost, srcs, v) });
+  }
+  if (!choice) throw new Illegal(`${label}: nicht genug Mana.`);
+  for (const { src, opt } of orderPlan(choice, srcs)) runMana(s, seat, s.objs[src.id], src.abil[opt], src.options[opt]);
+  const r = pay(p.pool, cost, 0);
+  if (!r.ok) throw new Illegal(`${label}: nicht genug Mana.`);
+  p.pool = r.pool;
+  if (r.life) loseLife(s, seat, r.life); // 107.4f Phyrexian mana
+}
+
+function checkPlan(pool, cost, srcs, v) {
+  if (!Array.isArray(v)) return 'Liste erwartet';
+  const seen = new Set();
+  for (const x of v) {
+    const src = srcs.find(y => String(y.id) === String(x?.id));
+    if (!src || seen.has(src.id) || !src.options[x.opt]) return 'ungültige Manaquelle';
+    seen.add(src.id);
+  }
+  const p = simulate(pool, v, srcs);
+  return p && pay(p, cost, 0).ok ? null : 'reicht nicht';
+}
+
+/** Activate a mana ability (605): pay its cost, add the mana, run its other effects right away (605.3). */
+function runMana(s, seat, o, abKey, syms) {
+  const c = ch(s, o), p = paramsOf(c.face, abKey), cost = parseCost(p.Cost || '');
+  const own = manaOf(cost);
+  if (own.length) { const r = pay(s.players[seat].pool, own, 0); if (!r.ok) throw new Illegal('Manafähigkeit: Kosten fehlen'); s.players[seat].pool = r.pool; }
+  if (cost.some(x => x.kind === 'T')) o.tapped = true;
+  const sa = runtime(s, { src: o.id, ctrl: seat, def: o.def, face: o.face, ab: abKey });
+  sa.manaSyms = syms;
+  execute(s, sa, abKey === 'L' ? [{ key: 'L', p }] : nodes(c.face, abKey));
+  if (cost.some(x => x.kind === 'Sac' && x.self)) sacrifice(s, o.id);
+}
+
+/** Tapping a mana source by hand while holding priority (117.1d). */
+function manualMana(s, seat, a) {
+  const src = manaSources(s, seat).find(x => String(x.id) === String(a.id));
+  if (!src || !src.options[a.opt ?? 0]) throw new Illegal('Keine Manaquelle.');
+  const opt = a.opt ?? 0;
+  if (src.costs[opt].length && !pay(s.players[seat].pool, src.costs[opt], 0).ok) throw new Illegal('Manafähigkeit: Kosten fehlen');
+  runMana(s, seat, s.objs[src.id], src.abil[opt], src.options[opt]);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// What a player can do; auto-pass
+
+/** Legal actions of seat now (only with priority): [{type, id, face?, ab?, label}]. Always includes pass. */
+export function legalActions(s, seat) {
+  if (s.over || s.decision || s.turn.priority !== seat) return [];
+  const out = [{ type: 'pass', label: 'Weiter' }];
+  const p = s.players[seat];
+  for (const id of [...p.hand, ...s.command.filter(id => s.objs[id].owner === seat)]) {
+    const o = s.objs[id];
+    for (const opt of spellOptions(s, o)) {
+      const name = def(o.def).faces[opt.face].name;
+      if (opt.type === 'play') {
+        if (o.zone === 'hand' && sorceryTime(s, seat) && p.landsPlayed < landLimit(s, seat)) out.push({ type: 'play', id, face: opt.face, label: `${name} spielen` });
+      } else if (safe(() => castable(s, seat, o, opt))) out.push({ type: 'cast', id, face: opt.face, ab: opt.ab, label: `${name} wirken` });
+    }
+  }
+  for (const id of s.battlefield) {
+    const o = s.objs[id];
+    if (o.ctrl !== seat) continue;
+    for (const x of activatedAbilities(s, o)) if (safe(() => activatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, label: `${ch(s, o).name}: ${x.params.SpellDescription || x.params.AB}` });
+  }
+  return out;
+}
+
+/** shortcut: a card using an unsupported Forge feature in its targets or costs is not offered (manual fallback: M8). */
+function safe(fn) { try { return fn(); } catch (e) { if (e instanceof Ask || e instanceof Illegal) throw e; return false; } }
+
+/** Arena-style auto-pass: halt only when the player can do something and wants to (stops, stack, full control). */
+function autoPass(s, seat) {
+  const p = s.players[seat];
+  if (p.settings.fullControl) return false;
+  if (legalActions(s, seat).length <= 1) return true;
+  if (s.stack.length) return s.objs[s.stack.at(-1)].ctrl === seat; // your own spell on top: let it resolve
+  return !p.settings.stops[s.turn.active === seat ? 'own' : 'opp'].includes(s.turn.step);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Driving a game without a UI (tests, simulations)
+
+/** Answer all decisions with their defaults and pass priority until `until(s)` or the game ends. */
+export function autoplay(s, until = () => false, limit = 5000) {
+  for (let i = 0; i < limit && !s.over && !until(s); i++) {
+    s = s.decision ? answerDefault(s) : act(s, s.turn.priority, { type: 'pass' });
+  }
+  return s;
+}
+
+export { manaAbilities, COLORS };

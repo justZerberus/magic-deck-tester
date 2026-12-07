@@ -12,7 +12,7 @@ import { scriptFeatures, typeWords, missing } from '../web/core/forge/features.j
 import { normalize } from '../web/engine/scryfall.js';
 import { analyze, unhandled } from '../web/engine/cards.js';
 import { parseDeck, key } from '../web/engine/deck.js';
-import '../web/core/forge/effects/index.js'; // registers what the engine implements
+import '../web/core/game.js'; // loads the engine, whose modules register what they implement
 
 const opt = (name, d) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? d : process.argv[i + 1] ?? true; };
 const has = name => process.argv.includes(`--${name}`);

@@ -1,0 +1,127 @@
+// Combat (506–511) for multiplayer: attack any opponent or their planeswalkers (802), blockers in APNAP order
+// (802.4), first-strike damage step (510.4), damage divided among blockers as the attacker's controller chooses (510.1c).
+import { ch, is, hasKw, opponents, apnap, sick, log } from './state.js';
+import { ask } from './ask.js';
+import { dealDamage, playerRef, isPlayerRef, seatOf, protectedFrom } from './ops.js';
+import { support } from './forge/registry.js';
+
+// Keywords the rules code handles (combat, targeting, damage, state-based actions, timing).
+support(...['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender',
+  'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Protection'].map(k => `kw:${k}`));
+
+/** Who a target ref belongs to (attacked player, or controller of an attacked planeswalker/battle). */
+const defenderOf = (s, t) => (t == null ? null : isPlayerRef(t) ? seatOf(t) : s.objs[t]?.ctrl ?? null);
+
+export function canAttack(s, o) {
+  const c = ch(s, o);
+  return is(c, 'Creature') && !o.tapped && (!sick(s, o) || hasKw(c, 'Haste')) && !hasKw(c, 'Defender') && !hasKw(c, "CARDNAME can't attack."); // 508.1a, 302.6
+}
+
+/** 508.1: the active player declares attackers. */
+export function declareAttackers(s) {
+  const a = s.turn.active;
+  s.combat = { attackers: {}, blockers: {}, dealtFirst: [] };
+  if (s.players[a].lost) return;
+  const cands = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === a && canAttack(s, o));
+  const targets = [...opponents(s, a).map(playerRef),
+    ...s.battlefield.filter(id => { const o = s.objs[id], c = ch(s, o); return o.ctrl !== a && (is(c, 'Planeswalker') || is(c, 'Battle')); })];
+  if (!cands.length || !targets.length) return;
+  const decl = ask(s, { seat: a, kind: 'attackers', prompt: 'Angreifer bestimmen', options: cands.map(o => ({ id: o.id, targets })), default: [],
+    validate: v => (!Array.isArray(v) ? 'Liste erwartet'
+      : v.some(x => !cands.some(o => String(o.id) === String(x.id)) || !targets.map(String).includes(String(x.target))) ? 'ungültiger Angreifer oder ungültiges Ziel'
+      : new Set(v.map(x => String(x.id))).size !== v.length ? 'doppelt' : null) });
+  for (const { id, target } of decl) {
+    const o = s.objs[id];
+    if (!hasKw(ch(s, o), 'Vigilance')) o.tapped = true; // 508.1f
+    s.combat.attackers[id] = { target: isPlayerRef(target) ? target : +target, blockers: [], blocked: false };
+  }
+  if (decl.length) log(s, `${s.players[a].name} greift mit ${decl.length} Kreatur(en) an`);
+}
+
+/** Can blocker b block attacker a? (509.1a/b: flying 702.9b, reach, protection 702.16f, menace checked as a whole) */
+export function canBlock(s, b, a) {
+  const bc = ch(s, b), ac = ch(s, a);
+  if (!is(bc, 'Creature') || b.tapped) return false;
+  if (hasKw(ac, 'Flying') && !hasKw(bc, 'Flying') && !hasKw(bc, 'Reach')) return false;
+  if (protectedFrom(s, ac, bc)) return false;
+  if (hasKw(ac, 'Unblockable') || hasKw(ac, "CARDNAME can't be blocked.")) return false;
+  return true;
+}
+
+/** 509.1, 802.4: each defending player in APNAP order declares blockers for creatures attacking them. */
+export function declareBlockers(s) {
+  for (const d of apnap(s).filter(x => x !== s.turn.active)) {
+    const mine = Object.entries(s.combat.attackers).filter(([, a]) => defenderOf(s, a.target) === d).map(([id]) => +id);
+    if (!mine.length) continue;
+    const opts = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === d)
+      .map(o => ({ id: o.id, attackers: mine.filter(a => canBlock(s, o, s.objs[a])) })).filter(o => o.attackers.length);
+    if (!opts.length) continue;
+    const decl = ask(s, { seat: d, kind: 'blockers', prompt: 'Blocker bestimmen', options: opts, default: [],
+      validate: v => {
+        if (!Array.isArray(v)) return 'Liste erwartet';
+        if (new Set(v.map(x => String(x.id))).size !== v.length) return 'Jeder Blocker blockt nur eine Kreatur'; // 509.1a
+        if (v.some(x => !opts.some(o => String(o.id) === String(x.id) && o.attackers.map(String).includes(String(x.attacker))))) return 'ungültiger Block';
+        for (const a of mine) { // 702.111b menace
+          const n = v.filter(x => String(x.attacker) === String(a)).length;
+          if (n === 1 && hasKw(ch(s, s.objs[a]), 'Menace')) return `${ch(s, s.objs[a]).name} hat Bedrohlichkeit`;
+        }
+        return null;
+      } });
+    for (const { id, attacker } of decl) {
+      s.combat.blockers[id] = +attacker;
+      s.combat.attackers[attacker].blockers.push(+id);
+      s.combat.attackers[attacker].blocked = true; // 509.1h
+    }
+  }
+}
+
+const strikes = (c, first) => (first ? hasKw(c, 'First Strike') || hasKw(c, 'Double Strike') : true);
+export const anyFirstStrike = s => [...Object.keys(s.combat?.attackers || {}), ...Object.keys(s.combat?.blockers || {})]
+  .some(id => s.objs[id] && (hasKw(ch(s, s.objs[id]), 'First Strike') || hasKw(ch(s, s.objs[id]), 'Double Strike')));
+
+/** Lethal damage for assignment (702.2c deathtouch: 1 is lethal; damage already marked counts, 510.1c). */
+const lethal = (s, b, src) => (hasKw(ch(s, src), 'Deathtouch') ? 1 : Math.max(0, ch(s, b).t - (b.damage || 0)));
+
+/** 510.1: assign combat damage, then deal it all at once (510.2). first: the first-strike step (510.4). */
+export function combatDamage(s, first) {
+  const c = s.combat, deals = [];
+  const takesPart = id => {
+    const o = s.objs[id];
+    if (!o) return false;
+    const oc = ch(s, o);
+    if (first) return strikes(oc, true);
+    return !c.dealtFirst.includes(id) || hasKw(oc, 'Double Strike'); // 510.4
+  };
+  for (const [id, a] of Object.entries(c.attackers).map(([k, v]) => [+k, v])) {
+    if (!takesPart(id)) continue;
+    const o = s.objs[id], oc = ch(s, o), power = oc.p;
+    if (power <= 0) continue;
+    const blockers = a.blockers.filter(b => s.objs[b]);
+    const trample = hasKw(oc, 'Trample');
+    if (!a.blocked) { if (a.target != null) deals.push([id, a.target, power]); continue; } // 510.1a
+    if (!blockers.length) { if (trample && a.target != null) deals.push([id, a.target, power]); continue; } // 510.1c, 702.19e
+    if (blockers.length === 1 && !trample) { deals.push([id, blockers[0], power]); continue; }
+    const need = Object.fromEntries(blockers.map(b => [b, lethal(s, s.objs[b], o)]));
+    const dflt = {}; let left = power;
+    for (const b of blockers) { const n = Math.min(left, need[b]); dflt[b] = n; left -= n; }
+    if (left > 0) { if (trample && a.target != null) dflt[a.target] = left; else dflt[blockers.at(-1)] += left; }
+    const recipients = [...blockers, ...(trample && a.target != null ? [a.target] : [])];
+    const split = ask(s, { seat: o.ctrl, kind: 'damage', prompt: `Schaden von ${oc.name} verteilen (${power})`, attacker: id, amount: power, recipients, lethal: need, default: dflt,
+      validate: v => {
+        const keys = Object.keys(v || {});
+        if (keys.some(k => !recipients.map(String).includes(k))) return 'ungültiger Empfänger';
+        if (Object.values(v).some(n => !Number.isInteger(n) || n < 0)) return 'ungültige Zahl';
+        if (Object.values(v).reduce((x, y) => x + y, 0) !== power) return `genau ${power} Schaden verteilen`;
+        if (trample && v[a.target] > 0 && blockers.some(b => (v[b] || 0) < need[b])) return 'Trampelschaden erst nach tödlichem Schaden an allen Blockern'; // 702.19c
+        return null;
+      } });
+    for (const [k, n] of Object.entries(split)) if (n > 0) deals.push([id, isPlayerRef(k) ? k : +k, n]);
+  }
+  for (const [id, attacker] of Object.entries(c.blockers).map(([k, v]) => [+k, v])) {
+    if (!takesPart(id) || !s.objs[attacker]) continue;
+    const p = ch(s, s.objs[id]).p;
+    if (p > 0) deals.push([id, attacker, p]); // 510.1d
+  }
+  for (const [src, target, n] of deals) dealDamage(s, src, target, n, true); // 510.2 (shortcut: one by one; damage triggers batch in M4)
+  if (first) c.dealtFirst = [...new Set(deals.map(d => d[0]))];
+}

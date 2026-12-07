@@ -1,0 +1,75 @@
+// Moving objects between zones (400). Every zone change makes a new object with a new id (400.7); the old id keeps
+// its last known information in s.lki (608.2h, 113.7a) until the cleanup step.
+import { ch, zoneOf, isCommander, log } from './state.js';
+import { ask } from './ask.js';
+import { def } from './db.js';
+
+export function snapshot(s, o) {
+  const c = ch(s, o);
+  return { id: o.id, def: o.def, card: o.card, name: c.name, owner: o.owner, ctrl: o.ctrl, zone: o.zone, token: !!o.token,
+    types: c.types, subtypes: c.subtypes, supertypes: c.supertypes, colors: c.colors, keywords: c.keywords, p: c.p, t: c.t, cmc: c.cmc,
+    counters: { ...o.counters }, attachedTo: o.attachedTo ?? null, lki: true };
+}
+
+/** Object or its last known information. */
+export const obj = (s, id) => s.objs[id] || s.lki[id] || null;
+
+function unlink(s, o) {
+  const list = zoneOf(s, o.zone, o.owner);
+  const i = list.indexOf(o.id);
+  if (i >= 0) list.splice(i, 1);
+  if (o.zone === 'battlefield') {
+    if (s.combat) {
+      delete s.combat.attackers[o.id];
+      delete s.combat.blockers[o.id];
+      for (const a of Object.values(s.combat.attackers)) a.blockers = a.blockers.filter(b => b !== o.id); // 506.4
+    }
+  }
+}
+
+/**
+ * Move object `id` to zone `to` (for library/hand/graveyard: its owner's). opts: {ctrl, pos: 'top'|'bottom', tapped, face}.
+ * Returns the new object (or null if a commander went to the command zone instead, or a token ceased to exist).
+ */
+export function move(s, id, to, opts = {}) {
+  const o = s.objs[id];
+  if (!o) return null;
+  // 903.9b: a commander that would go to its owner's hand or library may go to the command zone instead
+  if ((to === 'hand' || to === 'library') && isCommander(s, o) && o.zone !== 'command' &&
+      ask(s, { seat: o.owner, kind: 'yesno', prompt: `${def(o.def).name} in die Kommandozone statt ${to === 'hand' ? 'auf die Hand' : 'in die Bibliothek'}?`, default: true })) to = 'command';
+  s.lki[id] = snapshot(s, o);
+  unlink(s, o);
+  delete s.objs[id];
+  if (o.zone === 'battlefield') for (const a of Object.values(s.objs)) if (a.attachedTo === id) a.attachedTo = null; // 704.5m/n check later
+  const n = { id: s.nextId++, ts: s.ts++, card: o.card, def: o.def, owner: o.owner, zone: to, face: opts.face ?? 0,
+    ctrl: to === 'battlefield' || to === 'stack' ? opts.ctrl ?? o.owner : o.owner };
+  if (o.token) n.token = true;
+  if (to === 'battlefield') Object.assign(n, { tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: entryCounters(s, n) });
+  if (to === 'graveyard' || to === 'exile') { if (isCommander(s, n)) n.cmdReturn = true; } // 704.6d
+  s.objs[n.id] = n;
+  const list = zoneOf(s, to, n.owner);
+  if (to === 'library' && opts.pos !== 'bottom') list.unshift(n.id); // index 0 is the top
+  else list.push(n.id); // stack: last is the top
+  if (!HIDDEN.includes(o.zone) || !HIDDEN.includes(to)) log(s, `${s.lki[id].name}: ${ZONE[o.zone]} → ${ZONE[to]}`); // hidden moves stay out of the public log
+  return n;
+}
+
+const HIDDEN = ['library', 'hand'];
+export const ZONE = { library: 'Bibliothek', hand: 'Hand', graveyard: 'Friedhof', battlefield: 'Schlachtfeld', stack: 'Stapel', exile: 'Exil', command: 'Kommandozone' };
+
+/** 306.5b, 310.4b: planeswalkers enter with loyalty counters, battles with defense counters. */
+export function entryCounters(s, o) {
+  const c = ch(s, { ...o, zone: 'library' }), out = {};
+  if (c.types.includes('Planeswalker') && typeof c.loyalty === 'number') out.LOYALTY = c.loyalty;
+  if (c.types.includes('Battle') && typeof c.face?.defense === 'number') out.DEFENSE = c.face.defense;
+  return out;
+}
+
+/** Remove an object from the game entirely (tokens off the battlefield 704.5d, players leaving 800.4a). */
+export function vanish(s, id) {
+  const o = s.objs[id];
+  if (!o) return;
+  s.lki[id] = snapshot(s, o);
+  unlink(s, o);
+  delete s.objs[id];
+}

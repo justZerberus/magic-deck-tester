@@ -23,15 +23,17 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 - [x] `tools/coverage.mjs` neu: Anteil voll ausführbarer Karten, fehlende Bausteine nach Häufigkeit
 
 ## M3 Neuer Kern
-- [ ] Zustand, `act`/`view`/`legalActions`, Entscheidungen per Wiederholung, `rng.js`
-- [ ] Zonen (400.7), Wirken/Aktivieren/Verrechnen (601, 602, 608), Priorität (117)
-- [ ] SBA (704), Mana und Kosten, Commander (903), Ausscheiden (800.4a)
-- [ ] Ziele inkl. Spieler (115), Hexproof/Shroud/Ward/Protection
-- [ ] Kampf mit Erstschlag-Segment (510.4), Angriff auf mehrere Gegner (802)
-- [ ] Erste Forge-Effekte (Mana, Draw, DealDamage, Destroy, ChangeZone, Counter, Token, Pump, Life, Discard)
+- [x] Zustand, `act`/`view`/`legalActions`, Entscheidungen per Wiederholung, `rng.js`
+- [x] Zonen (400.7), Wirken/Aktivieren/Verrechnen (601, 602, 608), Priorität (117), Auto-Pass mit Stopps und „Volle Kontrolle“ in der Engine
+- [x] SBA (704), Mana und Kosten (Signets, Filterländer, Zusatzkosten, Bezahldialog), Commander (903), Ausscheiden (800.4a), Mulligan (103.5)
+- [x] Ziele inkl. Spieler (115), Hexproof/Shroud/Protection (Ward ist ein Auslöser → M4)
+- [x] Kampf mit Erstschlag-Segment (510.4), Angriff auf mehrere Gegner (802), Trampelschaden verteilen
+- [x] Erste Forge-Effekte (Mana, Draw, DealDamage, Destroy, ChangeZone, Counter, Token, Pump, Life, Discard, Sacrifice, Tap, PutCounter, Mill, Charm)
+- [x] Zufallsspiel-Test mit den mitgelieferten Decks + `invariants.js` (Zonen, Leben, Priorität)
 
 ## M4 Auslöser, Ersetzung, Layer
-- [ ] Ereignisbus, APNAP mit Reihenfolgewahl (603.3b), LKI (603.10)
+- [ ] Ereignisbus, APNAP mit Reihenfolgewahl (603.3b), LKI (603.10), Ward
+- [ ] Schlüsselwort-Fähigkeiten aus Forge-`K:` (Equip, Cycling, Flashback, Enchant …), Adventure, Scry/Dig/Surveil
 - [ ] Ersetzung und Verhinderung (614–616)
 - [ ] Layersystem (613), Forge-Statics
 - [ ] Alle Karten in `web/decks/` voll ausführbar
@@ -64,3 +66,4 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 |---|---|---|---|---|
 | 7.12.2026 | 0 % | ca. 57 % (Top 5250, alte Messung) | – | Ausgangslage |
 | 7.12.2026 | 1,1 % (nur Vanilla) | 54,3 % alle · 80,7 % Top 1000 · 83,4 % Decks | 54,3 % | M2: neues Messwerkzeug, 7671 Forge-Merkmale, in den Decks fehlen 566 |
+| 7.12.2026 | 16,6 % alle · 24,1 % Top 1000 · 34,1 % Decks | unverändert | 56,8 % | M3: neuer Kern, erste Effekte; Auslöser/Statics fehlen noch (häufigste Lücken) |
