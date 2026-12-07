@@ -168,7 +168,7 @@ test('drawing from an empty library loses the game', () => {
 
 test('state survives a JSON round trip (save/undo)', () => {
   const g = start(['Mana Vault']);
-  g.playLand(g.s.zones.hand[0]);
+  g.playLand(g.s.zones.hand.find(i => g.s.objs[i].name === 'Mountain')); // the opening hand is random
   const g2 = new Game(JSON.parse(JSON.stringify(g.s)), db);
   g2.advance('next');
   assert.equal(g2.s.turn, 2);
