@@ -122,7 +122,7 @@ export function chooseTargets(s, sa, tree, seat, payable = null) {
     const free = opts.filter(o => !used.includes(String(o)));
     if (free.length < min) throw new Illegal(`Keine gültigen Ziele (${p.TgtPrompt || p.ValidTgts})`);
     const ok = payable ? free.filter(t => payable([t])) : free;
-    sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`, options: free, min, max: Math.min(max, free.length), target: true,
+    sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`, options: free, min, max: Math.min(max, free.length), target: true, harmful: harmful(p),
       default: defaultTargets(s, sa, p, ok.length >= min ? ok : free, min),
       validate: payable && (v => (payable(v) ? null : 'Mit diesem Ziel sind die Kosten nicht bezahlbar')) });
   }
@@ -131,10 +131,13 @@ export function chooseTargets(s, sa, tree, seat, payable = null) {
   for (const r of new Set(Object.values(sa.targets).flat())) s.events.push({ type: 'BecomesTarget', target: r, source: sa.src, sa: sa.id, spell }); // 115.10, ward
 }
 
+/** Is a targeted effect bad for its target? (Forge marks the less obvious ones with IsCurse$, e.g. -X/-X pumps.) */
+export const harmful = p => p.IsCurse === 'True' || /^(DealDamage|Destroy|ChangeZone|Counter|Discard|LoseLife|Sacrifice|Tap|Mill|PumpCurse|Debuff)$/.test(apiOf(p));
+
 /** Default target choice: opponents' things for harmful effects, own for helpful ones. */
 function defaultTargets(s, sa, p, opts, min) {
   const n = Math.max(min, 1);
-  const curse = /DealDamage|Destroy|ChangeZone|Counter|Discard|LoseLife|Sacrifice|Tap|Mill|PumpCurse/.test(apiOf(p)) && !/Pump|GainLife|Untap/.test(apiOf(p));
+  const curse = harmful(p);
   const mine = r => (isPlayerRef(r) ? seatOf(r) === sa.ctrl : s.objs[r]?.ctrl === sa.ctrl);
   const sorted = [...opts].sort((a, b) => (mine(a) === mine(b) ? 0 : mine(a) === curse ? 1 : -1));
   return sorted.slice(0, n);

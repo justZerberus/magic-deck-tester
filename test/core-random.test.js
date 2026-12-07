@@ -1,4 +1,5 @@
-// Random legal play with the bundled decks: no crash, no invariant violation (a smoke test until the bots of M5).
+// Random legal play with the bundled decks: no crash, no invariant violation. Reaches actions bots never choose
+// (core-bots.test.js plays whole games with bots).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

@@ -6,11 +6,14 @@ import { key } from '../engine/deck.js';
 export const STEPS = ['untap', 'upkeep', 'draw', 'main1', 'begincombat', 'attackers', 'blockers', 'firststrike', 'damage', 'endcombat', 'main2', 'end', 'cleanup'];
 export const PRIVATE_ZONES = ['library', 'hand', 'graveyard'];
 
-/** Settings a player can change at any time; stops: steps where auto-pass halts with an empty stack. */
+/**
+ * Settings a player can change at any time; stops: steps where auto-pass halts with an empty stack.
+ * Bots above 'easy' also stop where they use instants: attackers and blockers (removal, tricks), an opponent's end step.
+ */
 export const defaultSettings = bot => ({
   fullControl: false,
   confirmPay: !bot,
-  stops: { own: ['main1', 'main2'], opp: bot ? ['end'] : [] },
+  stops: !bot || bot === 'easy' ? { own: ['main1', 'main2'], opp: [] } : { own: ['main1', 'blockers', 'main2'], opp: ['attackers', 'blockers', 'end'] },
 });
 
 /**
