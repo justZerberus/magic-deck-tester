@@ -8,7 +8,8 @@ Kartendaten und Bilder kommen von der kostenlosen [Scryfall-API](https://scryfal
 
 ## Installation
 
-APK aus den [Releases](../../releases) laden und auf dem Handy installieren („Installation aus unbekannten Quellen“ erlauben).
+- **Android:** APK aus den [Releases](../../releases) laden und installieren („Installation aus unbekannten Quellen“ erlauben).
+- **Browser (PC):** https://justzerberus.github.io/magic-deck-tester/. Läuft ohne Installation, Decks werden im Browser gespeichert.
 
 ## Benutzung
 
