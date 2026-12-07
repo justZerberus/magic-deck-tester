@@ -93,6 +93,14 @@ const STEP_TRIGGERS = [
 ];
 const Q = '(?:a|an|another|one or more)';
 const EVENT_TRIGGERS = [
+  [/^when(?:ever)? ~ is put into (?:a|your) graveyard from the battlefield/i, 'toGrave', true],
+  [new RegExp(`^whenever ${Q} (.+?) is put into (?:a|your) graveyard from the battlefield`, 'i'), 'toGrave'],
+  [new RegExp(`^whenever (?:you|a player) sacrifices? ${Q} (.+?)(?:,| or )`, 'i'), 'sacrifice'],
+  [new RegExp(`^whenever ${Q} (.+?) is sacrificed(?=,)`, 'i'), 'sacrifice'],
+  // shortcut: "sacrificed or destroyed" counts every move to the graveyard from the battlefield
+  [new RegExp(`^whenever ${Q} (.+?) is (?:sacrificed or destroyed|destroyed)`, 'i'), 'toGrave'],
+  [/^whenever you discard (?:a|one or more) (.*?)cards?/i, 'discard'],
+  [/^whenever you create (?:a|one or more) (.*?)tokens?/i, 'createToken'],
   [/^when(?:ever)? ~ enters/i, 'enter', true],
   [new RegExp(`^when(?:ever)? ~ or ${Q} (.+?) (?:enters?|is put onto the battlefield)`, 'i'), 'enter'],
   [new RegExp(`^when(?:ever)? ~ or ${Q} (.+?) dies?\\b`, 'i'), 'dies'],
@@ -191,8 +199,9 @@ export function analyze(face, card = {}) {
     else if (/^you may choose not to untap ~ during your untap step/i.test(body)) a.mayNotUntap = true;
     else if (/^you have no maximum hand size/i.test(body)) a.noMaxHand = true;
     else if ((m = body.match(/^you may play (an|one|two|three) additional lands? on each of your turns/i))) a.extraLands += num(m[1]);
+    else if ((m = body.match(/^whenever ~ enters or attacks, (.+)$/i))) a.triggers.push(parseTrigger(`When ~ enters, ${m[1]}`), parseTrigger(`Whenever ~ attacks, ${m[1]}`));
     else if (/^(when|whenever|at)\b/i.test(body)) { const t = parseTrigger(body); if (t) a.triggers.push(t); }
-    else if (/^~ enters(?: the battlefield)? tapped\.?$/i.test(body)) a.entersTapped = { always: true };
+    else if (/^~ enters(?: the battlefield)? tapped(?:\.|$)/i.test(body)) a.entersTapped = { always: true }; // also "… tapped. As it enters, choose a color …"
     else if ((m = body.match(/^~ enters(?: the battlefield)? with (\w+) \+1\/\+1 counters? on it/i))) a.entersCounters = m[1];
     else if ((m = body.match(/^~ enters(?: the battlefield)? tapped unless (.+?)\.?$/i))) a.entersTapped = { unless: m[1] };
     else if ((m = body.match(/^as ~ enters(?: the battlefield)?, you may pay (\d+) life\. if you don't, it enters(?: the battlefield)? tapped\.?$/i))) a.entersTapped = { payLife: +m[1] };

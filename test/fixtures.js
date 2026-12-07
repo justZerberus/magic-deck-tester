@@ -35,6 +35,9 @@ export const CARDS = [
   c('Cathartic Reunion', 'Sorcery', 'As an additional cost to cast this spell, discard two cards.\nDraw three cards.', { cost: '{1}{R}', ci: ['R'] }),
   c("Kolaghan's Command", 'Instant', "Choose two —\n• Return target creature card from your graveyard to your hand.\n• Target player discards a card.\n• Destroy target artifact.\n• Kolaghan's Command deals 2 damage to any target.", { cost: '{1}{B}{R}', ci: ['B', 'R'] }),
   c('Wrath of God', 'Sorcery', "Destroy all creatures. They can't be regenerated.", { cost: '{2}{W}{W}', ci: ['W'] }),
+  c('Jaws, Relentless Predator', 'Legendary Creature — Shark', 'Trample, haste\nWhenever Jaws deals combat damage to a player, create that many Blood tokens.\nWhenever a noncreature artifact is sacrificed or destroyed, Jaws deals 1 damage to each opponent.', { cost: '{3}{R}{R}', p: '5', t: '5', kw: ['Trample', 'Haste'], ci: ['R'] }),
+  c('Hero of Bladehold', 'Creature — Human Knight', 'Battle cry (Whenever this creature attacks, each other attacking creature gets +1/+0 until end of turn.)\nWhenever this creature attacks, create two 1/1 white Soldier creature tokens that are tapped and attacking.', { cost: '{2}{W}{W}', p: '3', t: '4', ci: ['W'] }),
+  c('Thriving Bluff', 'Land', 'This land enters tapped. As it enters, choose a color other than red.\n{T}: Add {R} or one mana of the chosen color.', { ci: ['R'] }),
   c('Black Lotus', 'Artifact', '{T}, Sacrifice Black Lotus: Add three mana of any one color.', { cost: '{0}', legal: 'banned' }),
 ];
 

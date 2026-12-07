@@ -72,6 +72,18 @@ test('oracle analysis: lands, triggers, abilities', () => {
   assert.deepEqual([mode.op, mode.n, mode.steps.map(s => s[0].op)], ['mode', 2, ['pick', 'info', 'info', 'opp']], 'modes stay with their "Choose two" line');
 });
 
+test('oracle analysis: enters tapped with more text, "enters or attacks", sacrifice/graveyard triggers', () => {
+  assert.deepEqual(info('Thriving Bluff').entersTapped, { always: true });
+  const both = analyze({ name: 'X', typeLine: 'Creature', text: 'Whenever this creature enters or attacks, draw a card.' }).triggers;
+  assert.deepEqual(both.map(t => [t.ev, t.self, t.effect]), [['enter', true, 'Draw a card.'], ['attack', true, 'Draw a card.']]);
+  assert.deepEqual(info('Jaws, Relentless Predator').triggers.map(t => [t.ev, t.filter]), [['combatDamage', ''], ['toGrave', 'noncreature artifact']]);
+  const tr = text => analyze({ name: 'X', typeLine: 'Enchantment', text }).triggers[0];
+  assert.deepEqual([tr('Whenever you sacrifice a permanent, draw a card.').ev, tr('Whenever you sacrifice a permanent, draw a card.').filter], ['sacrifice', 'permanent']);
+  assert.equal(tr('Whenever a creature you control is put into a graveyard from the battlefield, scry 1.').ev, 'toGrave');
+  assert.equal(tr('Whenever you discard a card, draw a card.').ev, 'discard');
+  assert.equal(effectSteps(info('Hero of Bladehold').triggers[0].effect)[0].attacking, true);
+});
+
 test('type filters', () => {
   assert.ok(typeMatch('Basic Land — Forest', 'basic land'));
   assert.ok(!typeMatch('Land — Mountain Forest', 'basic land'));

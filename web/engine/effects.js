@@ -26,6 +26,9 @@ const RULES = [
   [new RegExp(`^target opponent loses ${N} life$`, 'i'), m => ({ op: 'opp', n: num(m[1]), one: true })],
   [new RegExp(`^(?:~|it) deals ${N} damage to (?:target (?:opponent|player)(?: or planeswalker)?|any (?:other )?target)$`, 'i'), m => ({ op: 'opp', n: num(m[1]), one: true })],
   [new RegExp(`^create ${N} (tapped )?(${TOKEN_KINDS}) tokens?$`, 'i'), m => ({ op: 'token', kind: m[3].toLowerCase(), n: num(m[1]), tapped: !!m[2] })],
+  [new RegExp(`^create ${N} (\\d+)/(\\d+) (.+?) creature tokens?(?: with (.+?))? (?:that are|that's|that is) tapped and attacking$`, 'i'), m => ({
+    op: 'token', n: num(m[1]), attacking: true, creature: creatureToken(m[2], m[3], m[4], m[5]),
+  })],
   [/^investigate$/i, () => ({ op: 'token', kind: 'clue', n: 1 })],
   [new RegExp(`^create ${N} (tapped )?(\\d+)/(\\d+) (.+?) creature tokens?(?: with (.+))?$`, 'i'), m => ({
     op: 'token', n: num(m[1]), tapped: !!m[2], creature: creatureToken(m[3], m[4], m[5], m[6]),
@@ -53,12 +56,16 @@ const RULES = [
   [new RegExp(`^put ${N} \\+1/\\+1 counters? on (?:up to one )?(?:another )?target (.+)$`, 'i'), m => (AT_OPP.test(m[2])
     ? none('Marken') : pick('battlefield', m[2], 1, [{ op: 'counter', kind: '+1/+1', n: num(m[1]) }], 'Ziel wählen'))],
   [/^proliferate$/i, () => ({ op: 'proliferate' })],
-  [new RegExp(`^discard ${N} cards?( at random)?$`, 'i'), m => pick('hand', '', num(m[1]), [{ op: 'move', to: 'graveyard' }], 'Abwerfen', { random: !!m[2] })],
+  [new RegExp(`^discard ${N} cards?( at random)?$`, 'i'), m => pick('hand', '', num(m[1]), [{ op: 'move', to: 'graveyard', discard: true }], 'Abwerfen', { random: !!m[2] })],
   [/^discard (?:your|their) hand$/i, () => ({ op: 'discardHand' })],
-  [/^sacrifice ~$/i, () => ({ op: 'move', to: 'graveyard' })],
+  [/^sacrifice ~$/i, () => ({ op: 'move', to: 'graveyard', sac: true })],
   [/^exile ~$/i, () => ({ op: 'move', to: 'exile' })],
   [/^return ~ to (?:its owner's|your) hand$/i, () => ({ op: 'move', to: 'hand' })],
-  [new RegExp(`^sacrifice ${N} (.+)$`, 'i'), m => pick('battlefield', m[2], num(m[1]), [{ op: 'move', to: 'graveyard' }], 'Opfern')],
+  [new RegExp(`^sacrifice ${N} (.+)$`, 'i'), m => pick('battlefield', m[2], num(m[1]), [{ op: 'move', to: 'graveyard', sac: true }], 'Opfern')],
+  [/^put (a|an|up to (?:one|two|three)) (.+?) cards? from your hand onto the battlefield( tapped)?$/i,
+    m => pick('hand', m[2], upTo(m[1].startsWith('up') ? m[1] : null) || 1, [{ op: 'move', to: 'battlefield', tapped: !!m[3] }], 'Ins Spiel bringen', { upTo: true })],
+  [/^put (?:target|a|an) (.+?) cards? from (?:your|a) graveyard onto the battlefield(?: under your control)?( tapped)?$/i,
+    m => pick('graveyard', m[1], 1, [{ op: 'move', to: 'battlefield', tapped: !!m[2] }], 'Zurückholen')],
   [/^return (up to (?:one|two|three) )?(?:another )?target (.+?) cards? from your graveyard to (your hand|the battlefield( tapped)?)$/i,
     m => pick('graveyard', m[2], upTo(m[1]) || 1, [{ op: 'move', to: /hand/i.test(m[3]) ? 'hand' : 'battlefield', tapped: !!m[4] }], 'Zurückholen', { upTo: !!m[1] })],
   [/^return (?:up to one )?(?:another )?target (.+?) to (?:its owner's|your) hand$/i, m => (/you control/i.test(m[1])

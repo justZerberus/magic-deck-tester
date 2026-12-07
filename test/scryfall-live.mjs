@@ -11,7 +11,7 @@ const names = ['Mana Vault', 'Sol Ring', 'Command Tower', 'Stomping Ground', 'Ro
   'Impact Tremors', 'Delver of Secrets', 'Fire // Ice', 'Bonecrusher Giant', 'Valakut Awakening', 'Krenko, Mob Boss', 'Grim Monolith',
   'Rampant Growth', 'Llanowar Elves', 'Ruby Medallion', 'Goblin Chieftain', 'Bonesplitter', 'Rancor', 'Thalia, Guardian of Thraben',
   'Glorious Anthem', 'Faithless Looting', 'Cathartic Reunion', "Krenko's Command", 'Raise Dead', 'Wrath of God', 'Night\'s Whisper', "Kolaghan's Command",
-  'Definitely Not A Card Name 123'];
+  'Jaws, Relentless Predator', 'Hero of Bladehold', 'Thriving Bluff', 'Definitely Not A Card Name 123'];
 const { found, missing } = await fetchCards(names, ua);
 assert.deepEqual(missing, ['Definitely Not A Card Name 123']);
 const a = n => { const c = found[key(n)]; assert.ok(c, n); return analyze(c.faces[0], c); };
@@ -63,5 +63,12 @@ check('Raise Dead', () => assert.deepEqual(ops('Raise Dead'), ['pick']));
 check('Wrath of God', () => assert.deepEqual(ops('Wrath of God'), ['wipe']));
 check("Night's Whisper", () => assert.deepEqual(ops("Night's Whisper"), ['draw', 'life']));
 check('Krenko, Mob Boss', () => assert.equal(effectSteps(a('Krenko, Mob Boss').abilities[0].effect)[0].per, 'Goblins you control'));
+check('Jaws, Relentless Predator', () => {
+  const [dmg, art] = a('Jaws, Relentless Predator').triggers;
+  assert.deepEqual(dmg && [dmg.ev, effectSteps(dmg.effect.replace('that many', '3'))[0].op], ['combatDamage', 'token']);
+  assert.ok(['toGrave', 'sacrifice'].includes(art?.ev), 'artifact trigger');
+});
+check('Hero of Bladehold', () => assert.equal(effectSteps(a('Hero of Bladehold').triggers[0].effect)[0].attacking, true));
+check('Thriving Bluff', () => assert.deepEqual(a('Thriving Bluff').entersTapped, { always: true }));
 if (failed) process.exit(1);
 console.log(`Scryfall live check ok (${Object.keys(found).length} cards)`);

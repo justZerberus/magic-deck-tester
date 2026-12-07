@@ -176,7 +176,7 @@ export class Game {
         for (const id of this.bf.filter(id => !(other && id === src) && this.matches(id, st.filter) && (st.exile || !this.kw(id, 'indestructible')))) this.move(id, st.exile ? 'exile' : 'graveyard');
         break;
       }
-      case 'discardHand': for (const id of [...s.zones.hand]) this.move(id, 'graveyard'); break;
+      case 'discardHand': for (const id of [...s.zones.hand]) this.move(id, 'graveyard', { discard: true }); break;
       case 'copy': {
         if (!this.bf.includes(st.id)) break;
         const c = structuredClone(this.card(st.id)), nid = this.newObj(c.name, c);
@@ -306,11 +306,12 @@ export class Game {
   }
 
   // ---------- triggers ----------
-  trigger(id, t) {
+  /** amount: the number "that many" / "that much" refers to (damage dealt, life gained). */
+  trigger(id, t, amount) {
     if (t.cond && this.condFalse(t.cond, id)) return;
-    this.s.stack.push({ sid: this.uid(), kind: 'trigger', src: id, name: this.nameOf(id), text: t.effect, cond: t.cond });
-    const name = this.nameOf(id);
-    this.log(`Auslöser: ${t.effect.startsWith('~') ? '' : `${name}: `}${t.effect.replace(/~/g, name)}`);
+    const name = this.nameOf(id), text = amount == null ? t.effect : t.effect.replace(/\bthat (?:many|much)\b/gi, amount);
+    this.s.stack.push({ sid: this.uid(), kind: 'trigger', src: id, name, text, cond: t.cond });
+    this.log(`Auslöser: ${text.startsWith('~') ? '' : `${name}: `}${text.replace(/~/g, name)}`);
   }
 
   condFalse(cond, id) {
@@ -321,20 +322,21 @@ export class Game {
     return false; // unknown conditions: the player decides while resolving
   }
 
-  /** Something happened to `ids`; put matching triggered abilities on the stack. */
-  emit(ev, ids = []) {
-    const s = this.s;
-    const watchers = [...this.bf, ...ids.filter(id => (ev === 'dies' || ev === 'leave') && !this.bf.includes(id))];
+  /** Something happened to `ids`; put matching triggered abilities on the stack. amounts: {id: n} or {_: n}. */
+  emit(ev, ids = [], amounts = {}) {
+    const s = this.s, LEAVING = ['dies', 'leave', 'toGrave', 'sacrifice', 'discard'];
+    const watchers = [...this.bf, ...ids.filter(id => LEAVING.includes(ev) && !this.bf.includes(id))];
     for (const w of watchers) {
       if (!s.objs[w]) continue;
       for (const t of this.info(w).triggers) {
         if (t.ev !== ev) continue;
-        if (t.self) { if (ids.includes(w)) this.trigger(w, t); continue; }
+        if (t.self) { if (ids.includes(w)) this.trigger(w, t, amounts[w]); continue; }
         if (ev === 'draw') { if (t.filter !== 'second' || s.draws === 2) this.trigger(w, t); continue; }
-        if (ev === 'gainLife' || ev === 'attackAll') { this.trigger(w, t); continue; }
+        if (ev === 'gainLife' || ev === 'attackAll') { this.trigger(w, t, amounts._); continue; }
         const other = /\b(another|other)\b/i.test(t.filter);
         const hits = ids.filter(id => s.objs[id] && (!other || id !== w) && this.matches(id, t.filter));
-        if (t.batch) { if (hits.length) this.trigger(w, t); } else hits.forEach(() => this.trigger(w, t));
+        if (t.batch) { if (hits.length) this.trigger(w, t, hits.some(id => amounts[id] != null) ? hits.reduce((n, id) => n + (amounts[id] || 0), 0) : undefined); }
+        else hits.forEach(id => this.trigger(w, t, amounts[id]));
       }
     }
   }
@@ -355,7 +357,7 @@ export class Game {
   changeLife(n) {
     this.s.life += n;
     if (n) this.log(`${n > 0 ? '+' : ''}${n} Leben (${this.s.life})`);
-    if (n > 0) this.emit('gainLife');
+    if (n > 0) this.emit('gainLife', [], { _: n });
   }
 
   /** Move an object between zones (commander replacement, tokens, ETB/LTB handling). */
@@ -363,25 +365,31 @@ export class Game {
     const s = this.s, obj = s.objs[id];
     if (!obj) return;
     const from = this.zoneOf(id);
-    if (obj.cmdr && !['command', 'battlefield'].includes(to) && !o.force) {
-      this.ask({ type: 'commanderZone', modal: true, id, to, top: o.top, text: `${obj.name} würde in: ${ZONE_NAMES[to]}. Stattdessen in die Kommandozone? (903.9)` });
+    if (obj.cmdr && ['hand', 'library'].includes(to) && !o.force) {
+      this.ask({ type: 'commanderZone', modal: true, id, to, top: o.top, text: `${obj.name} würde in: ${ZONE_NAMES[to]}. Stattdessen in die Kommandozone? (903.9b)` });
       return;
     }
     if (from === 'stack') s.stack = s.stack.filter(x => x.obj !== id);
     this.remove(id);
-    if (from === 'battlefield') this.leave(id, to);
+    if (from === 'hand' && o.discard) this.emit('discard', [id]);
+    if (from === 'battlefield') this.leave(id, to, o);
     if (obj.token && to !== 'battlefield') { delete s.objs[id]; return; } // 704.5d
     if (to === 'library') (o.top === false ? s.zones.library.push(id) : s.zones.library.unshift(id));
     else s.zones[to].push(id);
     this.log(`${obj.name} → ${ZONE_NAMES[to]}`);
     if (to === 'battlefield') this.enter([id], o);
+    if (obj.cmdr && ['graveyard', 'exile'].includes(to) && !o.force) {
+      this.ask({ type: 'commanderZone', modal: true, id, to, after: true, text: `${obj.name} ist in: ${ZONE_NAMES[to]}. In die Kommandozone zurück? (903.9a)` });
+    }
   }
 
-  leave(id, to) {
+  leave(id, to, how = {}) {
     const s = this.s, o = s.objs[id], wasCreature = this.is(id, 'creature');
     Object.assign(o, { tapped: false, counters: {}, mod: { p: 0, t: 0 }, attacking: null, attached: null, sick: false });
     for (const x of this.bf) if (s.objs[x].attached === id) s.objs[x].attached = null;
     if (to === 'graveyard' && wasCreature) this.emit('dies', [id]);
+    if (to === 'graveyard') this.emit('toGrave', [id]);
+    if (how.sac) this.emit('sacrifice', [id]);
     this.emit('leave', [id]);
     if (this.card(id).layout === 'transform') o.face = 0;
   }
@@ -423,14 +431,20 @@ export class Game {
     return null;
   }
 
-  createTokens({ kind, creature, n = 1, tapped = false }) {
+  createTokens({ kind, creature, n = 1, tapped = false, attacking = false, src }) {
     const def = creature
       ? { name: creature.name, layout: 'token', keywords: creature.keywords, colorIdentity: creature.colors, faces: [{ ...creature, image: null }] }
       : TOKENS[kind];
+    if (!n) return;
     const ids = Array.from({ length: n }, () => this.newObj(def.name, structuredClone(def)));
     this.bf.push(...ids);
-    this.log(`${n}× ${def.name}-Spielstein`);
-    this.enter(ids, { tapped });
+    this.log(`${n}× ${def.name}-Spielstein${attacking ? ' (getappt und angreifend)' : ''}`);
+    this.enter(ids, { tapped: tapped || attacking });
+    if (attacking) { // "tapped and attacking": the source's defender, else the first opponent still in the game
+      const target = this.s.objs[src]?.attacking ?? this.s.opps.findIndex(o => !o.out);
+      for (const id of ids) this.s.objs[id].attacking = target;
+    }
+    this.emit('createToken', ids);
   }
 
   // ---------- state-based actions (704) ----------
@@ -503,7 +517,7 @@ export class Game {
     if (c.life) this.changeLife(-c.life);
     if (rc) o.counters[rc.kind] -= rc.n;
     if (c.other.length) this.now(...c.other.flatMap(part => effectSteps(part, id)));
-    if (c.sacSelf || c.discardSelf) this.move(id, 'graveyard');
+    if (c.sacSelf || c.discardSelf) this.move(id, 'graveyard', { sac: c.sacSelf, discard: c.discardSelf });
     if (c.exileSelf) this.move(id, 'exile');
   }
 
@@ -685,7 +699,7 @@ export class Game {
     // shortcut: first-strike and regular damage happen in one step (no priority in between)
     const groups = att.some(fs) ? [att.filter(fs), att.filter(id => !this.kw(id, 'first strike'))] : [att];
     for (const group of groups) {
-      const hit = [];
+      const hit = [], dealt = {};
       for (const id of group) {
         const p = this.power(id), opp = s.opps[s.objs[id].attacking];
         if (p <= 0 || !opp || opp.out) continue;
@@ -694,8 +708,9 @@ export class Game {
         if (this.kw(id, 'lifelink')) this.changeLife(p);
         this.log(`${this.nameOf(id)} macht ${p} Schaden bei ${opp.name}`);
         hit.push(id);
+        dealt[id] = p;
       }
-      if (hit.length) this.emit('combatDamage', hit);
+      if (hit.length) this.emit('combatDamage', hit, dealt);
     }
   }
 
@@ -746,9 +761,12 @@ const ANSWERS = {
   },
   discard(p, ids) {
     if (ids.length !== p.n) { this.s.prompt = p; throw new Error(`Wähle genau ${p.n} Karte(n).`); }
-    for (const id of ids) this.move(id, 'graveyard');
+    for (const id of ids) this.move(id, 'graveyard', { discard: true });
   },
-  commanderZone(p, yes) { this.move(p.id, yes ? 'command' : p.to, { force: true, top: p.top }); },
+  commanderZone(p, yes) {
+    if (p.after) { if (yes) this.move(p.id, 'command', { force: true }); return; }
+    this.move(p.id, yes ? 'command' : p.to, { force: true, top: p.top });
+  },
   yesno(p, yes) { this.now(...((yes ? p.yes : p.no) || [])); },
   mayPay(p, yes) {
     if (!yes) return this.log('Nicht bezahlt');
