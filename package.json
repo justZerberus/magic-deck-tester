@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "test:live": "node test/scryfall-live.mjs"
+    "test:live": "node test/scryfall-live.mjs",
+    "test:e2e": "node test/e2e.mjs"
   }
 }

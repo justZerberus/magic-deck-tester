@@ -52,6 +52,8 @@ function TableSetup({ decks, settings, setSettings, onTable, onJoin }) {
         : html`<select value=${st.kind} onChange=${e => kind(i, e.target.value)}><option value="bot">Bot ${i + 1}</option><option value="remote">Mitspieler (WLAN)</option></select>`}
       <select value=${st.deckId} title=${st.kind === 'remote' ? 'Deck für den Bot, falls niemand beitritt' : ''} onChange=${e => set(seats.map((x, k) => (k === i ? { ...x, deckId: e.target.value } : x)))}>
         ${decks.map(d => html`<option value=${d.id} disabled=${!d.commanders.length}>${d.name}</option>`)}</select>
+      ${st.kind !== 'human' && html`<select value=${st.level || 'medium'} title="Spielstärke des Bots" onChange=${e => set(seats.map((x, k) => (k === i ? { ...x, level: e.target.value } : x)))}>
+        <option value="easy">leicht</option><option value="medium">mittel</option><option value="hard">schwer</option></select>`}
     </div>`)}
     <div class="row setting">Plätze: <button onClick=${() => resize(-1)}>−</button><b>${seats.length}</b><button onClick=${() => resize(1)}>+</button></div>
     ${remote && name}
@@ -76,11 +78,11 @@ export function DeckList({ onPlay, onEdit, onResume, onTable, onJoin, hasGame, s
   const opp = n => setSettings({ ...settings, opponents: Math.min(5, Math.max(1, settings.opponents + n)) });
   return html`<div class="page">
     <h1>Magic Deck Tester</h1>
-    <p class="muted">Commander-Decks im Solo-Modus testen: Deckliste einfügen, Züge regelgetreu durchspielen, Auslöser werden abgefragt.</p>
+    <p class="muted">Commander-Decks testen: allein gegen Platzhalter-Gegner oder am Tisch mit Bots und Mitspielern. Die Regeln laufen automatisch, du triffst nur die Entscheidungen.</p>
     ${hasGame && html`<button class="primary wide" onClick=${onResume}>▶ Spiel fortsetzen</button>`}
     <div class="row setting">Gegner am Tisch:
       <button onClick=${() => opp(-1)}>−</button><b>${settings.opponents}</b><button onClick=${() => opp(1)}>+</button>
-      <span class="muted">${settings.opponents === 1 ? '1 gegen 1: erster Zug ohne Ziehen' : 'Mehrspieler: erster Mulligan frei, Zug 1 mit Ziehen'}</span>
+      <span class="muted">Platzhalter ohne eigene Züge – zum Ausprobieren des Decks</span>
     </div>
     <h2>Deine Decks</h2>
     ${!own.length && html`<p class="muted">Noch keine eigenen Decks. Lege eins an oder bearbeite ein mitgeliefertes.</p>`}

@@ -1,159 +1,139 @@
-// App shell: routing between deck list, deck editor and the game; undo and persistence.
+// App shell: routing between deck list, deck editor and the game. The game runs on the rules core (web/core/):
+// this device holds the state, bots play their seats, players on other devices get their view and send actions.
 import { html, render, useState, useReducer, useEffect } from './vendor/preact-htm.js';
-import { Game } from './engine/game.js';
-import { Table } from './engine/table.js';
+import { newGame, act, Illegal } from './core/game.js';
+import { view } from './core/view.js';
+import { botStep } from './core/bot.js';
+import { loadForge, loadCards } from './core/db.js';
 import { parseDeck } from './engine/deck.js';
 import { DeckList, DeckEditor, ensureCards, allDecks, loadBundled } from './decks.js';
 import { Board } from './board.js';
-import { db, saveDb, load, save, toast, Toasts } from './ui.js';
+import { db, load, save, saveDb, toast, Toasts } from './ui.js';
 import * as net from './lan.js';
 
-// Solo: `game` against goldfish opponents. Table: `table` with bots; `me` is your seat (-1: you only watch bots).
-// LAN: as host, `lan` holds the room and its players; as a guest, `guest` holds the link and `table` is the host's state.
-let table, game, deckId, setup, me, lan = null, guest = null;
-function loadSaved() {
-  const saved = load('mdt.game', null);
-  table = saved?.table ? new Table(saved.table, db) : null;
-  for (const st of table?.t.seats || []) if (st.kind === 'remote') st.kind = 'bot'; // the other devices are gone after a reload
-  game = table ? null : saved?.s ? new Game(saved.s, db) : null;
-  ({ deckId, setup, me = 0 } = saved || {});
-}
-loadSaved();
-let undoStack = [];
-const mine = () => (table ? table.games[Math.max(0, me)] : game);
-const snapshot = () => JSON.stringify(table ? table.toJSON() : game.s);
-const restore = snap => { if (table) table = new Table(JSON.parse(snap), db); else game.s = JSON.parse(snap); };
-let sending = null;
+// g: the game on this device {s, seats: [{kind: 'human'|'bot'|'remote'|'dummy', level}], setup, me (-1: only bots)}.
+// LAN: as host, `lan` holds the room and its players; as a guest, `guest` holds the link and the host's latest view.
+localStorage.removeItem('mdt.game'); // the old engine's save game
+let g = load('mdt.core', null), lan = null, guest = null;
+const memos = {};
+let forge = null;
+/** Forge scripts (rules of every card) are loaded once, on the first game. */
+const ready = () => (forge ||= Promise.all(['forge/cards.txt', 'forge/tokens.txt'].map(f => fetch(f).then(r => {
+  if (!r.ok) throw new Error(`${f}: ${r.status}`);
+  return r.text();
+}))).then(([cards, tokens]) => loadForge(cards, tokens), e => { forge = null; throw e; }));
+
+/** Who has to act now: the seat with a decision, else the one with priority. */
+const actor = s => (s.over ? null : s.decision ? s.decision.seat : s.turn.priority);
+/** Bot level of a seat; players on other devices who lost the connection are played by a bot until they return. */
+const botLevel = i => {
+  const st = g?.seats[i];
+  return st?.kind === 'bot' ? st.level || 'medium' : st?.kind === 'remote' && !lan?.seats[i]?.conn ? 'medium' : null;
+};
+
+let saving = null, sending = null;
 const persist = () => {
-  if (guest) return; // a guest only shows the host's game
-  save('mdt.game', table ? { table: table.toJSON(), setup, me } : game ? { deckId, s: game.s } : null);
-  if (lan?.started && !sending) { // send the table to the other devices, at most every 120 ms
+  saving ||= setTimeout(() => { saving = null; save('mdt.core', g); }, 400); // at most every 400 ms
+  if (lan?.started && !sending) { // the other devices get their view, at most every 120 ms
     sending = setTimeout(() => {
       sending = null;
-      const msg = JSON.stringify({ t: 'state', table: table.toJSON() });
-      for (const st of lan.seats) if (st.conn) lan.net.send(st.conn, msg);
+      lan.seats.forEach((st, i) => st.conn && lan.net.send(st.conn, { t: 'view', view: view(g.s, i) }));
     }, 120);
   }
 };
-const endLan = () => {
-  if (lan?.started && table) for (const st of table.t.seats) if (st.kind === 'remote') st.kind = 'bot'; // bots take over the other devices' seats
-  lan?.net.close();
-  lan = null;
-};
+const endLan = () => { lan?.net.close(); lan = null; };
 const short = n => n.split(/,| \/\//)[0];
+const LEVELS = { easy: 'leicht', medium: 'mittel', hard: 'schwer' };
 
 function App() {
-  const [view, setView] = useState({ name: 'decks' });
+  const [page, setPage] = useState('decks');
+  const [editing, setEditing] = useState(null);
   const [, tick] = useReducer(n => n + 1, 0);
   const [settings, setSettingsState] = useState(load('mdt.settings', { opponents: 3 }));
   const [busy, setBusy] = useState('');
-  const [seat, setSeat] = useState(me);
   const [paused, setPaused] = useState(false);
   const setSettings = v => { setSettingsState(v); save('mdt.settings', v); };
   const speed = settings.botSpeed ?? 700;
   useEffect(() => { loadBundled().then(tick, e => console.error('Mitgelieferte Decks:', e)); }, []);
 
-  // bots play on their own, one action per tick (on the host's device)
+  const update = s => { g.s = s; persist(); tick(); };
+  /** Apply an action of `seat`; illegal actions only show why. */
+  const apply = (seat, action) => {
+    try { update(act(g.s, seat, action)); return null; } catch (e) {
+      if (!(e instanceof Illegal)) console.error(e);
+      return e.message;
+    }
+  };
+  const send = action => {
+    if (guest) { guest.net.send({ t: 'act', action }); return; } // the host checks it and sends the new view
+    const err = apply(g.me, action);
+    if (err) toast(err);
+  };
+
+  // bots play on their own, one move per tick; moves nobody sees (passing priority) don't wait
   useEffect(() => {
-    if (view.name !== 'game' || !table || paused || guest) return;
-    const i = table.actor();
-    if (i < 0 || !table.isBot(i)) return;
+    if (page !== 'game' || !g || guest || paused) return;
+    const seat = actor(g.s), level = seat != null && botLevel(seat);
+    if (!level) return;
     const t = setTimeout(() => {
-      try { table.botStep(); } catch (e) { console.error(e); toast(`Bot-Fehler: ${e.message}`); setPaused(true); }
-      persist();
-      tick();
-    }, speed);
+      const before = g.s.log.at(-1);
+      try {
+        update(botStep(g.s, seat, level, memos[seat] ||= {}));
+        g.quiet = g.s.log.at(-1) === before;
+      } catch (e) { console.error(e); toast(`Bot-Fehler: ${e.message}`); setPaused(true); }
+    }, g.quiet ? 0 : speed);
     return () => clearTimeout(t);
   });
 
-  /** Run a game action; returns false (and rolls back) if it was illegal. */
-  const act = fn => {
-    if (guest) { guest.net.send({ t: 'act', calls: net.callsOf(fn) }); return true; } // the host checks it and sends the new state
-    const snap = snapshot(), g = mine(), n0 = g.s.logN || 0;
-    let ok = true;
-    try {
-      fn(g);
-      table?.settle();
-      undoStack.push(snap);
-      if (undoStack.length > 100) undoStack.shift();
-      // triggers resolve on their own, so show what they did
-      const fired = mine().s.log.slice(0, (mine().s.logN || 0) - n0).reverse().filter(l => /^Z\d+: (Auslöser: |ⓘ )/.test(l)).map(l => l.replace(/^Z\d+: (Auslöser: )?/, (_, a) => a ? '⚡ ' : ''));
-      const counts = new Map();
-      for (const l of fired) counts.set(l, (counts.get(l) || 0) + 1);
-      [...counts].slice(0, 3).forEach(([l, n]) => toast(`${n > 1 ? `${n}× ` : ''}${l.length > 110 ? l.slice(0, 107) + '…' : l}`));
-      if (counts.size > 3) toast(`… und ${counts.size - 3} weitere Auslöser (☰ → Protokoll)`);
-    } catch (e) {
-      ok = false;
-      restore(snap); // illegal action: roll back everything it touched
-      if (!(e instanceof Error) || e.constructor !== Error) console.error(e);
-      toast(e.message);
-    }
-    persist();
-    tick();
-    return ok;
-  };
-  const undo = () => {
-    if (!undoStack.length || lan || guest) return; // with other devices at the table there is no going back
-    restore(undoStack.pop());
-    persist();
-    tick();
-  };
-
-  async function play(deck) {
-    if (!deck.commanders.length) { toast('Wähle zuerst einen Commander (Deck prüfen → Commander antippen).'); setView({ name: 'edit', deck }); return; }
-    const entries = parseDeck(deck.text);
+  /** players: as createState wants them; seats: who plays each seat on this device. */
+  async function start(players, seats, setup, entries) {
     setBusy('Lade Karten …');
     try {
-      const missing = await ensureCards(entries);
+      const missing = await ensureCards(entries).catch(() => { toast('Scryfall nicht erreichbar – es werden die gespeicherten Kartendaten genutzt.'); return []; });
       if (missing.length) toast(`Unbekannte Karten: ${missing.join(', ')}`);
-    } catch {
-      toast('Scryfall nicht erreichbar – es werden die gespeicherten Kartendaten genutzt.');
-    } finally { setBusy(''); }
-    const library = entries.flatMap(e => Array(e.qty).fill(e.name)); // Game.create keeps commanders out of it
-    endLan();
-    game = Game.create({ library, commanders: deck.commanders, opponents: settings.opponents }, db);
-    table = null;
-    deckId = deck.id;
-    undoStack = [];
-    persist();
-    setView({ name: 'game' });
-    tick();
+      setBusy('Lade Regeln …');
+      await ready();
+      loadCards(db);
+      for (const k in memos) delete memos[k];
+      g = { s: newGame({ players, seed: Math.floor(Math.random() * 2 ** 31) }), seats, setup, me: seats.findIndex(st => st.kind === 'human') };
+      if (lan) {
+        lan.started = true;
+        lan.seats.forEach((st, i) => st.conn && lan.net.send(st.conn, { t: 'start', seat: i }));
+      }
+      setPaused(false);
+      persist();
+      setPage('game');
+    } catch (e) { console.error(e); toast(e.message); } finally { setBusy(''); }
   }
 
-  /** seats: [{kind: 'human' | 'bot' | 'remote', deckId}]; remote seats open a room for the other devices first. */
-  async function playTable(seats) {
+  /** Solo: your deck against goldfish opponents that take no turns. */
+  function play(deck) {
+    if (!deck.commanders.length) { toast('Wähle zuerst einen Commander (Deck prüfen → Commander antippen).'); setEditing(deck); setPage('edit'); return; }
+    endLan();
+    const entries = parseDeck(deck.text), n = settings.opponents;
+    const players = [{ name: settings.playerName || 'Du', cards: entries, commanders: deck.commanders },
+      ...Array.from({ length: n }, (_, i) => ({ name: `Gegner ${i + 1}`, cards: [], commanders: [], dummy: true }))];
+    start(players, [{ kind: 'human' }, ...Array(n).fill({ kind: 'dummy' })], { solo: deck.id }, entries);
+  }
+
+  /** seats: [{kind: 'human' | 'bot' | 'remote', deckId, level}]; remote seats open a room for the other devices first. */
+  function playTable(seats) {
     const decks = allDecks(), list = seats.map(st => decks.find(d => d.id === st.deckId));
     if (list.some(d => !d?.commanders.length)) { toast('Jeder Platz braucht ein Deck mit Commander.'); return; }
-    if (seats.some(st => st.kind === 'remote') && !lan) { openRoom(seats); return; }
-    setBusy('Lade Karten …');
-    try {
-      const missing = await ensureCards(list.flatMap(d => parseDeck(d.text)));
-      if (missing.length) toast(`Unbekannte Karten: ${missing.join(', ')}`);
-    } catch {
-      toast('Scryfall nicht erreichbar – es werden die gespeicherten Kartendaten genutzt.');
-    } finally { setBusy(''); }
-    const you = lan ? settings.playerName || 'Gastgeber' : 'Du';
-    table = Table.create(seats.map((st, i) => {
+    if (!seats.some(st => st.kind === 'remote')) endLan();
+    else if (!lan) { openRoom(seats); return; }
+    const you = settings.playerName || (lan ? 'Gastgeber' : 'Du');
+    const players = [], kinds = [], entries = [];
+    seats.forEach((st, i) => {
       const p = lan?.seats[i].player; // a player on another device brings their own deck
-      if (p) return { name: p.name, kind: 'remote', library: parseDeck(p.deck.text).flatMap(e => Array(e.qty).fill(e.name)), commanders: p.deck.commanders };
-      return { name: st.kind === 'human' ? you : `Bot ${i + 1} (${list[i].commanders.map(short).join(' & ')})`, kind: st.kind === 'human' ? 'human' : 'bot',
-        library: parseDeck(list[i].text).flatMap(e => Array(e.qty).fill(e.name)), commanders: list[i].commanders };
-    }), db);
-    if (!lan) endLan();
-    else {
-      lan.started = true;
-      const cards = net.cardsFor(db, table.games.flatMap(g => Object.values(g.s.objs).map(o => o.name)));
-      lan.seats.forEach((st, i) => st.conn && lan.net.send(st.conn, { t: 'start', seat: i, cards }));
-    }
-    game = null;
-    setup = seats;
-    me = seats.findIndex(st => st.kind === 'human');
-    setSeat(Math.max(0, me));
-    setPaused(false);
-    undoStack = [];
-    persist();
-    setView({ name: 'game' });
-    tick();
+      const deck = p ? p.deck : list[i], cards = parseDeck(deck.text);
+      entries.push(...cards);
+      const kind = p ? 'remote' : st.kind === 'human' ? 'human' : 'bot', level = st.level || 'medium';
+      kinds.push({ kind, level });
+      players.push({ name: p ? p.name : kind === 'human' ? you : `Bot ${i + 1} (${deck.commanders.map(short).join(' & ')}, ${LEVELS[level]})`,
+        cards, commanders: deck.commanders, ...(kind === 'bot' && { bot: level }) });
+    });
+    start(players, kinds, { table: seats }, entries);
   }
 
   // ---------- LAN: host ----------
@@ -170,39 +150,27 @@ function App() {
           Object.assign(db, m.cards || {});
           saveDb();
           toast(`${lan.seats[free].player.name} ist da.`);
-          if (lan.started) { // back after losing the connection: the bot hands the seat back
-            table.t.seats[free].kind = 'remote';
-            lan.net.send(conn, { t: 'start', seat: free, cards: net.cardsFor(db, table.games.flatMap(g => Object.values(g.s.objs).map(o => o.name))) });
-            persist();
-          }
+          if (lan.started) { lan.net.send(conn, { t: 'start', seat: free }); persist(); } // back after losing the connection: the bot hands the seat back
           lobbyNews();
           tick();
         },
         onMessage(conn, m) {
           const i = lan?.seats.findIndex(st => st.conn === conn);
-          if (m.t !== 'act' || !lan?.started || i < 0) return;
-          const snap = snapshot();
-          try { net.runCalls(table.games[i], m.calls); table.settle(); } catch (e) {
-            restore(snap);
-            lan.net.send(conn, { t: 'error', msg: e.message });
-          }
-          persist();
-          tick();
+          if (m.t !== 'act' || !lan?.started || i < 0 || !m.action || typeof m.action !== 'object') return;
+          const err = apply(i, m.action);
+          if (err) lan.net.send(conn, { t: 'error', msg: err });
         },
         onClose(conn) {
           const i = lan?.seats.findIndex(st => st.conn === conn);
           if (i == null || i < 0) return;
           lan.seats[i].conn = null;
-          if (lan.started) {
-            table.t.seats[i].kind = 'bot';
-            toast(`${table.name(i)} ist getrennt – ein Bot spielt weiter, bis er zurück ist.`);
-            persist();
-          } else { lan.seats[i].player = null; lobbyNews(); }
+          if (lan.started) toast(`${g.s.players[i].name} ist getrennt – ein Bot spielt weiter, bis er zurück ist.`);
+          else { lan.seats[i].player = null; lobbyNews(); }
           tick();
         },
         onError: e => toast(e.message),
       });
-      setView({ name: 'lobby' });
+      setPage('lobby');
     } catch (e) { lan = null; toast(e.message); } finally { setBusy(''); }
   }
   const lobbyNews = () => {
@@ -218,64 +186,60 @@ function App() {
       await ensureCards(entries).catch(() => {});
       const hello = { t: 'hello', name: settings.playerName || 'Mitspieler', deck: { name: deck.name, text: deck.text, commanders: deck.commanders },
         cards: net.cardsFor(db, [...entries.map(e => e.name), ...deck.commanders]) };
-      guest = { lobby: null, seat: -1 };
+      guest = { lobby: null, seat: -1, v: null };
       guest.net = await net.join(code, hello, {
         onMessage(m) {
           if (m.t === 'lobby') guest.lobby = m.seats;
-          else if (m.t === 'start') { Object.assign(db, m.cards); saveDb(); guest.seat = m.seat; setSeat(m.seat); }
-          else if (m.t === 'state' && guest.seat >= 0) {
-            table = new Table(m.table, db);
-            game = null;
-            me = guest.seat;
-            setView(v => (v.name === 'game' ? v : { name: 'game' }));
-          } else if (m.t === 'error' || m.t === 'bye') toast(m.msg);
+          else if (m.t === 'start') guest.seat = m.seat;
+          else if (m.t === 'view' && guest.seat >= 0) { guest.v = m.view; setPage('game'); }
+          else if (m.t === 'error' || m.t === 'bye') toast(m.msg);
           tick();
         },
         onClose() { if (guest) { toast('Die Verbindung zum Gastgeber ist getrennt.'); leave(); } },
       });
-      setView({ name: 'lobby' });
+      setPage('lobby');
     } catch (e) { guest = null; toast(e.message); } finally { setBusy(''); }
   }
   const leave = () => {
-    if (guest) { const g = guest; guest = null; g.net?.close(); loadSaved(); }
-    else endLan();
-    setView({ name: 'decks' });
+    if (guest) { const x = guest; guest = null; x.net?.close(); } else endLan();
+    setPage('decks');
   };
 
   const restart = () => {
-    if (guest) return;
-    if (table && setup) { playTable(setup); return; }
-    const deck = allDecks().find(d => d.id === deckId);
+    if (guest || !g) return;
+    if (g.setup.table) { playTable(g.setup.table); return; }
+    const deck = allDecks().find(d => d.id === g.setup.solo);
     if (deck) play(deck); else toast('Deck nicht mehr vorhanden.');
+  };
+  const resume = async () => {
+    if (lan && !lan.started) { setPage('lobby'); return; }
+    setBusy('Lade Regeln …');
+    try { await ready(); loadCards(db); setPage('game'); } catch (e) { toast(e.message); } finally { setBusy(''); }
   };
 
   // Android back button (see MainActivity): close the topmost dialog, else go back to the deck list.
   window.onBack = () => {
-    if (view.name === 'game' && window.boardBack?.()) return true;
-    if (view.name !== 'decks') { setView({ name: 'decks' }); return true; }
+    if (page === 'game' && window.boardBack?.()) return true;
+    if (page !== 'decks') { setPage('decks'); return true; }
     return false;
   };
-  if (view.name !== 'game') window.boardBack = null;
+  if (page !== 'game') window.boardBack = null;
 
-  let page;
-  if (view.name === 'lobby' && (lan || guest)) {
-    page = html`<${Lobby} lan=${lan} guest=${guest} you=${settings.playerName} onStart=${() => playTable(lan.seats.map(({ kind, deckId }) => ({ kind, deckId })))} onLeave=${leave} />`;
-  } else if (view.name === 'game' && table) {
-    const shown = me >= 0 && mine().s.prompt ? me : Math.min(Math.max(0, seat), table.games.length - 1); // questions for you come first
-    page = html`<${Board} key=${shown} game=${table.games[shown]} act=${act} undo=${undo} canUndo=${undoStack.length > 0 && !lan && !guest}
-      onExit=${() => (guest || lan ? confirm('Tisch verlassen? Die Verbindung wird getrennt.') && leave() : setView({ name: 'decks' }))}
-      onRestart=${guest ? null : restart} table=${table} me=${me} onSeat=${setSeat}
-      bots=${guest ? null : { speed, setSpeed: v => setSettings({ ...settings, botSpeed: v }), paused, setPaused }} />`;
-  } else if (view.name === 'game' && game) {
-    page = html`<${Board} game=${game} act=${act} undo=${undo} canUndo=${undoStack.length > 0}
-      onExit=${() => setView({ name: 'decks' })} onRestart=${restart} />`;
-  } else if (view.name === 'edit') {
-    page = html`<${DeckEditor} deck=${view.deck} onDone=${() => setView({ name: 'decks' })} onPlay=${play} />`;
+  let body;
+  if (page === 'lobby' && (lan || guest)) {
+    body = html`<${Lobby} lan=${lan} guest=${guest} you=${settings.playerName} onStart=${() => playTable(lan.seats.map(({ kind, deckId, level }) => ({ kind, deckId, level })))} onLeave=${leave} />`;
+  } else if (page === 'game' && (guest?.v || g)) {
+    const exit = () => (guest || lan ? confirm('Tisch verlassen? Die Verbindung wird getrennt.') && leave() : setPage('decks'));
+    body = guest ? html`<${Board} v=${guest.v} send=${send} onExit=${exit} />`
+      : html`<${Board} v=${view(g.s, g.me >= 0 ? g.me : null)} send=${send} onExit=${exit} onRestart=${restart}
+        bots=${g.seats.some(st => st.kind !== 'human' && st.kind !== 'dummy') && { speed, setSpeed: v => setSettings({ ...settings, botSpeed: v }), paused, setPaused }} />`;
+  } else if (page === 'edit') {
+    body = html`<${DeckEditor} deck=${editing} onDone=${() => setPage('decks')} onPlay=${play} />`;
   } else {
-    page = html`<${DeckList} hasGame=${!!(game || table)} onResume=${() => setView({ name: lan && !lan.started ? 'lobby' : 'game' })} onPlay=${play} onTable=${playTable} onJoin=${joinRoom}
-      onEdit=${deck => setView({ name: 'edit', deck })} settings=${settings} setSettings=${setSettings} />`;
+    body = html`<${DeckList} hasGame=${!!g && !g.s.over} onResume=${resume} onPlay=${play} onTable=${playTable} onJoin=${joinRoom}
+      onEdit=${deck => { setEditing(deck); setPage('edit'); }} settings=${settings} setSettings=${setSettings} />`;
   }
-  return html`${page}${busy && html`<div class="overlay"><div class="modal"><div class="modal-body">${busy}</div></div></div>`}<${Toasts} />`;
+  return html`${body}${busy && html`<div class="overlay"><div class="modal"><div class="modal-body">${busy}</div></div></div>`}<${Toasts} />`;
 }
 
 /** Waiting room: the host sees the room code and who has joined; guests wait for the start. */
@@ -297,6 +261,6 @@ function Lobby({ lan, guest, you, onStart, onLeave }) {
     <button class="wide" onClick=${onLeave}>Raum schließen</button></div>`;
 }
 
-window.addEventListener('pagehide', () => { guest?.net.close(); lan?.net.close(); }); // tell the others right away
+window.addEventListener('pagehide', () => { if (g) save('mdt.core', g); guest?.net.close(); lan?.net.close(); }); // tell the others right away
 
 render(html`<${App} />`, document.getElementById('app'));

@@ -19,6 +19,20 @@ jobs:
       - name: Scryfall live check
         run: npm run test:live
 
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Card data for bundled decks (fetches only missing cards)
+        run: node tools/test-cards.mjs
+      - name: Playwright with Chromium (test tool only, not shipped)
+        run: npm i --no-save playwright && npx playwright install --with-deps chromium
+      - name: Browser test (you + 3 bots to the end, then solo)
+        run: npm run test:e2e
+
   apk:
     runs-on: ubuntu-latest
     steps:

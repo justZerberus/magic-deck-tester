@@ -1,15 +1,10 @@
 // Multiplayer in the local network: WebRTC data channels through PeerJS. The host's device runs the whole table
-// (rules engine, bots); the other devices send their actions and get the table state back.
+// (rules core, bots); the other devices send their actions and get their own view of the table back (core/view.js).
 // Finding each other goes through the PeerJS server (needs internet); the game data then flows between the devices.
 import { load } from './ui.js';
 import { key } from './engine/deck.js';
 
 const PREFIX = 'mdt-lan-';
-/** Game methods another device may call on its own seat. */
-export const ALLOWED = new Set(['answer', 'pass', 'advance', 'playLand', 'cast', 'activate', 'loyalty', 'equip', 'cycle', 'attack',
-  'tapForMana', 'toggleTap', 'reorder', 'addCounter', 'modify', 'transform', 'moveTo', 'drawCards', 'doStep', 'lifeDelta',
-  'oppDelta', 'poisonDelta', 'poolAdd', 'token', 'creatureToken', 'copyToken', 'triggerText']);
-
 export const newCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 
 async function peerLib() {
@@ -77,19 +72,5 @@ export async function join(code, hello, { onMessage, onClose }) {
   return { send: m => c.open && c.send(JSON.stringify(m)), close: () => peer.destroy() };
 }
 
-/** The game method calls an action makes (act(g => g.cast(id)) -> [['cast', [id]]]), to send them to the host. */
-export function callsOf(fn) {
-  const calls = [];
-  fn(new Proxy({}, { get: (_, m) => (...args) => { calls.push([m, args]); } }));
-  return calls;
-}
-
-export function runCalls(g, calls) {
-  for (const [m, args] of calls) {
-    if (!ALLOWED.has(m) || !Array.isArray(args)) throw new Error(`Unbekannte Aktion: ${m}`);
-    g[m](...args);
-  }
-}
-
-/** Card data for these names, so the other devices need no Scryfall lookups. */
+/** Card data for these names: a guest sends its deck's cards along, so the host needs no Scryfall lookups. */
 export const cardsFor = (db, names) => Object.fromEntries([...new Set(names)].map(n => [key(n), db[key(n)]]).filter(([, c]) => c));
