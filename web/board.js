@@ -8,16 +8,17 @@ import { Sym, Text, Cost } from './ui.js';
 const cls = (...c) => c.filter(Boolean).join(' ');
 const named = (t, n) => String(t || '').replace(/~/g, n); // engine texts use ~ for the card's own name
 
-export function CardView({ game, id, onClick, sel, big }) {
+export function CardView({ game, id, onClick, sel, big, count = 1 }) {
   const o = game.s.objs[id];
   if (!o) return null;
   const f = game.face(id), creature = game.is(id, 'creature'), onBf = game.zoneOf(id) === 'battlefield';
   const counters = Object.entries(o.counters).filter(([, n]) => n);
-  return html`<div class=${cls('card', big && 'big', onBf && o.tapped && 'tapped', sel && 'sel', o.attacking != null && 'attacking')}
+  return html`<div class=${cls('card', big && 'big', onBf && o.tapped && 'tapped', sel && 'sel', o.attacking != null && 'attacking', count > 1 && 'stack')}
       onClick=${() => onClick?.(id)} title=${f.name}>
     ${f.image ? html`<img src=${f.image} alt=${f.name} loading="lazy" draggable="false" />`
       : html`<div class="textcard"><b>${f.name}</b><small>${f.typeLine}</small><small>${f.text}</small></div>`}
     ${o.cmdr && html`<span class="badge cmdr">♛</span>`}
+    ${count > 1 && html`<span class="badge count">×${count}</span>`}
     ${counters.length > 0 && html`<span class="badge counters">${counters.map(([k, n]) => `${n}×${k === 'loyalty' ? '◆' : k}`).join(' ')}</span>`}
     ${creature && onBf && html`<span class="badge pt">${game.power(id)}/${game.toughness(id)}</span>`}
     ${creature && onBf && o.sick && !game.kw(id, 'haste') && html`<span class="badge sick">💤</span>`}
@@ -303,7 +304,13 @@ export function Board({ game, act, undo, canUndo, onExit, onRestart }) {
 
   const attackMode = s.step === 'combat_attack' && !s.stack.length && !s.prompt && !game.attackers().length;
   const click = id => {
-    if (equipFor && game.zoneOf(id) === 'battlefield') { act(g => g.equip(equipFor, id)); setEquipFor(null); return; }
+    if (equipFor && game.zoneOf(id) === 'battlefield') { // equip cost goes through the payment dialog like any other cost
+      const eq = equipFor, cost = game.info(eq).equip || [];
+      setEquipFor(null);
+      if (cost.length && game.is(id, 'creature')) setPayment({ title: `${game.nameOf(eq)} ausrüsten: ${game.nameOf(id)}`, cost, run: g => g.equip(eq, id) });
+      else act(g => g.equip(eq, id));
+      return;
+    }
     if (attackMode && game.canAttack(id)) {
       const t = s.opps[target]?.out ? s.opps.findIndex(o => !o.out) : target;
       const next = { ...attack };
@@ -315,6 +322,16 @@ export function Board({ game, act, undo, canUndo, onExit, onRestart }) {
   };
 
   const bf = s.zones.battlefield;
+  /** Identical tokens share one slot with a count; tapping it acts on one of them (selected attackers form their own stack). */
+  const stacks = ids => {
+    const m = new Map();
+    for (const id of ids) {
+      const o = s.objs[id], pt = game.is(id, 'creature') && [game.power(id), game.toughness(id)];
+      const k = o.token ? JSON.stringify([o.name, o.tapped, o.sick, o.counters, pt, o.attacking, o.gained, o.damage, bf.some(x => s.objs[x].attached === id), attackMode && id in attack]) : id;
+      m.set(k, [...(m.get(k) || []), id]);
+    }
+    return [...m.values()];
+  };
   const groups = [
     ['Kreaturen', bf.filter(id => game.is(id, 'creature'))],
     ['Weitere bleibende Karten', bf.filter(id => !game.is(id, 'creature') && !game.is(id, 'land'))],
@@ -346,7 +363,7 @@ export function Board({ game, act, undo, canUndo, onExit, onRestart }) {
     </div>
     <main class="field">
       ${groups.map(([title, ids]) => ids.length > 0 && html`<section><h3>${title}</h3><div class="cards">
-        ${ids.map(id => html`<${CardView} key=${id} game=${game} id=${id} onClick=${click} sel=${id in attack && attackMode} />`)}</div></section>`)}
+        ${stacks(ids).map(([id, ...more]) => html`<${CardView} key=${id} game=${game} id=${id} count=${1 + more.length} onClick=${click} sel=${id in attack && attackMode} />`)}</div></section>`)}
       ${!bf.length && html`<p class="muted center">Schlachtfeld ist leer. Tippe auf eine Handkarte, um sie zu spielen.</p>`}
     </main>
     ${equipFor && html`<div class="banner">Wähle eine Kreatur für ${game.nameOf(equipFor)}. <button onClick=${() => setEquipFor(null)}>Abbrechen</button></div>`}

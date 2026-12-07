@@ -64,7 +64,7 @@ test('oracle analysis: lands, triggers, abilities', () => {
   assert.deepEqual(effectSteps('Create a 1/1 red Goblin creature token.')[0].creature.typeLine, 'Token Creature — Goblin');
   assert.deepEqual(effectSteps('You draw a card and you lose 1 life.').map(s => s.op), ['draw', 'life']);
   assert.deepEqual(effectSteps(info('Phyrexian Arena').triggers[0].effect).map(s => s.op), ['draw', 'life']);
-  assert.deepEqual(effectSteps('~ deals 3 damage to any target.')[0], { op: 'opp', n: 3, one: true, src: undefined });
+  assert.deepEqual(effectSteps('~ deals 3 damage to any target.')[0], { op: 'opp', n: 3, one: true, dmg: true, src: undefined });
   assert.equal(effectSteps('Exchange control of two target creatures.')[0].op, 'manual');
   assert.equal(effectSteps('Destroy target creature.')[0].op, 'info', 'goldfish: removal hits nothing');
   assert.deepEqual(effectSteps('Create X 1/1 red Goblin creature tokens, where X is the number of Goblins you control.')[0].per, { k: 'bf', filter: 'Goblins' });

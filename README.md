@@ -52,7 +52,8 @@ Karteneffekte laufen automatisch und in der Reihenfolge des Kartentexts. Wo du e
 - Effekte, die nur Gegner betreffen (gezieltes Zerstören, Neutralisieren, „each opponent discards“), haben im Solo-Spiel keine Wirkung. Die App meldet das mit ⓘ.
 - Karten merken sich, was sie exiliert haben: Chrome Mox tappt danach für die Farben der exilierten Karte, Mox Diamond fragt nach dem abzuwerfenden Land.
 - Gewählte Farben und Kreaturtypen („As ~ enters, choose …“), Manaquellen wie Exotic Orchard, Nykthos (Hingabe), Utopia Sprawl, Chromatic Lantern und Urza's Saga (Kapitel, verliehene Fähigkeiten).
-- Ersetzungseffekte: Doubling Season, Hardened Scales, Panharmonicon, Laboratory Maniac.
+- Ersetzungseffekte: Doubling Season, Hardened Scales, Panharmonicon, Laboratory Maniac. Schaden an Gegnern mit Ojer Axonil, Torbran, Angrath's Marauders, Fiery Emancipation (bei mehreren wählt der Gegner die für ihn günstigste Reihenfolge).
+- Gleiche Spielsteine liegen als ein Stapel mit Anzahl (×12) auf dem Feld. Antippen wirkt auf einen davon.
 - Impulse-Draw (Jeska's Will, „Exile the top card … you may play it this turn“), Spielen von oben (Bolas's Citadel, Mystic Forge), Länder aus dem Friedhof (Crucible), Klone (Clone, Spark Double), Animate Dead, verzögerte Auslöser (Pacts, „at the beginning of the next end step“), Kicker, Channel, Kaskade, Discover.
 Was die App nicht versteht, zeigt sie als **„manuell ausführen“** mit dem Kartentext an. Du erledigst es mit den Werkzeugen (Karten bewegen, Marken, Menü) und tippst auf **Erledigt**.
 

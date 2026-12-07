@@ -245,8 +245,8 @@ export class Game {
       case 'life': this.changeLife(st.n); break;
       case 'opp': {
         const alive = s.opps.map((o, i) => i).filter(i => !s.opps[i].out);
-        if (st.one && alive.length > 1) this.ask({ type: 'chooseOpp', modal: true, n: st.n, text: `Welcher Gegner verliert ${st.n} Leben?` });
-        else for (const i of st.one ? alive.slice(0, 1) : alive) this.oppLoses(i, st.n);
+        if (st.one && alive.length > 1) this.ask({ type: 'chooseOpp', modal: true, n: st.n, dmg: st.dmg, src, text: `Welcher Gegner ${st.dmg ? `bekommt ${this.dmgToOpp(st.n, src)} Schaden` : `verliert ${st.n} Leben`}?` });
+        else for (const i of st.one ? alive.slice(0, 1) : alive) this.oppLoses(i, st.dmg ? this.dmgToOpp(st.n, src) : st.n);
         break;
       }
       case 'token': this.createTokens(st); break;
@@ -469,6 +469,23 @@ export class Game {
       for (const src of this.bf) for (const r of this.base(src).repl) if (r === 'plus1' && kind === '+1/+1') k += 1;
     }
     o.counters[kind] = (o.counters[kind] || 0) + k;
+  }
+
+  /** Damage a source of yours deals to an opponent after replacement effects. The opponent orders them (616.1): the smallest result. */
+  dmgToOpp(k, src, combat = false) {
+    if (!(k > 0)) return k;
+    const red = !!this.s.objs[src] && this.colorsOf(src).includes('R'), fx = [];
+    for (const x of this.bf) {
+      for (const r of this.base(x).repl) {
+        if (r === 'dmg2') fx.push(n => n * 2);
+        else if (r === 'dmg3') fx.push(n => n * 3);
+        else if (r === 'dmgRedPlus2' && red) fx.push(n => n + 2);
+        else if (r === 'dmgRedPower' && red && !combat) fx.push(n => (n < this.power(x) ? this.power(x) : n));
+      }
+    }
+    // shortcut: more than 6 effects are applied in battlefield order instead of trying every order
+    const least = (n, rest) => !rest.length ? n : rest.length > 6 ? rest.reduce((v, f) => f(v), n) : Math.min(...rest.map((f, j) => least(f(n), rest.filter((_, i) => i !== j))));
+    return least(k, fx);
   }
 
   oppLoses(i, k) {
@@ -1172,9 +1189,9 @@ export class Game {
     for (const group of groups) {
       const hit = [], dealt = {};
       for (const id of group) {
-        const p = this.power(id), opp = s.opps[s.objs[id].attacking];
+        const opp = s.opps[s.objs[id].attacking], p = this.dmgToOpp(this.power(id), id, true);
         if (p <= 0 || !opp || opp.out) continue;
-        if (this.kw(id, 'infect')) opp.poison += p; else opp.life -= p;
+        if (this.kw(id, 'infect')) opp.poison += p; else this.oppLoses(s.objs[id].attacking, p);
         if (s.objs[id].cmdr) opp.cmd[id] = (opp.cmd[id] || 0) + p;
         if (this.kw(id, 'lifelink')) this.changeLife(p);
         this.log(`${this.nameOf(id)} macht ${p} Schaden bei ${opp.name}`);
@@ -1269,7 +1286,7 @@ const ANSWERS = {
     this.log('Bibliothek durchsucht und gemischt');
   },
   legend(p, keep) { for (const id of p.ids) if (id !== keep) this.move(id, 'graveyard'); },
-  chooseOpp(p, i) { this.s.opps[i].life -= p.n; },
+  chooseOpp(p, i) { this.oppLoses(i, p.dmg ? this.dmgToOpp(p.n, p.src) : p.n); },
   pick(p, ids) {
     if ((p.upTo ? ids.length > p.n : ids.length !== p.n) || ids.some(id => !p.ids.includes(id))) { this.s.prompt = p; throw new Error(`Wähle ${p.upTo ? 'bis zu' : 'genau'} ${p.n} Karte(n).`); }
     if (!ids.length) return this.now(...(p.else || []));

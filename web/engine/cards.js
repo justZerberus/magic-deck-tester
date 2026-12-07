@@ -196,6 +196,11 @@ const REPLACEMENTS = [
   [/^if one or more \+1\/\+1 counters would be put on (?:a creature|a permanent|an artifact or creature) you control, that many plus one \+1\/\+1 counters are put on (?:it|that creature|that permanent) instead\.?$/i, 'plus1'],
   [/^if you would gain life, you gain twice that much life instead\.?$/i, 'life2'],
   [/^if you would draw a card while your library has no cards in it, you win the game instead\.?$/i, 'labman'],
+  // damage to opponents (Ojer Axonil, Torbran, Angrath's Marauders, Dictate of the Twin Gods, Fiery Emancipation, City on Fire)
+  [/^if a red source you control would deal an amount of noncombat damage less than ~'s power to an opponent, that source deals damage equal to ~'s power instead\.?$/i, 'dmgRedPower'],
+  [/^if a red source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead\.?$/i, 'dmgRedPlus2'],
+  [/^if a source (?:you control )?would deal damage to a permanent or player, it deals double that damage(?: to that permanent or player)? instead\.?$/i, 'dmg2'],
+  [/^if a source you control would deal damage to a permanent or player, it deals triple that damage(?: to that permanent or player)? instead\.?$/i, 'dmg3'],
   [/^if (?:an artifact or creature|a permanent|a creature) entering(?: the battlefield)? causes a triggered ability of (?:a|another) permanent you control to trigger, that ability triggers an additional time\.?$/i, 'etb2'],
 ];
 
@@ -250,7 +255,7 @@ export function analyze(face, card = {}) {
   if (types.includes('land') && basics.length) a.mana.push({ cost: parseCostText('{T}'), costText: '{T}', options: basics.map(b => [BASIC[b]]), side: '' });
 
   for (const line of lines) {
-    let m, st;
+    let m, st, gr;
     if ((m = line.match(/^((?:I|II|III|IV|V|VI)(?:, (?:I|II|III|IV|V|VI))*) — (.+)$/))) { // saga chapters
       a.chapters.push({ n: m[1].split(', ').map(r => ROMAN[r]), effect: m[2] });
       continue;
@@ -270,6 +275,9 @@ export function analyze(face, card = {}) {
     else if (/^this ability triggers only once each turn\.?$/i.test(body) && a.triggers.length) a.triggers.at(-1).once = true;
     else if ((m = body.match(/^~ costs \{(\d+|X)\} less to cast(?:,? for each (.+?)|, where X is (.+?))\.?$/i)) && amount(m[2] || m[3])) a.selfReduce = { n: m[1] === 'X' ? 1 : +m[1], per: amount(m[2] || m[3]) };
     else if ((m = body.match(/^(other )?(.+?) gets? ([+-]\d+)\/([+-]\d+)(?: and (?:has|have) ([^"]+?))?(?: for each (.+?))?\.?$/i)) && (st = staticOf(m[1], m[2], +m[3], +m[4], m[5], m[6]))) a.statics.push(st);
+    // The Reaver Cleaver: "Equipped creature gets +1/+1 and has trample and "Whenever this creature deals combat damage …""
+    else if ((m = body.match(/^(other )?(.+?) (?:gets? ([+-]\d+)\/([+-]\d+) and )?(?:has|have) (?:([^"]+?),? and )?("[^"]+"(?:,? and "[^"]+")*)\.?$/i)) && (m[3] || m[5])
+      && (st = staticOf(m[1], m[2], +(m[3] || 0), +(m[4] || 0), m[5] || '')) && (gr = grantOf(m[1], m[2], [...m[6].matchAll(/"([^"]+)"/g)].map(x => x[1])))) { a.statics.push(st); a.grants.push(gr); }
     else if ((m = body.match(/^(other )?(.+?) (?:has|have) ([^"]+?)\.?$/i)) && (st = staticOf(m[1], m[2], 0, 0, m[3]))) a.statics.push(st);
     else if ((m = body.match(/^(other )?(.+?) (?:has|have) ("[^"]+"(?:,? and "[^"]+")*)\.?$/i)) && (st = grantOf(m[1], m[2], [...m[3].matchAll(/"([^"]+)"/g)].map(x => x[1])))) a.grants.push(st);
     else if ((m = body.match(/^each (land|creature|nonland permanent) is (?:a|an) (\w+) in addition to its other (?:land |creature )?types\.?$/i))) a.grants.push({ who: 'filter', filter: m[1], types: [m[2]] });

@@ -53,6 +53,11 @@ export const CARDS = [
   c('Clone', 'Creature — Shapeshifter', 'You may have this creature enter as a copy of any creature on the battlefield.', { cost: '{3}{U}', p: '0', t: '0', ci: ['U'] }),
   c('Laboratory Maniac', 'Creature — Human Wizard', 'If you would draw a card while your library has no cards in it, you win the game instead.', { cost: '{2}{U}', p: '2', t: '2', ci: ['U'] }),
   c('Cabal Ritual', 'Instant', 'Add {B}{B}{B}.\nThreshold — Add {B}{B}{B}{B}{B} instead if there are seven or more cards in your graveyard.', { cost: '{1}{B}', ci: ['B'] }),
+  c('Ojer Axonil, Deepest Might // Temple of Power', '', '', { layout: 'transform', ci: ['R'], faces: [
+    { name: 'Ojer Axonil, Deepest Might', manaCost: '{2}{R}{R}', typeLine: 'Legendary Creature — God', text: "Trample\nIf a red source you control would deal an amount of noncombat damage less than Ojer Axonil's power to an opponent, that source deals damage equal to Ojer Axonil's power instead.\nWhen Ojer Axonil dies, return it to the battlefield tapped and transformed under its owner's control.", power: '4', toughness: '4', image: null },
+    { name: 'Temple of Power', manaCost: '', typeLine: 'Land', text: '(Transforms from Ojer Axonil, Deepest Might.)\n{T}: Add {R}.\n{2}{R}, {T}: Transform this land. Activate only if red sources you controlled dealt 4 or more noncombat damage this turn and only as a sorcery.', image: null }] }),
+  c('Torbran, Thane of Red Fell', 'Legendary Creature — Dwarf Noble', 'If a red source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.', { cost: '{1}{R}{R}{R}', p: '2', t: '4', ci: ['R'] }),
+  c('The Reaver Cleaver', 'Legendary Artifact — Equipment', 'Equipped creature gets +1/+1 and has trample and "Whenever this creature deals combat damage to a player or planeswalker, create that many Treasure tokens."\nEquip {3}', { cost: '{2}{R}', ci: ['R'] }),
   c('Nykthos, Shrine to Nyx', 'Legendary Land', '{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color. (Your devotion to a color is the number of mana symbols of that color in the mana costs of permanents you control.)'),
 ];
 
