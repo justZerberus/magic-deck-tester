@@ -45,7 +45,7 @@ test('blocks: regenerate (701.19): instead of being destroyed it taps and loses 
   assert.ok(s.log.some(l => /regeneriert/.test(l)));
 });
 
-test('blocks: Saga (714): a lore counter as it enters and each precombat main phase, chapters trigger, sacrificed after the last', () => {
+test('blocks: Saga (715): a lore counter as it enters and each precombat main phase, chapters trigger, sacrificed after the last', () => {
   let s = table([{ hand: ['The Eldest Reborn'], battlefield: lands('Swamp', 5) }, { battlefield: ['Grizzly Bears'] }]);
   s = settle(passRound(act(s, 0, { type: 'cast', id: find(s, 'The Eldest Reborn') })));
   const saga = () => s.objs[find(s, 'The Eldest Reborn', 'battlefield')];
@@ -178,4 +178,29 @@ test('blocks: affinity (702.41), convoke (702.51), basic landcycling (702.29e)',
   const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === find(s, 'Ash Barrens'));
   s = drain(act(s, 0, a));
   assert.ok(find(s, 'Forest', 'hand') && find(s, 'Ash Barrens', 'graveyard'));
+});
+
+test('blocks: Adventure (716): exiled as it resolves, then the creature is cast from exile; Omen (721) shuffles itself away', () => {
+  let s = table([{ hand: ['Embereth Shieldbreaker'], battlefield: lands('Mountain', 3) }, { battlefield: ['Sol Ring'] }]);
+  const casts = () => legalActions(s, 0).filter(a => a.type === 'cast');
+  assert.deepEqual(casts().map(a => a.face).sort(), [0, 1], 'normally or as an Adventure');
+  s = drain(act(s, 0, casts().find(a => a.face === 1)));
+  assert.ok(find(s, 'Sol Ring', 'graveyard'));
+  const card = find(s, 'Embereth Shieldbreaker', 'exile');
+  assert.ok(card, 'on an adventure');
+  assert.deepEqual(casts().map(a => [a.id, a.face]), [[card, 0]], 'only the creature, from exile');
+  s = drain(act(s, 0, casts()[0]));
+  assert.ok(find(s, 'Embereth Shieldbreaker', 'battlefield'));
+
+  s = table([{ hand: ['Sagu Wildling'], battlefield: ['Forest'], library: ['Forest', 'Grizzly Bears'] }, {}]);
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.face === 1)));
+  assert.ok(find(s, 'Forest', 'hand') && find(s, 'Sagu Wildling', 'library'));
+});
+
+test('blocks: "you may choose not to untap" (Endoskeleton)', () => {
+  let s = table([{ battlefield: ['Endoskeleton'] }, {}], { active: 1 });
+  s.objs[find(s, 'Endoskeleton')].tapped = true;
+  while (!(s.decision?.ask.kind === 'yesno')) s = pass(s);
+  s = answer(s, false);
+  assert.ok(s.objs[find(s, 'Endoskeleton')].tapped && s.turn.active === 0);
 });

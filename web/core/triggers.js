@@ -90,7 +90,7 @@ mode('Destroyed', ['ValidCards', 'ValidCauser'], 'Destroyed', (s, t, ev, ctx) =>
 mode('Discarded', ['ValidCard', 'ValidPlayer'], 'Discarded', (s, t, ev, ctx) => (v(s, ev.id, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id], Player: [playerRef(ev.player)] } : null));
 mode('Countered', ['ValidCard', 'ValidCause', 'ValidSA'], 'Countered', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && (!t.ValidCause || (ev.cause != null && v(s, ev.cause, t.ValidCause.replace(/^SpellAbility/, 'Card'), ctx))) ? { Card: [ev.id ?? ev.old] } : null));
 mode('CounterAdded', ['ValidCard', 'CounterType'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind)
-  && (!t.Chapter || (ev.total - ev.amount < t.Chapter && t.Chapter <= ev.total)) ? { Card: [ev.card], Amount: ev.amount } : null)); // 714.2c: chapters passed
+  && (!t.Chapter || (ev.total - ev.amount < t.Chapter && t.Chapter <= ev.total)) ? { Card: [ev.card], Amount: ev.amount } : null)); // 715.2c: chapters passed
 mode('CounterAddedOnce', ['ValidCard', 'CounterType', 'ValidSource'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) ? { Card: [ev.card], Amount: ev.amount } : null));
 mode('LandPlayed', ['ValidCard'], 'LandPlayed', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('TokenCreated', ['ValidToken', 'ValidPlayer'], 'TokenCreated', (s, t, ev, ctx) => (v(s, ev.card, t.ValidToken, ctx) ? { Card: [ev.card] } : null));
@@ -116,7 +116,7 @@ function keywordTriggers(kws) {
       svars: { WardCounter: `DB$ Counter | Defined$ TriggeredSpellAbility | UnlessCost$ ${arg} | UnlessPayer$ TriggeredSpellAbilityController` } }); // 702.21
     if (name === 'Prowess') out.push({ key: `K:${k}`, t: { Mode: 'SpellCast', ValidCard: 'Card.nonCreature', ValidActivatingPlayer: 'You', TriggerZones: 'Battlefield', Execute: 'ProwessPump' },
       svars: { ProwessPump: 'DB$ Pump | Defined$ Self | NumAtt$ +1 | NumDef$ +1' } }); // 702.108
-    if (name === 'Chapter') k.split(':')[2].split(',').forEach((exec, i) => out.push({ key: `K:${k}#${i}`, svars: {}, // 714.2b
+    if (name === 'Chapter') k.split(':')[2].split(',').forEach((exec, i) => out.push({ key: `K:${k}#${i}`, svars: {}, // 715.2b
       t: { Mode: 'CounterAdded', ValidCard: 'Card.Self', CounterType: 'LORE', Chapter: i + 1, TriggerZones: 'Battlefield', Execute: exec.trim() } }));
     [kwTriggers(k)].flat().forEach((kt, i) => kt && out.push({ key: i ? `K:${k}#${i}` : `K:${k}`, ...kt }));
   }

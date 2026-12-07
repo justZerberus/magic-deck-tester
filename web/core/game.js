@@ -141,6 +141,12 @@ function skipsUntap(s, id) {
   return true;
 }
 
+/** "You may choose not to untap CARDNAME during your untap step." */
+function untapAnyway(s, id) {
+  const o = s.objs[id], c = ch(s, o);
+  return !o.tapped || !hasKw(c, 'You may choose not to untap CARDNAME during your untap step.') || ask(s, { seat: o.ctrl, kind: 'yesno', prompt: `${c.name} enttappen?`, default: true });
+}
+
 /** 117.5: state-based actions until none apply, then triggered abilities go on the stack. True if anything happened. */
 function checkState(s) {
   let any = false;
@@ -184,11 +190,11 @@ function nextStep(s) {
   const a = t.active;
   switch (t.step) {
     case 'untap': // 502.3
-      for (const id of s.battlefield) if (s.objs[id].ctrl === a && !cantUntap(s, s.objs[id]) && !skipsUntap(s, id)) s.objs[id].tapped = false;
+      for (const id of s.battlefield) if (s.objs[id].ctrl === a && !cantUntap(s, s.objs[id]) && !skipsUntap(s, id) && untapAnyway(s, id)) s.objs[id].tapped = false;
       t.priority = null; // 502.4
       break;
     case 'draw': draw(s, a, 1); break; // 504.1, 103.8c
-    case 'main1': for (const id of s.battlefield) if (s.objs[id].ctrl === a && ch(s, s.objs[id]).subtypes.includes('Saga')) addCounters(s, id, 'LORE', 1); break; // 714.3b
+    case 'main1': for (const id of s.battlefield) if (s.objs[id].ctrl === a && ch(s, s.objs[id]).subtypes.includes('Saga')) addCounters(s, id, 'LORE', 1); break; // 715.3c
     case 'attackers': declareAttackers(s); break;
     case 'blockers': declareBlockers(s); break;
     case 'firststrike': combatDamage(s, true); break;
@@ -283,7 +289,7 @@ export const isPermanentFace = f => f.types.some(t => PERMANENT.includes(t)); //
 export function spellOptions(s, o) {
   const d = def(o.def);
   if (!d) return [];
-  const faces = d.mode === 'Split' || d.mode === 'Modal' ? [0, 1] : [0];
+  const faces = ['Split', 'Modal', 'Adventure', 'Omen'].includes(d.mode) ? [0, 1] : [0]; // 716.3, 721.3: normally or as Adventure/Omen
   const out = [];
   for (const f of faces) {
     const face = d.faces[f];
@@ -296,6 +302,7 @@ export function spellOptions(s, o) {
     for (const ab of abs) {
       out.push({ type: 'cast', face: f, ab, zone: 'hand' });
       for (const a of [...kwAltCosts(face.keywords), ...ownAltCosts(face)]) out.push({ type: 'cast', face: f, ab, zone: a.zone || 'hand', alt: a.alt });
+      if (d.mode === 'Adventure' && f === 0) out.push({ type: 'cast', face: 0, ab, zone: 'exile', adventure: true }); // 716.3d: not as an Adventure again
     }
   }
   return out;
@@ -323,6 +330,7 @@ function spellCost(s, o, face, ab, from, alt) {
 function castable(s, seat, o, opt, may) {
   if (o.zone === 'command') { if (o.owner !== seat || !s.cards[o.card]?.commander || opt.alt) return false; } // 903.8
   else if (!(o.owner === seat && o.zone === opt.zone) && !(opt.zone === 'hand' && !opt.alt && mayPlay(s, seat, o.id, may))) return false; // 601.3b
+  if (opt.adventure && !o.onAdventure) return false;
   const face = def(o.def).faces[opt.face];
   if (!timingOk(s, seat, o, face)) return false;
   if (opt.alt?.startsWith('S') && !altCostUsable(s, seat, o.id, face.statics[+opt.alt.slice(1)])) return false;
@@ -379,8 +387,9 @@ function castSpell(s, seat, a) {
     if (!opt) throw new Illegal(`${ch(s, o).name} kann jetzt nicht von Hand gewirkt werden.`);
     return cast(s, seat, o, opt, opt.parts, { manual: true });
   }
-  const opt = spellOptions(s, o).find(x => x.type === 'cast' && x.face === (a.face ?? 0) && (a.ab === undefined || x.ab === a.ab) && (x.alt ?? null) === (a.alt ?? null));
-  if (!opt || !castable(s, seat, o, opt)) throw new Illegal(`${ch(s, o).name} kann jetzt nicht gewirkt werden.`);
+  const opt = spellOptions(s, o).filter(x => x.type === 'cast' && x.face === (a.face ?? 0) && (a.ab === undefined || x.ab === a.ab) && (x.alt ?? null) === (a.alt ?? null))
+    .find(x => castable(s, seat, o, x)); // e.g. from hand or from exile after an Adventure
+  if (!opt) throw new Illegal(`${ch(s, o).name} kann jetzt nicht gewirkt werden.`);
   const face = def(o.def).faces[opt.face];
   cast(s, seat, o, opt, reduceGeneric(spellCost(s, o, face, opt.ab, o.zone, opt.alt), costReduction(s, seat, o.id, { spell: true }))); // 601.2f
 }
@@ -675,7 +684,12 @@ function resolveTop(s) {
   if (so.ability) { const r = thisTurn(s).resolved, k = `${so.src}:${so.ab}`; r[k] = (r[k] || 0) + 1; }
   execute(s, sa, tree);
   if (so.ability) removeAbility();
-  else if (s.objs[id]?.zone === 'stack') move(s, id, 'graveyard'); // 608.2n
+  else if (s.objs[id]?.zone === 'stack') { // 608.2n
+    const as = so.copy || !so.face ? null : d.mode; // a copy is an Adventure/Omen too, but ceases to exist (704.5e)
+    if (as === 'Adventure') { const n = move(s, id, 'exile'); if (n?.zone === 'exile') n.onAdventure = true; } // 716.3d
+    else if (as === 'Omen') { move(s, id, 'library'); shuffleLibrary(s, so.owner); } // 721.3d
+    else move(s, id, 'graveyard');
+  }
 }
 /** 603.4 intervening "if" is checked again on resolution; "you may" (OptionalDecider$) is asked now. */
 function triggerStillApplies(s, so, sa) {
@@ -704,7 +718,7 @@ hooks.payUnless = (s, seat, costStr, sa, p) => {
   return true;
 };
 
-support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
+support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
   'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PlayerTurn', 'api:*.Ultimate');
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -868,7 +882,8 @@ function actionsOf(s, seat) {
   const p = s.players[seat];
   const may = mayPlayStatics(s);
   const others = may.length ? [...s.exile, ...s.players.filter(x => x !== p).flatMap(x => x.graveyard)] : []; // 601.3b: cards you may play from elsewhere
-  for (const id of [...p.hand, ...p.graveyard, ...s.command.filter(id => s.objs[id].owner === seat), ...others]) {
+  const adventures = s.exile.filter(id => s.objs[id].onAdventure && s.objs[id].owner === seat && !others.includes(id)); // 716.3d
+  for (const id of [...p.hand, ...p.graveyard, ...s.command.filter(id => s.objs[id].owner === seat), ...others, ...adventures]) {
     const o = s.objs[id];
     for (const opt of spellOptions(s, o)) {
       const name = def(o.def).faces[opt.face].name;

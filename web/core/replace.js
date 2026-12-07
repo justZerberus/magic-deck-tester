@@ -111,7 +111,7 @@ hooks.entering = (s, n, from) => {
   const list = guard(s, n, () => candidates(s, n, 'Moved').filter(c => zoneOk(c.r.Destination, 'battlefield') && (!c.r.Origin || zoneOk(c.r.Origin, from)) &&
     (!c.r.ValidCard || valid(s, n.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r))) || [];
   applyAll(s, n, list, c => { const sa = sourceSa(s, c, { replaced: n.id, etb: n.id }); execute(s, sa, nodes(sa.face, c.r.ReplaceWith)); });
-  if (ch(s, n).subtypes.includes('Saga')) addCounters(s, n.id, 'LORE', 1); // 714.3a
+  if (ch(s, n).subtypes.includes('Saga')) addCounters(s, n.id, 'LORE', 1); // 715.3a
   for (const k of ch(s, n).keywords) { // 702.? etbCounter: "enters with N counters" (Forge K:etbCounter:<type>:<n>[:<condition>])
     const [name, type, num = '1', cond] = k.split(':');
     if (name !== 'etbCounter' || (cond && cond !== 'no Condition')) continue;

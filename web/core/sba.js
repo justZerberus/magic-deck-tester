@@ -39,7 +39,7 @@ export function sba(s) {
     if ((c.subtypes.includes('Equipment')) && o.attachedTo != null && (!s.objs[o.attachedTo] || !is(ch(s, s.objs[o.attachedTo]), 'Creature'))) o.attachedTo = null; // 704.5n
     if (c.supertypes.includes('Legendary')) { const k = `${o.ctrl}|${c.name}`; legends.set(k, [...(legends.get(k) || []), id]); }
     const chapters = c.subtypes.includes('Saga') && +(c.keywords.find(k => k.startsWith('Chapter:'))?.split(':')[1] || 0);
-    if (chapters && (o.counters?.LORE || 0) >= chapters && !chapterPending(s, id)) toSac.push(id); // 714.4
+    if (chapters && (o.counters?.LORE || 0) >= chapters && !chapterPending(s, id)) toSac.push(id); // 715.4
     const pc = o.counters?.P1P1 || 0, mc = o.counters?.M1M1 || 0; // 704.5q
     if (pc && mc) { const n = Math.min(pc, mc); o.counters.P1P1 -= n; o.counters.M1M1 -= n; annihilated = true; }
   } });
@@ -66,7 +66,7 @@ export function sba(s) {
   return true;
 }
 
-/** 714.4: a chapter ability of this Saga has triggered (event not yet matched, waiting, or on the stack). */
+/** 715.4: a chapter ability of this Saga has triggered (event not yet matched, waiting, or on the stack). */
 const chapterPending = (s, id) => s.events.some(e => e.type === 'CounterAdded' && e.card === id && e.kind === 'LORE')
   || s.pending.some(p => p.src === id) || s.stack.some(x => s.objs[x].trigger && s.objs[x].src === id);
 
