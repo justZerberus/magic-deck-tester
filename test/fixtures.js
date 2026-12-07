@@ -31,6 +31,11 @@ export const CARDS = [
   c('Bonesplitter', 'Artifact — Equipment', 'Equipped creature gets +2/+0.\nEquip {1}', { cost: '{1}' }),
   c('Rancor', 'Enchantment — Aura', "Enchant creature\nEnchanted creature gets +2/+0 and has trample.\nWhen Rancor is put into a graveyard from the battlefield, return Rancor to its owner's hand.", { cost: '{G}', ci: ['G'] }),
   c('Thalia, Guardian of Thraben', 'Legendary Creature — Human Soldier', 'First strike\nNoncreature spells cost {1} more to cast.', { cost: '{1}{W}', p: '2', t: '1', kw: ['First strike'], ci: ['W'] }),
+  c('Faithless Looting', 'Sorcery', 'Draw two cards, then discard two cards.\nFlashback {2}{R}', { cost: '{R}', ci: ['R'] }),
+  c('Cathartic Reunion', 'Sorcery', 'As an additional cost to cast this spell, discard two cards.\nDraw three cards.', { cost: '{1}{R}', ci: ['R'] }),
+  c("Krenko's Command", 'Instant', 'Choose one —\n• Create two 1/1 red Goblin creature tokens.\n• Creatures you control get +1/+0 and gain first strike until end of turn.', { cost: '{1}{R}', ci: ['R'] }),
+  c('Raise Dead', 'Sorcery', 'Return target creature card from your graveyard to your hand.', { cost: '{B}', ci: ['B'] }),
+  c('Wrath of God', 'Sorcery', "Destroy all creatures. They can't be regenerated.", { cost: '{2}{W}{W}', ci: ['W'] }),
   c('Black Lotus', 'Artifact', '{T}, Sacrifice Black Lotus: Add three mana of any one color.', { cost: '{0}', legal: 'banned' }),
 ];
 

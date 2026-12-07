@@ -28,7 +28,7 @@ function App() {
       undoStack.push(snap);
       if (undoStack.length > 100) undoStack.shift();
       // triggers resolve on their own, so show what they did
-      const fired = game.s.log.slice(0, (game.s.logN || 0) - n0).reverse().filter(l => / Auslöser: /.test(l)).map(l => l.replace(/^Z\d+: Auslöser: /, '⚡ '));
+      const fired = game.s.log.slice(0, (game.s.logN || 0) - n0).reverse().filter(l => /^Z\d+: (Auslöser: |ⓘ )/.test(l)).map(l => l.replace(/^Z\d+: (Auslöser: )?/, (_, a) => a ? '⚡ ' : ''));
       const counts = new Map();
       for (const l of fired) counts.set(l, (counts.get(l) || 0) + 1);
       [...counts].slice(0, 3).forEach(([l, n]) => toast(`${n > 1 ? `${n}× ` : ''}${l.length > 110 ? l.slice(0, 107) + '…' : l}`));
