@@ -9,3 +9,4 @@ import './pump.js';
 import './discard.js';
 import './tap.js';
 import './attach.js';
+import './library.js';

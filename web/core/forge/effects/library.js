@@ -1,0 +1,85 @@
+// Looking at and rearranging the top of a library: Scry (701.22), Surveil (701.25), Dig ("look at the top N cards"),
+// RearrangeTopOfLibrary, PeekAndReveal. Reordering inside the library is not a zone change (ids stay).
+import { effect, affectedPlayers } from '../ability.js';
+import { amount, valid, ZONES } from '../eval.js';
+import { move } from '../../zones.js';
+import { shuffleLibrary } from '../../ops.js';
+import { shuffle } from '../../rng.js';
+import { ask } from '../../ask.js';
+import { ch, log } from '../../state.js';
+
+const top = (s, seat, n) => s.players[seat].library.slice(0, Math.max(0, n));
+const names = (s, ids) => ids.map(id => ch(s, s.objs[id]).name).join(', ');
+/** Put cards that are in the library on top (first = topmost) or at the bottom, in the given order. */
+function place(s, seat, ids, where) {
+  const lib = s.players[seat].library, rest = lib.filter(id => !ids.includes(id));
+  lib.splice(0, lib.length, ...(where === 'top' ? [...ids, ...rest] : [...rest, ...ids]));
+}
+const order = (s, seat, ids, prompt) => (ids.length < 2 ? ids : ask(s, { seat, kind: 'order', prompt, options: ids, default: ids }));
+
+effect('Scry', ['ScryNum', 'Defined'], (s, sa, p) => { // 701.22a
+  const n = amount(s, sa, p.ScryNum ?? 1);
+  for (const seat of affectedPlayers(s, sa, p)) {
+    const cards = top(s, seat, n);
+    if (!cards.length) continue;
+    const down = ask(s, { seat, kind: 'choose', prompt: `Hellsicht ${n}: welche unter die Bibliothek?`, options: cards, min: 0, max: cards.length, default: [] });
+    const up = cards.filter(id => !down.includes(id));
+    place(s, seat, order(s, seat, down, 'Reihenfolge unten (erste zuerst darunter)'), 'bottom');
+    place(s, seat, order(s, seat, up, 'Reihenfolge oben (erste = oberste)'), 'top');
+    log(s, `${s.players[seat].name}: Hellsicht ${n} (${up.length} oben, ${down.length} unten)`);
+  }
+});
+
+effect('Surveil', ['Amount', 'Defined'], (s, sa, p) => { // 701.25a
+  const n = amount(s, sa, p.Amount ?? 1);
+  for (const seat of affectedPlayers(s, sa, p)) {
+    const cards = top(s, seat, n);
+    if (!cards.length) continue;
+    const gy = ask(s, { seat, kind: 'choose', prompt: `Überwachen ${n}: welche in den Friedhof?`, options: cards, min: 0, max: cards.length, default: [] });
+    place(s, seat, order(s, seat, cards.filter(id => !gy.includes(id)), 'Reihenfolge oben (erste = oberste)'), 'top');
+    for (const id of gy) move(s, id, 'graveyard');
+  }
+});
+
+effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
+  'Defined', 'Optional', 'AnyNumber', 'RestRandomOrder', 'RememberChanged', 'Tapped'], (s, sa, p) => {
+  const n = amount(s, sa, p.DigNum ?? 1);
+  for (const seat of affectedPlayers(s, sa, p)) {
+    const cards = top(s, seat, n);
+    if (!cards.length) continue;
+    if (p.Reveal === 'True') log(s, `Aufgedeckt: ${names(s, cards)}`);
+    const ok = p.ChangeValid ? cards.filter(id => valid(s, id, p.ChangeValid, sa)) : cards;
+    const k = p.ChangeNum === 'All' ? ok.length : Math.min(amount(s, sa, p.ChangeNum ?? 1), ok.length);
+    const pick = p.ChangeNum === 'All' ? ok : ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `${k} Karte(n) wählen`, options: ok,
+      min: p.Optional === 'True' || p.AnyNumber === 'True' ? 0 : k, max: k, default: ok.slice(0, k) });
+    const dest = ZONES[p.DestinationZone || 'Hand'], moved = [];
+    for (const id of pick) {
+      if (dest === 'library') { place(s, seat, [id], p.LibraryPosition === '-1' ? 'bottom' : 'top'); continue; }
+      const o = move(s, id, dest, { tapped: p.Tapped === 'True' });
+      if (o) moved.push(o.id);
+    }
+    if (p.RememberChanged) sa.remembered.push(...moved);
+    const rest = cards.filter(id => !pick.includes(id)), dest2 = ZONES[p.DestinationZone2 || 'Library'];
+    if (dest2 !== 'library') { for (const id of rest) move(s, id, dest2); continue; }
+    const where = (p.LibraryPosition2 ?? '-1') === '-1' ? 'bottom' : 'top';
+    if (p.RestRandomOrder === 'True') shuffle(s, rest);
+    place(s, seat, p.RestRandomOrder === 'True' ? rest : order(s, sa.ctrl, rest, where === 'top' ? 'Reihenfolge oben' : 'Reihenfolge unten'), where);
+  }
+});
+
+effect('RearrangeTopOfLibrary', ['NumCards', 'Defined', 'MayShuffle'], (s, sa, p) => {
+  const n = amount(s, sa, p.NumCards ?? 1);
+  for (const seat of affectedPlayers(s, sa, p)) {
+    place(s, seat, order(s, sa.ctrl, top(s, seat, n), 'Reihenfolge oben (erste = oberste)'), 'top');
+    if (p.MayShuffle === 'True' && ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Bibliothek mischen?', default: false })) shuffleLibrary(s, seat);
+  }
+});
+
+effect('PeekAndReveal', ['PeekAmount', 'Defined', 'RememberRevealed', 'NoPeek', 'NoReveal'], (s, sa, p) => {
+  const n = amount(s, sa, p.PeekAmount ?? 1);
+  for (const seat of affectedPlayers(s, sa, p)) {
+    const cards = top(s, seat, n);
+    if (p.NoReveal !== 'True') log(s, `Aufgedeckt: ${names(s, cards)}`);
+    if (p.RememberRevealed) sa.remembered.push(...cards);
+  }
+});
