@@ -501,3 +501,22 @@ test('The Reaver Cleaver: equipped creature gets +1/+1, trample and makes "that 
   assert.equal(g.s.opps[1].life, 37);
   assert.equal(g.s.zones.battlefield.filter(i => g.s.objs[i].name === 'Treasure').length, 3);
 });
+
+test('Shadowspear: Jaws\' noncombat ping gains life (lifelink is any damage); Anger in the graveyard gives haste', () => {
+  const g = start(['Jaws, Relentless Predator', 'Shadowspear', 'Anger', 'Llanowar Elves']);
+  const jaws = put(g, 'Jaws, Relentless Predator', 'battlefield'), sp = put(g, 'Shadowspear', 'battlefield');
+  g.s.objs[sp].attached = jaws;
+  g.createTokens({ kind: 'treasure', n: 1 });
+  g.tapForMana(g.s.zones.battlefield.find(i => g.s.objs[i].name === 'Treasure'), 0, 3);
+  assert.deepEqual(g.s.opps.map(o => o.life), [39, 39, 39]);
+  assert.equal(g.s.life, 43, '1 damage to each of 3 opponents with lifelink');
+
+  const gc = put(g, 'Llanowar Elves', 'battlefield');
+  g.s.objs[gc].sick = true;
+  const anger = put(g, 'Anger', 'graveyard');
+  assert.ok(!g.canAttack(gc), 'no Mountain yet');
+  lands(g, 1);
+  assert.ok(g.kw(gc, 'haste') && g.canAttack(gc), 'Anger in the graveyard + a Mountain -> haste');
+  g.moveTo(anger, 'exile');
+  assert.ok(!g.canAttack(gc));
+});

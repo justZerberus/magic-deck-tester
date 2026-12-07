@@ -169,8 +169,10 @@ export class Game {
     const r = { p: 0, t: 0, kw: new Set() }, o = this.s.objs[id];
     if (!this.bf.includes(id)) return r;
     const creature = this.base(id).types.includes('creature');
-    for (const src of this.bf) {
+    for (const src of [...this.bf, ...this.s.zones.graveyard]) {
+      const inGrave = !this.bf.includes(src);
       for (const st of this.base(src).statics) {
+        if (inGrave !== (st.zone === 'graveyard') || (st.cond && this.cond(st.cond, src) === false)) continue;
         const hit = st.who === 'attached' ? this.s.objs[src].attached === id
           : st.who === 'self' ? src === id
           : creature && !(st.other && src === id) && (!st.attacking || o.attacking != null) && this.matches(id, st.filter, src);
