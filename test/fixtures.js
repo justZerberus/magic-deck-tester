@@ -18,7 +18,7 @@ export const CARDS = [
   c('Evolving Wilds', 'Land', '{T}, Sacrifice Evolving Wilds: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.'),
   c('Llanowar Elves', 'Creature — Elf Druid', '{T}: Add {G}.', { cost: '{G}', p: '1', t: '1', ci: ['G'] }),
   c('Raging Goblin', 'Creature — Goblin Berserker', 'Haste', { cost: '{R}', p: '1', t: '1', kw: ['Haste'], ci: ['R'] }),
-  c('Phyrexian Arena', 'Enchantment', 'At the beginning of your upkeep, you draw a card and you lose 1 life.', { cost: '{1}{B}{B}' }),
+  c('Phyrexian Arena', 'Enchantment', 'At the beginning of your upkeep, you draw a card and lose 1 life.', { cost: '{1}{B}{B}' }),
   c('Impact Tremors', 'Enchantment', 'Whenever a creature you control enters, Impact Tremors deals 1 damage to each opponent.', { cost: '{1}{R}', ci: ['R'] }),
   c('Rampant Growth', 'Sorcery', 'Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.', { cost: '{1}{G}', ci: ['G'] }),
   c('Divination', 'Sorcery', 'Draw two cards.', { cost: '{2}{U}', ci: ['U'] }),

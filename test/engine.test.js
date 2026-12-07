@@ -63,6 +63,7 @@ test('oracle analysis: lands, triggers, abilities', () => {
   assert.equal(info('Goblin Instigator').triggers[0].self, true);
   assert.deepEqual(effectSteps('Create a 1/1 red Goblin creature token.')[0].creature.typeLine, 'Token Creature — Goblin');
   assert.deepEqual(effectSteps('You draw a card and you lose 1 life.').map(s => s.op), ['draw', 'life']);
+  assert.deepEqual(effectSteps(info('Phyrexian Arena').triggers[0].effect).map(s => s.op), ['draw', 'life']);
   assert.equal(effectSteps('Lightning Bolt deals 3 damage to any target.')[0].op, 'manual');
 });
 

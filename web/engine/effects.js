@@ -51,8 +51,8 @@ function sentence(s) {
     const m = t.match(re);
     if (m) { const step = fn(m); if (step) return [step]; }
   }
-  // "you draw a card and you lose 1 life" -> both halves
-  const parts = t.split(/,? and (?=you |each opponent )|, then /i);
+  // "you draw a card and (you) lose 1 life" -> both halves
+  const parts = t.split(/,? and (?=you |each opponent |lose |gain )|, then /i).map(p => p.replace(/^(lose|gain) /i, 'you $1 '));
   if (parts.length > 1) {
     const steps = parts.map(sentence);
     if (steps.every(Boolean)) return steps.flat();
