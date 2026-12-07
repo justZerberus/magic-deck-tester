@@ -381,9 +381,9 @@ test('Blasphemous Act costs less per creature and kills everything', () => {
 test('Jeska\'s Will with a commander: mana per opponent hand card and impulse draw', () => {
   const g = start(["Jeska's Will"]);
   g.moveTo(g.s.zones.command[0], 'battlefield');
-  const top3 = g.s.zones.library.slice(0, 3);
+  const jw = put(g, "Jeska's Will"), top3 = g.s.zones.library.slice(0, 3); // after taking it out of the shuffled library
   Object.assign(g.s.pool, { R: 1, C: 2 });
-  g.cast(put(g, "Jeska's Will"));
+  g.cast(jw);
   assert.equal(g.s.prompt.type, 'mode');
   assert.equal(g.s.prompt.n, 2);
   g.answer([0, 1]);
