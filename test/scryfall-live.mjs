@@ -1,0 +1,50 @@
+// Live check against the real Scryfall API (run in CI): card lookup and oracle parsing of real texts.
+import assert from 'node:assert/strict';
+import { fetchCards } from '../web/engine/scryfall.js';
+import { analyze } from '../web/engine/cards.js';
+import { parseAdd } from '../web/engine/mana.js';
+import { effectSteps } from '../web/engine/effects.js';
+import { key } from '../web/engine/deck.js';
+
+const ua = (url, o = {}) => fetch(url, { ...o, headers: { ...o.headers, 'User-Agent': 'MagicDeckTester-CI/1.0' } });
+const names = ['Mana Vault', 'Sol Ring', 'Command Tower', 'Stomping Ground', 'Rootbound Crag', 'Evolving Wilds', 'Phyrexian Arena',
+  'Impact Tremors', 'Delver of Secrets', 'Fire // Ice', 'Bonecrusher Giant', 'Valakut Awakening', 'Krenko, Mob Boss', 'Grim Monolith',
+  'Rampant Growth', 'Llanowar Elves', 'Definitely Not A Card Name 123'];
+const { found, missing } = await fetchCards(names, ua);
+assert.deepEqual(missing, ['Definitely Not A Card Name 123']);
+const a = n => { const c = found[key(n)]; assert.ok(c, n); return analyze(c.faces[0], c); };
+
+let failed = 0;
+const check = (name, fn) => {
+  try { fn(); } catch (e) {
+    failed++;
+    console.error(`✖ ${name}: ${e.message.split('\n')[0]}\n  oracle: ${JSON.stringify(found[key(name)]?.faces.map(f => f.text))}`);
+  }
+};
+check('Mana Vault', () => {
+  const vault = a('Mana Vault');
+  assert.equal(vault.noUntap, true);
+  assert.deepEqual(vault.triggers.map(t => t.step), ['upkeep', 'draw']);
+  assert.equal(effectSteps(vault.triggers[0].effect)[0].op, 'mayPay');
+  assert.deepEqual(effectSteps(vault.triggers[1].effect).map(s => s.op), ['life']);
+  assert.equal(vault.triggers[1].cond, '~ is tapped');
+});
+check('Sol Ring', () => assert.deepEqual(parseAdd(a('Sol Ring').mana[0].add), [['C', 'C']]));
+check('Command Tower', () => assert.equal(parseAdd(a('Command Tower').mana[0].add, ['R']).length, 1));
+check('Stomping Ground', () => assert.deepEqual(a('Stomping Ground').entersTapped, { payLife: 2 }));
+check('Rootbound Crag', () => assert.match(a('Rootbound Crag').entersTapped.unless, /Mountain or a Forest/));
+check('Evolving Wilds', () => assert.equal(effectSteps(a('Evolving Wilds').abilities[0].effect)[0].op, 'search'));
+check('Phyrexian Arena', () => assert.deepEqual(effectSteps(a('Phyrexian Arena').triggers[0].effect).map(s => s.op), ['draw', 'life']));
+check('Impact Tremors', () => {
+  assert.equal(a('Impact Tremors').triggers[0].ev, 'enter');
+  assert.equal(effectSteps(a('Impact Tremors').triggers[0].effect)[0].op, 'opp');
+});
+check('Delver of Secrets', () => { assert.equal(found[key('Delver of Secrets')].faces.length, 2); assert.ok(found[key('Delver of Secrets')].faces[1].image); });
+check('Fire // Ice', () => assert.equal(found[key('Fire // Ice')].faces.length, 2));
+check('Bonecrusher Giant', () => assert.equal(found[key('Bonecrusher Giant')].layout, 'adventure'));
+check('Valakut Awakening', () => assert.equal(found[key('Valakut Awakening')].layout, 'modal_dfc'));
+check('Grim Monolith', () => assert.ok(a('Grim Monolith').noUntap));
+check('Rampant Growth', () => assert.equal(effectSteps(a('Rampant Growth').spellText)[0].op, 'search'));
+check('Llanowar Elves', () => assert.deepEqual(a('Llanowar Elves').mana[0].cost.tap, true));
+if (failed) process.exit(1);
+console.log(`Scryfall live check ok (${Object.keys(found).length} cards)`);

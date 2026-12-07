@@ -1,1 +1,74 @@
 # Magic Deck Tester
+
+Android-App zum Testen von **Commander-Decks** im Solo-Modus („Goldfishing“): Deckliste hochladen und Zug für Zug regelgetreu durchspielen. Die App fragt Auslöser ab, statt dass du sie vergisst.
+
+Beispiel: Du beginnst deinen Zug mit einem getappten **Mana Vault**. Er enttappt nicht im Enttappsegment. Im Versorgungssegment kommt die Frage „{4} zahlen, um Mana Vault zu enttappen?“. Zahlst du nicht, verursacht er im Ziehsegment 1 Schaden bei dir.
+
+Kartendaten und Bilder kommen von der kostenlosen [Scryfall-API](https://scryfall.com/docs/api).
+
+## Installation
+
+APK aus den [Releases](../../releases) laden und auf dem Handy installieren („Installation aus unbekannten Quellen“ erlauben).
+
+## Benutzung
+
+1. **Neues Deck** → Deckliste einfügen oder als `.txt` hochladen → **Karten laden & Deck prüfen**.
+   Unterstützt Exporte aus Moxfield, Archidekt, ManaBox, MTGA und einfache Listen (`1 Sol Ring` je Zeile).
+   Der Commander wird aus dem Abschnitt `Commander`, aus `*CMDR*` oder `[Commander]` erkannt. Sonst wählst du ihn aus.
+2. Die App prüft die Commander-Regeln: 100 Karten, Singleton, Farbidentität, Bannliste, ob der Commander zulässig ist und Partner.
+3. **Spielen**: Mulligan (London; im Mehrspieler ist der erste gratis), dann führt die App durch die Segmente.
+   - **Weiter** gibt die Priorität ab: Liegt etwas auf dem Stapel, wird das oberste Objekt verrechnet, sonst geht es zum nächsten Segment.
+   - **⚔ Kampf** und **Zugende ⏭** springen vorwärts und halten bei jedem Auslöser und jeder Frage an.
+   - Karte antippen: wirken, Land spielen, Mana erzeugen, Fähigkeiten aktivieren, Marken setzen, Zonen wechseln.
+   - **↶** macht jede Aktion rückgängig. Der Spielstand wird automatisch gespeichert.
+
+## Was die Regel-Engine kann
+
+- Zugstruktur mit allen Segmenten. Der Manapool leert sich nach jedem Segment. Im 1-gegen-1 zieht der Startspieler in Zug 1 nicht.
+- Ein Land pro Zug, plus Effekte wie „play an additional land“. Hexerei-Timing für alles außer Spontanzaubern und Aufblitzen.
+- Manakosten inklusive Hybrid-, Phyrexia- und X-Kosten. Fehlendes Mana wird automatisch getappt. Commander-Steuer.
+- Manafähigkeiten aus dem Oracle-Text: Standardländer, „any color“, „commander's color identity“, Signets, Schätze und mehr.
+- Stapel mit Zaubersprüchen, ausgelösten und aktivierten Fähigkeiten, Loyalitätsfähigkeiten (eine pro Zug), Ausrüsten, Umwandeln und Rückblende.
+- Auslöser: Versorgung, Ziehen, Hauptphase, Kampf, Endsegment, ETB, Landfall, Angriff, Stirbt, Wirken, Kampfschaden, Ziehen und Lebensgewinn, mit „intervening if“-Bedingungen.
+- „Doesn't untap“ und „You may choose not to untap“. Getappt ins Spiel kommende Länder, auch Shocklands, Checklands, Fastlands, Slowlands und Bondlands.
+- Zustandsbasierte Aktionen: 0 Leben, 10 Gift, Ziehen aus leerer Bibliothek, Legendenregel, Toughness 0, Planeswalker mit 0 Loyalität, Spielsteine außerhalb des Schlachtfelds.
+- Commander zurück in die Kommandozone (Abfrage), Commander-Schaden, Handkartenlimit.
+- Kampf gegen 1–5 Gegner mit je 40 Leben: Eile, Einsatzverzögerung, Wachsamkeit, Verteidiger, Erstschlag/Doppelschlag, Lebensverknüpfung und Infizieren.
+
+Häufige Effekte laufen automatisch: Karten ziehen, Leben gewinnen und verlieren, Schaden an Gegnern, Spielsteine, Hellsicht, Überwachen, Mahlen, Marken, Bibliothek durchsuchen, Mana und „you may pay … If you do …“.
+Alles andere zeigt die App als **„manuell ausführen“** mit dem Kartentext an. Du erledigst es mit den Werkzeugen (Karten bewegen, Marken, Menü) und tippst auf **Erledigt**.
+
+### Grenzen
+
+Eine vollständige Regel-Engine für alle über 27.000 Karten gibt es hier nicht. Bekannte Vereinfachungen:
+
+- Gegner sind „Goldfische“: keine Gegnerzüge, keine Blocker, keine Antworten.
+- Statische Effekte (Anthems, Ausrüstungsboni, Kostenreduktionen) werden nicht berechnet. Dafür gibt es „Bis Zugende ±1/±1“ und Marken.
+- Erstschlag- und normaler Kampfschaden passieren in einem Schritt.
+- Gleichzeitige Auslöser landen in Schlachtfeld-Reihenfolge auf dem Stapel. Du kannst sie entfernen oder manuell neu auslösen.
+- Das automatische Tappen von Mana ist „gierig“ und findet in seltenen Fällen keine Lösung. Dann tappst du per Hand.
+
+## Entwicklung
+
+Die App ist eine Web-App ohne Build-Schritt (`web/`, Preact + htm), die eine schlanke Android-Hülle (`app/`) per WebView ausliefert.
+
+```bash
+npm test                      # Regel-Engine (Node 22)
+npm run test:live             # Abgleich mit echten Scryfall-Daten
+python3 -m http.server -d web # im Browser testen: http://localhost:8000
+./gradlew assembleDebug       # APK bauen (Android SDK nötig)
+```
+
+**Release:** Ein Tag `v*` pushen. Die Action baut die APK und veröffentlicht sie als GitHub-Release.
+
+**Signatur:** Ohne Secrets wird die Release-APK mit einem Debug-Schlüssel signiert, der bei jedem Build neu entsteht. Updates lassen sich dann nur nach Deinstallation einspielen. Für eine feste Signatur:
+
+```bash
+keytool -genkeypair -keystore release.jks -alias release -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Dann in GitHub unter *Settings → Secrets → Actions* `SIGNING_KEYSTORE_BASE64` (Ausgabe von `base64 -w0 release.jks`) und `SIGNING_PASSWORD` anlegen.
+
+---
+
+Magic Deck Tester ist inoffizieller Fan-Content gemäß der Fan Content Policy und nicht von Wizards of the Coast genehmigt oder unterstützt. Teile der verwendeten Materialien sind Eigentum von Wizards of the Coast. © Wizards of the Coast LLC.
