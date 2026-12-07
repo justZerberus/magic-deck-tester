@@ -328,6 +328,8 @@ function castable(s, seat, o, opt, may) {
   if (opt.alt?.startsWith('S') && !altCostUsable(s, seat, o.id, face.statics[+opt.alt.slice(1)])) return false;
   let parts = reduceGeneric(spellCost(s, o, face, opt.ab, o.zone, opt.alt), costReduction(s, seat, o.id, { spell: true }));
   if (face.keywords.includes('Delve')) parts = reduceGeneric(parts, s.players[seat].graveyard.length); // 702.66a
+  // shortcut: convoke counts every untapped creature as {1} here, even one that is also needed for mana; paying then fails and the cast is refused
+  if (face.keywords.includes('Convoke')) parts = reduceGeneric(parts, convokers(s, seat).length);
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
   const root = opt.ab ? paramsOf(face, opt.ab) : {};
   return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null) : null))
@@ -412,6 +414,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
     }
   }
   if (face.keywords.includes('Delve')) delve(s, seat, parts);
+  if (face.keywords.includes('Convoke')) convoke(s, seat, parts, sp.id);
   log(s, `${s.players[seat].name} wirkt ${face.name}${sp.manual ? ' (von Hand)' : ''}`);
   if (sp.manual) announceManual(s, seat, sp, parts, null);
   else announce(s, seat, sp, face, parts); // 601.2b–h
@@ -472,6 +475,35 @@ function delve(s, seat, parts) {
   const pick = ask(s, { seat, kind: 'choose', prompt: `Delve: bis zu ${max} Karten aus dem Friedhof ins Exil (je {1})`, options: [...gy], min: 0, max, default: gy.slice(0, max) });
   for (const id of pick) move(s, id, 'exile');
   m.syms = reduceGeneric([m], pick.length)[0].syms;
+}
+
+/** 702.51a convoke: untapped creatures you control, each tapped pays {1} or one mana of its color. */
+const convokers = (s, seat) => s.battlefield.filter(id => { const o = s.objs[id]; return o.ctrl === seat && !o.tapped && is(ch(s, o), 'Creature'); });
+function convoke(s, seat, parts, spell) {
+  const m = parts.find(p => p.kind === 'mana'), crs = convokers(s, seat);
+  if (!m || !crs.length) return;
+  const rest = ids => { // the mana symbols left after the creatures paid; null if one of them pays nothing
+    const syms = [...m.syms];
+    for (const id of ids) {
+      const cols = ch(s, s.objs[id]).colors, i = syms.findIndex(x => !/^\d+$/.test(x) && x !== 'X' && x.split('/').some(c => cols.includes(c)));
+      const g = syms.findIndex(x => /^\d+$/.test(x) && +x > 0);
+      if (i >= 0) syms.splice(i, 1); else if (g >= 0) syms[g] = String(+syms[g] - 1); else return null;
+    }
+    return syms.filter(x => x !== '0');
+  };
+  const payableWith = ids => { // check with those creatures tapped
+    const r = rest(ids);
+    if (!r) return false;
+    ids.forEach(id => { s.objs[id].tapped = true; });
+    try { return canPay(s, seat, [{ ...m, syms: r }, ...parts.filter(p => p !== m)], null, spell); } finally { ids.forEach(id => { s.objs[id].tapped = false; }); }
+  };
+  const order = [...crs.filter(id => !manaAbilities(s, s.objs[id]).length), ...crs.filter(id => manaAbilities(s, s.objs[id]).length)];
+  let k = 0;
+  while (k < order.length && !payableWith(order.slice(0, k))) k++;
+  const pick = ask(s, { seat, kind: 'choose', prompt: 'Einberufen: Kreaturen tappen (je {1} oder ein Mana ihrer Farbe)', options: crs, min: 0, max: crs.length, default: order.slice(0, k),
+    validate: v => (rest(v) ? null : 'Eine dieser Kreaturen bezahlt nichts mehr') });
+  for (const id of pick) { s.objs[id].tapped = true; s.events.push({ type: 'Taps', card: id }); }
+  m.syms = rest(pick);
 }
 
 /** Activated abilities of a permanent other than mana abilities: [{ab, params, cost}]. */

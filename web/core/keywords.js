@@ -14,6 +14,11 @@ export function kwParams(kw) {
       return { SP: 'Attach', ValidTgts: args[0] || 'Creature', SpellDescription: `Verzaubert: ${tail(args) || args[0]}` };
     case 'Cycling': // 702.29a
       return { AB: 'Draw', Cost: `${args[0]} Discard<1/CARDNAME>`, ActivationZone: 'Hand', Cycling: 'True', SpellDescription: `Umwandeln ${args[0]}` };
+    case 'TypeCycling': { // 702.29e: search for a card of the type instead of drawing
+      const type = args[0] === 'Basic' ? 'Land.Basic' : args[0].includes('.') ? args[0] : `Card.${args[0]}`;
+      return { AB: 'ChangeZone', Cost: `${args[1]} Discard<1/CARDNAME>`, ActivationZone: 'Hand', Cycling: 'True', Origin: 'Library', Destination: 'Hand', ChangeType: type, ChangeNum: '1',
+        SpellDescription: `${args[0]}-Umwandeln ${args[1]}` };
+    }
     case 'Crew': // 702.122a: tap untapped creatures with total power N: it becomes an artifact creature until end of turn
       return { AB: 'Animate', Cost: `Crew<${args[0]}>`, Defined: 'Self', Types: 'Artifact,Creature', SpellDescription: `Bemannen ${args[0]}` };
     default: return null;
@@ -75,5 +80,5 @@ export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k
 
 support('kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
-  'kw:Partner', 'kw:Choose a Background', // only deck building (903.3c); the deck check knows them
+  'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

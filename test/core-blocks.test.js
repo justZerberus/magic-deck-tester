@@ -162,3 +162,20 @@ test('blocks: "doesn\'t untap during its controller\'s next untap step" (Abomina
   destroy(s, find(s, 'Grizzly Bears'));
   assert.ok(find(s, 'Grizzly Bears', 'exile'));
 });
+
+test('blocks: affinity (702.41), convoke (702.51), basic landcycling (702.29e)', () => {
+  let s = table([{ hand: ['Frogmite'], battlefield: Array(4).fill('Ornithopter') }, {}]);
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Frogmite')), 'four artifacts: free');
+
+  s = table([{ hand: ['Arboretum Elemental'], battlefield: [...lands('Forest', 5), 'Grizzly Bears', 'Grizzly Bears', 'Ornithopter', 'Ornithopter'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Arboretum Elemental') });
+  assert.equal(s.decision.ask.default.length, 4, 'tap four creatures, the lands pay the rest');
+  s = drain(answer(s, s.decision.ask.default));
+  assert.ok(find(s, 'Arboretum Elemental', 'battlefield'));
+  assert.ok(s.battlefield.every(id => s.objs[id].tapped || ch(s, s.objs[id]).name === 'Arboretum Elemental'));
+
+  s = table([{ hand: ['Ash Barrens'], battlefield: ['Swamp'], library: ['Grizzly Bears', 'Forest'] }, {}]);
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === find(s, 'Ash Barrens'));
+  s = drain(act(s, 0, a));
+  assert.ok(find(s, 'Forest', 'hand') && find(s, 'Ash Barrens', 'graveyard'));
+});

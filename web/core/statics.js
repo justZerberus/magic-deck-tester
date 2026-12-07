@@ -1,6 +1,6 @@
 // Static abilities (604) and the layer system (613): Forge S: lines and continuous effects from resolved abilities.
 // ch() in state.js calls applyLayers for objects on the battlefield.
-import { layers } from './state.js';
+import { layers, ch } from './state.js';
 import { def } from './db.js';
 import { amount, valid, defined, conditionsHold } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
@@ -170,6 +170,8 @@ const who = (s, seat, sa, v) => !v || (v === 'You' ? seat === sa.ctrl : v === 'O
  */
 export function costReduction(s, seat, id, { spell, params = {}, targets = null }) {
   let n = 0;
+  if (spell) for (const k of ch(s, s.objs[id]).keywords.filter(x => x.startsWith('Affinity:'))) // 702.41a
+    n += s.battlefield.filter(x => s.objs[x].ctrl === seat && valid(s, x, k.slice(9), { ctrl: seat, src: id, svars: {} })).length;
   for (const { st, sa } of statics(s, 'ReduceCost', spell ? id : null)) {
     if (!who(s, seat, sa, st.Activator)) continue;
     const forSpells = st.ValidSpell ? /^Spell/.test(st.ValidSpell) : !st.Type || st.Type === 'Spell';
