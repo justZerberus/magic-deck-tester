@@ -63,17 +63,18 @@ export function applyMods(c, mods, counters) {
   return c;
 }
 
-// Statics are recomputed on every ch() call outside readOnly(); cache per state version if bots (M5) need more speed.
+// Statics are recomputed on every ch() call outside readOnly(); inside, statics and characteristics are computed once.
 // While statics are being evaluated, ch() answers without statics (their conditions and affected sets read the
 // unmodified objects). shortcut: wrong only when one static's affected set depends on another static (613.8), rare.
 let busy = 0;
 
 /** Static abilities of a mode that apply now: [{src, st, sa}]. Sources: permanents, objects in the command zone. */
-// While nothing changes (finding legal actions, checking state-based actions) the active statics are computed once.
+// While nothing changes (finding legal actions, checking state-based actions, a view) the active statics and the
+// characteristics of each object are computed once.
 let frozen = null;
 export function readOnly(s, fn) {
   if (frozen) return fn();
-  frozen = { s, m: new Map() };
+  frozen = { s, m: new Map(), ch: new WeakMap() };
   try { return fn(); } finally { frozen = null; }
 }
 
@@ -113,6 +114,8 @@ const affectedBy = (s, x) => s.battlefield.filter(id => affects(s, x, id));
 
 /** Layer modifications that apply to o: statics, then resolved effects (s.effects). */
 layers.apply = (s, o, c) => {
+  const memo = !busy && frozen?.s === s ? frozen.ch : null;
+  if (memo?.has(o)) return memo.get(o);
   const mods = [];
   if (!busy && o.zone === 'battlefield') {
     for (const x of activeStatics(s, 'Continuous')) {
@@ -122,7 +125,9 @@ layers.apply = (s, o, c) => {
     }
   }
   for (const e of s.effects) if (e.ids.includes(o.id)) mods.push(e);
-  return applyMods(c, mods, o.counters);
+  const r = applyMods(c, mods, o.counters);
+  memo?.set(o, r);
+  return r;
 };
 
 /** Continuous statics that affect a player (Affected$ You / Player / Opponent). */

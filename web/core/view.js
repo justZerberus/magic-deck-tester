@@ -1,6 +1,7 @@
 // What one player may see (docs/PLAN.md §2.6): other hands and all libraries hidden, no random seed, no replay base.
 import { ch } from './state.js';
 import { legalActions } from './game.js';
+import { readOnly } from './statics.js';
 
 export function chars(s, o) {
   const c = ch(s, o);
@@ -10,6 +11,9 @@ export function chars(s, o) {
 
 /** View for `seat` (null: spectator). */
 export function view(s, seat = null) {
+  return readOnly(s, () => viewOf(s, seat));
+}
+function viewOf(s, seat) {
   const d = s.decision, mine = d && d.seat === seat;
   const ids = new Set([...s.battlefield, ...s.stack, ...s.exile, ...s.command, ...s.players.flatMap(p => p.graveyard),
     ...(seat != null ? s.players[seat].hand : [])]);
