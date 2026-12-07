@@ -4,6 +4,8 @@
 //   --decks    missing features of the cards in web/decks/ only
 //   --cards N  the N highest-ranked cards that are not fully automatic, with what they miss
 //   --feature  cards (by rank) that need this feature
+//   --greedy N order of N building blocks (feature families: api:X with its params) that unlock the most cards together
+//   --within K only the K highest-ranked cards (with --greedy, --cards)
 // Without --bulk it downloads Scryfall's "Oracle Cards" once into tools/.cache/ (in cloud sessions: NODE_USE_ENV_PROXY=1).
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -57,7 +59,7 @@ for (const n of [100, 1000, 5000]) line(`Top ${n}`, rows.slice(0, n));
 line('alle', rows);
 line('web/decks', deckRows);
 
-const base = has('decks') ? deckRows : rows, freq = new Map(), only = new Map();
+const base = has('decks') ? deckRows : opt('within') ? rows.slice(0, +opt('within')) : rows, freq = new Map(), only = new Map();
 for (const r of base) {
   for (const f of r.miss) freq.set(f, (freq.get(f) || 0) + 1);
   if (r.miss.length === 1) only.set(r.miss[0], (only.get(r.miss[0]) || 0) + 1);
@@ -69,3 +71,16 @@ console.log(`\nSchalten allein die meisten Karten frei:`);
 console.log([...only].sort((a, b) => b[1] - a[1]).slice(0, top).map(([f, n]) => `${f} ${n}`).join('  '));
 if (opt('cards')) for (const r of base.filter(r => !r.forge).slice(0, +opt('cards'))) console.log(`${r.rank}. ${r.name}: ${r.miss.join(' ')}`);
 if (opt('feature')) console.log(base.filter(r => r.miss.includes(opt('feature'))).map(r => `${r.rank}. ${r.name}`).join('\n'));
+if (opt('greedy')) { // each step: the family that completes the most cards now (ties: most partial credit 1/|missing|)
+  const fam = f => f.replace(/^(api|static|trig|repl|kw):([^.]+)\..*$/, '$1:$2');
+  let rest = base.filter(r => !r.forge).map(r => new Set(r.miss.map(fam))), done = base.length - rest.length;
+  console.log(`\nPakete in gieriger Reihenfolge (${base.length} Karten, ${done} voll):`);
+  for (let i = 0; i < +opt('greedy') && rest.length; i++) {
+    const score = new Map();
+    for (const m of rest) for (const f of m) { const x = score.get(f) || [0, 0]; x[0] += m.size === 1 ? 1 : 0; x[1] += 1 / m.size; score.set(f, x); }
+    const [f, [n]] = [...score].sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1])[0];
+    rest = rest.map(m => (m.delete(f), m)).filter(m => m.size);
+    done = base.length - rest.length;
+    console.log(`${String(i + 1).padStart(3)}. ${f} +${n} → ${(100 * done / base.length).toFixed(1)} %`);
+  }
+}

@@ -9,15 +9,20 @@ const remember = (sa, p, ids) => { if (p.RememberDestroyed || p.RememberSacrific
 
 effect('Destroy', ['Defined', 'NoRegen', 'RememberDestroyed', 'Sacrifice'], (s, sa, p) => {
   const out = [];
-  for (const id of affectedObjects(s, sa, p)) { const n = p.Sacrifice ? sacrifice(s, id) : destroy(s, id); if (n) out.push(n.id); }
+  for (const id of affectedObjects(s, sa, p)) { const n = p.Sacrifice ? sacrifice(s, id) : destroy(s, id, p.NoRegen === 'True'); if (n) out.push(n.id); }
   remember(sa, p, out);
 });
 
 effect('DestroyAll', ['ValidCards', 'NoRegen', 'RememberDestroyed'], (s, sa, p) => {
   const ids = s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)); // 701.8: all at once
-  const out = ids.map(id => destroy(s, id)).filter(Boolean).map(o => o.id);
+  const out = ids.map(id => destroy(s, id, p.NoRegen === 'True')).filter(Boolean).map(o => o.id);
   remember(sa, p, out);
 });
+
+// 701.19: a regeneration shield for this turn (used by destroy in ops.js; cleared in cleanup)
+const shield = (s, ids) => { for (const id of ids) if (s.objs[id]?.zone === 'battlefield') s.objs[id].regen = (s.objs[id].regen || 0) + 1; };
+effect('Regenerate', ['Defined'], (s, sa, p) => shield(s, affectedObjects(s, sa, p, 'Self')));
+effect('RegenerateAll', ['ValidCards'], (s, sa, p) => shield(s, s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))));
 
 effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage'], (s, sa, p) => {
   const n = amount(s, sa, p.Amount ?? 1), out = [];

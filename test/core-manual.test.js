@@ -12,23 +12,23 @@ import { ch } from '../web/core/state.js';
 loadCards({ 'homemade bolt': { name: 'Homemade Bolt', layout: 'normal', cmc: 1, colorIdentity: ['R'], keywords: [], legal: 'legal',
   faces: [{ name: 'Homemade Bolt', manaCost: '{R}', typeLine: 'Instant', text: 'Homemade Bolt deals 3 damage to any target.' }] } });
 
-test('manual: an effect the engine lacks (Regenerate) is asked by hand; edits repeat the question until done', () => {
-  let s = table([{ battlefield: ['Drudge Skeletons', 'Swamp'] }, {}]);
-  const sk = find(s, 'Drudge Skeletons');
-  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === sk && !a.manual));
-  s = passRound(s);
+test('manual: an effect the engine lacks (MustBlock) is asked by hand; edits repeat the question until done', () => {
+  let s = table([{ battlefield: ['Rampant Elephant', 'Forest'] }, { battlefield: ['Grizzly Bears'] }]);
+  const el = find(s, 'Rampant Elephant');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === el && !a.manual));
+  s = passRound(answer(s, [find(s, 'Grizzly Bears')]));
   assert.equal(s.decision?.ask.kind, 'manual');
   assert.equal(s.decision.ask.auto, false, 'no effect to try automatically');
-  assert.ok(s.decision.ask.why.includes('api:Regenerate'));
-  assert.match(s.decision.ask.text, /Regenerate Drudge Skeletons/);
-  s = answer(s, [{ op: 'tap', id: sk, tapped: true }]);
+  assert.ok(s.decision.ask.why.includes('api:MustBlock'));
+  assert.match(s.decision.ask.text, /blocks Rampant Elephant/);
+  s = answer(s, [{ op: 'tap', id: el, tapped: true }]);
   assert.equal(s.decision?.ask.kind, 'manual', 'asked again after an edit');
-  assert.throws(() => answer(s, [{ op: 'tap', id: sk }]), Illegal);
+  assert.throws(() => answer(s, [{ op: 'tap', id: el }]), Illegal);
   s = answer(s, true);
   assert.equal(s.decision, null);
-  assert.equal(s.objs[sk].tapped, true);
+  assert.equal(s.objs[el].tapped, true);
   assert.ok(s.log.some(l => /von Hand/.test(l)));
-  assert.ok(view(s, 0).objs[sk].ch.gaps?.length, 'the view lists what is done by hand');
+  assert.ok(view(s, 0).objs[el].ch.gaps?.length, 'the view lists what is done by hand');
 });
 
 test('manual: a card without a script is cast by hand (mana paid by the engine), its effect done by hand', () => {

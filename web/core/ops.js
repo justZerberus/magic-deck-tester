@@ -116,10 +116,17 @@ export function protectedFrom(s, tc, sc) {
 }
 
 /** 701.8: destroy (indestructible 702.12b; regeneration with M4). Returns the new object (graveyard) or null. */
-export function destroy(s, id) {
+export function destroy(s, id, noRegen = false) {
   const o = s.objs[id];
   if (!o || o.zone !== 'battlefield') return null;
   if (hasKw(ch(s, o), 'Indestructible')) return null;
+  if (o.regen > 0 && !noRegen) { // 701.19a: instead remove all damage, tap it, remove it from combat
+    o.regen--; o.damage = 0; o.tapped = true; delete o.deathtouched;
+    if (s.combat) { delete s.combat.attackers[id]; delete s.combat.blockers[id]; }
+    log(s, `${ch(s, o).name} wird regeneriert`);
+    s.events.push({ type: 'Regenerated', card: id });
+    return null;
+  }
   const n = move(s, id, 'graveyard');
   s.events.push({ type: 'Destroyed', id: n?.id, old: id });
   return n;

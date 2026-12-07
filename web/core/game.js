@@ -209,7 +209,7 @@ function cleanup(s) {
     const pick = ask(s, { seat: p.seat, kind: 'choose', prompt: `${n} Karte(n) abwerfen (Handkartenlimit)`, options: [...p.hand], min: n, max: n, default: cheapest(s, p.hand, n, true) });
     for (const id of pick) discard(s, id);
   }
-  for (const id of s.battlefield) { s.objs[id].damage = 0; delete s.objs[id].deathtouched; } // 514.2
+  for (const id of s.battlefield) { s.objs[id].damage = 0; delete s.objs[id].deathtouched; delete s.objs[id].regen; } // 514.2: also "this turn" shields (701.19a)
   endEffects(s, 'eot');
   s.delayed = s.delayed.filter(d => !d.thisTurn);
   t.priority = null;
@@ -403,6 +403,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   else announce(s, seat, sp, face, parts); // 601.2b–h
   if (from === 'command') s.cards[card].tax++; // 903.8
   s.players[seat].spells = (s.players[seat].spells || 0) + 1;
+  (thisTurn(s).cast ||= []).push(sp.id); // "spells cast this turn" (read via LKI)
   s.events.push({ type: 'SpellCast', card: sp.id, player: seat, from }); // 601.2i
   s.turn.passes = 0; // 117.3c
 }
@@ -671,6 +672,7 @@ function payable(s, seat, parts, src, spell) {
       case 'PayEnergy': if ((p.counters?.ENERGY || 0) < num(x.n)) return false; break; // 107.14
       case 'Sac': if (!x.self && costChoices(s, seat, x, src).length < num(x.n)) return false; if (x.self && !o) return false; break;
       case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, src).length < num(x.n)) return false; break;
+      case 'ExileFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, src).length < num(x.n)) return false; break;
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, src).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
       case 'tapXType': if (costChoices(s, seat, x, src).length < num(x.n)) return false; break;
       case 'ExileFromHand': case 'Reveal': if (costChoices(s, seat, x, src).filter(id => id !== spell).length < num(x.n)) return false; break;
@@ -693,6 +695,7 @@ function costChoices(s, seat, x, src) {
   if (x.kind === 'Discard') return s.players[seat].hand.filter(id => x.valid === 'Hand' || x.valid === 'Random' || valid(s, id, v, sa));
   if (x.kind === 'ExileFromHand' || x.kind === 'Reveal') return s.players[seat].hand.filter(id => valid(s, id, v, sa));
   if (x.kind === 'tapXType') return s.battlefield.filter(id => s.objs[id].ctrl === seat && !s.objs[id].tapped && valid(s, id, v, sa));
+  if (x.kind === 'ExileFromGrave') return s.players[seat].graveyard.filter(id => id !== src && valid(s, id, v, sa));
   return s.battlefield.filter(id => s.objs[id].ctrl === seat && valid(s, id, v, sa));
 }
 
@@ -712,7 +715,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa }) {
       case 'SubCounter': o.counters[part.counter] -= n; break;
       case 'AddCounter': addCounters(s, o.id, part.counter, n); break;
       case 'Draw': draw(s, seat, n); break;
-      case 'Sac': case 'Exile': case 'Return': case 'Discard': case 'tapXType': case 'ExileFromHand': case 'Reveal': {
+      case 'Sac': case 'Exile': case 'Return': case 'Discard': case 'tapXType': case 'ExileFromHand': case 'Reveal': case 'ExileFromGrave': {
         let ids;
         if (part.self) ids = [o.id];
         else if (part.valid === 'Hand') ids = [...s.players[seat].hand];
@@ -722,7 +725,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa }) {
         }
         for (const id of ids) {
           if (part.kind === 'Sac') { sacrifice(s, id); if (sa) (sa.sacrificed ||= []).push(id); } // old id stays readable via LKI
-          else if (part.kind === 'Exile' || part.kind === 'ExileFromHand') move(s, id, 'exile');
+          else if (part.kind === 'Exile' || part.kind === 'ExileFromHand' || part.kind === 'ExileFromGrave') move(s, id, 'exile');
           else if (part.kind === 'Reveal') log(s, `${s.players[seat].name} deckt ${ch(s, s.objs[id]).name} auf`);
           else if (part.kind === 'Return') move(s, id, 'hand');
           else if (part.kind === 'Discard') discard(s, id);
@@ -732,7 +735,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa }) {
     }
   }
 }
-const COST_WORD = { Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken' };
+const COST_WORD = { ExileFromGrave: 'aus dem Friedhof ins Exil', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken' };
 
 /** Tap sources (automatic plan, or the player's choice in the payment dialog) and pay `cost` from the pool. */
 function payMana(s, seat, cost, except, label) {
