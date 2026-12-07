@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Table } from '../web/engine/table.js';
+import { callsOf, runCalls } from '../web/lan.js';
 import { db } from './fixtures.js';
 
 const deck = (extra = []) => ({ library: [...Array(35).fill('Mountain'), ...Array(10).fill('Raging Goblin'), ...Array(5).fill('Hill Giant'), 'Sol Ring', ...extra], commanders: ['Krenko, Mob Boss'] });
@@ -136,4 +137,14 @@ test('table: four bots play 12 turns on their own without errors', () => {
   assert.ok(steps < 3000, 'no endless loop');
   for (const g of T.games) for (const v of g.s.opps) assert.equal(v.life, T.games[v.seat].s.life);
   assert.ok(T.games.some(g => g.s.life < 40) || T.t.over, 'somebody got hit');
+});
+
+test('LAN: an action travels as method calls; only game actions are accepted', () => {
+  assert.deepEqual(callsOf(g => g.cast('o5', { x: 2 })), [['cast', ['o5', { x: 2 }]]]);
+  const T = table(1);
+  const me = T.games[0], land = me.s.zones.hand.find(i => me.s.objs[i].name === 'Mountain');
+  runCalls(me, JSON.parse(JSON.stringify(callsOf(g => g.playLand(land)))));
+  assert.ok(me.bf.includes(land));
+  assert.throws(() => runCalls(me, [['constructor', []]]), /Unbekannte Aktion/);
+  assert.throws(() => runCalls(me, [['sba', []]]), /Unbekannte Aktion/);
 });

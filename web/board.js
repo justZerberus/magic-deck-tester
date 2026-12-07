@@ -313,7 +313,7 @@ function Menu({ game, act, close, openZone, setPoolEdit, setLog, onExit, onResta
       <button onClick=${custom}>Kreatur-Spielstein …</button>
       <button onClick=${() => { close(); setPoolEdit(true); }}>Manapool bearbeiten</button>`}
       <button onClick=${() => { close(); setLog(true); }}>Protokoll</button>
-      <button onClick=${() => { if (confirm('Neues Spiel mit diesem Deck starten?')) { close(); onRestart(); } }}>Neues Spiel</button>
+      ${onRestart && html`<button onClick=${() => { if (confirm('Neues Spiel mit diesem Deck starten?')) { close(); onRestart(); } }}>Neues Spiel</button>`}
       <button onClick=${onExit}>Zur Deckliste</button>
     </div>
   </${Modal}>`;
@@ -418,9 +418,9 @@ export function Board({ game, act, undo, canUndo, onExit, onRestart, table, me =
     <div class="opps">${s.opps.map((o, k) => html`<button class=${cls('opp', o.out && 'out', attackMode && k === target && 'target', table?.t.active === o.seat && 'active')}
         onClick=${() => attackMode ? setTarget(k) : table ? onSeat(o.seat) : setLife(true)}>${attackMode && Object.values(attack).filter(t => t === k).length ? `⚔${Object.values(attack).filter(t => t === k).length} ` : ''}${table?.t.active === o.seat ? '▶ ' : ''}${o.name}: ${o.life}${o.poison ? ` ☠${o.poison}` : ''}${Object.values(o.cmd).some(Boolean) ? ` ♛${Math.max(...Object.values(o.cmd))}` : ''}${table ? ` ✋${o.hand ?? 0}` : ''}</button>`)}</div>
     ${table && !table.t.over && table.t.active !== game.seat && html`<div class="ticker muted small">▶ ${table.name(table.t.active)}: ${(table.games[table.t.active].s.log[0] || '').replace(/^Z\d+: /, '')}</div>`}
-    ${table?.t.over ? html`<div class="result win">🏁 ${table.t.over} <button onClick=${onRestart}>Neues Spiel</button></div>`
+    ${table?.t.over ? html`<div class="result win">🏁 ${table.t.over} ${onRestart && html`<button onClick=${onRestart}>Neues Spiel</button>`}</div>`
       : (s.over || s.won > 0) && html`<div class=${cls('result', s.won && !s.over ? 'win' : 'lose')}>
-      ${s.won && !s.over ? `🎉 Alle Gegner besiegt in Zug ${s.won}!` : s.over} <button onClick=${onRestart}>Neues Spiel</button></div>`}
+      ${s.won && !s.over ? `🎉 Alle Gegner besiegt in Zug ${s.won}!` : s.over} ${onRestart && html`<button onClick=${onRestart}>Neues Spiel</button>`}</div>`}
     <div class="zones">
       ${s.zones.command.map(id => html`<${CardView} key=${id} game=${game} id=${id} onClick=${click} />`)}
       ${s.zones.library[0] && game.playable(s.zones.library[0]).ok && html`<span class="muted small">Oben:</span><${CardView} key="top" game=${game} id=${s.zones.library[0]} onClick=${click} />`}
@@ -443,7 +443,7 @@ export function Board({ game, act, undo, canUndo, onExit, onRestart, table, me =
     ${table && (ro || waiting || s.over) ? html`<footer class="actionsbar">
       ${ro && me >= 0 && html`<button onClick=${() => onSeat(me)}>◀ Dein Spielfeld</button>`}
       <span class="grow muted small">${table.t.over ? '' : table.t.started ? (table.t.active === me ? '⏳ Du bist am Zug' : `⏳ ${table.name(table.t.active)} ist am Zug`) : '⏳ Mulligans …'}</span>
-      <${BotSpeed} bots=${bots} />
+      ${bots && html`<${BotSpeed} bots=${bots} />`}
     </footer>` : html`<footer class="actionsbar">
       <button class="icon" disabled=${!canUndo} onClick=${undo} aria-label="Rückgängig">↶</button>
       <button class="primary grow" disabled=${!!s.prompt} onClick=${() => act(g => g.pass())}>${nextLabel}</button>
@@ -460,7 +460,7 @@ export function Board({ game, act, undo, canUndo, onExit, onRestart, table, me =
     </${Modal}>`}
     ${life && html`<${Modal} title="Lebenspunkte" close=${() => setLife(false)}>
       <${Stepper} label="Du" value=${s.life} onChange=${d => act(g => g.lifeDelta(d))} />
-      <${Stepper} label="Gift" value=${s.poison} onChange=${d => act(g => { g.s.poison = Math.max(0, g.s.poison + d); g.run(); })} />
+      <${Stepper} label="Gift" value=${s.poison} onChange=${d => act(g => g.poisonDelta(d))} />
       ${s.opps.map((o, k) => html`<${Stepper} label=${o.name} value=${o.life} onChange=${d => act(g => g.oppDelta(k, 'life', d))} />
         ${Object.entries(o.cmd).map(([cid, d]) => html`<div class="muted small">Commanderschaden von ${game.nameOf(cid)}: ${d}</div>`)}`)}
     </${Modal}>`}

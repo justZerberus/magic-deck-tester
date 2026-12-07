@@ -1293,6 +1293,7 @@ export class Game {
   doStep(step) { this.guard(true); this.now(step); this.run(); }
   lifeDelta(n) { this.changeLife(n); this.run(); }
   oppDelta(i, k, n) { this.s.opps[i][k] += n; this.run(); }
+  poisonDelta(n) { this.s.poison = Math.max(0, this.s.poison + n); this.run(); }
   poolAdd(c, n) { this.s.pool[c] = Math.max(0, this.s.pool[c] + n); }
   token(kind, n = 1) { this.guard(true); this.createTokens({ kind, n }); this.run(); }
   creatureToken(p, t, name, kws = []) {

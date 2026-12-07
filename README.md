@@ -1,6 +1,6 @@
 # Magic Deck Tester
 
-Android-App zum Testen von **Commander-Decks** im Solo-Modus („Goldfishing“): Deckliste hochladen und Zug für Zug regelgetreu durchspielen. Die App fragt Auslöser ab, statt dass du sie vergisst.
+Android-App zum Testen von **Commander-Decks**: Deckliste hochladen und Zug für Zug regelgetreu durchspielen, allein („Goldfishing“), gegen Bots oder mit Mitspielern im selben WLAN. Die App fragt Auslöser ab, statt dass du sie vergisst.
 
 Beispiel: Du beginnst deinen Zug mit einem getappten **Mana Vault**. Er enttappt nicht im Enttappsegment. Im Versorgungssegment kommt die Frage „{4} zahlen, um Mana Vault zu enttappen?“. Zahlst du nicht, verursacht er im Ziehsegment 1 Schaden bei dir.
 
@@ -28,6 +28,42 @@ Kartendaten und Bilder kommen von der kostenlosen [Scryfall-API](https://scryfal
    - Beim Angriff wählst du oben einen Gegner und tippst die Kreaturen an, die ihn angreifen. Verschiedene Kreaturen können verschiedene Gegner angreifen.
    - **↶** macht jede Aktion rückgängig. Der Spielstand wird automatisch gespeichert.
 
+## Mehrspieler: Bots und Mitspieler im WLAN
+
+Auf der Deckliste öffnest du **Mehrspieler-Tisch**:
+
+- 2–6 Plätze. Für jeden Platz wählst du ein Deck aus deinen gespeicherten Decks.
+- Platz 1 bist du. Stellst du ihn auf „Bot 1“, spielen nur Bots und du schaust zu.
+- Jeder andere Platz ist ein **Bot** oder ein **Mitspieler (WLAN)**.
+
+**Bots** spielen ihr Deck selbst:
+
+- Sie spielen ein Land, wirken die teuersten Karten, die sie bezahlen können, rüsten aus und nutzen Planeswalker.
+- Sie greifen den Gegner mit den wenigsten Leben an, wenn kein Blocker ihre Kreatur gefahrlos töten kann.
+- Sie blocken, um zu überleben oder einen guten Tausch zu machen. Chump-Blocks gibt es nur, wenn es tödlich würde.
+- Fragen beantworten sie mit Faustregeln. „Manuell ausführen“ überspringen sie.
+- Unten steuerst du das Tempo der Bots (langsam bis sofort) oder hältst sie mit ⏸ an.
+
+**Board ansehen:** Tippe oben auf einen Spieler, dann siehst du sein Spielfeld, seinen Friedhof und sein Exil. Seine Hand bleibt verdeckt, außer es spielen nur Bots. „◀ Dein Spielfeld“ bringt dich zurück. Neben jedem Namen stehen Leben, Gift, Commanderschaden und Handkarten (✋), ▶ markiert den Spieler am Zug. Darunter zeigt eine Zeile, was er gerade macht.
+
+**Interaktion am Tisch:**
+
+- Greift dich jemand an, wählst du Blocker: erst den Angreifer antippen, dann deine Kreaturen. Es gelten Flugfähigkeit/Reichweite, Bedrohlich, Erstschlag und Doppelschlag, Trampelschaden, Todesberührung und Lebensverknüpfung.
+- Gezieltes Entfernen („Destroy/Exile target creature“, „Return target … to its owner's hand“, Tappen, Schaden an einer Kreatur) zeigt die passenden bleibenden Karten aller Gegner zur Auswahl. Fluchsicher und Verhüllt sind ausgenommen.
+- „Each/Target opponent discards, sacrifices, mills“: Die Gegner wählen selbst.
+- Massenvernichtung und „damage to each creature“ treffen alle Spieler.
+- Leben, Gift, Commanderschaden (21 = verloren) und „you win the game“ gelten für die echten Spieler. Wer als Letzter übrig ist, gewinnt.
+
+**Mitspieler im selben WLAN:**
+
+1. Der Gastgeber stellt Plätze auf „Mitspieler (WLAN)“, trägt seinen Namen ein und tippt auf **Raum öffnen**. Die App zeigt einen fünfstelligen Raumcode.
+2. Jeder Mitspieler öffnet die App (Android oder Browser), wählt unter **Einem Tisch im WLAN beitreten** seinen Namen und sein eigenes Deck, gibt den Code ein und tippt auf **Beitreten**.
+3. Sind alle da, tippt der Gastgeber auf **Spiel starten**. Freie Plätze übernimmt ein Bot.
+
+Das Gerät des Gastgebers rechnet das ganze Spiel (Regeln und Bots). Die anderen Geräte schicken ihre Aktionen und bekommen den Spielstand zurück. Die Kartendaten bringt jeder Mitspieler mit, Scryfall wird dafür nicht gebraucht. Verliert ein Gerät die Verbindung, spielt ein Bot den Platz weiter. Tritt der Spieler mit demselben Namen wieder bei, übernimmt er seinen Platz zurück.
+
+Technik und Grenzen: Die Verbindung läuft über WebRTC ([PeerJS](https://peerjs.com)). Zum **Finden** der Geräte ist kurz der öffentliche PeerJS-Vermittlungsserver nötig, also Internet. Die Spieldaten fließen danach direkt zwischen den Geräten im WLAN. Ein reines Offline-WLAN ohne Internet funktioniert nicht. Wer einen eigenen PeerJS-Server betreibt, trägt ihn im Browser unter `localStorage['mdt.peer']` ein (z. B. `{"host":"192.168.0.10","port":9000,"path":"/"}`). Im Mehrspieler gibt es kein ↶ Rückgängig.
+
 ## Was die Regel-Engine kann
 
 - Zugstruktur mit allen Segmenten. Der Manapool leert sich nach jedem Segment. Im 1-gegen-1 zieht der Startspieler in Zug 1 nicht.
@@ -52,7 +88,7 @@ Karteneffekte laufen automatisch und in der Reihenfolge des Kartentexts. Wo du e
 - Modale Zauber („Choose one — •…“): du tippst den Modus an.
 - „You may … If you do …“ und „You may pay … If you do …“.
 - Massenvernichtung („Destroy all creatures“), Unzerstörbare bleiben liegen.
-- Effekte, die nur Gegner betreffen (gezieltes Zerstören, Neutralisieren, „each opponent discards“), haben im Solo-Spiel keine Wirkung. Die App meldet das mit ⓘ.
+- Effekte, die nur Gegner betreffen (gezieltes Zerstören, Neutralisieren, „each opponent discards“), haben im Solo-Spiel keine Wirkung. Die App meldet das mit ⓘ. Am Mehrspieler-Tisch wirken Entfernen, Abwerfen, Opfern, Mahlen und Massenvernichtung auf die anderen Spieler.
 - Karten merken sich, was sie exiliert haben: Chrome Mox tappt danach für die Farben der exilierten Karte, Mox Diamond fragt nach dem abzuwerfenden Land.
 - Gewählte Farben und Kreaturtypen („As ~ enters, choose …“), Manaquellen wie Exotic Orchard, Nykthos (Hingabe), Utopia Sprawl, Chromatic Lantern und Urza's Saga (Kapitel, verliehene Fähigkeiten).
 - Ersetzungseffekte: Doubling Season, Hardened Scales, Panharmonicon, Laboratory Maniac. Schaden an Gegnern mit Ojer Axonil, Torbran, Angrath's Marauders, Fiery Emancipation (bei mehreren wählt der Gegner die für ihn günstigste Reihenfolge).
@@ -62,9 +98,11 @@ Was die App nicht versteht, zeigt sie als **„manuell ausführen“** mit dem K
 
 ### Grenzen
 
-Eine vollständige Regel-Engine für alle über 27.000 Karten gibt es hier nicht. Gemessen an den 5250 meistgespielten Commander-Karten (EDHREC-Rang bei Scryfall) laufen derzeit rund 57 % aller Karten komplett ohne Handarbeit, bei den Top 100 alle und bei den Top 1000 rund 80 %. `node tools/coverage.mjs <Ordner mit Scryfall-Suchseiten>` misst das nach. Bekannte Vereinfachungen:
+Eine vollständige Regel-Engine für alle über 27.000 Karten gibt es hier nicht. Gemessen an den 5250 meistgespielten Commander-Karten (EDHREC-Rang bei Scryfall) laufen derzeit rund 57 % aller Karten komplett ohne Handarbeit, bei den Top 100 alle und bei den Top 1000 rund 81 %. `node tools/coverage.mjs <Ordner mit Scryfall-Suchseiten>` misst das nach. Bekannte Vereinfachungen:
 
-- Gegner sind „Goldfische“: keine Gegnerzüge, keine Blocker, keine Antworten.
+- Im Solo-Spiel sind Gegner „Goldfische“: keine Gegnerzüge, keine Blocker, keine Antworten. Echte Gegner gibt es am Mehrspieler-Tisch.
+- Am Tisch handelst du nur in deinem eigenen Zug oder wenn du gefragt wirst (Blocker, Abwerfen …). Spontanzauber im Zug eines anderen und Neutralisieren gibt es nicht. Zaubersprüche verrechnen sich sofort.
+- Bots sind einfache Faustregel-Spieler und keine starken Gegner.
 - Statische Effekte mit „as long as …“ rechnet die App nicht. Dafür gibt es „Bis Zugende ±1/±1“ und Marken.
 - Annahmen für Gegner: 5 Handkarten (Jeska's Will), Exotic Orchard und ähnliche Länder geben jede Farbe.
 - Erstschlag- und normaler Kampfschaden passieren in einem Schritt.
@@ -73,7 +111,7 @@ Eine vollständige Regel-Engine für alle über 27.000 Karten gibt es hier nicht
 
 ## Entwicklung
 
-Die App ist eine Web-App ohne Build-Schritt (`web/`, Preact + htm), die eine schlanke Android-Hülle (`app/`) per WebView ausliefert.
+Die App ist eine Web-App ohne Build-Schritt (`web/`, Preact + htm), die eine schlanke Android-Hülle (`app/`) per WebView ausliefert. Die Regeln stecken in `web/engine/` (`game.js` ein Spieler, `table.js` der Mehrspieler-Tisch, `bot.js` die Bots), das Netzwerk in `web/lan.js`.
 
 ```bash
 npm test                      # Regel-Engine (Node 22)

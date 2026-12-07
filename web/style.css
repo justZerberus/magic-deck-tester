@@ -131,3 +131,7 @@ details { margin: 8px 0; } summary { cursor: pointer; color: var(--muted); paddi
 .ticker { padding: 2px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--panel); }
 .tablesetup { margin: 12px 0; } .tablesetup summary { cursor: pointer; padding: 6px 0; }
 .tablesetup select { min-height: 32px; max-width: 60vw; }
+.roomcode { font-size: 44px; font-weight: 700; letter-spacing: 8px; text-align: center; color: var(--accent); margin: 8px 0; }
+.tablesetup input { min-height: 32px; padding: 0 8px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; }
+.tablesetup input.code { width: 7em; text-transform: uppercase; letter-spacing: 3px; }
+.tablesetup h3 { margin: 14px 0 4px; font-size: 14px; }
