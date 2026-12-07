@@ -40,6 +40,7 @@ export function newGame(opts) {
  */
 export function act(s0, seat, action) {
   if (s0.over) throw new Illegal('Das Spiel ist vorbei.');
+  if (action.type === 'settings') checkSettings(action.settings);
   if (action.type === 'settings' && s0.decision) { // settings never wait for the decision
     const s = clone(s0);
     for (const st of [s, s.decision.base]) Object.assign(st.players[seat].settings, action.settings);
@@ -59,6 +60,13 @@ export function act(s0, seat, action) {
     return runUnit(d.base, { ...d.journal, answers: [...d.journal.answers, { seat, value: action.value }] });
   }
   return runUnit(s0, { seat, action, answers: [] });
+}
+
+/** Settings come from other devices too: only known keys with valid values (a bad stop list would break auto-pass). */
+function checkSettings(v) {
+  const ok = v && typeof v === 'object' && Object.entries(v).every(([k, x]) => (k === 'fullControl' || k === 'confirmPay' ? typeof x === 'boolean'
+    : k === 'stops' && x && typeof x === 'object' && ['own', 'opp'].every(side => Array.isArray(x[side]) && x[side].every(st => STEPS.includes(st)))));
+  if (!ok) throw new Illegal('Ungültige Einstellungen.');
 }
 
 function runUnit(base, journal, auto = false) {
