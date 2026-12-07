@@ -58,6 +58,8 @@ export const CARDS = [
     { name: 'Temple of Power', manaCost: '', typeLine: 'Land', text: '(Transforms from Ojer Axonil, Deepest Might.)\n{T}: Add {R}.\n{2}{R}, {T}: Transform this land. Activate only if red sources you controlled dealt 4 or more noncombat damage this turn and only as a sorcery.', image: null }] }),
   c('Torbran, Thane of Red Fell', 'Legendary Creature — Dwarf Noble', 'If a red source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.', { cost: '{1}{R}{R}{R}', p: '2', t: '4', ci: ['R'] }),
   c('The Reaver Cleaver', 'Legendary Artifact — Equipment', 'Equipped creature gets +1/+1 and has trample and "Whenever this creature deals combat damage to a player or planeswalker, create that many Treasure tokens."\nEquip {3}', { cost: '{2}{R}', ci: ['R'] }),
+  c('Shadowspear', 'Legendary Artifact — Equipment', 'Equipped creature gets +1/+1 and has trample and lifelink.\n{1}: Permanents your opponents control lose hexproof and indestructible until end of turn.\nEquip {2}', { cost: '{1}' }),
+  c('Anger', 'Creature — Incarnation', 'Haste\nAs long as Anger is in your graveyard and you control a Mountain, creatures you control have haste.', { cost: '{3}{R}', p: '2', t: '2', kw: ['Haste'], ci: ['R'] }),
   c('Nykthos, Shrine to Nyx', 'Legendary Land', '{T}: Add {C}.\n{2}, {T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color. (Your devotion to a color is the number of mana symbols of that color in the mana costs of permanents you control.)'),
 ];
 

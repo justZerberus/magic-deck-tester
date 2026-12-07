@@ -76,6 +76,7 @@ footer.small { margin-top: 30px; }
 .badge.cmdr { left: 2px; top: 2px; color: var(--accent); }
 .badge.counters { left: 2px; bottom: 2px; background: #1f5e3a; }
 .badge.sick { right: 2px; top: 2px; }
+.badge.tag { left: 0; bottom: 16px; max-width: 100%; overflow: hidden; white-space: nowrap; background: var(--bad); }
 .badge.count { left: 50%; top: 2px; transform: translateX(-50%); font-size: 12px; font-weight: 700; background: var(--accent); color: #000; }
 .card.stack { box-shadow: 3px 3px 0 #555, 6px 6px 0 #333; }
 .badge.att { left: 0; top: 40%; max-width: 100%; overflow: hidden; white-space: nowrap; }
@@ -111,3 +112,18 @@ details { margin: 8px 0; } summary { cursor: pointer; color: var(--muted); paddi
 .paysrc { display: flex; flex-direction: column; gap: 4px; max-height: 45vh; overflow-y: auto; margin: 6px 0; }
 .paysrc .row { flex-wrap: nowrap; }
 .paysrc .grow { flex: 1; }
+
+/* hover preview (mouse only) and larger cards on wide screens */
+.peek { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .peek { display: block; position: fixed; right: 12px; top: 50%; transform: translateY(-50%); width: min(320px, 30vw); border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.6); z-index: 50; pointer-events: none; }
+}
+@media (min-width: 1100px) {
+  :root { --card-w: 104px; }
+  .card.big { --card-w: 128px; }
+  .grid { --card-w: 130px; }
+  .cardimg { width: 320px; }
+  .modal { max-width: 820px; }
+  .card .badge { font-size: 12px; }
+}
+@media (max-width: 699px) { .cardimg { width: min(70vw, 300px); } }

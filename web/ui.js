@@ -33,3 +33,36 @@ export function Toasts() {
   }, []);
   return html`<div class="toasts">${list.map(t => html`<div class="toast" key=${t.id}>${t.msg}</div>`)}</div>`;
 }
+
+// Token art: tokens made from card text carry no image, so look one up on Scryfall once per kind (kept in localStorage).
+const tokenArt = load('mdt.tokenArt', {}), waiters = {};
+let lookups = Promise.resolve();
+async function findToken(f, colors) {
+  const name = `t:token !"${f.name.replace(/"/g, '')}"`, pt = f.power != null ? ` pow=${f.power} tou=${f.toughness}` : '';
+  const col = colors?.length ? ` c=${colors.join('')}` : f.power != null ? ' c=c' : '';
+  for (const q of [...new Set([name + pt + col, name + pt, name])]) {
+    const res = await fetch(`https://api.scryfall.com/cards/search?unique=art&order=released&q=${encodeURIComponent(q)}`);
+    if (res.ok) {
+      const c = (await res.json()).data[0], img = (c.image_uris || c.card_faces?.[0]?.image_uris)?.normal;
+      if (img) return img;
+    } else if (res.status !== 404) throw new Error(`Scryfall ${res.status}`);
+    await new Promise(r => setTimeout(r, 100));
+  }
+  return ''; // Scryfall has no such token: don't ask again
+}
+/** Image for a token face (null while loading or when there is none). `f` null: nothing to look up. */
+export function useTokenImage(f, colors) {
+  const k = f && [f.name, f.power, f.toughness, (colors || []).join('')].join('|');
+  const [, rerender] = useState(0);
+  useEffect(() => {
+    if (!k || f.image || k in tokenArt) return;
+    const w = (waiters[k] ||= new Set()), me = () => rerender(n => n + 1);
+    w.add(me);
+    if (w.size === 1) {
+      lookups = lookups.then(() => findToken(f, colors)).then(url => { tokenArt[k] = url; save('mdt.tokenArt', tokenArt); }, () => {}) // offline: try next time
+        .then(() => { waiters[k]?.forEach(fn => fn()); delete waiters[k]; });
+    }
+    return () => w.delete(me);
+  }, [k]);
+  return f ? f.image || tokenArt[k] || null : null;
+}

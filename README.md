@@ -23,6 +23,9 @@ Kartendaten und Bilder kommen von der kostenlosen [Scryfall-API](https://scryfal
    - Es gibt keine Gegner, die antworten. Deshalb verrechnet die App Zaubersprüche und Auslöser sofort, ohne Klick auf den Stapel. Was ein Auslöser getan hat, zeigt eine kurze Meldung (⚡) und das Protokoll.
    - Karte antippen: wirken, Land spielen, Mana erzeugen, Fähigkeiten aktivieren, Marken setzen, Zonen wechseln.
    - **Bezahlen:** Beim Wirken öffnet sich ein Dialog mit den Kosten (nach Reduktionen und Commander-Steuer) und deinen ungetappten Manaquellen. Tippe die Quellen an, die du tappen willst, oder lass die App den Rest tappen. „Abbrechen“ enttappt wieder.
+   - Am PC zeigt die App die Karte unter dem Mauszeiger groß am rechten Rand.
+   - Karten in Hand und Schlachtfeld lassen sich per Ziehen (oder ◀ ▶ im Kartenmenü) umsortieren. Angreifer bleiben oben, Länder unten.
+   - Beim Angriff wählst du oben einen Gegner und tippst die Kreaturen an, die ihn angreifen. Verschiedene Kreaturen können verschiedene Gegner angreifen.
    - **↶** macht jede Aktion rückgängig. Der Spielstand wird automatisch gespeichert.
 
 ## Was die Regel-Engine kann

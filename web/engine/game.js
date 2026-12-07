@@ -169,8 +169,10 @@ export class Game {
     const r = { p: 0, t: 0, kw: new Set() }, o = this.s.objs[id];
     if (!this.bf.includes(id)) return r;
     const creature = this.base(id).types.includes('creature');
-    for (const src of this.bf) {
+    for (const src of [...this.bf, ...this.s.zones.graveyard]) {
+      const inGrave = !this.bf.includes(src);
       for (const st of this.base(src).statics) {
+        if (inGrave !== (st.zone === 'graveyard') || (st.cond && this.cond(st.cond, src) === false)) continue;
         const hit = st.who === 'attached' ? this.s.objs[src].attached === id
           : st.who === 'self' ? src === id
           : creature && !(st.other && src === id) && (!st.attacking || o.attacking != null) && this.matches(id, st.filter, src);
@@ -246,7 +248,7 @@ export class Game {
       case 'opp': {
         const alive = s.opps.map((o, i) => i).filter(i => !s.opps[i].out);
         if (st.one && alive.length > 1) this.ask({ type: 'chooseOpp', modal: true, n: st.n, dmg: st.dmg, src, text: `Welcher Gegner ${st.dmg ? `bekommt ${this.dmgToOpp(st.n, src)} Schaden` : `verliert ${st.n} Leben`}?` });
-        else for (const i of st.one ? alive.slice(0, 1) : alive) this.oppLoses(i, st.dmg ? this.dmgToOpp(st.n, src) : st.n);
+        else for (const i of st.one ? alive.slice(0, 1) : alive) st.dmg ? this.damageOpp(i, st.n, src) : this.oppLoses(i, st.n);
         break;
       }
       case 'token': this.createTokens(st); break;
@@ -287,8 +289,9 @@ export class Game {
       }
       case 'damage': {
         const ids = st.filter ? this.bf.filter(x => this.matches(x, st.filter, src) && !(/\bother\b/i.test(st.filter) && x === src)) : [id];
-        for (const x of ids) if (this.bf.includes(x) && this.is(x, 'creature')) s.objs[x].damage = (s.objs[x].damage || 0) + st.n;
-        if (ids.length) this.log(`${st.n} Schaden an ${ids.length} Kreatur(en)`);
+        const hit = ids.filter(x => this.bf.includes(x) && this.is(x, 'creature'));
+        for (const x of hit) s.objs[x].damage = (s.objs[x].damage || 0) + st.n;
+        if (hit.length) { this.log(`${st.n} Schaden an ${hit.length} Kreatur(en)`); this.lifelink(src, st.n * hit.length); }
         break;
       }
       case 'discardHand': s.discarded = s.zones.hand.length; for (const x of [...s.zones.hand]) this.move(x, 'graveyard', { discard: true }); break;
@@ -487,6 +490,14 @@ export class Game {
     const least = (n, rest) => !rest.length ? n : rest.length > 6 ? rest.reduce((v, f) => f(v), n) : Math.min(...rest.map((f, j) => least(f(n), rest.filter((_, i) => i !== j))));
     return least(k, fx);
   }
+
+  /** Source `src` deals k damage to opponent i: replacement effects, then lifelink (702.15b: any damage, not only combat). */
+  damageOpp(i, k, src, combat = false) {
+    const d = this.dmgToOpp(k, src, combat);
+    if (d > 0 && !this.s.opps[i].out) { this.oppLoses(i, d); this.lifelink(src, d); }
+    return d;
+  }
+  lifelink(src, d) { if (d > 0 && this.s.objs[src] && this.kw(src, 'lifelink')) this.changeLife(d); }
 
   oppLoses(i, k) {
     const s = this.s;
@@ -1204,6 +1215,11 @@ export class Game {
 
   // ---------- manual tools ----------
   toggleTap(id) { this.s.objs[id].tapped = !this.s.objs[id].tapped; this.run(); }
+  /** Arrange cards by hand: put `ids` in front of `before` (null: at the end) in their zone. Also sets the order of simultaneous triggers. */
+  reorder(ids, before = null) {
+    const z = this.s.zones[this.zoneOf(ids[0])], rest = z.filter(x => !ids.includes(x)), i = before && rest.includes(before) ? rest.indexOf(before) : rest.length;
+    z.splice(0, z.length, ...rest.slice(0, i), ...ids, ...rest.slice(i));
+  }
   addCounter(id, kind, d) {
     const c = this.s.objs[id].counters;
     c[kind] = Math.max(0, (c[kind] || 0) + d);
@@ -1286,7 +1302,7 @@ const ANSWERS = {
     this.log('Bibliothek durchsucht und gemischt');
   },
   legend(p, keep) { for (const id of p.ids) if (id !== keep) this.move(id, 'graveyard'); },
-  chooseOpp(p, i) { this.oppLoses(i, p.dmg ? this.dmgToOpp(p.n, p.src) : p.n); },
+  chooseOpp(p, i) { if (p.dmg) this.damageOpp(i, p.n, p.src); else this.oppLoses(i, p.n); },
   pick(p, ids) {
     if ((p.upTo ? ids.length > p.n : ids.length !== p.n) || ids.some(id => !p.ids.includes(id))) { this.s.prompt = p; throw new Error(`Wähle ${p.upTo ? 'bis zu' : 'genau'} ${p.n} Karte(n).`); }
     if (!ids.length) return this.now(...(p.else || []));

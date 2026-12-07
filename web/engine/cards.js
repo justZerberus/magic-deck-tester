@@ -275,6 +275,8 @@ export function analyze(face, card = {}) {
     else if (/^this ability triggers only once each turn\.?$/i.test(body) && a.triggers.length) a.triggers.at(-1).once = true;
     else if ((m = body.match(/^~ costs \{(\d+|X)\} less to cast(?:,? for each (.+?)|, where X is (.+?))\.?$/i)) && amount(m[2] || m[3])) a.selfReduce = { n: m[1] === 'X' ? 1 : +m[1], per: amount(m[2] || m[3]) };
     else if ((m = body.match(/^(other )?(.+?) gets? ([+-]\d+)\/([+-]\d+)(?: and (?:has|have) ([^"]+?))?(?: for each (.+?))?\.?$/i)) && (st = staticOf(m[1], m[2], +m[3], +m[4], m[5], m[6]))) a.statics.push(st);
+    // Anger, Wonder, Brawn: "As long as ~ is in your graveyard and you control a Mountain, creatures you control have haste."
+    else if ((m = body.match(/^as long as ~ is in your graveyard(?: and (you control .+?))?, (other )?(.+?) (?:has|have) ([^"]+?)\.?$/i)) && (st = staticOf(m[2], m[3], 0, 0, m[4]))) a.statics.push({ ...st, zone: 'graveyard', cond: m[1] || null });
     // The Reaver Cleaver: "Equipped creature gets +1/+1 and has trample and "Whenever this creature deals combat damage …""
     else if ((m = body.match(/^(other )?(.+?) (?:gets? ([+-]\d+)\/([+-]\d+) and )?(?:has|have) (?:([^"]+?),? and )?("[^"]+"(?:,? and "[^"]+")*)\.?$/i)) && (m[3] || m[5])
       && (st = staticOf(m[1], m[2], +(m[3] || 0), +(m[4] || 0), m[5] || '')) && (gr = grantOf(m[1], m[2], [...m[6].matchAll(/"([^"]+)"/g)].map(x => x[1])))) { a.statics.push(st); a.grants.push(gr); }
