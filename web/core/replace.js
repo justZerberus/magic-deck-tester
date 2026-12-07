@@ -2,6 +2,7 @@
 // "can't happen" untaps (Layer$ CantHappen).
 import { hooks } from './zones.js';
 import { def } from './db.js';
+import { ch } from './state.js';
 import { ask } from './ask.js';
 import { valid, conditionsHold, ZONES } from './forge/eval.js';
 import { runtime, nodes, execute } from './forge/ability.js';
@@ -15,7 +16,8 @@ function candidates(s, o, event) {
   const out = [];
   const add = (src, self) => {
     const f = def(src.def)?.faces[src.face || 0];
-    (f?.replacements || []).forEach((r, i) => {
+    if (!f?.replacements.some(r => r.Event === event) || ch(s, src).noAbilities) return;
+    f.replacements.forEach((r, i) => {
       if (r.Event !== event || /Card\.Self\b/.test(r.ValidCard || '') !== self) return;
       if (!self && r.ActiveZones && !zoneOk(r.ActiveZones, 'battlefield')) return; // shortcut: replacements active outside the battlefield only for the card itself
       out.push({ src, r, k: `${src.id}:${i}` });

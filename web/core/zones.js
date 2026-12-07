@@ -8,7 +8,7 @@ export function snapshot(s, o) {
   const c = ch(s, o);
   return { id: o.id, def: o.def, card: o.card, name: c.name, owner: o.owner, ctrl: o.ctrl, zone: o.zone, token: !!o.token,
     types: c.types, subtypes: c.subtypes, supertypes: c.supertypes, colors: c.colors, keywords: c.keywords, p: c.p, t: c.t, cmc: c.cmc,
-    counters: { ...o.counters }, attachedTo: o.attachedTo ?? null, lki: true };
+    counters: { ...o.counters }, attachedTo: o.attachedTo ?? null, noAbilities: !!c.noAbilities, lki: true };
 }
 
 /** Object or its last known information. */

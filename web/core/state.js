@@ -59,7 +59,9 @@ export const nextSeat = (s, seat) => apnap(s, (seat + 1) % s.players.length)[0];
 export const opponents = (s, seat) => living(s).filter(p => p !== seat);
 export const log = (s, text) => { s.log.push(text); if (s.log.length > 300) s.log.splice(0, s.log.length - 300); };
 
-const bump = (v, d) => (typeof v === 'number' ? v + d : v);
+
+/** Set by statics.js: the layer system (613). */
+export const layers = { apply: null };
 
 /** Characteristics of an object now (613): its face, counters and continuous effects in timestamp order. */
 export function ch(s, o) {
@@ -67,19 +69,13 @@ export function ch(s, o) {
   if (!f) return { name: o.def, types: [], subtypes: [], supertypes: [], colors: [], keywords: [], abilities: [], p: null, t: null, cost: null, cmc: 0 };
   const c = { name: f.name, types: [...f.types], subtypes: [...f.subtypes], supertypes: [...f.supertypes], colors: [...f.colors],
     keywords: [...f.keywords], p: f.p, t: f.t, loyalty: f.loyalty, cost: f.cost, cmc: f.cmc, face: f };
-  // shortcut: "*" power/toughness (characteristic-defining abilities) count as 0 until layer 7a lands in M4
+  // shortcut: "*" power/toughness count as 0 outside the battlefield; there the characteristic-defining static sets them (7a)
   if (typeof c.p === 'string') c.p = 0;
   if (typeof c.t === 'string') c.t = 0;
   if (o.zone !== 'battlefield' && o.zone !== 'stack') return c;
-  for (const e of s.effects) {
-    if (!e.ids.includes(o.id)) continue;
-    if (e.kw) c.keywords.push(...e.kw); // layer 6
-  }
-  // layer 7c: counters and modifications, in timestamp order (613.4c)
-  const n = (o.counters?.P1P1 || 0) - (o.counters?.M1M1 || 0);
-  c.p = bump(c.p, n); c.t = bump(c.t, n);
-  for (const e of s.effects) if (e.ids.includes(o.id)) { c.p = bump(c.p, e.p || 0); c.t = bump(c.t, e.t || 0); }
   if (o.counters?.LOYALTY != null) c.loyalty = o.counters.LOYALTY;
+  if (o.zone === 'stack') return c;
+  return layers.apply ? layers.apply(s, o, c) : c;
   return c;
 }
 

@@ -33,7 +33,7 @@ export function manaAbilities(s, o) {
   const c = ch(s, o), out = [];
   const lands = c.subtypes.filter(t => BASIC[t]);
   if (lands.length) out.push({ key: 'L', params: { AB: 'Mana', Cost: 'T' }, cost: parseCost('T'), opts: lands.map(t => [BASIC[t]]), pen: 0 }); // 305.6
-  c.face.abilities.forEach((p, i) => {
+  if (!c.noAbilities) c.face.abilities.forEach((p, i) => { // 613.1f: lost abilities
     if (p.AB !== 'Mana' || p.ValidTgts) return;
     const opts = produced(s, o.ctrl, p);
     if (!opts) return;

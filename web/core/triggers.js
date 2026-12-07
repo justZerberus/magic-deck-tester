@@ -123,7 +123,7 @@ export function triggersOf(s, o) {
   const c = o.lki ? o : ch(s, o);
   const face = def(o.def)?.faces[o.face || 0];
   if (!face) return [];
-  const printed = (c.removedAbilities ? [] : face.triggers).map((t, i) => ({ key: `T${i}`, t, svars: face.svars }));
+  const printed = (c.noAbilities ? [] : face.triggers).map((t, i) => ({ key: `T${i}`, t, svars: face.svars }));
   return [...printed, ...(c.grantedTriggers || []), ...keywordTriggers(c.keywords || [])];
 }
 

@@ -9,6 +9,7 @@ import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf } from './triggers.js';
 import { cantUntap } from './replace.js';
+import { landLimit, maxHandSize } from './statics.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan } from './mana.js';
 import { parseCost, manaOf, tapsSelf } from './costs.js';
@@ -172,8 +173,9 @@ function beginTurn(s) {
 /** 514 */
 function cleanup(s) {
   const t = s.turn, p = s.players[t.active];
-  if (!p.lost && p.hand.length > 7) { // 514.1
-    const n = p.hand.length - 7;
+  const max = maxHandSize(s, p.seat);
+  if (!p.lost && p.hand.length > max) { // 514.1
+    const n = p.hand.length - max;
     const pick = ask(s, { seat: p.seat, kind: 'choose', prompt: `${n} Karte(n) abwerfen (Handkartenlimit)`, options: [...p.hand], min: n, max: n, default: cheapest(s, p.hand, n, true) });
     for (const id of pick) discard(s, id);
   }
@@ -341,6 +343,7 @@ function announce(s, seat, so, face, parts, src = null) {
 /** Activated abilities of a permanent other than mana abilities: [{ab, params, cost}]. */
 export function activatedAbilities(s, o) {
   const c = ch(s, o);
+  if (c.noAbilities) return []; // 613.1f
   return c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p, cost: parseCost(p.Cost || '') }))
     .filter(x => x.params.AB && !(x.params.AB === 'Mana' && !x.params.ValidTgts));
 }
@@ -384,7 +387,6 @@ function playLand(s, seat, a) {
   if (land) s.events.push({ type: 'LandPlayed', card: land.id, player: seat });
   s.turn.passes = 0;
 }
-const landLimit = () => 1; // shortcut: "play an additional land" statics come with M4 (Aesi)
 
 /** 608 */
 function resolveTop(s) {
