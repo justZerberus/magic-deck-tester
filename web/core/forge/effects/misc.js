@@ -1,11 +1,11 @@
 // Effects of many kinds: Animate (layers 4–7), Effect (a continuous effect object with static abilities, 611.2),
 // GainControl (layer 2), choices (GenericChoice, ChooseNumber, TwoPiles), counters (PutCounterAll, Proliferate 701.34),
 // Investigate (701.36), LosesGame, RevealHand, TapOrUntap.
-import { effect, affectedObjects, affectedPlayers, execute, nodes, paramsOf } from '../ability.js';
+import { effect, affectedObjects, affectedPlayers, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createToken, addCounters, playerRef, isPlayerRef, seatOf } from '../../ops.js';
-import { ask } from '../../ask.js';
+import { ask, Illegal } from '../../ask.js';
 import { ch, log, newObj, opponents } from '../../state.js';
 import { leave } from '../../sba.js';
 import { modOf } from '../../statics.js';
@@ -125,5 +125,41 @@ effect('TapOrUntap', ['Defined'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p)) {
     const o = s.objs[id];
     if (o) o.tapped = ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${ch(s, o).name} tappen? (Nein: enttappen)`, default: !o.tapped });
+  }
+});
+
+// --- the stack: casting during resolution, copies ------------------------------------------------------------------
+const playerOf = (s, sa, v) => (v ? defined(s, sa, v).filter(isPlayerRef).map(seatOf)[0] : null) ?? sa.ctrl;
+
+/** "You may cast a spell with mana value 5 or less from your hand without paying its mana cost" (608.2g, 118.9). */
+effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined'], (s, sa, p) => {
+  const seat = playerOf(s, sa, p.Controller), free = p.WithoutManaCost === 'True', zone = (p.ValidZone || 'Hand').toLowerCase();
+  const pool = p.Defined ? defined(s, sa, p.Defined).filter(r => typeof r === 'number') : zone === 'exile' ? s.exile : s.players.flatMap(pl => pl[zone] || []);
+  const ok = pool.filter(id => s.objs[id] && (!p.Valid || valid(s, id, p.Valid, sa)) && (!p.ValidSA || valid(s, id, p.ValidSA.replace(/\bSpell\b/g, 'Card'), sa))
+    && hooks.castNow(s, seat, id, { free, check: true }));
+  const n = Math.min(amount(s, sa, p.Amount ?? 1), ok.length);
+  if (!n) return;
+  const pick = ask(s, { seat, kind: 'choose', prompt: `Karte wirken${free ? ' (ohne Manakosten)' : ''}`, options: ok, min: p.Optional === 'True' ? 0 : n, max: n, default: ok.slice(0, n) });
+  for (const id of pick) if (s.objs[id]) hooks.castNow(s, seat, id, { free });
+});
+
+/** 707.10: put copies of a spell or ability on the stack; with MayChooseTarget the copy's controller may choose new targets (707.10c). */
+effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'], (s, sa, p) => {
+  const to = playerOf(s, sa, p.Controller), n = amount(s, sa, p.Amount ?? 1);
+  for (const id of affectedObjects(s, sa, p)) {
+    const o = s.objs[id];
+    if (o?.zone !== 'stack') continue;
+    for (let i = 0; i < n; i++) {
+      const { id: _, ts: __, ...rest } = structuredClone(o);
+      const c = newObj(s, { ...rest, card: null, ctrl: to, owner: to, copy: !o.ability, ts: s.ts++ });
+      s.stack.push(c.id);
+      log(s, `${s.players[to].name} kopiert ${o.ability ? o.name : ch(s, o).name}`);
+      if (p.MayChooseTarget !== 'True' || !Object.keys(c.targets || {}).length) continue;
+      // shortcut: all targets are chosen anew or none (707.10c allows keeping some), finer choice with the UI (M6)
+      if (!ask(s, { seat: to, kind: 'yesno', prompt: 'Neue Ziele für die Kopie wählen?', default: false })) continue;
+      const csa = runtime(s, c);
+      csa.targets = {};
+      try { chooseTargets(s, csa, treeOf(c), to); c.targets = csa.targets; } catch (e) { if (!(e instanceof Illegal)) throw e; }
+    }
   }
 });

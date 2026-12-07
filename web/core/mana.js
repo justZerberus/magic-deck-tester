@@ -3,6 +3,7 @@ import { pay, COLORS } from '../engine/mana.js';
 import { ch, is, sick, hasKw } from './state.js';
 import { def } from './db.js';
 import { parseCost } from './costs.js';
+import { readOnly } from './statics.js';
 
 const BASIC = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
 
@@ -51,7 +52,8 @@ const simpleCost = cost => cost.every(x => x.kind === 'T' || x.kind === 'mana' |
  * Untapped permanents of `seat` usable for automatic payment: [{id, options, pen, abil: [ability index per option], costs}].
  * except: ids that the payment itself taps or sacrifices.
  */
-export function manaSources(s, seat, except = []) {
+export const manaSources = (s, seat, except = []) => readOnly(s, () => sourcesOf(s, seat, except));
+function sourcesOf(s, seat, except) {
   const out = [];
   for (const id of s.battlefield) {
     const o = s.objs[id];

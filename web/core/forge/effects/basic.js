@@ -31,7 +31,7 @@ effect('Mill', ['NumCards', 'Defined'], (s, sa, p) => {
 // Mana abilities resolve immediately (605.3); sa.manaSyms is the option picked by the payment plan.
 effect('Mana', ['Produced', 'Amount'], (s, sa, p) => {
   if (sa.manaSyms) { for (const c of sa.manaSyms) s.players[sa.ctrl].pool[c]++; return; }
-  const opts = produced(s, sa.ctrl, p) || [];
+  const opts = produced(s, sa.ctrl, { ...p, Amount: String(amount(s, sa, p.Amount ?? 1)) }) || [];
   let i = 0;
   if (opts.length > 1) {
     [i] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Welches Mana?', options: opts.map((o, j) => ({ i: j, label: o.map(c => `{${c}}`).join('') })), min: 1, max: 1, default: [0] });
@@ -46,8 +46,9 @@ effect('Cleanup', ['ClearRemembered', 'ClearImprinted', 'ClearChosenCard', 'Clea
 // 603.7: delayed triggered abilities ("at the beginning of the next end step, …").
 effect('EchoPaid', [], (s, sa) => { if (s.objs[sa.src]) delete s.objs[sa.src].echoDue; }); // 702.30a: paid once
 
-effect('DelayedTrigger', ['Mode', 'Phase', 'ValidPlayer', 'Execute', 'RememberObjects', 'ThisTurn', 'ValidCard', 'Origin', 'Destination', 'DelayedTriggerDefinedPlayer', 'NextTurn'], (s, sa, p) => {
+effect('DelayedTrigger', ['Mode', 'Phase', 'ValidPlayer', 'Execute', 'RememberObjects', 'ThisTurn', 'ValidCard', 'Origin', 'Destination', 'DelayedTriggerDefinedPlayer', 'NextTurn', 'RememberNumber'], (s, sa, p) => {
   const t = { ...p };
   delete t.DB; delete t.AB; delete t.SP;
-  s.delayed.push({ t, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, svars: null, remembered: p.RememberObjects ? defined(s, sa, p.RememberObjects) : [...sa.remembered], thisTurn: p.ThisTurn === 'True', after: p.NextTurn === 'True' ? s.turn.n : null });
+  s.delayed.push({ t, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, svars: null, remembered: p.RememberObjects ? defined(s, sa, p.RememberObjects) : [...sa.remembered], thisTurn: p.ThisTurn === 'True', after: p.NextTurn === 'True' ? s.turn.n : null,
+    number: p.RememberNumber === 'True' ? sa.rememberedNumber ?? 0 : null });
 });

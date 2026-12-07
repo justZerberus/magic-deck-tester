@@ -5,6 +5,7 @@ import { destroy } from './ops.js';
 import { ask } from './ask.js';
 import { def } from './db.js';
 import { valid } from './forge/eval.js';
+import { readOnly } from './statics.js';
 
 /** 303.4d: an Aura's "enchant" keyword says what it can be attached to. */
 const enchantable = (s, o, c) => { const k = c.keywords.find(x => x.startsWith('Enchant:')); return !k || valid(s, o.attachedTo, k.split(':')[1], { src: o.id, ctrl: o.ctrl, svars: {} }); };
@@ -25,7 +26,7 @@ export function sba(s) {
   }
   const legends = new Map();
   let annihilated = false;
-  for (const id of s.battlefield) {
+  readOnly(s, () => { for (const id of s.battlefield) {
     const o = s.objs[id], c = ch(s, o);
     if (is(c, 'Creature')) {
       if (c.t <= 0) { toGrave.push(id); continue; } // 704.5f
@@ -38,7 +39,7 @@ export function sba(s) {
     if (c.supertypes.includes('Legendary')) { const k = `${o.ctrl}|${c.name}`; legends.set(k, [...(legends.get(k) || []), id]); }
     const pc = o.counters?.P1P1 || 0, mc = o.counters?.M1M1 || 0; // 704.5q
     if (pc && mc) { const n = Math.min(pc, mc); o.counters.P1P1 -= n; o.counters.M1M1 -= n; annihilated = true; }
-  }
+  } });
   for (const ids of legends.values()) {
     if (ids.length < 2) continue;
     const seat = s.objs[ids[0]].ctrl; // 704.5j legend rule: the controller keeps one

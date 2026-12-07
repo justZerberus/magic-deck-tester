@@ -157,15 +157,27 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSpellAbilityController',
   'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'Enchanted', 'Equipped', 'Player', 'Opponent'].map(d => `defined:${d}`));
 
+/** "Count$Valid Creature.YouCtrl[$Fn]": how many match, or Fn over them (sum of power, greatest power, different names). */
 const zoneCount = (s, sa, zone, expr) => {
-  const ids = zone === 'battlefield' ? s.battlefield : zone === 'exile' ? s.exile : s.players.flatMap(p => p[zone]);
-  return ids.filter(id => valid(s, id, expr, sa)).length;
+  const [v, fn] = expr.split('$');
+  const ids = (zone === 'battlefield' ? s.battlefield : zone === 'exile' ? s.exile : s.players.flatMap(p => p[zone])).filter(id => valid(s, id, v, sa));
+  if (!fn) return ids.length;
+  const cs = ids.map(id => view(s, s.objs[id]));
+  if (fn === 'CardPower') return cs.reduce((n, c) => n + (c.p ?? 0), 0);
+  if (fn === 'CardToughness') return cs.reduce((n, c) => n + (c.t ?? 0), 0);
+  if (fn === 'CardManaCost') return cs.reduce((n, c) => n + c.cmc, 0);
+  if (fn === 'GreatestCardPower') return Math.max(0, ...cs.map(c => c.p ?? 0));
+  if (fn === 'GreatestCardToughness') return Math.max(0, ...cs.map(c => c.t ?? 0));
+  if (fn === 'GreatestCardManaCost') return Math.max(0, ...cs.map(c => c.cmc));
+  if (fn === 'DifferentCardNames') return new Set(cs.map(c => c.name)).size;
+  throw new Error(`Count$Valid …$${fn} nicht unterstützt`);
 };
+const VALID_FNS = ['CardPower', 'CardToughness', 'CardManaCost', 'GreatestCardPower', 'GreatestCardToughness', 'GreatestCardManaCost', 'DifferentCardNames'];
 
 /** Amount: integer literal, SVar name (Count$…, Targeted$CardPower …) with /Plus.N style operations. */
 export function amount(s, sa, v) {
   if (v == null || v === '') return 0;
-  v = String(v).trim();
+  v = String(v).trim().replace(/^CastSA>/, ''); // shortcut: the cast spell's values are read from the trigger's source
   if (/^[+-]?\d+$/.test(v)) return +v;
   const neg = v.startsWith('-');
   if (neg || v.startsWith('+')) v = v.slice(1);
@@ -207,7 +219,8 @@ function countBase(s, sa, e) {
   const [, kind, what, arg] = m;
   if (kind === 'Count') {
     switch (what) {
-      case 'xPaid': return sa.x || 0;
+      case 'xPaid': return sa.x || obj(s, sa.src)?.x || 0; // a trigger reads its source's X (Forge: the host card)
+      case 'TriggerRememberAmount': return sa.rememberedNumber ?? 0;
       case 'Valid': return zoneCount(s, sa, 'battlefield', arg);
       case 'ValidGraveyard': return zoneCount(s, sa, 'graveyard', arg);
       case 'ValidHand': return zoneCount(s, sa, 'hand', arg);
@@ -235,12 +248,13 @@ function countBase(s, sa, e) {
     return cardStat(s, sa, refs.map(r => lkiFirst(s, sa, kind, r)), what.replace(/LKI$/, ''));
   }
   if (kind === 'ParentTargeted') return cardStat(s, sa, sa.parentTargets?.() || [], what);
+  if (kind === 'Sacrificed') return cardStat(s, sa, sa.sacrificed || [], what); // sacrificed as a cost, read via LKI
   if (kind === 'Remembered') return what === 'Amount' ? (sa.remembered || []).length : cardStat(s, sa, sa.remembered || [], what);
   throw new Error(`${kind}$ nicht unterstützt`);
 }
-support('count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount'].map(w => `count:TriggerCount.${w}`),
+support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower', 'count:Sacrificed.CardToughness', 'count:Sacrificed.CardManaCost', 'count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount'].map(w => `count:TriggerCount.${w}`),
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
-  'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
+  'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount');
 support('valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',

@@ -9,6 +9,7 @@ import { isPlayerRef, seatOf, playerRef, protectedFrom } from '../ops.js';
 import { ask, Ask, Illegal } from '../ask.js';
 import { def } from '../db.js';
 import { kwParams } from '../keywords.js';
+import { readOnly } from '../statics.js';
 
 const EFFECTS = {};
 
@@ -56,12 +57,20 @@ export function runtime(s, so) {
   if (so.extraSvars) face = { ...face, svars: { ...face.svars, ...so.extraSvars } }; // keyword abilities bring their own svars
   const sa = {
     src: so.src ?? so.id, ctrl: so.ctrl, def: so.def, face, faceIndex: so.face || 0, svars: face.svars, ab: so.ab, trig: so.data || null, id: so.id,
-    targets: so.targets || {}, x: so.x || 0, remembered: [...(so.remembered || [])], chain: [], cur: null,
+    targets: so.targets || {}, x: so.x || 0, remembered: [...(so.remembered || [])], sacrificed: so.sacrificed || [], rememberedNumber: so.rememberedNumber ?? null, chain: [], cur: null,
     self: so.ability || so.zone !== 'stack' ? null : so.id, // 115.5: a spell can't target itself
   };
   sa.targetsFor = () => { for (let i = sa.chain.length - 1; i >= 0; i--) if (sa.targets[sa.chain[i]]) return sa.targets[sa.chain[i]]; return []; };
   sa.parentTargets = () => { let seen = false; for (let i = sa.chain.length - 1; i >= 0; i--) { if (sa.targets[sa.chain[i]]) { if (seen) return sa.targets[sa.chain[i]]; seen = true; } } return []; };
   return sa;
+}
+
+/** The nodes a stack object runs: its chosen modes (700.2) or its ability. */
+export function treeOf(so) {
+  let face = def(so.def).faces[so.face || 0];
+  if (so.extraSvars) face = { ...face, svars: { ...face.svars, ...so.extraSvars } }; // keyword abilities bring their own svars
+  if (so.modes) return so.modes.flatMap(m => nodes(face, m));
+  return so.ab ? nodes(face, so.ab) : [];
 }
 
 /** Characteristics of the source for protection/hexproof checks: the spell itself or the ability's source (LKI). */
@@ -86,7 +95,8 @@ export function canTarget(s, ref, sa) {
 const ZONES = { Battlefield: 'battlefield', Stack: 'stack', Graveyard: 'graveyard', Exile: 'exile', Hand: 'hand' };
 
 /** Candidate targets of a node. */
-export function targetOptions(s, sa, p, targeting = true) {
+export const targetOptions = (s, sa, p, targeting = true) => readOnly(s, () => optionsOf(s, sa, p, targeting));
+function optionsOf(s, sa, p, targeting) {
   const zones = p.TgtZone ? p.TgtZone.split(',').map(z => ZONES[z.trim()]) : /Spell|Activated|Triggered/.test(p.TargetType || '') ? ['stack'] : ['battlefield'];
   const ids = zones.flatMap(z => (z === 'graveyard' || z === 'hand' ? s.players.flatMap(pl => pl[z]) : s[z]));
   if (zones.includes('stack') && p.TargetType && !/Activated|Triggered/.test(p.TargetType)) ids.splice(0, ids.length, ...ids.filter(id => !s.objs[id].ability));
@@ -158,6 +168,7 @@ export function execute(s, sa, tree) {
     try {
       if (!conditionsHold(s, sa, p)) continue;
       if (p.UnlessCost && unlessPaid(s, sa, p)) continue;
+      if (p.OptionalDecider && !optionalYes(s, sa, p)) continue; // "you may"
       if (p.RememberTargets === 'True') sa.remembered.push(...(sa.targets[key] || [])); // before fn: the old ids stay readable as LKI
       fn(s, sa, p);
       if (p.RememberObjects) sa.remembered.push(...defined(s, sa, p.RememberObjects));
@@ -169,14 +180,18 @@ export function execute(s, sa, tree) {
   }
 }
 
-/** "… unless [player] pays [cost]" (118.12): the payer may pay; then this part does nothing. Hook set by game.js. */
-export const hooks = { payUnless: null };
+/** Hooks set by game.js: "… unless [player] pays [cost]" (118.12) and casting a spell during resolution (Play). */
+export const hooks = { payUnless: null, castNow: null };
+function optionalYes(s, sa, p) {
+  const seat = defined(s, sa, p.OptionalDecider).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl;
+  return ask(s, { seat, kind: 'yesno', prompt: `${def(sa.def).name}: ${p.SpellDescription || apiOf(p)}?`, default: true });
+}
 function unlessPaid(s, sa, p) {
   const payers = p.UnlessPayer ? defined(s, sa, p.UnlessPayer).filter(isPlayerRef).map(seatOf) : (sa.targetsFor().length ? defined(s, sa, 'TargetedController') : [playerRef(sa.ctrl)]).map(r => (isPlayerRef(r) ? seatOf(r) : r));
   for (const seat of payers) if (hooks.payUnless(s, seat, p.UnlessCost, sa, p)) return true;
   return false;
 }
-support('api:*.UnlessCost', 'api:*.UnlessPayer');
+support('api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.OptionalDecider');
 
 /** Helpers for effects: players and objects a node acts on (targets, else Defined, else a default). */
 export function affected(s, sa, p, dflt = 'You') {

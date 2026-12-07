@@ -50,6 +50,7 @@ export function move(s, id, to, opts = {}) {
   const n = { id: s.nextId++, ts: s.ts++, card: o.card, def: o.def, owner: o.owner, zone: to, face: opts.face ?? 0,
     ctrl: to === 'battlefield' || to === 'stack' ? opts.ctrl ?? o.owner : o.owner };
   if (o.token) n.token = true;
+  if (o.copy) { if (to === 'battlefield') n.token = true; else n.copy = true; } // 608.3f; elsewhere it ceases to exist (704.5e)
   if (to === 'battlefield') Object.assign(n, { tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: entryCounters(s, n) }, opts.carry);
   if (to === 'graveyard' || to === 'exile') { if (isCommander(s, n)) n.cmdReturn = true; } // 704.6d
   s.objs[n.id] = n;

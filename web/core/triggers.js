@@ -12,7 +12,7 @@ import { support } from './forge/registry.js';
 import { chooseTargets, runtime, nodes, paramsOf, apiOf } from './forge/ability.js';
 import { playerRef, isPlayerRef } from './ops.js';
 import { kwTriggers } from './keywords.js';
-import { activeStatics } from './statics.js';
+import { activeStatics, readOnly } from './statics.js';
 
 const Z = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
 const zonesOf = v => (v || '').split(',').map(z => Z[z.trim()]).filter(Boolean);
@@ -134,6 +134,9 @@ export function triggersOf(s, o) {
 /** 603.4 intervening "if" (Forge CheckSVar / IsPresent conditions on the trigger). */
 export const conditionHolds = (s, t, sa) => conditionsHold(s, sa, t);
 
+/** Zones a trigger works from: TriggerZones$, else the battlefield; "when you cast this spell" works on the stack (601.2i). */
+const homeZones = t => (t.TriggerZones ? zonesOf(t.TriggerZones) : /^SpellCast/.test(t.Mode) && /Card\.Self/.test(t.ValidCard || '') ? ['stack'] : ['battlefield']);
+
 /** Objects whose triggers can see the current events: battlefield, objects that just left it (LKI), other zones on request. */
 function candidates(s) {
   const out = [];
@@ -141,7 +144,7 @@ function candidates(s) {
   for (const id of s.left) if (s.lki[id]) out.push({ o: s.lki[id], zone: 'battlefield' });
   for (const o of Object.values(s.objs)) {
     if (o.zone === 'battlefield' || o.ability) continue;
-    if (def(o.def)?.faces[o.face || 0]?.triggers.some(t => t.TriggerZones && t.TriggerZones !== 'Battlefield')) out.push({ o, zone: o.zone });
+    if (def(o.def)?.faces[o.face || 0]?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield'))) out.push({ o, zone: o.zone });
   }
   return out;
 }
@@ -163,7 +166,8 @@ function extraTriggers(s, o, t, ev) {
 }
 
 /** Match recorded events against all triggers; triggered abilities wait in s.pending (603.2). */
-export function collect(s) {
+export const collect = s => readOnly(s, () => collectNow(s));
+function collectNow(s) {
   if (!s.events.length && !s.delayed.length) { s.left = []; return; }
   const events = s.events;
   s.events = [];
@@ -171,7 +175,7 @@ export function collect(s) {
     for (const { key, t, svars } of triggersOf(s, o)) {
       const m = MODES[t.Mode];
       if (!m || t.Static === 'True') continue;
-      if (!(t.TriggerZones ? zonesOf(t.TriggerZones).includes(zone) : zone === 'battlefield')) continue;
+      if (!homeZones(t).includes(zone)) continue;
       const ctx = { src: o.id, ctrl: o.ctrl, svars, remembered: [] };
       for (const ev of events) {
         if (ev.type !== m.event) continue;
@@ -197,7 +201,7 @@ export function collect(s) {
       const ctx = { src: d.src, ctrl: d.ctrl, svars: d.svars, remembered: d.remembered };
       const data = m.match(s, d.t, ev, ctx);
       if (!data) continue;
-      s.pending.push({ src: d.src, ctrl: d.ctrl, def: d.def, face: d.face, key: 'delayed', exec: d.t.Execute, svars: d.svars, data, remembered: d.remembered });
+      s.pending.push({ src: d.src, ctrl: d.ctrl, def: d.def, face: d.face, key: 'delayed', exec: d.t.Execute, svars: d.svars, data, remembered: d.remembered, number: d.number });
       s.delayed.splice(s.delayed.indexOf(d), 1); // delayed triggers trigger only once (603.7c)
       break;
     }
@@ -230,7 +234,7 @@ const faceOf = p => (p.svars ? { ...def(p.def).faces[p.face], svars: { ...def(p.
 function stackTrigger(s, p) {
   const name = def(p.def)?.faces[p.face]?.name ?? '?';
   const so = { id: s.nextId++, ts: s.ts++, ability: true, trigger: true, src: p.src, def: p.def, face: p.face, ab: p.exec, ctrl: p.ctrl, owner: p.ctrl,
-    zone: 'stack', targets: {}, x: 0, name, card: null, data: p.data, optional: p.optional, extraSvars: p.svars, remembered: p.remembered || [], recheck: p.recheck };
+    zone: 'stack', targets: {}, x: 0, name, card: null, data: p.data, optional: p.optional, extraSvars: p.svars, remembered: p.remembered || [], recheck: p.recheck, rememberedNumber: p.number ?? null };
   s.objs[so.id] = so;
   s.stack.push(so.id);
   s.turn.passes = 0;

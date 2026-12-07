@@ -113,6 +113,8 @@ test('keywords: enters with X +1/+1 counters (Hydroid Krasis)', () => {
   let s = table([{ hand: ['Hydroid Krasis'], battlefield: [...lands('Forest', 3), ...lands('Island', 3)] }, {}]);
   s = act(s, 0, { type: 'cast', id: find(s, 'Hydroid Krasis') });
   s = answer(s, 4);
+  s = passRound(s); // the cast trigger: gain 2 life, draw 2 cards
+  assert.equal(s.players[0].hand.length, 2);
   s = passRound(s);
   assert.equal(s.objs[find(s, 'Hydroid Krasis')].counters.P1P1, 4);
 });

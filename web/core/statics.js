@@ -69,7 +69,23 @@ export function applyMods(c, mods, counters) {
 let busy = 0;
 
 /** Static abilities of a mode that apply now: [{src, st, sa}]. Sources: permanents, objects in the command zone. */
+// While nothing changes (finding legal actions, checking state-based actions) the active statics are computed once.
+let frozen = null;
+export function readOnly(s, fn) {
+  if (frozen) return fn();
+  frozen = { s, m: new Map() };
+  try { return fn(); } finally { frozen = null; }
+}
+
 export function activeStatics(s, mode) {
+  if (frozen?.s === s) {
+    if (!frozen.m.has(mode)) frozen.m.set(mode, computeStatics(s, mode));
+    return frozen.m.get(mode);
+  }
+  return computeStatics(s, mode);
+}
+
+function computeStatics(s, mode) {
   busy++;
   try {
     const out = [];
@@ -128,7 +144,7 @@ function ownStatics(s, id, mode) {
   const o = s.objs[id];
   if (!o || o.zone === 'battlefield' || o.zone === 'command') return []; // those are in activeStatics
   const f = def(o.def)?.faces[o.face || 0];
-  return (f?.statics || []).filter(st => st.Mode === mode && st.EffectZone === 'All')
+  return (f?.statics || []).filter(st => st.Mode === mode && (st.EffectZone || '').split(',').some(z => z === 'All' || z.toLowerCase() === o.zone))
     .map(st => ({ src: o, st, sa: runtime(s, { src: id, ctrl: o.ctrl ?? o.owner, def: o.def, face: o.face, ability: true }) }))
     .filter(x => { try { return conditionsHold(s, x.sa, x.st); } catch { return false; } });
 }
@@ -169,13 +185,21 @@ export function altCostUsable(s, seat, id, st) {
   try { return (!st.ValidPlayer || st.ValidPlayer === 'You') && conditionsHold(s, sa, st); } catch { return false; }
 }
 
+/** 601.3b: may seat play card id from the zone it is in (Forge Continuous MayPlay$, e.g. "you may cast CARDNAME from your graveyard")? */
+export function mayPlay(s, seat, id, active = activeStatics(s, 'Continuous')) {
+  const zone = s.objs[id]?.zone;
+  return [...active, ...ownStatics(s, id, 'Continuous')].some(({ st, sa }) => st.MayPlay === 'True' && sa.ctrl === seat
+    && (st.AffectedZone || '').split(',').some(z => z.toLowerCase() === zone) && valid(s, id, st.Affected, sa));
+}
+export const mayPlayStatics = s => activeStatics(s, 'Continuous').filter(x => x.st.MayPlay === 'True');
+
 // 509.1b restrictions and 508.1d requirements
 export const cantBlock = (s, id) => activeStatics(s, 'CantBlock').some(({ st, sa }) => valid(s, id, st.ValidCard, sa));
 export const cantBeBlockedBy = (s, a, b) => activeStatics(s, 'CantBlockBy').some(({ st, sa }) => (!st.ValidAttacker || valid(s, a, st.ValidAttacker, sa)) && (!st.ValidBlocker || valid(s, b, st.ValidBlocker, sa)));
 export const mustAttack = (s, id) => activeStatics(s, 'MustAttack').some(({ st, sa }) => valid(s, id, st.ValidCreature, sa));
 
 support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:ReduceCost.${p}`),
-  'static:CastWithFlash', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
+  'static:Continuous.MayPlay', 'static:Continuous.EffectZone', 'static:CastWithFlash', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
   'static:AlternativeCost', ...['ValidSA', 'ValidCard', 'ValidPlayer', 'Cost'].map(p => `static:AlternativeCost.${p}`),
   'static:CantBlock', 'static:CantBlock.ValidCard', 'static:CantBlockBy', 'static:CantBlockBy.ValidAttacker', 'static:CantBlockBy.ValidBlocker',
   'static:MustAttack', 'static:MustAttack.ValidCreature');

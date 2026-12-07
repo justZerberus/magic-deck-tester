@@ -5,8 +5,8 @@ import { parseScript, params, svarParams } from './parse.js';
 import { supported } from './registry.js';
 
 // Parameters that only feed texts, prompts or Forge's AI: they never change what happens.
-const IGNORE = /^(?:SpellDescription|TriggerDescription|StackDescription|Description|TgtPrompt|IsCurse|Secondary|Image|SacMessage|ListTitle|Separator|ShowChoice|ChoiceTitle|AITgts|AILogic|AIPreference|Activation|PumpZone)$|Desc(?:ription)?$|Prompt$|Title$|^AI/;
-const VALID = /^Valid(?!Mode$)|^Affected$|Present$|^ChangeType$|^SacValid$|^Choices$|^ChangeValid$|^RestrictValid$|^DiscardValid$|^TargetsValid$|^RevealValid$|^AllValid$/;
+const IGNORE = /^(?:AddSVar|SpellDescription|TriggerDescription|StackDescription|Description|TgtPrompt|IsCurse|Secondary|Image|SacMessage|ListTitle|Separator|ShowChoice|ChoiceTitle|AITgts|AILogic|AIPreference|Activation|PumpZone)$|Desc(?:ription)?$|Prompt$|Title$|^AI/;
+const VALID = /^Valid(?!Mode$|Zone$)|^Affected$|Present$|^ChangeType$|^SacValid$|^Choices$|^ChangeValid$|^RestrictValid$|^DiscardValid$|^TargetsValid$|^RevealValid$|^AllValid$/;
 const DEFINED = /Defined/;
 const COST = /^(?:Cost|UnlessCost)$/;
 const HEADS = { SP: 'api', AB: 'api', DB: 'api', ST: 'api', Mode: 'trig', Event: 'repl' };
@@ -39,7 +39,11 @@ function countFeats(v, types, out) {
   const m = v.match(/^(\w+)\$(\w*)/);
   if (!m) { if (!/^-?\d+$/.test(v.trim())) out.add('count:?'); return; }
   out.add(m[1] === 'Count' ? `count:${m[2]}` : `count:${m[1]}.${m[2]}`);
-  if (m[1] === 'Count' && /^Valid/.test(m[2])) validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
+  if (m[1] === 'Count' && /^Valid/.test(m[2])) {
+    const [expr, fn] = v.slice(m[0].length).split('/')[0].trim().split('$');
+    validFeats(expr, types, out);
+    if (fn) out.add(`count:Valid$${fn}`);
+  }
   for (const op of v.matchAll(/\/(\w+)\./g)) out.add(`countop:${op[1]}`);
 }
 
