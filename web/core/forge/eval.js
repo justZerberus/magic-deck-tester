@@ -33,6 +33,10 @@ const PROPS = {
   Attached: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
   EnchantedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
   EquippedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
+  AttachedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
+  AttachedTo: (s, o, c, sa) => o.attachedTo != null && o.attachedTo === sa.src,
+  Equipped: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Equipment')),
+  Enchanted: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Aura')),
   IsRemembered: (s, o, c, sa) => (sa.remembered || []).some(r => String(r) === String(o.id)),
   IsCommander: (s, o) => isCommander(s, o),
   Multicolor: (s, o, c) => c.colors.length > 1,
@@ -106,8 +110,24 @@ export function defined(s, sa, d) {
   return out;
 }
 
+const toPlayer = (s, r, k) => (isPlayerRef(r) ? r : obj(s, r) ? playerRef(obj(s, r)[k === 'Owner' ? 'owner' : 'ctrl']) : null);
+
+/** Triggered<Name>[Controller|Owner] -> the trigger's objects or players (603.2, Forge TriggerHandler). */
+function triggered(s, sa, d) {
+  const m = d.match(/^Triggered(\w+?)(Controller|Owner)?$/);
+  if (!m || !sa.trig) return null;
+  let refs = sa.trig[m[1]] ?? sa.trig[m[1].replace(/LKICopy$/, '')];
+  if (refs == null) return [];
+  refs = Array.isArray(refs) ? refs : [refs];
+  if (m[1] === 'SpellAbility' || m[1] === 'SourceSA') refs = refs.filter(r => r != null);
+  return m[2] ? [...new Set(refs.map(r => toPlayer(s, r, m[2])).filter(Boolean))] : [...refs];
+}
+
 function definedOne(s, sa, d) {
   const tg = sa.targetsFor?.() || [];
+  if (d.startsWith('Triggered')) { const r = triggered(s, sa, d); if (r) return r; }
+  const own = d.match(/^(Remembered|Targeted|Self|Enchanted|Equipped|ParentTarget)(Controller|Owner)$/);
+  if (own) return [...new Set(definedOne(s, sa, own[1]).map(r => toPlayer(s, r, own[2])).filter(Boolean))];
   switch (d) {
     case 'You': return [playerRef(sa.ctrl)];
     case 'Self': case 'Card.Self': return [sa.src];
@@ -118,6 +138,10 @@ function definedOne(s, sa, d) {
     case 'TargetedOwner': return [...new Set(tg.filter(r => !isPlayerRef(r)).map(r => obj(s, r)).filter(Boolean).map(o => playerRef(o.owner)))];
     case 'ParentTarget': return [...(sa.parentTargets?.() || [])];
     case 'Remembered': return [...(sa.remembered || [])];
+    case 'ReplacedCard': return sa.replaced ? [sa.replaced] : [];
+    case 'DelayTriggerRemembered': case 'DelayTriggerRememberedLKI': return [...(sa.remembered || [])];
+    case 'TargetedPlayer.Controller': return tg.filter(isPlayerRef);
+    case 'Parent': return [...(sa.parentTargets?.() || [])];
     case 'Enchanted': case 'Equipped': { const a = s.objs[sa.src]?.attachedTo; return a != null ? [a] : []; }
     case 'Player': return living(s).map(playerRef);
     case 'Opponent': case 'Player.Opponent': return opponents(s, sa.ctrl).map(playerRef);
@@ -125,7 +149,11 @@ function definedOne(s, sa, d) {
     default: throw new Error(`Defined nicht unterstützt: ${d}`);
   }
 }
-support(...['You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'Enchanted', 'Equipped', 'Player', 'Opponent'].map(d => `defined:${d}`));
+support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
+  'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
+  'TriggeredDefendingPlayer', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
+  'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSpellAbilityController',
+  'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'Enchanted', 'Equipped', 'Player', 'Opponent'].map(d => `defined:${d}`));
 
 const zoneCount = (s, sa, zone, expr) => {
   const ids = zone === 'battlefield' ? s.battlefield : zone === 'exile' ? s.exile : s.players.flatMap(p => p[zone]);
@@ -138,7 +166,7 @@ export function amount(s, sa, v) {
   v = String(v).trim();
   if (/^[+-]?\d+$/.test(v)) return +v;
   const neg = v.startsWith('-');
-  if (neg) v = v.slice(1);
+  if (neg || v.startsWith('+')) v = v.slice(1);
   const sv = sa.svars?.[v] ?? (v.includes('$') ? v : null);
   const n = sv != null ? countExpr(s, sa, sv) : v === 'X' ? sa.x || 0 : (() => { throw new Error(`Zahl nicht unterstützt: ${v}`); })();
   return neg ? -n : n;
@@ -161,11 +189,14 @@ function countExpr(s, sa, expr) {
   return n;
 }
 
+/** For a dies trigger, "its power" is the power it last had on the battlefield (603.10a). */
+const lkiFirst = (s, sa, kind, r) => (kind === 'TriggeredCard' && sa.trig?.CardLKICopy?.[0] != null && s.lki[sa.trig.CardLKICopy[0]] ? sa.trig.CardLKICopy[0] : r);
+
 const cardStat = (s, sa, refs, stat) => {
   const o = refs.map(r => obj(s, r)).find(Boolean);
   if (!o) return 0;
   const c = view(s, o);
-  return stat === 'CardPower' ? c.p ?? 0 : stat === 'CardToughness' ? c.t ?? 0 : stat === 'CardManaCost' ? c.cmc : stat === 'CardCounters' ? 0 : 0;
+  return stat === 'CardPower' ? c.p ?? 0 : stat === 'CardToughness' ? c.t ?? 0 : stat === 'CardManaCost' ? c.cmc : stat === 'CardNumColors' ? c.colors.length : 0;
 };
 
 function countBase(s, sa, e) {
@@ -193,11 +224,20 @@ function countBase(s, sa, e) {
     }
   }
   if (kind === 'Targeted') return cardStat(s, sa, sa.targetsFor?.() || [], what);
+  if (kind === 'TriggerCount') return sa.trig?.[what] ?? 0;
+  if (kind.startsWith('Triggered')) {
+    const refs = triggered(s, sa, kind) || [];
+    if (what === 'CardsInHand') return refs.filter(isPlayerRef).reduce((n, r) => n + s.players[seatOf(r)].hand.length, 0);
+    if (what === 'LifeTotal') return refs.filter(isPlayerRef).reduce((n, r) => n + s.players[seatOf(r)].life, 0);
+    return cardStat(s, sa, refs.map(r => lkiFirst(s, sa, kind, r)), what.replace(/LKI$/, ''));
+  }
   if (kind === 'ParentTargeted') return cardStat(s, sa, sa.parentTargets?.() || [], what);
   if (kind === 'Remembered') return what === 'Amount' ? (sa.remembered || []).length : cardStat(s, sa, sa.remembered || [], what);
   throw new Error(`${kind}$ nicht unterstützt`);
 }
-support('count:Compare', 'count:xPaid', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
+support('count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount'].map(w => `count:TriggerCount.${w}`),
+  ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
+  'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
   'count:CardsInYourHand', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount');
 support('valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',

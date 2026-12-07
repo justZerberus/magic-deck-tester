@@ -21,7 +21,7 @@ export function effect(api, paramNames, fn) {
 }
 
 // Parameters every effect understands (handled here).
-support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'Cost', 'RememberObjects', 'StackDescription', 'SpellDescription']
+support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'Cost', 'RememberObjects', 'RememberTargets', 'StackDescription', 'SpellDescription']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || null;
@@ -49,10 +49,12 @@ export function nodes(face, rootKey, root = paramsOf(face, rootKey)) {
  * the stack (mana abilities) a plain {src, ctrl, def, face, ab} works too.
  */
 export function runtime(s, so) {
-  const d = def(so.def), face = d.faces[so.face || 0];
+  const d = def(so.def);
+  let face = d.faces[so.face || 0];
+  if (so.extraSvars) face = { ...face, svars: { ...face.svars, ...so.extraSvars } }; // keyword abilities bring their own svars
   const sa = {
-    src: so.src ?? so.id, ctrl: so.ctrl, def: so.def, face, svars: face.svars, ab: so.ab,
-    targets: so.targets || {}, x: so.x || 0, remembered: [], chain: [], cur: null,
+    src: so.src ?? so.id, ctrl: so.ctrl, def: so.def, face, faceIndex: so.face || 0, svars: face.svars, ab: so.ab, trig: so.data || null, id: so.id,
+    targets: so.targets || {}, x: so.x || 0, remembered: [...(so.remembered || [])], chain: [], cur: null,
     self: so.ability || so.zone !== 'stack' ? null : so.id, // 115.5: a spell can't target itself
   };
   sa.targetsFor = () => { for (let i = sa.chain.length - 1; i >= 0; i--) if (sa.targets[sa.chain[i]]) return sa.targets[sa.chain[i]]; return []; };
@@ -104,6 +106,8 @@ export function chooseTargets(s, sa, tree, seat) {
       default: defaultTargets(s, sa, p, free, min) });
   }
   sa.chain = [];
+  const spell = sa.id != null && s.objs[sa.id] && !s.objs[sa.id].ability;
+  for (const r of new Set(Object.values(sa.targets).flat())) s.events.push({ type: 'BecomesTarget', target: r, source: sa.src, sa: sa.id, spell }); // 115.10, ward
 }
 
 /** Default target choice: opponents' things for harmful effects, own for helpful ones. */
@@ -140,17 +144,29 @@ export function execute(s, sa, tree) {
     sa.chain.push(key);
     sa.cur = key;
     const api = apiOf(p), fn = EFFECTS[api];
-    if (!conditionsMet(s, sa, p)) continue;
     if (!fn) { log(s, `Nicht automatisch: ${api} (${def(sa.def).name})`); continue; }
-    try { fn(s, sa, p); }
-    catch (e) {
+    try {
+      if (!conditionsMet(s, sa, p)) continue;
+      if (p.UnlessCost && unlessPaid(s, sa, p)) continue;
+      if (p.RememberTargets === 'True') sa.remembered.push(...(sa.targets[key] || [])); // before fn: the old ids stay readable as LKI
+      fn(s, sa, p);
+      if (p.RememberObjects) sa.remembered.push(...defined(s, sa, p.RememberObjects));
+    } catch (e) {
       if (e instanceof Ask || e instanceof Illegal) throw e;
       // shortcut: the effect may have done part of its work; manual fallback per ability comes with M8
       log(s, `Nicht automatisch: ${api} (${def(sa.def).name}): ${e.message}`);
     }
-    if (p.RememberObjects) sa.remembered.push(...defined(s, sa, p.RememberObjects));
   }
 }
+
+/** "… unless [player] pays [cost]" (118.12): the payer may pay; then this part does nothing. Hook set by game.js. */
+export const hooks = { payUnless: null };
+function unlessPaid(s, sa, p) {
+  const payers = p.UnlessPayer ? defined(s, sa, p.UnlessPayer).filter(isPlayerRef).map(seatOf) : (sa.targetsFor().length ? defined(s, sa, 'TargetedController') : [playerRef(sa.ctrl)]).map(r => (isPlayerRef(r) ? seatOf(r) : r));
+  for (const seat of payers) if (hooks.payUnless(s, seat, p.UnlessCost, sa, p)) return true;
+  return false;
+}
+support('api:*.UnlessCost', 'api:*.UnlessPayer');
 
 /** Forge conditions (ConditionCheckSVar, ConditionDefined …) — only the common ones for now. */
 function conditionsMet(s, sa, p) {

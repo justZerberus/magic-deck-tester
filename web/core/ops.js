@@ -12,7 +12,8 @@ export function draw(s, seat, n = 1) {
   const p = s.players[seat];
   for (let i = 0; i < n; i++) {
     if (!p.library.length) { p.drewEmpty = true; continue; } // 704.5b
-    move(s, p.library[0], 'hand');
+    const c = move(s, p.library[0], 'hand');
+    if (c) s.events.push({ type: 'Drawn', card: c.id, player: seat, number: (p.drawn = (p.drawn || 0) + 1) });
   }
 }
 
@@ -21,6 +22,8 @@ export function shuffleLibrary(s, seat) { rngShuffle(s, s.players[seat].library)
 export function gainLife(s, seat, n) {
   if (n <= 0 || s.players[seat].lost) return 0;
   s.players[seat].life += n;
+  s.players[seat].gained = (s.players[seat].gained || 0) + n;
+  s.events.push({ type: 'LifeGained', player: seat, amount: n });
   log(s, `${s.players[seat].name} erhält ${n} Leben`);
   return n;
 }
@@ -28,6 +31,7 @@ export function gainLife(s, seat, n) {
 export function loseLife(s, seat, n) {
   if (n <= 0 || s.players[seat].lost) return 0;
   s.players[seat].life -= n;
+  s.events.push({ type: 'LifeLost', player: seat, amount: n });
   log(s, `${s.players[seat].name} verliert ${n} Leben`);
   return n;
 }
@@ -44,7 +48,8 @@ export function dealDamage(s, srcId, target, n, combat = false) {
   if (isPlayerRef(target)) {
     const p = s.players[seatOf(target)];
     if (p.lost) return 0; // 800.4e
-    p.life -= n; // 120.3a (infect/wither come with M4)
+    p.life -= n; // 120.3a
+    s.events.push({ type: 'LifeLost', player: p.seat, amount: n });
     if (combat && src.card && s.cards[src.card]?.commander) p.cmdDamage[src.card] = (p.cmdDamage[src.card] || 0) + n; // 903.10a
     log(s, `${sc.name} fügt ${p.name} ${n} Schaden zu`);
   } else {
@@ -57,6 +62,7 @@ export function dealDamage(s, srcId, target, n, combat = false) {
     if (is(tc, 'Battle')) t.counters.DEFENSE = Math.max(0, (t.counters.DEFENSE || 0) - n); // 120.3h
     log(s, `${sc.name} fügt ${tc.name} ${n} Schaden zu`);
   }
+  s.events.push({ type: 'DamageDone', source: srcId, target, amount: n, combat });
   if (hasKw(sc, 'Lifelink')) gainLife(s, src.ctrl, n); // 702.15b
   return n;
 }
@@ -93,17 +99,26 @@ export function destroy(s, id) {
   const o = s.objs[id];
   if (!o || o.zone !== 'battlefield') return null;
   if (hasKw(ch(s, o), 'Indestructible')) return null;
-  return move(s, id, 'graveyard');
+  const n = move(s, id, 'graveyard');
+  s.events.push({ type: 'Destroyed', id: n?.id, old: id });
+  return n;
 }
 
 /** 701.21: sacrifice (only your own permanents; ignores indestructible). */
 export function sacrifice(s, id) {
   const o = s.objs[id];
   if (!o || o.zone !== 'battlefield') return null;
-  return move(s, id, 'graveyard');
+  const n = move(s, id, 'graveyard');
+  s.events.push({ type: 'Sacrificed', id: n?.id, old: id, player: o.ctrl });
+  return n;
 }
 
-export const discard = (s, id) => move(s, id, 'graveyard'); // 701.9
+export function discard(s, id) { // 701.9
+  const o = s.objs[id];
+  const n = move(s, id, 'graveyard');
+  if (n) s.events.push({ type: 'Discarded', id: n.id, player: o.owner });
+  return n;
+}
 
 export function mill(s, seat, n) {
   const out = [];
@@ -118,6 +133,7 @@ export function createToken(s, defKey, ctrl, opts = {}) {
     tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: {} });
   o.counters = entryCounters(s, o);
   s.battlefield.push(o.id);
+  s.events.push({ type: 'ChangesZone', id: o.id, old: null, origin: null, destination: 'battlefield' }, { type: 'TokenCreated', card: o.id });
   return o;
 }
 
@@ -126,14 +142,15 @@ export function addCounters(s, id, kind, n) {
   if (!o || n <= 0) return;
   o.counters ||= {};
   o.counters[kind] = (o.counters[kind] || 0) + n;
+  s.events.push({ type: 'CounterAdded', card: id, kind, amount: n });
 }
 
 /** 701.6: counter a spell or ability on the stack. */
-export function counter(s, id) {
+export function counter(s, id, cause = null) {
   const o = s.objs[id];
   if (!o || o.zone !== 'stack') return false;
   if (o.ability) { s.stack.splice(s.stack.indexOf(id), 1); delete s.objs[id]; }
-  else move(s, id, 'graveyard');
+  else { const n = move(s, id, 'graveyard'); s.events.push({ type: 'Countered', id: n?.id, old: id, cause }); }
   return true;
 }
 

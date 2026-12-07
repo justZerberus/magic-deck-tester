@@ -47,6 +47,8 @@ export function move(s, id, to, opts = {}) {
   if (to === 'battlefield') Object.assign(n, { tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: entryCounters(s, n) });
   if (to === 'graveyard' || to === 'exile') { if (isCommander(s, n)) n.cmdReturn = true; } // 704.6d
   s.objs[n.id] = n;
+  s.events.push({ type: 'ChangesZone', id: n.id, old: id, origin: o.zone, destination: to });
+  if (o.zone === 'battlefield') s.left.push(id); // 603.10a look-back
   const list = zoneOf(s, to, n.owner);
   if (to === 'library' && opts.pos !== 'bottom') list.unshift(n.id); // index 0 is the top
   else list.push(n.id); // stack: last is the top

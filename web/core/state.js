@@ -21,7 +21,7 @@ export function createState({ players, seed = 1 }) {
   const s = {
     v: 1, rng: seed >>> 0, nextId: 1, ts: 1,
     players: [], battlefield: [], stack: [], exile: [], command: [],
-    objs: {}, cards: {}, lki: {}, effects: [], pending: [],
+    objs: {}, cards: {}, lki: {}, effects: [], pending: [], events: [], left: [], delayed: [],
     turn: { n: 0, active: 0, step: 'mulligan', priority: null, passes: 0 },
     combat: null, decision: null, log: [], over: false, winner: null,
   };

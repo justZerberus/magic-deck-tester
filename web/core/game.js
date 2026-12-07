@@ -7,10 +7,12 @@ import { move, vanish } from './zones.js';
 import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave } from './sba.js';
+import { putOnStack, conditionHolds, triggersOf } from './triggers.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan } from './mana.js';
 import { parseCost, manaOf, tapsSelf } from './costs.js';
-import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions } from './forge/ability.js';
+import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, hooks } from './forge/ability.js';
+import { defined } from './forge/eval.js';
 import { valid, amount } from './forge/eval.js';
 import { support } from './forge/registry.js';
 import { emptyPool, COLORS } from '../engine/mana.js';
@@ -105,11 +107,11 @@ function advance(s) {
   }
 }
 
-/** 117.5: state-based actions until none apply, then triggered abilities (M4). True if anything happened. */
+/** 117.5: state-based actions until none apply, then triggered abilities go on the stack. True if anything happened. */
 function checkState(s) {
   let any = false;
   for (let i = 0; i < 100 && sba(s); i++) any = true;
-  return any;
+  return putOnStack(s) || any;
 }
 
 const holder = s => (s.players[s.turn.active].lost ? nextSeat(s, s.turn.active) : s.turn.active); // 800.4j
@@ -149,6 +151,7 @@ function nextStep(s) {
     case 'damage': combatDamage(s, false); break;
     case 'cleanup': cleanup(s); break;
   }
+  if (t.step !== 'cleanup') s.events.push({ type: 'Phase', step: t.step, player: a }); // "at the beginning of …" (503.1, 513.1 …)
 }
 
 function beginTurn(s) {
@@ -158,6 +161,9 @@ function beginTurn(s) {
   s.players[t.active].lastTurn = t.n;
   s.players[t.active].landsPlayed = 0;
   for (const id of s.battlefield) delete s.objs[id].activated; // "only once each turn" (606.3, ActivationLimit$)
+  for (const p of s.players) { p.drawn = 0; p.gained = 0; p.spells = 0; }
+  s.lki = {};
+  s.events.push({ type: 'NewTurn', player: t.active });
   s.combat = null;
   log(s, `— Zug ${t.n}: ${s.players[t.active].name} —`);
 }
@@ -172,7 +178,7 @@ function cleanup(s) {
   }
   for (const id of s.battlefield) { s.objs[id].damage = 0; delete s.objs[id].deathtouched; } // 514.2
   s.effects = s.effects.filter(e => e.until !== 'eot');
-  s.lki = {};
+  s.delayed = s.delayed.filter(d => !d.thisTurn);
   t.priority = null;
   if (checkState(s)) { t.again = true; t.priority = holder(s); } // 514.3a
 }
@@ -250,7 +256,8 @@ function timingOk(s, seat, o, face) {
 
 /** The tree of a stack object or ability: Charm modes, else the ability's SubAbility chain. */
 export function treeOf(so) {
-  const face = def(so.def).faces[so.face || 0];
+  let face = def(so.def).faces[so.face || 0];
+  if (so.extraSvars) face = { ...face, svars: { ...face.svars, ...so.extraSvars } }; // keyword abilities bring their own svars
   if (so.modes) return so.modes.flatMap(m => nodes(face, m));
   return so.ab ? nodes(face, so.ab) : [];
 }
@@ -303,6 +310,8 @@ function castSpell(s, seat, a) {
   log(s, `${s.players[seat].name} wirkt ${face.name}`);
   announce(s, seat, sp, face, parts); // 601.2b–h
   if (from === 'command') s.cards[card].tax++; // 903.8
+  s.players[seat].spells = (s.players[seat].spells || 0) + 1;
+  s.events.push({ type: 'SpellCast', card: sp.id, player: seat, from }); // 601.2i
   s.turn.passes = 0; // 117.3c
 }
 
@@ -359,6 +368,7 @@ function activate(s, seat, a) {
   o.activated = (o.activated || 0) + 1;
   log(s, `${s.players[seat].name} aktiviert ${c.name}`);
   announce(s, seat, so, c.face, x.cost, o.id);
+  s.events.push({ type: 'AbilityCast', source: o.id, ability: so.id, player: seat }); // 602.2e
   s.turn.passes = 0;
 }
 
@@ -369,7 +379,8 @@ function playLand(s, seat, a) {
   if (!opt || o.zone !== 'hand' || o.owner !== seat || !sorceryTime(s, seat)) throw new Illegal('Land kann jetzt nicht gespielt werden.');
   if (s.players[seat].landsPlayed >= landLimit(s, seat)) throw new Illegal('Du hast in diesem Zug schon ein Land gespielt.'); // 305.2
   s.players[seat].landsPlayed++;
-  move(s, o.id, 'battlefield', { face: opt.face });
+  const land = move(s, o.id, 'battlefield', { face: opt.face });
+  if (land) s.events.push({ type: 'LandPlayed', card: land.id, player: seat });
   s.turn.passes = 0;
 }
 const landLimit = () => 1; // shortcut: "play an additional land" statics come with M4 (Aesi)
@@ -391,10 +402,37 @@ function resolveTop(s) {
     if (n && root && apiOf(root) === 'Attach') n.attachedTo = sa.targets[so.ab]?.[0] ?? null; // 303.4f
     return;
   }
+  if (so.trigger && !triggerStillApplies(s, so, sa)) { removeAbility(); return; }
   execute(s, sa, tree);
   if (so.ability) removeAbility();
   else if (s.objs[id]?.zone === 'stack') move(s, id, 'graveyard'); // 608.2n
 }
+/** 603.4 intervening "if" is checked again on resolution; "you may" (OptionalDecider$) is asked now. */
+function triggerStillApplies(s, so, sa) {
+  if (so.recheck) {
+    const src = s.objs[so.src] || s.lki[so.src];
+    const t = src && triggersOf(s, src).find(x => x.key === so.recheck)?.t;
+    if (t && !conditionHolds(s, t, sa)) { log(s, `${so.name}: Bedingung nicht mehr erfüllt`); return false; }
+  }
+  if (so.optional) {
+    const who = so.optional === 'You' ? so.ctrl : (defined(s, sa, so.optional).filter(r => typeof r === 'string').map(r => +r.slice(1))[0] ?? so.ctrl);
+    return ask(s, { seat: who, kind: 'yesno', prompt: `${so.name}: ${(paramsOf(sa.face, so.ab) || {}).SpellDescription || 'Fähigkeit ausführen'}?`, default: true });
+  }
+  return true;
+}
+
+/** "… unless [player] pays [cost]": offered to the payer if they can pay. */
+hooks.payUnless = (s, seat, costStr, sa, p) => {
+  if (s.players[seat].lost) return false;
+  const str = /^[A-Z]\w*$/.test(costStr) && sa.svars[costStr] ? String(amount(s, sa, costStr)) : costStr;
+  const parts = parseCost(str);
+  if (!canPay(s, seat, parts, null)) return false;
+  if (!ask(s, { seat, kind: 'yesno', prompt: `${str} bezahlen? (sonst: ${p.SpellDescription || apiOf(p)})`, default: true })) return false;
+  payCost(s, seat, parts, { src: null, x: 0, label: `${def(sa.def).name}`, sa });
+  log(s, `${s.players[seat].name} bezahlt ${str}`);
+  return true;
+};
+
 support('mode:Split', 'mode:Modal', 'api:Attach', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
   'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PlayerTurn', 'api:*.Ultimate');
 

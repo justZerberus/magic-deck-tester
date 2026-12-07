@@ -1,13 +1,14 @@
 // Draw, life, mana, mill, cleanup.
 import { effect, affectedPlayers } from '../ability.js';
-import { amount } from '../eval.js';
+import { amount, defined } from '../eval.js';
 import { draw, gainLife, loseLife, mill } from '../../ops.js';
 import { produced } from '../../mana.js';
 import { ask } from '../../ask.js';
 
-effect('Draw', ['NumCards', 'Defined'], (s, sa, p) => {
+effect('Draw', ['NumCards', 'Defined', 'Upto'], (s, sa, p) => {
   const n = amount(s, sa, p.NumCards ?? 1);
-  for (const seat of affectedPlayers(s, sa, p)) draw(s, seat, n); // 121
+  for (const seat of affectedPlayers(s, sa, p)) // 121; "up to N": the drawing player chooses
+    draw(s, seat, p.Upto === 'True' ? ask(s, { seat, kind: 'number', prompt: `Bis zu ${n} Karten ziehen`, min: 0, max: n, default: n }) : n);
 });
 
 effect('GainLife', ['LifeAmount', 'Defined'], (s, sa, p) => {
@@ -40,4 +41,11 @@ effect('Mana', ['Produced', 'Amount'], (s, sa, p) => {
 
 effect('Cleanup', ['ClearRemembered', 'ClearImprinted', 'ClearChosenCard', 'ClearChosenType'], (s, sa, p) => {
   if (p.ClearRemembered) sa.remembered = [];
+});
+
+// 603.7: delayed triggered abilities ("at the beginning of the next end step, …").
+effect('DelayedTrigger', ['Mode', 'Phase', 'ValidPlayer', 'Execute', 'RememberObjects', 'ThisTurn', 'ValidCard', 'Origin', 'Destination', 'DelayedTriggerDefinedPlayer', 'NextTurn'], (s, sa, p) => {
+  const t = { ...p };
+  delete t.DB; delete t.AB; delete t.SP;
+  s.delayed.push({ t, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, svars: null, remembered: p.RememberObjects ? defined(s, sa, p.RememberObjects) : [...sa.remembered], thisTurn: p.ThisTurn === 'True', after: p.NextTurn === 'True' ? s.turn.n : null });
 });

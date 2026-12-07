@@ -1,0 +1,246 @@
+// Triggered abilities (603). Engine code records events in s.events; before a player would receive priority the
+// events are matched against Forge triggers (T: lines, keyword triggers, delayed triggers), and the triggered
+// abilities go on the stack in APNAP order, each player ordering their own (603.3b).
+// Leaves-the-battlefield triggers "look back in time" (603.10a): objects that left the battlefield since the last
+// check (s.left, with their last known information) still see the events.
+import { ch, hasKw, apnap, log, living, is } from './state.js';
+import { def } from './db.js';
+import { ask, Illegal } from './ask.js';
+import { obj } from './zones.js';
+import { valid, amount } from './forge/eval.js';
+import { support } from './forge/registry.js';
+import { chooseTargets, runtime, nodes, paramsOf, apiOf } from './forge/ability.js';
+import { playerRef, isPlayerRef } from './ops.js';
+
+const Z = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
+const zonesOf = v => (v || '').split(',').map(z => Z[z.trim()]).filter(Boolean);
+const inZones = (v, zone) => !v || v === 'Any' || zonesOf(v).includes(zone);
+
+export const PHASES = { untap: ['Untap'], upkeep: ['Upkeep'], draw: ['Draw'], main1: ['Main1', 'Main'], begincombat: ['BeginCombat'],
+  attackers: ['Declare Attackers'], blockers: ['Declare Blockers'], firststrike: [], damage: ['Combat Damage'], endcombat: ['EndCombat'],
+  main2: ['Main2', 'Main'], end: ['End of Turn', 'End Of Turn'], cleanup: ['Cleanup'] };
+
+/** Record an event; it is matched against triggers before the next priority. */
+export function emit(s, ev) { s.events.push(ev); }
+
+// --- trigger modes -----------------------------------------------------------------------------------------------
+// match(s, t, ev, ctx) -> data for the triggered ability (Forge's Triggered… objects) or null.
+const MODES = {};
+const COMMON = ['Execute', 'TriggerZones', 'OptionalDecider', 'CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone',
+  'NoResolvingCheck', 'Secondary', 'Static', 'TriggerController'];
+function mode(name, params, event, match) {
+  MODES[name] = { event, match };
+  support(`trig:${name}`, ...[...COMMON, ...params].map(p => `trig:${name}.${p}`));
+}
+const v = (s, ref, expr, ctx) => !expr || (ref != null && valid(s, ref, expr, ctx));
+const isRef = r => r != null;
+
+mode('ChangesZone', ['ValidCard', 'Origin', 'Destination'], 'ChangesZone', (s, t, ev, ctx) => {
+  if (!inZones(t.Origin, ev.origin) || !inZones(t.Destination, ev.destination)) return null;
+  const ref = ev.origin === 'battlefield' || ev.id == null ? ev.old : ev.id; // 603.10a: leaving objects as they last existed
+  if (!v(s, ref, t.ValidCard, ctx)) return null;
+  return { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old ?? ev.id], NewCardLKICopy: [ev.id ?? ev.old], CardController: [playerRef(obj(s, ref)?.ctrl ?? 0)] };
+});
+mode('ChangesZoneAll', ['ValidCards', 'Origin', 'Destination'], 'ChangesZoneAll', (s, t, ev, ctx) => {
+  const ids = ev.moves.filter(m => inZones(t.Origin, m.origin) && inZones(t.Destination, m.destination) && v(s, m.origin === 'battlefield' ? m.old : m.id ?? m.old, t.ValidCards, ctx));
+  return ids.length ? { Cards: ids.map(m => m.id ?? m.old), Amount: ids.length } : null;
+});
+mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep'], 'Phase', (s, t, ev, ctx) =>
+  t.Phase.split(',').some(p => PHASES[ev.step].includes(p.trim())) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
+mode('Attacks', ['ValidCard', 'Attacked', 'Alone'], 'Attacks', (s, t, ev, ctx) => {
+  if (!v(s, ev.attacker, t.ValidCard, ctx) || (t.Attacked && !v(s, ev.target, t.Attacked, ctx))) return null;
+  if (t.Alone && ev.count !== 1) return null;
+  return { Attacker: [ev.attacker], AttackerLKICopy: [ev.attacker], Card: [ev.attacker], Defender: [ev.target], DefendingPlayer: [playerRef(ev.defender)], Attacked: [ev.target] };
+});
+mode('AttackersDeclared', ['AttackingPlayer', 'ValidAttackers'], 'AttackersDeclared', (s, t, ev, ctx) => {
+  if (!v(s, playerRef(ev.player), t.AttackingPlayer, ctx)) return null;
+  const att = ev.attackers.filter(a => v(s, a, t.ValidAttackers, ctx));
+  return att.length ? { Attackers: att, AttackingPlayer: [playerRef(ev.player)], Amount: att.length } : null;
+});
+mode('Blocks', ['ValidCard', 'ValidBlocked'], 'Blocks', (s, t, ev, ctx) =>
+  v(s, ev.blocker, t.ValidCard, ctx) && v(s, ev.attacker, t.ValidBlocked, ctx) ? { Blocker: [ev.blocker], BlockerLKICopy: [ev.blocker], Attacker: [ev.attacker], Card: [ev.blocker] } : null);
+mode('AttackerBlocked', ['ValidCard', 'ValidBlocker'], 'AttackerBlocked', (s, t, ev, ctx) =>
+  v(s, ev.attacker, t.ValidCard, ctx) && (!t.ValidBlocker || ev.blockers.some(b => v(s, b, t.ValidBlocker, ctx))) ? { Attacker: [ev.attacker], Blockers: ev.blockers, Card: [ev.attacker] } : null);
+mode('AttackerUnblocked', ['ValidCard'], 'AttackerUnblocked', (s, t, ev, ctx) => (v(s, ev.attacker, t.ValidCard, ctx) ? { Attacker: [ev.attacker], Card: [ev.attacker], Defender: [ev.target] } : null));
+for (const m of ['SpellCast', 'SpellCastOrCopy']) {
+  mode(m, ['ValidCard', 'ValidActivatingPlayer', 'ValidSA', 'ActivatorThisTurnCast'], 'SpellCast', (s, t, ev, ctx) =>
+    v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx)
+      ? { Card: [ev.card], SpellAbility: [ev.card], Activator: [playerRef(ev.player)], Player: [playerRef(ev.player)] } : null);
+}
+mode('AbilityCast', ['ValidCard', 'ValidActivatingPlayer', 'ValidSA'], 'AbilityCast', (s, t, ev, ctx) =>
+  v(s, ev.source, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) ? { Card: [ev.source], SpellAbility: [ev.ability], Activator: [playerRef(ev.player)] } : null);
+mode('DamageDone', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageDone', (s, t, ev, ctx) => {
+  if (t.CombatDamage === 'True' && !ev.combat) return null;
+  if (t.CombatDamage === 'False' && ev.combat) return null;
+  if (!v(s, ev.source, t.ValidSource, ctx) || !v(s, ev.target, t.ValidTarget, ctx)) return null;
+  return { Source: [ev.source], SourceLKICopy: [ev.source], Target: [ev.target], Card: [ev.source], DamageAmount: ev.amount, Amount: ev.amount };
+});
+mode('DamageDoneOnce', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageBatch', (s, t, ev, ctx) => {
+  const ds = ev.deals.filter(d => (t.CombatDamage !== 'True' || d.combat) && v(s, d.source, t.ValidSource, ctx) && v(s, d.target, t.ValidTarget, ctx));
+  if (!ds.length) return null;
+  return { Sources: [...new Set(ds.map(d => d.source))], Target: [ds[0].target], DamageAmount: ds.reduce((n, d) => n + d.amount, 0) };
+});
+mode('Drawn', ['ValidCard', 'Number'], 'Drawn', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.Number || +t.Number === ev.number) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
+mode('LifeGained', ['ValidPlayer', 'ValidSource'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
+mode('LifeLost', ['ValidPlayer'], 'LifeLost', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
+mode('Sacrificed', ['ValidCard', 'ValidPlayer'], 'Sacrificed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
+mode('Destroyed', ['ValidCards', 'ValidCauser'], 'Destroyed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCards, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
+mode('Discarded', ['ValidCard', 'ValidPlayer'], 'Discarded', (s, t, ev, ctx) => (v(s, ev.id, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id], Player: [playerRef(ev.player)] } : null));
+mode('Countered', ['ValidCard', 'ValidCause', 'ValidSA'], 'Countered', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && (!t.ValidCause || (ev.cause != null && v(s, ev.cause, t.ValidCause.replace(/^SpellAbility/, 'Card'), ctx))) ? { Card: [ev.id ?? ev.old] } : null));
+mode('CounterAdded', ['ValidCard', 'CounterType'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) ? { Card: [ev.card], Amount: ev.amount } : null));
+mode('CounterAddedOnce', ['ValidCard', 'CounterType', 'ValidSource'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) ? { Card: [ev.card], Amount: ev.amount } : null));
+mode('LandPlayed', ['ValidCard'], 'LandPlayed', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
+mode('TokenCreated', ['ValidToken', 'ValidPlayer'], 'TokenCreated', (s, t, ev, ctx) => (v(s, ev.card, t.ValidToken, ctx) ? { Card: [ev.card] } : null));
+mode('BecomesTarget', ['ValidTarget', 'ValidSource', 'SourceType'], 'BecomesTarget', (s, t, ev, ctx) => {
+  if (!v(s, ev.target, t.ValidTarget, ctx) || !v(s, ev.source, t.ValidSource, ctx)) return null;
+  if (t.SourceType === 'Spell' && !ev.spell) return null;
+  return { Target: [ev.target], Source: [ev.source], SourceSA: [ev.sa], SpellAbility: [ev.sa] };
+});
+mode('Taps', ['ValidCard'], 'Taps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
+mode('Untaps', ['ValidCard'], 'Untaps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
+mode('Unattached', ['ValidAttachment', 'ValidObject'], 'Unattached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidAttachment, ctx) && v(s, ev.object, t.ValidObject, ctx) ? { Attach: [ev.attachment], Object: [ev.object], Card: [ev.object] } : null));
+mode('Attached', ['ValidSource', 'ValidTarget'], 'Attached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidSource, ctx) && v(s, ev.object, t.ValidTarget, ctx) ? { Source: [ev.attachment], Target: [ev.object] } : null));
+mode('Cycled', ['ValidCard'], 'Cycled', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
+mode('NewTurn', [], 'NewTurn', () => ({}));
+
+// --- keyword triggers (CardFactoryUtil in Forge) -----------------------------------------------------------------
+/** Triggers a keyword adds: [{key, t, svars}] with Forge-style params. */
+function keywordTriggers(kws) {
+  const out = [];
+  for (const k of kws) {
+    const [name, arg] = k.split(':');
+    if (name === 'Ward') out.push({ key: `K:${k}`, t: { Mode: 'BecomesTarget', ValidTarget: 'Card.Self', ValidSource: 'Card.OppCtrl,Emblem.OppCtrl', TriggerZones: 'Battlefield', Execute: 'WardCounter' },
+      svars: { WardCounter: `DB$ Counter | Defined$ TriggeredSpellAbility | UnlessCost$ ${arg} | UnlessPayer$ TriggeredSpellAbilityController` } }); // 702.21
+    if (name === 'Prowess') out.push({ key: `K:${k}`, t: { Mode: 'SpellCast', ValidCard: 'Card.nonCreature', ValidActivatingPlayer: 'You', TriggerZones: 'Battlefield', Execute: 'ProwessPump' },
+      svars: { ProwessPump: 'DB$ Pump | Defined$ Self | NumAtt$ +1 | NumDef$ +1' } }); // 702.108
+  }
+  return out;
+}
+support('kw:Ward', 'kw:Prowess');
+
+/** Triggers of an object (printed + keyword); each {key, t, svars}. */
+export function triggersOf(s, o) {
+  const c = o.lki ? o : ch(s, o);
+  const face = def(o.def)?.faces[o.face || 0];
+  if (!face) return [];
+  const printed = (c.removedAbilities ? [] : face.triggers).map((t, i) => ({ key: `T${i}`, t, svars: face.svars }));
+  return [...printed, ...(c.grantedTriggers || []), ...keywordTriggers(c.keywords || [])];
+}
+
+const CMP = { EQ: (a, b) => a === b, NE: (a, b) => a !== b, LT: (a, b) => a < b, LE: (a, b) => a <= b, GT: (a, b) => a > b, GE: (a, b) => a >= b };
+const compare = (n, cmp, sa, s) => { const m = (cmp || 'GE1').match(/^(EQ|NE|LT|LE|GT|GE)(.+)$/); return CMP[m[1]](n, amount(s, sa, m[2])); };
+
+/** 603.4 intervening "if" (Forge CheckSVar / IsPresent conditions on the trigger). */
+export function conditionHolds(s, t, sa) {
+  if (t.CheckSVar && !compare(amount(s, sa, t.CheckSVar), t.SVarCompare, sa, s)) return false;
+  if (t.IsPresent) {
+    const zone = Z[t.PresentZone || 'Battlefield'] || 'battlefield';
+    const ids = zone === 'battlefield' ? s.battlefield : zone === 'stack' ? s.stack : zone === 'exile' ? s.exile : s.players.flatMap(p => p[zone]);
+    if (!compare(ids.filter(id => valid(s, id, t.IsPresent, sa)).length, t.PresentCompare || 'GE1', sa, s)) return false;
+  }
+  return true;
+}
+
+/** Objects whose triggers can see the current events: battlefield, objects that just left it (LKI), other zones on request. */
+function candidates(s) {
+  const out = [];
+  for (const id of s.battlefield) out.push({ o: s.objs[id], zone: 'battlefield' });
+  for (const id of s.left) if (s.lki[id]) out.push({ o: s.lki[id], zone: 'battlefield' });
+  for (const o of Object.values(s.objs)) {
+    if (o.zone === 'battlefield' || o.ability) continue;
+    if (def(o.def)?.faces[o.face || 0]?.triggers.some(t => t.TriggerZones && t.TriggerZones !== 'Battlefield')) out.push({ o, zone: o.zone });
+  }
+  return out;
+}
+
+/** Match recorded events against all triggers; triggered abilities wait in s.pending (603.2). */
+export function collect(s) {
+  if (!s.events.length && !s.delayed.length) { s.left = []; return; }
+  const events = s.events;
+  s.events = [];
+  for (const { o, zone } of candidates(s)) {
+    for (const { key, t, svars } of triggersOf(s, o)) {
+      const m = MODES[t.Mode];
+      if (!m || t.Static === 'True') continue;
+      if (!(t.TriggerZones ? zonesOf(t.TriggerZones).includes(zone) : zone === 'battlefield')) continue;
+      const ctx = { src: o.id, ctrl: o.ctrl, svars, remembered: [] };
+      for (const ev of events) {
+        if (ev.type !== m.event) continue;
+        let data;
+        try { data = m.match(s, t, ev, ctx); if (data && !conditionHolds(s, t, { ...ctx, trig: data })) data = null; }
+        catch (e) { // shortcut: a trigger using unsupported Forge parts does not trigger (manual fallback: M8)
+          if (e instanceof Illegal || e.q) throw e;
+          log(s, `Nicht automatisch: Auslöser ${def(o.def)?.name}: ${e.message}`);
+          continue;
+        }
+        if (!data) continue;
+        s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: key.startsWith('K:') ? svars : null, data,
+          optional: t.OptionalDecider || null, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null });
+      }
+    }
+  }
+  for (const d of [...s.delayed]) { // 603.7 delayed triggers
+    const m = MODES[d.t.Mode];
+    if (d.after != null && s.turn.n <= d.after) continue; // "next turn's …"
+    for (const ev of events) {
+      if (!m || ev.type !== m.event) continue;
+      const ctx = { src: d.src, ctrl: d.ctrl, svars: d.svars, remembered: d.remembered };
+      const data = m.match(s, d.t, ev, ctx);
+      if (!data) continue;
+      s.pending.push({ src: d.src, ctrl: d.ctrl, def: d.def, face: d.face, key: 'delayed', exec: d.t.Execute, svars: d.svars, data, remembered: d.remembered });
+      s.delayed.splice(s.delayed.indexOf(d), 1); // delayed triggers trigger only once (603.7c)
+      break;
+    }
+  }
+  s.left = [];
+}
+
+/** 603.3b: put waiting triggered abilities on the stack, APNAP, each player choosing the order of their own. True if any. */
+export function putOnStack(s) {
+  collect(s);
+  if (!s.pending.length) return false;
+  const pend = s.pending;
+  s.pending = [];
+  for (const seat of apnap(s)) {
+    let mine = pend.filter(p => p.ctrl === seat);
+    if (mine.length > 1 && new Set(mine.map(p => `${p.src}|${p.key}`)).size > 1) {
+      const order = ask(s, { seat, kind: 'order', prompt: 'Reihenfolge der Auslöser (zuerst gewählte kommt zuerst auf den Stapel, verrechnet also zuletzt)',
+        options: mine.map((p, i) => ({ i, label: label(s, p) })), default: mine.map((p, i) => i) });
+      mine = order.map(i => mine[i]);
+    }
+    for (const p of mine) stackTrigger(s, p);
+  }
+  return true;
+}
+
+const label = (s, p) => `${def(p.def)?.faces[p.face]?.name ?? '?'}: ${(paramsOf(faceOf(p), p.exec) || {}).SpellDescription || p.exec}`;
+const faceOf = p => (p.svars ? { ...def(p.def).faces[p.face], svars: { ...def(p.def).faces[p.face].svars, ...p.svars } } : def(p.def).faces[p.face]);
+
+/** 603.3: the ability goes on the stack; its controller chooses modes and targets now (603.3c–d). */
+function stackTrigger(s, p) {
+  const name = def(p.def)?.faces[p.face]?.name ?? '?';
+  const so = { id: s.nextId++, ts: s.ts++, ability: true, trigger: true, src: p.src, def: p.def, face: p.face, ab: p.exec, ctrl: p.ctrl, owner: p.ctrl,
+    zone: 'stack', targets: {}, x: 0, name, card: null, data: p.data, optional: p.optional, extraSvars: p.svars, remembered: p.remembered || [], recheck: p.recheck };
+  s.objs[so.id] = so;
+  s.stack.push(so.id);
+  s.turn.passes = 0;
+  const sa = runtime(s, so), face = sa.face;
+  const root = paramsOf(face, so.ab);
+  if (!root) { log(s, `${name}: Auslöser ohne Effekt (${so.ab})`); s.stack.pop(); delete s.objs[so.id]; return; }
+  try {
+    if (apiOf(root) === 'Charm') {
+      const choices = root.Choices.split(','), n = amount(s, sa, root.CharmNum ?? 1);
+      const opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c }));
+      so.modes = ask(s, { seat: p.ctrl, kind: 'mode', prompt: `${name}: Modus wählen`, options: opts, min: root.MinCharmNum != null ? +root.MinCharmNum : n, max: n, default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
+    }
+    const tree = so.modes ? so.modes.flatMap(m => nodes(face, m)) : nodes(face, so.ab);
+    chooseTargets(s, sa, tree, p.ctrl);
+    so.targets = sa.targets;
+    log(s, `Auslöser: ${name}`);
+  } catch (e) {
+    if (!(e instanceof Illegal)) throw e;
+    s.stack.splice(s.stack.indexOf(so.id), 1); // 603.3d: no legal targets -> removed from the stack
+    delete s.objs[so.id];
+    log(s, `${name}: Auslöser ohne gültige Ziele`);
+  }
+}

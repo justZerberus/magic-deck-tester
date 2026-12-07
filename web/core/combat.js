@@ -35,7 +35,11 @@ export function declareAttackers(s) {
     if (!hasKw(ch(s, o), 'Vigilance')) o.tapped = true; // 508.1f
     s.combat.attackers[id] = { target: isPlayerRef(target) ? target : +target, blockers: [], blocked: false };
   }
-  if (decl.length) log(s, `${s.players[a].name} greift mit ${decl.length} Kreatur(en) an`);
+  for (const { id, target } of decl) s.events.push({ type: 'Attacks', attacker: +id, target: s.combat.attackers[id].target, defender: defenderOf(s, s.combat.attackers[id].target), count: decl.length }); // 508.1m
+  if (decl.length) {
+    s.events.push({ type: 'AttackersDeclared', attackers: decl.map(d => +d.id), player: a });
+    log(s, `${s.players[a].name} greift mit ${decl.length} Kreatur(en) an`);
+  }
 }
 
 /** Can blocker b block attacker a? (509.1a/b: flying 702.9b, reach, protection 702.16f, menace checked as a whole) */
@@ -71,7 +75,11 @@ export function declareBlockers(s) {
       s.combat.blockers[id] = +attacker;
       s.combat.attackers[attacker].blockers.push(+id);
       s.combat.attackers[attacker].blocked = true; // 509.1h
+      s.events.push({ type: 'Blocks', blocker: +id, attacker: +attacker }); // 509.1i
     }
+  }
+  for (const [id, a] of Object.entries(s.combat.attackers)) {
+    s.events.push(a.blocked ? { type: 'AttackerBlocked', attacker: +id, blockers: [...a.blockers] } : { type: 'AttackerUnblocked', attacker: +id, target: a.target });
   }
 }
 

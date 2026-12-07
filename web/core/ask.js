@@ -57,7 +57,7 @@ function check(q, v) {
       if (q.distinct && q.distinct(v)) bad(q.distinct(v));
       break;
     case 'order':
-      if (!Array.isArray(v) || v.length !== q.options.length || !q.options.every(o => v.some(x => same(x, o)))) bad('alle ordnen');
+      if (!Array.isArray(v) || v.length !== q.options.length || !q.options.every(o => v.some(x => same(x, o.i ?? o)))) bad('alle ordnen');
       break;
     case 'number':
       if (!Number.isInteger(v) || v < q.min || v > q.max) bad(`Zahl von ${q.min} bis ${q.max}`);

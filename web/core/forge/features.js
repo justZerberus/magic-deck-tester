@@ -46,7 +46,7 @@ function countFeats(v, types, out) {
 export function costFeats(v, out) {
   for (const part of v.trim().split(/\s+(?![^<]*>)/)) {
     if (!part) continue;
-    if (/^(?:\d+|[WUBRGCSX]|[WUBRG2C]\/[WUBRGP])$/.test(part)) out.add('cost:Mana');
+    if (/^(?:\d+|X+|[WUBRGCS]|[WUBRG2C]\/[WUBRGP]|[WUBRG]P|[WUBRGC]{2})$/.test(part)) out.add('cost:Mana');
     else out.add(`cost:${part.replace(/<.*$/, '')}`);
   }
 }
