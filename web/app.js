@@ -92,7 +92,7 @@ function App() {
     return ok;
   };
   const undo = () => {
-    if (!undoStack.length) return;
+    if (!undoStack.length || lan || guest) return; // with other devices at the table there is no going back
     restore(undoStack.pop());
     persist();
     tick();
