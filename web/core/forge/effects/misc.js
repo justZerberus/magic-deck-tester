@@ -200,4 +200,6 @@ effect('SetState', ['Defined', 'Mode'], (s, sa, p) => {
     s.events.push({ type: 'Transformed', card: id });
   }
 });
+effect('TargetOnly', [], () => {}); // only chooses targets; its sub-abilities use them (ParentTarget)
+
 support('mode:DoubleFaced');

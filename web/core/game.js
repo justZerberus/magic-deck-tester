@@ -128,6 +128,19 @@ function advance(s) {
   }
 }
 
+/** "doesn't untap during your next untap step": true once; the granting effect then ends for this object. */
+const NO_UNTAP = "This card doesn't untap during your next untap step.";
+function skipsUntap(s, id) {
+  if (!hasKw(ch(s, s.objs[id]), NO_UNTAP)) return false;
+  for (const e of s.effects.filter(e => e.ids.includes(id) && e.mod.AddKeyword?.some(k => k.replace(/^HIDDEN /, '') === NO_UNTAP))) {
+    e.ids = e.ids.filter(x => x !== id);
+    const rest = e.mod.AddKeyword.filter(k => k.replace(/^HIDDEN /, '') !== NO_UNTAP);
+    if (rest.length || Object.entries(e.mod).some(([k, v]) => k !== 'AddKeyword' && v)) s.effects.push({ ...e, ids: [id], mod: { ...e.mod, AddKeyword: rest } });
+  }
+  s.effects = s.effects.filter(e => e.ids.length);
+  return true;
+}
+
 /** 117.5: state-based actions until none apply, then triggered abilities go on the stack. True if anything happened. */
 function checkState(s) {
   let any = false;
@@ -171,7 +184,7 @@ function nextStep(s) {
   const a = t.active;
   switch (t.step) {
     case 'untap': // 502.3
-      for (const id of s.battlefield) if (s.objs[id].ctrl === a && !cantUntap(s, s.objs[id])) s.objs[id].tapped = false;
+      for (const id of s.battlefield) if (s.objs[id].ctrl === a && !cantUntap(s, s.objs[id]) && !skipsUntap(s, id)) s.objs[id].tapped = false;
       t.priority = null; // 502.4
       break;
     case 'draw': draw(s, a, 1); break; // 504.1, 103.8c

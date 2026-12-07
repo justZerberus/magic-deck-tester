@@ -8,7 +8,7 @@ import { manaSources } from './mana.js';
 export function chars(s, o) {
   const c = ch(s, o), gaps = (def(o.def)?.gaps || []).filter(g => g.face === (o.face || 0)).map(g => g.text); // M8: what is done by hand
   return { name: c.name, types: c.types, subtypes: c.subtypes, supertypes: c.supertypes, colors: c.colors, p: c.p, t: c.t,
-    loyalty: c.loyalty, keywords: c.keywords, cmc: c.cmc, cost: c.cost, text: c.face?.text || '', image: c.face?.image || null,
+    loyalty: c.loyalty, keywords: c.keywords.map(k => k.replace(/^HIDDEN /, '').replace(/CARDNAME/g, c.name)), cmc: c.cmc, cost: c.cost, text: c.face?.text || '', image: c.face?.image || null,
     ...(gaps.length && { gaps }) };
 }
 

@@ -39,7 +39,7 @@ export function kwAltCosts(keywords) {
 /** 702.33a kicker: optional additional costs. */
 export const kickers = keywords => keywords.filter(k => k.startsWith('Kicker:')).map(k => k.slice(7));
 
-/** Triggered abilities of keywords handled here (Echo 702.30a, Evoke 702.74a). Same shape as keywordTriggers in triggers.js. */
+/** Triggered abilities of keywords handled here (Echo 702.30a, Evoke 702.74a …): one or a list. Same shape as keywordTriggers in triggers.js. */
 export function kwTriggers(k) {
   const [name, ...args] = k.split(':');
   if (name === 'Evoke') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self+evoked', Execute: 'EvokeSac' },
@@ -52,6 +52,21 @@ export function kwTriggers(k) {
     // shortcut: "when the last time counter is removed" is part of the upkeep trigger, not a trigger of its own; nobody can respond in between
     svars: { SuspendTick: 'DB$ RemoveCounter | Defined$ Self | CounterType$ TIME | CounterNum$ 1 | SubAbility$ SuspendCast',
       SuspendCast: 'DB$ Play | Defined$ Self | WithoutManaCost$ True | Optional$ True | Suspended$ True | ConditionPresent$ Card.Self+counters_EQ0_TIME | ConditionZone$ Exile' } };
+  const n = args[0] || 1;
+  if (name === 'Exalted') return { t: { Mode: 'Attacks', ValidCard: 'Creature.YouCtrl', Alone: 'True', TriggerZones: 'Battlefield', Execute: 'ExaltedPump' }, // 702.83a
+    svars: { ExaltedPump: 'DB$ Pump | Defined$ TriggeredAttacker | NumAtt$ +1 | NumDef$ +1' } };
+  if (name === 'Bushido') { const svars = { BushidoPump: `DB$ Pump | Defined$ Self | NumAtt$ +${n} | NumDef$ +${n}` }; // 702.45a
+    return [{ t: { Mode: 'Blocks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'BushidoPump' }, svars },
+      { t: { Mode: 'AttackerBlocked', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'BushidoPump' }, svars }]; }
+  if (name === 'Annihilator') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'AnnihilatorSac' }, // 702.86a
+    svars: { AnnihilatorSac: `DB$ Sacrifice | Defined$ TriggeredDefendingPlayer | SacValid$ Permanent | Amount$ ${n}` } };
+  if (name === 'Flanking') return { t: { Mode: 'Blocks', ValidCard: 'Creature.withoutFlanking', ValidBlocked: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'FlankingPump' }, // 702.25a
+    svars: { FlankingPump: 'DB$ Pump | Defined$ TriggeredBlocker | NumAtt$ -1 | NumDef$ -1' } };
+  for (const [kw, type] of [['Persist', 'M1M1'], ['Undying', 'P1P1']]) if (name === kw) // 702.79a, 702.93a
+    return { t: { Mode: 'ChangesZone', Origin: 'Battlefield', Destination: 'Graveyard', ValidCard: `Card.Self+counters_EQ0_${type}`, Execute: 'ReturnWithCounter' },
+      svars: { ReturnWithCounter: `DB$ ChangeZone | Defined$ TriggeredNewCardLKICopy | Origin$ Graveyard | Destination$ Battlefield | WithCountersType$ ${type}` } };
+  if (name === 'Storm') return { t: { Mode: 'SpellCast', ValidCard: 'Card.Self', Execute: 'StormCopy' }, // 702.40a
+    svars: { StormCopy: 'DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Amount$ StormCount | MayChooseTarget$ True', StormCount: 'Count$StormCount' } };
   return null;
 }
 
@@ -59,4 +74,6 @@ export function kwTriggers(k) {
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
 support('kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
+  'kw:Exalted', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
+  'kw:Partner', 'kw:Choose a Background', // only deck building (903.3c); the deck check knows them
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

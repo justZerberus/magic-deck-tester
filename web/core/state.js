@@ -89,7 +89,8 @@ export function ch(s, o) {
 
 export const is = (c, type) => c.types.includes(type);
 /** Keyword check: hasKw(c, 'Flying'); prefix match for parametrised ones ('Protection', 'Ward'). */
-export const hasKw = (c, k) => c.keywords.some(x => x === k || x.startsWith(k + ':') || x.startsWith(k + ' '));
+/** Forge's "HIDDEN …" keywords are rules text without reminder; they match without the prefix. */
+export const hasKw = (c, k) => c.keywords.some(x => { if (x.startsWith('HIDDEN ')) x = x.slice(7); return x === k || x.startsWith(k + ':') || x.startsWith(k + ' '); });
 export const isCommander = (s, o) => !!(o.card && s.cards[o.card]?.commander);
 
 /** Summoning sickness (302.6): not controlled continuously since its controller's most recent turn began. */

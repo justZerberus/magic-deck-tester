@@ -70,6 +70,7 @@ function dealOne(s, d) {
     if (p.lost) return 0; // 800.4e
     if (hasKw(sc, 'Infect')) p.poison += n; // 120.3b, 702.90b
     else { p.life -= n; s.events.push({ type: 'LifeLost', player: p.seat, amount: n }); } // 120.3a
+    if (combat) p.poison += sc.keywords.filter(k => k.startsWith('Toxic:')).reduce((a, k) => a + +k.slice(6), 0); // 702.164c
     if (combat && src.card && s.cards[src.card]?.commander) p.cmdDamage[src.card] = (p.cmdDamage[src.card] || 0) + n; // 903.10a
     log(s, `${sc.name} fügt ${p.name} ${n} Schaden zu`);
   } else {

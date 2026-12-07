@@ -118,8 +118,7 @@ function keywordTriggers(kws) {
       svars: { ProwessPump: 'DB$ Pump | Defined$ Self | NumAtt$ +1 | NumDef$ +1' } }); // 702.108
     if (name === 'Chapter') k.split(':')[2].split(',').forEach((exec, i) => out.push({ key: `K:${k}#${i}`, svars: {}, // 714.2b
       t: { Mode: 'CounterAdded', ValidCard: 'Card.Self', CounterType: 'LORE', Chapter: i + 1, TriggerZones: 'Battlefield', Execute: exec.trim() } }));
-    const kt = kwTriggers(k);
-    if (kt) out.push({ key: `K:${k}`, ...kt });
+    [kwTriggers(k)].flat().forEach((kt, i) => kt && out.push({ key: i ? `K:${k}#${i}` : `K:${k}`, ...kt }));
   }
   return out;
 }
@@ -149,7 +148,9 @@ function candidates(s) {
   for (const id of s.command) if (s.objs[id].effect && s.objs[id].triggers?.length) out.push({ o: s.objs[id], zone: 'command' });
   for (const o of Object.values(s.objs)) {
     if (o.zone === 'battlefield' || o.ability) continue;
-    if (def(o.def)?.faces[o.face || 0]?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield')) || (o.zone === 'exile' && hasKw(ch(s, o), 'Suspend'))) out.push({ o, zone: o.zone });
+    const f = def(o.def)?.faces[o.face || 0];
+    if (f?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield')) || (o.zone === 'stack' && f?.keywords.includes('Storm')) ||
+      (o.zone === 'exile' && hasKw(ch(s, o), 'Suspend'))) out.push({ o, zone: o.zone });
   }
   return out;
 }

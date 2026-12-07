@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { table, find, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault } from '../web/core/game.js';
 import { ch } from '../web/core/state.js';
-import { gainLife, addCounters } from '../web/core/ops.js';
+import { gainLife, addCounters, destroy } from '../web/core/ops.js';
+import { canBlock } from '../web/core/combat.js';
+import { valid } from '../web/core/forge/eval.js';
 
 const lands = (name, n) => Array(n).fill(name);
 const settle = s => { while (s.decision) s = answerDefault(s); return s; };
@@ -93,4 +95,70 @@ test('blocks: granted abilities (613.1f): mana (Abundant Growth), activated (Aci
   s.objs[find(s, 'Avarice Amulet')].attachedTo = find(s, 'Grizzly Bears');
   while (!(s.turn.active === 0 && s.turn.step === 'draw')) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[0].hand.length, 2, 'upkeep trigger drew one, then the draw step');
+});
+
+const drain = s => { do s = settle(passRound(settle(s))); while (s.stack.length); return s; };
+const toStep = (s, seat, step) => { do s = s.decision ? answerDefault(s) : pass(s); while (!(s.turn.step === step && s.turn.active === seat && !s.stack.length && !s.decision)); return s; };
+
+test('blocks: evasion (fear 702.36, shadow 702.28), changeling (702.73), granted "can\'t block" (Blindblast)', () => {
+  let s = table([{ hand: ['Blindblast'], battlefield: ['Cateran Enforcer', 'Changeling Outcast', ...lands('Mountain', 3)] },
+    { battlefield: ['Grizzly Bears', 'Ornithopter', 'Drudge Skeletons'] }]);
+  const o = n => s.objs[find(s, n)], fear = o('Cateran Enforcer');
+  assert.deepEqual(['Grizzly Bears', 'Ornithopter', 'Drudge Skeletons'].map(n => canBlock(s, o(n), fear)), [false, true, true]);
+  const sa = { ctrl: 0, src: find(s, 'Changeling Outcast'), svars: {} };
+  assert.ok(valid(s, find(s, 'Changeling Outcast'), 'Creature.Elf', sa) && valid(s, find(s, 'Changeling Outcast'), 'Creature.Goblin', sa));
+  assert.ok(!valid(s, find(s, 'Changeling Outcast'), 'Creature.Forest', sa), 'Forest is no creature type');
+  s = passRound(answer(act(s, 0, { type: 'cast', id: find(s, 'Blindblast') }), [find(s, 'Ornithopter')]));
+  assert.ok(!canBlock(s, o('Ornithopter'), fear), "can't block this turn");
+});
+
+test('blocks: fight (701.14) with TargetOnly, persist returns with a -1/-1 counter (702.79)', () => {
+  let s = table([{ hand: ['Prey Upon'], battlefield: ['Grizzly Bears', 'Forest'] }, { battlefield: ['Kitchen Finks'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Prey Upon') }); // both targets are the only legal ones: chosen automatically
+  s = drain(s);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'), 'took 3');
+  const finks = s.objs[find(s, 'Kitchen Finks', 'battlefield')];
+  assert.ok(finks, 'persist brought it back');
+  assert.equal(finks.counters.M1M1, 1);
+  assert.equal(s.players[1].life, 42, 'and it entered again');
+});
+
+test('blocks: exalted (702.83), annihilator (702.86), bushido (702.45)', () => {
+  let s = table([{ battlefield: ['Akrasan Squire', 'Eldrazi Ravager'] }, { battlefield: ['Forest', 'Forest'] }], { step: 'begincombat' });
+  s = passRound(s);
+  s = drain(answer(s, [{ id: find(s, 'Eldrazi Ravager'), target: 'p1' }]));
+  assert.equal(ch(s, s.objs[find(s, 'Eldrazi Ravager')]).p, 7, 'attacked alone');
+  assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 1).length, 1, 'defending player sacrificed one');
+
+  s = table([{ battlefield: ['Battle-Mad Ronin'] }, { battlefield: ['Grizzly Bears'] }], { step: 'begincombat' });
+  s = passRound(s);
+  s = answer(s, s.decision.ask.default);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), attacker: find(s, 'Battle-Mad Ronin') }]);
+  while (s.turn.step !== 'endcombat') s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Battle-Mad Ronin', 'battlefield') && find(s, 'Grizzly Bears', 'graveyard'), 'blocked: +2/+2');
+});
+
+test('blocks: storm (702.40) copies for each spell cast before it this turn', () => {
+  let s = table([{ hand: ['Lightning Bolt', 'Grapeshot'], battlefield: lands('Mountain', 3) }, {}]);
+  s = passRound(answer(act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') }), ['p1']));
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Grapeshot') }), ['p1']));
+  assert.equal(s.players[1].life, 35, '3 + 1 + 1 (copy)');
+});
+
+test('blocks: "doesn\'t untap during its controller\'s next untap step" (Abominable Treefolk), finality counters (122.1h)', () => {
+  let s = table([{ hand: ['Abominable Treefolk'], battlefield: [...lands('Forest', 2), ...lands('Island', 2)] }, { battlefield: ['Grizzly Bears'] }]);
+  const bears = find(s, 'Grizzly Bears');
+  s = passRound(act(s, 0, { type: 'cast', id: find(s, 'Abominable Treefolk') }));
+  s = drain(s);
+  assert.ok(s.objs[bears].tapped);
+  s = toStep(s, 1, 'main1');
+  assert.ok(s.objs[bears].tapped, 'stays tapped once');
+  s = toStep(s, 0, 'main1'); s = toStep(s, 1, 'main1');
+  assert.ok(!s.objs[bears].tapped, 'untaps the time after');
+
+  s = table([{ battlefield: ['Grizzly Bears'] }, {}]);
+  addCounters(s, find(s, 'Grizzly Bears'), 'FINALITY', 1);
+  destroy(s, find(s, 'Grizzly Bears'));
+  assert.ok(find(s, 'Grizzly Bears', 'exile'));
 });

@@ -4,7 +4,7 @@ import { ch, is, hasKw, opponents, living, isCommander, thisTurn } from '../stat
 import { obj } from '../zones.js';
 import { isPlayerRef, seatOf, playerRef } from '../ops.js';
 import { support } from './registry.js';
-import { isTypeWord } from '../db.js';
+import { isTypeWord, isCreatureType } from '../db.js';
 
 const COLORS = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
 const OBJECT_WORDS = { Card: () => true, Object: () => true, Any: () => true, Permanent: o => o.zone === 'battlefield', Spell: o => o.zone === 'stack' && !o.ability };
@@ -13,7 +13,10 @@ export const CMP = { EQ: (a, b) => a === b, NE: (a, b) => a !== b, LT: (a, b) =>
 /** Object or LKI plus its characteristics (LKI already holds them). */
 function view(s, o) { if (o.lki) return o; const c = ch(s, o); return { ...c, ...o, name: c.name }; }
 
-const typeMatch = (c, w) => c.types.includes(w) || c.subtypes.includes(w) || c.supertypes.includes(w);
+const typeMatch = (c, w) => c.types.includes(w) || hasSubtype(c, w) || c.supertypes.includes(w);
+/** 702.73a changeling: every creature type. */
+export const hasSubtype = (c, w) => c.subtypes.includes(w) || (c.keywords.includes('Changeling') && isCreatureType(w));
+const creatureTypesOf = c => (c.keywords.includes('Changeling') ? ['*'] : c.subtypes);
 
 // Card properties ("Creature.<prop>+<prop>"); value: (s, o, c, sa, arg) -> boolean.
 const PROPS = {
@@ -82,7 +85,7 @@ function cardProp(s, o, c, sa, p) {
   else if (isTypeWord(p)) r = typeMatch(c, p);
   else if (/^sharesCreatureTypeWith( \w+)?$/.test(p)) { // shortcut: all subtypes count, fine for creatures (205.3m), not for kindred cards
     const ref = p.split(' ')[1], others = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean);
-    r = others.some(x => view(s, x).subtypes.some(t => c.subtypes.includes(t)));
+    r = others.some(x => { const a = creatureTypesOf(view(s, x)), b = creatureTypesOf(c); return a.some(t => t === '*' ? b.length : b.includes(t) || b.includes('*')); });
   }
   else if (/^Triggered[A-Z]\w*$/.test(p)) r = defined(s, sa, p).includes(o.id); // "!TriggeredAttacker": not that object
   else throw new Error(`Valid-Eigenschaft nicht unterstützt: ${p}`);
@@ -272,6 +275,7 @@ function countBase(s, sa, e) {
       case 'CardCounters': { const c = obj(s, sa.src)?.counters || {}, k = arg.replace(/^\./, '').trim(); return k === 'ALL' ? Object.values(c).reduce((a, b) => a + b, 0) : c[k] || 0; }
       case 'LifeYouGainedThisTurn': return s.players[sa.ctrl].gained || 0;
       case 'Kicked': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.kicked ? +a : +b; } // "Count$Kicked.2.1"
+      case 'StormCount': return Math.max(0, (thisTurn(s).cast || []).length - 1); // 702.40a: spells cast before it this turn
       case 'ThisTurnCast_Card': return (thisTurn(s).cast || []).filter(id => valid(s, id, `Card${arg.trim()}`, sa)).length; // ids of the spells as cast (LKI)
       default: throw new Error(`Count$${what} nicht unterstützt`);
     }
@@ -301,7 +305,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
   'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
   ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal'].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
-  'count:CardCounters', 'count:LifeYouGainedThisTurn', 'count:Kicked', 'count:ThisTurnCast_Card',
+  'count:CardCounters', 'count:LifeYouGainedThisTurn', 'count:Kicked', 'count:ThisTurnCast_Card', 'count:StormCount',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount');
 support('valid:sharesCreatureTypeWith', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',

@@ -1,8 +1,8 @@
 // DealDamage (120), DamageAll.
 import { effect, affected } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
-import { dealDamages, playerRef } from '../../ops.js';
-import { living } from '../../state.js';
+import { dealDamages, playerRef, isPlayerRef } from '../../ops.js';
+import { living, ch, is } from '../../state.js';
 
 effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource'], (s, sa, p) => {
   const n = amount(s, sa, p.NumDmg);
@@ -15,4 +15,15 @@ effect('DamageAll', ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription']
   const objs = p.ValidCards ? s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)) : [];
   const players = p.ValidPlayers ? living(s).map(playerRef).filter(r => valid(s, r, p.ValidPlayers, sa)) : [];
   dealDamages(s, [...objs, ...players].map(target => ({ src: sa.src, target, n })));
+});
+
+// 701.14: fight. Fighters as Forge picks them: Defined first, then the target (or two Defined, or two targets).
+effect('Fight', ['Defined'], (s, sa, p) => {
+  const objs = refs => refs.filter(r => !isPlayerRef(r));
+  const tg = p.ValidTgts ? objs(sa.targets[sa.cur] || []) : [], df = p.Defined ? objs(defined(s, sa, p.Defined)) : [];
+  const [a, b] = df.length > 1 && !tg.length ? df : df.length ? [df[0], tg[0]] : tg;
+  const ok = id => s.objs[id]?.zone === 'battlefield' && is(ch(s, s.objs[id]), 'Creature');
+  if (a == null || b == null || !ok(a) || !ok(b)) return; // 701.14b
+  const pw = id => Math.max(0, ch(s, s.objs[id]).p ?? 0);
+  dealDamages(s, a === b ? [{ src: a, target: a, n: 2 * pw(a) }] : [{ src: a, target: b, n: pw(a) }, { src: b, target: a, n: pw(b) }]); // 701.14c, d: not combat damage
 });

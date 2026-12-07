@@ -9,14 +9,15 @@ import { valid } from './forge/eval.js';
 
 // Keywords the rules code handles (combat, targeting, damage, state-based actions, timing).
 support(...['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender',
-  'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Protection', 'Landwalk', 'Infect', 'Wither'].map(k => `kw:${k}`));
+  'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Protection', 'Landwalk', 'Infect', 'Wither', 'Fear', 'Intimidate', 'Shadow', 'Horsemanship', 'Skulk', 'Changeling',
+  "HIDDEN CARDNAME can't block.", "HIDDEN CARDNAME can't attack or block.", "HIDDEN CARDNAME can't attack.", "HIDDEN This card doesn't untap during your next untap step."].map(k => `kw:${k}`));
 
 /** Who a target ref belongs to (attacked player, or controller of an attacked planeswalker/battle). */
 const defenderOf = (s, t) => (t == null ? null : isPlayerRef(t) ? seatOf(t) : s.objs[t]?.ctrl ?? null);
 
 export function canAttack(s, o) {
   const c = ch(s, o);
-  return is(c, 'Creature') && !o.tapped && (!sick(s, o) || hasKw(c, 'Haste')) && !hasKw(c, 'Defender') && !hasKw(c, "CARDNAME can't attack."); // 508.1a, 302.6
+  return is(c, 'Creature') && !o.tapped && (!sick(s, o) || hasKw(c, 'Haste')) && !hasKw(c, 'Defender') && !hasKw(c, "CARDNAME can't attack.") && !hasKw(c, "CARDNAME can't attack or block."); // 508.1a, 302.6
 }
 
 /** What the active player's creatures can attack: opponents and their planeswalkers and battles (802.1). */
@@ -63,7 +64,13 @@ export function declareAttackers(s) {
 export function canBlock(s, b, a) {
   const bc = ch(s, b), ac = ch(s, a);
   if (!is(bc, 'Creature') || b.tapped || cantBlock(s, b.id) || cantBeBlockedBy(s, a.id, b.id)) return false; // 509.1b
+  if (hasKw(bc, "CARDNAME can't block.") || hasKw(bc, "CARDNAME can't attack or block.")) return false;
   if (hasKw(ac, 'Flying') && !hasKw(bc, 'Flying') && !hasKw(bc, 'Reach')) return false;
+  if (hasKw(ac, 'Horsemanship') && !hasKw(bc, 'Horsemanship')) return false; // 702.31b
+  if (hasKw(ac, 'Shadow') !== hasKw(bc, 'Shadow')) return false; // 702.28b
+  if (hasKw(ac, 'Fear') && !is(bc, 'Artifact') && !bc.colors.includes('B')) return false; // 702.36b
+  if (hasKw(ac, 'Intimidate') && !is(bc, 'Artifact') && !bc.colors.some(x => ac.colors.includes(x))) return false; // 702.13b
+  if (hasKw(ac, 'Skulk') && (bc.p ?? 0) > (ac.p ?? 0)) return false; // 702.118b
   if (protectedFrom(s, ac, bc)) return false;
   if (hasKw(ac, 'Unblockable') || hasKw(ac, "CARDNAME can't be blocked.")) return false;
   for (const k of ac.keywords.filter(x => x.startsWith('Landwalk:'))) // 702.14c

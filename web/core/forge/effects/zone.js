@@ -2,7 +2,7 @@
 import { effect, affectedObjects, affectedPlayers } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
 import { move } from '../../zones.js';
-import { shuffleLibrary, isPlayerRef, seatOf, attach } from '../../ops.js';
+import { shuffleLibrary, isPlayerRef, seatOf, attach, addCounters } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch, log } from '../../state.js';
 import { modOf } from '../../statics.js';
@@ -23,6 +23,8 @@ function moveAll(s, sa, p, ids) {
   for (const id of ids) {
     const n = move(s, id, dest, moveOpts(s, sa, p));
     if (n) out.push(n.id);
+    // shortcut: the counters are put on right after the move, not as it enters (122.6); same events, but an "enters" replacement can't see them yet
+    if (n && p.WithCountersType) for (const type of p.WithCountersType.split(',')) addCounters(s, n.id, type.trim(), amount(s, sa, p.WithCountersAmount ?? 1));
   }
   if (p.RememberChanged) sa.remembered.push(...out);
   const live = out.filter(id => s.objs[id]?.zone === 'battlefield');
@@ -38,7 +40,7 @@ function moveAll(s, sa, p, ids) {
 
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal',
   'RememberChanged', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
-  'ShareLandType', 'Reorder', 'ForgetChanged', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect'], (s, sa, p) => {
+  'ShareLandType', 'Reorder', 'ForgetChanged', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount'], (s, sa, p) => {
   const origins = zones(p.Origin);
   const targetsPlayers = p.ValidTgts && (sa.targets[sa.cur] || []).some(isPlayerRef);
   if ((p.ValidTgts && !targetsPlayers) || (p.Defined && !p.DefinedPlayer)) { // Hidden$ with Defined$: those cards (Forge)
