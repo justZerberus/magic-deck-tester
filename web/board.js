@@ -1,0 +1,316 @@
+// The game board: battlefield, hand, stack, questions from the rules engine, card actions.
+import { html, useState } from './vendor/preact-htm.js';
+import { STEPS, STEP_NAMES, ZONE_NAMES } from './engine/game.js';
+import { analyze, typeMatch, manaOptions } from './engine/cards.js';
+import { COLORS } from './engine/mana.js';
+import { Sym, Text, Cost } from './ui.js';
+
+const cls = (...c) => c.filter(Boolean).join(' ');
+const named = (t, n) => String(t || '').replace(/~/g, n); // engine texts use ~ for the card's own name
+
+export function CardView({ game, id, onClick, sel, big }) {
+  const o = game.s.objs[id];
+  if (!o) return null;
+  const f = game.face(id), creature = game.is(id, 'creature'), onBf = game.zoneOf(id) === 'battlefield';
+  const counters = Object.entries(o.counters).filter(([, n]) => n);
+  return html`<div class=${cls('card', big && 'big', onBf && o.tapped && 'tapped', sel && 'sel', o.attacking != null && 'attacking')}
+      onClick=${() => onClick?.(id)} title=${f.name}>
+    ${f.image ? html`<img src=${f.image} alt=${f.name} loading="lazy" draggable="false" />`
+      : html`<div class="textcard"><b>${f.name}</b><small>${f.typeLine}</small><small>${f.text}</small></div>`}
+    ${o.cmdr && html`<span class="badge cmdr">♛</span>`}
+    ${counters.length > 0 && html`<span class="badge counters">${counters.map(([k, n]) => `${n}×${k === 'loyalty' ? '◆' : k}`).join(' ')}</span>`}
+    ${creature && onBf && html`<span class="badge pt">${game.power(id)}/${game.toughness(id)}</span>`}
+    ${creature && onBf && o.sick && !game.kw(id, 'haste') && html`<span class="badge sick">💤</span>`}
+    ${o.attached && html`<span class="badge att">⚙ ${game.nameOf(o.attached)}</span>`}
+  </div>`;
+}
+
+function Modal({ title, children, close, wide }) {
+  return html`<div class="overlay" onClick=${e => e.target === e.currentTarget && close?.()}>
+    <div class=${cls('modal', wide && 'wide')}>
+      <div class="modal-head"><b>${title}</b>${close && html`<button class="x" onClick=${close}>✕</button>`}</div>
+      <div class="modal-body">${children}</div>
+    </div></div>`;
+}
+
+/** Choose cards: exactly n (or up to max when `upTo`). */
+function Pick({ game, ids, n, upTo, onDone, label = 'Bestätigen' }) {
+  const [sel, setSel] = useState([]);
+  const toggle = id => setSel(sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id].slice(-n));
+  const ok = upTo ? sel.length <= n : sel.length === n;
+  return html`<div class="grid">${ids.map(id => html`<${CardView} key=${id} game=${game} id=${id} sel=${sel.includes(id)} onClick=${toggle} />`)}</div>
+    ${!ids.length && html`<p class="muted">Keine passenden Karten.</p>`}
+    <button class="primary wide" disabled=${!ok} onClick=${() => onDone(sel)}>${label} (${sel.length}/${n})</button>`;
+}
+
+function Scry({ game, p, answer }) {
+  const [top, setTop] = useState(p.ids);
+  const [bottom, setBottom] = useState([]);
+  const flip = id => top.includes(id) ? (setTop(top.filter(x => x !== id)), setBottom([...bottom, id])) : (setBottom(bottom.filter(x => x !== id)), setTop([...top, id]));
+  const up = i => { const t = [...top]; [t[i - 1], t[i]] = [t[i], t[i - 1]]; setTop(t); };
+  return html`<p class="muted">Antippen: ${p.surveil ? 'auf den Friedhof' : 'unter die Bibliothek'} legen. Links = oberste Karte.</p>
+    <b>Oben</b><div class="grid">${top.map((id, i) => html`<div class="pickwrap" key=${id}><${CardView} game=${game} id=${id} onClick=${flip} />
+      ${i > 0 && html`<button class="small" onClick=${() => up(i)}>◀</button>`}</div>`)}</div>
+    <b>${p.surveil ? 'Friedhof' : 'Unten'}</b><div class="grid">${bottom.map(id => html`<${CardView} key=${id} game=${game} id=${id} onClick=${flip} />`)}</div>
+    <button class="primary wide" onClick=${() => answer({ top, bottom })}>Fertig</button>`;
+}
+
+function PromptDialog({ game, act }) {
+  const p = game.s.prompt, s = game.s;
+  const answer = v => act(g => g.answer(v));
+  const src = p.src && s.objs[p.src] && html`<div class="center"><${CardView} game=${game} id=${p.src} /></div>`;
+  let body;
+  switch (p.type) {
+    case 'mulligan':
+      body = html`<div class="grid">${s.zones.hand.map(id => html`<${CardView} key=${id} game=${game} id=${id} />`)}</div>
+        <div class="row end"><button onClick=${() => answer('mull')}>Mulligan</button><button class="primary" onClick=${() => answer('keep')}>Behalten</button></div>`;
+      break;
+    case 'bottom': case 'discard':
+      body = html`<${Pick} game=${game} ids=${s.zones.hand} n=${p.n} onDone=${answer} />`;
+      break;
+    case 'legend':
+      body = html`<${Pick} game=${game} ids=${p.ids} n=${1} onDone=${ids => answer(ids[0])} label="Diese behalten" />`;
+      break;
+    case 'search': {
+      const ids = s.zones.library.filter(id => typeMatch(game.face(id).typeLine, p.filter)).sort((a, b) => game.nameOf(a).localeCompare(game.nameOf(b)));
+      body = html`<p class="muted">Ziel: ${p.dest === 'split' ? '1. Karte getappt aufs Schlachtfeld, 2. auf die Hand' : ZONE_NAMES[p.dest] || 'oben auf die Bibliothek'}${p.tapped ? ' (getappt)' : ''}. Danach wird gemischt.</p>
+        <${Pick} game=${game} ids=${ids} n=${p.max} upTo=${true} onDone=${answer} label="Nehmen" />`;
+      break;
+    }
+    case 'scry': body = html`<${Scry} game=${game} p=${p} answer=${answer} />`; break;
+    case 'chooseOpp':
+      body = html`<div class="row">${s.opps.map((o, i) => !o.out && html`<button onClick=${() => answer(i)}>${o.name} (${o.life})</button>`)}</div>`;
+      break;
+    default: // yesno, commanderZone
+      body = html`${src}<div class="row end"><button onClick=${() => answer(false)}>Nein</button><button class="primary" onClick=${() => answer(true)}>Ja</button></div>`;
+  }
+  return html`<${Modal} title=${p.text} wide=${['mulligan', 'bottom', 'discard', 'search', 'scry', 'legend'].includes(p.type)}>${body}</${Modal}>`;
+}
+
+function Banner({ game, act }) {
+  const p = game.s.prompt, name = p.src ? game.nameOf(p.src) : '';
+  return html`<div class="banner">
+    <div><b>${name}</b> <${Text} t=${named(p.text, name)} /></div>
+    ${p.type === 'manual'
+      ? html`<div class="muted small">Führe das von Hand aus (Karten antippen, Menü ☰) und tippe dann auf „Erledigt“.</div>
+        <div class="row end"><button class="primary" onClick=${() => act(g => g.answer(true))}>Erledigt</button></div>`
+      : html`<div class="row end"><button onClick=${() => act(g => g.answer(false))}>Nicht bezahlen</button>
+        <button class="primary" onClick=${() => act(g => g.answer(true))}>Bezahlen <${Text} t=${p.cost} /></button></div>`}
+  </div>`;
+}
+
+function Sheet({ game, id, act, close, onEquip }) {
+  const [x, setX] = useState(0);
+  const o = game.s.objs[id];
+  if (!o) return null;
+  const zone = game.zoneOf(id), c = game.card(id), a = game.info(id), f = game.face(id);
+  const acts = [];
+  const add = (label, run, keep = false, primary = false) => acts.push({ label, run, keep, primary });
+  const fromHandish = zone === 'hand' || zone === 'command' || (zone === 'exile' && o.adventure);
+  let needsX = false;
+  if (fromHandish) {
+    for (const fi of game.castFaces(id)) {
+      const cf = c.faces[fi], fa = analyze(cf, c), multi = c.faces.length > 1 ? `: ${cf.name}` : '';
+      if (fa.types.includes('land')) { if (zone === 'hand') add(`Land spielen${multi}`, g => g.playLand(id, fi), false, true); continue; }
+      const cost = game.costOf(id, fi);
+      needsX ||= cost.includes('X');
+      add(html`Wirken${multi} <${Cost} cost=${cost} />`, g => g.cast(id, { face: fi, x }), false, true);
+    }
+    if (zone === 'hand' && a.cycling) add(html`${a.cycling.type || ''}Umwandeln <${Cost} cost=${a.cycling.cost} />`, g => g.cycle(id));
+  }
+  if (zone === 'graveyard' && a.flashback) {
+    needsX ||= a.flashback.includes('X');
+    add(html`Rückblende <${Cost} cost=${a.flashback} />`, g => g.cast(id, { flashback: true, x }), false, true);
+  }
+  if (zone === 'battlefield') {
+    a.mana.forEach((ab, ai) => {
+      const opts = manaOptions(ab, game.s.identity);
+      if (opts) opts.forEach((opt, oi) => add(html`<${Text} t=${named(ab.costText, f.name)} /> → <${Cost} cost=${opt} />`, g => g.tapForMana(id, ai, oi), false, true));
+      else add(html`<${Text} t=${named(ab.costText, f.name)} />: Add <${Text} t=${ab.add} />`, g => g.tapForMana(id, ai, 0));
+    });
+    a.abilities.forEach((ab, i) => { needsX ||= ab.cost.mana.includes('X'); add(html`<${Text} t=${named(ab.costText, f.name)} />: <${Text} t=${named(ab.effect, f.name)} />`, g => g.activate(id, i, x)); });
+    a.loyalty.forEach((ab, i) => { needsX ||= ab.delta.includes('X'); add(html`[${ab.delta}]: <${Text} t=${named(ab.effect, f.name)} />`, g => g.loyalty(id, i, x)); });
+    if (a.equip) add(html`Ausrüsten <${Cost} cost=${a.equip} /> …`, null);
+    add(o.tapped ? 'Enttappen' : 'Tappen', g => g.toggleTap(id), true);
+    if (c.faces.length > 1 && c.layout !== 'split' && c.layout !== 'adventure') add('Andere Seite (transformieren)', g => g.transform(id), true);
+    add('Kopie als Spielstein', g => g.copyToken(id));
+  }
+  const run = act_ => {
+    if (!act_.run) { onEquip(id); close(); return; }
+    act(act_.run);
+    if (!act_.keep) close();
+  };
+  const counter = (kind, label) => html`<div class="row counter">${label}
+    <button onClick=${() => act(g => g.addCounter(id, kind, -1))}>−</button><b>${o.counters[kind] || 0}</b>
+    <button onClick=${() => act(g => g.addCounter(id, kind, 1))}>+</button></div>`;
+  const moves = ['hand', 'battlefield', 'graveyard', 'exile', 'command'].filter(z => z !== zone && (z !== 'command' || o.cmdr));
+  return html`<${Modal} title=${f.name} close=${close}>
+    <div class="sheet-top">
+      <div class="faces">${c.faces.filter(cf => cf.image).map(cf => html`<img class="cardimg" src=${cf.image} alt=${cf.name} />`)}</div>
+      <div class="oracle">
+        ${c.faces.map(cf => html`<div><b>${cf.name}</b> <${Text} t=${cf.manaCost} /><div class="muted">${cf.typeLine}</div>
+          ${cf.text.split('\n').map(l => html`<p><${Text} t=${l} /></p>`)}
+          ${cf.power != null && html`<p><b>${cf.power}/${cf.toughness}</b></p>`}${cf.loyalty != null && html`<p>Loyalität ${cf.loyalty}</p>`}</div>`)}
+        <div class="muted small">Zone: ${ZONE_NAMES[zone] || '–'}</div>
+      </div>
+    </div>
+    ${needsX && html`<div class="row counter">X = <button onClick=${() => setX(Math.max(0, x - 1))}>−</button><b>${x}</b><button onClick=${() => setX(x + 1)}>+</button></div>`}
+    <div class="actions">${acts.map(ac => html`<button class=${ac.primary ? 'primary' : ''} onClick=${() => run(ac)}>${ac.label}</button>`)}</div>
+    ${zone === 'battlefield' && html`<details><summary>Marken & Werte</summary>
+      ${counter('+1/+1', '+1/+1-Marken')}${counter('-1/-1', '−1/−1-Marken')}
+      ${a.types.includes('planeswalker') && counter('loyalty', 'Loyalität')}${counter('charge', 'Sonstige Marken')}
+      <div class="row counter">Bis Zugende
+        <button onClick=${() => act(g => g.modify(id, -1, -1))}>−1/−1</button><button onClick=${() => act(g => g.modify(id, 1, 1))}>+1/+1</button>
+        <button onClick=${() => act(g => g.modify(id, 1, 0))}>+1/+0</button></div>
+    </details>`}
+    ${zone === 'battlefield' && a.lines.length > 0 && html`<details><summary>Fähigkeit/Auslöser manuell auf den Stapel</summary>
+      <div class="actions">${a.lines.map(l => html`<button onClick=${() => { act(g => g.triggerText(id, l)); close(); }}><${Text} t=${named(l, f.name)} /></button>`)}</div></details>`}
+    <details><summary>Bewegen nach …</summary><div class="actions">
+      ${moves.map(z => html`<button onClick=${() => { act(g => g.moveTo(id, z)); close(); }}>${ZONE_NAMES[z]}</button>`)}
+      ${zone !== 'library' && html`<button onClick=${() => { act(g => g.moveTo(id, 'library', { top: true })); close(); }}>Bibliothek (oben)</button>
+      <button onClick=${() => { act(g => g.moveTo(id, 'library', { top: false })); close(); }}>Bibliothek (unten)</button>`}
+    </div></details>
+  </${Modal}>`;
+}
+
+function ZoneViewer({ game, zone, onCard, close, act }) {
+  const ids = zone === 'library' ? game.s.zones.library : [...game.s.zones[zone]].reverse();
+  return html`<${Modal} title=${`${ZONE_NAMES[zone]} (${ids.length})`} close=${close} wide>
+    ${zone === 'library' && html`<p class="muted">Oberste Karte zuerst. Nur ansehen, wenn ein Effekt das erlaubt.</p>
+      <button onClick=${() => { act(g => g.doStep({ op: 'shuffle' })); close(); }}>Mischen & schließen</button>`}
+    <div class="grid">${ids.map(id => html`<${CardView} key=${id} game=${game} id=${id} onClick=${onCard} />`)}</div>
+  </${Modal}>`;
+}
+
+function Menu({ game, act, close, openZone, setPoolEdit, setLog, onExit, onRestart }) {
+  const run = fn => { act(fn); close(); };
+  const custom = () => {
+    const v = prompt('Kreatur-Spielstein: Stärke/Widerstand Name (z. B. „2/2 Zombie“)', '1/1 Soldier');
+    const m = v?.match(/^(\d+)\/(\d+)\s*(.*)$/);
+    if (m) run(g => g.creatureToken(+m[1], +m[2], m[3] || 'Token'));
+  };
+  return html`<${Modal} title="Menü" close=${close}>
+    <div class="actions">
+      <button onClick=${() => run(g => g.drawCards(1))}>Karte ziehen</button>
+      <button onClick=${() => run(g => g.doStep({ op: 'scry', n: 1 }))}>Hellsicht 1</button>
+      <button onClick=${() => run(g => g.doStep({ op: 'mill', n: 1 }))}>Oberste Karte in den Friedhof</button>
+      <button onClick=${() => { close(); openZone('library'); }}>Bibliothek durchsehen</button>
+      <button onClick=${() => run(g => g.doStep({ op: 'shuffle' }))}>Bibliothek mischen</button>
+      ${['treasure', 'clue', 'food'].map(k => html`<button onClick=${() => run(g => g.token(k))}>${{ treasure: 'Schatz', clue: 'Hinweis', food: 'Nahrung' }[k]}-Spielstein</button>`)}
+      <button onClick=${custom}>Kreatur-Spielstein …</button>
+      <button onClick=${() => { close(); setPoolEdit(true); }}>Manapool bearbeiten</button>
+      <button onClick=${() => { close(); setLog(true); }}>Protokoll</button>
+      <button onClick=${() => { if (confirm('Neues Spiel mit diesem Deck starten?')) { close(); onRestart(); } }}>Neues Spiel</button>
+      <button onClick=${onExit}>Zur Deckliste</button>
+    </div>
+  </${Modal}>`;
+}
+
+function Stepper({ label, value, onChange }) {
+  return html`<div class="row counter">${label}
+    ${[-5, -1].map(d => html`<button onClick=${() => onChange(d)}>${d}</button>`)}<b>${value}</b>
+    ${[1, 5].map(d => html`<button onClick=${() => onChange(d)}>+${d}</button>`)}</div>`;
+}
+
+export function Board({ game, act, undo, canUndo, onExit, onRestart }) {
+  const s = game.s;
+  const [sheet, setSheet] = useState(null);
+  const [zone, setZone] = useState(null);
+  const [menu, setMenu] = useState(false);
+  const [poolEdit, setPoolEdit] = useState(false);
+  const [log, setLog] = useState(false);
+  const [life, setLife] = useState(false);
+  const [attack, setAttack] = useState({});
+  const [target, setTarget] = useState(s.opps.findIndex(o => !o.out));
+  const [equipFor, setEquipFor] = useState(null);
+
+  const sheetOpen = sheet && s.objs[sheet];
+  window.boardBack = () => {
+    for (const [open, shut] of [[sheetOpen, setSheet], [zone, setZone], [menu, setMenu], [poolEdit, setPoolEdit], [log, setLog], [life, setLife], [equipFor, setEquipFor]]) {
+      if (open) { shut(open === true ? false : null); return true; }
+    }
+    return false;
+  };
+
+  const attackMode = s.step === 'combat_attack' && !s.stack.length && !s.prompt && !game.attackers().length;
+  const click = id => {
+    if (equipFor && game.zoneOf(id) === 'battlefield') { act(g => g.equip(equipFor, id)); setEquipFor(null); return; }
+    if (attackMode && game.canAttack(id)) {
+      const t = s.opps[target]?.out ? s.opps.findIndex(o => !o.out) : target;
+      const next = { ...attack };
+      if (id in next) delete next[id]; else next[id] = t;
+      setAttack(next);
+      return;
+    }
+    setSheet(id);
+  };
+
+  const bf = s.zones.battlefield;
+  const groups = [
+    ['Kreaturen', bf.filter(id => game.is(id, 'creature'))],
+    ['Weitere bleibende Karten', bf.filter(id => !game.is(id, 'creature') && !game.is(id, 'land'))],
+    ['Länder', bf.filter(id => game.is(id, 'land') && !game.is(id, 'creature'))],
+  ];
+  const top = s.stack.at(-1);
+  let i = STEPS.indexOf(s.step) + 1;
+  if (s.step === 'combat_attack' && !game.attackers().length) i = STEPS.indexOf('combat_end');
+  if (s.step === 'combat_attack' && game.attackers().length) i = STEPS.indexOf('combat_damage');
+  const nextLabel = top ? `Auflösen: ${top.name}` : STEPS[i] === 'cleanup' || !STEPS[i] ? 'Zug beenden' : `Weiter: ${STEP_NAMES[STEPS[i]]}`;
+  const nAttack = Object.keys(attack).filter(id => game.canAttack(id)).length;
+  const modal = s.prompt?.modal;
+
+  return html`<div class="board">
+    <header class="top">
+      <button class="icon" onClick=${() => setMenu(true)} aria-label="Menü">☰</button>
+      <div class="turn"><b>Zug ${s.turn}</b> · ${STEP_NAMES[s.step]}</div>
+      <button class="life" onClick=${() => setLife(true)}>❤ ${s.life}${s.poison ? ` ☠${s.poison}` : ''}</button>
+    </header>
+    <div class="opps">${s.opps.map((o, k) => html`<button class=${cls('opp', o.out && 'out', attackMode && k === target && 'target')}
+        onClick=${() => attackMode ? setTarget(k) : setLife(true)}>${o.name}: ${o.life}${o.poison ? ` ☠${o.poison}` : ''}${Object.values(o.cmd).some(Boolean) ? ` ♛${Math.max(...Object.values(o.cmd))}` : ''}</button>`)}</div>
+    ${(s.over || s.won > 0) && html`<div class=${cls('result', s.won && !s.over ? 'win' : 'lose')}>
+      ${s.won && !s.over ? `🎉 Alle Gegner besiegt in Zug ${s.won}!` : s.over} <button onClick=${onRestart}>Neues Spiel</button></div>`}
+    <div class="zones">
+      ${s.zones.command.map(id => html`<${CardView} key=${id} game=${game} id=${id} onClick=${click} />`)}
+      ${['library', 'graveyard', 'exile'].map(z => html`<button class="zone" onClick=${() => setZone(z)}>${ZONE_NAMES[z]}<b>${s.zones[z].length}</b></button>`)}
+      <button class="zone pool" onClick=${() => setPoolEdit(true)}>Mana
+        <span>${[...COLORS, 'C'].filter(c => s.pool[c]).map(c => html`<${Sym} s=${c} />${s.pool[c]} `)}${![...COLORS, 'C'].some(c => s.pool[c]) && '–'}</span></button>
+    </div>
+    <main class="field">
+      ${groups.map(([title, ids]) => ids.length > 0 && html`<section><h3>${title}</h3><div class="cards">
+        ${ids.map(id => html`<${CardView} key=${id} game=${game} id=${id} onClick=${click} sel=${id in attack && attackMode} />`)}</div></section>`)}
+      ${!bf.length && html`<p class="muted center">Schlachtfeld ist leer. Tippe auf eine Handkarte, um sie zu spielen.</p>`}
+    </main>
+    ${s.stack.length > 0 && html`<div class="stack"><h3>Stapel</h3>${[...s.stack].reverse().map((it, k) => html`<div class=${cls('item', k === 0 && 'top')} key=${it.sid}>
+        <div><b>${it.name}</b> <span class="muted">${{ spell: 'Zauberspruch', trigger: 'Auslöser', ability: 'Fähigkeit' }[it.kind]}</span>
+          ${it.kind !== 'spell' && html`<div class="small"><${Text} t=${named(it.cond ? `(Wenn ${it.cond}) ${it.text}` : it.text, it.name)} /></div>`}</div>
+        <button class="small" title="Vom Stapel entfernen (z. B. neutralisiert)" onClick=${() => act(g => g.removeStack(it.sid))}>✕</button></div>`)}</div>`}
+    ${equipFor && html`<div class="banner">Wähle eine Kreatur für ${game.nameOf(equipFor)}. <button onClick=${() => setEquipFor(null)}>Abbrechen</button></div>`}
+    ${attackMode && html`<div class="banner">Angreifer antippen, Ziel oben wählen (${s.opps[target]?.name}).
+      <button class="primary" disabled=${!nAttack} onClick=${() => { act(g => g.attack(Object.fromEntries(Object.entries(attack).filter(([id]) => game.canAttack(id))))); setAttack({}); }}>Angreifen (${nAttack})</button></div>`}
+    ${s.prompt && !modal && html`<${Banner} game=${game} act=${act} />`}
+    <div class="hand">${s.zones.hand.map(id => html`<${CardView} key=${id} game=${game} id=${id} onClick=${click} big />`)}</div>
+    <footer class="actionsbar">
+      <button class="icon" disabled=${!canUndo} onClick=${undo} aria-label="Rückgängig">↶</button>
+      <button class="primary grow" disabled=${!!s.prompt} onClick=${() => act(g => g.pass())}>${nextLabel}</button>
+      ${s.step === 'main1' && !top && html`<button disabled=${!!s.prompt} onClick=${() => act(g => g.advance('combat_attack'))}>⚔ Kampf</button>`}
+      <button disabled=${!!s.prompt} onClick=${() => act(g => g.advance('next'))}>Zugende ⏭</button>
+    </footer>
+
+    ${zone && html`<${ZoneViewer} game=${game} zone=${zone} act=${act} close=${() => setZone(null)} onCard=${setSheet} />`}
+    ${menu && html`<${Menu} game=${game} act=${act} close=${() => setMenu(false)} openZone=${setZone} setPoolEdit=${setPoolEdit} setLog=${setLog} onExit=${onExit} onRestart=${onRestart} />`}
+    ${poolEdit && html`<${Modal} title="Manapool" close=${() => setPoolEdit(false)}>
+      <p class="muted">Mana verfällt am Ende jedes Schritts. Hier kannst du Mana aus Effekten hinzufügen, die nicht automatisch erkannt werden.</p>
+      ${[...COLORS, 'C'].map(c => html`<div class="row counter"><${Sym} s=${c} />
+        <button onClick=${() => act(g => g.poolAdd(c, -1))}>−</button><b>${s.pool[c]}</b><button onClick=${() => act(g => g.poolAdd(c, 1))}>+</button></div>`)}
+    </${Modal}>`}
+    ${life && html`<${Modal} title="Lebenspunkte" close=${() => setLife(false)}>
+      <${Stepper} label="Du" value=${s.life} onChange=${d => act(g => g.lifeDelta(d))} />
+      <${Stepper} label="Gift" value=${s.poison} onChange=${d => act(g => { g.s.poison = Math.max(0, g.s.poison + d); g.run(); })} />
+      ${s.opps.map((o, k) => html`<${Stepper} label=${o.name} value=${o.life} onChange=${d => act(g => g.oppDelta(k, 'life', d))} />
+        ${Object.entries(o.cmd).map(([cid, d]) => html`<div class="muted small">Commanderschaden von ${game.nameOf(cid)}: ${d}</div>`)}`)}
+    </${Modal}>`}
+    ${log && html`<${Modal} title="Protokoll" close=${() => setLog(false)}><ul class="log">${s.log.map(l => html`<li>${l}</li>`)}</ul></${Modal}>`}
+    ${sheetOpen && html`<${Sheet} game=${game} id=${sheet} act=${act} close=${() => setSheet(null)} onEquip=${setEquipFor} />`}
+    ${modal && html`<${PromptDialog} game=${game} act=${act} />`}
+  </div>`;
+}

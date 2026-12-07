@@ -1,0 +1,125 @@
+// Deck list and deck editor (import, Scryfall lookup, Commander checks).
+import { html, useState } from './vendor/preact-htm.js';
+import { db, saveDb, load, save, toast } from './ui.js';
+import { parseDeck, validate, canBeCommander, key } from './engine/deck.js';
+import { fetchCards } from './engine/scryfall.js';
+
+export const loadDecks = () => load('mdt.decks', []);
+export const saveDecks = d => save('mdt.decks', d);
+
+/** Fetch every card of the list that is not cached yet. Returns names Scryfall doesn't know. */
+export async function ensureCards(entries, onProgress) {
+  const need = entries.map(e => e.name).filter(n => !db[key(n)]);
+  if (!need.length) return [];
+  const { found, missing } = await fetchCards(need, fetch, onProgress);
+  Object.assign(db, found);
+  saveDb();
+  return missing;
+}
+
+export function DeckList({ onPlay, onEdit, onResume, hasGame, settings, setSettings }) {
+  const decks = loadDecks();
+  const opp = n => setSettings({ ...settings, opponents: Math.min(5, Math.max(1, settings.opponents + n)) });
+  return html`<div class="page">
+    <h1>Magic Deck Tester</h1>
+    <p class="muted">Commander-Decks im Solo-Modus testen: Deckliste einfügen, Züge regelgetreu durchspielen, Auslöser werden abgefragt.</p>
+    ${hasGame && html`<button class="primary wide" onClick=${onResume}>▶ Spiel fortsetzen</button>`}
+    <div class="row setting">Gegner am Tisch:
+      <button onClick=${() => opp(-1)}>−</button><b>${settings.opponents}</b><button onClick=${() => opp(1)}>+</button>
+      <span class="muted">${settings.opponents === 1 ? '1 gegen 1: erster Zug ohne Ziehen' : 'Mehrspieler: erster Mulligan frei, Zug 1 mit Ziehen'}</span>
+    </div>
+    <h2>Deine Decks</h2>
+    ${!decks.length && html`<p class="muted">Noch keine Decks. Lege eins an.</p>`}
+    <ul class="decks">${decks.map(d => html`<li key=${d.id}>
+      <div><b>${d.name}</b><div class="muted">${d.commanders.join(' & ') || 'kein Commander'} · ${d.count} Karten</div></div>
+      <div class="row"><button onClick=${() => onEdit(d)}>Bearbeiten</button><button class="primary" onClick=${() => onPlay(d)}>Spielen</button></div>
+    </li>`)}</ul>
+    <button class="wide" onClick=${() => onEdit(null)}>+ Neues Deck</button>
+    <footer class="muted small">Kartendaten und Bilder: <a href="https://scryfall.com" target="_blank">Scryfall</a>.
+      Magic Deck Tester ist inoffizieller Fan-Content gemäß der Fan Content Policy und nicht von Wizards of the Coast genehmigt oder unterstützt.
+      Teile der verwendeten Materialien sind Eigentum von Wizards of the Coast. © Wizards of the Coast LLC.</footer>
+  </div>`;
+}
+
+export function DeckEditor({ deck, onDone, onPlay }) {
+  const [name, setName] = useState(deck?.name || '');
+  const [text, setText] = useState(deck?.text || '');
+  const [cmd, setCmd] = useState(deck?.commanders || []);
+  const [check, setCheck] = useState(null); // {missing, warnings, candidates}
+  const [busy, setBusy] = useState('');
+
+  const readFile = e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    f.text().then(t => { setText(t); if (!name) setName(f.name.replace(/\.\w+$/, '')); });
+  };
+
+  async function verify(t = text, chosen = cmd) {
+    const entries = parseDeck(t);
+    if (!entries.length) { toast('Die Deckliste ist leer.'); return null; }
+    setBusy('Lade Karten von Scryfall …');
+    try {
+      const missing = await ensureCards(entries, (i, n) => setBusy(`Lade Karten von Scryfall … ${i}/${n}`));
+      const candidates = entries.filter(e => db[key(e.name)] && canBeCommander(db[key(e.name)])).map(e => e.name);
+      let commanders = chosen.filter(c => entries.some(e => key(e.name) === key(c)));
+      if (!commanders.length) commanders = entries.filter(e => e.commander).map(e => e.name);
+      setCmd(commanders);
+      const result = { entries, missing, candidates, warnings: validate(entries, db, commanders) };
+      setCheck(result);
+      return { ...result, commanders };
+    } catch (e) {
+      toast(`Scryfall nicht erreichbar (${e.message}). Internetverbindung prüfen.`);
+      return null;
+    } finally { setBusy(''); }
+  }
+
+  const toggleCmd = n => {
+    const next = cmd.includes(n) ? cmd.filter(c => c !== n) : [...cmd, n].slice(-2);
+    setCmd(next);
+    if (check) setCheck({ ...check, warnings: validate(check.entries, db, next) });
+  };
+
+  async function store(play) {
+    const r = await verify();
+    if (!r) return;
+    if (play && !r.commanders.length) { toast('Bitte zuerst einen Commander wählen.'); return; }
+    const d = {
+      id: deck?.id || String(Date.now()), name: name.trim() || r.commanders[0] || 'Neues Deck', text,
+      commanders: r.commanders, count: r.entries.reduce((n, e) => n + e.qty, 0),
+    };
+    saveDecks([...loadDecks().filter(x => x.id !== d.id), d]);
+    play ? onPlay(d) : onDone();
+  }
+
+  const remove = () => {
+    if (!confirm(`Deck „${deck.name}“ löschen?`)) return;
+    saveDecks(loadDecks().filter(x => x.id !== deck.id));
+    onDone();
+  };
+
+  return html`<div class="page">
+    <h1>${deck ? 'Deck bearbeiten' : 'Neues Deck'}</h1>
+    <label>Name<input value=${name} onInput=${e => setName(e.target.value)} placeholder="z. B. Krenko Goblins" /></label>
+    <label class="file">Deckliste aus Datei (.txt) laden<input type="file" accept=".txt,.dek,.csv,text/plain" onChange=${readFile} /></label>
+    <label>Deckliste (Moxfield, Archidekt, ManaBox, MTGA oder „1 Sol Ring“ je Zeile)
+      <textarea rows="12" value=${text} onInput=${e => { setText(e.target.value); setCheck(null); }}
+        placeholder=${'Commander\n1 Krenko, Mob Boss\n\nDeck\n1 Sol Ring\n30 Mountain\n…'}></textarea></label>
+    <button class="wide" disabled=${!!busy} onClick=${() => verify()}>${busy || 'Karten laden & Deck prüfen'}</button>
+    ${check && html`<div class="check">
+      <p><b>${check.entries.reduce((n, e) => n + e.qty, 0)}</b> Karten, ${check.entries.length} verschiedene.</p>
+      ${check.missing.length > 0 && html`<p class="bad">Nicht gefunden: ${check.missing.join(', ')}</p>`}
+      <p><b>Commander</b> (max. 2):</p>
+      ${check.candidates.length ? html`<div class="chips">${check.candidates.map(n => html`
+        <button class=${cmd.includes(n) ? 'chip on' : 'chip'} onClick=${() => toggleCmd(n)}>${n}</button>`)}</div>`
+        : html`<p class="bad">Keine legendäre Kreatur in der Liste.</p>`}
+      ${check.warnings.length ? html`<ul class="warn">${check.warnings.map(w => html`<li>${w}</li>`)}</ul>`
+        : html`<p class="good">✓ Deck ist Commander-legal.</p>`}
+    </div>`}
+    <div class="row end">
+      ${deck && html`<button class="danger" onClick=${remove}>Löschen</button>`}
+      <button onClick=${onDone}>Abbrechen</button>
+      <button disabled=${!!busy} onClick=${() => store(false)}>Speichern</button>
+      <button class="primary" disabled=${!!busy} onClick=${() => store(true)}>Speichern & Spielen</button>
+    </div>
+  </div>`;
+}
