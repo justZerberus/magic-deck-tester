@@ -173,8 +173,14 @@ function YesNo({ v, q, answer }) {
       <button class=${q.default ? 'primary confirm' : ''} onClick=${() => answer(true)}>${yes}</button></div>`;
 }
 
-const DIALOGS = { choose: Choose, mode: Modes, number: NumberPick, order: Order, pay: Pay, attackers: Attackers, blockers: Blockers, damage: Damage, yesno: YesNo };
-const WIDE = ['choose', 'attackers', 'blockers'];
+function Look({ v, q, answer }) {
+  return html`<div class="grid">${q.options.map(id => html`<${CardView} key=${id} v=${v} id=${id} />`)}</div>
+    ${!q.options.length && html`<p class="muted">Keine Karten.</p>`}
+    <${Confirm} onClick=${() => answer(true)}>OK</${Confirm}>`;
+}
+
+const DIALOGS = { look: Look, choose: Choose, mode: Modes, number: NumberPick, order: Order, pay: Pay, attackers: Attackers, blockers: Blockers, damage: Damage, yesno: YesNo };
+const WIDE = ['choose', 'attackers', 'blockers', 'look'];
 
 function AskDialog({ v, send, hide }) {
   const q = v.decision.ask, D = DIALOGS[q.kind] || YesNo;

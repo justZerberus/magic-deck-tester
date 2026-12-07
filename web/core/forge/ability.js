@@ -112,7 +112,8 @@ export function overloadTargets(s, sa, tree) {
 
 /** 601.2c: choose targets for every node of the tree that targets. Throws Illegal if a required target is missing. */
 /** payable(targets): false if the cost could not be paid with these targets (601.2f reductions that depend on them). */
-export function chooseTargets(s, sa, tree, seat, payable = null) {
+/** keep: earlier targets by ability key, preselected if still possible (707.10c: a copy may keep any of its targets). */
+export function chooseTargets(s, sa, tree, seat, payable = null, keep = null) {
   for (const { key, p } of tree) {
     if (!p.ValidTgts) continue;
     sa.chain.push(key);
@@ -122,8 +123,9 @@ export function chooseTargets(s, sa, tree, seat, payable = null) {
     const free = opts.filter(o => !used.includes(String(o)));
     if (free.length < min) throw new Illegal(`Keine gültigen Ziele (${p.TgtPrompt || p.ValidTgts})`);
     const ok = payable ? free.filter(t => payable([t])) : free;
+    const old = keep?.[key]?.filter(r => free.some(o => String(o) === String(r)));
     sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`, options: free, min, max: Math.min(max, free.length), target: true, harmful: harmful(p),
-      default: defaultTargets(s, sa, p, ok.length >= min ? ok : free, min),
+      default: old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min),
       validate: payable && (v => (payable(v) ? null : 'Mit diesem Ziel sind die Kosten nicht bezahlbar')) });
   }
   sa.chain = [];

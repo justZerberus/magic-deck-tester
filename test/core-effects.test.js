@@ -7,6 +7,7 @@ import { act, legalActions, answerDefault } from '../web/core/game.js';
 import { ch } from '../web/core/state.js';
 import { canBlock } from '../web/core/combat.js';
 import { dealDamage } from '../web/core/ops.js';
+import { view } from '../web/core/view.js';
 
 const lands = (name, n) => Array(n).fill(name);
 const c = (s, name, zone = 'battlefield') => ch(s, s.objs[find(s, name, zone)]);
@@ -77,6 +78,31 @@ test('effects: Fact or Fiction: an opponent separates, you choose a pile', () =>
   assert.equal(s.players[0].hand.length, 4);
   assert.ok(find(s, 'Forest', 'graveyard'));
   assert.deepEqual(s.players[0].library.map(id => s.objs[id].def), ['wastes']);
+});
+
+test('effects: Fact or Fiction with two opponents: you choose who separates', () => {
+  let s = table([{ hand: ['Fact or Fiction'], battlefield: lands('Island', 4), library: ['Forest', 'Island', 'Mountain', 'Plains', 'Swamp', 'Wastes'] }, {}, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Fact or Fiction') });
+  s = passRound(s);
+  assert.deepEqual([s.decision.seat, s.decision.ask.options], [0, ['p1', 'p2']]);
+  s = answer(s, ['p2']);
+  assert.equal(s.decision.seat, 2, 'the chosen opponent separates');
+});
+
+test('effects: look at a hand: only the looking player sees the cards (Gitaxian Probe)', () => {
+  let s = table([{ hand: ['Gitaxian Probe'], battlefield: ['Island'], library: ['Forest'] }, { hand: ['Lightning Bolt', 'Mountain'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Gitaxian Probe') });
+  s = answer(s, ['p1']);
+  s = settle(s);
+  s = passRound(s);
+  assert.equal(s.decision.ask.kind, 'look');
+  assert.deepEqual(s.decision.ask.options, s.players[1].hand);
+  assert.ok(view(s, 0).objs[find(s, 'Lightning Bolt', 'hand')], 'the looking player sees the card');
+  assert.ok(!view(s, 1).decision.ask, 'the other player gets no question');
+  assert.match(s.log.at(-1), /sieht sich die Hand von .* an/);
+  assert.ok(!s.log.some(l => l.includes('Lightning Bolt')), 'the public log names no card');
+  s = answer(s, true);
+  assert.equal(s.players[0].hand.length, 1, 'then draws a card');
 });
 
 test('effects: untap up to three lands (Frantic Search)', () => {

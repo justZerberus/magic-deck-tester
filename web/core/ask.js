@@ -29,6 +29,7 @@ export const answersUsed = () => rt.i;
  *   blockers  {options: [{id, attackers}]}  -> [{id, attacker}]
  *   damage  {amount, recipients, lethal}    -> {ref: n}
  *   order   {options: [ref]}                -> [ref] (all, in order)
+ *   look    {options: [ref]}                -> true         (hidden cards shown to this player only, e.g. "look at a hand")
  * A choose/mode question with no real choice (exactly min = max options) is answered without asking.
  */
 export function ask(s, q) {
@@ -65,6 +66,9 @@ function check(q, v) {
       break;
     case 'yesno':
       if (typeof v !== 'boolean') bad('ja oder nein');
+      break;
+    case 'look':
+      if (v !== true) bad('bestätigen');
       break;
   }
   if (q.validate) { const err = q.validate(v); if (err) bad(err); }

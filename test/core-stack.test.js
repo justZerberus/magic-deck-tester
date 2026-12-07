@@ -66,6 +66,7 @@ test('stack: copy a spell with new targets and return the original (Narset\'s Re
   s = passRound(s);
   assert.equal(s.decision.ask.prompt, 'Neue Ziele für die Kopie wählen?');
   s = answer(s, true);
+  assert.deepEqual(s.decision.ask.default, ['p0'], '707.10c: the old target is preselected and may stay');
   s = answer(s, ['p1']);
   s = resolveAll(s);
   assert.deepEqual([s.players[0].life, s.players[1].life], [20, 17]);

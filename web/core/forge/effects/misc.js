@@ -76,8 +76,9 @@ effect('ChooseNumber', ['Min', 'Max', 'Defined'], (s, sa, p) => {
 effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'ChosenPile', 'UnchosenPile'], (s, sa, p) => {
   const cards = defined(s, sa, p.DefinedCards || 'Remembered').filter(r => typeof r === 'number' && s.objs[r]);
   const [chooser = sa.ctrl] = affectedPlayers(s, sa, p);
-  // shortcut: "an opponent" is the next opponent in turn order; the controller choosing which opponent comes with the UI (M6)
-  const sep = p.Separator === 'Opponent' ? opponents(s, sa.ctrl)[0] ?? sa.ctrl : sa.ctrl;
+  const opps = opponents(s, sa.ctrl).map(playerRef);
+  const [sep] = p.Separator !== 'Opponent' || !opps.length ? [sa.ctrl]
+    : ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Welcher Gegner teilt die Karten?', options: opps, min: 1, max: 1, default: opps.slice(0, 1) }).map(seatOf);
   const pile1 = ask(s, { seat: sep, kind: 'choose', prompt: 'Stapel 1 bilden (der Rest ist Stapel 2)', options: cards, min: 0, max: cards.length, default: cards.slice(0, 1) });
   const pile2 = cards.filter(id => !pile1.includes(id));
   const name = ids => ids.map(id => ch(s, s.objs[id]).name).join(', ') || '(leer)';
@@ -117,8 +118,11 @@ effect('LosesGame', ['Defined'], (s, sa, p) => { for (const seat of affectedPlay
 effect('RevealHand', ['Defined', 'Look', 'RememberRevealed'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     const hand = s.players[seat].hand;
-    // shortcut: "look at" a hand shows nothing in the public log; the looking player sees it in the UI (M6)
     if (p.Look !== 'True') log(s, `${s.players[seat].name} zeigt: ${hand.map(id => ch(s, s.objs[id]).name).join(', ') || '(leer)'}`);
+    else if (seat !== sa.ctrl) { // only the looking player sees the cards; the log just says that they looked
+      log(s, `${s.players[sa.ctrl].name} sieht sich die Hand von ${s.players[seat].name} an`);
+      ask(s, { seat: sa.ctrl, kind: 'look', prompt: `Hand von ${s.players[seat].name}`, options: [...hand], default: true });
+    }
     if (p.RememberRevealed) sa.remembered.push(...hand);
   }
 });
@@ -157,11 +161,10 @@ effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'
       s.stack.push(c.id);
       log(s, `${s.players[to].name} kopiert ${o.ability ? o.name : ch(s, o).name}`);
       if (p.MayChooseTarget !== 'True' || !Object.keys(c.targets || {}).length) continue;
-      // shortcut: all targets are chosen anew or none (707.10c allows keeping some), finer choice with the UI (M6)
       if (!ask(s, { seat: to, kind: 'yesno', prompt: 'Neue Ziele für die Kopie wählen?', default: false })) continue;
-      const csa = runtime(s, c);
+      const csa = runtime(s, c), keep = c.targets; // 707.10c: the old targets are preselected, any of them may stay
       csa.targets = {};
-      try { chooseTargets(s, csa, treeOf(c), to); c.targets = csa.targets; } catch (e) { if (!(e instanceof Illegal)) throw e; }
+      try { chooseTargets(s, csa, treeOf(c), to, null, keep); c.targets = csa.targets; } catch (e) { if (!(e instanceof Illegal)) throw e; }
     }
   }
 });
