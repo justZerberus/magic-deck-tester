@@ -3,21 +3,24 @@ import { analyze } from './cards.js';
 
 export const key = name => name.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
 
-const SECTION = /^(?:\/\/\s*)?(commanders?|deck|main(?:board)?|sideboard|maybe(?:board)?|companion|considering|tokens?)\s*:?$/i;
+const SECTION = /^(?:\/\/\s*)?(commanders?|deck|main(?:board)?|sideboard|maybe(?:board)?|companion|considering|tokens?)\s*(?:\(\d+\))?\s*:?$/i;
+const CATEGORY = /^(?:\/\/\s*)?[A-Za-z][A-Za-z &/-]*\s\(\d+\)\s*:?$/; // "Creatures (25)" headers in grouped exports
 
-/** Text -> [{qty, name, commander}] (duplicates merged, sideboard/maybeboard ignored). */
+/** Text -> [{qty, name, commander, block}] (duplicates merged, sideboard/maybeboard ignored). block = paragraph number. */
 export function parseDeck(text) {
   const out = new Map();
-  let section = 'deck';
+  let section = 'deck', block = 0, gap = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    if (!line) continue;
+    if (!line) { gap = out.size > 0; continue; }
+    if (gap) { block++; gap = false; }
     const sec = line.match(SECTION);
     if (sec) {
       const s = sec[1].toLowerCase();
       section = s.startsWith('commander') ? 'commander' : /^(deck|main)/.test(s) ? 'deck' : 'skip';
       continue;
     }
+    if (CATEGORY.test(line)) { section = 'deck'; continue; }
     if (/^(#|\/\/|sb:)/i.test(line) || section === 'skip') continue;
     const m = line.match(/^(\d+)\s*x?\s+(.+)$/i);
     let name = m ? m[2] : line;
@@ -30,12 +33,22 @@ export function parseDeck(text) {
       .replace(/[’‘]/g, "'").trim();
     if (!name) continue;
     const k = key(name);
-    const e = out.get(k) || { qty: 0, name, commander: false };
+    const e = out.get(k) || { qty: 0, name, commander: false, block };
     e.qty += m ? +m[1] : 1;
     e.commander ||= commander;
     out.set(k, e);
   }
   return [...out.values()];
+}
+
+/** No commander marked: MTGO-style lists put it alone in the last (or first) paragraph. */
+export function guessCommanders(entries, db) {
+  const last = Math.max(...entries.map(e => e.block));
+  for (const b of last > 0 ? [last, 0] : []) {
+    const es = entries.filter(e => e.block === b);
+    if (es.length <= 2 && es.every(e => e.qty === 1 && db[key(e.name)] && COMMANDER_OK(db[key(e.name)]))) return es.map(e => e.name);
+  }
+  return [];
 }
 
 const COMMANDER_OK = card => {

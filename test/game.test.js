@@ -50,25 +50,21 @@ test('Mana Vault: stays tapped, upkeep asks to pay {4}, draw step deals 1 damage
   const g = start(['Mana Vault']);
   const vault = put(g, 'Mana Vault');
   g.playLand(g.s.zones.hand.find(i => g.s.objs[i].name === 'Mountain'));
-  g.cast(vault);
-  g.pass(); // resolve
+  g.cast(vault); // nobody can respond: resolves right away
   assert.equal(g.zoneOf(vault), 'battlefield');
   g.tapForMana(vault, 0, 0);
   assert.equal(g.s.pool.C, 3);
 
-  g.advance('next'); // stops at the upkeep trigger
+  g.advance('next'); // stops at the upkeep question
   assert.equal(g.s.turn, 2);
   assert.equal(g.s.step, 'upkeep');
   assert.equal(g.s.objs[vault].tapped, true, "Mana Vault doesn't untap");
-  assert.equal(g.s.stack.length, 1);
-  g.pass();
   assert.equal(g.s.prompt.type, 'mayPay');
+  const snap = JSON.stringify(g.s);
   assert.throws(() => g.answer(true), /Nicht genug Mana/); // only one Mountain
-  g.s.prompt ??= { type: 'mayPay' }; // UI restores the snapshot on errors; keep going without paying
-  g.s.prompt = null;
-  g.advance('main1'); // draw step trigger: Mana Vault is tapped
-  assert.equal(g.s.step, 'draw');
-  g.pass();
+  g.s = JSON.parse(snap); // the UI rolls back illegal actions
+  g.answer(false); // advance continues: draw step trigger, Mana Vault is tapped
+  assert.equal(g.s.step, 'main1');
   assert.equal(g.s.life, 39);
 });
 
@@ -79,12 +75,10 @@ test('Mana Vault: paying {4} in upkeep untaps it, then no damage', () => {
   g.s.objs[vault].tapped = true;
   g.playLand(g.s.zones.hand[0]); // hand back to 7, no discard in cleanup
   g.advance('next');
-  g.pass();
   g.answer(true);
   assert.equal(g.s.objs[vault].tapped, false);
   assert.equal(g.s.zones.battlefield.filter(i => g.s.objs[i].tapped).length, 4);
   assert.equal(g.s.pool.C, 0);
-  g.advance('main1');
   assert.equal(g.s.step, 'main1');
   assert.equal(g.s.life, 40);
 });
@@ -94,13 +88,12 @@ test('commander tax and commander zone replacement', () => {
   lands(g, 6);
   const krenko = g.s.zones.command[0];
   g.cast(krenko);
-  g.pass();
   assert.equal(g.zoneOf(krenko), 'battlefield');
   g.moveTo(krenko, 'graveyard');
   assert.equal(g.s.prompt.type, 'commanderZone');
   g.answer(true);
   assert.equal(g.zoneOf(krenko), 'command');
-  assert.deepEqual(g.costOf(krenko), ['2', 'R', 'R', '2']);
+  assert.deepEqual(g.costOf(krenko), ['4', 'R', 'R']);
   assert.throws(() => g.cast(krenko), /Nicht genug Mana/); // 2 Mountains left untapped
 });
 
@@ -108,25 +101,20 @@ test('ETB and "whenever a creature enters" triggers; tokens', () => {
   const g = start(['Impact Tremors', 'Goblin Instigator']);
   put(g, 'Impact Tremors', 'battlefield');
   lands(g, 2);
-  g.cast(put(g, 'Goblin Instigator'));
-  g.pass(); // Instigator resolves -> ETB + Tremors trigger
-  assert.equal(g.s.stack.length, 2);
-  g.pass(); g.pass(); // Tremors (top) then ETB creates a Goblin -> another Tremors trigger
-  assert.equal(g.s.stack.length, 1);
-  g.pass();
+  g.cast(put(g, 'Goblin Instigator')); // resolves with all triggers: ETB token, Tremors twice
+  assert.equal(g.s.stack.length, 0);
   assert.deepEqual(g.s.opps.map(o => o.life), [38, 38, 38]);
   assert.equal(g.s.zones.battlefield.filter(i => g.s.objs[i].token).length, 1);
 });
 
 test('sorcery timing, search, combat with haste', () => {
-  const g = start(['Rampant Growth', 'Forest', 'Raging Goblin', 'Lightning Bolt']);
+  const g = start(['Rampant Growth', 'Forest', 'Raging Goblin', 'Lightning Bolt', 'Divination']);
   lands(g, 3);
   const rg = put(g, 'Rampant Growth');
   g.s.pool.G = 1; // pretend a green source
   g.cast(rg);
-  assert.throws(() => g.cast(put(g, 'Raging Goblin')), /Hauptphase bei leerem Stapel/);
-  g.pass();
   assert.equal(g.s.prompt.type, 'search');
+  assert.throws(() => g.cast(put(g, 'Raging Goblin')), /offene Frage/);
   const forest = put(g, 'Forest', 'library');
   assert.throws(() => g.answer([put(g, 'Lightning Bolt', 'library')]), /passt nicht/);
   g.s.prompt = { type: 'search', modal: true, filter: 'basic land', max: 1, dest: 'battlefield', tapped: true };
@@ -137,8 +125,9 @@ test('sorcery timing, search, combat with haste', () => {
 
   const gob = g.s.zones.hand.find(i => g.s.objs[i].name === 'Raging Goblin');
   g.cast(gob);
-  g.pass();
   g.advance('combat_attack');
+  g.s.pool.U = 3;
+  assert.throws(() => g.cast(put(g, 'Divination')), /Hauptphase/);
   g.attack({ [gob]: 1 });
   g.pass();
   assert.equal(g.s.opps[1].life, 39);
@@ -183,4 +172,61 @@ test('state survives a JSON round trip (save/undo)', () => {
   const g2 = new Game(JSON.parse(JSON.stringify(g.s)), db);
   g2.advance('next');
   assert.equal(g2.s.turn, 2);
+});
+
+test('cost reductions and increases: Ruby Medallion, Thalia, commander tax', () => {
+  const g = start(['Ruby Medallion', 'Thalia, Guardian of Thraben', 'Lightning Bolt', 'Divination', 'Goblin Instigator']);
+  put(g, 'Ruby Medallion', 'battlefield');
+  const krenko = g.s.zones.command[0], bolt = put(g, 'Lightning Bolt'), div = put(g, 'Divination');
+  assert.deepEqual(g.costOf(krenko), ['1', 'R', 'R']);
+  assert.deepEqual(g.costOf(put(g, 'Goblin Instigator')), ['R']);
+  assert.deepEqual(g.costOf(bolt), ['R'], 'only generic mana is reduced');
+  assert.deepEqual(g.costOf(div), ['2', 'U'], 'Divination is blue');
+  put(g, 'Thalia, Guardian of Thraben', 'battlefield');
+  assert.deepEqual(g.costOf(div), ['3', 'U']);
+  assert.deepEqual(g.costOf(bolt), ['R']);
+  lands(g, 3);
+  g.cast(krenko);
+  assert.equal(g.zoneOf(krenko), 'battlefield');
+  assert.equal(g.s.zones.battlefield.filter(i => g.s.objs[i].tapped).length, 3);
+  g.moveTo(krenko, 'command', { force: true });
+  assert.deepEqual(g.costOf(krenko), ['3', 'R', 'R']);
+});
+
+test('static effects: lord, equipment, aura; aura without creature goes to the graveyard', () => {
+  const g = start(['Goblin Chieftain', 'Goblin Instigator', 'Llanowar Elves', 'Bonesplitter', 'Rancor', 'Forest']);
+  const chief = put(g, 'Goblin Chieftain', 'battlefield'), inst = put(g, 'Goblin Instigator', 'battlefield');
+  const elf = put(g, 'Llanowar Elves', 'battlefield');
+  assert.deepEqual([g.power(inst), g.toughness(inst), g.kw(inst, 'haste')], [2, 2, true]);
+  assert.equal(g.power(chief), 2, '"other" excludes the lord itself');
+  assert.deepEqual([g.power(elf), g.kw(elf, 'haste')], [1, false]);
+  const bs = put(g, 'Bonesplitter', 'battlefield');
+  lands(g, 1);
+  g.equip(bs, inst);
+  assert.equal(g.power(inst), 4);
+  put(g, 'Forest', 'battlefield');
+  const rancor = put(g, 'Rancor');
+  g.cast(rancor);
+  assert.equal(g.s.prompt.type, 'attach');
+  g.answer([chief]);
+  assert.deepEqual([g.power(chief), g.kw(chief, 'trample')], [4, true]);
+  g.moveTo(chief, 'graveyard');
+  assert.equal(g.zoneOf(rancor), 'graveyard', '704.5m');
+  assert.deepEqual([g.power(inst), g.toughness(inst)], [3, 1]);
+});
+
+test('"until end of turn" pumps end in the cleanup step', () => {
+  const g = start(['Raging Goblin']);
+  const gob = put(g, 'Raging Goblin', 'battlefield');
+  g.doStep({ op: 'pump', p: 2, t: 2, kw: ['trample'], src: gob });
+  assert.deepEqual([g.power(gob), g.kw(gob, 'trample')], [3, true]);
+  g.advance('next');
+  if (g.s.prompt) g.answer(g.s.zones.hand.slice(0, g.s.prompt.n));
+  assert.deepEqual([g.power(gob), g.kw(gob, 'trample')], [1, false]);
+});
+
+test('the commander starts in the command zone, never in the library', () => {
+  const g = Game.create({ library: ['Krenko, Mob Boss', ...Array(60).fill('Mountain')], commanders: ['Krenko, Mob Boss'] }, db);
+  assert.equal(g.s.zones.command.length, 1);
+  assert.ok(![...g.s.zones.library, ...g.s.zones.hand].some(id => g.s.objs[id].name === 'Krenko, Mob Boss'));
 });

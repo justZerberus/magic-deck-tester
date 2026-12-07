@@ -9,7 +9,8 @@ import { key } from '../web/engine/deck.js';
 const ua = (url, o = {}) => fetch(url, { ...o, headers: { ...o.headers, 'User-Agent': 'MagicDeckTester-CI/1.0' } });
 const names = ['Mana Vault', 'Sol Ring', 'Command Tower', 'Stomping Ground', 'Rootbound Crag', 'Evolving Wilds', 'Phyrexian Arena',
   'Impact Tremors', 'Delver of Secrets', 'Fire // Ice', 'Bonecrusher Giant', 'Valakut Awakening', 'Krenko, Mob Boss', 'Grim Monolith',
-  'Rampant Growth', 'Llanowar Elves', 'Definitely Not A Card Name 123'];
+  'Rampant Growth', 'Llanowar Elves', 'Ruby Medallion', 'Goblin Chieftain', 'Bonesplitter', 'Rancor', 'Thalia, Guardian of Thraben',
+  'Glorious Anthem', 'Definitely Not A Card Name 123'];
 const { found, missing } = await fetchCards(names, ua);
 assert.deepEqual(missing, ['Definitely Not A Card Name 123']);
 const a = n => { const c = found[key(n)]; assert.ok(c, n); return analyze(c.faces[0], c); };
@@ -46,5 +47,11 @@ check('Valakut Awakening', () => assert.equal(found[key('Valakut Awakening')].la
 check('Grim Monolith', () => assert.ok(a('Grim Monolith').noUntap));
 check('Rampant Growth', () => assert.equal(effectSteps(a('Rampant Growth').spellText)[0].op, 'search'));
 check('Llanowar Elves', () => assert.deepEqual(a('Llanowar Elves').mana[0].cost.tap, true));
+check('Ruby Medallion', () => assert.deepEqual(a('Ruby Medallion').reductions, [{ filter: 'Red', n: 1 }]));
+check('Thalia, Guardian of Thraben', () => assert.equal(a('Thalia, Guardian of Thraben').reductions[0].n, -1));
+check('Goblin Chieftain', () => assert.deepEqual(a('Goblin Chieftain').statics.map(s => [s.p, s.t, s.kw]), [[1, 1, ['haste']]]));
+check('Bonesplitter', () => assert.equal(a('Bonesplitter').statics[0].who, 'attached'));
+check('Rancor', () => { assert.equal(a('Rancor').enchant, 'creature'); assert.deepEqual(a('Rancor').statics[0].kw, ['trample']); });
+check('Glorious Anthem', () => assert.equal(a('Glorious Anthem').statics[0].p, 1));
 if (failed) process.exit(1);
 console.log(`Scryfall live check ok (${Object.keys(found).length} cards)`);

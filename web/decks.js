@@ -1,7 +1,7 @@
 // Deck list and deck editor (import, Scryfall lookup, Commander checks).
 import { html, useState } from './vendor/preact-htm.js';
 import { db, saveDb, load, save, toast } from './ui.js';
-import { parseDeck, validate, canBeCommander, key } from './engine/deck.js';
+import { parseDeck, validate, canBeCommander, guessCommanders, key } from './engine/deck.js';
 import { fetchCards } from './engine/scryfall.js';
 
 export const loadDecks = () => load('mdt.decks', []);
@@ -63,6 +63,7 @@ export function DeckEditor({ deck, onDone, onPlay }) {
       const candidates = entries.filter(e => db[key(e.name)] && canBeCommander(db[key(e.name)])).map(e => e.name);
       let commanders = chosen.filter(c => entries.some(e => key(e.name) === key(c)));
       if (!commanders.length) commanders = entries.filter(e => e.commander).map(e => e.name);
+      if (!commanders.length) commanders = guessCommanders(entries, db);
       setCmd(commanders);
       const result = { entries, missing, candidates, warnings: validate(entries, db, commanders) };
       setCheck(result);

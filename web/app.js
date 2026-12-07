@@ -1,7 +1,7 @@
 // App shell: routing between deck list, deck editor and the game; undo and persistence.
 import { html, render, useState, useReducer } from './vendor/preact-htm.js';
 import { Game } from './engine/game.js';
-import { parseDeck, key } from './engine/deck.js';
+import { parseDeck } from './engine/deck.js';
 import { DeckList, DeckEditor, ensureCards, loadDecks } from './decks.js';
 import { Board } from './board.js';
 import { db, load, save, toast, Toasts } from './ui.js';
@@ -19,19 +19,29 @@ function App() {
   const [busy, setBusy] = useState('');
   const setSettings = v => { setSettingsState(v); save('mdt.settings', v); };
 
+  /** Run a game action; returns false (and rolls back) if it was illegal. */
   const act = fn => {
-    const snap = JSON.stringify(game.s);
+    const snap = JSON.stringify(game.s), n0 = game.s.logN || 0;
+    let ok = true;
     try {
       fn(game);
       undoStack.push(snap);
       if (undoStack.length > 100) undoStack.shift();
+      // triggers resolve on their own, so show what they did
+      const fired = game.s.log.slice(0, (game.s.logN || 0) - n0).reverse().filter(l => / Auslöser: /.test(l)).map(l => l.replace(/^Z\d+: Auslöser: /, '⚡ '));
+      const counts = new Map();
+      for (const l of fired) counts.set(l, (counts.get(l) || 0) + 1);
+      [...counts].slice(0, 3).forEach(([l, n]) => toast(`${n > 1 ? `${n}× ` : ''}${l.length > 110 ? l.slice(0, 107) + '…' : l}`));
+      if (counts.size > 3) toast(`… und ${counts.size - 3} weitere Auslöser (☰ → Protokoll)`);
     } catch (e) {
+      ok = false;
       game.s = JSON.parse(snap); // illegal action: roll back everything it touched
       if (!(e instanceof Error) || e.constructor !== Error) console.error(e);
       toast(e.message);
     }
     persist();
     tick();
+    return ok;
   };
   const undo = () => {
     if (!undoStack.length) return;
@@ -41,6 +51,7 @@ function App() {
   };
 
   async function play(deck) {
+    if (!deck.commanders.length) { toast('Wähle zuerst einen Commander (Deck prüfen → Commander antippen).'); setView({ name: 'edit', deck }); return; }
     const entries = parseDeck(deck.text);
     setBusy('Lade Karten …');
     try {
@@ -49,8 +60,7 @@ function App() {
     } catch {
       toast('Scryfall nicht erreichbar – es werden die gespeicherten Kartendaten genutzt.');
     } finally { setBusy(''); }
-    const isCmd = n => deck.commanders.some(c => key(c) === key(n));
-    const library = entries.flatMap(e => Array(isCmd(e.name) ? e.qty - 1 : e.qty).fill(e.name));
+    const library = entries.flatMap(e => Array(e.qty).fill(e.name)); // Game.create keeps commanders out of it
     game = Game.create({ library, commanders: deck.commanders, opponents: settings.opponents }, db);
     deckId = deck.id;
     undoStack = [];

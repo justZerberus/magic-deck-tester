@@ -1,7 +1,7 @@
 // The rules engine: zones, turn structure, priority/stack, mana, costs, triggers, combat
 // and state-based actions for a solo (goldfish) Commander game. State is plain JSON.
-import { analyze, typeMatch, manaOptions, num } from './cards.js';
-import { COLORS, emptyPool, parseCost, pay, autoTapPlan } from './mana.js';
+import { analyze, typeMatch, cardMatch, manaOptions, num } from './cards.js';
+import { COLORS, emptyPool, parseCost, pay, autoTapPlan, colorsIn, addGeneric } from './mana.js';
 import { effectSteps } from './effects.js';
 import { key } from './deck.js';
 
@@ -42,7 +42,8 @@ export class Game {
     };
     const g = new Game(s, db);
     for (const n of commanders) { const id = g.newObj(n); s.objs[id].cmdr = true; s.zones.command.push(id); }
-    for (const n of library) s.zones.library.push(g.newObj(n));
+    // 903.6: commanders start in the command zone, never in the library (even if the list names them twice)
+    for (const n of library) if (!commanders.some(c => key(c) === key(n))) s.zones.library.push(g.newObj(n));
     g.shuffle();
     g.drawOpening();
     return g;
@@ -59,7 +60,26 @@ export class Game {
   face(id) { const c = this.card(id); return c.faces[this.s.objs[id].face] || c.faces[0]; }
   info(id) { return analyze(this.face(id), this.card(id)); }
   is(id, type) { return this.info(id).types.includes(type); }
-  kw(id, k) { return this.info(id).kw.has(k); }
+  kw(id, k) { return this.info(id).kw.has(k) || this.statics(id).kw.has(k) || (this.s.objs[id].mod.kw || []).includes(k); }
+  colorsOf(id) { const f = this.face(id); return f.manaCost ? colorsIn(f.manaCost) : this.card(id).colorIdentity || []; }
+  matches(id, filter) { return cardMatch(this.face(id).typeLine, this.colorsOf(id), filter, !!this.s.objs[id].token); }
+  /** Static bonuses from permanents on the battlefield (anthems, equipment, auras): {p, t, kw}. */
+  statics(id) {
+    const r = { p: 0, t: 0, kw: new Set() }, o = this.s.objs[id];
+    if (!this.bf.includes(id)) return r;
+    const creature = this.is(id, 'creature');
+    for (const src of this.bf) {
+      for (const st of this.info(src).statics) {
+        const hit = st.who === 'attached' ? this.s.objs[src].attached === id
+          : st.who === 'self' ? src === id
+          : creature && !(st.other && src === id) && (!st.attacking || o.attacking != null) && this.matches(id, st.filter);
+        if (!hit) continue;
+        r.p += st.p; r.t += st.t;
+        st.kw.forEach(k => r.kw.add(k));
+      }
+    }
+    return r;
+  }
   zoneOf(id) {
     for (const z in this.s.zones) if (this.s.zones[z].includes(id)) return z;
     return this.s.stack.some(x => x.obj === id) ? 'stack' : null;
@@ -68,11 +88,11 @@ export class Game {
   stat(id, k) {
     const base = parseInt(this.face(id)[k === 'p' ? 'power' : 'toughness'], 10) || 0;
     const c = this.s.objs[id].counters;
-    return base + (c['+1/+1'] || 0) - (c['-1/-1'] || 0) + this.s.objs[id].mod[k];
+    return base + (c['+1/+1'] || 0) - (c['-1/-1'] || 0) + this.s.objs[id].mod[k] + this.statics(id)[k];
   }
   power(id) { return this.stat(id, 'p'); }
   toughness(id) { return this.stat(id, 't'); }
-  log(msg) { this.s.log.unshift(`Z${this.s.turn}: ${msg}`); this.s.log.length = Math.min(this.s.log.length, 300); }
+  log(msg) { this.s.log.unshift(`Z${this.s.turn}: ${msg}`); this.s.log.length = Math.min(this.s.log.length, 300); this.s.logN = (this.s.logN || 0) + 1; }
   nameOf(id) { return this.s.objs[id]?.name || '?'; }
   shuffle() {
     const l = this.s.zones.library;
@@ -98,7 +118,9 @@ export class Game {
     for (let n = 0; n < 2000 && !s.prompt; n++) {
       const st = s.queue.shift();
       if (st) this.exec(st);
-      else if (!this.sba()) break;
+      else if (this.sba()) continue;
+      else if (s.stack.length) this.resolveTop(); // solo game: nobody responds, so the stack resolves right away
+      else break;
     }
   }
 
@@ -134,6 +156,11 @@ export class Game {
       case 'may': this.ask({ type: 'yesno', modal: true, src, text: st.text, yes: st.then }); break;
       case 'manual': this.ask({ type: 'manual', modal: false, src, text: st.text }); break;
       case 'move': this.move(st.id, st.to, st); if (st.adventure && s.objs[st.id]) s.objs[st.id].adventure = true; break;
+      case 'pump': {
+        const ids = st.self ? [src].filter(id => this.bf.includes(id)) : this.bf.filter(id => this.is(id, 'creature') && !(st.other && id === src));
+        for (const id of ids) { const m = s.objs[id].mod; m.p += st.p; m.t += st.t; m.kw = [...(m.kw || []), ...st.kw]; }
+        break;
+      }
       case 'attach': if (this.zoneOf(st.id) === 'battlefield' && this.zoneOf(st.to) === 'battlefield') s.objs[st.id].attached = st.to; break;
       default: throw new Error('Unbekannter Schritt ' + st.op);
     }
@@ -158,7 +185,7 @@ export class Game {
 
   pass() {
     this.guard();
-    if (this.s.stack.length) this.resolveTop(); else this.nextStep();
+    this.nextStep();
     this.run();
   }
 
@@ -174,7 +201,7 @@ export class Game {
     for (let i = 0; s.goal && i < 60; i++) {
       const { target, start } = s.goal;
       if (s.prompt) return;
-      if (s.stack.length || s.over || (target === 'next' ? s.turn > start && s.step === 'main1' : s.step === target && s.goal.moved)) { s.goal = null; return; }
+      if (s.over || (target === 'next' ? s.turn > start && s.step === 'main1' : s.step === target && s.goal.moved)) { s.goal = null; return; }
       s.goal.moved = true;
       this.pass();
     }
@@ -214,7 +241,7 @@ export class Game {
       case 'cleanup': {
         const n = s.zones.hand.length - (this.bf.some(id => this.info(id).noMaxHand) ? Infinity : 7);
         if (n > 0) this.later({ op: 'ask', p: { type: 'discard', modal: true, n, text: `Handkartenlimit: wirf ${n} Karte${n > 1 ? 'n' : ''} ab.` } });
-        for (const id of this.bf) s.objs[id].mod = { p: 0, t: 0 };
+        for (const id of this.bf) s.objs[id].mod = { p: 0, t: 0 }; // "until end of turn" ends (514.2)
         this.later({ op: 'turn' });
         return;
       }
@@ -232,7 +259,8 @@ export class Game {
   trigger(id, t) {
     if (t.cond && this.condFalse(t.cond, id)) return;
     this.s.stack.push({ sid: this.uid(), kind: 'trigger', src: id, name: this.nameOf(id), text: t.effect, cond: t.cond });
-    this.log(`Auslöser: ${this.nameOf(id)}`);
+    const name = this.nameOf(id);
+    this.log(`Auslöser: ${t.effect.includes('~') ? t.effect.replace(/~/g, name) : `${name}: ${t.effect}`}`);
   }
 
   condFalse(cond, id) {
@@ -255,7 +283,7 @@ export class Game {
         if (ev === 'draw') { if (t.filter !== 'second' || s.draws === 2) this.trigger(w, t); continue; }
         if (ev === 'gainLife' || ev === 'attackAll') { this.trigger(w, t); continue; }
         const other = /\b(another|other)\b/i.test(t.filter);
-        const hits = ids.filter(id => s.objs[id] && (!other || id !== w) && typeMatch(this.face(id).typeLine, t.filter, !!s.objs[id].token));
+        const hits = ids.filter(id => s.objs[id] && (!other || id !== w) && this.matches(id, t.filter));
         if (t.batch) { if (hits.length) this.trigger(w, t); } else hits.forEach(() => this.trigger(w, t));
       }
     }
@@ -315,6 +343,10 @@ export class Game {
       Object.assign(obj, { tapped: !!o.tapped, sick: true, counters: {}, mod: { p: 0, t: 0 }, attacking: null });
       if (a.types.includes('planeswalker')) obj.counters.loyalty = +this.face(id).loyalty || 0;
       if (a.entersCounters) obj.counters['+1/+1'] = a.entersCounters === 'X' ? obj.x || 0 : num(a.entersCounters) || 0;
+      if (a.enchant && !/player|opponent/i.test(a.enchant)) {
+        const ids = this.bf.filter(x => x !== id && this.matches(x, a.enchant));
+        if (ids.length) this.ask({ type: 'attach', modal: true, id, ids, text: `${obj.name}: Woran anlegen? (Enchant ${a.enchant})` });
+      }
       if (et?.always) obj.tapped = true;
       else if (et?.payLife && !obj.tapped) this.ask({ type: 'yesno', modal: true, src: id, text: `${obj.name}: ${et.payLife} Leben zahlen? Sonst kommt es getappt ins Spiel.`, yes: [{ op: 'life', n: -et.payLife }], no: [{ op: 'tap', id }] });
       else if (et?.unless && !obj.tapped) {
@@ -365,6 +397,7 @@ export class Game {
       if (c['+1/+1'] && c['-1/-1']) { const n = Math.min(c['+1/+1'], c['-1/-1']); c['+1/+1'] -= n; c['-1/-1'] -= n; }
       if (a.types.includes('creature') && /^-?\d+$/.test(this.face(id).toughness ?? '') && this.toughness(id) <= 0) { this.move(id, 'graveyard'); return true; }
       if (a.types.includes('planeswalker') && (c.loyalty || 0) <= 0) { this.move(id, 'graveyard'); return true; }
+      if (a.enchant && !/player|opponent/i.test(a.enchant) && !s.objs[id].attached) { this.log(`${this.nameOf(id)} ist an nichts angelegt`); this.move(id, 'graveyard'); return true; } // 704.5m
     }
     const legends = {};
     for (const id of this.bf) if (this.is(id, 'legendary')) (legends[this.face(id).name] ||= []).push(id);
@@ -461,19 +494,23 @@ export class Game {
     return ['split', 'adventure', 'modal_dfc'].includes(c.layout) ? c.faces.map((_, i) => i) : [0];
   }
 
+  /** Total cost to cast: mana cost (or flashback), commander tax (903.8), cost reductions/increases on the battlefield. */
   costOf(id, face = 0, flashback = false) {
     const f = this.card(id).faces[face] || this.card(id).faces[0];
     let cost = flashback ? analyze(f, this.card(id)).flashback : parseCost(f.manaCost);
-    if (this.zoneOf(id) === 'command') cost = [...cost, String(2 * (this.s.tax[id] || 0))]; // 903.8 commander tax
-    return cost.filter(c => c !== '0');
+    if (this.zoneOf(id) === 'command') cost = [...cost, String(2 * (this.s.tax[id] || 0))];
+    let d = 0;
+    for (const src of this.bf) for (const r of this.info(src).reductions) if (cardMatch(f.typeLine, colorsIn(f.manaCost), r.filter)) d += r.n;
+    return addGeneric(cost, -d);
   }
 
-  cast(id, { face = 0, x = 0, flashback = false } = {}) {
+  /** adjust: extra generic mana (+) or reduction (−) the player sets for effects the engine doesn't know. */
+  cast(id, { face = 0, x = 0, flashback = false, adjust = 0 } = {}) {
     this.guard();
     const s = this.s, o = s.objs[id], from = this.zoneOf(id);
     const allowed = flashback ? from === 'graveyard' : from === 'hand' || from === 'command' || (from === 'exile' && o.adventure);
     if (!allowed) throw new Error('Von hier aus kannst du diese Karte nicht wirken.');
-    const cost = this.costOf(id, face, flashback);
+    const cost = addGeneric(this.costOf(id, face, flashback), adjust);
     const prevFace = o.face;
     o.face = face;
     const a = this.info(id);
@@ -511,17 +548,6 @@ export class Game {
       this.log(`${it.name}: Fähigkeit wird verrechnet`);
       this.now(...(it.steps || effectSteps(it.text, it.src)));
     }
-  }
-
-  /** Remove a stack item (countered / ignored). Countered spells go to the graveyard. */
-  removeStack(sid) {
-    this.guard(true);
-    const s = this.s, it = s.stack.find(x => x.sid === sid);
-    if (!it) return;
-    s.stack = s.stack.filter(x => x !== it);
-    this.log(`${it.name} vom Stapel entfernt`);
-    if (it.kind === 'spell') this.move(it.obj, 'graveyard');
-    this.run();
   }
 
   pushAbility(id, text, steps) {
@@ -710,4 +736,9 @@ const ANSWERS = {
   },
   legend(p, keep) { for (const id of p.ids) if (id !== keep) this.move(id, 'graveyard'); },
   chooseOpp(p, i) { this.s.opps[i].life -= p.n; },
+  attach(p, [to]) {
+    if (!p.ids.includes(to)) { this.s.prompt = p; throw new Error('Bitte ein Ziel wählen.'); }
+    this.s.objs[p.id].attached = to;
+    this.log(`${this.nameOf(p.id)} an ${this.nameOf(to)} angelegt`);
+  },
 };

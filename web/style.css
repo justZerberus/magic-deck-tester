@@ -59,9 +59,6 @@ footer.small { margin-top: 30px; }
 .hand { display: flex; gap: 6px; overflow-x: auto; padding: 8px; background: var(--panel); border-top: 1px solid var(--line); min-height: 128px; }
 .actionsbar { display: flex; gap: 6px; padding: 6px 8px; background: var(--panel); }
 .actionsbar .grow { flex: 1; }
-.stack { background: #1b2233; border-top: 1px solid #33415e; padding: 4px 8px; max-height: 30vh; overflow-y: auto; }
-.stack .item { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; padding: 4px 6px; border-radius: 6px; }
-.stack .item.top { background: #26324b; }
 .banner { background: #2c2617; border-top: 1px solid #5a4a24; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
 .banner .row.end { margin-top: 0; }
 
@@ -109,3 +106,6 @@ details { margin: 8px 0; } summary { cursor: pointer; color: var(--muted); paddi
   .overlay { align-items: center; }
   .modal { border-radius: 14px; }
 }
+.paysrc { display: flex; flex-direction: column; gap: 4px; max-height: 45vh; overflow-y: auto; margin: 6px 0; }
+.paysrc .row { flex-wrap: nowrap; }
+.paysrc .grow { flex: 1; }
