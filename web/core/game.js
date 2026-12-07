@@ -465,10 +465,13 @@ function delve(s, seat, parts) {
 export function activatedAbilities(s, o) {
   const c = ch(s, o);
   if (c.noAbilities) return []; // 613.1f
-  return [...c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p })), ...kwActivated(c.keywords, o.zone)]
+  return [...c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p })), ...kwActivated(c.keywords, o.zone),
+    ...(c.grantedAbilities || []).map(g => ({ ab: g.key, params: g.params, svars: g.svars }))] // 613.1f: svars of the granting card
     .filter(x => x.params.AB && !(x.params.AB === 'Mana' && !x.params.ValidTgts) && (x.params.ActivationZone || 'Battlefield').toLowerCase() === o.zone)
     .map(x => ({ ...x, cost: parseCost(x.params.Cost || '') }));
 }
+/** The face an ability's tree is read from: a granted ability's svars come along. */
+const abilityFace = (c, x) => (x.svars ? { ...c.face, svars: { ...c.face.svars, ...x.svars } } : c.face);
 
 function activatable(s, seat, o, x) {
   if (o.zone === 'battlefield' ? o.ctrl !== seat : o.owner !== seat) return false;
@@ -477,16 +480,16 @@ function activatable(s, seat, o, x) {
   if (p.Planeswalker && (o.activated || 0) >= 1) return false; // 606.3
   if (p.ActivationLimit && (o.activated || 0) >= +p.ActivationLimit) return false;
   if (p.PlayerTurn && s.turn.active !== seat) return false;
-  const sa = { ...runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true }) };
-  const cost = reduceGeneric(x.cost, abilityReduction(s, seat, o, x));
-  return canPay(s, seat, cost, o.id) && targetsAvailable(s, sa, ch(s, o).face, nodes(ch(s, o).face, x.ab), hasX(cost) ? xMax(s, seat, cost, o.id) : null)
+  const sa = { ...runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }) };
+  const cost = reduceGeneric(x.cost, abilityReduction(s, seat, o, x)), face = abilityFace(ch(s, o), x);
+  return canPay(s, seat, cost, o.id) && targetsAvailable(s, sa, face, nodes(face, x.ab), hasX(cost) ? xMax(s, seat, cost, o.id) : null)
     && conditionsHold(s, sa, { IsPresent: p.IsPresent, PresentCompare: p.PresentCompare, PresentZone: p.PresentZone }); // 602.5b: "activate only if …"
 }
 
 /** 602.2 */
 /** 602.2b, 601.2f: generic mana an ability costs less (statics, and its own ReduceCost$ "costs {1} less for each …"). */
 const abilityReduction = (s, seat, o, x, targets = null) => costReduction(s, seat, o.id, { spell: false, params: x.params, targets })
-  + (x.params.ReduceCost ? amount(s, runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true }), x.params.ReduceCost) : 0);
+  + (x.params.ReduceCost ? amount(s, runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }), x.params.ReduceCost) : 0);
 
 function activate(s, seat, a) {
   const o = s.objs[a.id];
@@ -497,7 +500,8 @@ function activate(s, seat, a) {
   }
   if (!x || !(a.manual ? manualActivatable(s, seat, o, x) : activatable(s, seat, o, x))) throw new Illegal('Diese Fähigkeit kann jetzt nicht aktiviert werden.');
   const c = ch(s, o);
-  const ab = { ability: true, src: o.id, def: o.def, face: o.face, ab: x.ab, ctrl: seat, owner: seat, zone: 'stack', targets: {}, x: 0, name: c.name, card: null };
+  const ab = { ability: true, src: o.id, def: o.def, face: o.face, ab: x.ab, ctrl: seat, owner: seat, zone: 'stack', targets: {}, x: 0, name: c.name, card: null,
+    ...(x.svars && { extraSvars: x.svars }) };
   const so = { id: s.nextId++, ts: s.ts++, ...ab };
   s.objs[so.id] = so;
   s.stack.push(so.id); // 602.2a
@@ -505,7 +509,7 @@ function activate(s, seat, a) {
   thisTurn(s).activated.push({ seat, src: o.id, equip: !!x.params.Equip });
   log(s, `${s.players[seat].name} aktiviert ${c.name}${a.manual ? ' (von Hand)' : ''}`);
   if (a.manual) { so.manual = true; announceManual(s, seat, so, x.cost, o.id); }
-  else announce(s, seat, so, c.face, x.cost, o.id, targets => reduceGeneric(x.cost, abilityReduction(s, seat, o, x, targets)));
+  else announce(s, seat, so, abilityFace(c, x), x.cost, o.id, targets => reduceGeneric(x.cost, abilityReduction(s, seat, o, x, targets)));
   s.events.push({ type: 'AbilityCast', source: o.id, ability: so.id, player: seat }); // 602.2e
   if (x.params.Cycling) s.events.push({ type: 'Cycled', card: o.id, player: seat }); // 702.29d
   s.turn.passes = 0;
@@ -786,13 +790,14 @@ function checkPlan(pool, cost, srcs, v) {
 
 /** Activate a mana ability (605): pay its cost, add the mana, run its other effects right away (605.3). */
 function runMana(s, seat, o, abKey, syms) {
-  const c = ch(s, o), p = paramsOf(c.face, abKey), cost = parseCost(p.Cost || '');
+  const c = ch(s, o), g = c.grantedAbilities?.find(x => x.key === abKey), face = g ? abilityFace(c, g) : c.face;
+  const p = g ? g.params : paramsOf(c.face, abKey), cost = parseCost(p.Cost || '');
   const own = manaOf(cost);
   if (own.length) { const r = pay(s.players[seat].pool, own, 0); if (!r.ok) throw new Illegal('Manafähigkeit: Kosten fehlen'); s.players[seat].pool = r.pool; }
   if (cost.some(x => x.kind === 'T')) o.tapped = true;
-  const sa = runtime(s, { src: o.id, ctrl: seat, def: o.def, face: o.face, ab: abKey });
+  const sa = runtime(s, { src: o.id, ctrl: seat, def: o.def, face: o.face, ab: abKey, extraSvars: g?.svars });
   sa.manaSyms = syms;
-  execute(s, sa, abKey === 'L' ? [{ key: 'L', p }] : nodes(c.face, abKey));
+  execute(s, sa, abKey === 'L' ? [{ key: 'L', p }] : nodes(face, abKey));
   if (cost.some(x => x.kind === 'Sac' && x.self)) sacrifice(s, o.id);
 }
 

@@ -130,7 +130,8 @@ export function triggersOf(s, o) {
   const c = o.lki ? o : ch(s, o);
   const face = def(o.def)?.faces[o.face || 0];
   if (!face) return [];
-  const printed = (c.noAbilities ? [] : face.triggers).map((t, i) => ({ key: `T${i}`, t, svars: face.svars }));
+  const printed = o.effect ? (o.triggers || []).map((t, i) => ({ key: `E${i}`, t, svars: face.svars })) // an effect's own (Forge Effect$ Triggers$)
+    : (c.noAbilities ? [] : face.triggers).map((t, i) => ({ key: `T${i}`, t, svars: face.svars }));
   return [...printed, ...(c.grantedTriggers || []), ...keywordTriggers(c.keywords || [])];
 }
 
@@ -145,6 +146,7 @@ function candidates(s) {
   const out = [];
   for (const id of s.battlefield) out.push({ o: s.objs[id], zone: 'battlefield' });
   for (const id of s.left) if (s.lki[id]) out.push({ o: s.lki[id], zone: 'battlefield' });
+  for (const id of s.command) if (s.objs[id].effect && s.objs[id].triggers?.length) out.push({ o: s.objs[id], zone: 'command' });
   for (const o of Object.values(s.objs)) {
     if (o.zone === 'battlefield' || o.ability) continue;
     if (def(o.def)?.faces[o.face || 0]?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield')) || (o.zone === 'exile' && hasKw(ch(s, o), 'Suspend'))) out.push({ o, zone: o.zone });
@@ -178,7 +180,7 @@ function collectNow(s) {
     for (const { key, t, svars } of triggersOf(s, o)) {
       const m = MODES[t.Mode];
       if (!m || t.Static === 'True') continue;
-      if (!homeZones(t).includes(zone)) continue;
+      if (!o.effect && !homeZones(t).includes(zone)) continue;
       const ctx = { src: o.id, ctrl: o.ctrl, svars, remembered: [] };
       for (const ev of events) {
         if (ev.type !== m.event) continue;
@@ -191,7 +193,7 @@ function collectNow(s) {
         }
         if (!data) continue;
         for (let k = 1 + extraTriggers(s, o, t, ev); k > 0; k--)
-          s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: key.startsWith('K:') ? svars : null, data,
+          s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) ? svars : null, data, // keyword and granted triggers bring their svars
             optional: t.OptionalDecider || null, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null });
       }
     }

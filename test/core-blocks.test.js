@@ -75,3 +75,22 @@ test('blocks: crew (702.122): tap creatures with enough power, the Vehicle is an
   while (s.turn.active === 0) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(!ch(s, s.objs[ship]).types.includes('Creature'), 'until end of turn');
 });
+
+test('blocks: granted abilities (613.1f): mana (Abundant Growth), activated (Acidic Sliver), triggered (Avarice Amulet)', () => {
+  let s = table([{ hand: ['Opt'], battlefield: ['Abundant Growth', 'Forest'] }, {}]);
+  s.objs[find(s, 'Abundant Growth')].attachedTo = find(s, 'Forest');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Opt')), 'the Forest makes blue mana');
+
+  s = table([{ battlefield: ['Acidic Sliver', 'Muscle Sliver', 'Mountain', 'Mountain'] }, {}]);
+  const ms = find(s, 'Muscle Sliver');
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === ms);
+  assert.ok(a, 'the Muscle Sliver has the granted ability');
+  s = passRound(answer(act(s, 0, a), ['p1']));
+  assert.equal(s.players[1].life, 38);
+  assert.ok(find(s, 'Muscle Sliver', 'graveyard'), 'sacrificed itself ("this permanent")');
+
+  s = table([{ battlefield: ['Avarice Amulet', 'Grizzly Bears'] }, {}], { active: 1 });
+  s.objs[find(s, 'Avarice Amulet')].attachedTo = find(s, 'Grizzly Bears');
+  while (!(s.turn.active === 0 && s.turn.step === 'draw')) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].hand.length, 2, 'upkeep trigger drew one, then the draw step');
+});

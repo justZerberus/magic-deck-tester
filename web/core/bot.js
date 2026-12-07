@@ -81,7 +81,7 @@ function bot(v, level) {
   // Priority
 
   const faceOf = a => { const x = O(a.id), d = def(x.def); return d?.faces[a.type === 'cast' ? a.face ?? 0 : x.face || 0]; };
-  const paramsFor = a => { const f = faceOf(a); return f && a.ab ? paramsOf(f, a.ab) : null; };
+  const paramsFor = a => { const f = faceOf(a); return f && a.ab ? paramsOf(f, a.ab) || {} : null; }; // {}: a granted ability (its params are not in the view)
   const instant = a => { const f = faceOf(a); return !!f && (f.types.includes('Instant') || f.keywords.includes('Flash')); };
   /** What a spell or ability is for: land, permanent, removal, wipe, counter, trick, spell, equip, walker, ability. */
   const role = a => {

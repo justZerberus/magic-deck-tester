@@ -4,6 +4,7 @@ import { layers } from './state.js';
 import { def } from './db.js';
 import { amount, valid, defined, conditionsHold } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
+import { svarParams } from './forge/parse.js';
 import { support } from './forge/registry.js';
 
 const CARD_TYPES = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'];
@@ -18,6 +19,10 @@ export function modOf(s, sa, p) {
   for (const k of ['AddPower', 'AddToughness', 'SetPower', 'SetToughness']) if (p[k] != null) m[k] = amount(s, sa, p[k]);
   for (const k of ['AddKeyword', 'RemoveKeyword']) if (p[k]) m[k] = p[k].split(/\s*&\s*/);
   if (p.AddType) m.AddType = words(p.AddType);
+  // 613.1f: granted abilities keep the svars of the card that grants them (their sub-abilities and X live there)
+  for (const [k, prefix] of [['AddAbility', ''], ['AddTrigger', 'G:']]) if (p[k]) {
+    m[k] = p[k].split(/\s*&\s*/).map(n => ({ key: prefix + n, params: svarParams(sa.svars?.[n] || ''), svars: sa.svars, src: sa.src })).filter(g => g.params);
+  }
   for (const k of ['SetColor', 'AddColor']) if (p[k]) m[k] = words(p[k]).flatMap(c => (c === 'All' ? Object.values(COLOR) : COLOR[c] ? [COLOR[c]] : []));
   for (const k of ['RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveAllAbilities', 'CharacteristicDefining'])
     if (p[k] === 'True') m[k] = true;
@@ -44,9 +49,11 @@ export function applyMods(c, mods, counters) {
     for (const x of m.AddColor || []) if (!c.colors.includes(x)) c.colors.push(x);
   }
   for (const { mod: m } of mods) { // layer 6: abilities
-    if (m.RemoveAllAbilities) { c.keywords = []; c.noAbilities = true; }
+    if (m.RemoveAllAbilities) { c.keywords = []; c.noAbilities = true; c.grantedAbilities = []; c.grantedTriggers = []; }
     if (m.RemoveKeyword) c.keywords = c.keywords.filter(k => !m.RemoveKeyword.includes(k));
     if (m.AddKeyword) c.keywords.push(...m.AddKeyword);
+    if (m.AddAbility) c.grantedAbilities = [...(c.grantedAbilities || []), ...m.AddAbility];
+    if (m.AddTrigger) c.grantedTriggers = [...(c.grantedTriggers || []), ...m.AddTrigger.map(g => ({ key: g.key, t: g.params, svars: g.svars }))];
   }
   for (const pass of [true, false]) for (const { mod: m } of mods) { // 7a characteristic-defining, then 7b set
     if (!!m.CharacteristicDefining !== pass) continue;
@@ -141,7 +148,7 @@ export const maxHandSize = (s, seat) => (playerStatics(s, seat).some(x => x.st.S
 
 support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 'EffectZone', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness',
   'AddKeyword', 'RemoveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes',
-  'RemoveAllAbilities', 'CharacteristicDefining', 'AdjustLandPlays', 'SetMaxHandSize', 'AddSVar'].map(p => `static:Continuous.${p}`),
+  'RemoveAllAbilities', 'CharacteristicDefining', 'AdjustLandPlays', 'SetMaxHandSize', 'AddSVar', 'AddAbility', 'AddTrigger'].map(p => `static:Continuous.${p}`),
   'static:*.EffectZone');
 
 // --- statics outside the layer system ----------------------------------------------------------------------------

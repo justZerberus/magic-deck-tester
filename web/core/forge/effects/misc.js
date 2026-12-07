@@ -32,11 +32,12 @@ effect('Animate', ['Defined', ...ANIMATE], (s, sa, p) => animate(s, sa, p, affec
 effect('AnimateAll', ['ValidCards', ...ANIMATE], (s, sa, p) => animate(s, sa, p, s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))));
 
 // --- Effect: an object in the command zone that carries static abilities (Forge "Effect") ----------------------------
-effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Duration', 'ExileOnMoved', 'RememberObjects'], (s, sa, p) => {
+// ForgetOnMoved$: an object that moves is a new object (400.7), so remembered ids are forgotten by themselves; Name$/Stackable$: display only
+effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable'], (s, sa, p) => {
   const list = k => (p[k] || '').split(',').map(x => svarParams(sa.svars[x.trim()])).filter(Boolean);
-  const statics = list('StaticAbilities'), replacements = list('ReplacementEffects'); // replace.js finds these on the effect
+  const statics = list('StaticAbilities'), replacements = list('ReplacementEffects'), triggers = list('Triggers'); // statics.js, replace.js, triggers.js find these on the effect
   const remembered = p.RememberObjects ? defined(s, sa, p.RememberObjects) : [];
-  const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: sa.ctrl, ctrl: sa.ctrl, zone: 'command', effect: true, statics, replacements, remembered,
+  const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: sa.ctrl, ctrl: sa.ctrl, zone: 'command', effect: true, statics, replacements, triggers, remembered,
     until: p.Duration === 'Permanent' ? null : p.Duration === 'UntilHostLeavesPlay' ? 'host' : until(p), host: sa.src,
     exileOnMoved: p.ExileOnMoved ? remembered : null });
   s.command.push(o.id);
