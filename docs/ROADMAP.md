@@ -38,7 +38,7 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 - [x] Layersystem (613) ohne Abhängigkeiten (613.8), Forge-Statics (Continuous, Kostensenkung, alternative Kosten, MayPlay, Kampfregeln)
 - [x] Kopien von Zaubern (707.10), Wirken während der Verrechnung, zusätzliche Phasen (500.8), Transformieren (701.27), Energie
 - [x] Alle Karten in `web/decks/` voll ausführbar (Zufallsspiele: 16 × 30 Züge ohne Absturz, rund 0,7 s pro Spiel)
-- Adventure fehlt noch (keine Deckkarte), kommt mit M9.
+- Was noch fehlt: Abschnitt „Bekannte Lücken im neuen Kern“ unten.
 
 ## M5 Bots und Simulation
 - [ ] Bots Leicht / Mittel / Schwer auf Stapel und Priorität
@@ -61,6 +61,44 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 - [ ] Top 1000 ≥ 90 %
 - [ ] Top 5000 ≥ 80 %
 - [ ] alle Commander-legalen Karten
+
+## Bekannte Lücken im neuen Kern
+
+Stand nach M4. Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
+
+**Regeln, die noch fehlen**
+
+| Was | Regel | wann |
+|---|---|---|
+| Schaden ersetzen und verhindern („prevent all damage“, Schaden verdoppeln), Ziehen ersetzen | 614, 615 | M9 |
+| Schaden als ein gleichzeitiges Ereignis (heute einzeln nacheinander, auch im Kampf) | 120.3, 510.2 | M9 |
+| Abhängigkeiten im Layersystem | 613.8 | M9 |
+| Kopier-Layer (Clone, Spark Double); Kontrollwechsel als Layer 2 (heute direkt am Objekt) | 613.2, 707 | M9 |
+| Adventure (138 Commander-Karten, keine in den Decks) | 716 | M9 |
+| Verdeckte Karten (Morph, Manifest, Disguise) | 708 | M9 |
+| Kreaturtyp oder Name wählen („as … enters, choose a creature type“: Cavern of Souls, Herald's Horn) | 614.12 | M9 |
+| Sagas, Bemannen, Regenerieren | 715, 702.122, 701.19 | M9 |
+
+**Vereinfachungen** (läuft, aber nicht ganz nach Regel)
+
+| Was | Regel | wann |
+|---|---|---|
+| Kopie eines Zaubers: alle Ziele neu wählen oder keins (erlaubt wäre, einzelne zu behalten) | 707.10c | M6 |
+| Fact or Fiction: „ein Gegner“ teilt, es ist der nächste Gegner statt einer Wahl | – | M6 |
+| „Schau dir die Hand an“: steht nicht im Protokoll, sichtbar erst mit der Oberfläche | – | M6 |
+| `invariants.js` prüft nur Zonen, Leben und Stapel | – | M5 |
+| Aussetzen: der letzte Zeitmarker ist kein eigener Auslöser; die Eile bleibt auch nach einem Kontrollwechsel | 702.62a | M9 |
+| „Teilt einen Kreaturtyp“: alle Untertypen zählen (falsch nur bei Stammes-/Kindred-Karten) | 205.3m | M9 |
+| X in Nicht-Mana-Kosten (Opfere X …) zählt bei der Vorprüfung als 0; beim Bezahlen stimmt es | 107.3 | M9 |
+| Werte des gewirkten Zaubers in Auslösern (`CastSA>`) kommen von der Quelle des Auslösers | – | M9 |
+| „Diesen Zug aktiviert“ gibt es nur für Ausrüsten | – | M9 |
+| Ersetzungseffekte außerhalb des Schlachtfelds wirken nur für die Karte selbst | 614.12 | M9 |
+| Stärke/Widerstand „*“ ist außerhalb des Schlachtfelds 0 | 208.2 | M9 |
+| Automatisches Tappen sucht gierig und kann ausgefallene Lösungen übersehen; der Spieler kann von Hand tappen | 601.2g | bleibt |
+| Karten ohne Forge-Skript haben keine Fähigkeiten | – | M8 (Oracle-Parser) |
+| Nicht unterstützte Teile einer Fähigkeit werden übersprungen und protokolliert; Karten mit nicht unterstützten Zielen oder Kosten werden nicht angeboten | – | M8 („manuell ausführen“) |
+
+**Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 7.12.2026; Zahl = Karten, die ihn brauchen): Schaden-Ersetzung `repl:DamageDone` 438, Ersetzungen in Effekten `api:Effect.ReplacementEffects` 397, „as … enters“ `kw:ETBReplacement` 391, Ziel ohne Effekt `api:TargetOnly` 356, Fähigkeiten verleihen `static:Continuous.AddAbility` 322, Kopie eines Permanents `api:CopyPermanent` 315, `api:ImmediateTrigger` 284, `api:RepeatEach` 272, `api:ChooseCard` 266, `api:Regenerate` 266, Sagas `kw:Chapter` 236, `kw:Crew` 185, `kw:Morph` 153.
 
 ## Abdeckung (Verlauf)
 

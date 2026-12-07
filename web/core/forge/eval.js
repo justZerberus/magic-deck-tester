@@ -45,7 +45,7 @@ const PROPS = {
   Colorless: (s, o, c) => c.colors.length === 0,
   nonColorless: (s, o, c) => c.colors.length > 0,
   kicked: (s, o) => !!o.kicked, evoked: (s, o) => !!o.evoked, echoDue: (s, o) => !!o.echoDue, // keywords.js
-  ChosenType: () => false, // shortcut: "choose a creature type" arrives with M4
+  ChosenType: () => false, // shortcut: "choose a creature type" is not chosen yet, comes with M9 (ChooseType, ETBReplacement)
   'cmc#cmp': null, 'power#cmp': null, 'toughness#cmp': null, // handled below
 };
 for (const [n, c] of Object.entries(COLORS)) { PROPS[n] = (s, o, cc) => cc.colors.includes(c); PROPS[`non${n}`] = (s, o, cc) => !cc.colors.includes(c); }

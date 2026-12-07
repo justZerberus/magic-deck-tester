@@ -63,7 +63,7 @@ export function applyMods(c, mods, counters) {
   return c;
 }
 
-// shortcut: statics are recomputed on every ch() call; cache per read-only query if bots (M5) need more speed
+// Statics are recomputed on every ch() call outside readOnly(); cache per state version if bots (M5) need more speed.
 // While statics are being evaluated, ch() answers without statics (their conditions and affected sets read the
 // unmodified objects). shortcut: wrong only when one static's affected set depends on another static (613.8), rare.
 let busy = 0;

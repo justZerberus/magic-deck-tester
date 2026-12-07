@@ -149,6 +149,6 @@ export function combatDamage(s, first) {
     const p = ch(s, s.objs[id]).p;
     if (p > 0) deals.push([id, attacker, p]); // 510.1d
   }
-  for (const [src, target, n] of deals) dealDamage(s, src, target, n, true); // 510.2 (shortcut: one by one; damage triggers batch in M4)
+  for (const [src, target, n] of deals) dealDamage(s, src, target, n, true); // 510.2 (shortcut: one by one, not one simultaneous event; M9 with damage replacement)
   if (first) c.dealtFirst = [...new Set(deals.map(d => d[0]))];
 }
