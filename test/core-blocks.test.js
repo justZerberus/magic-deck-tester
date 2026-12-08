@@ -2335,3 +2335,15 @@ test('blocks: phase out what got a counter (Ripples of Potential: Proliferate.Re
   assert.equal(s.objs[find(s, 'Llanowar Elves')].zone, 'battlefield', 'no counter put on it');
   assert.equal(s.objs[find(s, 'Runeclaw Bear')].zone, 'battlefield', 'not yours');
 });
+
+test('blocks: switch power and toughness (613.4d, About Face), after counters', () => {
+  let s = table([{ hand: ['About Face', 'About Face'], battlefield: ['Wall of Omens', ...lands('Mountain', 2)] }, {}]);
+  const wall = find(s, 'Wall of Omens');
+  s.objs[wall].counters.P1P1 = 1;
+  s = act(s, 0, { type: 'cast', id: s.players[0].hand[0] });
+  s = drain(passRound(s));
+  assert.deepEqual([ch(s, s.objs[wall]).p, ch(s, s.objs[wall]).t], [5, 1], '0/4 +1/+1 → 1/5, switched');
+  s = act(s, 0, { type: 'cast', id: s.players[0].hand[0] });
+  s = drain(passRound(s));
+  assert.deepEqual([ch(s, s.objs[wall]).p, ch(s, s.objs[wall]).t], [1, 5], 'two switches cancel out');
+});

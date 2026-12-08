@@ -77,8 +77,11 @@ export function applyMods(c, mods, counters) {
     if (m.AddPower && c.p != null) c.p += m.AddPower;
     if (m.AddToughness && c.t != null) c.t += m.AddToughness;
   }
+  if (c.p != null && c.t != null && c.keywords.filter(k => k === SWITCH_PT).length % 2) [c.p, c.t] = [c.t, c.p]; // 7d (613.4d): two switches cancel out
   return c;
 }
+const SWITCH_PT = "HIDDEN CARDNAME's power and toughness are switched";
+support(`kw:${SWITCH_PT}`);
 
 // Statics are recomputed on every ch() call outside readOnly(); inside, statics and characteristics are computed once.
 // While statics are being evaluated, ch() answers without statics (their conditions and affected sets read the
