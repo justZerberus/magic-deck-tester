@@ -360,8 +360,8 @@ function timingOk(s, seat, o, face) {
 /** Full cost of casting: Forge Cost$ of the spell ability (includes the mana cost) or the face's mana cost, + commander tax. */
 function spellCost(s, o, face, ab, from, alt) {
   const p = ab ? paramsOf(face, ab) : null;
-  const altCost = alt && [...def(o.def).faces.flatMap(f => kwAltCosts(f.keywords)), ...ownAltCosts(face)].find(a => a.alt === alt)?.cost; // disturb: the front face's keyword
-  const parts = altCost ? parseCost(altCost) : p?.Cost ? parseCost(p.Cost) : [{ kind: 'mana', syms: [...face.cost] }];
+  const altOf = alt && [...def(o.def).faces.flatMap(f => kwAltCosts(f.keywords)), ...ownAltCosts(face)].find(a => a.alt === alt), altCost = altOf?.cost; // disturb: the front face's keyword
+  const parts = altCost ? [...(altOf.withManaCost ? [{ kind: 'mana', syms: [...face.cost] }] : []), ...parseCost(altCost)] : p?.Cost ? parseCost(p.Cost) : [{ kind: 'mana', syms: [...face.cost] }];
   const tax = from === 'command' ? 2 * s.cards[o.card].tax : 0; // 903.8
   if (tax) { const m = parts.find(x => x.kind === 'mana'); if (m) m.syms = [...m.syms, String(tax)]; else parts.unshift({ kind: 'mana', syms: [String(tax)] }); }
   return parts;

@@ -1662,3 +1662,54 @@ test('blocks: lands enter untapped (Spelunking), riot (702.136, Rhythm of the Wi
   e = drain(answer(e, 2));
   assert.equal(e.objs[find(e, 'Everflowing Chalice')].counters.CHARGE, 2);
 });
+
+test('blocks: draw replacements (Laboratory Maniac, dredge 702.52 Life from the Loam)', () => {
+  let s = table([{ battlefield: ['Laboratory Maniac'], library: [] }, {}, {}]);
+  draw(s, 0, 1);
+  assert.ok(s.over && s.winner === 0, 'drawing from an empty library wins instead');
+
+  const toDraw = (library, yes) => {
+    let d = table([{ graveyard: ['Life from the Loam'], library }, {}], { step: 'upkeep' });
+    let asked = false;
+    for (let i = 0; i < 10 && d.turn.step !== 'main1'; i++) if (d.decision?.ask.kind === 'yesno') { asked = true; d = answer(d, yes); } else d = d.decision ? answerDefault(d) : pass(d);
+    return [asked, d.players[0].hand.length, d.players[0].graveyard.length, d.players[0].library.length, d.players[0].hand.some(id => ch(d, d.objs[id]).name === 'Life from the Loam')];
+  };
+  assert.deepEqual(toDraw(lands('Forest', 4), true), [true, 1, 3, 1, true]);
+  assert.deepEqual(toDraw(lands('Forest', 4), false), [true, 1, 1, 3, false]);
+  assert.deepEqual(toDraw(lands('Forest', 2), true), [false, 1, 1, 1, false], 'not with fewer cards in the library than its number (702.52b)');
+});
+
+test('blocks: eternalize, retrace, fabricate, mobilize, evolve (Fanatic of Rhonas, Raven\'s Crime, Marionette Apprentice, Voice of Victory, Gyre Sage)', () => {
+  let s = table([{ graveyard: ['Fanatic of Rhonas'], battlefield: lands('Forest', 4) }, {}]);
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Fanatic of Rhonas'))));
+  const tok = s.battlefield.map(id => s.objs[id]).find(o => o.token);
+  const c = ch(s, tok);
+  assert.deepEqual([c.p, c.t, c.colors, c.subtypes, !!find(s, 'Fanatic of Rhonas', 'exile')], [4, 4, ['B'], ['Zombie'], true]);
+
+  let r = table([{ graveyard: ["Raven's Crime"], hand: ['Forest'], battlefield: ['Swamp'] }, { hand: ['Island'] }]);
+  const ret = legalActions(r, 0).find(a => a.type === 'cast' && a.id === find(r, "Raven's Crime"));
+  assert.ok(ret, 'cast from the graveyard');
+  r = drain(act(r, 0, ret));
+  assert.deepEqual([r.players[0].hand.length, r.players[1].hand.length], [0, 0], 'a land discarded, the opponent discards');
+
+  const fab = i => { let f = table([{ hand: ['Marionette Apprentice'], battlefield: lands('Swamp', 2) }, {}]);
+    f = act(f, 0, { type: 'cast', id: find(f, 'Marionette Apprentice') });
+    while (f.decision?.ask.kind !== 'mode') f = f.decision ? answerDefault(f) : pass(f);
+    f = drain(answer(f, [i]));
+    return [f.objs[find(f, 'Marionette Apprentice')].counters.P1P1 || 0, f.battlefield.filter(id => f.objs[id].token).length]; };
+  assert.deepEqual([fab(0), fab(1)], [[1, 0], [0, 1]]);
+
+  let v = table([{ battlefield: ['Voice of Victory'] }, {}], { step: 'begincombat' });
+  v.objs[find(v, 'Voice of Victory')].since = -1;
+  while (v.decision?.ask.kind !== 'attackers') v = v.decision ? answerDefault(v) : pass(v);
+  v = settle(answer(v, [{ id: find(v, 'Voice of Victory'), target: 'p1' }]));
+  for (let i = 0; i < 5 && v.stack.length; i++) v = settle(passRound(v));
+  const warriors = v.battlefield.filter(id => v.objs[id].token);
+  assert.equal(warriors.length, 2);
+  assert.ok(warriors.every(id => v.combat?.attackers[id] && v.objs[id].tapped), 'tapped and attacking');
+
+  let g = table([{ hand: ['Grizzly Bears', 'Llanowar Elves'], battlefield: ['Gyre Sage', ...lands('Forest', 3)] }, {}]);
+  g = drain(act(g, 0, { type: 'cast', id: find(g, 'Grizzly Bears') }));
+  g = drain(act(g, 0, { type: 'cast', id: find(g, 'Llanowar Elves') }));
+  assert.equal(g.objs[find(g, 'Gyre Sage')].counters.P1P1, 1, 'the bears evolve it, the elves don\'t');
+});

@@ -76,6 +76,7 @@ const PROPS = {
   IsNotChosenType: (s, o, c, sa) => !chosenOf(s, sa).type || !typeMatch(c, chosenOf(s, sa).type),
   IsRemembered: (s, o, c, sa) => (sa.remembered || []).some(r => String(r) === String(o.id)),
   IsCommander: (s, o) => isCommander(s, o),
+  evolves: (s, o, c, sa) => { const src = obj(s, sa.src), sc = src && ch(s, src); return !!sc && (c.p > sc.p || c.t > sc.t); }, // 702.100a: greater power and/or toughness than the evolver
   tokenCreated: (s, o) => !!o.token, // shortcut: every token, also one that became a copy; Forge means created as a token
   Multicolor: (s, o, c) => c.colors.length > 1,
   MonoColor: (s, o, c) => c.colors.length === 1,

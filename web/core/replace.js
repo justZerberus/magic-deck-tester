@@ -1,12 +1,12 @@
 // 614 replacement effects from Forge R: lines: zone changes (614.1, 614.12 "enters tapped/with counters"), damage
 // (614.1a, 615 prevention; 616 order) and "can't happen" untaps (Layer$ CantHappen). Effects (Forge Effect$ with
 // ReplacementEffects$) carry their own in the command zone.
-import { hooks, entryCounters, obj } from './zones.js';
+import { hooks, entryCounters, obj, move } from './zones.js';
 import { def } from './db.js';
 import { ch, log, thisTurn, probe } from './state.js';
 import { ask, Ask, Illegal } from './ask.js';
 import { valid, conditionsHold, ZONES, amount, CMP, defined } from './forge/eval.js';
-import { addCounters, isPlayerRef, seatOf, playerRef } from './ops.js';
+import { addCounters, isPlayerRef, seatOf, playerRef, mill } from './ops.js';
 import { runtime, nodes, execute, paramsOf, apiOf } from './forge/ability.js';
 import { support } from './forge/registry.js';
 
@@ -208,6 +208,34 @@ hooks.creatingTokens = (s, batch) => guard(s, { def: null }, () => {
   }
 });
 
+/**
+ * 614.1, 121.6: one card about to be drawn by seat: true if the draw was replaced. Applicable effects (R:Event$ Draw, and dredge cards
+ * in the graveyard, 702.52a/b) are offered in the order the player chooses (616.1); an optional one declined lets the next apply.
+ */
+hooks.drawing = (s, seat, first) => guard(s, { def: null }, () => {
+  const ref = playerRef(seat), pl = s.players[seat], done = new Set();
+  const applies = c => {
+    const r = c.r, sa = sourceSa(s, c);
+    return (!r.ValidPlayer || valid(s, ref, r.ValidPlayer, sa)) && !(r.NotFirstCardInDrawStep && first) && conditionsHold(s, sa, r);
+  };
+  const dredges = () => pl.graveyard.flatMap(id => ch(s, s.objs[id]).keywords.filter(k => k.startsWith('Dredge:')).map(k => +k.slice(7))
+    .filter(n => pl.library.length >= n).map(n => ({ src: s.objs[id], r: { Description: `Ausbaggern ${n}: ${ch(s, s.objs[id]).name}` }, dredge: n, k: `${id}:dredge` })));
+  for (;;) {
+    const list = [...candidates(s, null, 'Draw').filter(c => !done.has(c.k) && !applied.has(c.k) && (guard(s, c.src, () => applies(c)) || (done.add(c.k), false))),
+      ...dredges().filter(c => !done.has(c.k))];
+    if (!list.length) return false;
+    const c = pick(s, seat, list);
+    done.add(c.k);
+    if (c.dredge) { // 702.52a: you may mill N instead; if you do, return this card to your hand
+      if (!ask(s, { seat, kind: 'yesno', prompt: `${c.r.Description} – statt zu ziehen?`, default: false })) continue;
+      mill(s, seat, c.dredge);
+      move(s, c.src.id, 'hand');
+      return true;
+    }
+    if (runOnce(s, c, 'replacingDraw', { seat }, seat)) return true;
+  }
+});
+
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */
 export function cantUntap(s, o) {
   return candidates(s, o, 'Untap').some(c => c.r.Layer === 'CantHappen' && valid(s, o.id, c.r.ValidCard || 'Card.Self', sourceSa(s, c)) &&
@@ -225,4 +253,5 @@ support('kw:ETBReplacement', ...['ValidCard', 'Destination', 'Origin', 'ReplaceW
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition'].map(c => `repl:*.${c}`),
   'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional'].map(p => `repl:AddCounter.${p}`),
-  'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'ReplaceWith', 'EffectOnly', 'Optional'].map(p => `repl:CreateToken.${p}`));
+  'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'ReplaceWith', 'EffectOnly', 'Optional'].map(p => `repl:CreateToken.${p}`),
+  'repl:Draw', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Optional', 'NotFirstCardInDrawStep'].map(p => `repl:Draw.${p}`), 'kw:Dredge');

@@ -25,6 +25,9 @@ export function kwParams(kw) {
         SpellDescription: `Ausgraben ${args[0]}` };
     case 'Crew': // 702.122a: tap untapped creatures with total power N: it becomes an artifact creature until end of turn
       return { AB: 'Animate', Cost: `Crew<${args[0]}>`, Defined: 'Self', Types: 'Artifact,Creature', SpellDescription: `Bemannen ${args[0]}` };
+    case 'Eternalize': // 702.129a: a token copy, a 4/4 black Zombie; shortcut: the token keeps the card's mana cost (no "no mana cost" exception yet)
+      return { AB: 'CopyPermanent', Cost: `${args[0]} ExileFromGrave<1/CARDNAME>`, ActivationZone: 'Graveyard', SorcerySpeed: 'True', Defined: 'Self',
+        SetColor: 'Black', SetCreatureTypes: 'Zombie', SetPower: '4', SetToughness: '4', SpellDescription: `Verewigen ${args[0]}` };
     case 'Level up': // 702.87a: put a level counter on this, as a sorcery
       return { AB: 'PutCounter', Cost: args[0], Defined: 'Self', CounterType: 'LEVEL', CounterNum: '1', SorcerySpeed: 'True', SpellDescription: `Aufleveln ${args[0]}` };
     case 'Ninjutsu': // 702.49a: return an unblocked attacker you control to hand: put this onto the battlefield tapped and attacking
@@ -63,6 +66,8 @@ export function kwAltCosts(keywords) {
     if (name === 'Disturb') out.push({ alt: 'Disturb', cost, zone: 'graveyard', label: 'Heimsuchen', face: 1 }); // 702.146a: transformed, from your graveyard
     if (name === 'Foretell') out.push({ alt: 'Foretell', cost, zone: 'exile', label: 'vorhergesagt' }); // 702.143a: from exile, on a later turn
     if (name === 'Plot') out.push({ alt: 'Plot', cost: '0', zone: 'exile', label: 'geplant, ohne Manakosten' }); // 702.170d
+    // 702.81a: cast from the graveyard by discarding a land in addition; shortcut: handled as an alternative cost (not combinable with one)
+    if (name === 'Retrace') out.push({ alt: 'Retrace', cost: 'Discard<1/Land>', zone: 'graveyard', label: 'Nachzeichnen', withManaCost: true });
     if (name === 'Madness') out.push({ alt: 'Madness', cost, zone: 'madness', label: 'Wahnsinn' }); // 702.35a: only while its trigger resolves (no such zone, so never offered as an action)
   }
   return out;
@@ -130,6 +135,14 @@ export function kwTriggers(k) {
     // shortcut: "when the last time counter is removed, sacrifice it" is part of the upkeep trigger, like suspend
     svars: { VanishTick: 'DB$ RemoveCounter | Defined$ Self | CounterType$ TIME | CounterNum$ 1 | SubAbility$ VanishSac',
       VanishSac: 'DB$ Sacrifice | Defined$ Self | ConditionPresent$ Card.Self+counters_EQ0_TIME' } };
+  if (name === 'Fabricate') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self', Execute: 'FabricateChoice' }, // 702.123a
+    svars: { FabricateChoice: 'DB$ GenericChoice | Defined$ You | Choices$ FabricateCounters,FabricateTokens',
+      FabricateCounters: `DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ ${n} | SpellDescription$ ${n} +1/+1-Marke(n)`,
+      FabricateTokens: `DB$ Token | TokenAmount$ ${n} | TokenScript$ c_1_1_a_servo | SpellDescription$ ${n} Servo-Spielstein(e)` } };
+  if (name === 'Mobilize') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'MobilizeTokens' }, // 702.181a
+    svars: { MobilizeTokens: `DB$ Token | TokenAmount$ ${n} | TokenScript$ r_1_1_warrior | TokenTapped$ True | TokenAttacking$ True | AtEOT$ Sacrifice` } };
+  if (name === 'Evolve') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Creature.Other+YouCtrl+evolves', TriggerZones: 'Battlefield', Execute: 'EvolveCounter' }, // 702.100a
+    svars: { EvolveCounter: 'DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1 | ConditionDefined$ TriggeredCard | ConditionPresent$ Card.evolves' } }; // 702.100b: checked again
   if (name === 'Storm') return { t: { Mode: 'SpellCast', ValidCard: 'Card.Self', Execute: 'StormCopy' }, // 702.40a
     svars: { StormCopy: 'DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Amount$ StormCount | MayChooseTarget$ True', StormCount: 'Count$StormCount' } };
   return null;
@@ -143,7 +156,7 @@ export const exileActionOf = keywords => keywords.map(k => k.split(':')).filter(
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
 support('kw:Ninjutsu', 'kw:Bestow', 'kw:Living Weapon', 'kw:Modular', 'kw:Vanishing', 'kw:Disturb', 'kw:Aftermath', 'valid:unblocked', 'kw:Class', 'trig:ClassLevelGained', 'trig:ClassLevelGained.ClassLevel', 'static:Continuous.ClassLevel', 'kw:Partner with', 'kw:Dash', 'kw:Warp', 'kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
-support('kw:Split second', 'kw:Multikicker', 'kw:Riot', 'kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
+support('kw:Split second', 'kw:Eternalize', 'kw:Retrace', 'kw:Fabricate', 'kw:Mobilize', 'kw:Evolve', 'valid:evolves', 'kw:Multikicker', 'kw:Riot', 'kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Extort', 'kw:Hideaway', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

@@ -12,6 +12,7 @@ export { P as playerRef };
 export function draw(s, seat, n = 1, stepDraw = false) {
   const p = s.players[seat];
   for (let i = 0; i < n; i++) {
+    if (zoneHooks.drawing?.(s, seat, stepDraw && i === 0)) continue; // 614.1: "if you would draw a card, … instead"; dredge (702.52a)
     if (!p.library.length) { p.drewEmpty = true; continue; } // 704.5b
     const c = move(s, p.library[0], 'hand');
     if (c) s.events.push({ type: 'Drawn', card: c.id, player: seat, number: (p.drawn = (p.drawn || 0) + 1), firstInStep: stepDraw && i === 0 });
