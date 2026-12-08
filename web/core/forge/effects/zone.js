@@ -80,7 +80,7 @@ function moveAll(s, sa, p, ids) {
   return out;
 }
 
-effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal', 'Imprint',
+effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'NoReveal', 'Reveal', 'Imprint',
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames',

@@ -208,7 +208,7 @@ effect('Repeat', ['RepeatSubAbility', 'RepeatCheckSVar', 'RepeatSVarCompare', 'M
 });
 
 effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
-  'DamageMap', 'ChangeZoneTable', 'StartingWith'], (s, sa, p) => {
+  'DamageMap', 'ChangeZoneTable', 'StartingWith', 'ChooseOrder'], (s, sa, p) => {
   const sub = nodes(sa.face, p.RepeatSubAbility), run = ref => {
     const others = isPlayerRef(ref) ? sa.remembered.filter(isPlayerRef) : []; // swap out other remembered players (Forge)
     sa.remembered = [...sa.remembered.filter(r => !others.includes(r)), ref];
@@ -219,7 +219,8 @@ effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'Defin
   const zones = (p.Zone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
   const cards = p.RepeatCards ? zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z])).filter(id => valid(s, id, p.RepeatCards, sa))
     : p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r)) : [];
-  for (const id of cards) run(id);
+  const ordered = p.ChooseOrder === 'True' && cards.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'order', prompt: 'Reihenfolge wählen', options: cards, default: cards }) : cards;
+  for (const id of ordered) run(id);
   if (p.RepeatPlayers) {
     if (p.ClearRememberedBeforeLoop) sa.remembered = [];
     const first = p.StartingWith ? defined(s, sa, p.StartingWith).filter(isPlayerRef).map(seatOf)[0] : s.turn.active;

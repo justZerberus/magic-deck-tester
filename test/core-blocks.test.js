@@ -2188,3 +2188,15 @@ test('blocks: gift (702.174): instants give it first, permanents on entering', (
   assert.equal(k.objs[find(k, 'Grizzly Bears')].ctrl, 0);
   assert.ok(!k.objs[find(k, 'Grizzly Bears')].counters.STUN, 'no stun counters once the gift was promised');
 });
+
+test('blocks: Sylvan Library (drawn this turn, a trigger with a cost, choose the order)', () => {
+  let s = table([{ battlefield: ['Sylvan Library'], library: ['Island', 'Forest', 'Mountain', 'Plains', 'Swamp'] }, {}], { step: 'upkeep' });
+  let pays = 0;
+  while (!(s.turn.step === 'main1' && !s.stack.length && !s.decision)) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.kind === 'yesno' && /PayLife/.test(q.prompt) ? answer(s, pays++ === 0) : answerDefault(s);
+  }
+  assert.equal(s.players[0].life, 36, 'paid 4 life for one card');
+  assert.equal(s.players[0].hand.length, 2, 'drew three, put one back');
+  assert.ok(['Island', 'Forest'].includes(ch(s, s.objs[s.players[0].library[0]]).name), 'a card drawn this turn on top');
+});

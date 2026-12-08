@@ -17,7 +17,7 @@ export function draw(s, seat, n = 1, stepDraw = false) {
     if (zoneHooks.drawing?.(s, seat, stepDraw && i === 0)) continue; // 614.1: "if you would draw a card, … instead"; dredge (702.52a)
     if (!p.library.length) { p.drewEmpty = true; continue; } // 704.5b
     const c = move(s, p.library[0], 'hand');
-    if (c) { out.push(c.id); s.events.push({ type: 'Drawn', card: c.id, player: seat, number: (p.drawn = (p.drawn || 0) + 1), firstInStep: stepDraw && i === 0 }); }
+    if (c) { c.drawnTurn = s.turn.n; out.push(c.id); s.events.push({ type: 'Drawn', card: c.id, player: seat, number: (p.drawn = (p.drawn || 0) + 1), firstInStep: stepDraw && i === 0 }); }
   }
   return out;
 }

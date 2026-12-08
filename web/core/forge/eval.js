@@ -37,6 +37,7 @@ const PROPS = {
   IsGoaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)),
   ExiledWithSource: (s, o, c, sa) => o.exiledWith != null && o.exiledWith === sa.src, // 406.6, 607.2a
   PromisedGift: (s, o) => o.promised != null, // 702.174k
+  DrawnThisTurn: (s, o) => o.zone === 'hand' && o.drawnTurn === s.turn.n, // a new object once it leaves the hand (400.7)
   ExiledWithSourceLKI: (s, o, c, sa) => o.exiledWith != null && o.exiledWith === sa.src, // read on the card as it left exile
   IsImprinted: (s, o, c, sa) => (s.objs[sa.src]?.imprinted || []).includes(o.id),
   EffectSource: (s, o, c, sa) => s.objs[sa.src]?.host === o.id,
