@@ -562,8 +562,9 @@ function activatable(s, seat, o, x) {
   if (p.Planeswalker && (o.activated || 0) >= 1) return false; // 606.3
   if (p.ActivationLimit && (o.activated || 0) >= +p.ActivationLimit) return false;
   if (p.PlayerTurn && s.turn.active !== seat) return false;
+  if ((p.PowerUp || p.Exhaust) && o.once?.[x.ab]) return false; // 702.193a, 702.177a: only once
   const sa = { ...runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }) };
-  const cost = reduceGeneric(x.cost, abilityReduction(s, seat, o, x)), face = abilityFace(ch(s, o), x);
+  const cost = abilityCost(s, seat, o, x), face = abilityFace(ch(s, o), x);
   return canPay(s, seat, cost, o.id) && targetsAvailable(s, sa, face, nodes(face, x.ab), hasX(cost) ? xMax(s, seat, cost, o.id) : null)
     && conditionsHold(s, sa, { IsPresent: p.IsPresent, PresentCompare: p.PresentCompare, PresentZone: p.PresentZone }); // 602.5b: "activate only if …"
 }
@@ -572,6 +573,19 @@ function activatable(s, seat, o, x) {
 /** 602.2b, 601.2f: generic mana an ability costs less (statics, and its own ReduceCost$ "costs {1} less for each …"). */
 const abilityReduction = (s, seat, o, x, targets = null) => costReduction(s, seat, o.id, { spell: false, params: x.params, targets })
   + (x.params.ReduceCost ? amount(s, runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }), x.params.ReduceCost) : 0);
+
+const abilityCost = (s, seat, o, x, targets = null) => powerUp(s, o, x, reduceGeneric(x.cost, abilityReduction(s, seat, o, x, targets)));
+
+/** 702.193a, b: a power-up ability costs less by the permanent's mana cost the turn it entered: each colored symbol pays the same symbol, the rest generic mana (118.7). */
+function powerUp(s, o, x, parts) {
+  const m = x.params.PowerUp && o.entered?.[0] === s.turn.n && parts.find(p => p.kind === 'mana');
+  if (!m) return parts;
+  const syms = [...m.syms];
+  let generic = 0;
+  // shortcut: a colored symbol doesn't pay a hybrid one ({R} for {R/G}), it reduces generic mana instead; rare on power-up costs
+  for (const sym of def(o.def).faces[o.face]?.cost || []) { const i = /^\d+$/.test(sym) ? -1 : syms.indexOf(sym); if (i >= 0) syms.splice(i, 1); else generic += /^\d+$/.test(sym) ? +sym : 1; }
+  return reduceGeneric(parts.map(p => (p === m ? { ...p, syms } : p)), generic);
+}
 
 function activate(s, seat, a) {
   const o = s.objs[a.id];
@@ -588,10 +602,11 @@ function activate(s, seat, a) {
   s.objs[so.id] = so;
   s.stack.push(so.id); // 602.2a
   o.activated = (o.activated || 0) + 1;
+  if (x.params.PowerUp || x.params.Exhaust) (o.once ||= {})[x.ab] = true;
   thisTurn(s).activated.push({ seat, src: o.id, equip: !!x.params.Equip });
   log(s, `${s.players[seat].name} aktiviert ${c.name}${a.manual ? ' (von Hand)' : ''}`);
   if (a.manual) { so.manual = true; announceManual(s, seat, so, x.cost, o.id); }
-  else announce(s, seat, so, abilityFace(c, x), x.cost, o.id, targets => reduceGeneric(x.cost, abilityReduction(s, seat, o, x, targets)));
+  else announce(s, seat, so, abilityFace(c, x), x.cost, o.id, targets => abilityCost(s, seat, o, x, targets));
   s.events.push({ type: 'AbilityCast', source: o.id, ability: so.id, player: seat }); // 602.2e
   if (x.params.Cycling) s.events.push({ type: 'Cycled', card: o.id, player: seat }); // 702.29d
   s.turn.passes = 0;
@@ -787,7 +802,7 @@ hooks.payUnless = (s, seat, costStr, sa, p) => {
 };
 
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
-  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PlayerTurn', 'api:*.Ultimate');
+  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.PlayerTurn', 'api:*.Ultimate');
 
 // ---------------------------------------------------------------------------------------------------------------
 // Costs (118, 601.2g–h)

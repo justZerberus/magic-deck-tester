@@ -27,6 +27,7 @@ const PROPS = {
   IsSuspected: (s, o) => s.effects.some(e => e.suspect && e.ids.includes(o.id)), // 701.60
   IsSolved: (s, o) => !!o.solved, // 702.169
   foretold: (s, o) => o.foretold != null, // 702.143
+  IsMonstrous: (s, o) => o.monstrous != null, monstrous: (s, o) => o.monstrous != null, // 701.37b
   goaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)), // 701.15
   IsGoaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)),
   ExiledWithSource: (s, o, c, sa) => o.exiledWith != null && o.exiledWith === sa.src, // 406.6, 607.2a
@@ -132,6 +133,16 @@ function compare(s, sa, v, rhs) {
   return m ? CMP[m[1]](v, amount(s, sa, m[2])) : false;
 }
 
+/** No creature on the battlefield (controlled by …) has greater/less power or toughness; with ControlledBy, o must be one of theirs. */
+function extreme(s, o, sa, p) {
+  const [, which, stat, by] = p.match(/^(greatest|least)(Power|Toughness)(?:ControlledBy(\w+))?$/), k = stat === 'Power' ? 'p' : 't';
+  const ctl = by && controllers(s, sa, by);
+  const pool = s.battlefield.filter(id => ch(s, s.objs[id]).types.includes('Creature') && (!ctl || ctl.includes(s.objs[id].ctrl)));
+  if (ctl && !pool.includes(o.id)) return false;
+  const mine = ch(s, o)[k] ?? 0;
+  return pool.every(id => (which === 'greatest' ? (ch(s, s.objs[id])[k] ?? 0) <= mine : (ch(s, s.objs[id])[k] ?? 0) >= mine));
+}
+
 function cardProp(s, o, c, sa, p) {
   const neg = p.startsWith('!');
   if (neg) p = p.slice(1);
@@ -150,6 +161,7 @@ function cardProp(s, o, c, sa, p) {
   }
   else if (/^ThisTurnEntered(From_\w+)?$/.test(p)) { const from = p.split('_')[1]; r = o.entered?.[0] === s.turn.n && (!from || o.entered[1] === ZONES[from]); } // "entered (from …) this turn"
   else if (/^Triggered[A-Z]\w*$/.test(p)) r = defined(s, sa, p).includes(o.id); // "!TriggeredAttacker": not that object
+  else if (/^(greatest|least)(Power|Toughness)(ControlledBy\w+)?$/.test(p)) r = extreme(s, o, sa, p); // "greatestPowerControlledByYou"
   else if (/^DamagedBy\S/.test(p)) r = damageTo(s, o.id).some(([src]) => p.slice(9).split(';').some(v => valid(s, src, v, sa)));
   else throw new Error(`Valid-Eigenschaft nicht unterstützt: ${p}`);
   return neg ? !r : r;
@@ -418,6 +430,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   'count:CardCounters', 'count:LifeYouGainedThisTurn', 'count:Kicked', 'count:ThisTurnCast', 'count:StormCount',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered', 'count:Morbid', 'count:Party', 'valid:DamagedBy', ...PLAYER_DAMAGE.map(p => `valid:${p}`));
+support(...['greatestPower', 'leastPower', 'leastToughness'].flatMap(x => ['', 'You', 'Remembered', 'Targeted', 'Opponent', 'TriggeredPlayer', 'TriggeredDefendingPlayer'].map(d => `valid:${x}${d && `ControlledBy${d}`}`)));
 support('valid:sharesCreatureTypeWith', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
   ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`), 'valid:ThisTurnEntered', 'valid:ThisTurnEnteredFrom', 'defined:Imprinted', 'defined:ExiledWith', 'defined:AttachedBy',
   ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`), ...Array.from({ length: 21 }, (_, n) => `count:Number.${n}`), ...['Active', 'IsRemembered', 'Chosen', 'EnchantedBy', 'isMonarch'].map(p => `valid:${p}`), 'count:Monarch');

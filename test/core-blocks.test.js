@@ -950,3 +950,38 @@ test('blocks: foretell (702.143, Demon Bolt) and plot (702.170, Djinn of Fool\'s
   assert.ok(s.battlefield.some(x => ch(s, s.objs[x]).name === 'Djinn of Fool\'s Fall'));
   assert.equal(s.battlefield.filter(x => s.objs[x].tapped).length, 0, 'without paying its mana cost');
 });
+
+test('blocks: monstrosity (701.37), bolster (701.39), Choices$, power-up (702.193), exhaust (702.177), greatest power', () => {
+  let s = table([{ battlefield: ['Fleecemane Lion', ...lands('Plains', 5), ...lands('Forest', 5)] }, {}]);
+  const lion = find(s, 'Fleecemane Lion'), monster = () => drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === lion)));
+  s = monster();
+  assert.equal(s.objs[lion].monstrous, 1);
+  assert.ok(ch(s, s.objs[lion]).keywords.includes('Indestructible'), 'Card.IsMonstrous');
+  s = monster();
+  assert.equal(s.objs[lion].counters.P1P1, 1, 'already monstrous: no more counters');
+
+  s = table([{ hand: ['Cached Defenses'], battlefield: ['Grizzly Bears', 'Ornithopter', 'Craw Wurm', ...lands('Forest', 3)] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Cached Defenses') });
+  while (s.decision?.ask.kind !== 'choose') s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision.ask.options.map(id => ch(s, s.objs[id]).name).sort(), ['Grizzly Bears', 'Ornithopter'], 'tied for least toughness');
+  s = drain(answer(s, [find(s, 'Ornithopter')]));
+  assert.equal(s.objs[find(s, 'Ornithopter')].counters.P1P1, 3);
+
+  s = table([{ hand: ['Aerial Doombot'], battlefield: lands('Island', 6) }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Aerial Doombot') }));
+  const bot = find(s, 'Aerial Doombot');
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === bot)));
+  assert.equal(s.objs[bot].counters.P1P1, 3, '{5}{U} less {U}: five Islands pay it');
+  assert.equal(s.battlefield.filter(x => s.objs[x].tapped).length, 6);
+
+  s = table([{ battlefield: ['Hog-Monkey', ...lands('Swamp', 10)] }, {}]);
+  const hog = find(s, 'Hog-Monkey');
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === hog)));
+  assert.equal(s.objs[hog].counters.P1P1, 2);
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === hog), 'exhaust: only once');
+
+  s = table([{ hand: ['Crackling Doom'], battlefield: ['Plains', 'Mountain', 'Swamp'] }, { battlefield: ['Grizzly Bears', 'Craw Wurm'] }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Crackling Doom') }));
+  assert.deepEqual(s.players[1].graveyard.map(id => ch(s, s.objs[id]).name), ['Craw Wurm']);
+  assert.equal(s.players[1].life, 38);
+});
