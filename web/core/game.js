@@ -391,6 +391,7 @@ function castable(s, seat, o, opt, may) {
   if (aac) { if (!aac.length) return false; parts = withCost(parts, aac[0]); }
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
   const root = opt.ab ? paramsOf(face, opt.ab) : {};
+  if (root?.Choices && root.Choices.split(',').every(c => paramsOf(face, c)?.ModeCost && !canPay(s, seat, withCost(parts, paramsOf(face, c).ModeCost), null, o.id))) return false; // 702.172a spree: no mode affordable
   if (root?.ActivationPhases && !inPhases(s.turn.step, root.ActivationPhases)) return false; // "cast this spell only during combat"
   return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null, o.id) : null))
     && conditionsHold(s, sa, restriction(root || {})); // "cast only if …"
@@ -556,12 +557,15 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
       && ask(s, { seat, kind: 'yesno', prompt: `Kombinieren (${costLabel(entwine)}): alle Modi wählen?`, default: false })) { so.modes = [...choices]; so.entwined = true; parts = withCost(parts, entwine); }
     else {
       const esc = so.ability ? null : face.keywords.find(k => k.startsWith('Escalate:'))?.slice(9); // 702.120a: the cost again for each mode beyond the first
-      const total = k => { let c = parts; for (let i = 1; i < k; i++) c = withCost(c, esc); return c; }, max = Math.min(n, opts.length);
-      let fit = max;
-      while (esc && fit > min && !canPay(s, seat, total(fit), src, so.id)) fit--;
-      so.modes = ask(s, { seat, kind: 'mode', prompt: 'Modus wählen', options: opts, min, max, default: opts.slice(0, Math.min(n, fit)).map(x => x.i),
-        ...(esc && { validate: v => (canPay(s, seat, total(v.length), src, so.id) ? null : 'Eskalieren: nicht bezahlbar') }) }).map(i => choices[i]);
-      if (esc) parts = total(so.modes.length);
+      const modeCost = i => paramsOf(face, choices[i])?.ModeCost; // 702.172a spree: each chosen mode adds its own cost
+      const costly = !!esc || opts.some(o => modeCost(o.i)), max = Math.min(n, opts.length);
+      const total = v => { let c = parts; for (let i = 1; i < v.length; i++) c = withCost(c, esc); for (const i of v) if (modeCost(i)) c = withCost(c, modeCost(i)); return c; };
+      const fit = [];
+      for (const o of opts) if (fit.length < max && (!costly || canPay(s, seat, total([...fit, o.i]), src, so.id))) fit.push(o.i); // as many modes as can be paid, in order
+      if (costly && fit.length < min) throw new Illegal('Keine bezahlbare Kombination von Modi.');
+      so.modes = ask(s, { seat, kind: 'mode', prompt: 'Modus wählen', options: opts.map(o => (modeCost(o.i) ? { ...o, label: `+${costLabel(modeCost(o.i))}: ${o.label}` } : o)), min, max, default: fit,
+        ...(costly && { validate: v => (canPay(s, seat, total(v), src, so.id) ? null : 'Diese Modi sind nicht bezahlbar') }) }).map(i => choices[i]);
+      if (costly) parts = total(so.modes.map(c => choices.indexOf(c)));
     }
     noteModes(s, src ?? so.id, root, so.modes);
   }

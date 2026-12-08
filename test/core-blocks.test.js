@@ -2253,3 +2253,19 @@ test('blocks: "the next spell you cast this turn costs {1} less" ends with that 
   s = drain(act(s, 0, { type: 'cast', id: find(s, 'Llanowar Elves') })); // {G}: the reduction is used up on generic mana it doesn't have
   assert.ok(!s.command.some(id => s.objs[id].forgetOnCast), 'the effect is gone after the next spell');
 });
+
+test('blocks: spree (702.172): each chosen mode adds its cost (Three Steps Ahead)', () => {
+  const steps = n => table([{ hand: ['Three Steps Ahead'], battlefield: lands('Island', n), library: lands('Island', 5) }, {}]);
+  assert.ok(!legalActions(steps(2), 0).some(a => a.type === 'cast'), '{U} plus {2} for the cheapest affordable mode: needs 3');
+  let s = steps(3);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Three Steps Ahead') })); // the only mode with targets and mana: draw two, discard one ({U} + {2})
+  assert.equal(s.players[0].hand.length, 1, 'drew two, discarded one');
+  assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 3, 'paid {U}{2}');
+
+  let two = table([{ hand: ['Three Steps Ahead'], battlefield: ['Grizzly Bears', ...lands('Island', 6)], library: lands('Island', 5) }, {}]);
+  two = act(two, 0, { type: 'cast', id: find(two, 'Three Steps Ahead') });
+  assert.equal(two.decision.ask.default.length, 2, 'both affordable modes by default');
+  two = drain(answerDefault(two));
+  assert.equal(two.battlefield.filter(id => two.objs[id].tapped).length, 6, '{U} + {3} + {2}');
+  assert.equal(all(two, 'Grizzly Bears').length, 2, 'the copy');
+});
