@@ -1,7 +1,7 @@
 // Static abilities (604) and the layer system (613): Forge S: lines and continuous effects from resolved abilities.
 // ch() in state.js calls applyLayers for objects on the battlefield.
 import { layers, ch, thisTurn } from './state.js';
-import { def, isLandType } from './db.js';
+import { def, isLandType, creatureTypes } from './db.js';
 import { amount, valid, defined, conditionsHold, chosenOf } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
 import { svarParams } from './forge/parse.js';
@@ -9,6 +9,7 @@ import { move, obj, hooks as zoneHooks } from './zones.js';
 import { playerRef, isPlayerRef, seatOf } from './ops.js';
 import { support } from './forge/registry.js';
 import { classStatics } from './keywords.js';
+import { parseCost } from './costs.js';
 
 const CARD_TYPES = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'];
 const SUPERTYPES = ['Basic', 'Legendary', 'Snow', 'World'];
@@ -29,7 +30,7 @@ export function modOf(s, sa, p) {
   }
   if (p.RemoveType) m.RemoveType = words(p.RemoveType); // "RemoveType$ Creature": no longer that type (205.1b)
   for (const k of ['SetColor', 'AddColor']) if (p[k]) m[k] = words(p[k]).flatMap(c => (c === 'All' ? Object.values(COLOR) : c === 'ChosenColor' ? [chosenOf(s, sa).color].filter(Boolean) : COLOR[c] ? [COLOR[c]] : []));
-  for (const k of ['RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveAllAbilities', 'CharacteristicDefining'])
+  for (const k of ['RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveAllAbilities', 'CharacteristicDefining', 'AddAllCreatureTypes'])
     if (p[k] === 'True') m[k] = true;
   return m;
 }
@@ -45,6 +46,7 @@ export function applyMods(c, mods, counters) {
     if (m.RemoveType) for (const k of ['types', 'supertypes', 'subtypes']) c[k] = c[k].filter(t => !m.RemoveType.includes(t));
     if (m.RemoveCreatureTypes || m.RemoveSubTypes) c.subtypes = [];
     if (m.RemoveLandTypes) c.subtypes = c.subtypes.filter(t => !isLandType(t)); // 305.7
+    if (m.AddAllCreatureTypes) c.subtypes = [...new Set([...c.subtypes, ...creatureTypes()])]; // "is every creature type" (as changeling, 702.73a)
     for (const w of m.AddType || []) {
       if (w === 'AllBasicLandType') c.subtypes.push(...BASIC_TYPES.filter(t => !c.subtypes.includes(t)));
       else if (CARD_TYPES.includes(w)) { if (!c.types.includes(w)) c.types.push(w); }
@@ -133,7 +135,8 @@ function computeStatics(s, mode) {
 
 /** Does a Continuous static affect the battlefield object id? */
 function affects(s, { st, sa }, id) {
-  if (st.AffectedDefined ? !defined(s, sa, st.AffectedDefined).includes(id) : !st.Affected || (st.AffectedZone && st.AffectedZone !== 'Battlefield')) return false;
+  // shortcut: AffectedZone$ All only reaches the battlefield (Maskwood Nexus: not the cards in hand or library), extend when a card needs it
+  if (st.AffectedDefined ? !defined(s, sa, st.AffectedDefined).includes(id) : !st.Affected || (st.AffectedZone && !['Battlefield', 'All'].includes(st.AffectedZone))) return false;
   return !st.Affected || valid(s, id, st.Affected, sa);
 }
 const affectedBy = (s, x) => s.battlefield.filter(id => affects(s, x, id));
@@ -164,11 +167,17 @@ export function playerStatics(s, seat) {
 /** 305.2: lands a player may play this turn. */
 export const landLimit = (s, seat) => 1 + playerStatics(s, seat).reduce((n, x) => n + (+x.st.AdjustLandPlays || 0), 0);
 /** 402.2: maximum hand size (Infinity for "no maximum hand size"). */
-export const maxHandSize = (s, seat) => (playerStatics(s, seat).some(x => x.st.SetMaxHandSize === 'Unlimited') ? Infinity : 7);
+export function maxHandSize(s, seat) {
+  const st = playerStatics(s, seat), set = st.filter(x => x.st.SetMaxHandSize != null);
+  if (set.some(x => x.st.SetMaxHandSize === 'Unlimited')) return Infinity;
+  let n = set.length ? amount(s, set.at(-1).sa, set.at(-1).st.SetMaxHandSize) : 7; // shortcut: of several "is N", the last one found wins (no timestamps, 613.7)
+  for (const x of st) if (x.st.RaiseMaxHandSize) n += amount(s, x.sa, x.st.RaiseMaxHandSize);
+  return Math.max(0, n);
+}
 
 support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 'EffectZone', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness',
   'AddKeyword', 'RemoveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes',
-  'RemoveAllAbilities', 'CharacteristicDefining', 'AddHiddenKeyword', 'AdjustLandPlays', 'SetMaxHandSize', 'AddSVar', 'AddAbility', 'AddTrigger', 'AddStaticAbility', 'RemoveType', 'Goad'].map(p => `static:Continuous.${p}`),
+  'RemoveAllAbilities', 'CharacteristicDefining', 'AddHiddenKeyword', 'AdjustLandPlays', 'SetMaxHandSize', 'RaiseMaxHandSize', 'AddAllCreatureTypes', 'AddSVar', 'AddAbility', 'AddTrigger', 'AddStaticAbility', 'RemoveType', 'Goad'].map(p => `static:Continuous.${p}`),
   'static:*.EffectZone');
 
 // --- statics outside the layer system ----------------------------------------------------------------------------
@@ -255,13 +264,15 @@ export const usePermission = (s, x) => { if (x?.st.MayPlayLimit) { const u = (th
  * type/color (MayPlayIgnoreType/IgnoreColor). shortcut: "any type/color" turns colored symbols into generic ones, so a
  * hybrid or Phyrexian symbol costs {1}; exact for the usual "spend mana as though it were mana of any type"
  */
-export function permittedCost(parts, x) {
+export function permittedCost(parts, x, cmc = 0) {
   if (!x) return parts;
   if (x.st.MayPlayWithoutManaCost === 'True') return parts.filter(p => p.kind !== 'mana');
+  // 118.9: "pay life equal to its mana value rather than pay its mana cost"; shortcut: reductions of the mana cost are lost, apply them after
+  if (x.st.MayPlayAltManaCost) return [...parts.filter(p => p.kind !== 'mana'), ...parseCost(x.st.MayPlayAltManaCost.replace(/ConvertedManaCost/g, String(cmc)))];
   if (x.st.MayPlayIgnoreType === 'True' || x.st.MayPlayIgnoreColor === 'True') return parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(y => (/^(\d+|X)$/.test(y) ? y : '1')) } : p));
   return parts;
 }
-support(...['MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayPlayText'].map(k => `static:Continuous.${k}`));
+support(...['MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayPlayText', 'MayPlayAltManaCost'].map(k => `static:Continuous.${k}`));
 /** 118.9: alternative costs for equip abilities (Forge AlternativeCost ValidSA$ Activated.Equip), as cost strings. */
 export const equipAltCosts = (s, seat) => activeStatics(s, 'AlternativeCost')
   .filter(({ st, sa }) => st.ValidSA === 'Activated.Equip' && (!st.ValidPlayer || st.ValidPlayer === 'You') && sa.ctrl === seat).map(x => x.st.Cost);

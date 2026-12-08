@@ -8,7 +8,7 @@ import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDama
 import { canBlock } from '../web/core/combat.js';
 import { valid, amount, defined } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
-import { cantAttack, goadedBy } from '../web/core/statics.js';
+import { cantAttack, goadedBy, maxHandSize } from '../web/core/statics.js';
 import { leaks, invariants } from '../web/core/invariants.js';
 import { move } from '../web/core/zones.js';
 import { manaSources } from '../web/core/mana.js';
@@ -1569,4 +1569,16 @@ test('blocks: moving counters (Nesting Grounds, Forgotten Ancient), the same cou
   f.objs[find(f, 'Forgotten Ancient')].counters = { P1P1: 3 };
   for (let i = 0; i < 20 && f.turn.step !== 'draw'; i++) f = f.decision ? answer(f, f.decision.ask.kind === 'number' ? 2 : f.decision.ask.default) : pass(f);
   assert.deepEqual([f.objs[find(f, 'Forgotten Ancient')].counters.P1P1, f.objs[find(f, 'Grizzly Bears')].counters.P1P1], [1, 2]);
+});
+
+test('blocks: every creature type (Maskwood Nexus), hand size (Jin-Gitaxias), life instead of mana (Bolas\'s Citadel)', () => {
+  const m = table([{ battlefield: ['Maskwood Nexus', 'Grizzly Bears', 'Jin-Gitaxias, Core Augur'] }, {}]);
+  const sa = { ctrl: 0, src: find(m, 'Maskwood Nexus'), svars: {} };
+  assert.ok(valid(m, find(m, 'Grizzly Bears'), 'Creature.Elf', sa) && valid(m, find(m, 'Grizzly Bears'), 'Card.Zombie', sa));
+  assert.deepEqual([maxHandSize(m, 0), maxHandSize(m, 1)], [7, 0], 'each opponent\'s maximum hand size is reduced by seven');
+
+  let s = table([{ battlefield: ["Bolas's Citadel"], library: ['Grizzly Bears', 'Forest', 'Island'] }, {}]);
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Grizzly Bears'))));
+  assert.equal(s.players[0].life, 38, 'pay life equal to its mana value');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'play' && a.id === find(s, 'Forest')), 'lands from the top too');
 });

@@ -405,7 +405,7 @@ const costLabel = cost => parseCost(cost).map(p => (p.kind === 'mana' ? p.syms.m
 /** Cast from elsewhere only by a permission (601.3b): not the card's own zone for this option. */
 const permissionFor = (s, seat, o, opt, may) => (o.zone === 'command' || (o.owner === seat && o.zone === opt.zone) ? null : playPermission(s, seat, o.id, may));
 /** 601.2f: the total cost of casting o with this option, after reductions and what a permission changes. */
-const spellParts = (s, seat, o, face, opt, may) => permittedCost(reduceGeneric(spellCost(s, o, face, opt.ab, o.zone, opt.alt), costReduction(s, seat, o.id, { spell: true })), permissionFor(s, seat, o, opt, may));
+const spellParts = (s, seat, o, face, opt, may) => permittedCost(reduceGeneric(spellCost(s, o, face, opt.ab, o.zone, opt.alt), costReduction(s, seat, o.id, { spell: true })), permissionFor(s, seat, o, opt, may), face.cmc);
 
 /** 601.2c: can the targets be chosen? Targets that depend on X ("mana value X") need some X from 0 to xmax to have them. */
 function targetsAvailable(s, sa, face, tree, xmax = null) {

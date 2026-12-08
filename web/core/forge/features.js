@@ -9,7 +9,7 @@ const IGNORE = /^(?:AddSVar|SpellDescription|TriggerDescription|StackDescription
 const VALID = /^Valid(?!Mode$|Zone$|CounterType$)|^Affected$|Present$|^ChangeType$|^SacValid$|^Choices$|^ChangeValid$|^RestrictValid$|^DiscardValid$|^TargetsValid$|^RevealValid$|^AllValid$/;
 // Parameters whose value the engine reads with defined() (eval.js): players or objects named like "TargetedController".
 const DEFINED = /Defined|^(?:RememberObjects|UnlessPayer|TokenOwner|OptionalDecider|Chooser|RepeatPlayers|Controller|DamageSource|NewController|Object|AlternativeDecider|CloneTarget|StartingWith|ImprintCards|ForgetObjects)$/;
-const COST = /^(?:Cost|UnlessCost)$/;
+const COST = /^(?:Cost|UnlessCost|MayPlayAltManaCost)$/;
 const HEADS = { SP: 'api', AB: 'api', DB: 'api', ST: 'api', Mode: 'trig', Event: 'repl' };
 const CMP = /^([A-Za-z]+?)(EQ|NE|LT|LE|GT|GE)/;
 // Words in Valid expressions that name a kind of object rather than a property ("Card.Self", "Player.Opponent").
