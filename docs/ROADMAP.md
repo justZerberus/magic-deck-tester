@@ -64,7 +64,7 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 - Oracle-Adapter verworfen: Sein „versteht die Karte“ zählt auch Schritte, die im Goldfish nichts taten, und er wäre ein zweites Regelmodell neben Forge (Stapel, Ersetzung, Layer). `engine/cards.js`/`effects.js` bleiben nur für den Vergleich in `tools/coverage.mjs`.
 
 ## M9 ff. Abdeckung
-- [x] Top 1000 ≥ 90 % (8.12.2026: 90,2 %)
+- [x] Top 1000 ≥ 90 % (8.12.2026: 90,2 %; jetzt 95,1 %)
 - [ ] Top 5000 ≥ 80 %
 - [ ] alle Commander-legalen Karten
 
@@ -76,7 +76,7 @@ Stand 8.12.2026 nachts (M9-Pakete). Welche Bausteine Karten noch brauchen, misst
 
 | Was | Regel | wann |
 |---|---|---|
-| Ziehen, Lebensgewinn, Marken ersetzen (`repl:Draw`, `GainLife`, `AddCounter`); Schaden teilweise umleiten (`ReplaceSplitDamage`) | 614 | M9 |
+| Schaden teilweise umleiten (`ReplaceSplitDamage`); „überspringe deinen nächsten Zug“ (`BeginTurn`) | 614 | M9 |
 | Abhängigkeiten im Layersystem | 613.8 | M9 |
 | `Remembered` gilt nur innerhalb einer Fähigkeit (Forge merkt es sich an der Karte über Fähigkeiten hinweg) | – | M9 |
 
@@ -100,7 +100,12 @@ Stand 8.12.2026 nachts (M9-Pakete). Welche Bausteine Karten noch brauchen, misst
 | Ersetzungseffekte außerhalb des Schlachtfelds wirken nur für die Karte selbst (Effekte in der Kommandozone ausgenommen) | 614.12 | M9 |
 | Klone „bis …“: nur „bis Zugende“; Kopier-Ausnahmen gelten als Layer 1 vor allen anderen Effekten | 707.9b | M9 |
 | Kaskade legt den Rest in Exil-Reihenfolge unter die Bibliothek, nicht zufällig | 702.85a | M9 |
-| Kostenerhöhungen nur um generisches Mana (`RaiseCost` mit `Cost$ B`/`Sac<…>` wirkt nicht) | 601.2f | M9 |
+| Kostenerhöhungen mit variablen Zusatzkosten (`RaiseCost` mit `Cost$ PayLife<X>`, `Discard<X/…>`) wirken nicht; feste (`Cost$ PayLife<3>`, `B`) ja | 601.2f | M9 |
+| Myriad: die Kopien greifen nur Spieler an, keine Planeswalker | 702.116a | M9 |
+| Umbra armor und Regeneration zugleich: Umbra armor wirkt zuerst, ohne Wahl | 616.1 | M9 |
+| Lernen: keine Lektionen von außerhalb des Spiels, nur „abwerfen, dann ziehen“ | 701.48a | bleibt |
+| „Käme der Zauber in den Friedhof, stattdessen ins Exil“ (`ReplaceGraveyard`) gilt nur beim Verlassen des Stapels, nicht später im Zug | 614.1a | M9 |
+| Sehr viele Auslöser auf einmal (Incoming!, Hunderte Objekte): jede Antwort spielt die Verrechnung von vorn ab (Wiederholung in `ask.js`), das wird quadratisch langsam | – | M10 |
 | Ausgraben: „würde es das Spielfeld verlassen, stattdessen ins Exil“ wirkt wie Endgültigkeit vor anderen Ersetzungen | 702.84a | M9 |
 | Schutzschild über mehrere Ereignisse („verhindere die nächsten 3 Schaden“ als `Number$`-SVar) verhindert jedes Mal den vollen Betrag | 615.7 | M9 |
 | Stärke/Widerstand „*“ ist außerhalb des Schlachtfelds 0 | 208.2 | M9 |
@@ -121,7 +126,7 @@ Stand 8.12.2026 nachts (M9-Pakete). Welche Bausteine Karten noch brauchen, misst
 | Stapel zeigt Ziele als Namen, keine Pfeile; Zielwahl im Dialog statt auf dem Spielfeld | – | bleibt vorerst |
 | Kein Rückgängig (wie Arena); nur „Abbrechen“ beim Wirken und Aktivieren | – | bleibt |
 
-**Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 8.12.2026 nachts; Zahl = Karten, die ihn brauchen): `api:ChooseSource` 66, `static:CanAttackDefender` 54, `repl:Draw` 48, `kw:StickerSheet` 48, `api:Play.CopyCard` 46, `valid:sameName` 45, `repl:Moved.ValidLKI` 42, `static:MinMaxBlocker` 42, `api:RepeatEach.UseImprinted` 41.
+**Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 8.12.2026 nachts; Zahl = Karten, die ihn brauchen): `api:ChooseSource` 66, `static:CanAttackDefender` 54, `kw:StickerSheet` 48, `api:Play.CopyCard` 46, `valid:sameName` 45, `static:MinMaxBlocker` 42, `api:RepeatEach.UseImprinted` 41, `valid:ManaAbility` 41, `api:Venture` 37, `kw:Banding` 37.
 
 **Fuzz-Test:** `node tools/fuzz.mjs [Partien] [Seed]` (`--only N` spielt nur Partie N nach) lässt vier Bots mit Zufallsdecks aus voll unterstützten Karten spielen und listet, was zur Laufzeit scheitert (Fehler, „Nicht automatisch“, angebotene, aber abgelehnte Aktionen, verletzte Invarianten). Das findet Karten, die laut Messung laufen, es aber nicht tun. Gefundenes und Behobenes: „eine oder mehrere …“-Auslöser (ChangesZoneAll) und „wird getappt/enttappt“ feuerten nie; `Duration$` wurde meist als „bis Zugende“ gelesen; Mox Diamond stürzte ab.
 
@@ -142,3 +147,4 @@ Stand 8.12.2026 nachts (M9-Pakete). Welche Bausteine Karten noch brauchen, misst
 | 8.12.2026 | 73,5 % alle · 88,9 % Top 1000 · 74,4 % Top 5000 · 99 % Top 100 · 100 % Decks | unverändert | 80,7 % | Fuzz-Runden Seed 11–14 und ihre Funde (Seed 14: 0 Probleme in 30 Partien); Valid-Ausdrücke wie Forge zerlegt, Spieler-Eigenschaften; Phasing, „Lebenspunkte können sich nicht ändern“, Seedborn Muse, Marken verschieben, Ziele ändern, Hideaway, Erpressen, Starthand-Aktionen (Leylines), Urzas Länder, Hardened Scales, Reanimate, Zieh-Auslöser (Orcish Bowmasters), verdeckt umdrehen, Spielstein-/Marken-Ersetzungen (Doubling Season), Angriffskosten (Ghostly Prison), mehrfacher Kicker, Mana „kann nicht neutralisiert werden“ (Cavern of Souls) |
 | 8.12.2026 | 74,1 % alle · 90,2 % Top 1000 · 75,1 % Top 5000 · 99 % Top 100 · 100 % Decks | unverändert | 81,0 % | Fähigkeitswörter als Bedingungen (Metalcraft, Threshold, Delirium, Revolt …), „nur während …“ (ActivationPhases), jeder Kreaturtyp (Maskwood Nexus), Handgröße, Leben statt Mana (Bolas's Citadel), Marken verschieben, Starthand-Aktionen |
 | 8.12.2026 | 75,4 % alle · 93,3 % Top 1000 · 77,1 % Top 5000 · 100 % Top 100 · 100 % Decks | unverändert | 81,7 % | Spiel gewinnen (Thassa's Oracle), Split second, Krawall, Multikicker, Ersetzung beim Ziehen und Ausbaggern (Laboratory Maniac, Life from the Loam), Verewigen, Nachzeichnen, Fabrizieren, Mobilisieren, Entwickeln, Mana mit Wirkung beim Ausgeben (Path of Ancestry, Opal Palace), Ziehlimit (Narset), aus dem Kampf entfernen, statische Forge-Auslöser sofort, Fuzz Seed 15 |
+| 8.12.2026 | 77,5 % alle · 95,1 % Top 1000 · 79,4 % Top 5000 · 100 % Top 100 · 100 % Decks | unverändert | 83,0 % | Zusatzkosten aus Statics (Terror of the Peaks), Schritte überspringen (Necropotence), Offspring, Myriad, Firebending, Encore, Transmute, Escalate, Umbra armor, Strive, Replicate, Miracle, Sunburst, Fading, Scavenge, Squad, Lernen, Kreaturenzauber mit eigenen Kosten, Modi einmal pro Spiel/Zug, „Zauber, der … als Ziel hat“, Wirken aus fremden Friedhöfen per Ziel, Fuzz Seed 16–18; Messung liest mehr Valid-Parameter |
