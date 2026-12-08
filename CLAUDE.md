@@ -29,7 +29,7 @@ Der Spieler trifft nur echte Entscheidungen (Ziele, Modi, welche Karte, „may�
 - `web/decks.js`, `web/ui.js`, `web/lan.js` (PeerJS-Transport) – Deckliste/Editor, Hilfen, Netzwerk.
 - `tools/` – Werkzeuge (Abdeckung, Import). Laufen in Node 22, nie in der App.
 - `test/e2e.mjs` – Browser-Test mit Playwright (`npm run test:e2e`, nicht Teil von `npm test`): du + 3 Bots bis Spielende, dann Solo. Läuft offline (Kartendaten aus `test/data/cards.json`, fremde Hosts blockiert).
-- `test/` – `node --test`. `test/data/` enthält Offline-Kartendaten für Tests. `test/core-helpers.js`: `table([...])` baut eine Spielsituation (Hand, Schlachtfeld, Bibliothek pro Platz), `find`, `passRound`, `answer`. Kern-Tests nach Bereich: `core-triggers`, `core-replace`, `core-layers`, `core-keywords`, `core-library`, `core-costs`, `core-effects`, `core-stack` (Kopien, Wirken aus anderen Zonen), `core-cards` (einzelne Deckkarten), `core-manual` (von Hand, M8), `core-bots` (Bots, Invarianten, 4-Bot-Simulation bis Spielende).
+- `test/` – `node --test`. `test/data/` enthält Offline-Kartendaten für Tests. `test/core-helpers.js`: `table([...])` baut eine Spielsituation (Hand, Schlachtfeld, Bibliothek pro Platz), `find`, `passRound`, `answer`. Kern-Tests nach Bereich: `core-triggers`, `core-replace`, `core-layers`, `core-keywords`, `core-library`, `core-costs`, `core-effects`, `core-stack` (Kopien, Wirken aus anderen Zonen), `core-cards` (einzelne Deckkarten), `core-manual` (von Hand, M8), `core-blocks` (M9-Bausteine, je eine Karte pro Baustein), `core-bots` (Bots, Invarianten, 4-Bot-Simulation bis Spielende).
 - `docs/rules/MagicCompRules-20261106.txt` – Comprehensive Rules.
 
 ## Konventionen

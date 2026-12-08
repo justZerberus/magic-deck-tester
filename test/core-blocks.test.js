@@ -228,3 +228,11 @@ test('blocks: exile "until this leaves the battlefield" (610.3, Banisher Priest)
   assert.equal(s.objs[bears].ctrl, 1);
   assert.equal(s.effects.length, 0);
 });
+
+test('blocks: "whenever a spell … you control counters is countered" checks that it was a spell (Baral, ValidSA)', () => {
+  let s = table([{ hand: ['Counterspell'], battlefield: ['Baral, Chief of Compliance', 'Island', 'Island'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { active: 1 });
+  s.turn.priority = 1;
+  s = pass(answer(act(s, 1, { type: 'cast', id: find(s, 'Lightning Bolt') }), ['p0']));
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Counterspell') }));
+  assert.ok(s.log.includes('Auslöser: Baral, Chief of Compliance'));
+});

@@ -70,7 +70,7 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 
 ## Bekannte Lücken im neuen Kern
 
-Stand nach M8. Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
+Stand 8.12.2026 (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
 
 **Regeln, die noch fehlen**
 
@@ -79,10 +79,8 @@ Stand nach M8. Welche Bausteine Karten noch brauchen, misst `node tools/coverage
 | Ziehen, Lebensgewinn, Marken ersetzen (`repl:Draw`, `GainLife`, `AddCounter`); Schaden teilweise umleiten (`ReplaceSplitDamage`) | 614 | M9 |
 | Abhängigkeiten im Layersystem | 613.8 | M9 |
 | Kopier-Layer (Clone, Spark Double); Kontrollwechsel als Layer 2 (heute direkt am Objekt) | 613.2, 707 | M9 |
-| Adventure (138 Commander-Karten, keine in den Decks) | 716 | M9 |
 | Verdeckte Karten (Morph, Manifest, Disguise) | 708 | M9 |
 | Kreaturtyp oder Name wählen („as … enters, choose a creature type“: Cavern of Souls, Herald's Horn) | 614.12 | M9 |
-| Sagas, Bemannen, Regenerieren | 715, 702.122, 701.19 | M9 |
 
 **Vereinfachungen** (läuft, aber nicht ganz nach Regel)
 
@@ -90,6 +88,11 @@ Stand nach M8. Welche Bausteine Karten noch brauchen, misst `node tools/coverage
 |---|---|---|
 | Aussetzen: der letzte Zeitmarker ist kein eigener Auslöser; die Eile bleibt auch nach einem Kontrollwechsel | 702.62a | M9 |
 | „Teilt einen Kreaturtyp“: alle Untertypen zählen (falsch nur bei Stammes-/Kindred-Karten) | 205.3m | M9 |
+| Einberufen: bei der Vorprüfung zählt jede ungetappte Kreatur als {1}, auch wenn sie schon Mana liefert; reicht es dann nicht, wird das Wirken abgelehnt | 702.51a | M9 |
+| Endgültigkeitsmarken wirken vor anderen Ersetzungen, ohne Wahl der Reihenfolge | 122.1h, 616.1 | M9 |
+| „Mit Marken ins Spiel zurück“ (`WithCountersType`): die Marken kommen direkt nach dem Zonenwechsel, nicht beim Eintreten | 122.6 | M9 |
+| Mit der Kontrolle verliehene Schlüsselwörter (`AddKWs`) enden mit dem Zug oder nie, nicht bei anderem Kontrollverlust | – | M9 |
+| Eingeschränktes Mana: nur „Zauber …“/„Fähigkeiten …“ (`Spell.`/`Activated.`), andere Einschränkungen (X-Kosten, kumulative Versorgung) erlauben nie das Ausgeben | 106.6 | M9 |
 | X in Nicht-Mana-Kosten (Opfere X …) zählt bei der Vorprüfung als 0; beim Bezahlen stimmt es | 107.3 | M9 |
 | Werte des gewirkten Zaubers in Auslösern (`CastSA>`) kommen von der Quelle des Auslösers | – | M9 |
 | „Diesen Zug aktiviert“ gibt es nur für Ausrüsten | – | M9 |
@@ -107,7 +110,7 @@ Stand nach M8. Welche Bausteine Karten noch brauchen, misst `node tools/coverage
 | Stapel zeigt Ziele als Namen, keine Pfeile; Zielwahl im Dialog statt auf dem Spielfeld | – | bleibt vorerst |
 | Kein Rückgängig (wie Arena); nur „Abbrechen“ beim Wirken und Aktivieren | – | bleibt |
 
-**Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 7.12.2026; Zahl = Karten, die ihn brauchen): „as … enters“ `kw:ETBReplacement` 391, Ziel ohne Effekt `api:TargetOnly` 356, Fähigkeiten verleihen `static:Continuous.AddAbility` 322, Kopie eines Permanents `api:CopyPermanent` 315, `api:ImmediateTrigger` 284, `api:RepeatEach` 272, `api:ChooseCard` 266, `api:Regenerate` 266, Sagas `kw:Chapter` 236, `kw:Crew` 185, `kw:Morph` 153.
+**Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 8.12.2026; Zahl = Karten, die ihn brauchen): „as … enters“ `kw:ETBReplacement` 391, Kopie eines Permanents `api:CopyPermanent` 324, `api:ImmediateTrigger` 293, `api:RepeatEach` 281, `api:ChooseCard` 274, `api:ChooseType` 166, `api:Clone` 164, verdeckt `kw:Morph` 153, `valid:ExiledWithSource` 145, `static:CantAttack` 143, `api:PutCounter.ETB` 132, `api:ChooseColor` 122.
 
 ## Abdeckung (Verlauf)
 
@@ -118,3 +121,4 @@ Stand nach M8. Welche Bausteine Karten noch brauchen, misst `node tools/coverage
 | 7.12.2026 | 16,6 % alle · 24,1 % Top 1000 · 34,1 % Decks | unverändert | 56,8 % | M3: neuer Kern, erste Effekte; Auslöser/Statics fehlen noch (häufigste Lücken) |
 | 7.12.2026 | 47,1 % alle · 67,8 % Top 1000 · 91 % Top 100 · 100 % Decks | unverändert | 66,2 % | M4: Auslöser, Ersetzung, Layer, Schlüsselwörter, Kopien, Phasen |
 | 7.12.2026 | 47,6 % alle · 68,5 % Top 1000 | unverändert | 66,5 % | Schaden als gleichzeitiges Ereignis mit Ersetzung und Verhinderung (614, 615, 616.1), Nebel, Ersetzungen in Effekten |
+| 8.12.2026 | 56,2 % alle · 72,0 % Top 1000 · 55,1 % Top 5000 · 92 % Top 100 · 100 % Decks | unverändert | 69,7 % | M9-Pakete: Regenerieren, Sagas, Bemannen, verliehene Fähigkeiten, Kampf, Ausweich- und Auslöser-Schlüsselwörter, Affinität, Einberufen, Typ-Umwandeln, Abenteuer, Omen, eingeschränktes Mana, Exil bis zum Verlassen |
