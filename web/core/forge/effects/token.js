@@ -1,5 +1,5 @@
 // Token (111, 701.7 create).
-import { effect, affectedObjects } from '../ability.js';
+import { effect, affectedObjects, atEOT } from '../ability.js';
 import { amount, defined, valid } from '../eval.js';
 import { createToken, seatOf, isPlayerRef, attach } from '../../ops.js';
 import { modOf } from '../../statics.js';
@@ -33,10 +33,7 @@ function created(s, sa, p, made) {
       enterAttacking(s, id, s.objs[id].ctrl, p.TokenAttacking === 'True' ? s.combat?.attackers[sa.src]?.target : defined(s, sa, p.TokenAttacking)[0]);
   }
   if (p.PumpKeywords) s.effects.push({ ts: s.ts++, ids: made, mod: modOf(s, sa, { AddKeyword: p.PumpKeywords }), until: p.PumpDuration === 'Permanent' ? null : 'eot' });
-  if (p.AtEOT) { // 603.7: "exile/sacrifice those tokens at the beginning of the next end step"
-    const exec = p.AtEOT === 'Sacrifice' ? 'DB$ SacrificeAll | Defined$ DelayTriggerRemembered' : 'DB$ ChangeZone | Defined$ DelayTriggerRemembered | Origin$ Battlefield | Destination$ Exile';
-    s.delayed.push({ t: { Mode: 'Phase', Phase: 'End of Turn', Execute: 'AtEOTDo' }, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, svars: { AtEOTDo: exec }, remembered: made });
-  }
+  atEOT(s, sa, p.AtEOT, made); // 603.7
 }
 
 // --- copies (707) -------------------------------------------------------------------------------------------------

@@ -32,6 +32,7 @@ export function loadForge(cardsText, tokensText = '') {
 export const creatureTypes = () => [...db.creatureTypes].sort();
 export const isCreatureType = w => db.creatureTypes.has(w);
 /** Land types (205.3i), as far as any card uses them. */
+export const isLandType = w => db.landTypes.has(w) && !db.creatureTypes.has(w);
 export const landTypes = () => [...db.landTypes].filter(w => !db.creatureTypes.has(w)).sort();
 
 /** Is w a card type, supertype or subtype ("Goblin", "Basic", "Equipment")? */

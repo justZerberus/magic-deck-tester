@@ -1,5 +1,5 @@
 // ChangeZone / ChangeZoneAll: search, tutor, bounce, exile, reanimate (400, 701.23 search).
-import { effect, affectedObjects, affectedPlayers } from '../ability.js';
+import { effect, affectedObjects, affectedPlayers, atEOT } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
 import { move, ZONE } from '../../zones.js';
 import { enterAttacking } from '../../combat.js';
@@ -56,6 +56,7 @@ function moveAll(s, sa, p, ids) {
   if (p.Imprint && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...out); // the source remembers them across its abilities
   if (p.Duration === 'UntilHostLeavesPlay' && out.length) s.effects.push({ ts: s.ts++, ids: [], mod: {}, back: { host: sa.src, cards: out.map((id, i) => ({ id, from: from[i] })) } }); // 610.3
   const live = out.filter(id => s.objs[id]?.zone === 'battlefield');
+  atEOT(s, sa, p.AtEOT, live);
   if (p.StaticEffect && live.length) s.effects.push({ ts: s.ts++, ids: live, mod: modOf(s, sa, svarParams(sa.svars[p.StaticEffect])), until: null }); // "that creature is a Vampire in addition …"
   if (p.ForgetChanged) sa.remembered = sa.remembered.filter(r => !ids.includes(r));
   if (p.Attacking && p.Attacking !== 'False' && dest === 'battlefield') for (const id of live) // 508.4: attacking what the source attacks, or the player named
@@ -77,7 +78,7 @@ function moveAll(s, sa, p, ids) {
 
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal', 'Imprint',
   'RememberChanged', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
-  'ShareLandType', 'Reorder', 'ForgetChanged', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
+  'ShareLandType', 'Reorder', 'ForgetChanged', 'AtEOT', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames',
   'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'TargetsWithDefinedController', 'NoShuffle'], (s, sa, p) => {
   // shortcut: OriginAlternative zones are always searched together with Origin (Forge asks first), fine for "library and/or graveyard"
@@ -134,11 +135,12 @@ function pickDefault(s, ids, n) {
   return [...first, ...rest].slice(0, n);
 }
 
-effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint', 'Transformed'], (s, sa, p) => {
-  const origins = zones(p.Origin), whose = p.Defined || p.ValidTgts ? affectedPlayers(s, sa, p) : null; // "target player's graveyard"
-  const ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.filter(pl => !whose || whose.includes(pl.seat)).flatMap(pl => pl[z])
+effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint', 'Transformed', 'RandomOrder', 'UseAllOriginZones', 'AtEOT'], (s, sa, p) => {
+  const origins = zones(p.Origin), whose = (p.Defined || p.ValidTgts) && !p.UseAllOriginZones ? affectedPlayers(s, sa, p) : null; // "target player's graveyard"
+  let ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.filter(pl => !whose || whose.includes(pl.seat)).flatMap(pl => pl[z])
     : s[z].filter(id => !whose || whose.includes(s.objs[id].ctrl))))
     .filter(id => !p.ChangeType || valid(s, id, p.ChangeType, sa));
+  if (p.RandomOrder) ids = shuffle(s, [...ids]); // "in a random order" (401.4)
   shuffleInto(s, sa, p, moveAll(s, sa, p, ids));
   if (origins.includes('library') && p.Shuffle === 'True') for (const pl of s.players) if (!pl.lost) shuffleLibrary(s, pl.seat);
 });

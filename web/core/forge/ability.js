@@ -221,6 +221,18 @@ function nodeGaps(face, key, p) {
 }
 
 /** Hooks set by game.js: "… unless [player] pays [cost]" (118.12) and casting a spell during resolution (Play). */
+const BACK = 'DB$ ChangeZone | Defined$ DelayTriggerRemembered | Origin$ Battlefield | Destination$';
+const AT_EOT = { Sacrifice: 'DB$ SacrificeAll | Defined$ DelayTriggerRemembered', SacrificeCtrl: 'DB$ SacrificeAll | Defined$ DelayTriggerRemembered',
+  Destroy: 'DB$ Destroy | Defined$ DelayTriggerRemembered', Exile: `${BACK} Exile`, Hand: `${BACK} Hand`, Library: `${BACK} Library | Shuffle$ True` };
+/** AtEOT$ "Sacrifice", "Exile", "YourExile", "SacrificeCombat", "ExileUpkeep" …: a delayed trigger (603.7) at the next end step (yours), end of combat or upkeep. */
+export function atEOT(s, sa, where, ids) {
+  if (!where || !ids.length) return;
+  const [, your, what, when] = where.match(/^(Your)?(\w+?)(Combat|Upkeep)?$/);
+  if (!AT_EOT[what]) throw new Error(`AtEOT nicht unterstützt: ${where}`);
+  s.delayed.push({ t: { Mode: 'Phase', Phase: when === 'Combat' ? 'EndCombat' : when || 'End of Turn', ...(your && { ValidPlayer: 'You' }), Execute: 'AtEOTDo' },
+    src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, svars: { AtEOTDo: AT_EOT[what] }, remembered: [...ids] });
+}
+
 export const hooks = { payUnless: null, castNow: null };
 function optionalYes(s, sa, p) {
   const seat = defined(s, sa, p.OptionalDecider).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl;

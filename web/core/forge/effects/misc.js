@@ -1,7 +1,7 @@
 // Effects of many kinds: Animate (layers 4–7), Effect (a continuous effect object with static abilities, 611.2),
 // GainControl (layer 2), choices (GenericChoice, ChooseNumber, TwoPiles), counters (PutCounterAll, Proliferate 701.34),
 // Investigate (701.36), LosesGame, RevealHand, TapOrUntap.
-import { effect, affectedObjects, affectedPlayers, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf } from '../ability.js';
+import { effect, affectedObjects, affectedPlayers, atEOT, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf } from '../ability.js';
 import { amount, valid, defined, CMP, hasSubtype, chosenOf } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createToken, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch } from '../../ops.js';
@@ -15,19 +15,21 @@ import { support } from '../registry.js';
 
 // --- Animate ------------------------------------------------------------------------------------------------------
 const ANIMATE = ['Power', 'Toughness', 'Types', 'Colors', 'OverwriteColors', 'Keywords', 'RemoveKeywords', 'RemoveAllAbilities', 'OverwriteTypes',
-  'RemoveCardTypes', 'RemoveCreatureTypes', 'Duration', 'Triggers'];
+  'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveLandTypes', 'Duration', 'Triggers', 'Abilities', 'AtEOT'];
 /** Animate params -> layer modification (Power/Toughness set the base, 7b). */
 function animateMod(s, sa, p) {
   return modOf(s, sa, {
     SetPower: p.Power, SetToughness: p.Toughness, AddType: p.Types, AddKeyword: p.Keywords, RemoveKeyword: p.RemoveKeywords,
-    RemoveAllAbilities: p.RemoveAllAbilities, RemoveCardTypes: p.OverwriteTypes === 'True' ? 'True' : p.RemoveCardTypes, RemoveCreatureTypes: p.RemoveCreatureTypes,
+    RemoveAllAbilities: p.RemoveAllAbilities, RemoveCardTypes: p.OverwriteTypes === 'True' ? 'True' : p.RemoveCardTypes, RemoveCreatureTypes: p.RemoveCreatureTypes, RemoveLandTypes: p.RemoveLandTypes,
     [p.OverwriteColors === 'True' ? 'SetColor' : 'AddColor']: p.Colors, AddTrigger: p.Triggers?.replace(/\s*,\s*/g, ' & '),
+    AddAbility: p.Abilities?.replace(/\s*,\s*/g, ' & '),
   });
 }
 const until = p => (p.Duration === 'Permanent' ? null : p.Duration === 'UntilEndOfCombat' ? 'combat' : 'eot');
 function animate(s, sa, p, ids) {
   ids = ids.filter(id => s.objs[id]?.zone === 'battlefield');
   if (ids.length) s.effects.push({ ts: s.ts++, ids, mod: animateMod(s, sa, p), until: until(p) }); // 611.2c: the set is locked in
+  atEOT(s, sa, p.AtEOT, ids);
 }
 effect('Animate', ['Defined', ...ANIMATE], (s, sa, p) => animate(s, sa, p, affectedObjects(s, sa, p, 'Self')));
 effect('AnimateAll', ['ValidCards', ...ANIMATE], (s, sa, p) => animate(s, sa, p, s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))));

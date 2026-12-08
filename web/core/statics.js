@@ -1,7 +1,7 @@
 // Static abilities (604) and the layer system (613): Forge S: lines and continuous effects from resolved abilities.
 // ch() in state.js calls applyLayers for objects on the battlefield.
 import { layers, ch, thisTurn } from './state.js';
-import { def } from './db.js';
+import { def, isLandType } from './db.js';
 import { amount, valid, defined, conditionsHold, chosenOf } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
 import { svarParams } from './forge/parse.js';
@@ -41,7 +41,7 @@ export function applyMods(c, mods, counters) {
     if (m.NonLegendary) c.supertypes = c.supertypes.filter(t => t !== 'Legendary');
     if (m.RemoveCardTypes) c.types = [];
     if (m.RemoveCreatureTypes || m.RemoveSubTypes) c.subtypes = [];
-    if (m.RemoveLandTypes) c.subtypes = c.subtypes.filter(t => !BASIC_TYPES.includes(t));
+    if (m.RemoveLandTypes) c.subtypes = c.subtypes.filter(t => !isLandType(t)); // 305.7
     for (const w of m.AddType || []) {
       if (w === 'AllBasicLandType') c.subtypes.push(...BASIC_TYPES.filter(t => !c.subtypes.includes(t)));
       else if (CARD_TYPES.includes(w)) { if (!c.types.includes(w)) c.types.push(w); }

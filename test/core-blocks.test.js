@@ -985,3 +985,25 @@ test('blocks: monstrosity (701.37), bolster (701.39), Choices$, power-up (702.19
   assert.deepEqual(s.players[1].graveyard.map(id => ch(s, s.objs[id]).name), ['Craw Wurm']);
   assert.equal(s.players[1].life, 38);
 });
+
+test('blocks: AtEOT$ (Apprentice Necromancer), RemoveLandTypes$ (Dream Thrush, 305.7), Animate Abilities$ (Banishing Knack)', () => {
+  let s = table([{ battlefield: ['Apprentice Necromancer', 'Swamp'], graveyard: ['Craw Wurm'] }, {}]);
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate')));
+  const wurm = find(s, 'Craw Wurm', 'battlefield');
+  assert.ok(ch(s, s.objs[wurm]).keywords.includes('Haste'));
+  s = toStep(s, 0, 'end');
+  s = drain(s);
+  assert.ok(s.players[0].graveyard.some(id => ch(s, s.objs[id]).name === 'Craw Wurm'), 'sacrificed at the next end step');
+
+  s = table([{ battlefield: ['Dream Thrush'] }, { battlefield: ['Forest'] }]);
+  s = passRound(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate')));
+  s = drain(answer(s, [2]));
+  assert.deepEqual(ch(s, s.objs[find(s, 'Forest')]).subtypes, ['Swamp']);
+
+  s = table([{ hand: ['Banishing Knack'], battlefield: ['Grizzly Bears', 'Island'] }, { battlefield: ['Wind Drake'] }]);
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Banishing Knack') }), [find(s, 'Grizzly Bears')]));
+  const bounce = legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Grizzly Bears'));
+  assert.ok(bounce, 'the granted ability');
+  s = drain(answer(act(s, 0, bounce), [find(s, 'Wind Drake')]));
+  assert.equal(s.players[1].hand.length, 1);
+});
