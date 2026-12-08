@@ -70,7 +70,7 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 
 ## Bekannte Lücken im neuen Kern
 
-Stand 8.12.2026 (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
+Stand 8.12.2026 abends (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
 
 **Regeln, die noch fehlen**
 
@@ -78,9 +78,6 @@ Stand 8.12.2026 (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node 
 |---|---|---|
 | Ziehen, Lebensgewinn, Marken ersetzen (`repl:Draw`, `GainLife`, `AddCounter`); Schaden teilweise umleiten (`ReplaceSplitDamage`) | 614 | M9 |
 | Abhängigkeiten im Layersystem | 613.8 | M9 |
-| Kontrollwechsel als Layer 2 (heute direkt am Objekt) | 613.2 | M9 |
-| Verdeckte Karten (Morph, Manifest, Disguise) | 708 | M9 |
-| Karte benennen (`NameCard`: Pithing Needle, Meddling Mage) | 614.12 | M9 |
 | `Remembered` gilt nur innerhalb einer Fähigkeit (Forge merkt es sich an der Karte über Fähigkeiten hinweg) | – | M9 |
 
 **Vereinfachungen** (läuft, aber nicht ganz nach Regel)
@@ -105,6 +102,12 @@ Stand 8.12.2026 (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node 
 | Schutzschild über mehrere Ereignisse („verhindere die nächsten 3 Schaden“ als `Number$`-SVar) verhindert jedes Mal den vollen Betrag | 615.7 | M9 |
 | Stärke/Widerstand „*“ ist außerhalb des Schlachtfelds 0 | 208.2 | M9 |
 | Bots nutzen von Forges KI-Hinweisen nur `IsCurse$`; Schwer ist in der Simulation nicht klar stärker als Mittel | – | M9 |
+| Statische Kontrolle (Control Magic) wird mit den zustandsbasierten Aktionen abgeglichen, nicht mitten in einer Verrechnung | 613.1b | M9 |
+| Blockier-Pflichten (Lure, „muss geblockt werden“) werden einzeln geprüft statt über alle Blockmöglichkeiten maximiert; bei Bedrohlichkeit gelten sie nicht | 509.1c | M9 |
+| Karte benennen: freie Eingabe, aber `ValidCards` (z. B. „Nichtland-Karte“) wird bei getippten Namen nicht geprüft; ohne sichtbaren Namen nennt niemand etwas | 201.3 | M9 |
+| „Mana, als wäre es Mana jeder Art“: farbige Symbole zählen als generisch, auch Hybrid und Phyrexanisch | 609.4b | M9 |
+| „Bibliothek und/oder Friedhof durchsuchen“: beide Zonen werden immer zusammen angeboten | 701.23 | M9 |
+| Jederzeit ansehen (`MayLookAt`): nur die oberste Bibliothekskarte, nicht „die obersten X“ | – | M9 |
 | Bots kennen ihr Mana nur grob (ungetappte Länder und Manasteine) und nehmen nie Mana von Hand | – | M9 |
 | Invariante „Manapool leer zwischen Segmenten“ fehlt: dafür bräuchte die Prüfung den Verlauf; die Engine leert die Pools selbst (500.4) | – | bleibt |
 | Automatisches Tappen sucht gierig und kann ausgefallene Lösungen übersehen; der Spieler kann von Hand tappen | 601.2g | bleibt |
@@ -115,7 +118,7 @@ Stand 8.12.2026 (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node 
 | Stapel zeigt Ziele als Namen, keine Pfeile; Zielwahl im Dialog statt auf dem Spielfeld | – | bleibt vorerst |
 | Kein Rückgängig (wie Arena); nur „Abbrechen“ beim Wirken und Aktivieren | – | bleibt |
 
-**Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 8.12.2026, später; Zahl = Karten, die ihn brauchen): verdeckt `kw:Morph` 153 und `trig:TurnFaceUp` 121, `api:AlterAttribute` 117, `api:Animate.Triggers` 103, `api:Bookkeeping` 96, `static:Continuous.MayLookAt` 96, `api:Branch` 91, `api:RollDice` 89, kumulative Versorgung 83, `api:DealDamage.DividedAsYouChoose` 72, `api:Amass` 71, `api:FlipCoin` 69, `api:NameCard` 68.
+**Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 8.12.2026 abends; Zahl = Karten, die ihn brauchen): Raumschiffe `kw:Station` 66, `api:ChooseSource` 66, `trig:TapsForMana` 63, `repl:DamageDone.DamageTarget` 57, `api:Phases` 56, `static:Continuous.AddStaticAbility` 54, `static:CanAttackDefender` 54, `kw:Foretell` 52, `kw:Partner with` 52, `api:StoreSVar` 50, `api:RingTemptsYou` 49, `repl:Draw` 48, `api:Repeat` 48, `api:Debuff` 48.
 
 ## Abdeckung (Verlauf)
 
@@ -128,3 +131,4 @@ Stand 8.12.2026 (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node 
 | 7.12.2026 | 47,6 % alle · 68,5 % Top 1000 | unverändert | 66,5 % | Schaden als gleichzeitiges Ereignis mit Ersetzung und Verhinderung (614, 615, 616.1), Nebel, Ersetzungen in Effekten |
 | 8.12.2026 | 56,2 % alle · 72,0 % Top 1000 · 55,1 % Top 5000 · 92 % Top 100 · 100 % Decks | unverändert | 69,7 % | M9-Pakete: Regenerieren, Sagas, Bemannen, verliehene Fähigkeiten, Kampf, Ausweich- und Auslöser-Schlüsselwörter, Affinität, Einberufen, Typ-Umwandeln, Abenteuer, Omen, eingeschränktes Mana, Exil bis zum Verlassen |
 | 8.12.2026 | 61,6 % alle · 77,1 % Top 1000 · 62,0 % Top 5000 · 92 % Top 100 · 100 % Decks | unverändert | 73,2 % | „as … enters“ und Wählen (Typ, Farbe, Spieler, Karte), „wenn du das tust“, „für jeden …“, Kopien und Klone, Angriffs-/Wirk-Beschränkungen, Kostenerhöhung, „kann nicht neutralisiert werden“, Schadensschilde, „mit … ins Exil“, Einprägen, Ausgraben, Rückkauf, Entkommen, Rückprall, Kaskade, Domäne, Zugzählungen |
+| 8.12.2026 | 67,5 % alle · 79,9 % Top 1000 · 66,9 % Top 5000 · 94 % Top 100 · 100 % Decks | unverändert | 76,9 % | verdeckte Karten, Branch, Würfeln, Münzwurf, Aufteilen (601.2d), Wahnsinn, kumulative Versorgung, Monarch, Aufstacheln, Amass, Zusatzzüge, Karte benennen (freie Eingabe), „kann nicht aktiviert werden“, Zustandsauslöser, Schaden in diesem Zug, Morbid, Party, Connive, Explore, Kontrolle als Layer 2, Blockier-Pflichten, MayLookAt, ChangeZone-Alternativen, verdeckt ins Exil, Spielerlaubnisse ohne Manakosten |
