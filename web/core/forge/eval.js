@@ -74,6 +74,16 @@ const PROPS = {
   Colorless: (s, o, c) => c.colors.length === 0,
   nonColorless: (s, o, c) => c.colors.length > 0,
   kicked: (s, o) => !!o.kicked, evoked: (s, o) => !!o.evoked, echoDue: (s, o) => !!o.echoDue, // keywords.js
+  wasDealtDamageThisTurn: (s, o) => damageTo(s, o.id).length > 0,
+  wasDealtNonCombatDamageThisTurn: (s, o) => damageTo(s, o.id).some(d => !d[2]),
+  DamagedBy: (s, o, c, sa, arg) => { // "DamagedBy": by this source; "DamagedBy Remembered": by those; "DamagedByCard.YouCtrl;Emblem.YouCtrl": by a source like that
+    const by = arg != null ? defined(s, sa, arg).map(String) : null;
+    return damageTo(s, o.id).some(([src]) => (by ? by.includes(String(src)) : src === sa.src));
+  },
+  modified: (s, o) => Object.values(o.counters || {}).some(n => n > 0) || s.battlefield.some(id => { // 700.9: counters, Equipment, or Auras its controller controls
+    const x = s.objs[id], xc = x.attachedTo === o.id ? ch(s, x) : null;
+    return !!xc && (xc.subtypes.includes('Equipment') || (xc.subtypes.includes('Aura') && x.ctrl === o.ctrl));
+  }),
   NamedCard: (s, o, c, sa) => !!chosenOf(s, sa).name && c.name === chosenOf(s, sa).name, // 201.3
   ChosenType: (s, o, c, sa) => !!chosenOf(s, sa).type && typeMatch(c, chosenOf(s, sa).type),
   ChosenColor: (s, o, c, sa) => c.colors.includes(chosenOf(s, sa).color),
@@ -100,6 +110,22 @@ for (const [n, c] of Object.entries(COLORS)) { PROPS[n] = PROPS[`${n}Source`] = 
 const KW = ['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender', 'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Suspend'];
 for (const k of KW) { const n = k.replace(' ', ''); PROPS[`with${n}`] = (s, o, c) => hasKw(c, k); PROPS[`without${n}`] = (s, o, c) => !hasKw(c, k); }
 
+const damageTo = (s, ref) => (thisTurn(s).damage || []).filter(d => String(d[1]) === String(ref));
+
+/** 700.8: how many of Cleric, Rogue, Warrior, Wizard your creatures fill, one creature each (a matching). */
+function party(s, seat) {
+  const kinds = ['Cleric', 'Rogue', 'Warrior', 'Wizard'], sigs = {};
+  for (const id of s.battlefield) {
+    const c = ch(s, s.objs[id]);
+    if (s.objs[id].ctrl !== seat || !c.types.includes('Creature')) continue;
+    const k = kinds.filter(t => typeMatch(c, t)).join();
+    if (k) sigs[k] = (sigs[k] || 0) + 1;
+  }
+  const groups = Object.entries(sigs).map(([k, n]) => ({ ts: k.split(','), n }));
+  const go = i => (i === kinds.length ? 0 : Math.max(go(i + 1), ...groups.filter(g => g.n && g.ts.includes(kinds[i])).map(g => { g.n--; const r = 1 + go(i + 1); g.n++; return r; })));
+  return go(0);
+}
+
 function compare(s, sa, v, rhs) {
   const m = rhs.match(/^(EQ|NE|LT|LE|GT|GE)(.+)$/);
   return m ? CMP[m[1]](v, amount(s, sa, m[2])) : false;
@@ -123,10 +149,12 @@ function cardProp(s, o, c, sa, p) {
   }
   else if (/^ThisTurnEntered(From_\w+)?$/.test(p)) { const from = p.split('_')[1]; r = o.entered?.[0] === s.turn.n && (!from || o.entered[1] === ZONES[from]); } // "entered (from …) this turn"
   else if (/^Triggered[A-Z]\w*$/.test(p)) r = defined(s, sa, p).includes(o.id); // "!TriggeredAttacker": not that object
+  else if (/^DamagedBy\S/.test(p)) r = damageTo(s, o.id).some(([src]) => p.slice(9).split(';').some(v => valid(s, src, v, sa)));
   else throw new Error(`Valid-Eigenschaft nicht unterstützt: ${p}`);
   return neg ? !r : r;
 }
 
+const PLAYER_DAMAGE = ['wasDealtDamageThisTurn', 'wasDealtCombatDamageThisTurn', 'wasDealtNonCombatDamageThisTurn'];
 function playerMatch(s, seat, sa, head, props) {
   const p = s.players[seat];
   if (p.lost) return false;
@@ -139,6 +167,9 @@ function playerMatch(s, seat, sa, head, props) {
     else if (pr === 'IsRemembered') { if (!(sa.remembered || []).includes(playerRef(seat))) return false; }
     else if (pr === 'Chosen') { if (chosenOf(s, sa).player !== playerRef(seat)) return false; }
     else if (pr === 'isMonarch') { if (!p.monarch) return false; } // 724
+    else if (pr === 'wasDealtDamageThisTurn') { if (!damageTo(s, playerRef(seat)).length) return false; }
+    else if (pr === 'wasDealtCombatDamageThisTurn') { if (!damageTo(s, playerRef(seat)).some(d => d[2])) return false; }
+    else if (pr === 'wasDealtNonCombatDamageThisTurn') { if (!damageTo(s, playerRef(seat)).some(d => !d[2])) return false; }
     else if (pr === 'EnchantedBy') { if (s.objs[sa.src]?.attachedTo !== `p${seat}`) return false; } // an Aura with enchant player
     else throw new Error(`Spieler-Eigenschaft nicht unterstützt: ${pr}`);
   }
@@ -327,6 +358,8 @@ function countBase(s, sa, e) {
       case 'CardPower': case 'CardToughness': case 'CardManaCost': return cardStat(s, sa, [sa.src], what);
       case 'CardCounters': { const c = obj(s, sa.src)?.counters || {}, k = arg.replace(/^\./, '').trim(); return k === 'ALL' ? Object.values(c).reduce((a, b) => a + b, 0) : c[k] || 0; }
       case 'LifeYouGainedThisTurn': return s.players[sa.ctrl].gained || 0;
+      case 'Morbid': { const [a, b] = arg.split('.').filter(Boolean); return amount(s, sa, (thisTurn(s).moved || []).some(([id, from, to]) => from === 'battlefield' && to === 'graveyard' && valid(s, id, 'Creature', sa)) ? a : b); } // "Count$Morbid.1.0": a creature died this turn
+      case 'Party': return party(s, sa.ctrl);
       case 'Monarch': { const [a, b] = arg.split('.').filter(Boolean); return s.players[sa.ctrl].monarch ? +a : +b; } // "Count$Monarch.1.0"
       case 'Kicked': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.kicked ? +a : +b; } // "Count$Kicked.2.1"
       case 'Domain': return new Set(s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl).flatMap(id => ch(s, s.objs[id]).subtypes) // 305.6
@@ -359,6 +392,7 @@ function countBase(s, sa, e) {
     const lives = (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).map(seat => s.players[seat].life);
     if (what === 'Amount') return lives.length;
     if (what === 'HasPropertyisMonarch') return s.players.filter(p => !p.lost && p.monarch).length;
+    if (what.startsWith('HasProperty')) return (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).filter(seat => playerMatch(s, seat, sa, 'Player', [what.slice(11)])).length;
     if (what === 'LowestLifeTotal') return lives.length ? Math.min(...lives) : 0;
     if (what === 'HighestLifeTotal') return lives.length ? Math.max(...lives) : 0;
   }
@@ -369,10 +403,10 @@ function countBase(s, sa, e) {
 support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower', 'count:Sacrificed.CardToughness', 'count:Sacrificed.CardManaCost', 'count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount', 'Result'].map(w => `count:TriggerCount.${w}`),
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
   'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
-  ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal', 'HasPropertyisMonarch'].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
+  ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal', 'HasPropertyisMonarch', ...PLAYER_DAMAGE.map(p => `HasProperty${p}`)].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
   'count:CardCounters', 'count:LifeYouGainedThisTurn', 'count:Kicked', 'count:ThisTurnCast', 'count:StormCount',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
-  ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered');
+  ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered', 'count:Morbid', 'count:Party', 'valid:DamagedBy', ...PLAYER_DAMAGE.map(p => `valid:${p}`));
 support('valid:sharesCreatureTypeWith', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
   ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`), 'valid:ThisTurnEntered', 'valid:ThisTurnEnteredFrom', 'defined:Imprinted', 'defined:ExiledWith', 'defined:AttachedBy',
   ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`), ...Array.from({ length: 21 }, (_, n) => `count:Number.${n}`), ...['Active', 'IsRemembered', 'Chosen', 'EnchantedBy', 'isMonarch'].map(p => `valid:${p}`), 'count:Monarch');

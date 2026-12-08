@@ -1,9 +1,9 @@
 // Looking at and rearranging the top of a library: Scry (701.22), Surveil (701.25), Dig ("look at the top N cards"),
 // RearrangeTopOfLibrary, PeekAndReveal. Reordering inside the library is not a zone change (ids stay).
-import { effect, affectedPlayers } from '../ability.js';
+import { effect, affectedPlayers, affectedObjects } from '../ability.js';
 import { amount, valid, ZONES } from '../eval.js';
 import { move } from '../../zones.js';
-import { shuffleLibrary } from '../../ops.js';
+import { shuffleLibrary, addCounters } from '../../ops.js';
 import { shuffle } from '../../rng.js';
 import { ask } from '../../ask.js';
 import { ch, log } from '../../state.js';
@@ -89,5 +89,23 @@ effect('Shuffle', ['Defined', 'Optional'], (s, sa, p) => { // 701.24a
     if (p.Optional && !ask(s, { seat, kind: 'yesno', prompt: 'Bibliothek mischen?', default: true })) continue;
     shuffleLibrary(s, seat);
     log(s, `${s.players[seat].name} mischt die Bibliothek`);
+  }
+});
+
+/** 701.44: reveal the top card; a land goes to hand, otherwise a +1/+1 counter and the card may go to the graveyard. */
+effect('Explore', ['Defined', 'Num'], (s, sa, p) => {
+  for (const id of affectedObjects(s, sa, p, 'Self')) {
+    const seat = (s.objs[id] ?? s.lki[id])?.ctrl;
+    if (seat == null) continue;
+    for (let i = amount(s, sa, p.Num ?? 1); i > 0; i--) {
+      const [r] = top(s, seat, 1), c = r != null ? ch(s, s.objs[r]) : null;
+      if (c) log(s, `${s.players[seat].name} erkundet: ${c.name}`);
+      if (c?.types.includes('Land')) move(s, r, 'hand');
+      else {
+        if (s.objs[id]?.zone === 'battlefield') addCounters(s, id, 'P1P1', 1); // a creature explores even if it left (Forge)
+        if (c && ask(s, { seat, kind: 'yesno', prompt: `${c.name} in den Friedhof legen?`, default: false })) move(s, r, 'graveyard');
+      }
+      s.events.push({ type: 'Explores', card: id, explored: r ?? null, player: seat });
+    }
   }
 });

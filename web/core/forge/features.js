@@ -81,6 +81,7 @@ function walk(p, kind, face, types, out, seen) {
     }
     if (/^(Count|Number|Remembered|Targeted|TriggerCount|SVar|PlayerCount\w+)\$/.test(v)) { countFeats(v, types, out); continue; } // inline amount: "CheckSVar$ Count$…"
     if (pk === 'Attributes') for (const a of v.split(',')) out.add(`attr:${a.trim()}`); // AlterAttribute: each designation must be known
+    if (pk === 'Choices' && ids.includes('api:Protection') && v.trim() === 'AnyColor') continue; // a color list, handled by the effect
     if (VALID.test(pk)) validFeats(v, types, out);
     else if (DEFINED.test(pk)) out.add(`defined:${v.split(/[ .,&]/)[0]}`);
     else if (pk === 'Condition') out.add(`cond:${v}`);

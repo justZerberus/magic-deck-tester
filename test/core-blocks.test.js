@@ -6,7 +6,7 @@ import { act, legalActions, answerDefault } from '../web/core/game.js';
 import { ch } from '../web/core/state.js';
 import { gainLife, addCounters, destroy, discard, dealDamages } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
-import { valid } from '../web/core/forge/eval.js';
+import { valid, amount } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
 import { cantAttack } from '../web/core/statics.js';
 
@@ -712,4 +712,48 @@ test('blocks: naming a card (201.3, Pithing Needle, Cabal Therapy), "can\'t be a
   s = settle(passRound(settle(s)));
   s = drain(s);
   assert.ok(find(s, 'Bog Serpent', 'graveyard'), 'no Swamps: sacrificed');
+});
+
+test('blocks: damage this turn (wasDealtDamageThisTurn, DamagedBy: Blood Cultist), modified (700.9), morbid (Bone Picker), party (700.8)', () => {
+  let s = table([{ battlefield: ['Blood Cultist', 'Grizzly Bears'], hand: ['Bone Picker'] }, { battlefield: ['Grizzly Bears', 'Llanowar Elves', 'Swamp'] }]);
+  const cultist = find(s, 'Blood Cultist'), bear = s.battlefield.find(id => s.objs[id].ctrl === 1 && ch(s, s.objs[id]).name === 'Grizzly Bears'), sa = { src: cultist, ctrl: 0 };
+  dealDamages(s, [{ src: cultist, target: bear, n: 1 }, { src: cultist, target: 'p1', n: 1 }]);
+  assert.ok(valid(s, bear, 'Creature.wasDealtDamageThisTurn', sa) && valid(s, bear, 'Creature.DamagedBy', sa));
+  assert.ok(!valid(s, find(s, 'Llanowar Elves'), 'Creature.wasDealtDamageThisTurn', sa));
+  assert.equal(amount(s, sa, 'PlayerCountOpponents$HasPropertywasDealtDamageThisTurn'), 1);
+  assert.equal(amount(s, sa, 'Count$Morbid.1.0'), 0);
+  destroy(s, bear);
+  s = drain(settle(s));
+  assert.equal(s.objs[cultist].counters?.P1P1, 1, 'a creature it damaged died');
+  assert.equal(amount(s, sa, 'Count$Morbid.1.0'), 1);
+  s.objs[find(s, 'Swamp')].ctrl = 0;
+  s.turn.priority = 0;
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Bone Picker')), 'costs {3} less: {B}');
+
+  const mine = find(s, 'Grizzly Bears');
+  assert.ok(!valid(s, mine, 'Creature.modified', sa));
+  addCounters(s, mine, 'P1P1', 1);
+  assert.ok(valid(s, mine, 'Creature.modified', sa));
+
+  s = table([{ battlefield: ['Mother of Runes', 'Universal Automaton', 'Llanowar Elves'] }, {}]);
+  assert.equal(amount(s, { src: find(s, 'Mother of Runes'), ctrl: 0 }, 'Count$Party'), 2, 'Cleric + a changeling');
+  s = table([{ battlefield: ['Mother of Runes', 'Universal Automaton', 'Universal Automaton', 'Cascade Seer'] }, {}]);
+  assert.equal(amount(s, { src: find(s, 'Mother of Runes'), ctrl: 0 }, 'Count$Party'), 4);
+});
+
+test('blocks: connive (701.50, Raffine\'s Informant), explore (701.44, Jadelight Ranger)', () => {
+  let s = table([{ hand: ['Raffine\'s Informant'], battlefield: lands('Plains', 2), library: ['Grizzly Bears', 'Forest'] }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Raffine\'s Informant') }));
+  const inf = find(s, 'Raffine\'s Informant');
+  assert.equal(s.objs[inf].counters?.P1P1, 1, 'discarded a nonland card');
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
+
+  s = table([{ hand: ['Jadelight Ranger'], battlefield: lands('Forest', 3), library: ['Forest', 'Grizzly Bears', 'Island'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Jadelight Ranger') });
+  while (s.decision?.ask.kind !== 'yesno') s = s.decision ? answerDefault(s) : pass(s);
+  assert.match(s.decision.ask.prompt, /Grizzly Bears/);
+  s = drain(answer(s, true));
+  assert.equal(s.objs[find(s, 'Jadelight Ranger')].counters?.P1P1, 1, 'land first (to hand), then a nonland');
+  assert.equal(s.players[0].hand.length, 1);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
 });

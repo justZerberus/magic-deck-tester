@@ -1,7 +1,7 @@
 // Discard (701.9).
-import { effect, affectedPlayers } from '../ability.js';
+import { effect, affectedPlayers, affectedObjects } from '../ability.js';
 import { amount, valid } from '../eval.js';
-import { discard } from '../../ops.js';
+import { discard, draw, addCounters } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { int } from '../../rng.js';
 import { ch } from '../../state.js';
@@ -26,5 +26,23 @@ effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDisca
     }
     else pick = ask(s, { seat, kind: 'choose', prompt: `${n} Karte(n) abwerfen`, options: ids, min: p.AnyNumber ? 0 : n, max: n, default: cheapest(s, ids, n) });
     for (const id of pick) { const o = discard(s, id); if (o && p.RememberDiscarded) sa.remembered.push(o.id); }
+  }
+});
+
+/** 701.50: draw N, discard N; a +1/+1 counter for each nonland card discarded (if the conniver is still there). */
+effect('Connive', ['Defined', 'ConniveNum'], (s, sa, p) => {
+  const n = amount(s, sa, p.ConniveNum ?? 1);
+  for (const id of affectedObjects(s, sa, p, 'Self')) {
+    const o = s.objs[id];
+    if (!o) continue;
+    const seat = o.ctrl, hand = s.players[seat].hand;
+    draw(s, seat, n);
+    const k = Math.min(n, hand.length);
+    const nonland = ids => ids.filter(x => !ch(s, s.objs[x]).types.includes('Land'));
+    const pick = ask(s, { seat, kind: 'choose', prompt: `${k} Karte(n) abwerfen (Nichtländer: +1/+1-Marke)`, options: [...hand], min: k, max: k, default: cheapest(s, hand, k) });
+    const counters = nonland(pick).length;
+    for (const x of pick) discard(s, x);
+    if (counters && s.objs[id]?.zone === 'battlefield') addCounters(s, id, 'P1P1', counters);
+    s.events.push({ type: 'Connives', card: id, player: seat });
   }
 });
