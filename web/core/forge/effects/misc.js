@@ -36,13 +36,14 @@ effect('AnimateAll', ['ValidCards', ...ANIMATE], (s, sa, p) => animate(s, sa, p,
 
 // --- Effect: an object in the command zone that carries static abilities (Forge "Effect") ----------------------------
 // ForgetOnMoved$: an object that moves is a new object (400.7), so remembered ids are forgotten by themselves; Name$/Stackable$: display only
-effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable'], (s, sa, p) => {
+effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable', 'ForgetOnCast', 'SetChosenNumber'], (s, sa, p) => {
   const list = k => (p[k] || '').split(',').map(x => svarParams(sa.svars[x.trim()])).filter(Boolean);
   const statics = list('StaticAbilities'), replacements = list('ReplacementEffects'), triggers = list('Triggers'); // statics.js, replace.js, triggers.js find these on the effect
   const remembered = p.RememberObjects ? defined(s, sa, p.RememberObjects) : [];
   const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: sa.ctrl, ctrl: sa.ctrl, zone: 'command', effect: true, statics, replacements, triggers, remembered,
     ...lasting(s, sa, p.Duration), host: sa.src, ...(p.Name && { effectName: p.Name }),
-    exileOnMoved: p.ExileOnMoved ? remembered : null });
+    exileOnMoved: p.ExileOnMoved ? remembered : null, ...(p.ForgetOnCast && { forgetOnCast: p.ForgetOnCast }),
+    ...(p.SetChosenNumber && { chosen: { number: amount(s, sa, p.SetChosenNumber) } }) }); // "X is its power as this ability resolves"
   s.command.push(o.id);
 });
 
@@ -153,7 +154,7 @@ effect('ChoosePlayer', ['Defined', 'Choices', 'RememberChosen', 'ChoiceTitle'], 
 });
 
 const ZONE = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
-effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle'], (s, sa, p) => {
+effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach'], (s, sa, p) => {
   const zones = (p.ChoiceZone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
   const all = zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z])).filter(id => !p.Choices || valid(s, id, p.Choices, sa));
   const n = amount(s, sa, p.Amount ?? 1), chosen = [];
@@ -162,7 +163,17 @@ effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount',
     const opts = all.filter(id => !ctl || ctl.includes(s.objs[id].ctrl ?? s.objs[id].owner)), max = Math.min(n, opts.length);
     if (!max) continue;
     let pick;
-    if (p.AtRandom) { const left = [...opts]; pick = Array.from({ length: max }, () => left.splice(int(s, left.length), 1)[0]); }
+    if (p.ChooseEach) { // "a permanent of each permanent type": one choice per type, one permanent may count for several (Liliana, Dreadhorde General)
+      const kinds = p.ChooseEach.split('&').map(k => k.trim());
+      if (kinds.includes('Party')) throw new Error('ChooseEach Party nicht unterstützt');
+      pick = [];
+      for (const k of kinds) {
+        const of = opts.filter(id => valid(s, id, k, sa));
+        if (of.length) pick.push(...ask(s, { seat, kind: 'choose', prompt: `${p.ChoiceTitle || 'Wähle'}: ${k}`, options: of, min: 1, max: 1, default: of.slice(0, 1) }));
+      }
+      pick = [...new Set(pick)];
+    }
+    else if (p.AtRandom) { const left = [...opts]; pick = Array.from({ length: max }, () => left.splice(int(s, left.length), 1)[0]); }
     else {
       const min = p.Mandatory ? Math.min(p.MinAmount != null ? +p.MinAmount : n, max) : 0;
       pick = ask(s, { seat, kind: 'choose', prompt: p.ChoiceTitle || `${max} Karte(n) wählen`, options: opts, min, max, default: opts.slice(0, max) });

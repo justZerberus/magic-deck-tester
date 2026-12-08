@@ -403,6 +403,11 @@ function undoControl(s, { control: c }) {
 }
 const removeEffect = (s, id) => { s.command.splice(s.command.indexOf(id), 1); delete s.objs[id]; };
 
+/** "The next spell you cast this turn …" (Forge ForgetOnCast$): such effects end once a matching spell was cast (its costs are paid by then). */
+export function forgetOnCast(s, spell) {
+  for (const id of [...s.command]) { const e = s.objs[id]; if (e.forgetOnCast && valid(s, spell, e.forgetOnCast, { ctrl: e.ctrl, src: id, svars: {} })) removeEffect(s, id); }
+}
+
 /** 514.2 "until end of turn" ('eot'), 511.3 "until end of combat" ('combat'): these effects end now. */
 export function endEffects(s, when) {
   const ends = e => e.until === when && e.skip !== s.turn.n;

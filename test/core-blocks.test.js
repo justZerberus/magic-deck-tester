@@ -2231,3 +2231,25 @@ test('blocks: Chandra\'s Ignition (DamageAll from another source), Curse of the 
   while (a.decision?.ask.kind !== 'attackers') a = a.decision ? answerDefault(a) : pass(a);
   assert.deepEqual(a.decision.ask.default, [{ id: find(a, 'Grizzly Bears'), target: 'p2' }], 'attacks, and not Kardur\'s controller');
 });
+
+test('blocks: a permanent of each type, sacrifice the rest (Liliana, Dreadhorde General: ChooseEach, nonChosenCard)', () => {
+  let s = table([{ battlefield: ['Liliana, Dreadhorde General'] }, { battlefield: ['Grizzly Bears', 'Llanowar Elves', 'Forest', 'Island', 'Ornithopter'] }]);
+  s.objs[find(s, 'Liliana, Dreadhorde General')].counters.LOYALTY = 9;
+  s = act(s, 0, { type: 'activate', id: find(s, 'Liliana, Dreadhorde General'), ab: 'A2' });
+  s = passRound(s);
+  while (s.decision) s = answer(s, [s.decision.ask.options.find(id => ['Llanowar Elves', 'Island', 'Ornithopter'].includes(ch(s, s.objs[id]).name)) ?? s.decision.ask.options[0]]);
+  s = drain(s);
+  const names = s.battlefield.filter(id => s.objs[id].ctrl === 1).map(id => ch(s, s.objs[id]).name).sort();
+  assert.deepEqual(names, ['Island', 'Llanowar Elves', 'Ornithopter'], 'one permanent per type stays, the rest is sacrificed');
+});
+
+test('blocks: "the next spell you cast this turn costs {1} less" ends with that spell (Hardened Berserker: ForgetOnCast)', () => {
+  let s = table([{ hand: ['Grizzly Bears', 'Llanowar Elves'], battlefield: ['Hardened Berserker', 'Forest'] }, {}], { step: 'begincombat' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Hardened Berserker'), target: 'p1' }]);
+  s = toStep(s, 0, 'main2');
+  const castable = g => legalActions(g, 0).filter(a => a.type === 'cast').map(a => ch(g, g.objs[a.id]).name).sort();
+  assert.deepEqual(castable(s), ['Grizzly Bears', 'Llanowar Elves'], 'Grizzly Bears for {G}');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Llanowar Elves') })); // {G}: the reduction is used up on generic mana it doesn't have
+  assert.ok(!s.command.some(id => s.objs[id].forgetOnCast), 'the effect is gone after the next spell');
+});

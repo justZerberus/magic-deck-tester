@@ -94,6 +94,7 @@ function walk(p, kind, face, types, out, seen) {
     if (/^(?:EQ|NE|LT|LE|GT|GE)?[A-Z]\w*\$/.test(v.trim())) { countFeats(v.trim().replace(/^(?:EQ|NE|LT|LE|GT|GE)(?=[A-Z])/, ''), types, out, face.svars, seen); continue; } // inline amount: "CheckSVar$ Count$…", "LifeAmount$ ExiledWith$CardManaCost"
     const cmp = /Compare$/.test(pk) && v.trim().replace(/^(EQ|NE|LT|LE|GT|GE)/, ''); // "SVarCompare$ GTY": Y is an amount too
     if (cmp && cmp in face.svars && !seen.has(cmp)) { seen.add(cmp); countFeats(face.svars[cmp], types, out, face.svars, seen); continue; }
+    if (pk === 'ChooseEach') for (const k of v.split('&').map(x => x.trim())) { if (k === 'Party') out.add('chooseeach:Party'); else validFeats(k, types, out); } // one choice per type
     if (pk === 'Attributes') for (const a of v.split(',')) out.add(`attr:${a.trim()}`); // AlterAttribute: each designation must be known
     if (pk === 'Choices' && ids.includes('api:Protection') && v.trim() === 'AnyColor') continue; // a color list, handled by the effect
     if (pk === 'Valid' && /^Defined\./.test(v.trim())) { // ManaReflected "Valid$ Defined.Imprinted": the colors of those objects (reflected() in mana.js)

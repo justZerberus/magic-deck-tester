@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases } from './triggers.js';
 import { cantUntap, skipsStep } from './replace.js';
-import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
+import { landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -533,6 +533,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   log(s, `${s.players[seat].name} wirkt ${face.name || 'eine verdeckte Kreatur'}${sp.manual ? ' (von Hand)' : ''}`);
   if (sp.manual) announceManual(s, seat, sp, parts, null);
   else announce(s, seat, sp, face, parts); // 601.2b–h
+  forgetOnCast(s, sp.id);
   if (from === 'command') s.cards[card].tax++; // 903.8
   s.players[seat].spells = (s.players[seat].spells || 0) + 1;
   (thisTurn(s).cast ||= []).push(sp.id); // "spells cast this turn" (read via LKI)

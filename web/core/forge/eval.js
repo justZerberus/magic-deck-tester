@@ -116,6 +116,7 @@ const PROPS = {
   ChosenType: (s, o, c, sa) => !!chosenOf(s, sa).type && typeMatch(c, chosenOf(s, sa).type),
   ChosenColor: (s, o, c, sa) => c.colors.includes(chosenOf(s, sa).color),
   ChosenCard: (s, o, c, sa) => (chosenOf(s, sa).cards || []).includes(o.id),
+  nonChosenCard: (s, o, c, sa) => !(chosenOf(s, sa).cards || []).includes(o.id),
   ChosenCardStrict: (s, o, c, sa) => (chosenOf(s, sa).cards || []).includes(o.id),
   ChosenCtrl: (s, o, c, sa) => chosenOf(s, sa).player === playerRef(o.ctrl),
   'cmc#cmp': null, 'power#cmp': null, 'toughness#cmp': null, // handled below
