@@ -62,11 +62,11 @@ export function costFeats(v, out) {
 function walk(p, kind, face, types, out, seen) {
   const [head, name] = Object.entries(p)[0] || [];
   const k = HEADS[head] === 'trig' && kind !== 'trig' ? kind : HEADS[head] || kind;
-  const id = `${k}:${name}`;
-  out.add(id);
+  const ids = (k === 'static' ? String(name).split(',') : [name]).map(n => `${k}:${n}`); // "Mode$ CantAttack,CantBlock": both modes
+  ids.forEach(id => out.add(id));
   for (const [pk, v] of Object.entries(p).slice(1)) {
     if (IGNORE.test(pk)) continue;
-    out.add(`${id}.${pk}`);
+    ids.forEach(id => out.add(`${id}.${pk}`));
     const refs = v.split(/[,&]/).map(s => s.trim().replace(/^(?:[\d-]+|Else):/, '')); // ResultSubAbilities$ 1-9:DBA,Else:DBB
     if (refs.every(r => r in face.svars)) { // SubAbility$ DBDraw, Execute$ TrigToken, NumCards$ X …
       const sub = /Static/.test(pk) ? 'static' : /Replacement/.test(pk) ? 'repl' : 'trig';

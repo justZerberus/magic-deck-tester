@@ -104,7 +104,7 @@ function computeStatics(s, mode) {
     for (const id of [...s.battlefield, ...s.command]) {
       const o = s.objs[id], f = def(o.def)?.faces[o.face || 0];
       for (const st of o.statics || f?.statics || []) { // effect objects (Forge "Effect") carry their own statics
-        if (st.Mode !== mode) continue;
+        if (st.Mode !== mode && !st.Mode?.split(',').includes(mode)) continue; // "CantAttack,CantBlock"
         const zone = st.EffectZone || 'Battlefield';
         if (!o.effect && (o.zone === 'command' ? !['Command', 'All'].includes(zone) : !['Battlefield', 'All'].includes(zone))) continue;
         const sa = runtime(s, { src: id, ctrl: o.ctrl ?? o.owner, def: o.def, face: o.face, ability: true, remembered: o.remembered });

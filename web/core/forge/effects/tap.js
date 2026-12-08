@@ -34,3 +34,13 @@ effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined'], (s, sa, p) => 
     s.events.push({ type: 'CounterRemoved', card: id, kind: p.CounterType, amount: n });
   }
 });
+
+/** "Double the number of each kind of counter on …" (701.10e: putting that many more counters). */
+effect('MultiplyCounter', ['CounterType', 'Defined', 'Multiplier'], (s, sa, p) => {
+  const m = amount(s, sa, p.Multiplier ?? 2);
+  for (const id of affectedObjects(s, sa, p)) {
+    const o = s.objs[id];
+    if (!o) continue;
+    for (const [type, n] of Object.entries({ ...o.counters })) if (n > 0 && (!p.CounterType || p.CounterType === type)) addCounters(s, id, type, n * (m - 1));
+  }
+});

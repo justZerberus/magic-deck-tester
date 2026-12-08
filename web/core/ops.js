@@ -103,6 +103,7 @@ export function protectedFrom(s, tc, sc) {
       const q = m[1].toLowerCase();
       if (q === 'everything') return true;
       if (q === 'all colors' || q === 'each color') { if (sc.colors?.length) return true; continue; }
+      if (q === 'colorless') { if (!sc.colors?.length) return true; continue; }
       if (COLOR[q] && sc.colors?.includes(COLOR[q])) return true;
       if (has(q[0].toUpperCase() + q.slice(1).replace(/s$/, ''))) return true;
       continue;

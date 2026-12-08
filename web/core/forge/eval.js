@@ -58,6 +58,11 @@ const PROPS = {
   AttachedTo: (s, o, c, sa) => o.attachedTo != null && o.attachedTo === sa.src,
   Equipped: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Equipment')),
   Enchanted: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Aura')),
+  IsTriggerRemembered: (s, o, c, sa) => (sa.remembered || []).some(r => String(r) === String(o.id)), // a delayed trigger's remembered objects (its ctx)
+  sharesNameWith: (s, o, c, sa, arg) => { // 201.2: same name as one of these
+    const pool = arg === 'YourGraveyard' ? s.players[sa.ctrl].graveyard : arg === 'NonToken' ? s.battlefield.filter(id => !s.objs[id].token) : arg ? defined(s, sa, arg) : [sa.src];
+    return !!c.name && pool.some(r => !isPlayerRef(r) && obj(s, r) && view(s, obj(s, r)).name === c.name);
+  },
   IsRemembered: (s, o, c, sa) => (sa.remembered || []).some(r => String(r) === String(o.id)),
   IsCommander: (s, o) => isCommander(s, o),
   Multicolor: (s, o, c) => c.colors.length > 1,
@@ -73,6 +78,14 @@ const PROPS = {
   ChosenCtrl: (s, o, c, sa) => chosenOf(s, sa).player === playerRef(o.ctrl),
   'cmc#cmp': null, 'power#cmp': null, 'toughness#cmp': null, // handled below
 };
+// "was cast (from your hand) (by you)": spells on the stack, and permanents that resolved from a cast spell (o.cast)
+const castInfo = o => o.cast ?? (o.zone === 'stack' && !o.ability && !o.copy && o.from ? { by: o.ctrl, from: o.from } : null);
+for (const z of ['', 'Hand', 'Graveyard', 'Exile', 'Library']) for (const w of z ? ['', 'Your', 'Their'] : ['']) for (const b of ['', 'ByYou']) {
+  PROPS[`wasCast${z && `From${w}${z}`}${b}`] = (s, o, c, sa) => {
+    const k = castInfo(o);
+    return !!k && (!z || k.from === z.toLowerCase()) && (w !== 'Your' || o.owner === sa.ctrl) && (w !== 'Their' || o.owner === k.by) && (!b || k.by === sa.ctrl);
+  };
+}
 for (const [z, zone] of Object.entries({ Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack' })) PROPS[`inZone${z}`] = (s, o) => o.zone === zone;
 /** "ControlledBy <Defined>": the players named, or the controllers of the objects named ("TargetedOrController"). */
 function controllers(s, sa, d) {
@@ -336,6 +349,7 @@ function countBase(s, sa, e) {
   if (kind === 'ParentTargeted') return cardStat(s, sa, sa.parentTargets?.() || [], what);
   if (kind === 'Sacrificed') return cardStat(s, sa, sa.sacrificed || [], what); // sacrificed as a cost, read via LKI
   if (kind === 'SVar') return amount(s, sa, what); // "SVar$X/Twice"
+  if (kind === 'Number' && /^\d+$/.test(what)) return +what; // "Number$0"
   if (/^PlayerCount(Opponents|Players)$/.test(kind)) {
     const lives = (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).map(seat => s.players[seat].life);
     if (what === 'Amount') return lives.length;
@@ -356,7 +370,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered');
 support('valid:sharesCreatureTypeWith', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
   ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`), 'valid:ThisTurnEntered', 'valid:ThisTurnEnteredFrom', 'defined:Imprinted', 'defined:ExiledWith', 'defined:AttachedBy',
-  ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`), ...['Active', 'IsRemembered', 'Chosen', 'EnchantedBy', 'isMonarch'].map(p => `valid:${p}`), 'count:Monarch');
+  ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`), ...Array.from({ length: 21 }, (_, n) => `count:Number.${n}`), ...['Active', 'IsRemembered', 'Chosen', 'EnchantedBy', 'isMonarch'].map(p => `valid:${p}`), 'count:Monarch');
 
 // --- conditions ----------------------------------------------------------------------------------------------------
 export const ZONES = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };

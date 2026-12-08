@@ -8,6 +8,7 @@ import { gainLife, addCounters, destroy, discard, dealDamages } from '../web/cor
 import { canBlock } from '../web/core/combat.js';
 import { valid } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
+import { cantAttack } from '../web/core/statics.js';
 
 const lands = (name, n) => Array(n).fill(name);
 const settle = s => { while (s.decision) s = answerDefault(s); return s; };
@@ -607,4 +608,49 @@ test('blocks: goad (701.15, Disrupt Decorum), the monarch (724, Court of Grace)'
   assert.equal(s.players[0].hand.length, 1, 'the monarch draws at the end step');
   dealDamages(s, [{ src: find(s, 'Llanowar Elves'), target: 'p0', n: 1, combat: true }]);
   assert.deepEqual([s.players[0].monarch, s.players[1].monarch], [false, true], 'combat damage takes it');
+});
+
+test('blocks: extra turn (500.7, Nexus of Fate), doubling counters (Deepglow Skate), protection from a chosen color (Angelic Intervention), "can\'t attack or block" (Bound in Silence)', () => {
+  let s = table([{ hand: ['Nexus of Fate'], battlefield: lands('Island', 7), library: lands('Island', 5) }, { library: lands('Island', 5) }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Nexus of Fate') }));
+  s = toStep(s, 0, 'upkeep');
+  assert.deepEqual([s.turn.n, s.turn.active], [2, 0], 'the extra turn comes next');
+  s = toStep(s, 1, 'upkeep');
+  assert.deepEqual([s.turn.n, s.turn.active], [3, 1], 'then the normal order');
+
+  s = table([{ hand: ['Deepglow Skate'], battlefield: [...lands('Island', 5), 'Grizzly Bears'] }, {}]);
+  addCounters(s, find(s, 'Grizzly Bears'), 'P1P1', 2);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Deepglow Skate') });
+  while (!s.decision?.ask.target) s = s.decision ? answerDefault(s) : pass(s);
+  s = drain(answer(s, [find(s, 'Grizzly Bears')]));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.P1P1, 4);
+
+  s = table([{ hand: ['Angelic Intervention'], battlefield: ['Plains', 'Plains', 'Grizzly Bears'] }, { hand: ['Shock'], battlefield: ['Mountain'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Angelic Intervention') });
+  while (s.decision?.ask.kind !== 'mode') s = s.decision ? answerDefault(s) : pass(s); // the color is chosen on resolution
+  const red = s.decision.ask.options.find(o => o.label === 'Rot').i;
+  s = drain(answer(s, [red]));
+  const bears = ch(s, s.objs[find(s, 'Grizzly Bears')]);
+  assert.ok(bears.keywords.includes('Protection from red') && bears.p === 3);
+  s.turn.priority = 1;
+  s = act(s, 1, { type: 'cast', id: find(s, 'Shock') });
+  assert.ok(!s.decision.ask.options.includes(find(s, 'Grizzly Bears')), 'red spells can\'t target it');
+
+  s = table([{ battlefield: ['Grizzly Bears'] }, { hand: ['Bound in Silence'], battlefield: [...lands('Plains', 3), 'Hill Giant'] }]);
+  s.turn.active = 1; s.turn.priority = 1;
+  s = drain(answer(act(s, 1, { type: 'cast', id: find(s, 'Bound in Silence') }), [find(s, 'Grizzly Bears')]));
+  assert.ok(!canBlock(s, s.objs[find(s, 'Grizzly Bears')], s.objs[find(s, 'Hill Giant')]), "can't block");
+  assert.ok(cantAttack(s, find(s, 'Grizzly Bears'), 'p1'), "can't attack");
+});
+
+test('blocks: "cast from a graveyard" (Ash Zealot), "when that creature dies this turn" (Burn Away)', () => {
+  let s = table([{ graveyard: ['Think Twice'], battlefield: [...lands('Island', 3), 'Ash Zealot'] }, {}]);
+  const fb = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Flashback');
+  s = drain(act(s, 0, fb));
+  assert.equal(s.players[0].life, 37, 'Ash Zealot deals 3 to the caster');
+
+  s = table([{ hand: ['Burn Away'], battlefield: lands('Mountain', 5) }, { battlefield: ['Hill Giant'], graveyard: ['Shock', 'Llanowar Elves'] }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Burn Away') })); // the only target
+  assert.equal(s.players[1].graveyard.length, 0, 'its controller\'s graveyard is exiled');
+  assert.ok(find(s, 'Hill Giant', 'exile'));
 });

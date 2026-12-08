@@ -83,3 +83,11 @@ effect('PeekAndReveal', ['PeekAmount', 'Defined', 'RememberRevealed', 'NoPeek', 
     if (p.RememberRevealed) sa.remembered.push(...cards);
   }
 });
+
+effect('Shuffle', ['Defined', 'Optional'], (s, sa, p) => { // 701.24a
+  for (const seat of affectedPlayers(s, sa, p, 'You')) {
+    if (p.Optional && !ask(s, { seat, kind: 'yesno', prompt: 'Bibliothek mischen?', default: true })) continue;
+    shuffleLibrary(s, seat);
+    log(s, `${s.players[seat].name} mischt die Bibliothek`);
+  }
+});

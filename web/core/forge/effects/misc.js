@@ -2,7 +2,7 @@
 // GainControl (layer 2), choices (GenericChoice, ChooseNumber, TwoPiles), counters (PutCounterAll, Proliferate 701.34),
 // Investigate (701.36), LosesGame, RevealHand, TapOrUntap.
 import { effect, affectedObjects, affectedPlayers, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf } from '../ability.js';
-import { amount, valid, defined, CMP, hasSubtype } from '../eval.js';
+import { amount, valid, defined, CMP, hasSubtype, chosenOf } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createToken, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
@@ -334,6 +334,40 @@ effect('Bookkeeping', ['Defined', 'ImprintCards', 'ForgetObjects', 'ForgetImprin
   if (p.ForgetImprinted && host?.imprinted) { const gone = refs(p.ForgetImprinted); host.imprinted = host.imprinted.filter(r => !gone.includes(r)); }
   if (p.ForgetObjects) { const gone = refs(p.ForgetObjects); sa.remembered = sa.remembered.filter(r => !gone.includes(r)); }
 });
+
+/** 500.7: extra turns directly after this one; the most recently created is taken first (see beginTurn). */
+effect('AddTurn', ['NumTurns', 'Defined'], (s, sa, p) => {
+  for (const seat of affectedPlayers(s, sa, p, 'You')) {
+    if (s.players[seat].dummy) continue; // dummies take no turns
+    const n = amount(s, sa, p.NumTurns ?? 1);
+    for (let i = 0; i < n; i++) (s.extraTurns ||= []).push(seat);
+    log(s, `${s.players[seat].name} erhält ${n > 1 ? `${n} zusätzliche Züge` : 'einen zusätzlichen Zug'}`);
+  }
+});
+
+/** "… gains protection from the color of your choice until end of turn" (702.16). */
+effect('Protection', ['Gains', 'Choices', 'Defined', 'Duration'], (s, sa, p) => {
+  let qs = p.Gains.split(',').map(x => x.trim());
+  if (p.Gains === 'ChosenColor') qs = [Object.keys(COLOR).find(k => COLOR[k] === chosenOf(s, sa).color)];
+  if (p.Gains === 'Choice') {
+    const opts = p.Choices.split(',').flatMap(c => (c.trim() === 'AnyColor' ? Object.keys(COLOR) : [c.trim()]));
+    if (opts.includes('CardType')) throw new Error('Protection Choices$ CardType nicht unterstützt');
+    const ids = affectedObjects(s, sa, p), foe = ids.length ? prominentFoe(s, sa.ctrl) : null;
+    const [i] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Schutz vor …', options: opts.map((q, i) => ({ i, label: COLOR[q] ? COLOR_NAME[COLOR[q]] : q })), min: 1, max: 1,
+      default: [Math.max(0, opts.findIndex(q => COLOR[q] === foe))] });
+    qs = [opts[i]];
+  }
+  const ids = affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield');
+  if (!ids.length) return;
+  s.effects.push({ ts: s.ts++, ids, mod: { AddKeyword: qs.map(q => `Protection from ${q}`) }, until: p.Duration === 'Permanent' ? null : 'eot' });
+  log(s, `${ids.map(id => ch(s, s.objs[id]).name).join(', ')}: Schutz vor ${qs.map(q => (COLOR[q] ? COLOR_NAME[COLOR[q]] : q)).join(', ')}`);
+});
+/** The most common color among opponents' permanents: a sensible default for "protection from a color". */
+function prominentFoe(s, seat) {
+  const n = {};
+  for (const id of s.battlefield) if (s.objs[id].ctrl !== seat) for (const c of ch(s, s.objs[id]).colors) n[c] = (n[c] || 0) + 1;
+  return Object.keys(n).sort((a, b) => n[b] - n[a])[0] ?? 'W';
+}
 
 effect('TapOrUntap', ['Defined'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p)) {

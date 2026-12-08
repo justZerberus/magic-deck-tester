@@ -208,7 +208,9 @@ function nextStep(s) {
 
 function beginTurn(s) {
   const t = s.turn;
-  if (t.n > 0) do t.active = nextSeat(s, t.active); while (s.players[t.active].dummy); // 800.4k: players who left get no turn; dummies get none
+  while (s.extraTurns?.length && s.players[s.extraTurns.at(-1)].lost) s.extraTurns.pop();
+  if (t.n > 0 && s.extraTurns?.length) { t.base ??= t.active; t.active = s.extraTurns.pop(); } // 500.7: the most recently created extra turn first
+  else if (t.n > 0) { t.active = t.base ?? t.active; delete t.base; do t.active = nextSeat(s, t.active); while (s.players[t.active].dummy); } // 800.4k: players who left get no turn; dummies get none
   t.n++;
   s.players[t.active].lastTurn = t.n;
   endEffects(s, `next:${t.active}`); // 611.2b "until your next turn"
@@ -687,6 +689,7 @@ function resolveTop(s) {
   }
   if (!so.ability && isPermanentFace(face)) { // 608.3
     const carry = { x: so.x || 0 };
+    if (!so.copy && so.from) carry.cast = { by: so.ctrl, from: so.from }; // "if it was cast" (wasCast…)
     if (so.kicked) carry.kicked = true;
     if (so.alt === 'Evoke') carry.evoked = true;
     if (face.keywords.some(k => k.startsWith('Echo:'))) carry.echoDue = true; // 702.30a
