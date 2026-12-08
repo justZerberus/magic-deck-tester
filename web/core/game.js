@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases } from './triggers.js';
 import { cantUntap } from './replace.js';
-import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
+import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool } from './mana.js';
@@ -558,6 +558,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   so.targets = sa.targets;
   so.divided = sa.divided;
   if (adjust) parts = adjust(Object.values(so.targets).flat()); // 601.2f: reductions that depend on the targets
+  for (const c of extraCosts(s, seat, so.ability ? src : so.id, { spell: !so.ability, params: root ?? {}, targets: Object.values(so.targets).flat() })) parts = withCost(parts, c); // 601.2f
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;
   if (sa.tapped) so.tapped = sa.tapped;

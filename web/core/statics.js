@@ -218,20 +218,28 @@ export function costReduction(s, seat, id, { spell, params = {}, targets = null 
   let n = 0;
   if (spell) for (const k of ch(s, s.objs[id]).keywords.filter(x => x.startsWith('Affinity:'))) // 702.41a
     n += s.battlefield.filter(x => s.objs[x].ctrl === seat && valid(s, x, k.slice(9), { ctrl: seat, src: id, svars: {} })).length;
-  for (const [mode, sign] of [['ReduceCost', 1], ['RaiseCost', -1]]) for (const { st, sa } of statics(s, mode, spell ? id : null)) {
-    if (st.Cost) continue; // shortcut: RaiseCost with a cost other than generic mana (Cost$ B, Sac<…>) is ignored, add it with cards that need it
-    const forSpells = st.ValidSpell ? /^Spell/.test(st.ValidSpell) : !st.Type || st.Type === 'Spell', vs = st.ValidSpell;
-    if (spell !== forSpells) continue;
-    if (!spell && vs && !(['Activated', 'Activated.!ManaAbility'].includes(vs) || (vs === 'Activated.Equip' && params.Equip) || (vs === 'Activated.Loyalty' && params.Planeswalker))) continue;
-    try {
-      if (!who(s, seat, sa, st.Activator)) continue;
-      if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) continue;
-      if (st.ValidTarget && targets && !targets.some(t => valid(s, t, st.ValidTarget, sa))) continue;
-      n += sign * amount(s, sa, st.Amount ?? 1);
-    } catch { /* unsupported part: no change */ }
-  }
+  for (const [mode, sign] of [['ReduceCost', 1], ['RaiseCost', -1]]) for (const { st, sa } of statics(s, mode, spell ? id : null))
+    if (!st.Cost && costApplies(s, seat, id, st, sa, spell, params, targets)) n += sign * amount(s, sa, st.Amount ?? 1);
   return n;
 }
+
+/** 601.2f: additional costs other than generic mana from RaiseCost statics (Cost$ PayLife<3>, Cost$ B …), as cost strings; only once targets are known. */
+export const extraCosts = (s, seat, id, { spell, params = {}, targets }) =>
+  statics(s, 'RaiseCost', spell ? id : null).filter(({ st, sa }) => st.Cost && costApplies(s, seat, id, st, sa, spell, params, targets)).map(({ st }) => st.Cost);
+
+function costApplies(s, seat, id, st, sa, spell, params, targets) {
+  const forSpells = st.ValidSpell ? /^Spell/.test(st.ValidSpell) : !st.Type || st.Type === 'Spell', vs = st.ValidSpell;
+  if (spell !== forSpells) return false;
+  if (!spell && vs && !(['Activated', 'Activated.!ManaAbility'].includes(vs) || (vs === 'Activated.Equip' && params.Equip) || (vs === 'Activated.Loyalty' && params.Planeswalker))) return false;
+  try {
+    if (!who(s, seat, sa, st.Activator)) return false;
+    if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) return false;
+    if (st.ValidTarget && (targets || st.Cost) && !(targets || []).some(t => valid(s, t, st.ValidTarget, sa))) return false; // extra costs need a matching target
+    if (st.Cost && /X|Y/.test(st.Cost)) return false; // shortcut: variable extra costs (PayLife<X>, Discard<X/…>) are skipped, add them with cards that need them
+    return true;
+  } catch { return false; } // unsupported part: no change
+}
+support('static:RaiseCost.Cost');
 
 /** 601.3e, 702.8: "you may cast … as though it had flash". */
 export const castWithFlash = (s, seat, id) => statics(s, 'CastWithFlash', id).some(({ st, sa }) => who(s, seat, sa, st.Caster) && (!st.ValidCard || valid(s, id, st.ValidCard, sa)));

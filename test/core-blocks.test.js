@@ -1845,3 +1845,11 @@ test('blocks: tapped for {C} (Forsaken Monument), steal from all graveyards (Ris
   }
   assert.ok(find(v, 'Sol Ring', 'battlefield') && find(v, 'Mind Stone', 'battlefield'), 'the copy returns a second card');
 });
+
+test('blocks: additional costs from statics once targets are chosen (Terror of the Peaks)', () => {
+  let s = table([{ battlefield: ['Terror of the Peaks'] }, { hand: ['Lightning Bolt', 'Shock'], battlefield: lands('Mountain', 2) }], { active: 1 });
+  s = passRound(answer(act(s, 1, { type: 'cast', id: find(s, 'Lightning Bolt') }), [find(s, 'Terror of the Peaks')]));
+  assert.equal(s.players[1].life, 37, 'targeting it costs an opponent 3 life');
+  s = passRound(answer(act(s, 1, { type: 'cast', id: find(s, 'Shock') }), ['p0']));
+  assert.equal(s.players[1].life, 37, 'other targets cost nothing extra');
+});

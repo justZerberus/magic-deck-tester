@@ -56,13 +56,28 @@ function chosen(s, sa, p) {
 
 effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p)) {
-    const o = s.objs[id], have = o?.counters?.[p.CounterType] || 0;
-    const n = Math.min(have, p.CounterNum === 'All' ? have : amount(s, sa, p.CounterNum ?? 1));
-    if (!n) continue;
-    o.counters[p.CounterType] -= n;
-    s.events.push({ type: 'CounterRemoved', card: id, kind: p.CounterType, amount: n });
+    if (!s.objs[id]) continue;
+    for (const [k, n] of counterChoice(s, sa, p, id, 'entfernen')) {
+      s.objs[id].counters[k] -= n;
+      s.events.push({ type: 'CounterRemoved', card: id, kind: k, amount: n });
+    }
   }
 });
+
+/** Which counters to take off a (CounterType$ Any: one kind chosen; All: every kind. CounterNum$ Any: as many as chosen; All: all): [[kind, n]] with n > 0. */
+function counterChoice(s, sa, p, a, verb, to = '') {
+  const o = s.objs[a], have = Object.keys(o.counters || {}).filter(k => o.counters[k] > 0);
+  let kinds = p.CounterType === 'All' || p.CounterType === 'Any' ? have : [p.CounterType];
+  if (p.CounterType === 'Any' && kinds.length > 1) kinds = [kinds[ask(s, { seat: sa.ctrl, kind: 'mode', prompt: `Welche Marken ${verb}?`, options: kinds.map((k, i) => ({ i, label: k })), min: 1, max: 1, default: [0] })[0]]];
+  const out = [];
+  for (const k of kinds) {
+    const max = o.counters?.[k] || 0;
+    const n = p.CounterNum === 'All' ? max : p.CounterNum === 'Any' ? (max ? ask(s, { seat: sa.ctrl, kind: 'number', prompt: `Wie viele ${k}-Marken ${verb} (${ch(s, o).name}${to})?`, min: 0, max, default: max }) : 0)
+      : Math.min(max, amount(s, sa, p.CounterNum ?? 1));
+    if (n > 0) out.push([k, n]);
+  }
+  return out;
+}
 
 /**
  * Move counters from one permanent onto another (remove, then put). Source$/Defined$ name them; without both, two targets mean
@@ -79,14 +94,7 @@ effect('MoveCounter', ['Source', 'ValidSource', 'Defined', 'ValidDefined', 'Coun
   let total = 0;
   for (const a of from) for (const b of to) {
     if (a === b || !on(a) || !on(b)) continue;
-    const have = () => Object.keys(s.objs[a].counters || {}).filter(k => s.objs[a].counters[k] > 0);
-    let kinds = p.CounterType === 'All' || p.CounterType === 'Any' ? have() : [p.CounterType];
-    if (p.CounterType === 'Any' && kinds.length > 1) kinds = [kinds[ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Welche Marken verschieben?', options: kinds.map((k, i) => ({ i, label: k })), min: 1, max: 1, default: [0] })[0]]];
-    for (const k of kinds) {
-      const max = s.objs[a].counters?.[k] || 0;
-      const n = p.CounterNum === 'All' ? max : p.CounterNum === 'Any' ? (max ? ask(s, { seat: sa.ctrl, kind: 'number', prompt: `Wie viele ${k}-Marken verschieben (${ch(s, s.objs[a]).name} → ${ch(s, s.objs[b]).name})?`, min: 0, max, default: max }) : 0)
-        : Math.min(max, amount(s, sa, p.CounterNum ?? 1));
-      if (n <= 0) continue;
+    for (const [k, n] of counterChoice(s, sa, p, a, 'verschieben', ` → ${ch(s, s.objs[b]).name}`)) {
       s.objs[a].counters[k] -= n;
       s.events.push({ type: 'CounterRemoved', card: a, kind: k, amount: n });
       addCounters(s, b, k, n);

@@ -48,7 +48,7 @@ function countFeats(v, types, out, svars = {}, seen = new Set()) {
   if (tc) { out.add('count:ThisTurnCast'); validFeats(tc[1], types, out); }
   const arg = m[1] === 'Count' && m[2] === 'CastTotalManaSpent' && v.slice(m[0].length).split('/')[0].trim(); // "… Treasure": only mana from Treasures
   if (!te && !tc) out.add(m[1] === 'Count' ? `count:${m[2]}${arg ? `.${arg}` : ''}` : `count:${m[1]}.${m[2]}`);
-  if (m[1] === 'Remembered' && m[2] === 'Valid') validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
+  if ((m[1] === 'Remembered' || m[1] === 'Targeted') && m[2] === 'Valid') validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
   if (/^PlayerCount\w+$/.test(m[1]) && /Valid/.test(m[2])) validFeats(v.slice(m[0].length).split('/')[0].trim().replace(/^(,\w+)+\s+/, ''), types, out); // "HighestValid Land.YouCtrl", "…Graveyard,Library,Exile Card…"
   if (m[1] === 'Count' && /^(Valid|LastStateBattlefieldWithFallback|CreaturesAttackedThisTurn)/.test(m[2])) {
     const [expr, fn] = v.slice(m[0].length).split('/')[0].trim().split('$');
@@ -57,7 +57,7 @@ function countFeats(v, types, out, svars = {}, seen = new Set()) {
   }
   for (const op of v.matchAll(/\/(\w+)\./g)) out.add(`countop:${op[1]}`);
   if (m[1] === 'SVar' && m[2] in svars && !seen.has(m[2])) { seen.add(m[2]); countFeats(svars[m[2]], types, out, svars, seen); } // "SVar$Y/Plus.Z"
-  for (const w of v.slice(m[0].length).split(/[^A-Za-z0-9_]+/)) if (w in svars && !seen.has(w)) { seen.add(w); countFeats(svars[w], types, out, svars, seen); }
+  for (const w of v.slice(m[0].length).split(/[^A-Za-z0-9_]+|(?<=[a-z])(?:EQ|NE|LT|LE|GT|GE)/)) if (w in svars && !seen.has(w)) { seen.add(w); countFeats(svars[w], types, out, svars, seen); }
 }
 
 export function costFeats(v, out) {
