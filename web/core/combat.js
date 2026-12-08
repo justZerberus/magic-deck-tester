@@ -72,7 +72,7 @@ export function declareAttackers(s) {
   (thisTurn(s).attacked ||= []).push(...decl.map(d => [+d.id, a])); // Count$AttackersDeclared
   for (const { id, target } of decl) s.events.push({ type: 'Attacks', attacker: +id, target: s.combat.attackers[id].target, defender: defenderOf(s, s.combat.attackers[id].target), count: decl.length, first: !before.has(+id) }); // 508.1m
   if (decl.length) {
-    s.events.push({ type: 'AttackersDeclared', attackers: decl.map(d => +d.id), player: a });
+    s.events.push({ type: 'AttackersDeclared', attackers: decl.map(d => +d.id), targets: decl.map(d => s.combat.attackers[d.id].target), player: a });
     log(s, `${s.players[a].name} greift mit ${decl.length} Kreatur(en) an`);
   }
 }

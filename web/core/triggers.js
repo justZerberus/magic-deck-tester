@@ -61,10 +61,11 @@ mode('Attacks', ['ValidCard', 'Attacked', 'Alone', 'FirstAttack'], 'Attacks', (s
   if ((t.Alone && ev.count !== 1) || (t.FirstAttack === 'True' && !ev.first)) return null; // "attacks for the first time each turn"
   return { Attacker: [ev.attacker], AttackerLKICopy: [ev.attacker], Card: [ev.attacker], Defender: [ev.target], DefendingPlayer: [playerRef(ev.defender)], Attacked: [ev.target] };
 });
-mode('AttackersDeclared', ['AttackingPlayer', 'ValidAttackers'], 'AttackersDeclared', (s, t, ev, ctx) => {
+mode('AttackersDeclared', ['AttackingPlayer', 'ValidAttackers', 'AttackedTarget'], 'AttackersDeclared', (s, t, ev, ctx) => {
   if (!v(s, playerRef(ev.player), t.AttackingPlayer, ctx)) return null;
-  const att = ev.attackers.filter(a => v(s, a, t.ValidAttackers, ctx));
-  return att.length ? { Attackers: att, AttackingPlayer: [playerRef(ev.player)], Amount: att.length } : null;
+  const idx = ev.attackers.map((a, i) => i).filter(i => v(s, ev.attackers[i], t.ValidAttackers, ctx) && v(s, ev.targets?.[i], t.AttackedTarget, ctx)); // "whenever enchanted player is attacked"
+  const att = idx.map(i => ev.attackers[i]);
+  return att.length ? { Attackers: att, AttackingPlayer: [playerRef(ev.player)], AttackedTarget: [...new Set(idx.map(i => ev.targets[i]))], Amount: att.length } : null;
 });
 mode('Blocks', ['ValidCard', 'ValidBlocked'], 'Blocks', (s, t, ev, ctx) =>
   v(s, ev.blocker, t.ValidCard, ctx) && v(s, ev.attacker, t.ValidBlocked, ctx) ? { Blocker: [ev.blocker], BlockerLKICopy: [ev.blocker], Attacker: [ev.attacker], Card: [ev.blocker] } : null);
@@ -131,8 +132,10 @@ mode('Explores', ['ValidCard', 'ValidExplored'], 'Explores', (s, t, ev, ctx) => 
 mode('Discarded', ['ValidCard', 'ValidPlayer'], 'Discarded', (s, t, ev, ctx) => (v(s, ev.id, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id], Player: [playerRef(ev.player)] } : null));
 mode('TurnFaceUp', ['ValidCard'], 'TurnFaceUp', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null)); // 708.8
 mode('Countered', ['ValidCard', 'ValidCause', 'ValidSA'], 'Countered', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && v(s, ev.old, t.ValidSA, ctx) && (!t.ValidCause || (ev.cause != null && v(s, ev.cause, t.ValidCause.replace(/^SpellAbility/, 'Card'), ctx))) ? { Card: [ev.id ?? ev.old] } : null));
-mode('CounterAdded', ['ValidCard', 'CounterType'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind)
-  && (!t.Chapter || (ev.total - ev.amount < t.Chapter && t.Chapter <= ev.total)) ? { Card: [ev.card], Amount: ev.amount } : null)); // 715.2c: chapters passed
+// CounterAmount$ EQ12: one of the counter totals passed on the way (Forge counts each counter added).
+const passes = (ev, spec) => { const cmp = CMP[spec.slice(0, 2)], n = +spec.slice(2); for (let k = ev.total - ev.amount + 1; k <= ev.total; k++) if (cmp(k, n)) return true; return false; };
+mode('CounterAdded', ['ValidCard', 'CounterType', 'CounterAmount'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind)
+  && (!t.Chapter || (ev.total - ev.amount < t.Chapter && t.Chapter <= ev.total)) && (!t.CounterAmount || passes(ev, t.CounterAmount)) ? { Card: [ev.card], Amount: ev.amount } : null)); // 715.2c: chapters passed
 mode('CounterAddedOnce', ['ValidCard', 'CounterType'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) ? { Card: [ev.card], Amount: ev.amount } : null));
 mode('LandPlayed', ['ValidCard'], 'LandPlayed', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('TokenCreated', ['ValidToken', 'ValidPlayer'], 'TokenCreated', (s, t, ev, ctx) => (v(s, ev.card, t.ValidToken, ctx) && (!t.ValidPlayer || (s.objs[ev.card] && v(s, playerRef(s.objs[ev.card].ctrl), t.ValidPlayer, ctx))) ? { Card: [ev.card] } : null));

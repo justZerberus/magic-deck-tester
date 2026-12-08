@@ -7,7 +7,7 @@ import { addCounters, isPlayerRef, seatOf, tap, untap } from '../../ops.js';
 import { ask } from '../../ask.js';
 
 effect('Tap', ['Defined', 'ETB'], (s, sa, p) => { for (const id of affectedObjects(s, sa, p)) tap(s, id); });
-effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount'], (s, sa, p) => {
+effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount', 'ETB'], (s, sa, p) => {
   if (p.UntapType) { // "untap up to N lands": each defined player chooses among their tapped ones (Forge UntapEffect)
     for (const seat of affectedPlayers(s, sa, p, 'You')) {
       const opts = s.battlefield.filter(id => s.objs[id].tapped && s.objs[id].ctrl === seat && valid(s, id, p.UntapType, sa)), n = Math.min(amount(s, sa, p.Amount ?? 1), opts.length);

@@ -346,8 +346,12 @@ function spellAbs(face) {
 
 const sorceryTime = (s, seat) => s.turn.active === seat && (s.turn.step === 'main1' || s.turn.step === 'main2') && !s.stack.length; // 307.1
 
+/** 702.61a: while a split-second spell is on the stack, no spells and no non-mana abilities (special actions stay legal). */
+const splitSecond = s => s.stack.some(id => !s.objs[id].ability && hasKw(ch(s, s.objs[id]), 'Split second'));
+
 /** 117.1a, 702.8 flash */
 function timingOk(s, seat, o, face) {
+  if (splitSecond(s)) return false;
   if (face.types.includes('Instant') || hasKw({ keywords: face.keywords }, 'Flash') || castWithFlash(s, seat, o.id)) return true;
   return sorceryTime(s, seat);
 }
@@ -475,6 +479,10 @@ hooks.castNow = (s, seat, id, { free = false, check = false, extra = {}, alt = u
   return false;
 };
 
+/** parts plus one more cost part (mana joins the mana part), without changing parts. */
+const withPart = (parts, part) => { const m = parts.findIndex(x => x.kind === 'mana');
+  return part.kind === 'mana' && m >= 0 ? parts.map((x, i) => (i === m ? { ...x, syms: [...x.syms, ...part.syms] } : x)) : [...parts, part]; };
+
 function cast(s, seat, o, opt, parts, extra = {}) {
   const from = o.zone, card = o.card;
   if (o.prepareOf != null && s.objs[o.prepareOf]) delete s.objs[o.prepareOf].prepared; // 723.3c: unprepared as the copy becomes cast
@@ -493,6 +501,14 @@ function cast(s, seat, o, opt, parts, extra = {}) {
       sp[k.flag] = k.n ? [...(sp[k.flag] || []), k.n] : true; // kicked: which kicker costs were paid (702.33d)
       for (const part of kick) { const m = parts.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms = [...m.syms, ...part.syms]; else parts.push(part); }
     }
+  }
+  const multi = extra.manual ? null : face.keywords.find(k => k.startsWith('Multikicker:'))?.slice(12);
+  if (multi) { // 702.33c: multikicker, paid any number of times
+    const kick = parseCost(multi), times = n => Array(n).fill(kick).flat().reduce((acc, part) => withPart(acc, part), parts);
+    let max = 0;
+    while (max < 20 && canPay(s, seat, times(max + 1), null, sp.id)) max++;
+    const n = max ? ask(s, { seat, kind: 'number', prompt: `Multikicker ${multi}: wie oft bezahlen?`, min: 0, max, default: max }) : 0;
+    if (n) { sp.kicked = Array(n).fill(1); parts.splice(0, parts.length, ...times(n)); }
   }
   const aac = extra.manual ? null : altAdditional(face)?.filter(c => canPay(s, seat, withCost(parts, c), null, sp.id));
   if (aac?.length) { // 601.2b: choose which additional cost to pay
@@ -619,7 +635,7 @@ const abilityFace = (c, x) => (x.svars ? { ...c.face, svars: { ...c.face.svars, 
 function activatable(s, seat, o, x) {
   if (o.zone === 'battlefield' ? o.ctrl !== seat : o.owner !== seat) return false;
   const p = x.params;
-  if (cantActivate(s, seat, o.id, p)) return false; // 602.5
+  if (cantActivate(s, seat, o.id, p) || splitSecond(s)) return false; // 602.5, 702.61a
   if ((p.SorcerySpeed || p.Planeswalker) && !sorceryTime(s, seat)) return false; // 602.5d, 606.3
   if (p.Planeswalker && (o.activated || 0) >= 1) return false; // 606.3
   if (p.ActivationLimit && (o.activated || 0) >= +p.ActivationLimit) return false;
@@ -705,7 +721,7 @@ function manualCast(s, seat, o, f) {
 }
 
 function manualActivatable(s, seat, o, x) {
-  if (o.zone === 'battlefield' ? o.ctrl !== seat : o.owner !== seat) return false;
+  if ((o.zone === 'battlefield' ? o.ctrl !== seat : o.owner !== seat) || splitSecond(s)) return false;
   if ((x.params.SorcerySpeed || x.params.Planeswalker) && !sorceryTime(s, seat)) return false; // 602.5d, 606.3
   if (x.params.Planeswalker && (o.activated || 0) >= 1) return false;
   return canPay(s, seat, splitCost(s, seat, x.cost, o.id).auto, o.id);

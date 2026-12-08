@@ -1601,3 +1601,64 @@ test('blocks: Threshold count, Metalcraft trigger, colors among permanents, NonR
   for (let k = 0; k < 20 && i.turn.step !== 'draw'; k++) i = i.decision ? answerDefault(i) : pass(i);
   assert.equal(i.players[0].life, 41);
 });
+
+test('blocks: win the game (104.2a, Thassa\'s Oracle), split second (702.61, Krosan Grip)', () => {
+  let s = table([{ hand: ["Thassa's Oracle"], battlefield: lands('Island', 2), library: ['Island'] }, {}, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, "Thassa's Oracle") }));
+  assert.ok(s.over && s.winner === 0 && s.players[1].lost && s.players[2].lost);
+
+  let k = table([{ hand: ['Krosan Grip', 'Lightning Bolt'], battlefield: [...lands('Forest', 3), 'Mountain'] }, { battlefield: ['Sol Ring'] }]);
+  const bolt = () => legalActions(k, 0).some(a => a.type === 'cast' && a.id === find(k, 'Lightning Bolt'));
+  assert.ok(bolt());
+  k = settle(act(k, 0, { type: 'cast', id: find(k, 'Krosan Grip') }));
+  assert.equal(k.stack.length, 1);
+  assert.ok(!bolt(), 'no spells while it is on the stack');
+  k = drain(k);
+  assert.ok(find(k, 'Sol Ring', 'graveyard') && bolt());
+});
+
+test('blocks: the twelfth counter (CounterAmount, Midnight Clock), "whenever enchanted player is attacked" (Curse of Opulence)', () => {
+  let s = table([{ hand: ['Forest'], battlefield: ['Midnight Clock'], library: lands('Island', 10) }, {}]);
+  const clock = find(s, 'Midnight Clock');
+  s.objs[clock].counters = { HOUR: 10 };
+  addCounters(s, clock, 'HOUR', 1);
+  s = drain(s);
+  assert.equal(s.players[0].hand.length, 1, 'not at the eleventh');
+  addCounters(s, clock, 'HOUR', 1);
+  s = drain(s);
+  assert.deepEqual([s.players[0].hand.length, !!find(s, 'Midnight Clock', 'exile')], [7, true]);
+
+  const attack = target => {
+    let c = table([{ battlefield: ['Grizzly Bears', 'Curse of Opulence'] }, {}, {}], { step: 'begincombat' });
+    c.objs[find(c, 'Grizzly Bears')].since = -1;
+    c.objs[find(c, 'Curse of Opulence')].attachedTo = 'p1';
+    while (c.decision?.ask.kind !== 'attackers') c = c.decision ? answerDefault(c) : pass(c);
+    c = drain(answer(c, [{ id: find(c, 'Grizzly Bears'), target }]));
+    return c.battlefield.filter(id => ch(c, c.objs[id]).name === 'Gold').length;
+  };
+  assert.deepEqual([attack('p1'), attack('p2')], [1, 0]);
+});
+
+test('blocks: lands enter untapped (Spelunking), riot (702.136, Rhythm of the Wild), multikicker (702.33c, Everflowing Chalice)', () => {
+  let s = table([{ hand: ['Tranquil Cove'], battlefield: ['Spelunking'] }, {}]);
+  s = act(s, 0, { type: 'play', id: find(s, 'Tranquil Cove') });
+  const q = s.decision.ask;
+  s = drain(answer(s, [q.options.find(o => /enters tapped/.test(o.label)).i]));
+  assert.equal(s.objs[find(s, 'Tranquil Cove')].tapped, false, 'its own "enters tapped" first, then untapped');
+
+  const riot = yes => {
+    let r = table([{ hand: ['Grizzly Bears'], battlefield: ['Rhythm of the Wild', ...lands('Forest', 2)] }, {}]);
+    r = act(r, 0, { type: 'cast', id: find(r, 'Grizzly Bears') });
+    while (r.decision?.ask.kind !== 'yesno') r = r.decision ? answerDefault(r) : pass(r);
+    r = drain(answer(r, yes));
+    const c = ch(r, r.objs[find(r, 'Grizzly Bears')]);
+    return [c.p, c.keywords.includes('Haste')];
+  };
+  assert.deepEqual([riot(true), riot(false)], [[3, false], [2, true]]);
+
+  let e = table([{ hand: ['Everflowing Chalice'], battlefield: lands('Wastes', 5) }, {}]);
+  e = act(e, 0, { type: 'cast', id: find(e, 'Everflowing Chalice') });
+  assert.equal(e.decision.ask.max, 2, 'kicked at most twice with five lands');
+  e = drain(answer(e, 2));
+  assert.equal(e.objs[find(e, 'Everflowing Chalice')].counters.CHARGE, 2);
+});

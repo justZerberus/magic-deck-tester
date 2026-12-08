@@ -146,6 +146,10 @@ hooks.entering = (s, n, from) => {
     const sa = runtime(s, { src: n.id, ctrl: n.ctrl, def: n.def, face: n.face, ability: true, x: n.x });
     guard(s, n, () => addCounters(s, n.id, type, amount(s, sa, num)));
   }
+  for (const k of ch(s, n).keywords) if (k === 'Riot') { // 702.136a: a +1/+1 counter, or haste; 702.136b: each instance separately
+    if (ask(s, { seat: n.ctrl, kind: 'yesno', prompt: `${ch(s, n).name}: Krawall – mit einer +1/+1-Marke? (sonst Eile)`, default: true })) addCounters(s, n.id, 'P1P1', 1);
+    else s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null });
+  }
   for (const k of ch(s, n).keywords) { // 702.43a modular N, 702.63a vanishing N: enters with N counters
     const [name, num] = k.split(':'), type = { Modular: 'P1P1', Vanishing: 'TIME' }[name];
     if (type && +num > 0) guard(s, n, () => addCounters(s, n.id, type, +num));

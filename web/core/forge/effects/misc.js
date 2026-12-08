@@ -288,6 +288,11 @@ effect('Proliferate', [], (s, sa) => { // 701.34a
 effect('Investigate', ['Num'], (s, sa, p) => { createTokens(s, [{ def: '@c_a_clue_draw', n: amount(s, sa, p.Num ?? 1) }], sa.ctrl); }); // 701.36a
 
 effect('LosesGame', ['Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) leave(s, seat, 'verliert das Spiel'); }); // 104.3
+// 104.2a: a player who wins makes every other player lose.
+// shortcut: GameLoss/GameWin replacements (Platinum Angel) not modeled, add them with repl:GameLoss.
+effect('WinsGame', ['Defined'], (s, sa, p) => {
+  for (const seat of affectedPlayers(s, sa, p, 'You')) if (!s.players[seat].lost) for (const o of living(s)) if (o !== seat && !s.over) leave(s, o, `${s.players[seat].name} gewinnt das Spiel`);
+});
 
 effect('RevealHand', ['Defined', 'Look', 'RememberRevealed'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
