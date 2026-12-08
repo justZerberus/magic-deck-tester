@@ -56,7 +56,8 @@ export function nodes(face, rootKey, root = paramsOf(face, rootKey)) {
 export function runtime(s, so) {
   const d = def(so.def);
   let face = d.faces[so.face || 0];
-  if (so.extraSvars) face = { ...face, svars: { ...face.svars, ...so.extraSvars } }; // keyword abilities bring their own svars
+  const stored = s.objs[so.src ?? so.id]?.stored; // values the card noted (StoreSVar)
+  if (so.extraSvars || stored) face = { ...face, svars: { ...face.svars, ...so.extraSvars, ...stored } }; // keyword abilities bring their own svars
   const sa = {
     src: so.src ?? so.id, ctrl: so.ctrl, def: so.def, face, faceIndex: so.face || 0, svars: face.svars, ab: so.ab, trig: so.data || null, id: so.id,
     targets: so.targets || {}, divided: so.divided || {}, x: so.x || 0, remembered: [...(so.remembered || [])], sacrificed: so.sacrificed || [], rememberedNumber: so.rememberedNumber ?? null, chain: [], cur: null,

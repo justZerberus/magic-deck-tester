@@ -7,7 +7,7 @@ import { supported } from './registry.js';
 // Parameters that only feed texts, prompts or Forge's AI: they never change what happens.
 const IGNORE = /^(?:AddSVar|SpellDescription|TriggerDescription|StackDescription|Description|TgtPrompt|IsCurse|Secondary|Image|SacMessage|ListTitle|Separator|ShowChoice|ChoiceTitle|AITgts|AILogic|AIPreference|Activation|PumpZone)$|Desc(?:ription)?$|Prompt$|Title$|^AI/;
 const VALID = /^Valid(?!Mode$|Zone$)|^Affected$|Present$|^ChangeType$|^SacValid$|^Choices$|^ChangeValid$|^RestrictValid$|^DiscardValid$|^TargetsValid$|^RevealValid$|^AllValid$/;
-const DEFINED = /Defined|^RememberObjects$/;
+const DEFINED = /Defined|^RememberObjects$|^UnlessPayer$/;
 const COST = /^(?:Cost|UnlessCost)$/;
 const HEADS = { SP: 'api', AB: 'api', DB: 'api', ST: 'api', Mode: 'trig', Event: 'repl' };
 const CMP = /^([A-Za-z]+?)(EQ|NE|LT|LE|GT|GE)/;

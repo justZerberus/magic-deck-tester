@@ -154,6 +154,39 @@ effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount',
   if (p.RememberChosen) sa.remembered.push(...chosen);
 });
 /** "For each player/card, …": the sub-ability runs once per player or card, which is Remembered meanwhile (Forge RepeatEachEffect). */
+/** "Note the number …" (Forge StoreSVar): the source keeps the value for its later abilities. */
+effect('StoreSVar', ['SVar', 'Type', 'Expression'], (s, sa, p) => {
+  const e = p.Expression, prefix = { Count: 'Count$', CountSVar: 'SVar$', Targeted: 'Targeted$', Triggered: 'TriggeredCard$', Calculate: '', AdditiveForEach: '' }[p.Type];
+  if (p.Type !== 'Number' && prefix == null) throw new Error(`StoreSVar Type$ ${p.Type} nicht unterstützt`);
+  const n = p.Type === 'Number' ? +e : amount(s, sa, prefix + e) + (p.Type === 'AdditiveForEach' && sa.svars[p.SVar] ? amount(s, sa, p.SVar) : 0);
+  const v = `Number$${n}`;
+  if (s.objs[sa.src]) (s.objs[sa.src].stored ||= {})[p.SVar] = v;
+  sa.svars = { ...sa.svars, [p.SVar]: v }; // the rest of this ability sees it too (face svars are shared: copy)
+});
+
+/** "Repeat this process" (Forge Repeat): at least once, again while RepeatCheckSVar compares true (or the player wants, RepeatOptional). */
+effect('Repeat', ['RepeatSubAbility', 'RepeatCheckSVar', 'RepeatSVarCompare', 'MaxRepeat', 'RepeatOptional', 'RepeatOptionalDecider', 'RepeatPresent', 'RepeatCompare', 'RepeatDefined'], (s, sa, p) => {
+  const sub = nodes(sa.face, p.RepeatSubAbility), max = p.MaxRepeat != null ? amount(s, sa, p.MaxRepeat) : 100; // shortcut: 100 rounds at most, a loop without end is a draw (104.4b)
+  const again = () => {
+    if (s.over) return false;
+    if (p.RepeatPresent) {
+      const pool = p.RepeatDefined ? defined(s, sa, p.RepeatDefined) : s.battlefield;
+      const [, op, rhs] = (p.RepeatCompare || 'GE1').match(/^(EQ|NE|LT|LE|GT|GE)(.+)$/);
+      if (!CMP[op](pool.filter(id => valid(s, id, p.RepeatPresent, sa)).length, amount(s, sa, rhs))) return false;
+    }
+    if (p.RepeatCheckSVar) {
+      const [, op, rhs] = (p.RepeatSVarCompare || 'GE1').match(/^(EQ|NE|LT|LE|GT|GE)(.+)$/);
+      if (!CMP[op](amount(s, sa, p.RepeatCheckSVar), amount(s, sa, rhs))) return false;
+    }
+    if (p.RepeatOptional) {
+      const seat = p.RepeatOptionalDecider ? defined(s, sa, p.RepeatOptionalDecider).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl;
+      return ask(s, { seat, kind: 'yesno', prompt: 'Noch einmal?', default: true });
+    }
+    return true;
+  };
+  for (let n = 0; n < max && (n === 0 || again()); n++) execute(s, sa, sub);
+});
+
 effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
   'DamageMap', 'ChangeZoneTable', 'StartingWith'], (s, sa, p) => {
   const sub = nodes(sa.face, p.RepeatSubAbility), run = ref => {

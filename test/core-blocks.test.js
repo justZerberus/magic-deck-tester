@@ -889,3 +889,22 @@ test('blocks: "tapped for mana" (106.12): Mana Flare and Wild Growth add mana at
   s = drain(s);
   assert.equal(s.players[0].life, 39);
 });
+
+test('blocks: Repeat (Ad Nauseam), StoreSVar (Rhystic Lightning), Debuff (Canopy Claws)', () => {
+  let s = table([{ hand: ['Ad Nauseam'], battlefield: lands('Swamp', 5), library: ['Grizzly Bears', 'Shock', 'Island'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Ad Nauseam') });
+  while (s.decision?.ask.kind !== 'yesno') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, true);
+  while (s.decision?.ask.kind !== 'yesno') s = s.decision ? answerDefault(s) : pass(s);
+  s = drain(answer(s, false));
+  assert.equal(s.players[0].life, 37, 'Grizzly Bears (2) and Shock (1)');
+  assert.equal(s.players[0].hand.length, 2);
+
+  s = table([{ hand: ['Rhystic Lightning', 'Rhystic Lightning'], battlefield: lands('Mountain', 6) }, {}]);
+  s = drain(answer(act(s, 0, { type: 'cast', id: s.players[0].hand[0] }), ['p1']));
+  assert.equal(s.players[1].life, 36, 'not paid: 4 damage');
+
+  s = table([{ hand: ['Canopy Claws'], battlefield: ['Forest'] }, { battlefield: ['Wind Drake'] }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Canopy Claws') }));
+  assert.ok(!ch(s, s.objs[find(s, 'Wind Drake')]).keywords.includes('Flying'));
+});
