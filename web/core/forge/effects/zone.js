@@ -17,16 +17,18 @@ function moveOpts(s, sa, p) {
 }
 
 function moveAll(s, sa, p, ids) {
-  const dest = Z[p.Destination], out = [];
+  const dest = Z[p.Destination], out = [], from = [];
+  if (p.Duration === 'UntilHostLeavesPlay' && s.objs[sa.src]?.zone !== 'battlefield') return out; // 610.3a/b: it already left
   if (dest === 'library' && p.Reorder === 'True' && ids.length > 1) // "in any order": the first chosen ends on top
     ids = [...ask(s, { seat: sa.ctrl, kind: 'order', prompt: 'Reihenfolge (erste = oberste)', options: ids, default: ids })].reverse();
   for (const id of ids) {
-    const n = move(s, id, dest, moveOpts(s, sa, p));
-    if (n) out.push(n.id);
+    const old = s.objs[id]?.zone, n = move(s, id, dest, moveOpts(s, sa, p));
+    if (n) { out.push(n.id); from.push(old); }
     // shortcut: the counters are put on right after the move, not as it enters (122.6); same events, but an "enters" replacement can't see them yet
     if (n && p.WithCountersType) for (const type of p.WithCountersType.split(',')) addCounters(s, n.id, type.trim(), amount(s, sa, p.WithCountersAmount ?? 1));
   }
   if (p.RememberChanged) sa.remembered.push(...out);
+  if (p.Duration === 'UntilHostLeavesPlay' && out.length) s.effects.push({ ts: s.ts++, ids: [], mod: {}, back: { host: sa.src, cards: out.map((id, i) => ({ id, from: from[i] })) } }); // 610.3
   const live = out.filter(id => s.objs[id]?.zone === 'battlefield');
   if (p.StaticEffect && live.length) s.effects.push({ ts: s.ts++, ids: live, mod: modOf(s, sa, svarParams(sa.svars[p.StaticEffect])), until: null }); // "that creature is a Vampire in addition …"
   if (p.ForgetChanged) sa.remembered = sa.remembered.filter(r => !ids.includes(r));
@@ -40,7 +42,7 @@ function moveAll(s, sa, p, ids) {
 
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal',
   'RememberChanged', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
-  'ShareLandType', 'Reorder', 'ForgetChanged', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount'], (s, sa, p) => {
+  'ShareLandType', 'Reorder', 'ForgetChanged', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration'], (s, sa, p) => {
   const origins = zones(p.Origin);
   const targetsPlayers = p.ValidTgts && (sa.targets[sa.cur] || []).some(isPlayerRef);
   if ((p.ValidTgts && !targetsPlayers) || (p.Defined && !p.DefinedPlayer)) { // Hidden$ with Defined$: those cards (Forge)

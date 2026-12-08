@@ -5,6 +5,7 @@ import { def } from './db.js';
 import { amount, valid, defined, conditionsHold } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
 import { svarParams } from './forge/parse.js';
+import { move } from './zones.js';
 import { support } from './forge/registry.js';
 
 const CARD_TYPES = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'];
@@ -240,6 +241,11 @@ export function endEffects(s, when) {
 export function expireEffects(s) {
   const gone = id => s.objs[id]?.zone !== 'battlefield';
   s.effects = s.effects.filter(e => {
+    if (e.back) { // 610.3: "until … leaves the battlefield": back to its previous zone, under its owner's control (610.3c)
+      if (!gone(e.back.host)) return true;
+      for (const { id, from } of e.back.cards) if (s.objs[id]?.zone === 'exile') move(s, id, from);
+      return false;
+    }
     if (!e.control) return true;
     if (gone(e.control.id)) return false;
     if (e.endIf?.includes('LeavesPlay') && gone(e.control.src)) { undoControl(s, e); return false; }

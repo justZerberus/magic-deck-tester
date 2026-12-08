@@ -217,3 +217,14 @@ test('blocks: mana with a spending restriction (106.6, Ancient Ziggurat)', () =>
   assert.equal(s.players[0].restricted.length, 0, 'spent first');
   assert.ok(s.objs[find(s, 'Forest')].tapped);
 });
+
+test('blocks: exile "until this leaves the battlefield" (610.3, Banisher Priest)', () => {
+  let s = table([{ hand: ['Banisher Priest', 'Lightning Bolt'], battlefield: [...lands('Plains', 3), 'Mountain'] }, { battlefield: ['Grizzly Bears'] }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Banisher Priest') }));
+  assert.ok(find(s, 'Grizzly Bears', 'exile'));
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') }), [find(s, 'Banisher Priest')]));
+  const bears = find(s, 'Grizzly Bears', 'battlefield');
+  assert.ok(bears, 'back');
+  assert.equal(s.objs[bears].ctrl, 1);
+  assert.equal(s.effects.length, 0);
+});
