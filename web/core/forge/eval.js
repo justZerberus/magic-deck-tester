@@ -186,11 +186,11 @@ function cardProp(s, o, c, sa, p) {
   else if (/^toughness(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.t ?? 0, p.slice(9));
   else if (/^counters_(EQ|NE|LT|LE|GT|GE)\w+_\w+$/.test(p)) { const [, cmp, kind] = p.split('_'); r = compare(s, sa, o.counters?.[kind] || 0, cmp); } // "counters_GE1_TIME"
   else if (isTypeWord(p)) r = typeMatch(c, p);
-  else if (/^sharesCreatureTypeWith( \w+)?$/.test(p)) { // shortcut: all subtypes count, fine for creatures (205.3m), not for kindred cards
-    const ref = p.split(' ')[1], others = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean);
+  else if (/^sharesCreatureTypeWith( .+)?$/.test(p)) { // shortcut: all subtypes count, fine for creatures (205.3m), not for kindred cards
+    const ref = p.split(' ').slice(1).join(' '), others = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean);
     r = others.some(x => { const a = creatureTypesOf(view(s, x)), b = creatureTypesOf(c); return a.some(t => t === '*' ? b.length : b.includes(t) || b.includes('*')); });
   }
-  else if (/^sharesCardTypeWith( [\w.]+)?$/.test(p)) { const ref = p.split(' ')[1]; r = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).types.some(t => c.types.includes(t))); }
+  else if (/^sharesCardTypeWith( .+)?$/.test(p)) { const ref = p.split(' ').slice(1).join(' '); r = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).types.some(t => c.types.includes(t))); }
   else if (/^ThisTurnEntered(From_\w+)?$/.test(p)) { const from = p.split('_')[1]; r = o.entered?.[0] === s.turn.n && (!from || o.entered[1] === ZONES[from]); } // "entered (from …) this turn"
   else if (/^Triggered[A-Z]\w*$/.test(p)) r = defined(s, sa, p).includes(o.id); // "!TriggeredAttacker": not that object
   else if (/^NotDefined(Targeted|TriggeredAttacker|TriggeredCard|Remembered|Imprinted|ParentTarget)$/.test(p)) r = !(defined(s, sa, p.slice(10)) || []).map(String).includes(String(o.id)); // "Permanent.NotDefinedTriggeredAttacker"

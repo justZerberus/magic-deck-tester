@@ -2279,3 +2279,10 @@ test('blocks: targets with different mana values (Agadeem\'s Awakening: TargetsW
   s = drain(answer(s, [b1, elves]));
   assert.deepEqual(s.battlefield.filter(id => s.objs[id].ctrl === 0 && !ch(s, s.objs[id]).types.includes('Land')).map(id => ch(s, s.objs[id]).name).sort(), ['Grizzly Bears', 'Llanowar Elves']);
 });
+
+test('blocks: "doesn\'t share a creature type with a creature you control" (Radagast the Brown: sharesCreatureTypeWith Valid …)', () => {
+  const s = table([{ battlefield: ['Radagast the Brown', 'Grizzly Bears'], library: ['Llanowar Elves', 'Runeclaw Bear'] }, {}]);
+  const sa = { ctrl: 0, src: find(s, 'Radagast the Brown') }, other = 'Card.Creature+!sharesCreatureTypeWith Valid Creature.YouCtrl';
+  assert.ok(valid(s, find(s, 'Llanowar Elves'), other, sa), 'no Elf around');
+  assert.ok(!valid(s, find(s, 'Runeclaw Bear'), other, sa), 'Grizzly Bears is a Bear');
+});
