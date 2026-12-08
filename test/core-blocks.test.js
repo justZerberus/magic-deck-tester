@@ -2286,3 +2286,52 @@ test('blocks: "doesn\'t share a creature type with a creature you control" (Rada
   assert.ok(valid(s, find(s, 'Llanowar Elves'), other, sa), 'no Elf around');
   assert.ok(!valid(s, find(s, 'Runeclaw Bear'), other, sa), 'Grizzly Bears is a Bear');
 });
+
+test('blocks: exile until you take one or hit a duplicate name (Tainted Pact: Dig.Imprint, Repeat)', () => {
+  const pact = () => table([{ hand: ['Tainted Pact'], battlefield: lands('Swamp', 2), library: ['Grizzly Bears', 'Llanowar Elves', 'Grizzly Bears', 'Island'] }, {}]);
+  let s = pact();
+  s = act(s, 0, { type: 'cast', id: find(s, 'Tainted Pact') });
+  s = passRound(s);
+  while (s.decision) s = answer(s, false); // never take one: stops at the second Grizzly Bears
+  s = drain(s);
+  assert.equal(s.players[0].library.length, 1, 'three exiled');
+  assert.equal(s.players[0].hand.length, 0);
+
+  let t = pact();
+  t = act(t, 0, { type: 'cast', id: find(t, 'Tainted Pact') });
+  t = passRound(t);
+  t = answer(t, false);
+  t = drain(answer(t, true)); // take the Elves: that ends it
+  assert.deepEqual(t.players[0].hand.map(id => ch(t, t.objs[id]).name), ['Llanowar Elves']);
+  assert.equal(t.players[0].library.length, 2);
+});
+
+test('blocks: a creature card from each graveyard (Breach the Multiverse: ChooseCard.ImprintChosen)', () => {
+  let s = table([{ hand: ['Breach the Multiverse'], battlefield: lands('Swamp', 7), library: ['Grizzly Bears', ...lands('Island', 10)] }, { library: ['Llanowar Elves', ...lands('Forest', 10)] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Breach the Multiverse') });
+  s = drain(passRound(s));
+  const mine = s.battlefield.filter(id => s.objs[id].ctrl === 0 && ch(s, s.objs[id]).types.includes('Creature'));
+  assert.deepEqual(mine.map(id => ch(s, s.objs[id]).name).sort(), ['Grizzly Bears', 'Llanowar Elves']);
+  assert.ok(mine.every(id => ch(s, s.objs[id]).subtypes.includes('Phyrexian')));
+});
+
+test('blocks: search for a Forest card and a Plains card (Krosan Verge: ChangeType EACH)', () => {
+  let s = table([{ battlefield: ['Krosan Verge', ...lands('Swamp', 2)], library: ['Island', 'Forest', 'Forest', 'Plains'] }, {}]);
+  s = act(s, 0, { type: 'activate', id: find(s, 'Krosan Verge'), ab: 'A1' });
+  s = drain(passRound(s));
+  const got = s.battlefield.filter(id => ['Forest', 'Plains'].includes(ch(s, s.objs[id]).name));
+  assert.deepEqual(got.map(id => ch(s, s.objs[id]).name).sort(), ['Forest', 'Plains']);
+  assert.ok(got.every(id => s.objs[id].tapped));
+  assert.equal(s.players[0].library.length, 2);
+});
+
+test('blocks: phase out what got a counter (Ripples of Potential: Proliferate.RememberPut)', () => {
+  let s = table([{ hand: ['Ripples of Potential'], battlefield: ['Grizzly Bears', 'Llanowar Elves', ...lands('Island', 2)] }, { battlefield: ['Runeclaw Bear'] }]);
+  s.objs[find(s, 'Grizzly Bears')].counters.P1P1 = 1;
+  s.objs[find(s, 'Runeclaw Bear')].counters.P1P1 = 1;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Ripples of Potential') });
+  s = drain(passRound(s));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'phased');
+  assert.equal(s.objs[find(s, 'Llanowar Elves')].zone, 'battlefield', 'no counter put on it');
+  assert.equal(s.objs[find(s, 'Runeclaw Bear')].zone, 'battlefield', 'not yours');
+});

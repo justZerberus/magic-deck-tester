@@ -154,7 +154,7 @@ effect('ChoosePlayer', ['Defined', 'Choices', 'RememberChosen', 'ChoiceTitle'], 
 });
 
 const ZONE = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
-effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach'], (s, sa, p) => {
+effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen'], (s, sa, p) => {
   const zones = (p.ChoiceZone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
   const all = zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z])).filter(id => !p.Choices || valid(s, id, p.Choices, sa));
   const n = amount(s, sa, p.Amount ?? 1), chosen = [];
@@ -183,6 +183,7 @@ effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount',
   }
   setChosen(s, sa, 'cards', chosen);
   if (p.RememberChosen) sa.remembered.push(...chosen);
+  if (p.ImprintChosen && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...chosen);
 });
 /** "For each player/card, …": the sub-ability runs once per player or card, which is Remembered meanwhile (Forge RepeatEachEffect). */
 /** "Note the number …" (Forge StoreSVar): the source keeps the value for its later abilities. */
@@ -295,7 +296,7 @@ effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum'], (s, sa, p) 
   for (const id of s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))) addCounters(s, id, p.CounterType, n);
 });
 
-effect('Proliferate', [], (s, sa) => { // 701.34a
+effect('Proliferate', ['RememberPut'], (s, sa, p) => { // 701.34a
   const opts = [...s.battlefield.filter(id => Object.values(s.objs[id].counters || {}).some(n => n > 0)),
     ...s.players.filter(pl => !pl.lost && pl.poison > 0).map(pl => playerRef(pl.seat))];
   const mine = opts.filter(r => (isPlayerRef(r) ? seatOf(r) !== sa.ctrl : s.objs[r].ctrl === sa.ctrl && !s.objs[r].counters.M1M1));
@@ -303,6 +304,7 @@ effect('Proliferate', [], (s, sa) => { // 701.34a
   for (const r of pick) {
     if (isPlayerRef(r)) { s.players[seatOf(r)].poison++; continue; }
     for (const [kind, n] of Object.entries(s.objs[r].counters)) if (n > 0) addCounters(s, r, kind, 1);
+    if (p.RememberPut) sa.remembered.push(r);
   }
 });
 

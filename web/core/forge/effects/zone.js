@@ -45,6 +45,7 @@ function moveAll(s, sa, p, ids) {
     if (tf && def(s.objs[id]?.def)?.mode !== 'DoubleFaced') continue; // 712.11a: a card that isn't double-faced stays where it is
     const old = s.objs[id]?.zone, n = move(s, id, dest, { ...moveOpts(s, sa, p), pos, face: tf ? 1 : undefined });
     if (n) { out.push(n.id); from.push(old); if (p.RememberLKI) sa.remembered.push(id); } // the card as it last was (LKI)
+    const imp = s.objs[sa.src]?.imprinted; if (n && imp?.includes(id)) imp[imp.indexOf(id)] = n.id; // Forge keeps a card's identity across zones: the imprint follows it
     // shortcut: the counters are put on right after the move, not as it enters (122.6); same events, but an "enters" replacement can't see them yet
     if (n && p.WithCountersType) for (const type of p.WithCountersType.split(',')) addCounters(s, n.id, type.trim(), amount(s, sa, p.WithCountersAmount ?? 1));
   }
@@ -102,15 +103,23 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
     if (p.RememberSearcher) sa.remembered.push(playerRef(seat));
     // shortcut: "an opponent chooses" (Chooser$ Opponent): the first opponent in turn order, not one the caster picks
     const chooser = p.Chooser ? defined(s, sa, p.Chooser).filter(isPlayerRef).map(seatOf)[0] ?? seat : seat;
+    const each = p.ChangeType?.startsWith('EACH ') ? p.ChangeType.slice(5).split(' & ') : null; // "a Forest card and a Plains card": one of each, in order (Forge)
+    const fits = (id, type) => valid(s, id, type, { ...sa, ctrl: seat });
     const cands = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
-      .filter(id => !p.ChangeType || valid(s, id, p.ChangeType, { ...sa, ctrl: seat }));
+      .filter(id => !p.ChangeType || (each ? each.some(type => fits(id, type)) : fits(id, p.ChangeType)));
     const n = Math.min(p.ChangeNum === 'All' || p.ChangeNum === 'Any' ? cands.length : amount(s, sa, p.ChangeNum ?? 1), cands.length);
     const hidden = origins.includes('library') || origins.includes('hand');
     const min = p.AnyNumber || p.ChangeNum === 'Any' ? 0 : p.Mandatory || !hidden ? n : 0;
     const share = p.ShareLandType === 'True' ? ids => ids.length < 2 || ch(s, s.objs[ids[0]]).subtypes.some(t => ids.every(id => ch(s, s.objs[id]).subtypes.includes(t))) : null;
     const names = v => new Set(v.map(id => ch(s, s.objs[id]).name)).size === v.length;
     let pick;
-    if (p.AtRandom) { const left = [...cands]; pick = Array.from({ length: n }, () => left.splice(int(s, left.length), 1)[0]); }
+    if (each) {
+      pick = [];
+      for (const type of each) for (let i = 0; i < amount(s, sa, p.ChangeNum ?? 1); i++) {
+        const opts = cands.filter(id => !pick.includes(id) && fits(id, type));
+        if (opts.length) pick.push(...ask(s, { seat: chooser, kind: 'choose', prompt: `${type}: 1 wählen`, options: opts, min: p.Mandatory || !hidden ? 1 : 0, max: 1, default: pickDefault(s, opts, 1) }));
+      }
+    } else if (p.AtRandom) { const left = [...cands]; pick = Array.from({ length: n }, () => left.splice(int(s, left.length), 1)[0]); }
     else pick = ask(s, { seat: chooser, kind: 'choose', prompt: `${p.ChangeTypeDesc || p.ChangeType || 'Karte'}: ${n} wählen`, options: cands, min, max: n,
       default: share ? sameName(s, cands, n) : pickDefault(s, cands, n),
       validate: v => (share && !share(v) ? 'Die Karten müssen einen Landtyp gemeinsam haben' : p.DifferentNames && !names(v) ? 'Die Karten müssen verschiedene Namen haben' : null) });

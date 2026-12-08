@@ -42,7 +42,7 @@ effect('Surveil', ['Amount', 'Defined'], (s, sa, p) => { // 701.25a
 });
 
 effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
-  'Defined', 'Optional', 'AnyNumber', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'ExileFaceDown', 'SkipReorder', 'NoLooking'], (s, sa, p) => {
+  'Defined', 'Optional', 'AnyNumber', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint'], (s, sa, p) => {
   const n = amount(s, sa, p.DigNum ?? 1);
   for (const seat of affectedPlayers(s, sa, p)) {
     const cards = top(s, seat, n);
@@ -59,6 +59,7 @@ effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'Destina
       if (o) moved.push(o.id);
     }
     if (p.RememberChanged) sa.remembered.push(...moved);
+    if (p.Imprint && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...moved);
     const rest = cards.filter(id => !pick.includes(id)), dest2 = ZONES[p.DestinationZone2 || 'Library'];
     if (dest2 !== 'library') { for (const id of rest) move(s, id, dest2, { by: sa.src }); continue; }
     const where = (p.LibraryPosition2 ?? '-1') === '-1' ? 'bottom' : 'top';

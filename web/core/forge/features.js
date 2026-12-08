@@ -103,7 +103,8 @@ function walk(p, kind, face, types, out, seen) {
       if (rest.length) validFeats(rest.join(' '), types, out);
     }
     else if (VALID.test(pk)) {
-      validFeats(v, types, out);
+      if (pk === 'ChangeType' && v.startsWith('EACH ')) for (const each of v.slice(5).split(' & ')) validFeats(each, types, out); // "EACH Forest & Plains"
+      else validFeats(v, types, out);
       for (const [, r] of v.matchAll(/(?:EQ|NE|LT|LE|GT|GE)([A-Za-z]\w*)/g)) if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out, face.svars, seen); } // "cmcLEX": X is an amount
     }
     else if (DEFINED.test(pk)) for (const d of v.split('&').map(x => x.trim())) { // "Remembered & Imprinted", "Imprinted.ExiledWithSource"
