@@ -53,6 +53,7 @@ for (let g = 0; g < games; g++) {
     for (let i = 0; i < 20000 && !s.over; i++) {
       const seat = s.decision ? s.decision.seat : s.turn.priority, v = view(s, seat), prev = s;
       const a = botAction(v, 'hard', memos[seat]);
+      if (process.env.FUZZ_TRACE) console.error(i, seat, s.turn.n, s.turn.step, JSON.stringify(a).slice(0, 200));
       try { s = act(s, seat, a); } catch (e) {
         if (!(e instanceof Illegal)) throw e;
         if (a.type !== 'answer' && a.type !== 'pass') note(`angeboten, aber abgelehnt: ${e.message}`, def(s.objs[a.id]?.def)?.name, g);

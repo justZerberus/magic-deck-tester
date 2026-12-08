@@ -231,7 +231,7 @@ function beginTurn(s) {
   t.lastSpells = s.players.map(p => p.spells || 0); // "spells cast last turn" (werewolves)
   if (t.n > 1 && s.dayNight === 'day' && !t.lastSpells[prev]) setDayTime(s, 'night'); // 732.2a
   else if (t.n > 1 && s.dayNight === 'night' && t.lastSpells[prev] >= 2) setDayTime(s, 'day'); // 732.2b
-  for (const p of s.players) { p.drawn = 0; p.gained = 0; p.spells = 0; }
+  for (const p of s.players) { p.drawn = 0; p.gained = 0; p.lostLife = 0; p.spells = 0; }
   s.lki = {};
   s.events.push({ type: 'NewTurn', player: t.active });
   s.combat = null;
@@ -345,7 +345,7 @@ export function spellOptions(s, o) {
 function spellAbs(face) {
   const sp = face.abilities.map((p, i) => [p, `A${i}`]).filter(([p]) => p.SP);
   const enchant = face.keywords.find(k => k.startsWith('Enchant:'));
-  return isPermanentFace(face) ? [sp.find(([p]) => p.SP === 'Attach')?.[1] ?? (enchant ? `K:${enchant}` : null)] : sp.map(([, k]) => k);
+  return isPermanentFace(face) ? [sp.find(([p]) => ['Attach', 'PermanentCreature', 'PermanentNoncreature'].includes(p.SP))?.[1] ?? (enchant ? `K:${enchant}` : null)] : sp.map(([, k]) => k); // Permanent…: a permanent spell with its own costs
 }
 
 const sorceryTime = (s, seat) => s.turn.active === seat && (s.turn.step === 'main1' || s.turn.step === 'main2') && !s.stack.length; // 307.1

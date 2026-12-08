@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
-import { ch } from '../web/core/state.js';
+import { ch, thisTurn } from '../web/core/state.js';
 import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { valid, amount, defined } from '../web/core/forge/eval.js';
@@ -1934,4 +1934,30 @@ test('blocks: cast from a graveyard, exiled instead (Diluvian Primordial), your 
   b.combat = { attackers: { [bear]: { target: 'p1', blockers: [find(b, 'Ornithopter')] } }, blockers: { [find(b, 'Ornithopter')]: bear }, dealtFirst: [] };
   assert.deepEqual(['Ornithopter', 'Wall of Wood'].map(n => valid(b, find(b, n), 'Creature.blockingSource', { ctrl: 0, src: bear })), [true, false]);
   assert.equal(amount(b, { ctrl: 0, src: elf, svars: {} }, 'Count$Valid Creature.YouCtrl$DifferentCardPower'), 2, 'powers 2, 1, 1');
+});
+
+test('blocks: a creature spell with its own costs (Goremand), during an opponent\'s turn (Arena Trickster), life opponents lost this turn (Bat Whisperer), attacked this turn', () => {
+  let g = table([{ hand: ['Goremand'], battlefield: ['Llanowar Elves', ...lands('Swamp', 6)] }, { battlefield: ['Grizzly Bears'] }]);
+  g = drain(act(g, 0, { type: 'cast', id: find(g, 'Goremand') }));
+  assert.ok(find(g, 'Llanowar Elves', 'graveyard') && find(g, 'Grizzly Bears', 'graveyard') && find(g, 'Goremand', 'battlefield'), 'sacrificed as a cost; the opponent sacrificed too');
+
+  const trick = active => {
+    let t = table([{ hand: ['Lightning Bolt'], battlefield: ['Arena Trickster', 'Mountain'] }, {}], { active });
+    t.turn.priority = 0;
+    t = drain(answer(act(t, 0, { type: 'cast', id: find(t, 'Lightning Bolt') }), ['p1']));
+    return t.objs[find(t, 'Arena Trickster')].counters.P1P1 || 0;
+  };
+  assert.deepEqual([trick(1), trick(0)], [1, 0], 'only during an opponent\'s turn');
+
+  const bat = lose => {
+    let b = table([{ hand: ['Bat Whisperer'], battlefield: lands('Swamp', 4) }, {}]);
+    if (lose) loseLife(b, 1, 1);
+    b = drain(act(b, 0, { type: 'cast', id: find(b, 'Bat Whisperer') }));
+    return b.battlefield.filter(id => b.objs[id].token).length;
+  };
+  assert.deepEqual([bat(true), bat(false)], [1, 0]);
+
+  const a = table([{ battlefield: ['Grizzly Bears', 'Llanowar Elves'] }, {}]);
+  thisTurn(a).attacked = [[find(a, 'Grizzly Bears'), 0]];
+  assert.deepEqual(['Grizzly Bears', 'Llanowar Elves'].map(n => valid(a, find(a, n), 'Creature.attackedThisTurn', { ctrl: 0, src: null })), [true, false]);
 });
