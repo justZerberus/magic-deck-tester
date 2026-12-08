@@ -103,7 +103,9 @@ function optionsOf(s, sa, p, targeting) {
   const zones = p.TgtZone ? p.TgtZone.split(',').map(z => ZONES[z.trim()]) : /Spell|Activated|Triggered/.test(p.TargetType || '') ? ['stack']
     : apiOf(p) === 'ChangeZone' && p.Origin && !p.Origin.includes('Battlefield') ? p.Origin.split(',').map(z => ZONES[z.trim()]).filter(Boolean) : ['battlefield']; // "target creature card from your graveyard"
   const ids = zones.flatMap(z => (z === 'graveyard' || z === 'hand' ? s.players.flatMap(pl => pl[z]) : s[z]));
-  if (zones.includes('stack') && p.TargetType && !/Activated|Triggered/.test(p.TargetType)) ids.splice(0, ids.length, ...ids.filter(id => !s.objs[id].ability));
+  if (zones.includes('stack') && p.TargetType && !/Activated|Triggered|SpellAbility/.test(p.TargetType)) ids.splice(0, ids.length, ...ids.filter(id => !s.objs[id].ability));
+  const tt = (p.TargetType || '').split(',').map(x => x.trim()); // "Spell.singleTarget", "Activated.YouCtrl": properties of the spell or ability
+  if (zones.includes('stack') && tt.some(x => x.includes('.'))) ids.splice(0, ids.length, ...ids.filter(id => tt.some(x => !x.includes('.') || valid(s, id, `Card.${x.slice(x.indexOf('.') + 1)}`, sa))));
   const refs = [...living(s).map(playerRef), ...ids];
   return refs.filter(r => r !== sa.self && valid(s, r, p.ValidTgts, sa) && (!targeting || canTarget(s, r, sa)));
 }

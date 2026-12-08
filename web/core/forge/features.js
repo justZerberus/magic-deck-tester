@@ -99,8 +99,10 @@ function walk(p, kind, face, types, out, seen) {
       const [h, ...rest] = d.split(/[ .,]/);
       out.add(`defined:${h}`);
       if (rest.length && d[h.length] === '.') validFeats(`${/^Player/.test(h) ? 'Player' : 'Card'}.${d.slice(h.length + 1)}`, types, out);
+      else if (/^Valid\w*$/.test(h) && d[h.length] === ' ') validFeats(d.slice(h.length + 1), types, out); // "Defined$ Valid Creature.blockedBySource"
     }
     else if (pk === 'Type' && ids.includes('api:ChooseType')) out.add(`typelist:${v.trim()}`);
+    else if (pk === 'TargetType') { for (const x of v.split(',')) if (x.includes('.')) validFeats(x.trim(), types, out); } // "Spell.singleTarget"
     else if (pk === 'Condition') out.add(`cond:${v}`);
     else if (pk === 'Duration' || pk === 'PumpDuration') out.add(`duration:${v.trim()}`); // when the effect ends (lasting() in ability.js)
     else if (pk === 'AddHiddenKeyword') for (const k of v.split(/\s*&\s*/)) out.add(`kw:HIDDEN ${k.trim()}`);

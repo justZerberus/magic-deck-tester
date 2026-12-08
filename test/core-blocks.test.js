@@ -1432,3 +1432,14 @@ test('blocks: mana that makes a spell uncounterable (Cavern of Souls)', () => {
   assert.equal(counter(s, elves), null, '101.2: can\'t be countered');
   assert.ok(find(s, 'Llanowar Elves', 'stack'));
 });
+
+test('blocks: new targets for a spell on the stack (Redirect, ChangeTargets 115.7)', () => {
+  let s = table([{ hand: ['Redirect'], battlefield: ['Island', 'Island'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { active: 1 });
+  s.turn.priority = 1;
+  s = pass(answer(act(s, 1, { type: 'cast', id: find(s, 'Lightning Bolt') }), ['p0']));
+  s = passRound(act(s, 0, { type: 'cast', id: find(s, 'Redirect') })); // the Bolt is the only target
+  s = answer(s, true);
+  assert.equal(s.decision.ask.kind, 'choose');
+  s = drain(answer(s, ['p1']));
+  assert.deepEqual(s.players.map(p => p.life), [40, 37], 'the Bolt hits its new target');
+});

@@ -513,6 +513,21 @@ effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'
   }
 });
 
+/**
+ * 115.7: choose new targets for a spell or ability on the stack; the player of this effect chooses, the old targets are preselected.
+ * shortcut: "change the target" (without Optional$) may also keep it (115.7a wants a different one if possible); upgrade with a validate
+ */
+effect('ChangeTargets', ['Defined', 'Optional', 'TargetType'], (s, sa, p) => {
+  for (const id of affectedObjects(s, sa, p, 'Targeted')) {
+    const o = s.objs[id];
+    if (o?.zone !== 'stack' || !Object.keys(o.targets || {}).length) continue;
+    if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `Neue Ziele für ${o.ability ? o.name : ch(s, o).name} wählen?`, default: true })) continue;
+    const osa = runtime(s, o), keep = o.targets;
+    osa.targets = {};
+    try { chooseTargets(s, osa, treeOf(o), sa.ctrl, null, keep); o.targets = osa.targets; } catch (e) { if (!(e instanceof Illegal)) throw e; }
+  }
+});
+
 // --- turn structure, transforming ----------------------------------------------------------------------------------
 const PHASE_STEPS = { Beginning: ['untap', 'upkeep', 'draw'], Upkeep: ['upkeep'], Combat: ['combat', 'attackers', 'blockers', 'firststrike', 'damage', 'endcombat'],
   Main: ['main2'], End: ['end', 'cleanup'] }; // 505.1a: an additional main phase is a postcombat main phase

@@ -647,7 +647,7 @@ function activate(s, seat, a) {
   s.stack.push(so.id); // 602.2a
   o.activated = (o.activated || 0) + 1;
   if (x.params.PowerUp || x.params.Exhaust) (o.once ||= {})[x.ab] = true;
-  thisTurn(s).activated.push({ seat, src: o.id, equip: !!x.params.Equip, zone: o.zone });
+  thisTurn(s).activated.push({ seat, src: o.id, equip: !!x.params.Equip, cycling: !!x.params.Cycling, zone: o.zone });
   log(s, `${s.players[seat].name} aktiviert ${c.name}${a.manual ? ' (von Hand)' : ''}`);
   if (a.manual) { so.manual = true; announceManual(s, seat, so, x.cost, o.id); }
   else announce(s, seat, so, abilityFace(c, x), x.cost, o.id, targets => abilityCost(s, seat, o, x, targets));
