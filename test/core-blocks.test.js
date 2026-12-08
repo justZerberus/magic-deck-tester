@@ -1473,3 +1473,16 @@ test('blocks: fuzz seed 13 (face down 708.2a, chosen number, untap by the trigge
   for (let i = 0; i < 30 && d.turn.step !== 'end'; i++) d = d.decision ? answerDefault(d) : pass(d);
   assert.ok(d.log.includes('Grizzly Bears: Bibliothek → Schlachtfeld'), 'sacrificed one of the damage sources, found a Bear');
 });
+
+test('blocks: Hardened Scales (ValidCounterType is a counter type), Urza lands', () => {
+  let s = table([{ battlefield: ['Hardened Scales', 'Grizzly Bears'] }, {}]);
+  addCounters(s, find(s, 'Grizzly Bears'), 'P1P1', 1);
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.P1P1, 2, '614.1: one more');
+  addCounters(s, find(s, 'Grizzly Bears'), 'M1M1', 1);
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.M1M1, 1, 'other counters unchanged');
+  const tower = lands => {
+    const t = table([{ battlefield: ["Urza's Tower", ...lands] }, {}]);
+    return manaSources(t, 0).find(m => m.id === find(t, "Urza's Tower"));
+  };
+  assert.notDeepEqual(tower(["Urza's Mine", "Urza's Power Plant"]), tower(["Urza's Mine"]));
+});

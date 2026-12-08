@@ -57,7 +57,7 @@ export function manaAbilities(s, o, noReflect = false) {
   for (const [p, key] of abilities) {
     if ((p.AB !== 'Mana' && (p.AB !== 'ManaReflected' || noReflect)) || p.ValidTgts || cantActivate(s, o.ctrl, o.id, p)) continue;
     let opts;
-    try { opts = p.AB === 'Mana' ? produced(s, o.ctrl, p, o.chosen) : reflected(s, o, p); } catch { opts = null; } // an unsupported Valid$: not offered
+    try { opts = p.AB === 'Mana' ? produced(s, o.ctrl, /^\d*$/.test(p.Amount || '') ? p : { ...p, Amount: String(amount(s, runtime(s, { src: o.id, ctrl: o.ctrl, def: o.def, face: o.face, ability: true }), p.Amount)) }, o.chosen) : reflected(s, o, p); } catch { opts = null; } // an unsupported Valid$ or Amount$ ("UrzaAmount"): not offered
     if (!opts) continue;
     const cost = parseCost(p.Cost || '');
     const pen = (p.SubAbility ? 2 : 0) + (cost.some(x => x.kind === 'Sac') ? 5 : 0) + (cost.some(x => x.kind === 'mana') ? 1 : 0);

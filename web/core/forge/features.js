@@ -6,7 +6,7 @@ import { supported } from './registry.js';
 
 // Parameters that only feed texts, prompts or Forge's AI: they never change what happens.
 const IGNORE = /^(?:AddSVar|SpellDescription|TriggerDescription|StackDescription|Description|TgtPrompt|IsCurse|Secondary|Image|SacMessage|ListTitle|Separator|ShowChoice|ChoiceTitle|AITgts|AILogic|AIPreference|Activation|PumpZone)$|Desc(?:ription)?$|Prompt$|Title$|^AI/;
-const VALID = /^Valid(?!Mode$|Zone$)|^Affected$|Present$|^ChangeType$|^SacValid$|^Choices$|^ChangeValid$|^RestrictValid$|^DiscardValid$|^TargetsValid$|^RevealValid$|^AllValid$/;
+const VALID = /^Valid(?!Mode$|Zone$|CounterType$)|^Affected$|Present$|^ChangeType$|^SacValid$|^Choices$|^ChangeValid$|^RestrictValid$|^DiscardValid$|^TargetsValid$|^RevealValid$|^AllValid$/;
 // Parameters whose value the engine reads with defined() (eval.js): players or objects named like "TargetedController".
 const DEFINED = /Defined|^(?:RememberObjects|UnlessPayer|TokenOwner|OptionalDecider|Chooser|RepeatPlayers|Controller|DamageSource|NewController|Object|AlternativeDecider|CloneTarget|StartingWith|ImprintCards|ForgetObjects)$/;
 const COST = /^(?:Cost|UnlessCost)$/;
