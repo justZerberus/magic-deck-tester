@@ -26,6 +26,7 @@ const PROPS = {
   IsPrepared: (s, o) => o.prepared != null, prepared: (s, o) => o.prepared != null, // 723.3
   IsSuspected: (s, o) => s.effects.some(e => e.suspect && e.ids.includes(o.id)), // 701.60
   IsSolved: (s, o) => !!o.solved, // 702.169
+  foretold: (s, o) => o.foretold != null, // 702.143
   goaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)), // 701.15
   IsGoaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)),
   ExiledWithSource: (s, o, c, sa) => o.exiledWith != null && o.exiledWith === sa.src, // 406.6, 607.2a

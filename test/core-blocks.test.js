@@ -158,7 +158,7 @@ test('blocks: "doesn\'t untap during its controller\'s next untap step" (Abomina
   assert.ok(s.objs[bears].tapped);
   s = toStep(s, 1, 'main1');
   assert.ok(s.objs[bears].tapped, 'stays tapped once');
-  s = toStep(s, 0, 'main1'); s = toStep(s, 1, 'main1');
+  s = toStep(toStep(s, 1, 'main1'), 0, 'main1'); s = toStep(s, 1, 'main1');
   assert.ok(!s.objs[bears].tapped, 'untaps the time after');
 
   s = table([{ battlefield: ['Grizzly Bears'] }, {}]);
@@ -587,7 +587,7 @@ test('blocks: amass (701.47, Callous Dismissal), damage dealt together (Arc Trai
   s = table([{ hand: ['Armadillo Cloak'], battlefield: ['Grizzly Bears', 'Forest', 'Plains', 'Plains'] }, {}], { step: 'main1' });
   s.objs[find(s, 'Grizzly Bears')].since = -1;
   s = drain(act(s, 0, { type: 'cast', id: find(s, 'Armadillo Cloak') })); // the only target
-  s = toStep(s, 0, 'main1');
+  s = toStep(toStep(s, 1, 'main1'), 0, 'main1');
   while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
   s = toStep(answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]), 0, 'main2');
   assert.deepEqual([s.players[1].life, s.players[0].life], [36, 44], 'gains life equal to the damage');
@@ -920,4 +920,33 @@ test('blocks: an opponent chooses (Chooser$ Opponent), different names (Elementa
   s = drain(answerDefault(s));
   assert.equal(s.players[0].graveyard.length, 3, 'two lands and the spell');
   assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 0).length, 7);
+});
+
+test('blocks: foretell (702.143, Demon Bolt) and plot (702.170, Djinn of Fool\'s Fall) as special actions', () => {
+  let s = table([{ hand: ['Demon Bolt'], battlefield: lands('Mountain', 3) }, { battlefield: ['Wind Drake'] }]);
+  const fa = legalActions(s, 0).find(a => a.type === 'foretell');
+  assert.ok(fa, 'foretell offered during your turn');
+  s = act(s, 0, fa);
+  const id = s.exile[0];
+  assert.equal(s.objs[id].foretold, 1);
+  assert.equal(view(s, 1).objs[id].card, null, 'face down for the opponent');
+  assert.equal(view(s, 0).objs[id].real.name, 'Demon Bolt', 'its owner may look at it');
+  assert.equal(s.battlefield.filter(x => s.objs[x].tapped).length, 2, 'paid {2}');
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast' && a.id === id), 'not this turn');
+  s = toStep(toStep(s, 1, 'main1'), 0, 'main1');
+  const cast = legalActions(s, 0).find(a => a.type === 'cast' && a.id === id);
+  assert.equal(cast?.alt, 'Foretell');
+  s = drain(act(s, 0, cast)); // the only target: chosen by itself
+  assert.equal(s.players[1].graveyard.length, 1, 'Wind Drake died');
+  assert.equal(s.battlefield.filter(x => s.objs[x].tapped).length, 1, 'paid {R}');
+
+  s = table([{ hand: ['Djinn of Fool\'s Fall'], battlefield: lands('Island', 4) }, {}]);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'plot'));
+  const dj = s.exile[0];
+  assert.equal(s.objs[dj].plotted, 1);
+  assert.ok(!s.objs[dj].hidden, 'face up');
+  s = toStep(toStep(s, 1, 'main1'), 0, 'main1');
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === dj)));
+  assert.ok(s.battlefield.some(x => ch(s, s.objs[x]).name === 'Djinn of Fool\'s Fall'));
+  assert.equal(s.battlefield.filter(x => s.objs[x].tapped).length, 0, 'without paying its mana cost');
 });

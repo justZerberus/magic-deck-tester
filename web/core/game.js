@@ -10,7 +10,7 @@ import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana } from './triggers.js';
 import { cantUntap } from './replace.js';
 import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost } from './statics.js';
-import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost } from './keywords.js';
+import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool } from './mana.js';
 import { parseCost, manaOf, tapsSelf, COST_KINDS } from './costs.js';
@@ -109,6 +109,7 @@ function doAction(s, seat, a) {
     case 'activate': return activate(s, seat, a);
     case 'mana': return manualMana(s, seat, a);
     case 'suspend': return suspend(s, seat, a);
+    case 'foretell': case 'plot': return exileAction(s, seat, a);
     case 'turnUp': return turnUp(s, seat, a);
     default: throw new Illegal(`Unbekannte Aktion ${a.type}`);
   }
@@ -336,6 +337,8 @@ function castable(s, seat, o, opt, may) {
   if (o.zone === 'command') { if (o.owner !== seat || !s.cards[o.card]?.commander || opt.alt) return false; } // 903.8
   else if (!(o.owner === seat && o.zone === opt.zone) && !(opt.zone === 'hand' && !opt.alt && mayPlay(s, seat, o.id, may))) return false; // 601.3b
   if (opt.adventure && !o.onAdventure) return false;
+  if (opt.alt === 'Foretell' && !(o.foretold < s.turn.n)) return false; // 702.143a: a later turn
+  if (opt.alt === 'Plot' && !(o.plotted < s.turn.n && sorceryTime(s, seat))) return false; // 702.170d: a later turn, main phase, empty stack
   if (cantBeCast(s, seat, o.id)) return false; // 101.2
   const face = def(o.def).faces[opt.face];
   if (!timingOk(s, seat, o, face)) return false;
@@ -651,6 +654,21 @@ function suspend(s, seat, a) {
   s.turn.passes = 0;
 }
 
+/** 116.2h, 702.143a foretell: during your turn, pay {2}, exile it face down. 116.2k, 702.170a plot: at sorcery speed, pay its plot cost, exile it face up. Cast on a later turn. */
+function exileActionFor(s, seat, o) {
+  const x = o?.zone === 'hand' && o.owner === seat && exileActionOf(def(o.def).faces[0].keywords);
+  if (!x || (x.kind === 'foretell' ? s.turn.active !== seat : !sorceryTime(s, seat))) return null;
+  return canPay(s, seat, parseCost(x.cost), null, o.id) ? x : null;
+}
+function exileAction(s, seat, a) {
+  const o = s.objs[a.id], x = exileActionFor(s, seat, o);
+  if (!x || x.kind !== a.type) throw new Illegal('Das geht mit dieser Karte jetzt nicht.');
+  payCost(s, seat, parseCost(x.cost), { src: null, x: 0, label: def(o.def).name, sa: null });
+  const n = move(s, o.id, 'exile', x.kind === 'foretell' ? { faceDown: '@facedown' } : {});
+  if (n) { n[x.kind === 'foretell' ? 'foretold' : 'plotted'] = s.turn.n; s.events.push({ type: x.kind === 'foretell' ? 'Foretell' : 'BecomesPlotted', card: n.id, player: seat }); }
+  s.turn.passes = 0;
+}
+
 /** 116.2b, 702.37e: turn a face-down permanent you control face up (a special action): pay its morph/disguise cost. Same object, no stack. */
 function unmorphable(s, seat, o) {
   const up = o?.zone === 'battlefield' && o.hidden && o.ctrl === seat && unmorphCost(def(o.hidden.def).faces[o.hidden.face || 0].keywords);
@@ -936,7 +954,7 @@ function actionsOf(s, seat) {
   const p = s.players[seat];
   const may = mayPlayStatics(s);
   const others = may.length ? [...s.exile, ...s.players.filter(x => x !== p).flatMap(x => x.graveyard), ...s.players.map(x => x.library[0]).filter(id => id != null)] : []; // 601.3b: cards you may play from elsewhere (top of a library: Courser of Kruphix)
-  const adventures = s.exile.filter(id => (s.objs[id].onAdventure || s.objs[id].prepareOf != null) && s.objs[id].owner === seat && !others.includes(id)); // 716.3d, 723.3c
+  const adventures = s.exile.filter(id => (s.objs[id].onAdventure || s.objs[id].prepareOf != null || s.objs[id].foretold != null || s.objs[id].plotted != null) && s.objs[id].owner === seat && !others.includes(id)); // 716.3d, 723.3c, 702.143a, 702.170d
   for (const id of [...p.hand, ...p.graveyard, ...s.command.filter(id => s.objs[id].owner === seat), ...others, ...adventures]) {
     const o = faceUp(s.objs[id]);
     for (const opt of spellOptions(s, o)) {
@@ -958,6 +976,7 @@ function actionsOf(s, seat) {
     }
   }
   for (const id of p.hand) if (safe(() => suspendable(s, seat, s.objs[id]))) out.push({ type: 'suspend', id, label: `${def(s.objs[id].def).name} aussetzen` });
+  for (const id of p.hand) { const x = safe(() => exileActionFor(s, seat, s.objs[id])); if (x) out.push({ type: x.kind, id, label: `${def(s.objs[id].def).name} ${x.label}` }); }
   for (const id of s.battlefield) { const up = s.objs[id].hidden && safe(() => unmorphable(s, seat, s.objs[id])); if (up) out.push({ type: 'turnUp', id, label: `${def(s.objs[id].hidden.def).name} aufdecken (${up.cost})` }); }
   for (const id of [...s.battlefield, ...p.hand, ...p.graveyard]) { // abilities of cards in hand/graveyard: ActivationZone$
     const o = s.objs[id];
