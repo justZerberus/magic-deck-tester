@@ -153,7 +153,7 @@ function candidates(s) {
   for (const o of Object.values(s.objs)) {
     if (o.zone === 'battlefield' || o.ability) continue;
     const f = def(o.def)?.faces[o.face || 0];
-    if (f?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield')) || (o.zone === 'stack' && f?.keywords.includes('Storm')) ||
+    if (f?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield')) || (o.zone === 'stack' && f?.keywords.some(k => k === 'Storm' || k === 'Cascade')) ||
       (o.zone === 'exile' && hasKw(ch(s, o), 'Suspend'))) out.push({ o, zone: o.zone });
   }
   return out;

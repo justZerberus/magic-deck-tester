@@ -416,10 +416,10 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   if (s.turn.active === seat && (s.turn.step === 'main1' || s.turn.step === 'main2')) sp.mainPhase = true; // "if you cast it during your main phase"
   Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });
   if (opt.alt) sp.alt = opt.alt; // 118.9
-  for (const k of extra.manual ? [] : kickers(face.keywords)) { // 702.33: an optional additional cost, chosen while announcing (601.2b)
-    const kick = parseCost(k);
-    if (canPay(s, seat, [...parts, ...kick], null, sp.id) && ask(s, { seat, kind: 'yesno', prompt: `Kicker ${k} bezahlen?`, default: true })) {
-      sp.kicked = true;
+  for (const k of extra.manual ? [] : kickers(face.keywords)) { // 702.33, 702.27: an optional additional cost, chosen while announcing (601.2b)
+    const kick = parseCost(k.cost);
+    if (canPay(s, seat, [...parts, ...kick], null, sp.id) && ask(s, { seat, kind: 'yesno', prompt: `${k.label} ${k.cost} bezahlen?`, default: true })) {
+      sp[k.flag] = true;
       for (const part of kick) { const m = parts.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms = [...m.syms, ...part.syms]; else parts.push(part); }
     }
   }
@@ -694,6 +694,12 @@ function resolveTop(s) {
     const as = so.copy || !so.face ? null : d.mode; // a copy is an Adventure/Omen too, but ceases to exist (704.5e)
     if (as === 'Adventure') { const n = move(s, id, 'exile'); if (n?.zone === 'exile') n.onAdventure = true; } // 716.3d
     else if (as === 'Omen') { move(s, id, 'library'); shuffleLibrary(s, so.owner); } // 721.3d
+    else if (so.buyback) move(s, id, 'hand'); // 702.27a
+    else if (so.from === 'hand' && !so.copy && face.keywords.includes('Rebound')) { // 702.88a: exile it; at your next upkeep you may cast it from exile for free
+      const n = move(s, id, 'exile');
+      if (n?.zone === 'exile') s.delayed.push({ t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', Execute: 'ReboundCast' }, src: n.id, ctrl: so.ctrl, def: so.def, face: so.face || 0,
+        svars: { ReboundCast: 'DB$ Play | Defined$ DelayTriggerRemembered | WithoutManaCost$ True | Optional$ True' }, remembered: [n.id], after: s.turn.n });
+    }
     else move(s, id, 'graveyard');
   }
 }

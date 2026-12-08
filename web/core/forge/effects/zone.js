@@ -28,6 +28,12 @@ function moveAll(s, sa, p, ids) {
     if (n && p.WithCountersType) for (const type of p.WithCountersType.split(',')) addCounters(s, n.id, type.trim(), amount(s, sa, p.WithCountersAmount ?? 1));
   }
   if (p.RememberChanged) sa.remembered.push(...out);
+  if (p.Unearth) for (const id of out.filter(x => s.objs[x]?.zone === 'battlefield')) { // 702.84a
+    s.objs[id].unearthed = true;
+    s.effects.push({ ts: s.ts++, ids: [id], mod: { AddKeyword: ['Haste'] }, until: null });
+    s.delayed.push({ t: { Mode: 'Phase', Phase: 'End of Turn', Execute: 'UnearthExile' }, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex,
+      svars: { UnearthExile: 'DB$ ChangeZone | Defined$ DelayTriggerRemembered | Origin$ Battlefield | Destination$ Exile' }, remembered: [id] });
+  }
   if (p.Imprint && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...out); // the source remembers them across its abilities
   if (p.Duration === 'UntilHostLeavesPlay' && out.length) s.effects.push({ ts: s.ts++, ids: [], mod: {}, back: { host: sa.src, cards: out.map((id, i) => ({ id, from: from[i] })) } }); // 610.3
   const live = out.filter(id => s.objs[id]?.zone === 'battlefield');
@@ -101,11 +107,11 @@ effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedD
     log(s, `${s.players[seat].name} deckt auf: ${[...rest, ...found].map(id => ch(s, s.objs[id]).name).join(', ') || '(nichts)'}`);
     if (p.RememberRevealed) sa.remembered.push(...rest, ...found);
     for (const id of found) { // without FoundDestination the card stays on top for the next part (Forge)
-      const n = p.FoundDestination ? move(s, id, Z[p.FoundDestination]) : s.objs[id];
+      const n = p.FoundDestination ? move(s, id, Z[p.FoundDestination], { by: sa.src }) : s.objs[id];
       if (n && p.RememberFound) sa.remembered.push(n.id);
     }
     if (p.RevealRandomOrder === 'True') shuffle(s, rest);
-    for (const id of rest) move(s, id, Z[p.RevealedDestination || 'Graveyard'], { pos: p.RevealedLibraryPosition === '-1' ? 'bottom' : 'top' });
+    for (const id of rest) move(s, id, Z[p.RevealedDestination || 'Graveyard'], { pos: p.RevealedLibraryPosition === '-1' ? 'bottom' : 'top', by: sa.src });
     if (p.Shuffle === 'True') shuffleLibrary(s, seat);
   }
 });

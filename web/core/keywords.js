@@ -19,6 +19,9 @@ export function kwParams(kw) {
       return { AB: 'ChangeZone', Cost: `${args[1]} Discard<1/CARDNAME>`, ActivationZone: 'Hand', Cycling: 'True', Origin: 'Library', Destination: 'Hand', ChangeType: type, ChangeNum: '1',
         SpellDescription: `${args[0]}-Umwandeln ${args[1]}` };
     }
+    case 'Unearth': // 702.84a: back with haste, exiled at the next end step or when it would leave (zone.js, zones.js)
+      return { AB: 'ChangeZone', Cost: args[0], ActivationZone: 'Graveyard', SorcerySpeed: 'True', Defined: 'Self', Origin: 'Graveyard', Destination: 'Battlefield', Unearth: 'True',
+        SpellDescription: `Ausgraben ${args[0]}` };
     case 'Crew': // 702.122a: tap untapped creatures with total power N: it becomes an artifact creature until end of turn
       return { AB: 'Animate', Cost: `Crew<${args[0]}>`, Defined: 'Self', Types: 'Artifact,Creature', SpellDescription: `Bemannen ${args[0]}` };
     default: return null;
@@ -37,12 +40,16 @@ export function kwAltCosts(keywords) {
     if (name === 'Flashback') out.push({ alt: 'Flashback', cost, zone: 'graveyard', label: 'Rückblende' });
     if (name === 'Overload') out.push({ alt: 'Overload', cost, zone: 'hand', label: 'Überladen' }); // 702.96a
     if (name === 'Evoke') out.push({ alt: 'Evoke', cost, zone: 'hand', label: 'Herbeirufen' }); // 702.74a
+    if (name === 'Escape') out.push({ alt: 'Escape', cost, zone: 'graveyard', label: 'Entkommen' }); // 702.138a
   }
   return out;
 }
 
-/** 702.33a kicker: optional additional costs. */
-export const kickers = keywords => keywords.filter(k => k.startsWith('Kicker:')).map(k => k.slice(7));
+/** Optional additional costs (601.2b): kicker (702.33a), buyback (702.27a): [{cost, flag, label}]. */
+export const kickers = keywords => keywords.flatMap(k => {
+  const [name, cost] = k.split(':');
+  return name === 'Kicker' ? [{ cost: k.slice(7), flag: 'kicked', label: 'Kicker' }] : name === 'Buyback' ? [{ cost, flag: 'buyback', label: 'Rückkauf' }] : [];
+});
 
 /** Triggered abilities of keywords handled here (Echo 702.30a, Evoke 702.74a …): one or a list. Same shape as keywordTriggers in triggers.js. */
 export function kwTriggers(k) {
@@ -70,6 +77,11 @@ export function kwTriggers(k) {
   for (const [kw, type] of [['Persist', 'M1M1'], ['Undying', 'P1P1']]) if (name === kw) // 702.79a, 702.93a
     return { t: { Mode: 'ChangesZone', Origin: 'Battlefield', Destination: 'Graveyard', ValidCard: `Card.Self+counters_EQ0_${type}`, Execute: 'ReturnWithCounter' },
       svars: { ReturnWithCounter: `DB$ ChangeZone | Defined$ TriggeredNewCardLKICopy | Origin$ Graveyard | Destination$ Battlefield | WithCountersType$ ${type}` } };
+  if (name === 'Cascade') return { t: { Mode: 'SpellCast', ValidCard: 'Card.Self', Execute: 'CascadeDig' }, // 702.85a
+    svars: { CascadeDig: 'DB$ DigUntil | Defined$ You | Valid$ Card.nonLand+cmcLTCascadeX | FoundDestination$ Exile | RevealedDestination$ Exile | RememberFound$ True | SubAbility$ CascadeCast',
+      CascadeCast: 'DB$ Play | Defined$ Remembered | WithoutManaCost$ True | Optional$ True | SubAbility$ CascadeBottom',
+      // shortcut: the rest goes to the bottom in the order it was exiled, not a random order
+      CascadeBottom: 'DB$ ChangeZoneAll | ChangeType$ Card.ExiledWithSource | Origin$ Exile | Destination$ Library | LibraryPosition$ -1', CascadeX: 'Count$CardManaCost' } };
   if (name === 'Storm') return { t: { Mode: 'SpellCast', ValidCard: 'Card.Self', Execute: 'StormCopy' }, // 702.40a
     svars: { StormCopy: 'DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Amount$ StormCount | MayChooseTarget$ True', StormCount: 'Count$StormCount' } };
   return null;
@@ -78,7 +90,7 @@ export function kwTriggers(k) {
 /** 702.62a: "Suspend N—[cost]": [{n, cost}] of a card's keywords. */
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
-support('kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
+support('kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

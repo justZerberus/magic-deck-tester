@@ -398,3 +398,36 @@ test('blocks: "exiled with" (406.6, Faceless Butcher), imprint (Dino DNA), Defin
   s = resolve(passRound(answer(s, [2])));
   assert.deepEqual([find(s, 'Grizzly Bears'), find(s, 'Hill Giant'), find(s, 'Llanowar Elves')].map(id => s.objs[id].regen || 0), [1, 1, 0]);
 });
+
+test('blocks: unearth (702.84), buyback (702.27), escape (702.138), rebound (702.88), cascade (702.85)', () => {
+  let s = table([{ graveyard: ['Dregscape Zombie'], battlefield: ['Swamp'] }, {}]);
+  const ab = legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Dregscape Zombie'));
+  s = resolve(act(s, 0, ab));
+  const z = s.objs[find(s, 'Dregscape Zombie', 'battlefield')];
+  assert.ok(ch(s, z).keywords.includes('Haste'));
+  s = toStep(s, 1, 'upkeep');
+  assert.ok(find(s, 'Dregscape Zombie', 'exile'), 'exiled at the end step');
+
+  s = table([{ hand: ['Whispers of the Muse'], battlefield: lands('Island', 6) }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Whispers of the Muse') }));
+  assert.ok(find(s, 'Whispers of the Muse', 'hand'), 'back to the hand');
+
+  s = table([{ graveyard: ['Cling to Dust', ...lands('Wastes', 5), 'Grizzly Bears'], battlefield: lands('Swamp', 4) }, {}]);
+  const esc = legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Cling to Dust'));
+  assert.ok(esc, 'castable from the graveyard');
+  s = drain(answer(act(s, 0, esc), [find(s, 'Grizzly Bears')]));
+  assert.equal(s.players[0].graveyard.length, 1, 'five others exiled as the cost, the spell back in the graveyard');
+
+  s = table([{ hand: ['Staggershock'], battlefield: lands('Mountain', 3) }, {}]);
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Staggershock') }), ['p1']));
+  assert.ok(find(s, 'Staggershock', 'exile'));
+  while (!s.decision?.ask.target) s = s.decision ? answerDefault(s) : pass(s); // the next upkeep: cast it (default yes), then its target
+  s = drain(answer(s, ['p1']));
+  assert.equal(s.players[1].life, 36, 'cast again from exile for free');
+  assert.ok(find(s, 'Staggershock', 'graveyard'));
+
+  s = table([{ hand: ['Bloodbraid Elf'], battlefield: [...lands('Forest', 2), ...lands('Mountain', 2)], library: ['Forest', 'Hill Giant', 'Grizzly Bears', 'Shock'] }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Bloodbraid Elf') }));
+  assert.ok(find(s, 'Grizzly Bears', 'battlefield'), 'the first nonland card with lesser mana value, cast for free');
+  assert.deepEqual(s.players[0].library.slice(-2).map(id => ch(s, s.objs[id]).name), ['Forest', 'Hill Giant'], 'the rest on the bottom');
+});
