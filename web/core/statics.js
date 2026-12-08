@@ -8,6 +8,7 @@ import { svarParams } from './forge/parse.js';
 import { move, obj } from './zones.js';
 import { playerRef, isPlayerRef, seatOf } from './ops.js';
 import { support } from './forge/registry.js';
+import { classStatics } from './keywords.js';
 
 const CARD_TYPES = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'];
 const SUPERTYPES = ['Basic', 'Legendary', 'Snow', 'World'];
@@ -104,7 +105,7 @@ function computeStatics(s, mode) {
     const out = [];
     for (const id of [...s.battlefield, ...s.command]) {
       const o = s.objs[id], f = def(o.def)?.faces[o.face || 0];
-      for (const st of o.statics || f?.statics || []) { // effect objects (Forge "Effect") carry their own statics
+      for (const st of o.statics || (f ? [...f.statics, ...classStatics(f)] : [])) { // effect objects (Forge "Effect") carry their own statics
         if (st.Mode !== mode && !st.Mode?.split(',').includes(mode)) continue; // "CantAttack,CantBlock"
         const zone = st.EffectZone || 'Battlefield';
         if (!o.effect && (o.zone === 'command' ? !['Command', 'All'].includes(zone) : !['Battlefield', 'All'].includes(zone))) continue;

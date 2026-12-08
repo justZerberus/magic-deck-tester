@@ -1161,3 +1161,13 @@ test('blocks: granted static abilities (AddStaticAbility$, Sedge Sliver)', () =>
   s = table([{ battlefield: ['Sedge Sliver', 'Mountain'] }, {}]);
   assert.equal(ch(s, s.objs[find(s, 'Sedge Sliver')]).p, 2);
 });
+
+test('blocks: Class levels (717, Fighter Class)', () => {
+  let s = table([{ battlefield: ['Fighter Class', 'Vulshok Morningstar', 'Grizzly Bears', 'Mountain', 'Plains', 'Plains'] }, {}]);
+  const cls = find(s, 'Fighter Class'), ups = () => legalActions(s, 0).filter(a => a.type === 'activate' && a.id === cls);
+  const equip = () => legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'Vulshok Morningstar'));
+  assert.equal(ups().length, 1, 'only level 2 can be gained now');
+  s = drain(act(s, 0, ups()[0]));
+  assert.equal(s.objs[cls].classLevel, 2);
+  assert.ok(equip(), 'level 2: equip costs {2} less, so {2} is free');
+});

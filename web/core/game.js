@@ -590,6 +590,7 @@ function activatable(s, seat, o, x) {
   if (p.ActivationLimit && (o.activated || 0) >= +p.ActivationLimit) return false;
   if (p.PlayerTurn && s.turn.active !== seat) return false;
   if ((p.PowerUp || p.Exhaust) && o.once?.[x.ab]) return false; // 702.193a, 702.177a: only once
+  if (p.ClassLevelUp && (o.classLevel || 1) !== +p.ClassLevelUp - 1) return false; // 717.2a
   const sa = { ...runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }) };
   const cost = abilityCost(s, seat, o, x), face = abilityFace(ch(s, o), x);
   return canPay(s, seat, cost, o.id) && targetsAvailable(s, sa, face, nodes(face, x.ab), hasX(cost) ? xMax(s, seat, cost, o.id) : null)

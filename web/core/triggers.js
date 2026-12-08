@@ -115,6 +115,7 @@ mode('TapsForMana', ['ValidCard', 'Activator'], 'TapsForMana', (s, t, ev, ctx) =
 mode('Foretell', ['ValidCard', 'ValidPlayer'], 'Foretell', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('BecomesPlotted', ['ValidCard', 'ValidPlayer'], 'BecomesPlotted', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('BecomeMonstrous', ['ValidCard'], 'BecomeMonstrous', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card], Amount: ev.amount } : null)); // 701.37c
+mode('ClassLevelGained', ['ValidCard', 'ClassLevel'], 'ClassLevelGained', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.ClassLevel || +t.ClassLevel === ev.level) ? { Card: [ev.card] } : null)); // 717.2a
 mode('DayTimeChanges', [], 'DayTimeChanges', () => ({})); // 732.1a
 mode('Connives', ['ValidCard'], 'Connives', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('Explores', ['ValidCard', 'ValidExplored'], 'Explores', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.ValidExplored || (ev.explored != null && v(s, ev.explored, t.ValidExplored, ctx)))

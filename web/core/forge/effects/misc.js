@@ -526,6 +526,12 @@ effect('SetState', ['Defined', 'Mode'], (s, sa, p) => {
     s.events.push({ type: 'Transformed', card: id });
   }
 });
+effect('ClassLevelUp', ['ClassLevelUp'], (s, sa, p) => { // 717.2a
+  const o = s.objs[sa.src];
+  if (o?.zone !== 'battlefield') return;
+  o.classLevel = +p.ClassLevelUp;
+  s.events.push({ type: 'ClassLevelGained', card: o.id, level: o.classLevel });
+});
 effect('DayTime', ['Value'], (s, sa, p) => setDayTime(s, p.Value === 'Switch' ? 'Switch' : p.Value.toLowerCase())); // 732.1
 support('kw:Daybound', 'kw:Nightbound');
 effect('TargetOnly', [], () => {}); // only chooses targets; its sub-abilities use them (ParentTarget)

@@ -460,6 +460,7 @@ const NAMED = { // Forge Condition$ words (ability words)
  * Unknown named conditions throw (the part is then reported as not automated).
  */
 export function conditionsHold(s, sa, p) {
+  if (p.ClassLevel != null && (obj(s, sa.src)?.classLevel || 1) < +p.ClassLevel) return false; // 717.2a, 717.2d: level 1 without one
   if (p.Station != null && (obj(s, sa.src)?.counters?.CHARGE || 0) < +p.Station) return false; // 722.2a: "N+": N or more charge counters
   if (p.DayTime && (s.dayNight ?? 'neither') !== p.DayTime.toLowerCase()) return false; // 732.1: "if it's neither day nor night"
   const chk = p.ConditionCheckSVar ?? p.CheckSVar;

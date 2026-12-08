@@ -44,7 +44,7 @@ export function CardView({ v, id, onClick, sel, tag, big, count = 1 }) {
       : html`<div class="textcard"><b>${c.name}</b><small>${[...c.supertypes, ...c.types].join(' ')}</small><small>${c.text}</small></div>`}
     ${o.card && v.cards[o.card]?.commander && html`<span class="badge cmdr">♛</span>`}
     ${count > 1 && html`<span class="badge count">×${count}</span>`}
-    ${counters.length > 0 && html`<span class="badge counters">${counters.map(([k, n]) => `${n}×${COUNTER_NAMES[k] || k}`).join(' ')}</span>`}
+    ${counters.length > 0 || o.classLevel ? html`<span class="badge counters">${[...(o.classLevel ? [`Stufe ${o.classLevel}`] : []), ...counters.map(([k, n]) => `${n}×${COUNTER_NAMES[k] || k}`)].join(' ')}</span>` : null}
     ${onBf && isCreature(o) && html`<span class="badge pt">${c.p}/${c.t}${o.damage ? ` ✹${o.damage}` : ''}</span>`}
     ${onBf && sickOf(v, o) && html`<span class="badge sick">💤</span>`}
     ${onBf && o.attached != null && html`<span class="badge att">⚙ ${nameOf(v, o.attached)}</span>`}

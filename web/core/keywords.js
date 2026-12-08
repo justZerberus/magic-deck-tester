@@ -1,6 +1,7 @@
 // Keyword abilities that Forge builds from K: lines (702). Their abilities are addressed by the key 'K:<keyword>'
 // (paramsOf in ability.js), so stack objects stay plain JSON.
 import { support } from './forge/registry.js';
+import { params } from './forge/parse.js';
 
 const tail = args => args.slice(1).join(':');
 
@@ -26,12 +27,18 @@ export function kwParams(kw) {
       return { AB: 'Animate', Cost: `Crew<${args[0]}>`, Defined: 'Self', Types: 'Artifact,Creature', SpellDescription: `Bemannen ${args[0]}` };
     case 'Level up': // 702.87a: put a level counter on this, as a sorcery
       return { AB: 'PutCounter', Cost: args[0], Defined: 'Self', CounterType: 'LEVEL', CounterNum: '1', SorcerySpeed: 'True', SpellDescription: `Aufleveln ${args[0]}` };
+    case 'Class': // 717.2a: "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only as a sorcery"
+      return { AB: 'ClassLevelUp', Cost: args[1], SorcerySpeed: 'True', ClassLevelUp: args[0], SpellDescription: `Stufe ${args[0]}` };
     case 'Station': // 702.184a: tap another untapped creature you control: charge counters equal to its power, as a sorcery
       return { AB: 'PutCounter', Cost: 'tapXType<1/Creature.Other+YouCtrl/eine andere ungetappte Kreatur>', Defined: 'Self', CounterType: 'CHARGE', Station: 'True', SorcerySpeed: 'True',
         SpellDescription: 'Station' };
     default: return null;
   }
 }
+
+/** 717.2a: "as long as this Class is level N or greater, it has [abilities]": one Continuous static per class level bar. */
+export const classStatics = face => (face.classStatics ??= face.keywords.filter(k => k.startsWith('Class:'))
+  .map(k => { const [, n, , ...rest] = k.split(':'); return { Mode: 'Continuous', AffectedDefined: 'Self', ClassLevel: n, ...params(rest.join(':')) }; }));
 
 /** Keyword abilities that are activated abilities of a card in a zone: [{ab, params}]. */
 export const kwActivated = (keywords, zone) => keywords.map(k => ({ ab: `K:${k}`, params: kwParams(k) }))
@@ -118,7 +125,7 @@ export const exileActionOf = keywords => keywords.map(k => k.split(':')).filter(
 /** 702.62a: "Suspend N—[cost]": [{n, cost}] of a card's keywords. */
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
-support('kw:Partner with', 'kw:Dash', 'kw:Warp', 'kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
+support('kw:Class', 'trig:ClassLevelGained', 'trig:ClassLevelGained.ClassLevel', 'static:Continuous.ClassLevel', 'kw:Partner with', 'kw:Dash', 'kw:Warp', 'kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
 support('kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them
