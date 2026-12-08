@@ -49,7 +49,7 @@ function countFeats(v, types, out, svars = {}, seen = new Set()) {
   const arg = m[1] === 'Count' && m[2] === 'CastTotalManaSpent' && v.slice(m[0].length).split('/')[0].trim(); // "… Treasure": only mana from Treasures
   if (!te && !tc) out.add(m[1] === 'Count' ? `count:${m[2]}${arg ? `.${arg}` : ''}` : `count:${m[1]}.${m[2]}`);
   if (m[1] === 'Remembered' && m[2] === 'Valid') validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
-  if (/^PlayerCount\w+$/.test(m[1]) && /Valid/.test(m[2])) validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out); // "HighestValid Land.YouCtrl"
+  if (/^PlayerCount\w+$/.test(m[1]) && /Valid/.test(m[2])) validFeats(v.slice(m[0].length).split('/')[0].trim().replace(/^(,\w+)+\s+/, ''), types, out); // "HighestValid Land.YouCtrl", "…Graveyard,Library,Exile Card…"
   if (m[1] === 'Count' && /^(Valid|LastStateBattlefieldWithFallback|CreaturesAttackedThisTurn)/.test(m[2])) {
     const [expr, fn] = v.slice(m[0].length).split('/')[0].trim().split('$');
     validFeats(expr, types, out);

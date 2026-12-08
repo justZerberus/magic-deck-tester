@@ -1389,3 +1389,20 @@ test('blocks: token and counter replacements (Doubling Season, Hardened Scales, 
   const kinds = t.battlefield.map(id => ch(t, t.objs[id]).name).filter(n => /Clue|Food|Treasure/.test(n)).sort();
   assert.deepEqual(kinds, ['Clue', 'Food', 'Treasure'], 'one of each instead of a Food');
 });
+
+test('blocks: small parts for popular cards (Nykthos, Mana Vault, Jeska\'s Will counts, ManaCost, basic land type)', () => {
+  let s = table([{ battlefield: ['Nykthos, Shrine to Nyx', 'Llanowar Elves', 'Forest', 'Forest', 'Ornithopter', 'Sol Ring'] }, { hand: ['Island', 'Island', 'Island'] }]);
+  const sa = { ctrl: 0, src: find(s, 'Forest'), svars: {} };
+  assert.deepEqual(['Ornithopter', 'Sol Ring', 'Forest'].map(n => valid(s, find(s, n), 'Artifact.ManaCost0,Artifact.ManaCost1', sa)), [true, true, false]);
+  assert.ok(valid(s, find(s, 'Forest'), 'Land.hasABasicLandType', sa) && !valid(s, find(s, 'Nykthos, Shrine to Nyx'), 'Land.hasABasicLandType', sa));
+  assert.equal(amount(s, { ...sa, targetsFor: () => ['p1'] }, 'TargetedPlayer$CardsInHand'), 3);
+  s = act(s, 0, legalActions(s, 0).find(x => x.type === 'activate' && x.id === find(s, 'Nykthos, Shrine to Nyx')));
+  s = settle(s); // pay, choose green
+  s = drain(s);
+  assert.equal(s.players[0].pool.G, 1, 'devotion to green 1');
+  assert.equal(s.objs[find(s, 'Nykthos, Shrine to Nyx')].chosen?.color, undefined, 'the chosen color is cleared');
+  let v = table([{ battlefield: ['Mana Vault'] }, {}]); // nothing to pay {4} with: it stays tapped
+  v.objs[find(v, 'Mana Vault')].tapped = true;
+  v = toStep(toStep(v, 1, 'main1'), 0, 'main1');
+  assert.equal(v.players[0].life, 39, 'Mana Vault: tapped at the draw step, 1 damage (PresentDefined)');
+});
