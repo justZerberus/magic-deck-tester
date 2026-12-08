@@ -1241,3 +1241,14 @@ test('blocks: triggers only once each turn (Elvish Warmaster), Targeted$Valid (B
   s = castAt(s, 'Bring Low');
   assert.ok(find(s, 'Grizzly Bears', 'graveyard'), '5 damage to a creature with a +1/+1 counter');
 });
+
+test('blocks: becomes tapped / untapped triggers (Attentive Sunscribe, Ghostly Pilferer)', () => {
+  let s = table([{ battlefield: ['Attentive Sunscribe', 'Ghostly Pilferer', ...lands('Island', 2)], library: ['Plains', 'Plains', 'Plains'] }, {}]);
+  s.objs[find(s, 'Attentive Sunscribe')].since = s.objs[find(s, 'Ghostly Pilferer')].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, ['Attentive Sunscribe', 'Ghostly Pilferer'].map(n => ({ id: find(s, n), target: 'p1' })));
+  s = toStep(s, 0, 'main2');
+  assert.ok(s.log.includes('Auslöser: Attentive Sunscribe'), 'becomes tapped');
+  s = toStep(toStep(s, 1, 'main1'), 0, 'main1');
+  assert.ok(s.log.includes('Auslöser: Ghostly Pilferer'), 'becomes untapped in the untap step');
+});

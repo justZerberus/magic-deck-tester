@@ -4,7 +4,7 @@ import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, sick, 
 import { def } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish } from './zones.js';
-import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach, dayNight, setDayTime } from './ops.js';
+import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana } from './triggers.js';
@@ -192,7 +192,7 @@ function nextStep(s) {
   const a = t.active;
   switch (t.step) {
     case 'untap': // 502.3
-      for (const id of s.battlefield) if (s.objs[id].ctrl === a && !cantUntap(s, s.objs[id]) && !skipsUntap(s, id) && untapAnyway(s, id)) s.objs[id].tapped = false;
+      for (const id of s.battlefield) if (s.objs[id].ctrl === a && !cantUntap(s, s.objs[id]) && !skipsUntap(s, id) && untapAnyway(s, id)) untap(s, id);
       t.priority = null; // 502.4
       break;
     case 'draw': draw(s, a, 1); break; // 504.1, 103.8c
@@ -567,7 +567,7 @@ function convoke(s, seat, parts, spell, type = 'Creature') {
   while (k < order.length && !payableWith(order.slice(0, k))) k++;
   const pick = ask(s, { seat, kind: 'choose', prompt: type === 'Creature' ? 'Einberufen: Kreaturen tappen (je {1} oder ein Mana ihrer Farbe)' : 'Improvisieren: Artefakte tappen (je {1})', options: crs, min: 0, max: crs.length, default: order.slice(0, k),
     validate: v => (rest(v) ? null : 'Eine dieser Kreaturen bezahlt nichts mehr') });
-  for (const id of pick) { s.objs[id].tapped = true; s.events.push({ type: 'Taps', card: id }); }
+  for (const id of pick) tap(s, id);
   m.syms = rest(pick);
 }
 
@@ -899,8 +899,8 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   for (const part of parts) {
     const n = typeof part.n === 'number' ? part.n : amount(s, sa, part.n);
     switch (part.kind) {
-      case 'T': o.tapped = true; break;
-      case 'Q': o.tapped = false; break;
+      case 'T': tap(s, o.id); break;
+      case 'Q': untap(s, o.id); break;
       case 'PayLife': loseLife(s, seat, n); break; // 119.4
       case 'PayEnergy': s.players[seat].counters.ENERGY -= n; break;
       case 'SubCounter': o.counters[part.counter] -= n; break;
@@ -918,7 +918,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         const opts = costChoices(s, seat, part, src);
         const pick = ask(s, { seat, kind: 'choose', prompt: `${label}: Kreaturen mit Stärke ${n} oder mehr tappen`, options: opts, min: 1, max: opts.length,
           default: crewDefault(s, seat, src, opts, n), validate: v => (crewPower(s, seat, src, v) >= n ? null : `Zusammen mindestens Stärke ${n}`) });
-        for (const id of pick) s.objs[id].tapped = true;
+        for (const id of pick) tap(s, id);
         s.events.push({ type: 'Crewed', vehicle: src, crew: pick });
         break;
       }
@@ -936,7 +936,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
           else if (part.kind === 'Reveal') log(s, `${s.players[seat].name} deckt ${ch(s, s.objs[id]).name} auf`);
           else if (part.kind === 'Return') { if (sa) (sa.returned ||= []).push({ id, target: s.combat?.attackers[id]?.target }); move(s, id, 'hand'); } // ninjutsu: what it attacked
           else if (part.kind === 'Discard') discard(s, id);
-          else { s.objs[id].tapped = true; if (sa) (sa.tapped ||= []).push(id); } // "the tapped creature" (Station)
+          else { tap(s, id); if (sa) (sa.tapped ||= []).push(id); } // "the tapped creature" (Station)
         }
       }
     }
@@ -986,7 +986,7 @@ function runMana(s, seat, o, abKey, syms) {
   const p = g ? g.params : paramsOf(c.face, abKey), cost = parseCost(p.Cost || '');
   const own = manaOf(cost);
   if (own.length) { const r = pay(s.players[seat].pool, own, 0); if (!r.ok) throw new Illegal('Manafähigkeit: Kosten fehlen'); s.players[seat].pool = r.pool; }
-  if (cost.some(x => x.kind === 'T')) o.tapped = true;
+  if (cost.some(x => x.kind === 'T')) tap(s, o.id);
   const sa = runtime(s, { src: o.id, ctrl: seat, def: o.def, face: o.face, ab: abKey, extraSvars: g?.svars });
   sa.manaSyms = syms;
   execute(s, sa, abKey === 'L' ? [{ key: 'L', p }] : nodes(face, abKey));

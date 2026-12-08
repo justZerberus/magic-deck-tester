@@ -2,7 +2,7 @@
 // (802.4), first-strike damage step (510.4), damage divided among blockers as the attacker's controller chooses (510.1c).
 import { ch, is, hasKw, opponents, apnap, sick, log, thisTurn } from './state.js';
 import { ask } from './ask.js';
-import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom } from './ops.js';
+import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom, tap } from './ops.js';
 import { support } from './forge/registry.js';
 import { cantBlock, cantBeBlockedBy, mustAttack, cantAttack, goadedBy } from './statics.js';
 import { valid } from './forge/eval.js';
@@ -61,7 +61,7 @@ export function declareAttackers(s) {
       : must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich' : null) });
   for (const { id, target } of decl) {
     const o = s.objs[id];
-    if (!hasKw(ch(s, o), 'Vigilance')) o.tapped = true; // 508.1f
+    if (!hasKw(ch(s, o), 'Vigilance')) tap(s, o.id); // 508.1f
     s.combat.attackers[id] = { target: isPlayerRef(target) ? target : +target, blockers: [], blocked: false };
   }
   (thisTurn(s).attacked ||= []).push(...decl.map(d => [+d.id, a])); // Count$AttackersDeclared

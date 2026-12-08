@@ -4,7 +4,7 @@
 import { effect, affectedObjects, affectedPlayers, atEOT, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf } from '../ability.js';
 import { amount, valid, defined, CMP, hasSubtype, chosenOf } from '../eval.js';
 import { svarParams } from '../parse.js';
-import { createToken, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime } from '../../ops.js';
+import { createToken, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
 import { ch, log, newObj, opponents, living, apnap } from '../../state.js';
 import { leave } from '../../sba.js';
@@ -73,7 +73,7 @@ effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddK
     o.ctrlTs = s.ts++; // later than the statics in play (613.7, controlLayer)
     if (o.ctrl !== to) o.since = s.turn.n; // 302.6: a new controller
     o.ctrl = to;
-    if (p.Untap === 'True') o.tapped = false;
+    if (p.Untap === 'True') untap(s, id);
     const lose = (p.LoseControl || '').split(',');
     if (lose.length && lose[0]) s.effects.push({ ts: s.ts++, ids: [], mod: {}, control: { id, prev, to, src: sa.src }, until: lose.includes('EOT') ? 'eot' : null, endIf: lose });
     // shortcut: granted keywords end with the turn (EOT) or never, not with other ways of losing control
