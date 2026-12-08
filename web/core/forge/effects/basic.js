@@ -35,15 +35,26 @@ effect('Mill', ['NumCards', 'Defined', 'RememberMilled', 'Optional'], (s, sa, p)
 });
 
 // Mana abilities resolve immediately (605.3); sa.manaSyms is the option picked by the payment plan.
-effect('Mana', ['Produced', 'Amount', 'RestrictValid'], (s, sa, p) => {
-  const pl = s.players[sa.ctrl], add = c => (p.RestrictValid ? (pl.restricted ||= []).push({ c, valid: p.RestrictValid, src: sa.src }) : pl.pool[c]++); // 106.6
+effect('Mana', ['Produced', 'Amount', 'RestrictValid', 'Defined'], (s, sa, p) => {
+  const seat = p.Defined ? affectedPlayers(s, sa, p)[0] ?? sa.ctrl : sa.ctrl; // "its controller adds an additional {G}"
+  const pl = s.players[seat], add = c => (p.RestrictValid ? (pl.restricted ||= []).push({ c, valid: p.RestrictValid, src: sa.src }) : pl.pool[c]++); // 106.6
   if (sa.manaSyms) { for (const c of sa.manaSyms) add(c); return; }
-  const opts = produced(s, sa.ctrl, { ...p, Amount: String(amount(s, sa, p.Amount ?? 1)) }, chosenOf(s, sa)) || [];
+  const opts = produced(s, seat, { ...p, Amount: String(amount(s, sa, p.Amount ?? 1)) }, chosenOf(s, sa)) || [];
   let i = 0;
   if (opts.length > 1) {
-    [i] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Welches Mana?', options: opts.map((o, j) => ({ i: j, label: o.map(c => `{${c}}`).join('') })), min: 1, max: 1, default: [0] });
+    [i] = ask(s, { seat, kind: 'mode', prompt: 'Welches Mana?', options: opts.map((o, j) => ({ i: j, label: o.map(c => `{${c}}`).join('') })), min: 1, max: 1, default: [0] });
   }
   for (const c of opts[i] || []) add(c);
+});
+
+/** "Add one mana of any type that land produced" (Mana Reflection, Zendikar Resurgent): from what the trigger's source made. */
+effect('ManaReflected', ['ColorOrType', 'ReflectProperty', 'Defined'], (s, sa, p) => {
+  if (p.ReflectProperty !== 'Produced') throw new Error(`ManaReflected ReflectProperty$ ${p.ReflectProperty} nicht unterstützt`); // shortcut: only "that land produced"
+  const seat = affectedPlayers(s, sa, p, 'You')[0] ?? sa.ctrl;
+  const opts = [...new Set(sa.trig?.Produced || [])].filter(c => p.ColorOrType === 'Type' || c !== 'C'); // colorless is a type, not a color (105.1)
+  if (!opts.length) return;
+  const [i] = opts.length > 1 ? ask(s, { seat, kind: 'mode', prompt: 'Welches Mana?', options: opts.map((c, j) => ({ i: j, label: `{${c}}` })), min: 1, max: 1, default: [0] }) : [0];
+  s.players[seat].pool[opts[i]]++;
 });
 
 effect('Cleanup', ['ClearRemembered', 'ClearImprinted', 'ClearChosenCard', 'ClearChosenType', 'ClearNamedCard'], (s, sa, p) => {

@@ -7,7 +7,7 @@ import { move, vanish } from './zones.js';
 import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave } from './sba.js';
-import { putOnStack, conditionHolds, triggersOf } from './triggers.js';
+import { putOnStack, conditionHolds, triggersOf, tappedForMana } from './triggers.js';
 import { cantUntap } from './replace.js';
 import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost } from './keywords.js';
@@ -910,6 +910,7 @@ function runMana(s, seat, o, abKey, syms) {
   const sa = runtime(s, { src: o.id, ctrl: seat, def: o.def, face: o.face, ab: abKey, extraSvars: g?.svars });
   sa.manaSyms = syms;
   execute(s, sa, abKey === 'L' ? [{ key: 'L', p }] : nodes(face, abKey));
+  if (cost.some(x => x.kind === 'T')) tappedForMana(s, o.id, seat, syms); // 106.12: "tapped for mana"
   if (cost.some(x => x.kind === 'Sac' && x.self)) sacrifice(s, o.id);
 }
 

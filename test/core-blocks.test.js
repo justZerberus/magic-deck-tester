@@ -874,3 +874,18 @@ test('blocks: play permissions (601.3b): any type of mana (Hostage Taker), witho
   assert.ok(!legalActions(s, 0).some(a => a.type === 'cast' && a.id === bears[1]), 'one creature spell');
   assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Shock', 'exile')), 'and one instant');
 });
+
+test('blocks: "tapped for mana" (106.12): Mana Flare and Wild Growth add mana at once (605.4a), Manabarbs triggers normally', () => {
+  let s = table([{ battlefield: ['Mana Flare', 'Forest'] }, {}]);
+  s = act(s, 0, { type: 'mana', id: find(s, 'Forest') });
+  assert.equal(s.players[0].pool.G, 2);
+  s = table([{ battlefield: ['Wild Growth', 'Forest'] }, {}]);
+  s.objs[find(s, 'Wild Growth')].attachedTo = find(s, 'Forest');
+  s = act(s, 0, { type: 'mana', id: find(s, 'Forest') });
+  assert.equal(s.players[0].pool.G, 2);
+  s = table([{ battlefield: ['Manabarbs', 'Forest'] }, {}]);
+  s = act(s, 0, { type: 'mana', id: find(s, 'Forest') });
+  assert.equal(s.stack.length, 1, 'not a mana ability: on the stack');
+  s = drain(s);
+  assert.equal(s.players[0].life, 39);
+});

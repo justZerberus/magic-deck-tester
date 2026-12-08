@@ -9,7 +9,7 @@ import { ask, Illegal } from './ask.js';
 import { obj } from './zones.js';
 import { valid, amount, conditionsHold, CMP } from './forge/eval.js';
 import { support } from './forge/registry.js';
-import { chooseTargets, runtime, nodes, paramsOf, apiOf } from './forge/ability.js';
+import { chooseTargets, runtime, nodes, paramsOf, apiOf, execute } from './forge/ability.js';
 import { playerRef, isPlayerRef } from './ops.js';
 import { kwTriggers } from './keywords.js';
 import { activeStatics, readOnly } from './statics.js';
@@ -108,6 +108,8 @@ mode('LifeGained', ['ValidPlayer'], 'LifeGained', (s, t, ev, ctx) => (v(s, playe
 mode('LifeLost', ['ValidPlayer'], 'LifeLost', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('Sacrificed', ['ValidCard', 'ValidPlayer'], 'Sacrificed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
 mode('Destroyed', ['ValidCards'], 'Destroyed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCards, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
+mode('TapsForMana', ['ValidCard', 'Activator'], 'TapsForMana', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.Activator, ctx)
+  ? { Card: [ev.card], Activator: [playerRef(ev.player)], Player: [playerRef(ev.player)], Produced: ev.produced } : null));
 mode('Connives', ['ValidCard'], 'Connives', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('Explores', ['ValidCard', 'ValidExplored'], 'Explores', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.ValidExplored || (ev.explored != null && v(s, ev.explored, t.ValidExplored, ctx)))
   ? { Card: [ev.card], Explored: ev.explored != null ? [ev.explored] : [], Player: [playerRef(ev.player)] } : null));
@@ -258,6 +260,27 @@ function collectNow(s) {
     }
   }
   s.left = [];
+}
+
+/**
+ * A permanent was tapped for mana (106.12). "Whenever … is tapped for mana, add …" is a mana ability itself (605.1b) and
+ * resolves at once (605.4a, Forge Static$ True); other such triggers ("Manabarbs deals 1 damage") use the stack (event).
+ */
+export function tappedForMana(s, src, seat, produced) {
+  const ev = { type: 'TapsForMana', card: src, player: seat, produced };
+  for (const id of [...s.battlefield]) {
+    const o = s.objs[id];
+    if (!o) continue;
+    for (const { key, t, svars } of triggersOf(s, o)) {
+      if (t.Mode !== 'TapsForMana' || t.Static !== 'True') continue;
+      const ctx = { src: id, ctrl: o.ctrl, svars, remembered: [] };
+      const data = MODES.TapsForMana.match(s, t, ev, ctx);
+      if (!data || !conditionHolds(s, t, { ...ctx, trig: data })) continue;
+      const sa = runtime(s, { src: id, ctrl: o.ctrl, def: o.def, face: o.face || 0, ab: t.Execute, data, extraSvars: /^[KG]:/.test(key) ? svars : null, ability: true });
+      execute(s, sa, nodes(sa.face, t.Execute));
+    }
+  }
+  s.events.push(ev);
 }
 
 /** 603.3b: put waiting triggered abilities on the stack, APNAP, each player choosing the order of their own. True if any. */
