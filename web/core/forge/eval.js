@@ -23,6 +23,9 @@ const creatureTypesOf = c => (c.keywords.includes('Changeling') ? ['*'] : c.subt
 
 // Card properties ("Creature.<prop>+<prop>"); value: (s, o, c, sa, arg) -> boolean.
 const PROPS = {
+  IsPrepared: (s, o) => o.prepared != null, prepared: (s, o) => o.prepared != null, // 723.3
+  IsSuspected: (s, o) => s.effects.some(e => e.suspect && e.ids.includes(o.id)), // 701.60
+  IsSolved: (s, o) => !!o.solved, // 702.169
   goaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)), // 701.15
   IsGoaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)),
   ExiledWithSource: (s, o, c, sa) => o.exiledWith != null && o.exiledWith === sa.src, // 406.6, 607.2a
@@ -329,9 +332,10 @@ function countBase(s, sa, e) {
         .filter(t => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].includes(t))).size;
       case 'AttackersDeclared': return new Set((thisTurn(s).attacked || []).filter(([, seat]) => seat === sa.ctrl).map(([id]) => id)).size; // creatures you attacked with this turn
       case 'StormCount': return Math.max(0, (thisTurn(s).cast || []).length - 1); // 702.40a: spells cast before it this turn
-      case 'ThisTurnCast_Card': return (thisTurn(s).cast || []).filter(id => valid(s, id, `Card${arg.trim()}`, sa)).length; // ids of the spells as cast (LKI)
       default: {
         const te = `${what}${arg}`.match(/^ThisTurnEntered_([A-Za-z]+)(?:_from_([A-Za-z]+))?_(.+)$/); // "ThisTurnEntered_Graveyard_from_Battlefield_Creature.YouCtrl"
+        const tc = `${what}${arg}`.match(/^ThisTurnCast_(.+)$/); // "ThisTurnCast_Instant.YouCtrl,Sorcery.YouCtrl": spells cast this turn (ids as cast, LKI)
+        if (tc) return (thisTurn(s).cast || []).filter(id => valid(s, id, tc[1].trim(), sa)).length;
         if (te) return (thisTurn(s).moved || []).filter(([id, from, to]) => to === ZONES[te[1]] && (!te[2] || from === ZONES[te[2]]) && valid(s, id, te[3].trim(), sa)).length;
         throw new Error(`Count$${what} nicht unterstützt`);
       }
@@ -365,7 +369,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
   'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
   ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal', 'HasPropertyisMonarch'].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
-  'count:CardCounters', 'count:LifeYouGainedThisTurn', 'count:Kicked', 'count:ThisTurnCast_Card', 'count:StormCount',
+  'count:CardCounters', 'count:LifeYouGainedThisTurn', 'count:Kicked', 'count:ThisTurnCast', 'count:StormCount',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered');
 support('valid:sharesCreatureTypeWith', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',

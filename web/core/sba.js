@@ -22,7 +22,7 @@ export function sba(s) {
   }
   for (const o of Object.values(s.objs)) {
     if (o.token && o.zone !== 'battlefield') vanishIds.push(o.id); // 704.5d
-    if (o.copy && o.zone !== 'stack') vanishIds.push(o.id); // 704.5e
+    if (o.copy && o.zone !== 'stack' && !(o.prepareOf != null && s.objs[o.prepareOf]?.prepared === o.id)) vanishIds.push(o.id); // 704.5e; 723.3c: a prepare copy stays while prepared
   }
   const legends = new Map();
   let annihilated = false;

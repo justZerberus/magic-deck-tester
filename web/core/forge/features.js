@@ -40,6 +40,8 @@ function countFeats(v, types, out) {
   if (!m) { if (!/^-?\d+$/.test(v.trim())) out.add('count:?'); return; }
   const te = m[1] === 'Count' && v.match(/^Count\$ThisTurnEntered_[A-Za-z]+(?:_from_[A-Za-z]+)?_([^/ ]+)/); // one feature, plus its Valid
   if (te) { out.add('count:ThisTurnEntered'); validFeats(te[1], types, out); return; }
+  const tc = m[1] === 'Count' && v.match(/^Count\$ThisTurnCast_([^/ ]+)/); // "Count$ThisTurnCast_Instant.YouCtrl,Sorcery.YouCtrl"
+  if (tc) { out.add('count:ThisTurnCast'); validFeats(tc[1], types, out); return; }
   out.add(m[1] === 'Count' ? `count:${m[2]}` : `count:${m[1]}.${m[2]}`);
   if (m[1] === 'Remembered' && m[2] === 'Valid') validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
   if (m[1] === 'Count' && /^Valid/.test(m[2])) {
@@ -77,6 +79,8 @@ function walk(p, kind, face, types, out, seen) {
       }
       continue;
     }
+    if (/^(Count|Number|Remembered|Targeted|TriggerCount|SVar|PlayerCount\w+)\$/.test(v)) { countFeats(v, types, out); continue; } // inline amount: "CheckSVar$ Count$…"
+    if (pk === 'Attributes') for (const a of v.split(',')) out.add(`attr:${a.trim()}`); // AlterAttribute: each designation must be known
     if (VALID.test(pk)) validFeats(v, types, out);
     else if (DEFINED.test(pk)) out.add(`defined:${v.split(/[ .,&]/)[0]}`);
     else if (pk === 'Condition') out.add(`cond:${v}`);

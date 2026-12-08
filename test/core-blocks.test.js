@@ -654,3 +654,32 @@ test('blocks: "cast from a graveyard" (Ash Zealot), "when that creature dies thi
   assert.equal(s.players[1].graveyard.length, 0, 'its controller\'s graveyard is exiled');
   assert.ok(find(s, 'Hill Giant', 'exile'));
 });
+
+test('blocks: prepared (723.3, Abigale), suspected (701.60, Person of Interest), solved (702.169, Case of the Ransacked Lab)', () => {
+  let s = table([{ hand: ['Grizzly Bears'], battlefield: ['Abigale, Poet Laureate', ...lands('Forest', 2), ...lands('Plains', 3)] }, {}]);
+  const ab = find(s, 'Abigale, Poet Laureate');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') }));
+  const copy = s.objs[ab].prepared;
+  assert.ok(copy != null && s.objs[copy].zone === 'exile', 'a copy of the prepare spell waits in exile');
+  const a = legalActions(s, 0).find(x => x.type === 'cast' && x.id === copy);
+  assert.ok(a, 'its controller may cast it');
+  s = act(s, 0, a);
+  assert.equal(s.objs[ab].prepared, undefined, 'unprepared as it is cast');
+  s = drain(answer(s, [find(s, 'Grizzly Bears')]));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.P1P1, 1);
+  assert.ok(!Object.values(s.objs).some(o => o.prepareOf != null), 'the copy is gone');
+
+  s = table([{ hand: ['Person of Interest'], battlefield: lands('Mountain', 4) }, { battlefield: ['Grizzly Bears'] }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Person of Interest') }));
+  const poi = s.objs[find(s, 'Person of Interest')];
+  assert.ok(ch(s, poi).keywords.includes('Menace') && !canBlock(s, poi, s.objs[find(s, 'Grizzly Bears')]), 'menace, can\'t block');
+  assert.ok(valid(s, poi.id, 'Creature.IsSuspected', { ctrl: 0, src: poi.id }));
+
+  s = table([{ hand: lands('Shock', 5).map(() => 'Shock'), battlefield: [...lands('Mountain', 5), 'Case of the Ransacked Lab'], library: lands('Mountain', 3) }, {}]);
+  for (let i = 0; i < 4; i++) s = drain(answer(act(s, 0, { type: 'cast', id: s.players[0].hand[0] }), ['p1']));
+  s = toStep(s, 0, 'end');
+  const lab = s.objs[find(s, 'Case of the Ransacked Lab')];
+  assert.ok(lab.solved, 'solved at the end step: four spells this turn');
+  s = drain(answer(act(s, 0, { type: 'cast', id: s.players[0].hand[0] }), ['p1']));
+  assert.equal(s.players[0].hand.length, 1, 'solved: draws a card');
+});

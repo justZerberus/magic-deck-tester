@@ -294,7 +294,7 @@ export const isPermanentFace = f => f.types.some(t => PERMANENT.includes(t)); //
 export function spellOptions(s, o) {
   const d = def(o.def);
   if (!d) return [];
-  const faces = ['Split', 'Modal', 'Adventure', 'Omen'].includes(d.mode) ? [0, 1] : [0]; // 716.3, 721.3: normally or as Adventure/Omen
+  const faces = o.prepareOf != null ? [1] : ['Split', 'Modal', 'Adventure', 'Omen'].includes(d.mode) ? [0, 1] : [0]; // 716.3, 721.3: normally or as Adventure/Omen; 723.3c the prepare spell
   const out = [];
   for (const f of faces) {
     const face = d.faces[f];
@@ -305,7 +305,7 @@ export function spellOptions(s, o) {
     const enchant = face.keywords.find(k => k.startsWith('Enchant:'));
     const abs = isPermanentFace(face) ? [sp.find(([p]) => p.SP === 'Attach')?.[1] ?? (enchant ? `K:${enchant}` : null)] : sp.map(([, k]) => k);
     for (const ab of abs) {
-      out.push({ type: 'cast', face: f, ab, zone: 'hand' });
+      out.push({ type: 'cast', face: f, ab, zone: o.prepareOf != null ? 'exile' : 'hand' });
       for (const a of [...kwAltCosts(face.keywords), ...ownAltCosts(face)]) out.push({ type: 'cast', face: f, ab, zone: a.zone || 'hand', alt: a.alt });
       if (d.mode === 'Adventure' && f === 0) out.push({ type: 'cast', face: 0, ab, zone: 'exile', adventure: true }); // 716.3d: not as an Adventure again
     }
@@ -417,6 +417,7 @@ hooks.castNow = (s, seat, id, { free = false, check = false, extra = {}, alt = u
 
 function cast(s, seat, o, opt, parts, extra = {}) {
   const from = o.zone, card = o.card;
+  if (o.prepareOf != null && s.objs[o.prepareOf]) delete s.objs[o.prepareOf].prepared; // 723.3c: unprepared as the copy becomes cast
   let face = def(o.def).faces[opt.face];
   const down = opt.alt && kwAltCosts(face.keywords).find(a => a.alt === opt.alt)?.faceDown ? (opt.alt === 'Disguise' ? '@facedown-ward' : '@facedown') : undefined; // 702.37c
   const sp = Object.assign(move(s, o.id, 'stack', { ctrl: seat, face: opt.face, faceDown: down }), extra); // 601.2a
@@ -757,7 +758,7 @@ hooks.payUnless = (s, seat, costStr, sa, p) => {
   return true;
 };
 
-support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
+support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
   'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PlayerTurn', 'api:*.Ultimate');
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -924,7 +925,7 @@ function actionsOf(s, seat) {
   const p = s.players[seat];
   const may = mayPlayStatics(s);
   const others = may.length ? [...s.exile, ...s.players.filter(x => x !== p).flatMap(x => x.graveyard)] : []; // 601.3b: cards you may play from elsewhere
-  const adventures = s.exile.filter(id => s.objs[id].onAdventure && s.objs[id].owner === seat && !others.includes(id)); // 716.3d
+  const adventures = s.exile.filter(id => (s.objs[id].onAdventure || s.objs[id].prepareOf != null) && s.objs[id].owner === seat && !others.includes(id)); // 716.3d, 723.3c
   for (const id of [...p.hand, ...p.graveyard, ...s.command.filter(id => s.objs[id].owner === seat), ...others, ...adventures]) {
     const o = s.objs[id];
     for (const opt of spellOptions(s, o)) {

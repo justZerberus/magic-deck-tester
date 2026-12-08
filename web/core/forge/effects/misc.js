@@ -369,6 +369,35 @@ function prominentFoe(s, seat) {
   return Object.keys(n).sort((a, b) => n[b] - n[a])[0] ?? 'W';
 }
 
+/** Designations (Forge AlterAttribute): prepared (723.3), suspected (701.60), solved (702.169). Activate$ False removes one. */
+effect('AlterAttribute', ['Attributes', 'Defined', 'Activate'], (s, sa, p) => {
+  const on = p.Activate !== 'False';
+  for (const id of affectedObjects(s, sa, p)) {
+    const o = s.objs[id];
+    if (o?.zone !== 'battlefield') continue;
+    for (const a of p.Attributes.split(',').map(x => x.trim())) {
+      if (a === 'Prepared') prepare(s, o, on);
+      else if (a === 'Suspected') {
+        const had = s.effects.some(e => e.suspect && e.ids.includes(id));
+        if (on && !had) s.effects.push({ ts: s.ts++, ids: [id], mod: { AddKeyword: ['Menace', "CARDNAME can't block."] }, suspect: true, until: null }); // 701.60c, d
+        if (!on) s.effects = s.effects.filter(e => !(e.suspect && e.ids.includes(id)));
+        if (on !== had) log(s, `${ch(s, o).name} ist ${on ? 'verdächtig' : 'nicht mehr verdächtig'}`);
+      } else if (a === 'Solved') { if (on && !o.solved) log(s, `${ch(s, o).name} ist gelöst`); o.solved = on; }
+      else throw new Error(`AlterAttribute ${a} nicht unterstützt`);
+    }
+  }
+});
+/** 723.3a, c: a permanent with a prepare spell becomes prepared: a copy of the prepare spell waits in exile, its controller may cast it. */
+function prepare(s, o, on) {
+  if (!on) { delete o.prepared; return; } // the copy ceases to exist (sba.js)
+  if (def(o.def)?.mode !== 'Prepare' || o.prepared != null) return;
+  const c = newObj(s, { card: null, def: o.def, face: 1, owner: o.ctrl, ctrl: o.ctrl, zone: 'exile', copy: true, prepareOf: o.id });
+  s.exile.push(c.id);
+  o.prepared = c.id;
+  log(s, `${ch(s, o).name} ist vorbereitet`);
+}
+support('attr:Prepared', 'attr:Suspected', 'attr:Solved');
+
 effect('TapOrUntap', ['Defined'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p)) {
     const o = s.objs[id];
