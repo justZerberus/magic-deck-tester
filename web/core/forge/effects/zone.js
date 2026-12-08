@@ -11,20 +11,22 @@ import { modOf } from '../../statics.js';
 import { svarParams } from '../parse.js';
 import { shuffle } from '../../rng.js';
 import { def } from '../../db.js';
+/** Forge LibraryPosition$: -1 the bottom, N > 0 that many cards from the top, else the top. */
+const libPos = v => (v === '-1' ? 'bottom' : +v > 0 ? +v : 'top');
 
 const Z = { Library: 'library', Hand: 'hand', Graveyard: 'graveyard', Battlefield: 'battlefield', Exile: 'exile', Stack: 'stack', Command: 'command' };
 const zones = v => (v || '').split(',').map(z => Z[z.trim()]).filter(Boolean);
 
 function moveOpts(s, sa, p) {
-  return { tapped: p.Tapped === 'True', pos: p.LibraryPosition === '-1' ? 'bottom' : 'top', ctrl: p.GainControl ? sa.ctrl : undefined, by: sa.src,
+  return { tapped: p.Tapped === 'True', pos: libPos(p.LibraryPosition), ctrl: p.GainControl ? sa.ctrl : undefined, by: sa.src,
     faceDown: p.ExileFaceDown === 'True' && p.Destination === 'Exile' ? '@facedown' : undefined }; // 406.3: exiled face down
 }
 
 /** "… into your hand or on the bottom of your library" (DestinationAlternative): the owner, or AlternativeDecider, chooses. */
 function destination(s, sa, p, ids) {
-  const main = { dest: Z[p.Destination], pos: p.LibraryPosition === '-1' ? 'bottom' : 'top' };
+  const main = { dest: Z[p.Destination], pos: libPos(p.LibraryPosition) };
   if (!p.DestinationAlternative || !ids.length) return main;
-  const alt = { dest: Z[p.DestinationAlternative], pos: p.LibraryPositionAlternative === '-1' ? 'bottom' : 'top' };
+  const alt = { dest: Z[p.DestinationAlternative], pos: libPos(p.LibraryPositionAlternative) };
   const seat = p.AlternativeDecider ? defined(s, sa, p.AlternativeDecider).filter(isPlayerRef).map(seatOf)[0] : s.objs[ids[0]]?.owner ?? sa.ctrl;
   if (seat == null) return main;
   const label = d => (d.dest === 'library' ? `Bibliothek ${d.pos === 'bottom' ? 'unten' : 'oben'}` : ZONE[d.dest]);

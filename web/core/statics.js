@@ -427,3 +427,8 @@ zoneHooks.lifeLocked = (s, seat, dir) => readOnly(s, () => ['CantChangeLife', di
   try { return !st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa); } catch { return false; }
 })));
 support(...['CantChangeLife', 'CantGainLife', 'CantLoseLife'].flatMap(m => [`static:${m}`, `static:${m}.ValidPlayer`]));
+/** "… can't draw cards" / "… can't draw more than one card each turn" (Forge CantDraw, DrawLimit$): the draw doesn't happen (121.3). */
+zoneHooks.cantDraw = (s, seat) => readOnly(s, () => activeStatics(s, 'CantDraw').some(({ st, sa }) => {
+  try { return (!st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa)) && (st.DrawLimit == null || (s.players[seat].drawn || 0) >= +st.DrawLimit); } catch { return false; }
+}));
+support('static:CantDraw', 'static:CantDraw.ValidPlayer', 'static:CantDraw.DrawLimit');

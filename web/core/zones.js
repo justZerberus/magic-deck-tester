@@ -58,7 +58,7 @@ export function phaseIn(s, seat) {
 export const hooks = { moving: null, entering: null, damage: null, lifeLocked: null }; // lifeLocked: statics.js
 
 /**
- * Move object `id` to zone `to` (for library/hand/graveyard: its owner's). opts: {ctrl, pos: 'top'|'bottom', tapped, face, carry}
+ * Move object `id` to zone `to` (for library/hand/graveyard: its owner's). opts: {ctrl, pos: 'top'|'bottom'|index, tapped, face, carry}
  * (carry: properties the new permanent keeps from the spell, e.g. kicked, x).
  * Returns the new object (or null if a commander went to the command zone instead, or a token ceased to exist).
  */
@@ -96,7 +96,8 @@ export function move(s, id, to, opts = {}) {
   s.events.push({ type: 'ChangesZone', id: n.id, old: id, origin: o.zone, destination: to });
   if (o.zone === 'battlefield') { s.left.push(id); const t = thisTurn(s); if (!(t.leftCtrl ||= []).includes(o.ctrl)) t.leftCtrl.push(o.ctrl); } // 603.10a look-back; revolt
   const list = zoneOf(s, to, n.owner);
-  if (to === 'library' && opts.pos !== 'bottom') list.unshift(n.id); // index 0 is the top
+  if (to === 'library' && typeof opts.pos === 'number') list.splice(opts.pos, 0, n.id); // "seventh from the top": LibraryPosition$ 6
+  else if (to === 'library' && opts.pos !== 'bottom') list.unshift(n.id); // index 0 is the top
   else list.push(n.id); // stack: last is the top
   if (!HIDDEN.includes(o.zone) || !HIDDEN.includes(to)) log(s, `${n.hidden ? 'Verdeckte Karte' : s.lki[id].name || def(n.def)?.name}: ${ZONE[o.zone]} → ${ZONE[to]}`); // hidden moves stay out of the public log
   return n;

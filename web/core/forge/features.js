@@ -13,7 +13,7 @@ const COST = /^(?:Cost|UnlessCost|MayPlayAltManaCost)$/;
 const HEADS = { SP: 'api', AB: 'api', DB: 'api', ST: 'api', Mode: 'trig', Event: 'repl' };
 const CMP = /^([A-Za-z]+?)(EQ|NE|LT|LE|GT|GE)/;
 // Words in Valid expressions that name a kind of object rather than a property ("Card.Self", "Player.Opponent").
-const OBJECT_WORDS = new Set(['Card', 'Permanent', 'Spell', 'Any', 'Player', 'Opponent', 'You', 'Emblem', 'Ability', 'Activated', 'Triggered', 'Object', 'SpellAbility']);
+const OBJECT_WORDS = new Set(['Card', 'Permanent', 'Spell', 'Any', 'Player', 'Opponent', 'You', 'Emblem', 'Ability', 'Activated', 'Triggered', 'Object', 'SpellAbility', 'Effect']);
 const COLORS = new Set(['White', 'Blue', 'Black', 'Red', 'Green']);
 
 /** Feature names of one Valid property: "cmcLE2" -> cmc#cmp, "nonLand" -> nonType, "Goblin" -> Type. */
@@ -56,6 +56,7 @@ function countFeats(v, types, out, svars = {}, seen = new Set()) {
     if (fn) out.add(`count:Valid$${fn}`);
   }
   for (const op of v.matchAll(/\/(\w+)\./g)) out.add(`countop:${op[1]}`);
+  if (m[1] === 'SVar' && m[2] in svars && !seen.has(m[2])) { seen.add(m[2]); countFeats(svars[m[2]], types, out, svars, seen); } // "SVar$Y/Plus.Z"
   for (const w of v.slice(m[0].length).split(/[^A-Za-z0-9_]+/)) if (w in svars && !seen.has(w)) { seen.add(w); countFeats(svars[w], types, out, svars, seen); }
 }
 

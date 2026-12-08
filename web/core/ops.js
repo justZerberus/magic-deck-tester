@@ -12,6 +12,7 @@ export { P as playerRef };
 export function draw(s, seat, n = 1, stepDraw = false) {
   const p = s.players[seat];
   for (let i = 0; i < n; i++) {
+    if (zoneHooks.cantDraw?.(s, seat)) continue; // 121.3
     if (zoneHooks.drawing?.(s, seat, stepDraw && i === 0)) continue; // 614.1: "if you would draw a card, … instead"; dredge (702.52a)
     if (!p.library.length) { p.drewEmpty = true; continue; } // 704.5b
     const c = move(s, p.library[0], 'hand');
@@ -64,7 +65,7 @@ export function dealDamages(s, list) {
   }
   for (const [seat, n] of lifelink) gainLife(s, seat, n); // 702.15b
   const done = ds.filter(d => d.dealt > 0).map(d => ({ source: d.src, target: d.target, amount: d.dealt, combat: !!d.combat }));
-  if (s.turn) (thisTurn(s).damage ||= []).push(...done.map(d => [d.source, d.target, d.combat])); // "was dealt damage this turn", "damaged by"
+  if (s.turn) (thisTurn(s).damage ||= []).push(...done.map(d => [d.source, d.target, d.combat, d.amount])); // "was dealt damage this turn", "damaged by"
   for (const t of new Set(done.map(d => d.target))) s.events.push({ type: 'DamageBatch', deals: done.filter(d => d.target === t) }); // "is dealt damage by one or more sources"
   for (const src of new Set(done.map(d => d.source))) s.events.push({ type: 'DamageDealtBatch', deals: done.filter(d => d.source === src) }); // "deals damage to one or more …"
   return ds.map(d => d.dealt);

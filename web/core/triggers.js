@@ -56,9 +56,9 @@ const lastTurnOk = (s, t) => (!t.WerewolfTransformCondition || s.turn.lastSpells
   && (!t.WerewolfUntransformCondition || s.turn.lastSpells?.some(n => n >= 2)); // "if a player cast two or more spells last turn"
 mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep', 'WerewolfTransformCondition', 'WerewolfUntransformCondition'], 'Phase', (s, t, ev, ctx) => !(t.FirstUpkeep === 'True' && ev.extra) && lastTurnOk(s, t) &&
   (t.Phase || 'Upkeep').split(',').some(p => PHASES[ev.step].includes(p.trim())) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
-mode('Attacks', ['ValidCard', 'Attacked', 'Alone', 'FirstAttack'], 'Attacks', (s, t, ev, ctx) => {
+mode('Attacks', ['ValidCard', 'Attacked', 'Alone', 'FirstAttack', 'FirstCombat'], 'Attacks', (s, t, ev, ctx) => {
   if (!v(s, ev.attacker, t.ValidCard, ctx) || (t.Attacked && !v(s, ev.target, t.Attacked, ctx))) return null;
-  if ((t.Alone && ev.count !== 1) || (t.FirstAttack === 'True' && !ev.first)) return null; // "attacks for the first time each turn"
+  if ((t.Alone && ev.count !== 1) || (t.FirstAttack === 'True' && !ev.first) || (t.FirstCombat === 'True' && ev.firstCombat === false)) return null; // "attacks for the first time each turn", "during the first combat phase"
   return { Attacker: [ev.attacker], AttackerLKICopy: [ev.attacker], Card: [ev.attacker], Defender: [ev.target], DefendingPlayer: [playerRef(ev.defender)], Attacked: [ev.target] };
 });
 mode('AttackersDeclared', ['AttackingPlayer', 'ValidAttackers', 'AttackedTarget'], 'AttackersDeclared', (s, t, ev, ctx) => {
@@ -248,7 +248,7 @@ function collectNow(s) {
   for (const { o, zone } of candidates(s)) {
     for (const { key, t, svars } of triggersOf(s, o)) {
       const m = MODES[t.Mode];
-      if (!m || t.Static === 'True') continue;
+      if (!m || (t.Static === 'True' && t.Mode === 'TapsForMana')) continue; // that one resolves as the mana is made (tappedForMana)
       if (!o.effect && !homeZones(t).includes(zone)) continue;
       const ctx = { src: o.id, ctrl: o.ctrl, svars, remembered: [] };
       for (const ev of events) {
@@ -261,6 +261,11 @@ function collectNow(s) {
           continue;
         }
         if (!data) continue;
+        if (t.Static === 'True') { // Forge static trigger: bookkeeping that happens at once, without the stack ("note the spell was cast")
+          try { const sa = runtime(s, { src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, ab: t.Execute, data, extraSvars: /^[KG]:/.test(key) ? svars : null, ability: true }); execute(s, sa, nodes(sa.face, t.Execute)); }
+          catch (e) { if (e instanceof Illegal || e.q) throw e; log(s, `Nicht automatisch: Auslöser ${def(o.def)?.name}: ${e.message}`); }
+          continue;
+        }
         if (t.ActivationLimit) { const n = (thisTurn(s).triggered ||= {}), tk = `${o.id}:${key}`; if ((n[tk] || 0) >= +t.ActivationLimit) continue; n[tk] = (n[tk] || 0) + 1; } // "triggers only once each turn"
         for (let k = 1 + extraTriggers(s, o, t, ev); k > 0; k--)
           s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) ? svars : null, data, // keyword and granted triggers bring their svars

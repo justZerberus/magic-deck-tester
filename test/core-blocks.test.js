@@ -1775,3 +1775,31 @@ test('blocks: mana that does something when spent (Path of Ancestry: scry, Opal 
   o = drain(act(o, 0, { type: 'cast', id: find(o, 'Llanowar Elves', 'command') }));
   assert.equal(o.objs[find(o, 'Llanowar Elves', 'battlefield')].counters.P1P1, 1, 'cast from the command zone once');
 });
+
+test('blocks: reveal if it matches (Herald\'s Horn), draw limit (Narset), "each opponent attacking that player" (Curse of Vitality), spells on the stack (Approach of the Second Sun), poison, most damage to one opponent', () => {
+  const horn = top => { let h = table([{ battlefield: ["Herald's Horn"], library: [top, 'Forest', 'Forest'] }, {}], { step: 'untap' });
+    h.objs[find(h, "Herald's Horn")].chosen = { type: 'Elf' };
+    for (let i = 0; i < 20 && h.turn.step !== 'main1'; i++) h = h.decision ? answerDefault(h) : pass(h);
+    return h.players[0].hand.map(id => ch(h, h.objs[id]).name); };
+  assert.deepEqual([horn('Llanowar Elves'), horn('Grizzly Bears')], [['Llanowar Elves', 'Forest'], ['Grizzly Bears']]);
+
+  const n = table([{ battlefield: ['Narset, Parter of Veils'] }, {}]);
+  draw(n, 1, 3); draw(n, 0, 2);
+  assert.deepEqual([n.players[1].hand.length, n.players[0].hand.length], [1, 2], 'only opponents, one card each turn');
+
+  let c = table([{ battlefield: ['Grizzly Bears'] }, {}, { battlefield: ['Curse of Vitality'] }], { step: 'begincombat' });
+  c.objs[find(c, 'Curse of Vitality')].attachedTo = 'p1';
+  while (c.decision?.ask.kind !== 'attackers') c = c.decision ? answerDefault(c) : pass(c);
+  c = drain(answer(c, [{ id: find(c, 'Grizzly Bears'), target: 'p1' }]));
+  assert.deepEqual(c.players.map(p => p.life), [42, 40, 42]);
+
+  let a = table([{ hand: ['Approach of the Second Sun', 'Approach of the Second Sun'], battlefield: lands('Plains', 14), library: lands('Wastes', 10) }, {}]);
+  a = drain(act(a, 0, { type: 'cast', id: find(a, 'Approach of the Second Sun', 'hand') }));
+  assert.deepEqual([a.players[0].life, a.players[0].library.indexOf(find(a, 'Approach of the Second Sun', 'library'))], [47, 6], 'the first: 7 life, seventh from the top');
+  a = drain(act(a, 0, { type: 'cast', id: find(a, 'Approach of the Second Sun', 'hand') }));
+  assert.ok(a.over && a.winner === 0, 'the second one wins');
+
+  const d = table([{ battlefield: ['Mountain'] }, {}, {}]);
+  dealDamage(d, find(d, 'Mountain'), 'p1', 2); dealDamage(d, find(d, 'Mountain'), 'p2', 1); dealDamage(d, find(d, 'Mountain'), 'p1', 2);
+  assert.equal(amount(d, { ctrl: 0, src: find(d, 'Mountain'), svars: {} }, 'Count$MaxOppDamageThisTurn'), 4);
+});

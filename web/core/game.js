@@ -201,6 +201,7 @@ function nextStep(s) {
     }
     case 'draw': draw(s, a, 1, true); break; // 504.1, 103.8c
     case 'main1': for (const id of s.battlefield) if (s.objs[id].ctrl === a && ch(s, s.objs[id]).subtypes.includes('Saga')) addCounters(s, id, 'LORE', 1); break; // 715.3c
+    case 'begincombat': thisTurn(s).combats = (thisTurn(s).combats || 0) + 1; break; // "the first combat phase of the turn"
     case 'attackers': declareAttackers(s); break;
     case 'blockers': declareBlockers(s); break;
     case 'firststrike': combatDamage(s, true); break;
@@ -644,6 +645,7 @@ function activatable(s, seat, o, x) {
   if (p.PlayerTurn && s.turn.active !== seat) return false;
   if (p.ActivationGameTypes && !p.ActivationGameTypes.split(',').includes('Commander')) return false; // this app only plays Commander (903)
   if (p.ActivationPhases && !inPhases(s.turn.step, p.ActivationPhases)) return false; // "activate only during combat"
+  if (p.ActivationFirstCombat && (thisTurn(s).combats || 0) > 1) return false; // "… before the first combat damage step": not in a later combat
   if ((p.PowerUp || p.Exhaust) && o.once?.[x.ab]) return false; // 702.193a, 702.177a: only once
   if (p.ClassLevelUp && (o.classLevel || 1) !== +p.ClassLevelUp - 1) return false; // 717.2a
   const sa = { ...runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }) };
@@ -891,7 +893,7 @@ hooks.payUnless = (s, seat, costStr, sa, p) => {
 };
 
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
-  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.Activation');
+  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 
 // ---------------------------------------------------------------------------------------------------------------
 // Costs (118, 601.2g–h)

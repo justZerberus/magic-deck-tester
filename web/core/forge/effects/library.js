@@ -75,12 +75,17 @@ effect('RearrangeTopOfLibrary', ['NumCards', 'Defined', 'MayShuffle'], (s, sa, p
   }
 });
 
-effect('PeekAndReveal', ['PeekAmount', 'Defined', 'RememberRevealed', 'NoPeek', 'NoReveal'], (s, sa, p) => {
+// RevealValid$: only matching cards may be revealed; RevealOptional$: the controller may decline (Herald's Horn)
+effect('PeekAndReveal', ['PeekAmount', 'Defined', 'RememberRevealed', 'NoPeek', 'NoReveal', 'RevealValid', 'RevealOptional'], (s, sa, p) => {
   const n = amount(s, sa, p.PeekAmount ?? 1);
   for (const seat of affectedPlayers(s, sa, p)) {
-    const cards = top(s, seat, n);
-    if (p.NoReveal !== 'True') log(s, `Aufgedeckt: ${names(s, cards)}`);
-    if (p.RememberRevealed) sa.remembered.push(...cards);
+    const cards = top(s, seat, n), shown = p.RevealValid ? cards.filter(id => valid(s, id, p.RevealValid, sa)) : cards;
+    if (!shown.length) continue;
+    if (p.NoReveal !== 'True') {
+      if (p.RevealOptional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, shown)} aufdecken?`, default: true })) continue;
+      log(s, `Aufgedeckt: ${names(s, shown)}`);
+    }
+    if (p.RememberRevealed) sa.remembered.push(...shown);
   }
 });
 

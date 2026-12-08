@@ -41,7 +41,7 @@ effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration
   const statics = list('StaticAbilities'), replacements = list('ReplacementEffects'), triggers = list('Triggers'); // statics.js, replace.js, triggers.js find these on the effect
   const remembered = p.RememberObjects ? defined(s, sa, p.RememberObjects) : [];
   const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: sa.ctrl, ctrl: sa.ctrl, zone: 'command', effect: true, statics, replacements, triggers, remembered,
-    ...lasting(s, sa, p.Duration), host: sa.src,
+    ...lasting(s, sa, p.Duration), host: sa.src, ...(p.Name && { effectName: p.Name }),
     exileOnMoved: p.ExileOnMoved ? remembered : null });
   s.command.push(o.id);
 });
@@ -243,7 +243,8 @@ effect('GenericChoice', ['Defined', 'Choices'], (s, sa, p) => {
 
 effect('ChooseNumber', ['Min', 'Max', 'Defined'], (s, sa, p) => {
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
-  setChosen(s, sa, 'number', sa.chosenNumber = ask(s, { seat, kind: 'number', prompt: 'Zahl wählen', min: amount(s, sa, p.Min ?? 0), max: amount(s, sa, p.Max ?? 0), default: amount(s, sa, p.Max ?? 0) })); // "cmcEQChosen"
+  const min = amount(s, sa, p.Min ?? 0), max = p.Max != null ? Math.max(min, amount(s, sa, p.Max)) : min + 20; // no Max$: "a number greater than 0"
+  setChosen(s, sa, 'number', sa.chosenNumber = ask(s, { seat, kind: 'number', prompt: 'Zahl wählen', min, max, default: p.Max != null ? max : min })); // "cmcEQChosen"
 });
 
 /** Fact or Fiction: a separator splits the cards, the chooser picks a pile (ChosenPile/UnchosenPile run on the piles). */
@@ -293,6 +294,8 @@ effect('RemoveFromCombat', ['Defined', 'RememberRemovedFromCombat'], (s, sa, p) 
     if (p.RememberRemovedFromCombat) sa.remembered.push(id);
   }
 });
+
+effect('Poison', ['Defined', 'Num'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) s.players[seat].poison += amount(s, sa, p.Num ?? 1); }); // 122.1f
 
 effect('LosesGame', ['Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) leave(s, seat, 'verliert das Spiel'); }); // 104.3
 // 104.2a: a player who wins makes every other player lose.
