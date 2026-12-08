@@ -70,7 +70,7 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 
 ## Bekannte Lücken im neuen Kern
 
-Stand 8.12.2026 abends (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
+Stand 8.12.2026 nachts (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
 
 **Regeln, die noch fehlen**
 
@@ -86,7 +86,10 @@ Stand 8.12.2026 abends (M9-Pakete). Welche Bausteine Karten noch brauchen, misst
 |---|---|---|
 | Aussetzen: der letzte Zeitmarker ist kein eigener Auslöser; die Eile bleibt auch nach einem Kontrollwechsel | 702.62a | M9 |
 | „Teilt einen Kreaturtyp“: alle Untertypen zählen (falsch nur bei Stammes-/Kindred-Karten) | 205.3m | M9 |
-| Einberufen: bei der Vorprüfung zählt jede ungetappte Kreatur als {1}, auch wenn sie schon Mana liefert; reicht es dann nicht, wird das Wirken abgelehnt | 702.51a | M9 |
+| Einberufen/Improvisieren: bei der Vorprüfung zählt jede ungetappte Kreatur bzw. jedes ungetappte Artefakt als {1}, auch wenn es schon Mana liefert; reicht es dann nicht, wird das Wirken abgelehnt | 702.51a, 702.126a | M9 |
+| Power-up: ein farbiges Symbol der Manakosten bezahlt kein Hybridsymbol der Aktivierungskosten, es senkt nur generisches Mana | 702.193b | M9 |
+| „Stirbt sie in diesem Zug, stattdessen ins Exil“ (`ReplaceDyingDefined`) wirkt wie Endgültigkeit vor anderen Ersetzungen | 614.1a | M9 |
+| Werwolf-Bedingungen („letzten Zug kein Zauber“) werden beim Auslösen geprüft, nicht noch einmal beim Verrechnen | 603.4 | M9 |
 | Endgültigkeitsmarken wirken vor anderen Ersetzungen, ohne Wahl der Reihenfolge | 122.1h, 616.1 | M9 |
 | „Mit Marken ins Spiel zurück“ (`WithCountersType`): die Marken kommen direkt nach dem Zonenwechsel, nicht beim Eintreten | 122.6 | M9 |
 | Mit der Kontrolle verliehene Schlüsselwörter (`AddKWs`) enden mit dem Zug oder nie, nicht bei anderem Kontrollverlust | – | M9 |
@@ -118,7 +121,7 @@ Stand 8.12.2026 abends (M9-Pakete). Welche Bausteine Karten noch brauchen, misst
 | Stapel zeigt Ziele als Namen, keine Pfeile; Zielwahl im Dialog statt auf dem Spielfeld | – | bleibt vorerst |
 | Kein Rückgängig (wie Arena); nur „Abbrechen“ beim Wirken und Aktivieren | – | bleibt |
 
-**Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 8.12.2026 abends; Zahl = Karten, die ihn brauchen): Raumschiffe `kw:Station` 66, `api:ChooseSource` 66, `trig:TapsForMana` 63, `repl:DamageDone.DamageTarget` 57, `api:Phases` 56, `static:Continuous.AddStaticAbility` 54, `static:CanAttackDefender` 54, `kw:Foretell` 52, `kw:Partner with` 52, `api:StoreSVar` 50, `api:RingTemptsYou` 49, `repl:Draw` 48, `api:Repeat` 48, `api:Debuff` 48.
+**Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 8.12.2026 nachts; Zahl = Karten, die ihn brauchen): `api:ChooseSource` 66, `repl:DamageDone.DamageTarget` 57, `api:Phases` 56, `static:Continuous.AddStaticAbility` 54, `static:CanAttackDefender` 54, `api:Dig.ExileFaceDown` 50, `api:RingTemptsYou` 49, `repl:Draw` 48, `kw:Bestow` 43, `api:ChangeTargets` 43.
 
 ## Abdeckung (Verlauf)
 
@@ -132,3 +135,4 @@ Stand 8.12.2026 abends (M9-Pakete). Welche Bausteine Karten noch brauchen, misst
 | 8.12.2026 | 56,2 % alle · 72,0 % Top 1000 · 55,1 % Top 5000 · 92 % Top 100 · 100 % Decks | unverändert | 69,7 % | M9-Pakete: Regenerieren, Sagas, Bemannen, verliehene Fähigkeiten, Kampf, Ausweich- und Auslöser-Schlüsselwörter, Affinität, Einberufen, Typ-Umwandeln, Abenteuer, Omen, eingeschränktes Mana, Exil bis zum Verlassen |
 | 8.12.2026 | 61,6 % alle · 77,1 % Top 1000 · 62,0 % Top 5000 · 92 % Top 100 · 100 % Decks | unverändert | 73,2 % | „as … enters“ und Wählen (Typ, Farbe, Spieler, Karte), „wenn du das tust“, „für jeden …“, Kopien und Klone, Angriffs-/Wirk-Beschränkungen, Kostenerhöhung, „kann nicht neutralisiert werden“, Schadensschilde, „mit … ins Exil“, Einprägen, Ausgraben, Rückkauf, Entkommen, Rückprall, Kaskade, Domäne, Zugzählungen |
 | 8.12.2026 | 67,5 % alle · 79,9 % Top 1000 · 66,9 % Top 5000 · 94 % Top 100 · 100 % Decks | unverändert | 76,9 % | verdeckte Karten, Branch, Würfeln, Münzwurf, Aufteilen (601.2d), Wahnsinn, kumulative Versorgung, Monarch, Aufstacheln, Amass, Zusatzzüge, Karte benennen (freie Eingabe), „kann nicht aktiviert werden“, Zustandsauslöser, Schaden in diesem Zug, Morbid, Party, Connive, Explore, Kontrolle als Layer 2, Blockier-Pflichten, MayLookAt, ChangeZone-Alternativen, verdeckt ins Exil, Spielerlaubnisse ohne Manakosten |
+| 8.12.2026 | 70,3 % alle · 81,2 % Top 1000 · 69,2 % Top 5000 · 94 % Top 100 · 100 % Decks | unverändert | 78,7 % | Vorhersage, Planen, Monstrosität, Bolster, Power-up, Exhaust, „Marken auf eine gewählte Karte“, AtEOT für Animate/Pump/Zonenwechsel, Werwölfe, Tag und Nacht, Station, Hingabe, „stirbt sie, ins Exil“, Improvisieren, Blutdurst, Seelenwanderung, Aufleveln, zwei wählbare Zusatzkosten, Kombinieren, Sprint, Warp, Partner mit |
