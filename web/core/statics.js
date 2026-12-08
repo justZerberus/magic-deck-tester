@@ -355,21 +355,29 @@ const removeEffect = (s, id) => { s.command.splice(s.command.indexOf(id), 1); de
 
 /** 514.2 "until end of turn" ('eot'), 511.3 "until end of combat" ('combat'): these effects end now. */
 export function endEffects(s, when) {
-  for (const e of s.effects) if (e.until === when && e.control) undoControl(s, e);
-  for (const e of s.effects) if (e.until === when && e.clone && s.objs[e.clone.id]) Object.assign(s.objs[e.clone.id], e.clone.prev); // "becomes a copy until end of turn"
-  s.effects = s.effects.filter(e => e.until !== when);
-  for (const id of [...s.command]) if (s.objs[id].effect && s.objs[id].until === when) removeEffect(s, id);
+  const ends = e => e.until === when && e.skip !== s.turn.n;
+  for (const e of s.effects) if (ends(e)) endOne(s, e);
+  s.effects = s.effects.filter(e => !ends(e));
+  for (const id of [...s.command]) if (s.objs[id].effect && ends(s.objs[id])) removeEffect(s, id);
+}
+function endOne(s, e) {
+  if (e.back) for (const { id, from } of e.back.cards) if (s.objs[id]?.zone === 'exile') move(s, id, from); // 610.3: back to its previous zone, under its owner's control (610.3c)
+  if (e.control) undoControl(s, e);
+  if (e.clone && s.objs[e.clone.id]) Object.assign(s.objs[e.clone.id], e.clone.prev); // "becomes a copy until end of turn"
+}
+/** lasting() in ability.js: the effect depends on an object that left the battlefield, changed controller or untapped. */
+function dependencyGone(s, e) {
+  if (e.dependsOn == null) return false;
+  const o = s.objs[e.dependsOn];
+  return o?.zone !== 'battlefield' || (e.dependsCtrl != null && o.ctrl !== e.dependsCtrl) || (e.whileTapped && !o.tapped);
 }
 
 /** Effects that end because an object left the battlefield (their host, the controlled or remembered object). */
 export function expireEffects(s) {
   const gone = id => s.objs[id]?.zone !== 'battlefield';
   s.effects = s.effects.filter(e => {
-    if (e.back) { // 610.3: "until … leaves the battlefield": back to its previous zone, under its owner's control (610.3c)
-      if (!gone(e.back.host)) return true;
-      for (const { id, from } of e.back.cards) if (s.objs[id]?.zone === 'exile') move(s, id, from);
-      return false;
-    }
+    if (dependencyGone(s, e)) { endOne(s, e); return false; }
+    if (e.back) return true;
     if (e.clone) return !gone(e.clone.id);
     if (!e.control) return true;
     if (gone(e.control.id)) return false;
@@ -378,7 +386,7 @@ export function expireEffects(s) {
   });
   for (const id of [...s.command]) {
     const o = s.objs[id];
-    if (o.effect && ((o.until === 'host' && gone(o.host)) || (o.exileOnMoved && o.exileOnMoved.some(gone)))) removeEffect(s, id);
+    if (o.effect && (dependencyGone(s, o) || (o.exileOnMoved && o.exileOnMoved.some(gone)))) removeEffect(s, id);
   }
 }
 support(...['StaticAbilities', 'Duration', 'ExileOnMoved'].map(p => `api:Effect.${p}`));

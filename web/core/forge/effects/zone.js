@@ -1,5 +1,5 @@
 // ChangeZone / ChangeZoneAll: search, tutor, bounce, exile, reanimate (400, 701.23 search).
-import { effect, affectedObjects, affectedPlayers, atEOT } from '../ability.js';
+import { effect, affectedObjects, affectedPlayers, atEOT, lasting } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
 import { move, ZONE } from '../../zones.js';
 import { enterAttacking } from '../../combat.js';
@@ -55,7 +55,7 @@ function moveAll(s, sa, p, ids) {
       svars: { UnearthExile: 'DB$ ChangeZone | Defined$ DelayTriggerRemembered | Origin$ Battlefield | Destination$ Exile' }, remembered: [id] });
   }
   if (p.Imprint && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...out); // the source remembers them across its abilities
-  if (p.Duration === 'UntilHostLeavesPlay' && out.length) s.effects.push({ ts: s.ts++, ids: [], mod: {}, back: { host: sa.src, cards: out.map((id, i) => ({ id, from: from[i] })) } }); // 610.3
+  if (p.Duration && out.length) s.effects.push({ ts: s.ts++, ids: [], mod: {}, back: { cards: out.map((id, i) => ({ id, from: from[i] })) }, ...lasting(s, sa, p.Duration) }); // 610.3
   const live = out.filter(id => s.objs[id]?.zone === 'battlefield');
   atEOT(s, sa, p.AtEOT, live);
   if (p.StaticEffect && live.length) s.effects.push({ ts: s.ts++, ids: live, mod: modOf(s, sa, svarParams(sa.svars[p.StaticEffect])), until: null }); // "that creature is a Vampire in addition …"

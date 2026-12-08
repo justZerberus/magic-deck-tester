@@ -9,7 +9,7 @@ import { canBlock } from '../web/core/combat.js';
 import { valid, amount } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
 import { cantAttack } from '../web/core/statics.js';
-import { leaks } from '../web/core/invariants.js';
+import { leaks, invariants } from '../web/core/invariants.js';
 import { move } from '../web/core/zones.js';
 
 const lands = (name, n) => Array(n).fill(name);
@@ -1251,4 +1251,28 @@ test('blocks: becomes tapped / untapped triggers (Attentive Sunscribe, Ghostly P
   assert.ok(s.log.includes('Auslöser: Attentive Sunscribe'), 'becomes tapped');
   s = toStep(toStep(s, 1, 'main1'), 0, 'main1');
   assert.ok(s.log.includes('Auslöser: Ghostly Pilferer'), 'becomes untapped in the untap step');
+});
+
+test('blocks: durations (611.2): for as long as it remains tapped (Endoskeleton)', () => {
+  let s = table([{ battlefield: ['Endoskeleton', 'Grizzly Bears', ...lands('Plains', 2)] }, {}]);
+  const bears = find(s, 'Grizzly Bears'), endo = find(s, 'Endoskeleton');
+  s = act(s, 0, legalActions(s, 0).find(x => x.type === 'activate' && x.id === endo));
+  while (s.decision?.ask.target) s = answer(s, [bears]);
+  s = drain(s);
+  assert.equal(ch(s, s.objs[bears]).t, 5);
+  s = toStep(s, 1, 'main1');
+  assert.equal(ch(s, s.objs[bears]).t, 5, 'still tapped on the next turn');
+  s = toStep(s, 0, 'main1');
+  assert.ok(!s.objs[endo].tapped);
+  assert.equal(ch(s, s.objs[bears]).t, 2, 'ends when it untaps');
+});
+
+test('blocks: a replacement that moves the card itself (Mox Diamond, 614.1a)', () => {
+  let s = table([{ hand: ['Mox Diamond', 'Forest'] }, {}]);
+  s = drain(act(s, 0, legalActions(s, 0).find(x => x.type === 'cast')));
+  assert.ok(find(s, 'Mox Diamond', 'battlefield') && find(s, 'Forest', 'graveyard'));
+  let t = table([{ hand: ['Mox Diamond'] }, {}]);
+  t = drain(act(t, 0, legalActions(t, 0).find(x => x.type === 'cast')));
+  assert.ok(find(t, 'Mox Diamond', 'graveyard'), 'no land to discard: into the graveyard');
+  assert.deepEqual(invariants(t), []);
 });

@@ -7,7 +7,7 @@ import { ch, log, thisTurn } from './state.js';
 import { ask, Ask, Illegal } from './ask.js';
 import { valid, conditionsHold, ZONES, amount, CMP, defined } from './forge/eval.js';
 import { addCounters, isPlayerRef, seatOf, playerRef } from './ops.js';
-import { runtime, nodes, execute, paramsOf } from './forge/ability.js';
+import { runtime, nodes, execute, paramsOf, apiOf } from './forge/ability.js';
 import { support } from './forge/registry.js';
 
 const zoneOk = (v, zone) => !v || v === 'Any' || v === 'All' || v.split(',').some(z => ZONES[z.trim()] === zone);
@@ -96,11 +96,15 @@ function guard(s, o, fn) {
   }
 }
 
-/** An object is about to move from its zone to `to` (not the battlefield): replaced moves return null, else undefined. */
+/** A replacement that puts the card somewhere itself ("you may discard a land instead; if you do, put it onto the battlefield"): it
+ * replaces the whole move, also one to the battlefield (other "enters" replacements change the entering object, see hooks.entering). */
+const movesItself = c => nodes(def(c.src.def)?.faces[c.src.face || 0], c.r.ReplaceWith).some(({ p }) => /^ChangeZone/.test(apiOf(p)) && p.Defined === 'ReplacedCard');
+
+/** An object is about to move from its zone to `to`: replaced moves return null, else undefined.
+ * shortcut: a move the replacement does itself loses what the original move carried (controller, kicked, X, "was cast"). */
 hooks.moving = (s, o, to) => guard(s, o, () => moving(s, o, to));
 function moving(s, o, to) {
-  if (to === 'battlefield') return undefined;
-  const list = candidates(s, o, 'Moved').filter(c => !applied.has(c.k) && zoneOk(c.r.Destination, to) && zoneOk(c.r.Origin, o.zone) &&
+  const list = candidates(s, o, 'Moved').filter(c => !applied.has(c.k) && (to !== 'battlefield' || movesItself(c)) && zoneOk(c.r.Destination, to) && zoneOk(c.r.Origin, o.zone) &&
     (!c.r.ValidCard || valid(s, o.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r));
   if (!list.length) return undefined;
   let replaced = false;
@@ -114,7 +118,7 @@ function moving(s, o, to) {
 
 /** 614.12: o has just been put onto the battlefield (not yet in the zone list, no event seen): "enters tapped" etc. */
 hooks.entering = (s, n, from) => {
-  const list = guard(s, n, () => candidates(s, n, 'Moved').filter(c => zoneOk(c.r.Destination, 'battlefield') && (!c.r.Origin || zoneOk(c.r.Origin, from)) &&
+  const list = guard(s, n, () => candidates(s, n, 'Moved').filter(c => !movesItself(c) && zoneOk(c.r.Destination, 'battlefield') && (!c.r.Origin || zoneOk(c.r.Origin, from)) &&
     (!c.r.ValidCard || valid(s, n.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r))) || [];
   applyAll(s, n, list, c => { const sa = sourceSa(s, c, { replaced: n.id, etb: n.id }); execute(s, sa, nodes(sa.face, c.r.ReplaceWith)); });
   const before = n.def;

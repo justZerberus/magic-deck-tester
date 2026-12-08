@@ -233,6 +233,25 @@ export function atEOT(s, sa, where, ids) {
     src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, svars: { AtEOTDo: AT_EOT[what] }, remembered: [...ids] });
 }
 
+/** Forge Duration$ → when a continuous effect ends (611.2): fields for an effect entry. until: 'eot', 'combat', 'next:<seat>' (your next turn),
+ * 'eot:<seat>' (end of your next turn), 'upkeep:<seat>', 'end:<seat>' (end step), null (never); dependsOn: ends when that object leaves
+ * the battlefield (dependsCtrl: or changes controller; whileTapped: or untaps); skip: the turn in which `until` doesn't count yet. */
+const DURATIONS = { EOT: 'eot', EndOfTurn: 'eot', UntilEndOfTurn: 'eot', UntilEndOfCombat: 'combat', Permanent: null,
+  Perpetual: null, // shortcut: perpetual (digital only) ends when the card leaves the battlefield
+  UntilYourNextTurn: 'next', UntilTheEndOfYourNextTurn: 'eotnext', UntilYourNextUpkeep: 'upkeep', UntilYourNextEndStep: 'end',
+  UntilHostLeavesPlay: null, AsLongAsInPlay: null, AsLongAsControl: null, UntilUntaps: null, UntilHostLeavesPlayOrEOT: 'eot', UntilHostLeavesPlayOrEndOfCombat: 'combat' };
+export function lasting(s, sa, d = 'EOT') {
+  if (!(d in DURATIONS)) throw new Error(`Duration$ ${d} nicht unterstützt`);
+  const w = DURATIONS[d], seat = sa.ctrl, t = s.turn, mine = t.active === seat, out = {};
+  out.until = w === 'next' ? `next:${seat}` : w === 'eotnext' ? `eot:${seat}` : w === 'upkeep' ? `upkeep:${seat}` : w === 'end' ? `end:${seat}` : w;
+  if (mine && (w === 'eotnext' || (w === 'upkeep' && t.step === 'upkeep') || (w === 'end' && (t.step === 'end' || t.step === 'cleanup')))) out.skip = t.n; // "your next …": not this one
+  if (/Host|AsLong|Untaps/.test(d)) out.dependsOn = sa.src;
+  if (d === 'AsLongAsControl') out.dependsCtrl = seat;
+  if (d === 'UntilUntaps') out.whileTapped = true; // "for as long as it remains tapped"
+  return out;
+}
+support(...Object.keys(DURATIONS).map(d => `duration:${d}`));
+
 export const hooks = { payUnless: null, castNow: null };
 function optionalYes(s, sa, p) {
   const seat = defined(s, sa, p.OptionalDecider).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl;

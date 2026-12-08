@@ -25,6 +25,7 @@ function prop(p, types) {
   if (/^non/.test(n) && (types.has(n.slice(3)) || COLORS.has(n.slice(3)))) return 'nonType';
   const m = n.match(CMP);
   if (m) return `${m[1]}#cmp`;
+  if (/^(not)?named/.test(n)) return n.startsWith('not') ? 'notnamed' : 'named'; // a card name follows
   return n.replace(/_.*$/, '').replace(/\d.*$/, '');
 }
 
@@ -81,11 +82,17 @@ function walk(p, kind, face, types, out, seen) {
       continue;
     }
     if (/^(Count|Number|Remembered|Targeted|TriggerCount|SVar|PlayerCount\w+)\$/.test(v)) { countFeats(v, types, out); continue; } // inline amount: "CheckSVar$ Count$…"
+    const cmp = /Compare$/.test(pk) && v.trim().replace(/^(EQ|NE|LT|LE|GT|GE)/, ''); // "SVarCompare$ GTY": Y is an amount too
+    if (cmp && cmp in face.svars && !seen.has(cmp)) { seen.add(cmp); countFeats(face.svars[cmp], types, out); continue; }
     if (pk === 'Attributes') for (const a of v.split(',')) out.add(`attr:${a.trim()}`); // AlterAttribute: each designation must be known
     if (pk === 'Choices' && ids.includes('api:Protection') && v.trim() === 'AnyColor') continue; // a color list, handled by the effect
-    if (VALID.test(pk)) validFeats(v, types, out);
+    if (VALID.test(pk)) {
+      validFeats(v, types, out);
+      for (const [, r] of v.matchAll(/(?:EQ|NE|LT|LE|GT|GE)([A-Za-z]\w*)/g)) if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out); } // "cmcLEX": X is an amount
+    }
     else if (DEFINED.test(pk)) out.add(`defined:${v.split(/[ .,&]/)[0]}`);
     else if (pk === 'Condition') out.add(`cond:${v}`);
+    else if (pk === 'Duration' || pk === 'PumpDuration') out.add(`duration:${v.trim()}`); // when the effect ends (lasting() in ability.js)
     else if (pk === 'AddHiddenKeyword') for (const k of v.split(/\s*&\s*/)) out.add(`kw:HIDDEN ${k.trim()}`);
     else if (pk === 'AddKeyword' || pk === 'KW') for (const k of v.split(/\s*&\s*/)) out.add(`kw:${k.split(':')[0].replace(/ from .*$/, '')}`); // granted keywords must work too
     else if (COST.test(pk)) costFeats(v, out);
@@ -111,7 +118,8 @@ export function scriptParts(block, types) {
       add(`K:${name}`, o => {
         o.add(`kw:${name}`);
         if (/^(Cumulative upkeep|Echo)$/.test(name) && args[0]) costFeats(args[0], o); // the keyword's cost must be payable
-        for (const a of args.flatMap(x => x.split(','))) { const sp = a in f.svars && svarParams(f.svars[a]); if (sp) walk(sp, 'api', f, types, o, new Set([a])); } // Chapter:3:A,B,C
+        if (name === 'ETBReplacement' && args[4]) validFeats(args[4], types, o); // "ETBReplacement:Other:<svar>:Mandatory:Battlefield:<ValidCard>"
+        for (const a of args.flatMap(x => x.split(','))) { const sp = a in f.svars && svarParams(f.svars[a]); if (sp) walk(sp, 'api', f, types, o, new Set([a])); else if (a in f.svars) countFeats(f.svars[a], types, o); } // Chapter:3:A,B,C; etbCounter:P1P1:X
       });
     }
   });

@@ -1,7 +1,7 @@
 // Effects of many kinds: Animate (layers 4–7), Effect (a continuous effect object with static abilities, 611.2),
 // GainControl (layer 2), choices (GenericChoice, ChooseNumber, TwoPiles), counters (PutCounterAll, Proliferate 701.34),
 // Investigate (701.36), LosesGame, RevealHand, TapOrUntap.
-import { effect, affectedObjects, affectedPlayers, atEOT, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf } from '../ability.js';
+import { effect, affectedObjects, affectedPlayers, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf } from '../ability.js';
 import { amount, valid, defined, CMP, hasSubtype, chosenOf } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createToken, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap } from '../../ops.js';
@@ -25,10 +25,9 @@ function animateMod(s, sa, p) {
     AddAbility: p.Abilities?.replace(/\s*,\s*/g, ' & '),
   });
 }
-const until = p => (p.Duration === 'Permanent' ? null : p.Duration === 'UntilEndOfCombat' ? 'combat' : 'eot');
 function animate(s, sa, p, ids) {
   ids = ids.filter(id => s.objs[id]?.zone === 'battlefield');
-  if (ids.length) s.effects.push({ ts: s.ts++, ids, mod: animateMod(s, sa, p), until: until(p) }); // 611.2c: the set is locked in
+  if (ids.length) s.effects.push({ ts: s.ts++, ids, mod: animateMod(s, sa, p), ...lasting(s, sa, p.Duration) }); // 611.2c: the set is locked in
   atEOT(s, sa, p.AtEOT, ids);
 }
 effect('Animate', ['Defined', ...ANIMATE], (s, sa, p) => animate(s, sa, p, affectedObjects(s, sa, p, 'Self')));
@@ -41,7 +40,7 @@ effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration
   const statics = list('StaticAbilities'), replacements = list('ReplacementEffects'), triggers = list('Triggers'); // statics.js, replace.js, triggers.js find these on the effect
   const remembered = p.RememberObjects ? defined(s, sa, p.RememberObjects) : [];
   const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: sa.ctrl, ctrl: sa.ctrl, zone: 'command', effect: true, statics, replacements, triggers, remembered,
-    until: p.Duration === 'Permanent' ? null : p.Duration === 'UntilHostLeavesPlay' ? 'host' : until(p), host: sa.src,
+    ...lasting(s, sa, p.Duration), host: sa.src,
     exileOnMoved: p.ExileOnMoved ? remembered : null });
   s.command.push(o.id);
 });
@@ -388,10 +387,9 @@ effect('Amass', ['Type', 'Num', 'RememberAmass', 'Defined'], (s, sa, p) => {
 
 /** 701.15a goad: until your next turn the creature attacks each combat if able and attacks a player other than you if able (see combat.js). */
 effect('Goad', ['Defined', 'Duration', 'RememberGoaded'], (s, sa, p) => {
-  if (p.Duration && p.Duration !== 'Permanent') throw new Error(`Goad Duration$ ${p.Duration} nicht unterstützt`);
   for (const id of affectedObjects(s, sa, p)) {
     if (s.objs[id]?.zone !== 'battlefield') continue;
-    s.effects.push({ ts: s.ts++, ids: [id], mod: {}, goad: sa.ctrl, until: p.Duration ? null : `next:${sa.ctrl}` });
+    s.effects.push({ ts: s.ts++, ids: [id], mod: {}, goad: sa.ctrl, ...(p.Duration ? lasting(s, sa, p.Duration) : { until: `next:${sa.ctrl}` }) });
     if (p.RememberGoaded) sa.remembered.push(id);
     log(s, `${ch(s, s.objs[id]).name} wird aufgestachelt`);
   }
@@ -432,7 +430,7 @@ effect('Protection', ['Gains', 'Choices', 'Defined', 'Duration'], (s, sa, p) => 
   }
   const ids = affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield');
   if (!ids.length) return;
-  s.effects.push({ ts: s.ts++, ids, mod: { AddKeyword: qs.map(q => `Protection from ${q}`) }, until: p.Duration === 'Permanent' ? null : 'eot' });
+  s.effects.push({ ts: s.ts++, ids, mod: { AddKeyword: qs.map(q => `Protection from ${q}`) }, ...lasting(s, sa, p.Duration) });
   log(s, `${ids.map(id => ch(s, s.objs[id]).name).join(', ')}: Schutz vor ${qs.map(q => (COLOR[q] ? COLOR_NAME[COLOR[q]] : q)).join(', ')}`);
 });
 /** The most common color among opponents' permanents: a sensible default for "protection from a color". */

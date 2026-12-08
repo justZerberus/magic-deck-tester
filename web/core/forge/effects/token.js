@@ -1,5 +1,5 @@
 // Token (111, 701.7 create).
-import { effect, affectedObjects, atEOT } from '../ability.js';
+import { effect, affectedObjects, atEOT, lasting } from '../ability.js';
 import { amount, defined, valid } from '../eval.js';
 import { createToken, seatOf, isPlayerRef, attach } from '../../ops.js';
 import { modOf } from '../../statics.js';
@@ -32,7 +32,7 @@ function created(s, sa, p, made) {
     if (p.TokenAttacking && p.TokenAttacking !== 'False') // 508.4: attacking the given player, else what the source attacks
       enterAttacking(s, id, s.objs[id].ctrl, p.TokenAttacking === 'True' ? s.combat?.attackers[sa.src]?.target : defined(s, sa, p.TokenAttacking)[0]);
   }
-  if (p.PumpKeywords) s.effects.push({ ts: s.ts++, ids: made, mod: modOf(s, sa, { AddKeyword: p.PumpKeywords }), until: p.PumpDuration === 'Permanent' ? null : 'eot' });
+  if (p.PumpKeywords) s.effects.push({ ts: s.ts++, ids: made, mod: modOf(s, sa, { AddKeyword: p.PumpKeywords }), ...lasting(s, sa, p.PumpDuration) });
   atEOT(s, sa, p.AtEOT, made); // 603.7
 }
 
@@ -78,14 +78,13 @@ effect('Clone', ['Defined', 'Choices', 'ChoiceZone', 'ChoiceTitle', 'CloneTarget
     : affectedObjects(s, sa, p, 'Targeted')[0];
   if (from == null) return;
   if (p.Optional && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `Kopie von ${ch(s, obj(s, from)).name} werden?`, default: true })) return;
-  const until = p.Duration ? { UntilEndOfTurn: 'eot', EOT: 'eot' }[p.Duration] : null;
-  if (until === undefined) throw new Error(`Clone: Duration$ ${p.Duration} nicht unterstützt`); // shortcut: only "until end of turn", other durations when cards need them
+  const last = p.Duration ? lasting(s, sa, p.Duration) : {}, ends = last.until != null || last.dependsOn != null; // without Duration$: for good
   const into = p.CloneTarget ? defined(s, sa, p.CloneTarget) : p.Choices && p.ValidTgts ? sa.targets[sa.cur] || [] : [sa.src];
   const v = copiable(s, from, exceptions(s, sa, p));
   for (const id of into) {
     const o = s.objs[id];
     if (!o || isPlayerRef(id) || !v) continue;
-    if (until) s.effects.push({ ts: s.ts++, ids: [], mod: {}, until, clone: { id, prev: { def: o.def, face: o.face, copyMod: o.copyMod } } });
+    if (ends) s.effects.push({ ts: s.ts++, ids: [], mod: {}, ...last, clone: { id, prev: { def: o.def, face: o.face, copyMod: o.copyMod } } });
     Object.assign(o, v);
     if (!o.copyMod) delete o.copyMod;
     if (p.IntoPlayTapped) o.tapped = true;
