@@ -297,7 +297,7 @@ export const cantActivate = (s, seat, id, p) => activeStatics(s, 'CantBeActivate
   if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) return false;
   if (st.Activator && !valid(s, playerRef(seat), st.Activator, sa)) return false;
   if (st.AffectedZone && obj(s, id)?.zone !== st.AffectedZone.toLowerCase()) return false;
-  const mana = p.AB === 'Mana' || p.Mana != null;
+  const mana = p.AB === 'Mana' || p.AB === 'ManaReflected' || p.Mana != null;
   return !st.ValidSA || st.ValidSA.split(',').some(v => v.split('.').slice(1).every(pr => {
     if (pr === '!ManaAbility') return !mana;
     if (pr === 'ManaAbility') return mana;

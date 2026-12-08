@@ -11,6 +11,7 @@ import { view } from '../web/core/view.js';
 import { cantAttack, goadedBy } from '../web/core/statics.js';
 import { leaks, invariants } from '../web/core/invariants.js';
 import { move } from '../web/core/zones.js';
+import { manaSources } from '../web/core/mana.js';
 
 const lands = (name, n) => Array(n).fill(name);
 const settle = s => { while (s.decision) s = answerDefault(s); return s; };
@@ -1359,4 +1360,13 @@ test('blocks: for each opponent, up to one target (Dismantling Wave)', () => {
   assert.throws(() => answer(s, [a, b]), /verschiedene/, 'two of the same player: refused');
   s = drain(answer(s, [a, c]));
   assert.ok(find(s, 'Seal of Cleansing', 'graveyard') && find(s, 'Sol Ring', 'graveyard') && find(s, 'Sol Ring', 'battlefield'));
+});
+
+test('blocks: mana of a color another permanent could produce or has (Exotic Orchard, Mox Amber, 106.7)', () => {
+  let s = table([{ hand: ['Llanowar Elves'], battlefield: ['Exotic Orchard', 'Mox Amber'] }, { battlefield: ['Forest', 'Exotic Orchard'] }]);
+  const src = id => manaSources(s, 0).find(x => x.id === id);
+  assert.deepEqual(src(find(s, 'Exotic Orchard'))?.options, [['G']], 'the opponent\'s Forest; their Orchard adds nothing');
+  assert.equal(src(find(s, 'Mox Amber')), undefined, 'no legendary creature');
+  s = drain(act(s, 0, legalActions(s, 0).find(x => x.type === 'cast')));
+  assert.ok(find(s, 'Llanowar Elves', 'battlefield') && s.objs[find(s, 'Exotic Orchard')].tapped);
 });

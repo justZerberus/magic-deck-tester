@@ -4,7 +4,8 @@ import { ch, is, sick, hasKw } from './state.js';
 import { def } from './db.js';
 import { parseCost } from './costs.js';
 import { readOnly, cantActivate } from './statics.js';
-import { valid } from './forge/eval.js';
+import { valid, defined, amount } from './forge/eval.js';
+import { runtime } from './forge/ability.js';
 
 const BASIC = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
 
@@ -31,15 +32,32 @@ export function produced(s, seat, p, chosen = null) {
   return opts.map(o => Array.from({ length: amt }, () => o).flat());
 }
 
-/** Mana abilities of a permanent: [{key, params, cost, opts, pen}]. */
-export function manaAbilities(s, o) {
+/**
+ * 106.7: "mana of any color/type that <these> could produce" (ReflectProperty$ Produce) or "of their colors" (Is): options, one symbol each.
+ * Reflecting abilities of the other permanents are ignored, so two of them never ask each other (106.7: they produce nothing).
+ */
+export function reflected(s, o, p) {
+  const sa = runtime(s, { src: o.id, ctrl: o.ctrl, def: o.def, face: o.face, ability: true, remembered: o.remembered });
+  const v = (p.Valid || '').trim(), from = v.startsWith('Defined.') ? defined(s, sa, v.slice(8)) : s.battlefield.filter(id => valid(s, id, v, sa));
+  const objs = from.map(r => s.objs[r] || s.lki[r]).filter(Boolean);
+  let cs;
+  if (p.ReflectProperty === 'Is') cs = objs.flatMap(x => ch(s, x).colors);
+  else if (p.ReflectProperty === 'Produce') cs = objs.filter(x => x.zone === 'battlefield').flatMap(x => manaAbilities(s, x, true).flatMap(a => a.opts.flat()));
+  else return null;
+  const n = amount(s, sa, p.Amount ?? 1);
+  return [...new Set(cs)].filter(c => c !== 'C' || p.ColorOrType === 'Type').sort().map(c => Array(n).fill(c)); // colorless is a type, not a color (105.1)
+}
+
+/** Mana abilities of a permanent: [{key, params, cost, opts, pen}]. noReflect: without ManaReflected ones (106.7). */
+export function manaAbilities(s, o, noReflect = false) {
   const c = ch(s, o), out = [];
   const lands = c.subtypes.filter(t => BASIC[t]);
   if (lands.length && !cantActivate(s, o.ctrl, o.id, { AB: 'Mana' })) out.push({ key: 'L', params: { AB: 'Mana', Cost: 'T' }, cost: parseCost('T'), opts: lands.map(t => [BASIC[t]]), pen: 0 }); // 305.6
   const abilities = [...(c.noAbilities ? [] : c.face.abilities.map((p, i) => [p, `A${i}`])), ...(c.grantedAbilities || []).map(g => [g.params, g.key])]; // 613.1f
   for (const [p, key] of abilities) {
-    if (p.AB !== 'Mana' || p.ValidTgts || cantActivate(s, o.ctrl, o.id, p)) continue;
-    const opts = produced(s, o.ctrl, p, o.chosen);
+    if ((p.AB !== 'Mana' && (p.AB !== 'ManaReflected' || noReflect)) || p.ValidTgts || cantActivate(s, o.ctrl, o.id, p)) continue;
+    let opts;
+    try { opts = p.AB === 'Mana' ? produced(s, o.ctrl, p, o.chosen) : reflected(s, o, p); } catch { opts = null; } // an unsupported Valid$: not offered
     if (!opts) continue;
     const cost = parseCost(p.Cost || '');
     const pen = (p.SubAbility ? 2 : 0) + (cost.some(x => x.kind === 'Sac') ? 5 : 0) + (cost.some(x => x.kind === 'mana') ? 1 : 0);

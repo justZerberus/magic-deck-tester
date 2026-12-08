@@ -2,7 +2,7 @@
 import { effect, affectedPlayers, hooks } from '../ability.js';
 import { amount, defined, chosenOf } from '../eval.js';
 import { draw, gainLife, loseLife, mill, addCounters, sacrifice } from '../../ops.js';
-import { produced } from '../../mana.js';
+import { produced, reflected } from '../../mana.js';
 import { ask } from '../../ask.js';
 import { ch } from '../../state.js';
 import { move } from '../../zones.js';
@@ -48,13 +48,15 @@ effect('Mana', ['Produced', 'Amount', 'RestrictValid', 'Defined'], (s, sa, p) =>
 });
 
 /** "Add one mana of any type that land produced" (Mana Reflection, Zendikar Resurgent): from what the trigger's source made. */
-effect('ManaReflected', ['ColorOrType', 'ReflectProperty', 'Defined'], (s, sa, p) => {
-  if (p.ReflectProperty !== 'Produced') throw new Error(`ManaReflected ReflectProperty$ ${p.ReflectProperty} nicht unterstützt`); // shortcut: only "that land produced"
+effect('ManaReflected', ['ColorOrType', 'ReflectProperty', 'Defined', 'Valid', 'Amount'], (s, sa, p) => {
+  if (sa.manaSyms) { for (const c of sa.manaSyms) s.players[sa.ctrl].pool[c]++; return; } // an activated one: the option chosen when paying (mana.js reflected)
   const seat = affectedPlayers(s, sa, p, 'You')[0] ?? sa.ctrl;
-  const opts = [...new Set(sa.trig?.Produced || [])].filter(c => p.ColorOrType === 'Type' || c !== 'C'); // colorless is a type, not a color (105.1)
+  // shortcut: Produced$ Combo (Omnath, Locus of All) gives n mana of one color, not any combination
+  const opts = p.ReflectProperty === 'Produced' ? [...new Set(sa.trig?.Produced || [])].filter(c => p.ColorOrType === 'Type' || c !== 'C').map(c => [c]) // 105.1: colorless is no color
+    : (s.objs[sa.src] || s.lki[sa.src]) && reflected(s, s.objs[sa.src] || s.lki[sa.src], p) || [];
   if (!opts.length) return;
-  const [i] = opts.length > 1 ? ask(s, { seat, kind: 'mode', prompt: 'Welches Mana?', options: opts.map((c, j) => ({ i: j, label: `{${c}}` })), min: 1, max: 1, default: [0] }) : [0];
-  s.players[seat].pool[opts[i]]++;
+  const [i] = opts.length > 1 ? ask(s, { seat, kind: 'mode', prompt: 'Welches Mana?', options: opts.map((o, j) => ({ i: j, label: o.map(c => `{${c}}`).join('') })), min: 1, max: 1, default: [0] }) : [0];
+  for (const c of opts[i]) s.players[seat].pool[c]++;
 });
 
 effect('Cleanup', ['ClearRemembered', 'ClearImprinted', 'ClearChosenCard', 'ClearChosenType', 'ClearNamedCard'], (s, sa, p) => {

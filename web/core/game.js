@@ -591,7 +591,7 @@ export function activatedAbilities(s, o) {
   if (c.noAbilities) return []; // 613.1f
   return [...c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p })), ...kwActivated(c.keywords, o.zone),
     ...(c.grantedAbilities || []).map(g => ({ ab: g.key, params: g.params, svars: g.svars }))] // 613.1f: svars of the granting card
-    .filter(x => x.params.AB && !(x.params.AB === 'Mana' && !x.params.ValidTgts) && (x.params.ActivationZone || 'Battlefield').toLowerCase() === o.zone)
+    .filter(x => x.params.AB && !(['Mana', 'ManaReflected'].includes(x.params.AB) && !x.params.ValidTgts) && (x.params.ActivationZone || 'Battlefield').toLowerCase() === o.zone)
     .map(x => ({ ...x, cost: parseCost(x.params.Cost || '') }));
 }
 /** The face an ability's tree is read from: a granted ability's svars come along. */
