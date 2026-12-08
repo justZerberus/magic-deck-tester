@@ -114,7 +114,7 @@ export const exileActionOf = keywords => keywords.map(k => k.split(':')).filter(
 /** 702.62a: "Suspend N—[cost]": [{n, cost}] of a card's keywords. */
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
-support('kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
+support('kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
 support('kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them

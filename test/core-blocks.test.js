@@ -1096,3 +1096,24 @@ test('blocks: improvise (702.126), bloodthirst (702.54), soulshift (702.46), lev
   s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === knight)));
   assert.equal(ch(s, s.objs[knight]).p, 2, 'LEVEL 1-4');
 });
+
+test('blocks: one of two additional costs (Bone Shards), entwine (702.42, Barbed Lightning)', () => {
+  let s = table([{ hand: ['Bone Shards', 'Island'], battlefield: ['Swamp', 'Ornithopter'] }, { battlefield: ['Grizzly Bears'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Bone Shards') });
+  assert.equal(s.decision.ask.kind, 'mode', 'sacrifice a creature or discard a card');
+  s = answer(s, [1]);
+  if (s.decision?.ask.kind === 'target') s = answer(s, [find(s, 'Grizzly Bears')]);
+  s = drain(s);
+  assert.deepEqual(s.players[0].graveyard.map(id => ch(s, s.objs[id]).name).sort(), ['Bone Shards', 'Island']);
+  assert.equal(s.players[1].graveyard.length, 1, 'Grizzly Bears destroyed');
+
+  s = table([{ hand: ['Barbed Lightning'], battlefield: lands('Mountain', 5) }, { battlefield: ['Grizzly Bears'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Barbed Lightning') });
+  assert.equal(s.decision.ask.kind, 'yesno');
+  s = answer(s, true);
+  while (s.decision?.ask.kind === 'target') s = answer(s, s.decision.ask.options.includes('p1') ? ['p1'] : [find(s, 'Grizzly Bears')]);
+  s = drain(s);
+  assert.equal(s.players[1].life, 37);
+  assert.equal(s.players[1].graveyard.length, 1);
+  assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 5, '{2}{R} + {2}');
+});

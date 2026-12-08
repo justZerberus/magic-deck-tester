@@ -352,6 +352,8 @@ function castable(s, seat, o, opt, may) {
   // shortcut: convoke counts every untapped creature as {1} here, even one that is also needed for mana; paying then fails and the cast is refused
   if (face.keywords.includes('Convoke')) parts = reduceGeneric(parts, convokers(s, seat).length);
   if (face.keywords.includes('Improvise')) parts = reduceGeneric(parts, convokers(s, seat, 'Artifact').length); // 702.126a
+  const aac = altAdditional(face)?.filter(c => canPay(s, seat, withCost(parts, c), null, o.id));
+  if (aac) { if (!aac.length) return false; parts = withCost(parts, aac[0]); }
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
   const root = opt.ab ? paramsOf(face, opt.ab) : {};
   return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null, o.id) : null))
@@ -359,6 +361,15 @@ function castable(s, seat, o, opt, may) {
 }
 
 const treeFor = (face, ab) => nodes(face, ab);
+/** 601.2b: "as an additional cost, pay one of these" (Forge K:AlternateAdditionalCost:<cost>:<cost>). */
+const altAdditional = face => face.keywords.find(k => k.startsWith('AlternateAdditionalCost:'))?.split(':').slice(1) || null;
+/** A cost with another one added (601.2f: the total cost). */
+function withCost(parts, extra) {
+  const out = parts.map(p => (p.kind === 'mana' ? { ...p, syms: [...p.syms] } : p));
+  for (const part of parseCost(extra)) { const m = out.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms.push(...part.syms); else out.push(part); }
+  return out;
+}
+const costLabel = cost => parseCost(cost).map(p => (p.kind === 'mana' ? p.syms.map(x => `{${x}}`).join('') : `${p.n} ${p.desc || p.valid} ${COST_WORD[p.kind] || p.kind}`)).join(', ');
 /** Cast from elsewhere only by a permission (601.3b): not the card's own zone for this option. */
 const permissionFor = (s, seat, o, opt, may) => (o.zone === 'command' || (o.owner === seat && o.zone === opt.zone) ? null : playPermission(s, seat, o.id, may));
 /** 601.2f: the total cost of casting o with this option, after reductions and what a permission changes. */
@@ -448,6 +459,11 @@ function cast(s, seat, o, opt, parts, extra = {}) {
       for (const part of kick) { const m = parts.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms = [...m.syms, ...part.syms]; else parts.push(part); }
     }
   }
+  const aac = extra.manual ? null : altAdditional(face)?.filter(c => canPay(s, seat, withCost(parts, c), null, sp.id));
+  if (aac?.length) { // 601.2b: choose which additional cost to pay
+    const pick = aac.length > 1 ? aac[ask(s, { seat, kind: 'mode', prompt: 'Zusätzliche Kosten wählen', options: aac.map((c, i) => ({ i, label: costLabel(c) })), min: 1, max: 1, default: [0] })[0]] : aac[0];
+    parts.splice(0, parts.length, ...withCost(parts, pick));
+  }
   if (face.keywords.includes('Delve')) delve(s, seat, parts);
   if (face.keywords.includes('Convoke')) convoke(s, seat, parts, sp.id);
   if (face.keywords.includes('Improvise')) convoke(s, seat, parts, sp.id, 'Artifact');
@@ -470,7 +486,10 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
     const n = amount(s, sa0, root.CharmNum ?? 1), min = root.MinCharmNum != null ? +root.MinCharmNum : n;
     const opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c })).filter(o => targetsAvailable(s, sa0, face, nodes(face, choices[o.i]))); // 601.2c
     if (opts.length < min) throw new Illegal('Kein Modus hat gültige Ziele.');
-    so.modes = ask(s, { seat, kind: 'mode', prompt: 'Modus wählen', options: opts, min, max: Math.min(n, opts.length), default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
+    const entwine = face.keywords.find(k => k.startsWith('Entwine:'))?.slice(8); // 702.42a: all modes, for an additional cost
+    if (entwine && !so.ability && opts.length === choices.length && canPay(s, seat, withCost(parts, entwine), src, so.id)
+      && ask(s, { seat, kind: 'yesno', prompt: `Kombinieren (${costLabel(entwine)}): alle Modi wählen?`, default: false })) { so.modes = [...choices]; so.entwined = true; parts = withCost(parts, entwine); }
+    else so.modes = ask(s, { seat, kind: 'mode', prompt: 'Modus wählen', options: opts, min, max: Math.min(n, opts.length), default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
   }
   if (hasX(parts)) {
     const max = xMax(s, seat, parts, src, so.ability ? null : so.id), tree = treeOf(so);
