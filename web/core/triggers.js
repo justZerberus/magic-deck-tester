@@ -9,7 +9,7 @@ import { ask, Illegal } from './ask.js';
 import { obj } from './zones.js';
 import { valid, amount, conditionsHold, CMP, chosenOf } from './forge/eval.js';
 import { support } from './forge/registry.js';
-import { chooseTargets, runtime, nodes, paramsOf, apiOf, execute } from './forge/ability.js';
+import { chooseTargets, runtime, nodes, paramsOf, apiOf, execute, usedModes, noteModes } from './forge/ability.js';
 import { playerRef, isPlayerRef } from './ops.js';
 import { kwTriggers } from './keywords.js';
 import { activeStatics, readOnly } from './statics.js';
@@ -346,9 +346,10 @@ function stackTrigger(s, p) {
   if (!root) { log(s, `${name}: Auslöser ohne Effekt (${so.ab})`); s.stack.pop(); delete s.objs[so.id]; return; }
   try {
     if (apiOf(root) === 'Charm') {
-      const choices = root.Choices.split(','), n = amount(s, sa, root.CharmNum ?? 1);
-      const opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c }));
-      so.modes = ask(s, { seat: p.ctrl, kind: 'mode', prompt: `${name}: Modus wählen`, options: opts, min: root.MinCharmNum != null ? +root.MinCharmNum : n, max: n, default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
+      const choices = root.Choices.split(','), used = usedModes(s, sa.src, root), opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c })).filter(o => !used.includes(choices[o.i]));
+      const n = Math.min(amount(s, sa, root.CharmNum ?? 1), opts.length);
+      so.modes = ask(s, { seat: p.ctrl, kind: 'mode', prompt: `${name}: Modus wählen`, options: opts, min: Math.min(root.MinCharmNum != null ? +root.MinCharmNum : n, n), max: n, default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
+      noteModes(s, sa.src, root, so.modes);
     }
     const tree = so.modes ? so.modes.flatMap(m => nodes(face, m)) : nodes(face, so.ab);
     chooseTargets(s, sa, tree, p.ctrl);

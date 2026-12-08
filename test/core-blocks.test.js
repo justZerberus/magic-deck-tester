@@ -2020,3 +2020,32 @@ test('blocks: sunburst (Engineered Explosives), fading (Blastoderm), scavenge (D
   }
   assert.deepEqual(l.players[0].hand.map(id => l.objs[id].name || ch(l, l.objs[id]).name), ['Forest'], 'discarded a card to draw one');
 });
+
+test('blocks: "counter target spell that targets a permanent you control" (Keep Safe), modes once per turn (Gala Greeters), ValidLKI', () => {
+  const keep = target => {
+    let s = table([{ hand: ['Keep Safe'], battlefield: ['Grizzly Bears', 'Island', 'Island'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { active: 1 });
+    s = answer(act(s, 1, { type: 'cast', id: find(s, 'Lightning Bolt') }), [target === 'bears' ? find(s, 'Grizzly Bears') : 'p0']);
+    s = pass(s);
+    return legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Keep Safe'));
+  };
+  assert.deepEqual([keep('bears'), keep('player')], [true, false], 'only a spell that targets your permanent');
+
+  let g = table([{ hand: ['Ornithopter', 'Ornithopter', 'Ornithopter', 'Ornithopter'], battlefield: ['Gala Greeters'] }, {}]);
+  const seen = [];
+  for (let i = 0; i < 4; i++) {
+    g = act(g, 0, { type: 'cast', id: g.players[0].hand[0] });
+    for (let j = 0; j < 20 && (g.decision || g.stack.length); j++) {
+      const q = g.decision?.ask;
+      if (q?.kind === 'mode') seen.push(q.options.length);
+      g = q ? answer(g, q.default) : passRound(g);
+    }
+  }
+  assert.deepEqual(seen, [3, 2], 'each mode once this turn (the last one needs no choice, the fourth has none)');
+  assert.equal(g.battlefield.filter(id => ch(g, g.objs[id]).name === 'Treasure').length, 1);
+  assert.equal(g.players[0].life, 42);
+  assert.equal(g.objs[find(g, 'Gala Greeters')].counters.P1P1, 1);
+
+  const l = table([{ battlefield: ['Liesa, Forgotten Archangel', 'Llanowar Elves'] }, { battlefield: ['Grizzly Bears'] }]);
+  destroy(l, find(l, 'Grizzly Bears')); destroy(l, find(l, 'Llanowar Elves'));
+  assert.ok(find(l, 'Grizzly Bears', 'exile') && find(l, 'Llanowar Elves', 'graveyard'), "an opponent's creature is exiled instead");
+});

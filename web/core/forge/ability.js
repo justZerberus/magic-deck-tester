@@ -25,7 +25,7 @@ export function effect(api, paramNames, fn) {
 }
 
 // Parameters every effect understands (handled here).
-support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsForEachPlayer', 'Cost', 'RememberObjects', 'RememberTargets', 'StackDescription', 'SpellDescription']
+support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsForEachPlayer', 'TargetValidTargeting', 'Cost', 'RememberObjects', 'RememberTargets', 'StackDescription', 'SpellDescription']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || null;
@@ -107,7 +107,8 @@ function optionsOf(s, sa, p, targeting) {
   const tt = (p.TargetType || '').split(',').map(x => x.trim()); // "Spell.singleTarget", "Activated.YouCtrl": properties of the spell or ability
   if (zones.includes('stack') && tt.some(x => x.includes('.'))) ids.splice(0, ids.length, ...ids.filter(id => tt.some(x => !x.includes('.') || valid(s, id, `Card.${x.slice(x.indexOf('.') + 1)}`, sa))));
   const refs = [...living(s).map(playerRef), ...ids];
-  return refs.filter(r => r !== sa.self && valid(s, r, p.ValidTgts, sa) && (!targeting || canTarget(s, r, sa)));
+  return refs.filter(r => r !== sa.self && valid(s, r, p.ValidTgts, sa) && (!targeting || canTarget(s, r, sa))
+    && (!p.TargetValidTargeting || Object.values(s.objs[r]?.targets || {}).flat().some(t => valid(s, t, p.TargetValidTargeting, sa)))); // "target spell that targets you"
 }
 
 /** 702.96a overload: "target" becomes "each": every object that could have been chosen, decided on resolution (no targeting). */
@@ -159,6 +160,20 @@ function divide(s, targets, total, seat) {
 export const share = (sa, p, ref, n) => (p.DividedAsYouChoose != null ? sa.divided?.[sa.cur]?.[ref] ?? n : n);
 
 /** Is a targeted effect bad for its target? (Forge marks the less obvious ones with IsCurse$, e.g. -X/-X pumps.) */
+/** Charm ChoiceRestriction$ (700.2): the modes this source already chose this game or this turn, which can't be chosen again. */
+const modeKey = (s, r) => (r === 'ThisGame' ? 'game' : r === 'ThisTurn' ? `turn${s.turn.n}` : null);
+export function usedModes(s, src, root) {
+  if (!root.ChoiceRestriction) return [];
+  const k = modeKey(s, root.ChoiceRestriction);
+  if (!k) throw new Error(`ChoiceRestriction ${root.ChoiceRestriction} nicht unterstützt`);
+  return obj(s, src)?.chosenModes?.[k] || [];
+}
+export function noteModes(s, src, root, modes) {
+  const k = root.ChoiceRestriction && modeKey(s, root.ChoiceRestriction), o = s.objs[src];
+  if (k && o) (o.chosenModes ||= {})[k] = [...(o.chosenModes[k] || []), ...modes];
+}
+support('api:Charm.ChoiceRestriction');
+
 export const harmful = p => p.IsCurse === 'True' || (p.IsCurse !== 'False' && /^(DealDamage|Destroy|ChangeZone|Counter|Discard|LoseLife|Sacrifice|Tap|Mill|PumpCurse|Debuff)$/.test(apiOf(p)));
 
 /** Default target choice: opponents' things for harmful effects, own for helpful ones. */

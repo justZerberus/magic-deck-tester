@@ -121,7 +121,7 @@ for (const z of ['', 'Hand', 'Graveyard', 'Exile', 'Library']) for (const w of z
     return !!k && (!z || k.from === z.toLowerCase()) && (w !== 'Your' || o.owner === sa.ctrl) && (w !== 'Their' || o.owner === k.by) && (!b || k.by === sa.ctrl);
   };
 }
-for (const [z, zone] of Object.entries({ Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack' })) PROPS[`inZone${z}`] = (s, o) => o.zone === zone;
+for (const [z, zone] of Object.entries({ Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack' })) PROPS[`inZone${z}`] = PROPS[`inRealZone${z}`] = (s, o) => o.zone === zone;
 /** "ControlledBy <Defined>": the players named, or the controllers of the objects named ("TargetedOrController"). */
 function controllers(s, sa, d) {
   const refs = d === 'TargetedOrController' ? sa.targetsFor?.() || [] : defined(s, sa, d);

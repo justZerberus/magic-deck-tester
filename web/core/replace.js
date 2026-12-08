@@ -106,7 +106,7 @@ const movesItself = c => nodes(def(c.src.def)?.faces[c.src.face || 0], c.r.Repla
 hooks.moving = (s, o, to) => guard(s, o, () => moving(s, o, to));
 function moving(s, o, to) {
   const list = candidates(s, o, 'Moved').filter(c => !applied.has(c.k) && (to !== 'battlefield' || movesItself(c)) && zoneOk(c.r.Destination, to) && zoneOk(c.r.Origin, o.zone) &&
-    (!c.r.ValidCard || valid(s, o.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r));
+    (!c.r.ValidCard || valid(s, o.id, c.r.ValidCard, sourceSa(s, c))) && (!c.r.ValidLKI || valid(s, o.id, c.r.ValidLKI, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)); // ValidLKI: as it last existed, i.e. now
   if (!list.length) return undefined;
   let replaced = false;
   applyAll(s, o, list, c => {
@@ -280,7 +280,7 @@ hooks.uncounterable = (s, o) => candidates(s, o, 'Counter').some(c => c.r.Layer 
 const v = (s, id, expr, sa) => !expr || valid(s, id, expr, sa);
 
 support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Counter.${p}`));
-support('kw:ETBReplacement', ...['ValidCard', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime'].map(p => `repl:Moved.${p}`), 'repl:Moved',
+support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime'].map(p => `repl:Moved.${p}`), 'repl:Moved',
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition'].map(c => `repl:*.${c}`),

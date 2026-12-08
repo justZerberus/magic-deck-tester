@@ -15,7 +15,7 @@ import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from 
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool } from './mana.js';
 import { parseCost, manaOf, tapsSelf, COST_KINDS } from './costs.js';
 import { manual, editError, applyEdits } from './manual.js';
-import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf, atEOT } from './forge/ability.js';
+import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf, atEOT, usedModes, noteModes } from './forge/ability.js';
 export { treeOf };
 import { defined, conditionsHold } from './forge/eval.js';
 import { valid, amount } from './forge/eval.js';
@@ -542,7 +542,8 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   if (root && apiOf(root) === 'Charm') { // 700.2
     const choices = root.Choices.split(','), sa0 = runtime(s, so);
     const n = amount(s, sa0, root.CharmNum ?? 1), min = root.MinCharmNum != null ? +root.MinCharmNum : n;
-    const opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c })).filter(o => targetsAvailable(s, sa0, face, nodes(face, choices[o.i]))); // 601.2c
+    const used = usedModes(s, src ?? so.id, root);
+    const opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c })).filter(o => !used.includes(choices[o.i]) && targetsAvailable(s, sa0, face, nodes(face, choices[o.i]))); // 601.2c
     if (opts.length < min) throw new Illegal('Kein Modus hat gültige Ziele.');
     const entwine = face.keywords.find(k => k.startsWith('Entwine:'))?.slice(8); // 702.42a: all modes, for an additional cost
     if (entwine && !so.ability && opts.length === choices.length && canPay(s, seat, withCost(parts, entwine), src, so.id)
@@ -556,6 +557,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
         ...(esc && { validate: v => (canPay(s, seat, total(v.length), src, so.id) ? null : 'Eskalieren: nicht bezahlbar') }) }).map(i => choices[i]);
       if (esc) parts = total(so.modes.length);
     }
+    noteModes(s, src ?? so.id, root, so.modes);
   }
   if (hasX(parts)) {
     const max = xMax(s, seat, parts, src, so.ability ? null : so.id), tree = treeOf(so);
