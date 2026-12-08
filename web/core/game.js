@@ -928,7 +928,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         s.objs[id].counters[k]--;
         s.events.push({ type: 'CounterRemoved', card: id, kind: k, amount: 1 });
       } break;
-      case 'AddCounter': addCounters(s, o.id, part.counter, n); break;
+      case 'AddCounter': addCounters(s, o.id, part.counter, n, { cost: true }); break;
       case 'Draw': draw(s, seat, n); break;
       case 'Crew': {
         const opts = costChoices(s, seat, part, src);

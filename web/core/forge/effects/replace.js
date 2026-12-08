@@ -2,6 +2,7 @@
 import { effect, affected, share } from '../ability.js';
 import { amount, defined } from '../eval.js';
 import { newObj } from '../../state.js';
+import { isPlayerRef, seatOf } from '../../ops.js';
 
 // Forge ReplaceEffect: set one value of the event. Damage: DamageAmount (doubling, +1 …) or Affected (redirection, 614.9).
 effect('ReplaceEffect', ['VarName', 'VarValue', 'VarType'], (s, sa, p) => {
@@ -11,6 +12,29 @@ effect('ReplaceEffect', ['VarName', 'VarValue', 'VarType'], (s, sa, p) => {
   else if (p.VarName === 'Affected') { const [t] = defined(s, sa, p.VarValue); if (t != null) d.target = t; }
   else throw new Error(`ReplaceEffect ${p.VarName} nicht unterstützt`);
   d.updated = true;
+});
+
+const TIMES = { Twice: n => 2 * n, Thrice: n => 3 * n, HalfDown: n => Math.floor(n / 2), HalfUp: n => Math.ceil(n / 2) };
+
+// 614.1: "twice that many counters", "that many plus one" (replace.js addingCounters): other counter types are left as they are
+effect('ReplaceCounter', ['Amount', 'ValidCounterType', 'ChooseCounter'], (s, sa, p) => {
+  const d = sa.replacingCounters;
+  if (!d) throw new Error('ReplaceCounter ohne Marken');
+  d.updated = true;
+  if (!p.ValidCounterType || p.ValidCounterType.split(',').includes(d.kind)) d.n = Math.max(0, amount(s, sa, p.Amount ?? d.n));
+});
+
+// 614.1: tokens about to be created (replace.js creatingTokens): twice that many, others instead, more besides, another controller
+effect('ReplaceToken', ['Type', 'Amount', 'TokenScript', 'NewController'], (s, sa, p) => {
+  const { batch, items } = sa.replacingTokens || {};
+  if (!batch) throw new Error('ReplaceToken ohne Spielsteine');
+  const total = items.reduce((a, it) => a + it.n, 0), scripts = () => p.TokenScript.split(',').map(x => x.trim());
+  if (p.TokenScript === 'Chosen') throw new Error('ReplaceToken TokenScript$ Chosen nicht unterstützt');
+  if (p.Type === 'Amount') for (const it of items) it.n = TIMES[p.Amount ?? 'Twice'] ? TIMES[p.Amount ?? 'Twice'](it.n) : amount(s, sa, p.Amount);
+  else if (p.Type === 'ReplaceToken') batch.items = [...batch.items.filter(it => !items.includes(it)), ...scripts().map(x => ({ def: `@${x}`, n: total }))]; // "that many … instead"
+  else if (p.Type === 'AddToken') batch.items.push(...scripts().map(x => ({ def: `@${x}`, n: p.Amount != null ? amount(s, sa, p.Amount) : total }))); // "plus that many / plus one"
+  else if (p.Type === 'ReplaceController') { const [to] = defined(s, sa, p.NewController); if (isPlayerRef(to)) batch.ctrl = seatOf(to); }
+  else throw new Error(`ReplaceToken Type$ ${p.Type} nicht unterstützt`);
 });
 
 // 615.7: prevent some of the damage ("prevent the next N", "prevent 1 of that damage").

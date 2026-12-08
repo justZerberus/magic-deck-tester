@@ -1,6 +1,6 @@
 // Mana abilities (605), mana pool and automatic payment. Uses web/engine/mana.js for paying from a pool.
 import { pay, COLORS } from '../engine/mana.js';
-import { ch, is, sick, hasKw } from './state.js';
+import { ch, is, sick, hasKw, probe } from './state.js';
 import { def } from './db.js';
 import { parseCost } from './costs.js';
 import { readOnly, cantActivate } from './statics.js';
@@ -78,6 +78,8 @@ export function restrictionOk(s, seat, r, ctx) {
   return r.valid.split(',').some(v => {
     const [head, ...rest] = v.trim().split('.'), what = ['Card', ...rest].join('.');
     try {
+      const o = s.objs[ctx.spell];
+      if (head === 'Spell' && o && o.zone !== 'stack') return probe(s, { ...o, zone: 'stack', from: o.zone, ctrl: seat }, id => valid(s, id, what, sa)); // not cast yet: as it will be
       if (head === 'Spell') return ctx.spell != null && valid(s, ctx.spell, what, sa);
       if (head === 'Activated') return ctx.spell == null && ctx.src != null && valid(s, ctx.src, what, sa);
     } catch { /* unsupported property: not allowed */ }

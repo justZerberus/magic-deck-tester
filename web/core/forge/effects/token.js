@@ -1,7 +1,7 @@
 // Token (111, 701.7 create).
 import { effect, affectedObjects, atEOT, lasting } from '../ability.js';
 import { amount, defined, valid } from '../eval.js';
-import { createToken, seatOf, isPlayerRef, attach } from '../../ops.js';
+import { createTokens, seatOf, isPlayerRef, attach } from '../../ops.js';
 import { modOf } from '../../statics.js';
 import { enterAttacking } from '../../combat.js';
 import { obj } from '../../zones.js';
@@ -13,11 +13,7 @@ effect('Token', ['TokenAmount', 'TokenScript', 'TokenOwner', 'TokenTapped', 'Rem
   const n = amount(s, sa, p.TokenAmount ?? 1);
   const owners = p.TokenOwner ? defined(s, sa, p.TokenOwner).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
   const made = [];
-  for (const seat of owners) for (const script of p.TokenScript.split(',')) for (let i = 0; i < n; i++) {
-    const t = createToken(s, `@${script.trim()}`, seat, { tapped: p.TokenTapped === 'True' });
-    if (!t) continue;
-    made.push(t.id);
-  }
+  for (const seat of owners) made.push(...createTokens(s, p.TokenScript.split(',').map(sc => ({ def: `@${sc.trim()}`, n })), seat, { tapped: p.TokenTapped === 'True' }));
   if (!made.length) return;
   if (p.AttachedTo) { const [to] = defined(s, sa, p.AttachedTo); if (to != null) for (const id of made) attach(s, id, to); } // an Aura/Equipment token created attached (303.4f)
   // "create an X/X token": the X is fixed as the token is created
@@ -65,10 +61,7 @@ effect('CopyPermanent', ['Defined', 'NumCopies', 'Controller', 'TokenTapped', 'T
   else if (p.Choices) from = [pick(s, sa, s.battlefield.filter(id => valid(s, id, p.Choices, sa)), p.ChoiceTitle || 'Bleibende Karte zum Kopieren')];
   else from = affectedObjects(s, sa, p);
   const ctrl = p.Controller ? defined(s, sa, p.Controller).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl, n = amount(s, sa, p.NumCopies ?? 1), ex = exceptions(s, sa, p), made = [];
-  for (const id of from.filter(x => x != null)) {
-    const v = copiable(s, id, ex);
-    if (v) for (let i = 0; i < n; i++) { const t = createToken(s, v.def, ctrl, { tapped: p.TokenTapped === 'True', face: v.face, copyMod: v.copyMod }); if (t) made.push(t.id); }
-  }
+  made.push(...createTokens(s, from.filter(x => x != null).map(id => copiable(s, id, ex)).filter(Boolean).map(v => ({ ...v, n })), ctrl, { tapped: p.TokenTapped === 'True' }));
   if (made.length) created(s, sa, p, made);
 });
 

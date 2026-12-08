@@ -186,6 +186,15 @@ export function createToken(s, defKey, ctrl, opts = {}) {
   return o;
 }
 
+/** 111.1, 701.7: create tokens, items [{def, face, copyMod, n}] under ctrl; token replacement effects (614.1, replace.js) may change the batch first. */
+export function createTokens(s, items, ctrl, opts = {}) {
+  const batch = { ctrl, items: items.map(x => ({ ...x })) };
+  zoneHooks.creatingTokens?.(s, batch);
+  const made = [];
+  for (const it of batch.items) for (let i = 0; i < it.n; i++) { const t = createToken(s, it.def, batch.ctrl, { ...opts, face: it.face, copyMod: it.copyMod }); if (t) made.push(t.id); }
+  return made;
+}
+
 /** 701.3: attach an Aura/Equipment to an object (moving it from where it was attached). */
 export function attach(s, id, to) {
   const o = s.objs[id];
@@ -195,9 +204,12 @@ export function attach(s, id, to) {
   s.events.push({ type: 'Attached', attachment: id, object: to });
 }
 
-export function addCounters(s, id, kind, n) {
+/** 122.6: put counters on an object; replacement effects (614.1, replace.js) may change how many. opts.cost: as a cost (not an "effect"). */
+export function addCounters(s, id, kind, n, opts = {}) {
   const o = s.objs[id];
   if (!o || n <= 0) return;
+  n = zoneHooks.addingCounters?.(s, id, kind, n, opts) ?? n;
+  if (n <= 0) return;
   o.counters ||= {};
   o.counters[kind] = (o.counters[kind] || 0) + n;
   s.events.push({ type: 'CounterAdded', card: id, kind, amount: n, total: o.counters[kind] });

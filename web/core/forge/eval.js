@@ -172,6 +172,7 @@ function cardProp(s, o, c, sa, p) {
   }
   else if (/^ThisTurnEntered(From_\w+)?$/.test(p)) { const from = p.split('_')[1]; r = o.entered?.[0] === s.turn.n && (!from || o.entered[1] === ZONES[from]); } // "entered (from …) this turn"
   else if (/^Triggered[A-Z]\w*$/.test(p)) r = defined(s, sa, p).includes(o.id); // "!TriggeredAttacker": not that object
+  else if (/^blocking[A-Z]\w*$/.test(p)) r = s.combat?.blockers[o.id] != null && defined(s, sa, p.slice(8)).map(String).includes(String(s.combat.blockers[o.id])); // "blockingTriggeredAttacker"
   else if (/^(greatest|least)(Power|Toughness)(ControlledBy\w+)?$/.test(p)) r = extreme(s, o, sa, p); // "greatestPowerControlledByYou"
   else if (/^(not)?named/.test(p)) r = (c.name === p.replace(/^(not)?named/, '')) !== p.startsWith('not'); // "namedRune Snag"
   else if (/^DamagedBy\S/.test(p)) r = damageTo(s, o.id).some(([src]) => p.slice(9).split(';').some(v => valid(s, src, v, sa)));
@@ -187,14 +188,16 @@ function defenders(s, src) {
 }
 
 const PLAYER_DAMAGE = ['wasDealtDamageThisTurn', 'wasDealtCombatDamageThisTurn', 'wasDealtNonCombatDamageThisTurn'];
-/** Forge splits a player expression once at the first dot, then by '+' ("Player.Opponent+controlsCreature.powerGE4"). */
-const playerProps = alt => (alt.includes('.') ? alt.slice(alt.indexOf('.') + 1).split('+') : []);
+/** Forge splits a Valid expression once after its type, then by '+': "Player.Opponent+controlsCreature.powerGE4", "Creature.ControlledBy EnchantedController.!isMonarch". */
+const splitValid = alt => { const head = alt.split(/[.+]/)[0]; return [head, alt.length > head.length ? alt.slice(head.length + 1).split('+') : []]; };
+const playerProps = alt => splitValid(alt)[1];
 function playerMatch(s, seat, sa, head, props) {
   const p = s.players[seat];
   if (p.lost) return false;
   if (head === 'Opponent' && seat === sa.ctrl) return false;
   if (head === 'You' && seat !== sa.ctrl) return false;
   for (const pr of props) {
+    if (pr.startsWith('!')) { if (playerMatch(s, seat, sa, 'Player', [pr.slice(1)])) return false; continue; } // "Player.!EnchantedBy"
     if (pr === 'Opponent' || pr === 'OppNotYou' || pr === 'NonYou' || pr === 'Other') { if (seat === sa.ctrl) return false; }
     else if (pr === 'You') { if (seat !== sa.ctrl) return false; }
     else if (pr === 'Active') { if (seat !== s.turn.active) return false; }
@@ -221,9 +224,9 @@ function playerMatch(s, seat, sa, head, props) {
 export function valid(s, ref, expr, sa) {
   let o, c; // characteristics are computed once, on demand
   for (const alt of String(expr).split(',')) {
-    const [head, ...props] = alt.trim().split(/[.+]/);
+    const [head, props] = splitValid(alt.trim());
     if (isPlayerRef(ref)) {
-      if (['Player', 'Opponent', 'You', 'Any'].includes(head) && playerMatch(s, seatOf(ref), sa, head, head === 'Any' ? [] : playerProps(alt.trim()))) return true;
+      if (['Player', 'Opponent', 'You', 'Any'].includes(head) && playerMatch(s, seatOf(ref), sa, head, head === 'Any' ? [] : props)) return true;
       continue;
     }
     if (['Player', 'Opponent', 'You'].includes(head)) continue;
@@ -317,7 +320,7 @@ function definedOne(s, sa, d) {
       throw new Error(`Defined nicht unterstützt: ${d}`);
   }
 }
-support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount');
+support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount', 'count:ReplaceCount.CounterNum');
 support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
@@ -427,6 +430,7 @@ function countBase(s, sa, e) {
       case 'Kicked': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.kicked ? +a : +b; } // "Count$Kicked.2.1"
       case 'Domain': return new Set(s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl).flatMap(id => ch(s, s.objs[id]).subtypes) // 305.6
         .filter(t => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].includes(t))).size;
+      case 'CreaturesAttackedThisTurn': return [...new Set((thisTurn(s).attacked || []).map(([id]) => id))].filter(id => obj(s, id) && valid(s, id, arg.trim(), sa)).length; // "Count$CreaturesAttackedThisTurn Hero.YouCtrl"
       case 'AttackersDeclared': return new Set((thisTurn(s).attacked || []).filter(([, seat]) => seat === sa.ctrl).map(([id]) => id)).size; // creatures you attacked with this turn
       case 'StormCount': return Math.max(0, (thisTurn(s).cast || []).length - 1); // 702.40a: spells cast before it this turn
       default: {
@@ -442,6 +446,7 @@ function countBase(s, sa, e) {
   if (kind === 'Targeted') return cardStat(s, sa, sa.targetsFor?.() || [], what);
   if (kind === 'TriggerCount') return sa.trig?.[what] ?? 0;
   if (kind === 'ReplaceCount' && what === 'DamageAmount') return sa.replacing?.n ?? 0;
+  if (kind === 'ReplaceCount' && what === 'CounterNum') return sa.replacingCounters?.n ?? 0;
   if (kind.startsWith('Triggered')) {
     const refs = triggered(s, sa, kind) || [];
     if (what === 'CardsInHand') return refs.filter(isPlayerRef).reduce((n, r) => n + s.players[seatOf(r)].hand.length, 0);
@@ -477,7 +482,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
   'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
   ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal', 'HighestCardsInHand', 'LowestCardsInHand', 'HasPropertyisMonarch', ...PLAYER_DAMAGE.map(p => `HasProperty${p}`)].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
-  'count:CardCounters', 'count:Devotion', 'count:DevotionDual', ...['TriggeredCard', 'Targeted', 'Remembered'].map(k => `count:${k}.CardCounters`), 'count:LifeYouGainedThisTurn', 'count:RingTemptedYou', 'count:YouDrewThisTurn', 'count:Converge', 'count:CastTotalManaSpent', 'count:Targeted.Valid', 'valid:EnchantedController', 'valid:named', 'valid:notnamed', 'count:PlayerCountPropertyYou.RingTemptedYou', 'count:Kicked', 'valid:controls', 'valid:Allies', 'count:LastStateBattlefieldWithFallback', ...['Highest', 'Lowest'].flatMap(h => ['', 'Graveyard', 'Hand', 'Library'].flatMap(z => [`count:PlayerCountOpponents.${h}Valid${z}`, `count:PlayerCountPlayers.${h}Valid${z}`])), 'count:ThisTurnCast', 'count:StormCount',
+  'count:CardCounters', 'count:Devotion', 'count:DevotionDual', ...['TriggeredCard', 'Targeted', 'Remembered'].map(k => `count:${k}.CardCounters`), 'count:LifeYouGainedThisTurn', 'count:RingTemptedYou', 'count:YouDrewThisTurn', 'count:Converge', 'count:CastTotalManaSpent', 'count:Targeted.Valid', 'valid:EnchantedController', 'valid:named', 'valid:notnamed', 'count:PlayerCountPropertyYou.RingTemptedYou', 'count:Kicked', 'valid:controls', 'valid:Allies', 'count:CreaturesAttackedThisTurn', ...['TriggeredAttacker', 'Targeted', 'Remembered'].map(d => `valid:blocking${d}`), 'count:LastStateBattlefieldWithFallback', ...['Highest', 'Lowest'].flatMap(h => ['', 'Graveyard', 'Hand', 'Library'].flatMap(z => [`count:PlayerCountOpponents.${h}Valid${z}`, `count:PlayerCountPlayers.${h}Valid${z}`])), 'count:ThisTurnCast', 'count:StormCount',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered', 'count:Morbid', 'count:Party', 'valid:DamagedBy', ...PLAYER_DAMAGE.map(p => `valid:${p}`));
 support(...['greatestPower', 'leastPower', 'leastToughness'].flatMap(x => ['', 'You', 'Remembered', 'Targeted', 'Opponent', 'TriggeredPlayer', 'TriggeredDefendingPlayer'].map(d => `valid:${x}${d && `ControlledBy${d}`}`)));

@@ -3,7 +3,7 @@
 // ReplacementEffects$) carry their own in the command zone.
 import { hooks, entryCounters, obj } from './zones.js';
 import { def } from './db.js';
-import { ch, log, thisTurn } from './state.js';
+import { ch, log, thisTurn, probe } from './state.js';
 import { ask, Ask, Illegal } from './ask.js';
 import { valid, conditionsHold, ZONES, amount, CMP, defined } from './forge/eval.js';
 import { addCounters, isPlayerRef, seatOf, playerRef } from './ops.js';
@@ -118,6 +118,7 @@ function moving(s, o, to) {
 
 /** 614.12: o has just been put onto the battlefield (not yet in the zone list, no event seen): "enters tapped" etc. */
 hooks.entering = (s, n, from) => {
+  for (const [k, v] of Object.entries(n.counters || {})) n.counters[k] = hooks.addingCounters(s, n.id, k, v, {}); // 122.6: "enters with" counters, doubled etc. (614.1)
   const list = guard(s, n, () => candidates(s, n, 'Moved').filter(c => !movesItself(c) && zoneOk(c.r.Destination, 'battlefield') && (!c.r.Origin || zoneOk(c.r.Origin, from)) &&
     (!c.r.ValidCard || valid(s, n.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r))) || [];
   applyAll(s, n, list, c => { const sa = sourceSa(s, c, { replaced: n.id, etb: n.id }); execute(s, sa, nodes(sa.face, c.r.ReplaceWith)); });
@@ -151,6 +152,58 @@ hooks.entering = (s, n, from) => {
   }
 };
 
+/** Run one replacement of a counted event (counters, tokens) once (614.5), with the event at sa[key]. */
+function runOnce(s, c, key, d, optionalSeat) {
+  if (c.r.Optional === 'True' && !ask(s, { seat: optionalSeat, kind: 'yesno', prompt: `${c.r.Description || def(c.src.def).name}?`, default: true })) return false;
+  const sa = sourceSa(s, c, { [key]: d });
+  applied.add(c.k);
+  try { execute(s, sa, nodes(sa.face, c.r.ReplaceWith)); } finally { applied.delete(c.k); }
+  return true;
+}
+
+/**
+ * 614.1: counters about to be put on ref (object id or player): the new number. Each applicable effect once, in the order the affected
+ * player (the object's controller) chooses (616.1), checked again after each. EffectOnly$: not when counters are put as a cost.
+ * shortcut: ValidSource$ (who puts them) is not known here, cards with it stay "not automatic"
+ */
+hooks.addingCounters = (s, ref, kind, n, opts) => guard(s, obj(s, ref) || { def: null }, () => {
+  const d = { ref, kind, n }, done = new Set(), seat = isPlayerRef(ref) ? seatOf(ref) : obj(s, ref)?.ctrl ?? 0;
+  const applies = c => {
+    const r = c.r, sa = sourceSa(s, c);
+    if ((r.EffectOnly === 'True' && opts.cost) || (r.ValidCounterType && !r.ValidCounterType.split(',').includes(kind))) return false;
+    if (r.ValidCard && (isPlayerRef(ref) || !valid(s, ref, r.ValidCard, sa))) return false;
+    if (r.ValidPlayer && (!isPlayerRef(ref) || !valid(s, ref, r.ValidPlayer, sa))) return false;
+    return (!r.ValidObject || valid(s, ref, r.ValidObject, sa)) && conditionsHold(s, sa, r);
+  };
+  while (d.n > 0) {
+    const list = candidates(s, isPlayerRef(ref) ? null : obj(s, ref), 'AddCounter').filter(c => !done.has(c.k) && !applied.has(c.k) && (guard(s, c.src, () => applies(c)) || (done.add(c.k), false)));
+    if (!list.length) break;
+    const c = pick(s, seat, list);
+    done.add(c.k);
+    d.updated = false;
+    if (runOnce(s, c, 'replacingCounters', d, seat) && !d.updated) d.n = 0; // replaced by something else entirely
+  }
+  return d.n;
+});
+
+/** 614.1: tokens about to be created (ops.js createTokens): batch {ctrl, items: [{def, face, copyMod, n}]} is changed in place (ReplaceToken). */
+hooks.creatingTokens = (s, batch) => guard(s, { def: null }, () => {
+  const done = new Set();
+  const matching = c => {
+    const r = c.r, sa = sourceSa(s, c);
+    if ((r.ValidPlayer && !valid(s, playerRef(batch.ctrl), r.ValidPlayer, sa)) || !conditionsHold(s, sa, r)) return [];
+    return r.ValidToken ? batch.items.filter(it => probe(s, { card: null, def: it.def, face: it.face || 0, copyMod: it.copyMod, owner: batch.ctrl, ctrl: batch.ctrl, zone: 'battlefield', token: true, counters: {}, damage: 0 },
+      id => valid(s, id, r.ValidToken, sa))) : batch.items;
+  };
+  for (;;) {
+    const list = candidates(s, null, 'CreateToken').filter(c => !done.has(c.k) && !applied.has(c.k) && (guard(s, c.src, () => matching(c).length > 0) || (done.add(c.k), false)));
+    if (!list.length) return;
+    const c = pick(s, batch.ctrl, list);
+    done.add(c.k);
+    runOnce(s, c, 'replacingTokens', { batch, items: matching(c) }, batch.ctrl);
+  }
+});
+
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */
 export function cantUntap(s, o) {
   return candidates(s, o, 'Untap').some(c => c.r.Layer === 'CantHappen' && valid(s, o.id, c.r.ValidCard || 'Card.Self', sourceSa(s, c)) &&
@@ -166,4 +219,6 @@ support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Sec
 support('kw:ETBReplacement', ...['ValidCard', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime'].map(p => `repl:Moved.${p}`), 'repl:Moved',
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
-  ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition'].map(c => `repl:*.${c}`));
+  ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition'].map(c => `repl:*.${c}`),
+  'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional'].map(p => `repl:AddCounter.${p}`),
+  'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'ReplaceWith', 'EffectOnly', 'Optional'].map(p => `repl:CreateToken.${p}`));

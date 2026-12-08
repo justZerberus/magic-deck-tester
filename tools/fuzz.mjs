@@ -1,7 +1,7 @@
 // Fuzz test: four bots play games with random two-colour decks of cards the engine marks as fully supported;
 // prints what went wrong at runtime (thrown errors, "Nicht automatisch" log lines, invariant breaks, stalled games),
 // grouped by message, with the cards involved. Finds cards that are "supported" on paper but fail in play.
-// usage: node tools/fuzz.mjs [games=8] [seed=1] [--cards name,name] (--cards: put these cards into every deck)
+// usage: node tools/fuzz.mjs [games=8] [seed=1] [--cards name,name] [--only N] (--cards: put these cards into every deck; --only: replay game N alone)
 import { readFileSync } from 'node:fs';
 import { loadForge, def } from '../web/core/db.js';
 import { indexScripts } from '../web/core/forge/parse.js';
@@ -14,7 +14,7 @@ import { act } from '../web/core/game.js';
 import { invariants } from '../web/core/invariants.js';
 
 const args = process.argv.slice(2), flag = k => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : null; };
-const forced = (flag('--cards') || '').split(',').map(x => x.trim()).filter(Boolean);
+const forced = (flag('--cards') || '').split(',').map(x => x.trim()).filter(Boolean), only = +flag('--only') || 0;
 const [games = 8, seed0 = 1] = args.map(Number);
 const cardsText = readFileSync(new URL('../web/forge/cards.txt', import.meta.url), 'utf8');
 loadForge(cardsText, readFileSync(new URL('../web/forge/tokens.txt', import.meta.url), 'utf8'));
@@ -46,6 +46,7 @@ const t0 = Date.now();
 let casts = 0;
 for (let g = 0; g < games; g++) {
   const players = [0, 1, 2, 3].map(i => ({ name: `Bot ${i + 1}`, cards: deck(), commanders: [], bot: 'hard' }));
+  if (only && g + 1 !== only) continue; // the decks of earlier games are still drawn, so game N is the same
   let s = newGame({ players, seed: seed0 * 1000 + g }), last = s;
   try {
     const memos = [{}, {}, {}, {}];

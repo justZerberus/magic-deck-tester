@@ -4,7 +4,7 @@
 import { effect, affectedObjects, affectedPlayers, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf } from '../ability.js';
 import { amount, valid, defined, CMP, hasSubtype, chosenOf } from '../eval.js';
 import { svarParams } from '../parse.js';
-import { createToken, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap } from '../../ops.js';
+import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
 import { ch, log, newObj, opponents, living, apnap } from '../../state.js';
 import { leave } from '../../sba.js';
@@ -284,7 +284,7 @@ effect('Proliferate', [], (s, sa) => { // 701.34a
   }
 });
 
-effect('Investigate', ['Num'], (s, sa, p) => { for (let i = 0; i < amount(s, sa, p.Num ?? 1); i++) createToken(s, '@c_a_clue_draw', sa.ctrl); }); // 701.36a
+effect('Investigate', ['Num'], (s, sa, p) => { createTokens(s, [{ def: '@c_a_clue_draw', n: amount(s, sa, p.Num ?? 1) }], sa.ctrl); }); // 701.36a
 
 effect('LosesGame', ['Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) leave(s, seat, 'verliert das Spiel'); }); // 104.3
 
@@ -378,7 +378,7 @@ effect('Amass', ['Type', 'Num', 'RememberAmass', 'Defined'], (s, sa, p) => {
   const [seat] = affectedPlayers(s, sa, p, 'You'), type = p.Type;
   if (seat == null) return;
   const armies = () => s.battlefield.filter(id => s.objs[id].ctrl === seat && hasSubtype(ch(s, s.objs[id]), 'Army'));
-  if (!armies().length) { const key = `@b_0_0_${type.toLowerCase()}_army`; createToken(s, def(key) ? key : '@b_0_0_army', seat); }
+  if (!armies().length) { const key = `@b_0_0_${type.toLowerCase()}_army`; createTokens(s, [{ def: def(key) ? key : '@b_0_0_army', n: 1 }], seat); }
   const opts = armies();
   if (!opts.length) return;
   const [id] = opts.length > 1 ? ask(s, { seat, kind: 'choose', prompt: 'Armee wählen', options: opts, min: 1, max: 1, default: opts.slice(0, 1) }) : opts;

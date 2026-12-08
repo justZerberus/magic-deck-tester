@@ -38,23 +38,25 @@ export function validFeats(v, types, out) {
   }
 }
 
-function countFeats(v, types, out) {
+/** Features of an amount (Count$…, Remembered$…); svars it names ("/Plus.Y", "Compare CheckGrave GE20") are walked too. */
+function countFeats(v, types, out, svars = {}, seen = new Set()) {
   const m = v.match(/^(\w+)\$(\w*)/);
   if (!m) { if (!/^-?\d+$/.test(v.trim())) out.add('count:?'); return; }
   const te = m[1] === 'Count' && v.match(/^Count\$ThisTurnEntered_[A-Za-z]+(?:_from_[A-Za-z]+)?_([^/ ]+)/); // one feature, plus its Valid
-  if (te) { out.add('count:ThisTurnEntered'); validFeats(te[1], types, out); return; }
+  if (te) { out.add('count:ThisTurnEntered'); validFeats(te[1], types, out); }
   const tc = m[1] === 'Count' && v.match(/^Count\$ThisTurnCast_([^/ ]+)/); // "Count$ThisTurnCast_Instant.YouCtrl,Sorcery.YouCtrl"
-  if (tc) { out.add('count:ThisTurnCast'); validFeats(tc[1], types, out); return; }
+  if (tc) { out.add('count:ThisTurnCast'); validFeats(tc[1], types, out); }
   const arg = m[1] === 'Count' && m[2] === 'CastTotalManaSpent' && v.slice(m[0].length).split('/')[0].trim(); // "… Treasure": only mana from Treasures
-  out.add(m[1] === 'Count' ? `count:${m[2]}${arg ? `.${arg}` : ''}` : `count:${m[1]}.${m[2]}`);
+  if (!te && !tc) out.add(m[1] === 'Count' ? `count:${m[2]}${arg ? `.${arg}` : ''}` : `count:${m[1]}.${m[2]}`);
   if (m[1] === 'Remembered' && m[2] === 'Valid') validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
   if (/^PlayerCount\w+$/.test(m[1]) && /Valid/.test(m[2])) validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out); // "HighestValid Land.YouCtrl"
-  if (m[1] === 'Count' && /^(Valid|LastStateBattlefieldWithFallback)/.test(m[2])) {
+  if (m[1] === 'Count' && /^(Valid|LastStateBattlefieldWithFallback|CreaturesAttackedThisTurn)/.test(m[2])) {
     const [expr, fn] = v.slice(m[0].length).split('/')[0].trim().split('$');
     validFeats(expr, types, out);
     if (fn) out.add(`count:Valid$${fn}`);
   }
   for (const op of v.matchAll(/\/(\w+)\./g)) out.add(`countop:${op[1]}`);
+  for (const w of v.slice(m[0].length).split(/[^A-Za-z0-9_]+/)) if (w in svars && !seen.has(w)) { seen.add(w); countFeats(svars[w], types, out, svars, seen); }
 }
 
 export function costFeats(v, out) {
@@ -74,24 +76,24 @@ function walk(p, kind, face, types, out, seen) {
   for (const [pk, v] of Object.entries(p).slice(1)) {
     if (IGNORE.test(pk)) continue;
     ids.forEach(id => out.add(`${id}.${pk}`));
-    const refs = v.split(/[,&]/).map(s => s.trim().replace(/^(?:[\d-]+|Else):/, '')); // ResultSubAbilities$ 1-9:DBA,Else:DBB
+    const refs = v.split(/[,&]/).map(s => s.trim().replace(/^(?:[\d-]+|Else):/, '').replace(/^[+-](?=[A-Za-z])/, '')); // ResultSubAbilities$ 1-9:DBA,Else:DBB; NumAtt$ +X
     if (refs.every(r => r in face.svars)) { // SubAbility$ DBDraw, Execute$ TrigToken, NumCards$ X …
       const sub = /Static/.test(pk) ? 'static' : /Replacement/.test(pk) ? 'repl' : 'trig';
       for (const r of refs) {
         const sp = svarParams(face.svars[r]);
         if (sp) { if (!seen.has(r)) { seen.add(r); walk(sp, sub, face, types, out, seen); } }
-        else countFeats(face.svars[r], types, out);
+        else countFeats(face.svars[r], types, out, face.svars, seen);
       }
       continue;
     }
-    if (/^(Count|Number|Remembered|Targeted|TriggerCount|SVar|PlayerCount\w+)\$/.test(v)) { countFeats(v, types, out); continue; } // inline amount: "CheckSVar$ Count$…"
+    if (/^(Count|Number|Remembered|Targeted|TriggerCount|SVar|PlayerCount\w+)\$/.test(v)) { countFeats(v, types, out, face.svars, seen); continue; } // inline amount: "CheckSVar$ Count$…"
     const cmp = /Compare$/.test(pk) && v.trim().replace(/^(EQ|NE|LT|LE|GT|GE)/, ''); // "SVarCompare$ GTY": Y is an amount too
-    if (cmp && cmp in face.svars && !seen.has(cmp)) { seen.add(cmp); countFeats(face.svars[cmp], types, out); continue; }
+    if (cmp && cmp in face.svars && !seen.has(cmp)) { seen.add(cmp); countFeats(face.svars[cmp], types, out, face.svars, seen); continue; }
     if (pk === 'Attributes') for (const a of v.split(',')) out.add(`attr:${a.trim()}`); // AlterAttribute: each designation must be known
     if (pk === 'Choices' && ids.includes('api:Protection') && v.trim() === 'AnyColor') continue; // a color list, handled by the effect
     if (VALID.test(pk)) {
       validFeats(v, types, out);
-      for (const [, r] of v.matchAll(/(?:EQ|NE|LT|LE|GT|GE)([A-Za-z]\w*)/g)) if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out); } // "cmcLEX": X is an amount
+      for (const [, r] of v.matchAll(/(?:EQ|NE|LT|LE|GT|GE)([A-Za-z]\w*)/g)) if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out, face.svars, seen); } // "cmcLEX": X is an amount
     }
     else if (DEFINED.test(pk)) for (const d of v.split('&').map(x => x.trim())) { // "Remembered & Imprinted", "Imprinted.ExiledWithSource"
       const [h, ...rest] = d.split(/[ .,]/);
@@ -127,7 +129,7 @@ export function scriptParts(block, types) {
         o.add(`kw:${name}`);
         if (/^(Cumulative upkeep|Echo)$/.test(name) && args[0]) costFeats(args[0], o); // the keyword's cost must be payable
         if (name === 'ETBReplacement' && args[4]) validFeats(args[4], types, o); // "ETBReplacement:Other:<svar>:Mandatory:Battlefield:<ValidCard>"
-        for (const a of args.flatMap(x => x.split(','))) { const sp = a in f.svars && svarParams(f.svars[a]); if (sp) walk(sp, 'api', f, types, o, new Set([a])); else if (a in f.svars) countFeats(f.svars[a], types, o); } // Chapter:3:A,B,C; etbCounter:P1P1:X
+        for (const a of args.flatMap(x => x.split(','))) { const sp = a in f.svars && svarParams(f.svars[a]); if (sp) walk(sp, 'api', f, types, o, new Set([a])); else if (a in f.svars) countFeats(f.svars[a], types, o, f.svars); } // Chapter:3:A,B,C; etbCounter:P1P1:X
       });
     }
   });

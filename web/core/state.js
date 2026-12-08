@@ -45,6 +45,13 @@ export function createState({ players, seed = 1 }) {
   return s;
 }
 
+/** fn(id) with a hypothetical object visible to Valid checks (a token about to be created, a spell as if cast), removed again after. */
+export function probe(s, props, fn) {
+  const id = '?probe';
+  s.objs[id] = { ...props, id };
+  try { return fn(id); } finally { delete s.objs[id]; }
+}
+
 export function newObj(s, props) {
   const o = { id: s.nextId++, ts: s.ts++, face: 0, ...props };
   s.objs[o.id] = o;

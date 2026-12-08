@@ -2,7 +2,7 @@
 import { effect, affectedObjects, affected, share } from '../ability.js';
 import { amount, valid, defined, ZONES } from '../eval.js';
 import { ch } from '../../state.js';
-import { obj } from '../../zones.js';
+import { obj, hooks } from '../../zones.js';
 import { addCounters, isPlayerRef, seatOf, tap, untap } from '../../ops.js';
 import { ask } from '../../ask.js';
 
@@ -22,7 +22,11 @@ effect('PutCounter', ['CounterType', 'CounterNum', 'Defined', 'Adapt', 'ETB', 'D
   const n = p.Station ? (sa.tapped || []).reduce((a, id) => a + Math.max(0, ch(s, obj(s, id) || {}).p ?? 0), 0) // 702.184a: the tapped creature's power
     : amount(s, sa, p.Adapt ?? p.Monstrosity ?? p.Bolster ?? p.CounterNum ?? 1), type = p.Adapt || p.Monstrosity || p.Bolster ? 'P1P1' : p.CounterType;
   for (const r of p.Choices || p.Bolster ? chosen(s, sa, p) : affected(s, sa, p, 'Self')) {
-    if (isPlayerRef(r)) { const pl = s.players[seatOf(r)]; if (type === 'POISON') pl.poison += n; else (pl.counters ||= {})[type] = (pl.counters[type] || 0) + n; continue; } // 122.1
+    if (isPlayerRef(r)) { // 122.1; replacement effects may change how many (614.1)
+      const pl = s.players[seatOf(r)], k = hooks.addingCounters?.(s, r, type, n, {}) ?? n;
+      if (k > 0) { if (type === 'POISON') pl.poison += k; else (pl.counters ||= {})[type] = (pl.counters[type] || 0) + k; }
+      continue;
+    }
     if (p.Adapt && s.objs[r]?.counters?.P1P1 > 0) continue; // 701.46a adapt: only without +1/+1 counters
     if (p.Monstrosity && (s.objs[r]?.zone !== 'battlefield' || s.objs[r].monstrous != null)) continue; // 701.37a
     addCounters(s, r, type, share(sa, p, r, n));

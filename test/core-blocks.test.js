@@ -1370,3 +1370,22 @@ test('blocks: mana of a color another permanent could produce or has (Exotic Orc
   s = drain(act(s, 0, legalActions(s, 0).find(x => x.type === 'cast')));
   assert.ok(find(s, 'Llanowar Elves', 'battlefield') && s.objs[find(s, 'Exotic Orchard')].tapped);
 });
+
+test('blocks: token and counter replacements (Doubling Season, Hardened Scales, Academy Manufactor, 614.1, 616.1)', () => {
+  let s = table([{ hand: ['Raise the Alarm', 'Ajani, Caller of the Pride'], battlefield: ['Doubling Season', 'Hardened Scales', 'Grizzly Bears', ...lands('Plains', 5)] }, {}]);
+  s = drain(act(s, 0, legalActions(s, 0).find(x => x.type === 'cast' && x.id === find(s, 'Raise the Alarm'))));
+  assert.equal(all(s, 'Soldier Token', 'battlefield').length + all(s, 'Soldier', 'battlefield').length, 4, 'two Soldiers, doubled');
+  s = drain(act(s, 0, legalActions(s, 0).find(x => x.type === 'cast' && x.id === find(s, 'Ajani, Caller of the Pride'))));
+  const ajani = find(s, 'Ajani, Caller of the Pride', 'battlefield');
+  assert.equal(s.objs[ajani].counters.LOYALTY, 8, 'enters with twice its loyalty');
+  s = act(s, 0, legalActions(s, 0).find(x => x.type === 'activate' && x.id === ajani && x.ab === 'A0'));
+  s = drain(answer(s, [find(s, 'Grizzly Bears')]));
+  assert.equal(s.objs[ajani].counters.LOYALTY, 9, 'a cost: not doubled (EffectOnly)');
+  const p1 = s.objs[find(s, 'Grizzly Bears')].counters.P1P1;
+  assert.ok(p1 === 3 || p1 === 4, `1 → 2 → 3 or 1 → 2 → 4 in the chosen order, got ${p1}`);
+
+  let t = table([{ battlefield: ['Academy Manufactor', 'Gilded Goose', ...lands('Forest', 2)] }, {}]);
+  t = drain(act(t, 0, legalActions(t, 0).find(x => x.type === 'activate' && x.id === find(t, 'Gilded Goose') && /Food/i.test(x.label))));
+  const kinds = t.battlefield.map(id => ch(t, t.objs[id]).name).filter(n => /Clue|Food|Treasure/.test(n)).sort();
+  assert.deepEqual(kinds, ['Clue', 'Food', 'Treasure'], 'one of each instead of a Food');
+});
