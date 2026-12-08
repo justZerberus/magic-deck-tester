@@ -1803,3 +1803,20 @@ test('blocks: reveal if it matches (Herald\'s Horn), draw limit (Narset), "each 
   dealDamage(d, find(d, 'Mountain'), 'p1', 2); dealDamage(d, find(d, 'Mountain'), 'p2', 1); dealDamage(d, find(d, 'Mountain'), 'p1', 2);
   assert.equal(amount(d, { ctrl: 0, src: find(d, 'Mountain'), svars: {} }, 'Count$MaxOppDamageThisTurn'), 4);
 });
+
+test('blocks: life gain and loss replaced (The Wind Crystal, Bloodletter of Aclazotz, Tainted Remedy)', () => {
+  const w = table([{ battlefield: ['The Wind Crystal'] }, {}]);
+  gainLife(w, 0, 3); gainLife(w, 1, 3);
+  assert.deepEqual(w.players.map(p => p.life), [46, 43], 'only its controller gains twice as much');
+
+  const b = table([{ battlefield: ['Bloodletter of Aclazotz', 'Mountain'] }, {}, {}]);
+  loseLife(b, 1, 2); dealDamage(b, find(b, 'Mountain'), 'p2', 3); loseLife(b, 0, 1);
+  assert.deepEqual(b.players.map(p => p.life), [39, 36, 34], 'opponents lose twice as much during your turn, also from damage');
+  const b2 = table([{ battlefield: ['Bloodletter of Aclazotz'] }, {}], { active: 1 });
+  loseLife(b2, 1, 2);
+  assert.equal(b2.players[1].life, 38, 'not on their turn');
+
+  const r = table([{}, { battlefield: ['Tainted Remedy'] }]);
+  gainLife(r, 0, 3); gainLife(r, 1, 3);
+  assert.deepEqual(r.players.map(p => p.life), [37, 43], 'an opponent loses that much instead');
+});

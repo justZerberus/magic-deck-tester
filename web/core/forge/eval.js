@@ -2,6 +2,7 @@
 // amounts (SVar "Count$…", AbilityUtils.calculateAmount). sa = the running spell/ability (see ability.js).
 import { ch, is, hasKw, opponents, living, isCommander, thisTurn } from '../state.js';
 import { obj } from '../zones.js';
+import { inPhases } from '../triggers.js';
 import { isPlayerRef, seatOf, playerRef } from '../ops.js';
 import { support } from './registry.js';
 import { isTypeWord, isCreatureType, def } from '../db.js';
@@ -315,6 +316,7 @@ function definedOne(s, sa, d) {
     case 'ReplacedCard': return sa.replaced ? [sa.replaced] : [];
     case 'ReplacedSource': return sa.replacing ? [sa.replacing.src] : [];
     case 'ReplacedTarget': return sa.replacing ? [sa.replacing.target] : [];
+    case 'ReplacedPlayer': return sa.replacingLife ? [playerRef(sa.replacingLife.seat)] : sa.replacingDraw ? [playerRef(sa.replacingDraw.seat)] : [];
     case 'ReplacedSourceController': case 'ReplacedTargetController': {
       const r = sa.replacing?.[d === 'ReplacedSourceController' ? 'src' : 'target'];
       return r == null ? [] : [toPlayer(s, r, 'Controller')].filter(Boolean);
@@ -342,7 +344,7 @@ function definedOne(s, sa, d) {
       throw new Error(`Defined nicht unterstützt: ${d}`);
   }
 }
-support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount', 'count:ReplaceCount.CounterNum');
+support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedPlayer', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount', 'count:ReplaceCount.CounterNum', 'count:ReplaceCount.LifeGained', 'count:ReplaceCount.Amount');
 support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
@@ -491,6 +493,7 @@ function countBase(s, sa, e) {
   if (kind === 'TriggerCount') return sa.trig?.[what] ?? 0;
   if (kind === 'ReplaceCount' && what === 'DamageAmount') return sa.replacing?.n ?? 0;
   if (kind === 'ReplaceCount' && what === 'CounterNum') return sa.replacingCounters?.n ?? 0;
+  if (kind === 'ReplaceCount' && (what === 'LifeGained' || (what === 'Amount' && sa.replacingLife))) return sa.replacingLife?.n ?? 0;
   if (kind.startsWith('Triggered')) {
     const refs = triggered(s, sa, kind) || [];
     if (what === 'Valid') return refs.filter(r => obj(s, r) && valid(s, r, arg.trim(), sa)).length; // "TriggeredCard$Valid Card.greatestPower"
@@ -561,6 +564,8 @@ export function conditionsHold(s, sa, p) {
   if (p.ClassLevel != null && (obj(s, sa.src)?.classLevel || 1) < +p.ClassLevel) return false; // 717.2a, 717.2d: level 1 without one
   if (p.Station != null && (obj(s, sa.src)?.counters?.CHARGE || 0) < +p.Station) return false; // 722.2a: "N+": N or more charge counters
   if (p.DayTime && (s.dayNight ?? 'neither') !== p.DayTime.toLowerCase()) return false; // 732.1: "if it's neither day nor night"
+  if (p.ConditionPlayerTurn === 'True' && s.turn.active !== sa.ctrl) return false; // "if it's your turn"
+  if (p.ConditionPhases && !inPhases(s.turn.step, p.ConditionPhases)) return false; // "if it's your main phase"
   const chk = p.ConditionCheckSVar ?? p.CheckSVar;
   if (chk != null && !compare(s, sa, amount(s, sa, chk), p.ConditionSVarCompare ?? p.SVarCompare ?? 'GE1')) return false;
   const pres = p.ConditionPresent ?? p.IsPresent;
@@ -575,6 +580,6 @@ export function conditionsHold(s, sa, p) {
   }
   return true;
 }
-const CONDS = ['ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDefined'];
+const CONDS = ['ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
 support(...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
   ...Object.keys(NAMED).map(n => `cond:${n}`), ...FLAGS.flatMap(f => [`trig:*.${f}`, `static:*.${f}`]));

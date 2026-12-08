@@ -6,8 +6,9 @@ import { isPlayerRef, seatOf } from '../../ops.js';
 
 // Forge ReplaceEffect: set one value of the event. Damage: DamageAmount (doubling, +1 …) or Affected (redirection, 614.9).
 effect('ReplaceEffect', ['VarName', 'VarValue', 'VarType'], (s, sa, p) => {
+  if (sa.replacingLife && (p.VarName === 'LifeGained' || p.VarName === 'Amount')) { sa.replacingLife.n = Math.max(0, amount(s, sa, p.VarValue)); sa.replacingLife.updated = true; return; } // GainLife, LifeReduced
   const d = sa.replacing;
-  if (!d) throw new Error('ReplaceEffect nur für Schaden unterstützt');
+  if (!d) throw new Error('ReplaceEffect nur für Schaden und Leben unterstützt');
   if (p.VarName === 'DamageAmount') d.n = Math.max(0, amount(s, sa, p.VarValue));
   else if (p.VarName === 'Affected') { const [t] = defined(s, sa, p.VarValue); if (t != null) d.target = t; }
   else throw new Error(`ReplaceEffect ${p.VarName} nicht unterstützt`);

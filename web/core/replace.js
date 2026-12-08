@@ -236,6 +236,30 @@ hooks.drawing = (s, seat, first) => guard(s, { def: null }, () => {
   }
 });
 
+/**
+ * 614.1: life about to be gained (event 'GainLife') or lost ('LifeReduced', also through damage: opts.damage) by seat: the new amount.
+ * Each applicable effect once, in the order the player chooses (616.1).
+ */
+hooks.lifeChanging = (s, seat, n, event, opts = {}) => guard(s, { def: null }, () => {
+  const d = { seat, n }, done = new Set(), ref = playerRef(seat);
+  const applies = c => {
+    const r = c.r, sa = sourceSa(s, c);
+    if ((r.ValidPlayer && !valid(s, ref, r.ValidPlayer, sa)) || (r.PlayerTurn === 'True' && s.turn.active !== sa.ctrl)) return false;
+    if ((r.IsDamage && (r.IsDamage === 'True') !== !!opts.damage) || (r.ValidSource && (opts.src == null || !valid(s, opts.src, r.ValidSource, sa)))) return false;
+    return conditionsHold(s, sa, r);
+  };
+  while (d.n > 0) {
+    const list = candidates(s, null, event).filter(c => !done.has(c.k) && !applied.has(c.k) && (guard(s, c.src, () => applies(c)) || (done.add(c.k), false)));
+    if (!list.length) break;
+    const c = pick(s, seat, list);
+    done.add(c.k);
+    if (c.r.Prevent === 'True') return 0;
+    d.updated = false;
+    if (runOnce(s, c, 'replacingLife', d, seat) && !d.updated) d.n = 0; // replaced by something else entirely
+  }
+  return d.n;
+});
+
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */
 export function cantUntap(s, o) {
   return candidates(s, o, 'Untap').some(c => c.r.Layer === 'CantHappen' && valid(s, o.id, c.r.ValidCard || 'Card.Self', sourceSa(s, c)) &&
@@ -254,4 +278,5 @@ support('kw:ETBReplacement', ...['ValidCard', 'Destination', 'Origin', 'ReplaceW
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition'].map(c => `repl:*.${c}`),
   'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional'].map(p => `repl:AddCounter.${p}`),
   'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'ReplaceWith', 'EffectOnly', 'Optional'].map(p => `repl:CreateToken.${p}`),
-  'repl:Draw', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Optional', 'NotFirstCardInDrawStep'].map(p => `repl:Draw.${p}`), 'kw:Dredge');
+  'repl:Draw', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Optional', 'NotFirstCardInDrawStep'].map(p => `repl:Draw.${p}`), 'kw:Dredge',
+  ...['GainLife', 'LifeReduced'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'PlayerTurn', 'IsDamage', 'ValidSource', 'Prevent'].map(p => `repl:${e}.${p}`)]));
