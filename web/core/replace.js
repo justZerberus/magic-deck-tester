@@ -3,7 +3,7 @@
 // ReplacementEffects$) carry their own in the command zone.
 import { hooks, entryCounters } from './zones.js';
 import { def } from './db.js';
-import { ch, log } from './state.js';
+import { ch, log, thisTurn } from './state.js';
 import { ask, Ask, Illegal } from './ask.js';
 import { valid, conditionsHold, ZONES, amount, CMP } from './forge/eval.js';
 import { addCounters, isPlayerRef, seatOf } from './ops.js';
@@ -127,6 +127,10 @@ hooks.entering = (s, n, from) => {
   }
   if (n.def !== before) Object.assign(n.counters, entryCounters(s, n)); // entered as a copy of a planeswalker (707.9)
   if (ch(s, n).subtypes.includes('Saga')) addCounters(s, n.id, 'LORE', 1); // 715.3a
+  for (const k of ch(s, n).keywords) { // 702.54a bloodthirst N: enters with N +1/+1 counters if an opponent was dealt damage this turn
+    const [name, num] = k.split(':');
+    if (name === 'Bloodthirst' && (thisTurn(s).damage || []).some(d => isPlayerRef(d[1]) && seatOf(d[1]) !== n.ctrl)) guard(s, n, () => addCounters(s, n.id, 'P1P1', +num || 1));
+  }
   for (const k of ch(s, n).keywords) { // 702.? etbCounter: "enters with N counters" (Forge K:etbCounter:<type>:<n>[:<condition>])
     const [name, type, num = '1', cond] = k.split(':');
     if (name !== 'etbCounter' || (cond && cond !== 'no Condition')) continue;

@@ -351,6 +351,7 @@ function castable(s, seat, o, opt, may) {
   if (face.keywords.includes('Delve')) parts = reduceGeneric(parts, s.players[seat].graveyard.length); // 702.66a
   // shortcut: convoke counts every untapped creature as {1} here, even one that is also needed for mana; paying then fails and the cast is refused
   if (face.keywords.includes('Convoke')) parts = reduceGeneric(parts, convokers(s, seat).length);
+  if (face.keywords.includes('Improvise')) parts = reduceGeneric(parts, convokers(s, seat, 'Artifact').length); // 702.126a
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
   const root = opt.ab ? paramsOf(face, opt.ab) : {};
   return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null, o.id) : null))
@@ -449,6 +450,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   }
   if (face.keywords.includes('Delve')) delve(s, seat, parts);
   if (face.keywords.includes('Convoke')) convoke(s, seat, parts, sp.id);
+  if (face.keywords.includes('Improvise')) convoke(s, seat, parts, sp.id, 'Artifact');
   log(s, `${s.players[seat].name} wirkt ${face.name || 'eine verdeckte Kreatur'}${sp.manual ? ' (von Hand)' : ''}`);
   if (sp.manual) announceManual(s, seat, sp, parts, null);
   else announce(s, seat, sp, face, parts); // 601.2b–h
@@ -518,15 +520,15 @@ function delve(s, seat, parts) {
   m.syms = reduceGeneric([m], pick.length)[0].syms;
 }
 
-/** 702.51a convoke: untapped creatures you control, each tapped pays {1} or one mana of its color. */
-const convokers = (s, seat) => s.battlefield.filter(id => { const o = s.objs[id]; return o.ctrl === seat && !o.tapped && is(ch(s, o), 'Creature'); });
-function convoke(s, seat, parts, spell) {
-  const m = parts.find(p => p.kind === 'mana'), crs = convokers(s, seat);
+/** 702.51a convoke: untapped creatures you control, each tapped pays {1} or one mana of its color. 702.126a improvise: untapped artifacts, each pays {1}. */
+const convokers = (s, seat, type = 'Creature') => s.battlefield.filter(id => { const o = s.objs[id]; return o.ctrl === seat && !o.tapped && is(ch(s, o), type); });
+function convoke(s, seat, parts, spell, type = 'Creature') {
+  const m = parts.find(p => p.kind === 'mana'), crs = convokers(s, seat, type);
   if (!m || !crs.length) return;
   const rest = ids => { // the mana symbols left after the creatures paid; null if one of them pays nothing
     const syms = [...m.syms];
     for (const id of ids) {
-      const cols = ch(s, s.objs[id]).colors, i = syms.findIndex(x => !/^\d+$/.test(x) && x !== 'X' && x.split('/').some(c => cols.includes(c)));
+      const cols = type === 'Creature' ? ch(s, s.objs[id]).colors : [], i = syms.findIndex(x => !/^\d+$/.test(x) && x !== 'X' && x.split('/').some(c => cols.includes(c)));
       const g = syms.findIndex(x => /^\d+$/.test(x) && +x > 0);
       if (i >= 0) syms.splice(i, 1); else if (g >= 0) syms[g] = String(+syms[g] - 1); else return null;
     }
@@ -541,7 +543,7 @@ function convoke(s, seat, parts, spell) {
   const order = [...crs.filter(id => !manaAbilities(s, s.objs[id]).length), ...crs.filter(id => manaAbilities(s, s.objs[id]).length)];
   let k = 0;
   while (k < order.length && !payableWith(order.slice(0, k))) k++;
-  const pick = ask(s, { seat, kind: 'choose', prompt: 'Einberufen: Kreaturen tappen (je {1} oder ein Mana ihrer Farbe)', options: crs, min: 0, max: crs.length, default: order.slice(0, k),
+  const pick = ask(s, { seat, kind: 'choose', prompt: type === 'Creature' ? 'Einberufen: Kreaturen tappen (je {1} oder ein Mana ihrer Farbe)' : 'Improvisieren: Artefakte tappen (je {1})', options: crs, min: 0, max: crs.length, default: order.slice(0, k),
     validate: v => (rest(v) ? null : 'Eine dieser Kreaturen bezahlt nichts mehr') });
   for (const id of pick) { s.objs[id].tapped = true; s.events.push({ type: 'Taps', card: id }); }
   m.syms = rest(pick);

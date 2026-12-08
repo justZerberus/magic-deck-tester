@@ -1074,3 +1074,25 @@ test('blocks: TriggeredCard$CardCounters (Chasm Skulker), devotion (700.5), Remo
   assert.equal(s.exile.length, 2, 'both Bears exiled');
   assert.equal(s.players[1].graveyard.length, 0);
 });
+
+test('blocks: improvise (702.126), bloodthirst (702.54), soulshift (702.46), level up (702.87)', () => {
+  let s = table([{ hand: ['Bastion Inventor'], battlefield: [...lands('Island', 2), 'Ornithopter', 'Ornithopter', 'Ornithopter', 'Ornithopter'] }, {}]);
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Bastion Inventor')), '{5}{U} with two Islands and four artifacts');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Bastion Inventor') }));
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Bastion Inventor'));
+
+  s = table([{ hand: ['Bloodrage Vampire', 'Shock'], battlefield: lands('Swamp', 3).concat(['Mountain']) }, {}]);
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Shock') }), ['p1']));
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Bloodrage Vampire') }));
+  assert.equal(s.objs[find(s, 'Bloodrage Vampire', 'battlefield')].counters.P1P1, 1, 'an opponent was dealt damage this turn');
+
+  s = table([{ battlefield: ['Body of Jukai'], graveyard: ['Deathknell Kami'] }, {}]);
+  destroy(s, find(s, 'Body of Jukai'));
+  s = drain(s);
+  assert.deepEqual(s.players[0].hand.map(id => ch(s, s.objs[id]).name), ['Deathknell Kami']);
+
+  s = table([{ battlefield: ['Caravan Escort', ...lands('Plains', 2)] }, {}]);
+  const knight = find(s, 'Caravan Escort');
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === knight)));
+  assert.equal(ch(s, s.objs[knight]).p, 2, 'LEVEL 1-4');
+});

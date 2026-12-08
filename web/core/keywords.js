@@ -24,6 +24,8 @@ export function kwParams(kw) {
         SpellDescription: `Ausgraben ${args[0]}` };
     case 'Crew': // 702.122a: tap untapped creatures with total power N: it becomes an artifact creature until end of turn
       return { AB: 'Animate', Cost: `Crew<${args[0]}>`, Defined: 'Self', Types: 'Artifact,Creature', SpellDescription: `Bemannen ${args[0]}` };
+    case 'Level up': // 702.87a: put a level counter on this, as a sorcery
+      return { AB: 'PutCounter', Cost: args[0], Defined: 'Self', CounterType: 'LEVEL', CounterNum: '1', SorcerySpeed: 'True', SpellDescription: `Aufleveln ${args[0]}` };
     case 'Station': // 702.184a: tap another untapped creature you control: charge counters equal to its power, as a sorcery
       return { AB: 'PutCounter', Cost: 'tapXType<1/Creature.Other+YouCtrl/eine andere ungetappte Kreatur>', Defined: 'Self', CounterType: 'CHARGE', Station: 'True', SorcerySpeed: 'True',
         SpellDescription: 'Station' };
@@ -86,6 +88,8 @@ export function kwTriggers(k) {
   if (name === 'Bushido') { const svars = { BushidoPump: `DB$ Pump | Defined$ Self | NumAtt$ +${n} | NumDef$ +${n}` }; // 702.45a
     return [{ t: { Mode: 'Blocks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'BushidoPump' }, svars },
       { t: { Mode: 'AttackerBlocked', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'BushidoPump' }, svars }]; }
+  if (name === 'Soulshift') return { t: { Mode: 'ChangesZone', Origin: 'Battlefield', Destination: 'Graveyard', ValidCard: 'Card.Self', OptionalDecider: 'You', Execute: 'SoulshiftReturn' }, // 702.46a
+    svars: { SoulshiftReturn: `DB$ ChangeZone | Origin$ Graveyard | Destination$ Hand | ValidTgts$ Spirit.YouOwn+cmcLE${n} | TgtPrompt$ Geist aus deinem Friedhof` } };
   if (name === 'Annihilator') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'AnnihilatorSac' }, // 702.86a
     svars: { AnnihilatorSac: `DB$ Sacrifice | Defined$ TriggeredDefendingPlayer | SacValid$ Permanent | Amount$ ${n}` } };
   if (name === 'Flanking') return { t: { Mode: 'Blocks', ValidCard: 'Creature.withoutFlanking', ValidBlocked: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'FlankingPump' }, // 702.25a
@@ -110,7 +114,7 @@ export const exileActionOf = keywords => keywords.map(k => k.split(':')).filter(
 /** 702.62a: "Suspend N—[cost]": [{n, cost}] of a card's keywords. */
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
-support('kw:Station', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
+support('kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
 support('kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them
