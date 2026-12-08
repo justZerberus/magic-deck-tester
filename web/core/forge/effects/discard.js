@@ -46,3 +46,13 @@ effect('Connive', ['Defined', 'ConniveNum'], (s, sa, p) => {
     s.events.push({ type: 'Connives', card: id, player: seat });
   }
 });
+
+/** 701.48a learn; shortcut: no Lesson cards from outside the game (Commander has no sideboard here), only "discard a card, then draw a card". */
+effect('Learn', [], (s, sa) => {
+  const hand = s.players[sa.ctrl].hand;
+  if (!hand.length) return;
+  const [id] = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Lernen: eine Karte abwerfen, um eine zu ziehen?', options: [...hand], min: 0, max: 1, default: [] });
+  if (id == null) return;
+  discard(s, id);
+  draw(s, sa.ctrl, 1);
+});

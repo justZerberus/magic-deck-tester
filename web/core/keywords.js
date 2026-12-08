@@ -43,10 +43,13 @@ export function kwParams(kw) {
         ChangeType: 'Card.cmcEQTransmuteX', ChangeNum: '1', SpellDescription: `Transmutieren ${args[0]}` };
     case 'Encore': // 702.141a
       return { AB: 'Encore', Cost: `${args[0]} ExileFromGrave<1/CARDNAME>`, ActivationZone: 'Graveyard', SorcerySpeed: 'True', SpellDescription: `Zugabe ${args[0]}` };
+    case 'Scavenge': // 702.97a: exile this from your graveyard: +1/+1 counters equal to its power on target creature, as a sorcery
+      return { AB: 'PutCounter', Cost: `${args[0]} ExileFromGrave<1/CARDNAME>`, ActivationZone: 'Graveyard', SorcerySpeed: 'True', ValidTgts: 'Creature', CounterType: 'P1P1',
+        CounterNum: 'ScavengeX', SpellDescription: `Ausschlachten ${args[0]}` };
     default: return null;
   }
 }
-const KW_SVARS = { Transmute: { TransmuteX: 'Count$CardManaCost' } };
+const KW_SVARS = { Transmute: { TransmuteX: 'Count$CardManaCost' }, Scavenge: { ScavengeX: 'Count$CardPower' } };
 
 /** 717.2a: "as long as this Class is level N or greater, it has [abilities]": one Continuous static per class level bar. */
 export const classStatics = face => (face.classStatics ??= face.keywords.filter(k => k.startsWith('Class:'))
@@ -158,6 +161,10 @@ export function kwTriggers(k) {
   if (name === 'Miracle') return { t: { Mode: 'Drawn', ValidCard: 'Card.Self', Number: '1', TriggerZones: 'Hand', Execute: 'MiracleCast' }, svars: { MiracleCast: 'DB$ MiracleCast' } }; // 702.94a
   if (name === 'Replicate') return { t: { Mode: 'SpellCast', ValidCard: 'Card.Self', CheckSVar: 'ReplicateAmount', Execute: 'ReplicateCopy' }, // 702.56a
     svars: { ReplicateCopy: 'DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Amount$ ReplicateAmount | MayChooseTarget$ True', ReplicateAmount: 'Count$Replicated' } };
+  if (name === 'Fading') return { t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', TriggerZones: 'Battlefield', Execute: 'FadeSac' }, // 702.32a: remove a fade counter; if you can't, sacrifice it
+    svars: { FadeSac: 'DB$ Sacrifice | Defined$ Self | ConditionPresent$ Card.Self+counters_EQ0_FADE | SubAbility$ FadeTick', FadeTick: 'DB$ RemoveCounter | Defined$ Self | CounterType$ FADE | CounterNum$ 1' } };
+  if (name === 'Squad') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self', CheckSVar: 'SquadAmount', Execute: 'SquadCopies' }, // 702.157a
+    svars: { SquadCopies: 'DB$ CopyPermanent | Defined$ Self | NumCopies$ SquadAmount', SquadAmount: 'Count$Squad' } };
   if (name === 'Storm') return { t: { Mode: 'SpellCast', ValidCard: 'Card.Self', Execute: 'StormCopy' }, // 702.40a
     svars: { StormCopy: 'DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Amount$ StormCount | MayChooseTarget$ True', StormCount: 'Count$StormCount' } };
   return null;
@@ -171,7 +178,7 @@ export const exileActionOf = keywords => keywords.map(k => k.split(':')).filter(
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
 support('kw:Ninjutsu', 'kw:Bestow', 'kw:Living Weapon', 'kw:Modular', 'kw:Vanishing', 'kw:Disturb', 'kw:Aftermath', 'valid:unblocked', 'kw:Class', 'trig:ClassLevelGained', 'trig:ClassLevelGained.ClassLevel', 'static:Continuous.ClassLevel', 'kw:Partner with', 'kw:Dash', 'kw:Warp', 'kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
-support('kw:Miracle', 'kw:Replicate', 'kw:Strive', 'count:Replicated', 'kw:Umbra armor', 'kw:Transmute', 'kw:Encore', 'kw:Escalate', 'kw:Offspring', 'valid:offspring', 'kw:Myriad', 'kw:Firebending', 'kw:Split second', 'kw:Eternalize', 'kw:Retrace', 'kw:Fabricate', 'kw:Mobilize', 'kw:Evolve', 'valid:evolves', 'kw:Multikicker', 'kw:Riot', 'kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
+support('kw:Fading', 'kw:Sunburst', 'kw:Scavenge', 'kw:Squad', 'kw:Miracle', 'kw:Replicate', 'kw:Strive', 'count:Replicated', 'kw:Umbra armor', 'kw:Transmute', 'kw:Encore', 'kw:Escalate', 'kw:Offspring', 'valid:offspring', 'kw:Myriad', 'kw:Firebending', 'kw:Split second', 'kw:Eternalize', 'kw:Retrace', 'kw:Fabricate', 'kw:Mobilize', 'kw:Evolve', 'valid:evolves', 'kw:Multikicker', 'kw:Riot', 'kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Extort', 'kw:Hideaway', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

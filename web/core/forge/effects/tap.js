@@ -54,12 +54,13 @@ function chosen(s, sa, p) {
   return ask(s, { seat, kind: 'choose', prompt: `${max === 1 ? 'Eine Karte' : `${max} Karten`} für die Marken wählen`, options: opts, min, max, default: opts.slice(0, max) });
 }
 
-effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined'], (s, sa, p) => {
+effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined', 'RememberRemoved'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p)) {
     if (!s.objs[id]) continue;
     for (const [k, n] of counterChoice(s, sa, p, id, 'entfernen')) {
       s.objs[id].counters[k] -= n;
       s.events.push({ type: 'CounterRemoved', card: id, kind: k, amount: n });
+      if (p.RememberRemoved) sa.removedCounters = (sa.removedCounters || 0) + n;
     }
   }
 });

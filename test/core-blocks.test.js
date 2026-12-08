@@ -1987,3 +1987,36 @@ test('blocks: strive (Twinflame), replicate (Train of Thought), miracle (Thunder
   assert.equal(m.players[1].life, 35, 'cast for {R} as it is drawn');
   assert.ok(find(m, 'Thunderous Wrath', 'graveyard'));
 });
+
+test('blocks: sunburst (Engineered Explosives), fading (Blastoderm), scavenge (Dreg Mangler), squad (Arco-Flagellant), learn (Arcane Subtraction)', () => {
+  let e = table([{ hand: ['Engineered Explosives'], battlefield: ['Plains', 'Island'] }, {}]);
+  e = act(e, 0, { type: 'cast', id: find(e, 'Engineered Explosives') });
+  e = drain(answer(e, 2));
+  assert.equal(e.objs[find(e, 'Engineered Explosives')].counters.CHARGE, 2, 'a charge counter for each color spent');
+
+  let b = table([{ hand: ['Blastoderm'], battlefield: lands('Forest', 4) }, {}]);
+  b = drain(act(b, 0, { type: 'cast', id: find(b, 'Blastoderm') }));
+  assert.equal(b.objs[find(b, 'Blastoderm')].counters.FADE, 3);
+  b.objs[find(b, 'Blastoderm')].counters.FADE = 0;
+  b = toStep(toStep(b, 1, 'main1'), 0, 'main1');
+  assert.ok(find(b, 'Blastoderm', 'graveyard'), 'no counter to remove: sacrificed');
+
+  let m = table([{ graveyard: ['Dreg Mangler'], battlefield: ['Grizzly Bears', ...lands('Swamp', 3), ...lands('Forest', 2)] }, {}]);
+  m = drain(act(m, 0, legalActions(m, 0).find(a => a.type === 'activate' && a.id === find(m, 'Dreg Mangler', 'graveyard'))));
+  assert.equal(m.objs[find(m, 'Grizzly Bears')].counters.P1P1, 3, 'counters equal to its power');
+  assert.ok(find(m, 'Dreg Mangler', 'exile'));
+
+  let q = table([{ hand: ['Arco-Flagellant'], battlefield: lands('Swamp', 5) }, {}]);
+  q = act(q, 0, { type: 'cast', id: find(q, 'Arco-Flagellant') });
+  assert.deepEqual([q.decision.ask.kind, q.decision.ask.max], ['number', 1]);
+  q = drain(answer(q, 1));
+  assert.equal(q.battlefield.filter(id => ch(q, q.objs[id]).name === 'Arco-Flagellant').length, 2, 'the card and one token copy');
+
+  let l = table([{ hand: ['Arcane Subtraction', 'Island'], library: ['Forest'], battlefield: lands('Island', 2) }, { battlefield: ['Grizzly Bears'] }]);
+  l = act(l, 0, { type: 'cast', id: find(l, 'Arcane Subtraction') });
+  for (let i = 0; i < 20 && (l.decision || l.stack.length); i++) {
+    const a = l.decision?.ask;
+    l = !a ? passRound(l) : a.prompt.startsWith('Lernen') ? answer(l, [find(l, 'Island', 'hand')]) : answer(l, a.default);
+  }
+  assert.deepEqual(l.players[0].hand.map(id => l.objs[id].name || ch(l, l.objs[id]).name), ['Forest'], 'discarded a card to draw one');
+});

@@ -368,10 +368,11 @@ const zoneCount = (s, sa, zone, expr) => {
   if (fn === 'GreatestCardManaCost') return Math.max(0, ...cs.map(c => c.cmc));
   if (fn === 'DifferentCardNames') return new Set(cs.map(c => c.name)).size;
   if (fn === 'DifferentCardPower') return new Set(cs.map(c => c.p ?? 0)).size;
+  if (fn === 'CardTypes') return new Set(cs.flatMap(c => c.types)).size; // "card types among …"
   if (fn === 'Colors') return new Set(cs.flatMap(c => c.colors)).size; // "the number of colors among permanents you control"
   throw new Error(`Count$Valid …$${fn} nicht unterstützt`);
 };
-const VALID_FNS = ['CardPower', 'CardToughness', 'CardManaCost', 'GreatestCardPower', 'GreatestCardToughness', 'GreatestCardManaCost', 'DifferentCardNames', 'DifferentCardPower', 'Colors'];
+const VALID_FNS = ['CardPower', 'CardToughness', 'CardManaCost', 'GreatestCardPower', 'GreatestCardToughness', 'GreatestCardManaCost', 'DifferentCardNames', 'DifferentCardPower', 'CardTypes', 'Colors'];
 
 /** Amount: integer literal, SVar name (Count$…, Targeted$CardPower …) with /Plus.N style operations. */
 export function amount(s, sa, v) {
@@ -409,6 +410,7 @@ const cardStat = (s, sa, refs, stat, arg = '') => {
   const o = refs.map(r => obj(s, r)).find(Boolean);
   if (!o) return 0;
   if (stat === 'CardCounters') { const k = arg.replace(/^\./, '').trim(); return k === 'ALL' ? Object.values(o.counters || {}).reduce((a, b) => a + b, 0) : o.counters?.[k] || 0; }
+  if (stat === 'CastTotalManaSpent') return Object.values(o.spent || {}).reduce((a, b) => a + b, 0); // "TriggeredCard$CastTotalManaSpent"
   const c = view(s, o);
   return stat === 'CardPower' ? c.p ?? 0 : stat === 'CardToughness' ? c.t ?? 0 : stat === 'CardManaCost' ? c.cmc : stat === 'CardNumColors' ? c.colors.length : 0;
 };
@@ -446,7 +448,7 @@ function countBase(s, sa, e) {
       case 'MaxOppDamageThisTurn': return Math.max(0, ...opponents(s, sa.ctrl).map(o => (thisTurn(s).damage || []).filter(d => d[1] === playerRef(o)).reduce((n, d) => n + (d[3] || 0), 0))); // the most damage one opponent was dealt
       case 'CardsInYourHand': case 'InYourHand': return s.players[sa.ctrl].hand.length;
       case 'YourLifeTotal': return s.players[sa.ctrl].life;
-      case 'RememberedSize': return (sa.remembered || []).length;
+      case 'RememberedSize': return (sa.remembered || []).length + (sa.removedCounters || 0); // Forge remembers each removed counter too (RememberRemoved$)
       case 'ChosenNumber': return sa.chosenNumber ?? chosenOf(s, sa).number ?? 0;
       case 'Threshold': case 'Metalcraft': case 'Delirium': case 'Hellbent': case 'Revolt': { // "Count$Threshold.5.3": 5 with threshold, else 3
         const [yes, no] = arg.replace(/^\./, '').split('.');
@@ -479,6 +481,7 @@ function countBase(s, sa, e) {
       case 'YourTurns': return s.players[sa.ctrl].turns || 0; // turns you have begun, this one included
       case 'Madness': { const [a, b] = arg.split('.').filter(Boolean); return amount(s, sa, obj(s, sa.src)?.alt === 'Madness' ? a : b); } // "Count$Madness.X.2": 702.35c
       case 'Replicated': return obj(s, sa.src)?.replicated || 0; // 702.56a
+      case 'Squad': return obj(s, sa.src)?.squad || 0; // 702.157a
       case 'TimesKicked': return [].concat(obj(s, sa.src)?.kicked || []).length; // 702.33c multikicker: once per payment
       case 'Domain': return new Set(s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl).flatMap(id => ch(s, s.objs[id]).subtypes) // 305.6
         .filter(t => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].includes(t))).size;
@@ -540,7 +543,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
   'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
   ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal', 'HighestCardsInHand', 'LowestCardsInHand', 'HasPropertyisMonarch', ...PLAYER_DAMAGE.map(p => `HasProperty${p}`)].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
-  'count:CardCounters', 'count:UrzaLands', 'count:TriggeredCard.Valid', ...['Threshold', 'Metalcraft', 'Delirium', 'Hellbent', 'Revolt'].map(w => `count:${w}`), ...['CardManaCost', 'CardPower', 'CardToughness'].map(w => `count:RememberedLKI.${w}`), 'count:Devotion', 'count:DevotionDual', ...['TriggeredCard', 'Targeted', 'Remembered'].map(k => `count:${k}.CardCounters`), 'count:LifeYouGainedThisTurn', 'count:LifeOppsLostThisTurn', 'count:LifeYouLostThisTurn', 'valid:attackedThisTurn', 'trig:*.PlayerTurn', 'trig:*.OpponentTurn', 'static:*.PlayerTurn', 'static:*.OpponentTurn', 'api:PermanentCreature', 'api:PermanentNoncreature', 'count:RingTemptedYou', 'count:YouDrewThisTurn', 'count:Converge', 'count:CastTotalManaSpent', 'count:Targeted.Valid', 'valid:EnchantedController', 'valid:named', 'valid:notnamed', 'count:PlayerCountPropertyYou.RingTemptedYou', 'count:Kicked', 'count:TimesKicked', 'count:Madness', 'valid:OwnedBy', 'valid:greatestCMC', 'count:YourTurns', 'count:ValidStack', 'valid:Effect', 'count:ValidCommand', 'count:MaxOppDamageThisTurn', 'count:Adamant', 'count:Adamant_1', 'valid:hasMoreLifeThanYou', 'count:CommanderCastFromCommandZone', 'count:PlayerCountPropertyYou.HasPropertyActive', 'valid:controls', 'valid:Allies', 'valid:ManaCost', 'count:TargetedPlayer.CardsInHand', 'count:TargetedPlayer.LifeTotal', 'count:CreaturesAttackedThisTurn', ...['TriggeredAttacker', 'Targeted', 'Remembered', 'Source', 'Self', 'Equipped', 'Enchanted'].map(d => `valid:blocking${d}`), ...['Source', 'Self', 'Targeted', 'Remembered', 'TriggeredBlocker'].map(d => `valid:blockedBy${d}`), 'count:LastStateBattlefieldWithFallback', ...['Highest', 'Lowest'].flatMap(h => ['', 'Graveyard', 'Hand', 'Library'].flatMap(z => [`count:PlayerCountOpponents.${h}Valid${z}`, `count:PlayerCountPlayers.${h}Valid${z}`])), 'count:ThisTurnCast', 'count:StormCount',
+  'count:CardCounters', 'count:UrzaLands', 'count:TriggeredCard.Valid', ...['Threshold', 'Metalcraft', 'Delirium', 'Hellbent', 'Revolt'].map(w => `count:${w}`), ...['CardManaCost', 'CardPower', 'CardToughness'].map(w => `count:RememberedLKI.${w}`), 'count:Devotion', 'count:DevotionDual', ...['TriggeredCard', 'Targeted', 'Remembered'].map(k => `count:${k}.CardCounters`), 'count:LifeYouGainedThisTurn', 'count:LifeOppsLostThisTurn', 'count:LifeYouLostThisTurn', 'valid:attackedThisTurn', 'trig:*.PlayerTurn', 'trig:*.OpponentTurn', 'static:*.PlayerTurn', 'static:*.OpponentTurn', 'api:PermanentCreature', 'api:PermanentNoncreature', 'count:RingTemptedYou', 'count:YouDrewThisTurn', 'count:Converge', 'count:CastTotalManaSpent', 'count:TriggeredCard.CastTotalManaSpent', 'count:Squad', 'count:Targeted.Valid', 'valid:EnchantedController', 'valid:named', 'valid:notnamed', 'count:PlayerCountPropertyYou.RingTemptedYou', 'count:Kicked', 'count:TimesKicked', 'count:Madness', 'valid:OwnedBy', 'valid:greatestCMC', 'count:YourTurns', 'count:ValidStack', 'valid:Effect', 'count:ValidCommand', 'count:MaxOppDamageThisTurn', 'count:Adamant', 'count:Adamant_1', 'valid:hasMoreLifeThanYou', 'count:CommanderCastFromCommandZone', 'count:PlayerCountPropertyYou.HasPropertyActive', 'valid:controls', 'valid:Allies', 'valid:ManaCost', 'count:TargetedPlayer.CardsInHand', 'count:TargetedPlayer.LifeTotal', 'count:CreaturesAttackedThisTurn', ...['TriggeredAttacker', 'Targeted', 'Remembered', 'Source', 'Self', 'Equipped', 'Enchanted'].map(d => `valid:blocking${d}`), ...['Source', 'Self', 'Targeted', 'Remembered', 'TriggeredBlocker'].map(d => `valid:blockedBy${d}`), 'count:LastStateBattlefieldWithFallback', ...['Highest', 'Lowest'].flatMap(h => ['', 'Graveyard', 'Hand', 'Library'].flatMap(z => [`count:PlayerCountOpponents.${h}Valid${z}`, `count:PlayerCountPlayers.${h}Valid${z}`])), 'count:ThisTurnCast', 'count:StormCount',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered', 'count:Morbid', 'count:Party', 'valid:DamagedBy', ...PLAYER_DAMAGE.map(p => `valid:${p}`));
 support(...['greatestPower', 'leastPower', 'leastToughness'].flatMap(x => ['', 'You', 'Remembered', 'Targeted', 'Opponent', 'TriggeredPlayer', 'TriggeredDefendingPlayer'].map(d => `valid:${x}${d && `ControlledBy${d}`}`)));

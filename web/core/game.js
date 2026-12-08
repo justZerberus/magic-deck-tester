@@ -506,7 +506,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
       for (const part of kick) { const m = parts.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms = [...m.syms, ...part.syms]; else parts.push(part); }
     }
   }
-  for (const [kw, label] of extra.manual ? [] : [['Multikicker', 'Multikicker'], ['Replicate', 'Replizieren']]) { // 702.33c, 702.56a: paid any number of times
+  for (const [kw, label] of extra.manual ? [] : [['Multikicker', 'Multikicker'], ['Replicate', 'Replizieren'], ['Squad', 'Trupp']]) { // 702.33c, 702.56a, 702.157a: paid any number of times
     const multi = face.keywords.find(k => k.startsWith(`${kw}:`))?.slice(kw.length + 1);
     if (!multi) continue;
     const kick = parseCost(multi), times = n => Array(n).fill(kick).flat().reduce((acc, part) => withPart(acc, part), parts);
@@ -514,7 +514,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
     while (max < 20 && canPay(s, seat, times(max + 1), null, sp.id)) max++;
     const n = max ? ask(s, { seat, kind: 'number', prompt: `${label} ${multi}: wie oft bezahlen?`, min: 0, max, default: max }) : 0;
     if (!n) continue;
-    if (kw === 'Replicate') sp.replicated = n; else sp.kicked = Array(n).fill(1);
+    if (kw === 'Replicate') sp.replicated = n; else if (kw === 'Squad') sp.squad = n; else sp.kicked = Array(n).fill(1);
     parts.splice(0, parts.length, ...times(n));
   }
   const aac = extra.manual ? null : altAdditional(face)?.filter(c => canPay(s, seat, withCost(parts, c), null, sp.id));
@@ -838,6 +838,7 @@ function resolveTop(s) {
     if (!so.copy && so.from) carry.cast = { by: so.ctrl, from: so.from }; // "if it was cast" (wasCast…)
     if (so.kicked) carry.kicked = so.kicked;
     if (so.offspring) carry.offspring = true;
+    if (so.squad) carry.squad = so.squad;
     for (const m of so.manaCounters || []) (carry.extraCounters ||= {})[m.kind] = (carry.extraCounters[m.kind] || 0) + amount(s, { ctrl: so.ctrl, src: m.src, svars: def(m.def)?.faces[0]?.svars || {} }, m.num);
     if (so.alt === 'Evoke') carry.evoked = true;
     if (so.bestowed) carry.bestowed = true; // 702.103b

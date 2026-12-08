@@ -151,9 +151,11 @@ hooks.entering = (s, n, from) => {
     if (ask(s, { seat: n.ctrl, kind: 'yesno', prompt: `${ch(s, n).name}: Krawall – mit einer +1/+1-Marke? (sonst Eile)`, default: true })) addCounters(s, n.id, 'P1P1', 1);
     else s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null });
   }
-  for (const k of ch(s, n).keywords) { // 702.43a modular N, 702.63a vanishing N: enters with N counters
-    const [name, num] = k.split(':'), type = { Modular: 'P1P1', Vanishing: 'TIME' }[name];
+  for (const k of ch(s, n).keywords) { // 702.43a modular N, 702.63a vanishing N, 702.32a fading N: enters with N counters
+    const [name, num] = k.split(':'), type = { Modular: 'P1P1', Vanishing: 'TIME', Fading: 'FADE' }[name];
     if (type && +num > 0) guard(s, n, () => addCounters(s, n.id, type, +num));
+    const sun = name === 'Sunburst' && Object.keys(n.spent || {}).filter(c => c !== 'C').length; // 702.44a: a counter for each color of mana spent to cast it
+    if (sun) guard(s, n, () => addCounters(s, n.id, ch(s, n).types.includes('Creature') ? 'P1P1' : 'CHARGE', sun));
   }
 };
 
