@@ -74,6 +74,7 @@ export function kwAltCosts(keywords) {
     if (name === 'Plot') out.push({ alt: 'Plot', cost: '0', zone: 'exile', label: 'geplant, ohne Manakosten' }); // 702.170d
     // 702.81a: cast from the graveyard by discarding a land in addition; shortcut: handled as an alternative cost (not combinable with one)
     if (name === 'Retrace') out.push({ alt: 'Retrace', cost: 'Discard<1/Land>', zone: 'graveyard', label: 'Nachzeichnen', withManaCost: true });
+    if (name === 'Miracle') out.push({ alt: 'Miracle', cost, zone: 'miracle', label: 'Wunder' }); // 702.94a: only while its trigger resolves
     if (name === 'Madness') out.push({ alt: 'Madness', cost, zone: 'madness', label: 'Wahnsinn' }); // 702.35a: only while its trigger resolves (no such zone, so never offered as an action)
   }
   return out;
@@ -154,6 +155,9 @@ export function kwTriggers(k) {
   if (name === 'Myriad') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'MyriadCopies' }, svars: { MyriadCopies: 'DB$ Myriad' } }; // 702.116a
   if (name === 'Firebending') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'FirebendingMana' }, // 702.189a
     svars: { FirebendingMana: `DB$ Mana | Defined$ You | CombatMana$ True | Produced$ R | Amount$ ${n}` } };
+  if (name === 'Miracle') return { t: { Mode: 'Drawn', ValidCard: 'Card.Self', Number: '1', TriggerZones: 'Hand', Execute: 'MiracleCast' }, svars: { MiracleCast: 'DB$ MiracleCast' } }; // 702.94a
+  if (name === 'Replicate') return { t: { Mode: 'SpellCast', ValidCard: 'Card.Self', CheckSVar: 'ReplicateAmount', Execute: 'ReplicateCopy' }, // 702.56a
+    svars: { ReplicateCopy: 'DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Amount$ ReplicateAmount | MayChooseTarget$ True', ReplicateAmount: 'Count$Replicated' } };
   if (name === 'Storm') return { t: { Mode: 'SpellCast', ValidCard: 'Card.Self', Execute: 'StormCopy' }, // 702.40a
     svars: { StormCopy: 'DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Amount$ StormCount | MayChooseTarget$ True', StormCount: 'Count$StormCount' } };
   return null;
@@ -167,7 +171,7 @@ export const exileActionOf = keywords => keywords.map(k => k.split(':')).filter(
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
 support('kw:Ninjutsu', 'kw:Bestow', 'kw:Living Weapon', 'kw:Modular', 'kw:Vanishing', 'kw:Disturb', 'kw:Aftermath', 'valid:unblocked', 'kw:Class', 'trig:ClassLevelGained', 'trig:ClassLevelGained.ClassLevel', 'static:Continuous.ClassLevel', 'kw:Partner with', 'kw:Dash', 'kw:Warp', 'kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
-support('kw:Umbra armor', 'kw:Transmute', 'kw:Encore', 'kw:Escalate', 'kw:Offspring', 'valid:offspring', 'kw:Myriad', 'kw:Firebending', 'kw:Split second', 'kw:Eternalize', 'kw:Retrace', 'kw:Fabricate', 'kw:Mobilize', 'kw:Evolve', 'valid:evolves', 'kw:Multikicker', 'kw:Riot', 'kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
+support('kw:Miracle', 'kw:Replicate', 'kw:Strive', 'count:Replicated', 'kw:Umbra armor', 'kw:Transmute', 'kw:Encore', 'kw:Escalate', 'kw:Offspring', 'valid:offspring', 'kw:Myriad', 'kw:Firebending', 'kw:Split second', 'kw:Eternalize', 'kw:Retrace', 'kw:Fabricate', 'kw:Mobilize', 'kw:Evolve', 'valid:evolves', 'kw:Multikicker', 'kw:Riot', 'kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Extort', 'kw:Hideaway', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

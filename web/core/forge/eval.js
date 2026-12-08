@@ -478,6 +478,7 @@ function countBase(s, sa, e) {
       case 'CommanderCastFromCommandZone': return s.players[sa.ctrl].commanders.reduce((n, c) => n + (s.cards[c]?.tax || 0), 0); // 903.8: casts from the command zone
       case 'YourTurns': return s.players[sa.ctrl].turns || 0; // turns you have begun, this one included
       case 'Madness': { const [a, b] = arg.split('.').filter(Boolean); return amount(s, sa, obj(s, sa.src)?.alt === 'Madness' ? a : b); } // "Count$Madness.X.2": 702.35c
+      case 'Replicated': return obj(s, sa.src)?.replicated || 0; // 702.56a
       case 'TimesKicked': return [].concat(obj(s, sa.src)?.kicked || []).length; // 702.33c multikicker: once per payment
       case 'Domain': return new Set(s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl).flatMap(id => ch(s, s.objs[id]).subtypes) // 305.6
         .filter(t => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].includes(t))).size;

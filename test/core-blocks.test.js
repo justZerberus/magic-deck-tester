@@ -1961,3 +1961,29 @@ test('blocks: a creature spell with its own costs (Goremand), during an opponent
   thisTurn(a).attacked = [[find(a, 'Grizzly Bears'), 0]];
   assert.deepEqual(['Grizzly Bears', 'Llanowar Elves'].map(n => valid(a, find(a, n), 'Creature.attackedThisTurn', { ctrl: 0, src: null })), [true, false]);
 });
+
+test('blocks: strive (Twinflame), replicate (Train of Thought), miracle (Thunderous Wrath)', () => {
+  const twin = n => { const t = table([{ hand: ['Twinflame'], battlefield: ['Grizzly Bears', 'Llanowar Elves', ...lands('Mountain', n)] }, {}]);
+    return [t, act(t, 0, { type: 'cast', id: find(t, 'Twinflame') })]; };
+  let [t0, t] = twin(5);
+  t = drain(answer(t, [find(t0, 'Grizzly Bears'), find(t0, 'Llanowar Elves')]));
+  assert.equal(t.battlefield.filter(id => t.objs[id].token).length, 2, 'two copies');
+  assert.equal(t.battlefield.filter(id => t.objs[id].tapped).length, 5, '{1}{R} plus {2}{R} for the second target');
+  [t0, t] = twin(3);
+  assert.throws(() => answer(t, [find(t0, 'Grizzly Bears'), find(t0, 'Llanowar Elves')]), /nicht bezahlbar/, 'two targets need five mana');
+
+  let r = table([{ hand: ['Train of Thought'], library: lands('Island', 5), battlefield: lands('Island', 6) }, {}]);
+  r = act(r, 0, { type: 'cast', id: find(r, 'Train of Thought') });
+  assert.deepEqual([r.decision.ask.kind, r.decision.ask.max], ['number', 2], 'replicate up to twice with six lands');
+  r = drain(answer(r, 2));
+  assert.equal(r.players[0].hand.length, 3, 'the spell and two copies each draw');
+
+  let m = table([{ library: ['Thunderous Wrath', 'Island'], battlefield: ['Mountain'] }, { battlefield: ['Grizzly Bears'] }], { step: 'upkeep' });
+  m = passRound(m);
+  for (let i = 0; i < 20 && (m.decision || m.stack.length); i++) {
+    const q = m.decision?.ask;
+    m = !q ? passRound(m) : q.kind === 'choose' && q.target ? answer(m, ['p1']) : answer(m, q.kind === 'yesno' ? true : q.default);
+  }
+  assert.equal(m.players[1].life, 35, 'cast for {R} as it is drawn');
+  assert.ok(find(m, 'Thunderous Wrath', 'graveyard'));
+});

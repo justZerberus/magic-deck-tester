@@ -90,6 +90,13 @@ effect('MadnessCast', [], (s, sa) => {
   else move(s, o.id, 'graveyard');
 });
 
+/** 702.94a miracle: as it is revealed (the first card drawn this turn), its owner may cast it for its miracle cost. */
+effect('MiracleCast', [], (s, sa) => {
+  const o = s.objs[sa.src];
+  if (o?.zone !== 'hand' || !hooks.castNow(s, o.owner, o.id, { alt: 'Miracle', check: true })) return;
+  if (ask(s, { seat: o.owner, kind: 'yesno', prompt: `Wunder: ${ch(s, o).name} für die Wunderkosten wirken?`, default: true })) hooks.castNow(s, o.owner, o.id, { alt: 'Miracle' });
+});
+
 effect('EchoPaid', [], (s, sa) => { if (s.objs[sa.src]) delete s.objs[sa.src].echoDue; }); // 702.30a: paid once
 
 // 603.12 reflexive trigger ("when you do, …"): triggers now, goes on the stack the next time a player would receive priority

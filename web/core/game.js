@@ -506,13 +506,16 @@ function cast(s, seat, o, opt, parts, extra = {}) {
       for (const part of kick) { const m = parts.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms = [...m.syms, ...part.syms]; else parts.push(part); }
     }
   }
-  const multi = extra.manual ? null : face.keywords.find(k => k.startsWith('Multikicker:'))?.slice(12);
-  if (multi) { // 702.33c: multikicker, paid any number of times
+  for (const [kw, label] of extra.manual ? [] : [['Multikicker', 'Multikicker'], ['Replicate', 'Replizieren']]) { // 702.33c, 702.56a: paid any number of times
+    const multi = face.keywords.find(k => k.startsWith(`${kw}:`))?.slice(kw.length + 1);
+    if (!multi) continue;
     const kick = parseCost(multi), times = n => Array(n).fill(kick).flat().reduce((acc, part) => withPart(acc, part), parts);
     let max = 0;
     while (max < 20 && canPay(s, seat, times(max + 1), null, sp.id)) max++;
-    const n = max ? ask(s, { seat, kind: 'number', prompt: `Multikicker ${multi}: wie oft bezahlen?`, min: 0, max, default: max }) : 0;
-    if (n) { sp.kicked = Array(n).fill(1); parts.splice(0, parts.length, ...times(n)); }
+    const n = max ? ask(s, { seat, kind: 'number', prompt: `${label} ${multi}: wie oft bezahlen?`, min: 0, max, default: max }) : 0;
+    if (!n) continue;
+    if (kw === 'Replicate') sp.replicated = n; else sp.kicked = Array(n).fill(1);
+    parts.splice(0, parts.length, ...times(n));
   }
   const aac = extra.manual ? null : altAdditional(face)?.filter(c => canPay(s, seat, withCost(parts, c), null, sp.id));
   if (aac?.length) { // 601.2b: choose which additional cost to pay
@@ -562,8 +565,11 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
     so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min: 0, max, default: manaOf(parts).includes('X') ? xs.at(-1) : xs[0],
       validate: x => (fits(x) ? null : 'Für dieses X gibt es kein gültiges Ziel') });
   }
-  const sa = runtime(s, so);
-  if (so.alt !== 'Overload') chooseTargets(s, sa, treeOf(so), seat, adjust && (ts => canPay(s, seat, adjust(ts), src))); // 601.2c; 702.96a: overload has no targets
+  const sa = runtime(s, so), strive = so.ability ? null : face.keywords.find(k => k.startsWith('Strive:'))?.slice(7); // 207.2c strive: more for each target beyond the first
+  const striven = ts => { let c = parts; for (let i = 1; i < new Set(ts.map(String)).size; i++) c = withCost(c, strive); return c; };
+  const fits = adjust ? (ts => canPay(s, seat, adjust(ts), src)) : strive ? (ts => canPay(s, seat, striven(ts), src, so.id)) : null;
+  if (so.alt !== 'Overload') chooseTargets(s, sa, treeOf(so), seat, fits); // 601.2c; 702.96a: overload has no targets
+  if (strive) parts = striven(Object.values(sa.targets).flat());
   so.targets = sa.targets;
   so.divided = sa.divided;
   if (adjust) parts = adjust(Object.values(so.targets).flat()); // 601.2f: reductions that depend on the targets
