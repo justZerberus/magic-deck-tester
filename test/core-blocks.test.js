@@ -343,3 +343,36 @@ test('blocks: attack restrictions (508.1c): Moat, "can\'t attack unless defendin
   s = table([{ battlefield: ['Serra Angel', 'Grizzly Bears', 'Moat'] }, {}], { step: 'begincombat' });
   assert.deepEqual(declare(s), [[find(s, 'Serra Angel'), ['p1']]], 'without flying they can\'t attack');
 });
+
+test('blocks: "can\'t be countered" (Carnage Tyrant), prevention shield (615.7, Healing Salve), mill and remember (Seed of Hope)', () => {
+  let s = table([{ hand: ['Carnage Tyrant'], battlefield: lands('Forest', 6) }, { hand: ['Counterspell'], battlefield: lands('Island', 2) }]);
+  s = pass(act(s, 0, { type: 'cast', id: find(s, 'Carnage Tyrant') }));
+  s = drain(act(s, 1, { type: 'cast', id: find(s, 'Counterspell') }));
+  assert.ok(find(s, 'Carnage Tyrant', 'battlefield'), 'resolves anyway');
+
+  s = table([{ hand: ['Healing Salve', 'Shock', 'Shock'], battlefield: ['Grizzly Bears', 'Plains', 'Mountain', 'Mountain'] }, {}]);
+  const bear = find(s, 'Grizzly Bears');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Healing Salve') });
+  s = answer(s, [1]); // prevent
+  s = resolve(passRound(answer(s, [bear])));
+  for (let i = 0; i < 2; i++) s = resolve(passRound(answer(act(s, 0, { type: 'cast', id: find(s, 'Shock', 'hand') }), [bear])));
+  assert.equal(s.objs[bear].damage, 1, '3 of 4 damage prevented');
+
+  s = table([{ hand: ['Seed of Hope'], battlefield: ['Forest'], library: ['Grizzly Bears', 'Shock', ...lands('Wastes', 5)] }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Seed of Hope') }));
+  assert.ok(find(s, 'Grizzly Bears', 'hand'), 'the milled permanent card');
+  assert.ok(find(s, 'Shock', 'graveyard'));
+});
+
+test('blocks: "enters with additional counters" (Grumgully), copy with counters (Altered Ego)', () => {
+  let s = table([{ hand: ['Grizzly Bears'], battlefield: ['Grumgully, the Generous', 'Forest', 'Forest'] }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') }));
+  assert.equal(ch(s, s.objs[find(s, 'Grizzly Bears')]).p, 3);
+
+  s = table([{ hand: ['Altered Ego'], battlefield: [...lands('Forest', 3), ...lands('Island', 2)] }, { battlefield: ['Hill Giant'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Altered Ego') });
+  if (s.decision?.ask.kind === 'number') s = answer(s, 1);
+  s = resolve(passRound(s));
+  const ego = s.battlefield.find(id => s.objs[id].ctrl === 0 && ch(s, s.objs[id]).name === 'Hill Giant');
+  assert.equal(ch(s, s.objs[ego]).p, 4, 'a Hill Giant with one more +1/+1 counter');
+});

@@ -23,9 +23,13 @@ effect('LoseLife', ['LifeAmount', 'Defined'], (s, sa, p) => {
   sa.lastAmount = total;
 });
 
-effect('Mill', ['NumCards', 'Defined'], (s, sa, p) => {
+effect('Mill', ['NumCards', 'Defined', 'RememberMilled', 'Optional'], (s, sa, p) => {
   const n = amount(s, sa, p.NumCards ?? 1);
-  for (const seat of affectedPlayers(s, sa, p)) mill(s, seat, n);
+  for (const seat of affectedPlayers(s, sa, p)) {
+    if (p.Optional && !ask(s, { seat, kind: 'yesno', prompt: `${n} Karte(n) millen?`, default: true })) continue;
+    const milled = mill(s, seat, n).filter(Boolean);
+    if (p.RememberMilled) sa.remembered.push(...milled.map(o => o.id));
+  }
 });
 
 // Mana abilities resolve immediately (605.3); sa.manaSyms is the option picked by the payment plan.

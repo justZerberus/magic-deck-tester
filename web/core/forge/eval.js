@@ -23,6 +23,7 @@ const creatureTypesOf = c => (c.keywords.includes('Changeling') ? ['*'] : c.subt
 
 // Card properties ("Creature.<prop>+<prop>"); value: (s, o, c, sa, arg) -> boolean.
 const PROPS = {
+  Permanent: (s, o, c) => ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker'].some(x => c.types.includes(x)), // 110.4: a permanent card (as a property)
   YouCtrl: (s, o, c, sa) => o.ctrl === sa.ctrl,
   OppCtrl: (s, o, c, sa) => o.ctrl !== sa.ctrl,
   YouOwn: (s, o, c, sa) => o.owner === sa.ctrl,

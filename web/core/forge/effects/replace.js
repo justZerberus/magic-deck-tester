@@ -1,5 +1,5 @@
 // Replacement and prevention effects (614, 615): ReplaceEffect and ReplaceDamage change the event being replaced (sa.replacing, replace.js); Fog adds a prevention effect.
-import { effect } from '../ability.js';
+import { effect, affected } from '../ability.js';
 import { amount, defined } from '../eval.js';
 import { newObj } from '../../state.js';
 
@@ -20,6 +20,16 @@ effect('ReplaceDamage', ['Amount'], (s, sa, p) => {
   if (!d) return;
   d.n -= Math.min(d.n, amount(s, sa, p.Amount ?? 1));
   d.updated = d.n > 0; // all prevented: the event is gone
+});
+
+// 615.7: "prevent the next N damage that would be dealt to any target this turn": a shield per target, used up as it prevents
+effect('PreventDamage', ['Amount', 'Defined'], (s, sa, p) => {
+  const n = amount(s, sa, p.Amount ?? 1);
+  for (const t of affected(s, sa, p, 'Self')) {
+    const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: sa.ctrl, ctrl: sa.ctrl, zone: 'command', effect: true, statics: [], remembered: [], shield: n,
+      replacements: [{ Event: 'DamageDone', ActiveZones: 'Command', ShieldTarget: t, Description: `Verhindert die nächsten ${n} Schaden` }], until: 'eot', host: sa.src });
+    s.command.push(o.id);
+  }
 });
 
 // Fog (615): "prevent all combat damage that would be dealt this turn", an effect in the command zone until end of turn.

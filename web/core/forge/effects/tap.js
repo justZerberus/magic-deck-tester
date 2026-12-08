@@ -15,7 +15,8 @@ effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount'], (s, sa, p) => {
 });
 effect('TapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) s.objs[id].tapped = true; });
 effect('UntapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) s.objs[id].tapped = false; });
-effect('PutCounter', ['CounterType', 'CounterNum', 'Defined', 'Adapt'], (s, sa, p) => {
+// ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
+effect('PutCounter', ['CounterType', 'CounterNum', 'Defined', 'Adapt', 'ETB'], (s, sa, p) => {
   const n = amount(s, sa, p.Adapt ?? p.CounterNum ?? 1), type = p.Adapt ? 'P1P1' : p.CounterType;
   for (const r of affected(s, sa, p, 'Self')) {
     if (isPlayerRef(r)) { const pl = s.players[seatOf(r)]; if (type === 'POISON') pl.poison += n; else (pl.counters ||= {})[type] = (pl.counters[type] || 0) + n; continue; } // 122.1

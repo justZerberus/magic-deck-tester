@@ -189,6 +189,7 @@ export function counter(s, id, cause = null, to = 'graveyard') {
   const o = s.objs[id];
   if (!o || o.zone !== 'stack') return null;
   if (o.ability) { s.stack.splice(s.stack.indexOf(id), 1); delete s.objs[id]; return null; }
+  if (zoneHooks.uncounterable?.(s, o)) { log(s, `${ch(s, o).name} kann nicht neutralisiert werden`); return null; } // 101.2
   const n = move(s, id, to);
   s.events.push({ type: 'Countered', id: n?.id, old: id, cause });
   return n;

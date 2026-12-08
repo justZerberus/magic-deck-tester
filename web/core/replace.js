@@ -64,6 +64,7 @@ hooks.damage = (s, d) => guard(s, s.objs[d.src] || { def: null }, () => {
     const c = pick(s, isPlayerRef(d.target) ? seatOf(d.target) : s.objs[d.target]?.ctrl ?? 0, list), name = def(c.src.def)?.name;
     done.add(c.k);
     if (c.r.Prevent === 'True') { log(s, `${name}: ${d.n} Schaden verhindert`); d.n = 0; return; }
+    if (c.r.ShieldTarget != null) { const k = Math.min(d.n, c.src.shield); d.n -= k; c.src.shield -= k; log(s, `${name}: ${k} Schaden verhindert`); continue; } // 615.7
     const sa = sourceSa(s, c, { replacing: d }), before = d.n;
     d.updated = false;
     execute(s, sa, nodes(sa.face, c.r.ReplaceWith));
@@ -75,6 +76,7 @@ hooks.damage = (s, d) => guard(s, s.objs[d.src] || { def: null }, () => {
 function damageApplies(s, c, d) {
   const r = c.r;
   if (r.IsCombat && (r.IsCombat === 'True') !== !!d.combat) return false;
+  if (r.ShieldTarget != null && (String(r.ShieldTarget) !== String(d.target) || !c.src.shield)) return false;
   const sa = sourceSa(s, c, { replacing: d });
   if (r.ValidSource && !valid(s, d.src, r.ValidSource, sa)) return false;
   if (r.ValidTarget && !valid(s, d.target, r.ValidTarget, sa)) return false;
@@ -112,11 +114,15 @@ hooks.entering = (s, n, from) => {
     (!c.r.ValidCard || valid(s, n.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r))) || [];
   applyAll(s, n, list, c => { const sa = sourceSa(s, c, { replaced: n.id, etb: n.id }); execute(s, sa, nodes(sa.face, c.r.ReplaceWith)); });
   const before = n.def;
-  for (const layer of ['Copy', 'Other']) for (const k of ch(s, n).keywords) { // Forge K:ETBReplacement:<layer>:<SVar>[:Optional]: "as this enters, …" (614.1c, 614.12)
-    const [name, l, svar, opt] = k.split(':');
-    if (name !== 'ETBReplacement' || l !== layer) continue;
-    const sa = runtime(s, { src: n.id, ctrl: n.ctrl, def: n.def, face: n.face, ability: true, x: n.x });
-    if (opt === 'Optional' && !ask(s, { seat: n.ctrl, kind: 'yesno', prompt: `${ch(s, n).name}: ${paramsOf(sa.face, svar)?.SpellDescription || svar}?`, default: true })) continue;
+  const others = s.battlefield.filter(id => def(s.objs[id].def)?.faces[s.objs[id].face || 0]?.keywords.some(k => k.startsWith('ETBReplacement:'))).map(id => s.objs[id]);
+  // Forge K:ETBReplacement:<layer>:<SVar>[:Optional|Mandatory[:<ActiveZones>:<ValidCard>]]: "as this enters, …" (614.1c, 614.12);
+  // with ActiveZones it is a permanent's effect on others entering ("each other creature you control enters with an additional counter")
+  for (const layer of ['Copy', 'Other']) for (const [src, k] of [n, ...others].flatMap(o => ch(s, o).keywords.map(k => [o, k]))) {
+    const [name, l, svar, opt, zones, validCard] = k.split(':');
+    if (name !== 'ETBReplacement' || l !== layer || (src === n) === !!zones || (zones && !zoneOk(zones, 'battlefield'))) continue;
+    const sa = Object.assign(runtime(s, { src: src.id, ctrl: src.ctrl, def: src.def, face: src.face, ability: true, x: src.x }), { replaced: n.id, etb: n.id });
+    if (validCard && !guard(s, src, () => valid(s, n.id, validCard, sa))) continue;
+    if (opt === 'Optional' && !ask(s, { seat: n.ctrl, kind: 'yesno', prompt: `${ch(s, src).name}: ${paramsOf(sa.face, svar)?.SpellDescription || svar}?`, default: true })) continue;
     guard(s, n, () => execute(s, sa, nodes(sa.face, svar)));
   }
   if (n.def !== before) Object.assign(n.counters, entryCounters(s, n)); // entered as a copy of a planeswalker (707.9)
@@ -135,6 +141,12 @@ export function cantUntap(s, o) {
     (c.r.ValidStepTurnToController !== 'You' || s.turn.active === o.ctrl) && conditionsHold(s, sourceSa(s, c), c.r));
 }
 
+/** "This spell can't be countered" (Event$ Counter | Layer$ CantHappen). */
+hooks.uncounterable = (s, o) => candidates(s, o, 'Counter').some(c => c.r.Layer === 'CantHappen' && v(s, o.id, c.r.ValidCard, sourceSa(s, c)) &&
+  v(s, o.id, c.r.ValidSA, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
+const v = (s, id, expr, sa) => !expr || valid(s, id, expr, sa);
+
+support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Counter.${p}`));
 support('kw:ETBReplacement', ...['ValidCard', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer'].map(p => `repl:Moved.${p}`), 'repl:Moved',
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
