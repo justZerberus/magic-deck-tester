@@ -375,7 +375,7 @@ export function Board({ v, send, onExit, onRestart, bots }) {
   return html`<div class="board">
     <header class="top">
       <button class="icon" onClick=${() => setMenu(true)} aria-label="Menü">☰</button>
-      <div class="turn"><b>Zug ${t.n}</b> · ${STEP_NAMES[t.step] || t.step} · ▶ ${v.players[t.active]?.name}</div>
+      <div class="turn"><b>Zug ${t.n}</b> · ${STEP_NAMES[t.step] || t.step} · ▶ ${v.players[t.active]?.name}${v.dayNight ? (v.dayNight === 'day' ? ' · ☀ Tag' : ' · ☾ Nacht') : ''}</div>
       ${me && html`<span class="life">❤ ${me.life}${me.poison ? ` ☠${me.poison}` : ''}${me.monarch ? html` <span title="Monarch">👑</span>` : ''}</span>`}
     </header>
     ${last && html`<button class="ticker muted small" onClick=${() => setLog(true)}>${last}</button>`}

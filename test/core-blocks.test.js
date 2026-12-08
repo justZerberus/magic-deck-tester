@@ -10,6 +10,7 @@ import { valid, amount } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
 import { cantAttack } from '../web/core/statics.js';
 import { leaks } from '../web/core/invariants.js';
+import { move } from '../web/core/zones.js';
 
 const lands = (name, n) => Array(n).fill(name);
 const settle = s => { while (s.decision) s = answerDefault(s); return s; };
@@ -1006,4 +1007,30 @@ test('blocks: AtEOT$ (Apprentice Necromancer), RemoveLandTypes$ (Dream Thrush, 3
   assert.ok(bounce, 'the granted ability');
   s = drain(answer(act(s, 0, bounce), [find(s, 'Wind Drake')]));
   assert.equal(s.players[1].hand.length, 1);
+});
+
+test('blocks: werewolves transform after a turn without spells, back after two spells (Gatstaf Shepherd)', () => {
+  let s = table([{ battlefield: ['Gatstaf Shepherd'] }, { hand: ['Ornithopter', 'Ornithopter'] }]);
+  const wolf = find(s, 'Gatstaf Shepherd'), name = () => ch(s, s.objs[wolf]).name;
+  s = toStep(s, 1, 'main1');
+  assert.equal(name(), 'Gatstaf Howler', 'no spells last turn');
+  for (const id of s.players[1].hand.filter(x => ch(s, s.objs[x]).name === 'Ornithopter')) s = drain(act(s, 1, { type: 'cast', id }));
+  s = toStep(s, 0, 'main1');
+  assert.equal(name(), 'Gatstaf Shepherd', 'a player cast two spells last turn');
+});
+
+test('blocks: day and night (732), daybound (702.145, Bird Admirer)', () => {
+  let s = table([{ battlefield: ['Bird Admirer'], hand: ['Bird Admirer'] }, { hand: ['Ornithopter', 'Ornithopter'] }]);
+  const bird = find(s, 'Bird Admirer', 'battlefield'), name = () => ch(s, s.objs[bird]).name;
+  s = pass(s);
+  assert.equal(s.dayNight, 'day', '702.145d');
+  s = toStep(s, 1, 'main1');
+  assert.equal(s.dayNight, 'night', '732.2a: no spells last turn');
+  assert.equal(name(), 'Wing Shredder');
+  const n = move(s, find(s, 'Bird Admirer', 'hand'), 'battlefield');
+  assert.equal(ch(s, n).name, 'Wing Shredder', 'enters transformed at night');
+  for (const id of s.players[1].hand.filter(x => ch(s, s.objs[x]).name === 'Ornithopter')) s = drain(act(s, 1, { type: 'cast', id }));
+  s = toStep(s, 0, 'main1');
+  assert.equal(s.dayNight, 'day', '732.2b: two spells');
+  assert.equal(name(), 'Bird Admirer');
 });

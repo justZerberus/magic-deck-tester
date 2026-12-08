@@ -4,7 +4,7 @@ import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, sick, 
 import { def } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish } from './zones.js';
-import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach } from './ops.js';
+import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach, dayNight, setDayTime } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana } from './triggers.js';
@@ -152,7 +152,7 @@ function untapAnyway(s, id) {
 /** 117.5: state-based actions until none apply, then triggered abilities go on the stack. True if anything happened. */
 function checkState(s) {
   let any = false;
-  for (let i = 0; i < 100 && (expireEffects(s), controlLayer(s) | sba(s)); i++) any = true;
+  for (let i = 0; i < 100 && (expireEffects(s), controlLayer(s) | dayNight(s) | sba(s)); i++) any = true;
   return putOnStack(s) || any;
 }
 
@@ -209,6 +209,7 @@ function nextStep(s) {
 
 function beginTurn(s) {
   const t = s.turn;
+  const prev = t.active;
   while (s.extraTurns?.length && s.players[s.extraTurns.at(-1)].lost) s.extraTurns.pop();
   if (t.n > 0 && s.extraTurns?.length) { t.base ??= t.active; t.active = s.extraTurns.pop(); } // 500.7: the most recently created extra turn first
   else if (t.n > 0) { t.active = t.base ?? t.active; delete t.base; do t.active = nextSeat(s, t.active); while (s.players[t.active].dummy); } // 800.4k: players who left get no turn; dummies get none
@@ -219,6 +220,9 @@ function beginTurn(s) {
   for (const id of s.battlefield) delete s.objs[id].activated; // "only once each turn" (606.3, ActivationLimit$)
   t.record = { activated: [], resolved: {} };
   Object.assign(t, { added: [], queue: [], resume: null });
+  t.lastSpells = s.players.map(p => p.spells || 0); // "spells cast last turn" (werewolves)
+  if (t.n > 1 && s.dayNight === 'day' && !t.lastSpells[prev]) setDayTime(s, 'night'); // 732.2a
+  else if (t.n > 1 && s.dayNight === 'night' && t.lastSpells[prev] >= 2) setDayTime(s, 'day'); // 732.2b
   for (const p of s.players) { p.drawn = 0; p.gained = 0; p.spells = 0; }
   s.lki = {};
   s.events.push({ type: 'NewTurn', player: t.active });

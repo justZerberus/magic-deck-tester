@@ -147,7 +147,7 @@ hooks.uncounterable = (s, o) => candidates(s, o, 'Counter').some(c => c.r.Layer 
 const v = (s, id, expr, sa) => !expr || valid(s, id, expr, sa);
 
 support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Counter.${p}`));
-support('kw:ETBReplacement', ...['ValidCard', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer'].map(p => `repl:Moved.${p}`), 'repl:Moved',
+support('kw:ETBReplacement', ...['ValidCard', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime'].map(p => `repl:Moved.${p}`), 'repl:Moved',
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition'].map(c => `repl:*.${c}`));

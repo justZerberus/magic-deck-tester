@@ -211,3 +211,22 @@ export function counter(s, id, cause = null, to = 'graveyard') {
 }
 
 export const commanderCard = (s, o) => isCommander(s, o) ? o.card : null;
+
+// --- day and night (732, 702.145) --------------------------------------------------------------------------------
+/** 732.1: it becomes day or night ("Switch": the other one). */
+export function setDayTime(s, v) {
+  if (v === 'Switch') v = s.dayNight === 'day' ? 'night' : s.dayNight === 'night' ? 'day' : null;
+  if (!v || v === s.dayNight) return;
+  const changed = s.dayNight != null; // 732.1a: "day becomes night"
+  s.dayNight = v;
+  log(s, v === 'day' ? 'Es wird Tag.' : 'Es wird Nacht.');
+  if (changed) s.events.push({ type: 'DayTimeChanges' });
+}
+/** 702.145c–g: daybound/nightbound permanents set day or night and transform with it, immediately (not a state-based action). */
+export function dayNight(s) {
+  const bound = k => s.battlefield.filter(id => ch(s, s.objs[id]).keywords.includes(k));
+  if (s.dayNight == null) { if (bound('Daybound').length) setDayTime(s, 'day'); else if (bound('Nightbound').length) setDayTime(s, 'night'); } // 702.145d, g
+  const flip = s.dayNight === 'night' ? bound('Daybound').filter(id => !s.objs[id].face) : s.dayNight === 'day' ? bound('Nightbound').filter(id => s.objs[id].face === 1) : [];
+  for (const id of flip) { s.objs[id].face = s.objs[id].face ? 0 : 1; s.events.push({ type: 'Transformed', card: id }); }
+  return flip.length > 0;
+}

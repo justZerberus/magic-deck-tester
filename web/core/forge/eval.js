@@ -454,6 +454,7 @@ const NAMED = { // Forge Condition$ words (ability words)
  * Unknown named conditions throw (the part is then reported as not automated).
  */
 export function conditionsHold(s, sa, p) {
+  if (p.DayTime && (s.dayNight ?? 'neither') !== p.DayTime.toLowerCase()) return false; // 732.1: "if it's neither day nor night"
   const chk = p.ConditionCheckSVar ?? p.CheckSVar;
   if (chk != null && !compare(s, sa, amount(s, sa, chk), p.ConditionSVarCompare ?? p.SVarCompare ?? 'GE1')) return false;
   const pres = p.ConditionPresent ?? p.IsPresent;

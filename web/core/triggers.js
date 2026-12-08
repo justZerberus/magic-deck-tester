@@ -47,7 +47,9 @@ mode('ChangesZoneAll', ['ValidCards', 'Origin', 'Destination'], 'ChangesZoneAll'
   const ids = ev.moves.filter(m => inZones(t.Origin, m.origin) && inZones(t.Destination, m.destination) && v(s, m.origin === 'battlefield' ? m.old : m.id ?? m.old, t.ValidCards, ctx));
   return ids.length ? { Cards: ids.map(m => m.id ?? m.old), Amount: ids.length } : null;
 });
-mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep'], 'Phase', (s, t, ev, ctx) => !(t.FirstUpkeep === 'True' && ev.extra) &&
+const lastTurnOk = (s, t) => (!t.WerewolfTransformCondition || s.turn.lastSpells?.every(n => n === 0)) // "if no spells were cast last turn"
+  && (!t.WerewolfUntransformCondition || s.turn.lastSpells?.some(n => n >= 2)); // "if a player cast two or more spells last turn"
+mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep', 'WerewolfTransformCondition', 'WerewolfUntransformCondition'], 'Phase', (s, t, ev, ctx) => !(t.FirstUpkeep === 'True' && ev.extra) && lastTurnOk(s, t) &&
   (t.Phase || 'Upkeep').split(',').some(p => PHASES[ev.step].includes(p.trim())) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
 mode('Attacks', ['ValidCard', 'Attacked', 'Alone'], 'Attacks', (s, t, ev, ctx) => {
   if (!v(s, ev.attacker, t.ValidCard, ctx) || (t.Attacked && !v(s, ev.target, t.Attacked, ctx))) return null;
@@ -113,6 +115,7 @@ mode('TapsForMana', ['ValidCard', 'Activator'], 'TapsForMana', (s, t, ev, ctx) =
 mode('Foretell', ['ValidCard', 'ValidPlayer'], 'Foretell', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('BecomesPlotted', ['ValidCard', 'ValidPlayer'], 'BecomesPlotted', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('BecomeMonstrous', ['ValidCard'], 'BecomeMonstrous', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card], Amount: ev.amount } : null)); // 701.37c
+mode('DayTimeChanges', [], 'DayTimeChanges', () => ({})); // 732.1a
 mode('Connives', ['ValidCard'], 'Connives', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('Explores', ['ValidCard', 'ValidExplored'], 'Explores', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.ValidExplored || (ev.explored != null && v(s, ev.explored, t.ValidExplored, ctx)))
   ? { Card: [ev.card], Explored: ev.explored != null ? [ev.explored] : [], Player: [playerRef(ev.player)] } : null));

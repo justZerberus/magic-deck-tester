@@ -38,7 +38,7 @@ function viewOf(s, seat) {
       seen: [...p.library.slice(0, 1), ...(p.seat === seat ? [] : p.hand)].filter(id => peek.has(id)), // top of library, revealed hand cards
       settings: p.seat === seat ? p.settings : undefined })),
     battlefield: [...s.battlefield], stack: [...s.stack], exile: [...s.exile], command: [...s.command],
-    objs, cards, turn: { ...s.turn }, combat: s.combat, log: s.log.slice(-100), over: s.over, winner: s.winner,
+    objs, cards, turn: { ...s.turn }, combat: s.combat, log: s.log.slice(-100), over: s.over, winner: s.winner, dayNight: s.dayNight, // 732
     decision: d ? (mine ? { seat: d.seat, ask: d.ask, cancelable: d.cancelable && d.journal.seat === seat } : { seat: d.seat, kind: d.ask.kind }) : null,
     actions: seat != null ? legalActions(s, seat) : [],
     mana: seat != null && s.turn.priority === seat && !d && !s.over ? manaSources(s, seat).map(m => ({ id: m.id, options: m.options })) : [], // 605.3a: tap for mana ahead

@@ -54,6 +54,7 @@ export function move(s, id, to, opts = {}) {
   const n = { id: s.nextId++, ts: s.ts++, card: o.card, def: o.card ? s.cards[o.card].def : o.def, owner: o.owner, zone: to, face: opts.face ?? 0,
     ctrl: to === 'battlefield' || to === 'stack' ? opts.ctrl ?? o.owner : o.owner };
   if (o.token) n.token = true;
+  if (to === 'battlefield' && s.dayNight === 'night' && !n.face && def(n.def)?.mode === 'DoubleFaced' && def(n.def).faces[0].keywords.includes('Daybound')) n.face = 1; // 702.145b
   if (opts.faceDown || (o.hidden && to === 'battlefield')) { n.hidden = o.hidden || { def: n.def, face: n.face }; n.def = o.hidden ? o.def : opts.faceDown; n.face = 0; } // 708.3: it stays face down
   n.entered = [s.turn?.n, o.zone]; // "entered … this turn"
   if (s.turn) (thisTurn(s).moved ||= []).push([n.id, o.zone, to]); // Count$ThisTurnEntered (read via LKI once it moved on)
