@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault } from '../web/core/game.js';
 import { ch } from '../web/core/state.js';
-import { gainLife, addCounters, destroy, discard, dealDamages } from '../web/core/ops.js';
+import { gainLife, addCounters, destroy, discard, dealDamages, counter } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { valid, amount, defined } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
@@ -1420,4 +1420,15 @@ test('blocks: costs to attack (Ghostly Prison, 508.1g–h)', () => {
   const unpaid = attack(['Forest', 'Forest']);
   assert.equal(Object.keys(unpaid.combat.attackers).length, 0, 'can\'t pay {4}: they don\'t attack');
   assert.ok(!unpaid.objs[find(unpaid, 'Grizzly Bears')].tapped);
+});
+
+test('blocks: mana that makes a spell uncounterable (Cavern of Souls)', () => {
+  let s = table([{ hand: ['Llanowar Elves'], battlefield: ['Cavern of Souls'] }, {}]);
+  s.objs[find(s, 'Cavern of Souls')].chosen = { type: 'Elf' };
+  s = act(s, 0, legalActions(s, 0).find(x => x.type === 'cast'));
+  s = settle(s);
+  const elves = find(s, 'Llanowar Elves', 'stack');
+  assert.ok(s.objs[elves].noCounter, 'paid with the Cavern\'s mana');
+  assert.equal(counter(s, elves), null, '101.2: can\'t be countered');
+  assert.ok(find(s, 'Llanowar Elves', 'stack'));
 });

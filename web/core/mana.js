@@ -94,12 +94,13 @@ export function poolFor(s, seat, ctx) {
   return pool;
 }
 
-/** After paying from poolFor(…): keep `after`, spending restricted mana first. */
+/** After paying from poolFor(…): keep `after`, spending restricted mana first. Returns the restricted mana spent. */
 export function settlePool(s, seat, ctx, after) {
-  const p = s.players[seat], use = ctx ? (p.restricted || []).filter(r => restrictionOk(s, seat, r, ctx)) : [], left = {}, pool = {};
+  const p = s.players[seat], had = p.restricted || [], use = ctx ? had.filter(r => restrictionOk(s, seat, r, ctx)) : [], left = {}, pool = {};
   for (const c of Object.keys(after)) { pool[c] = Math.min(after[c], p.pool[c] ?? 0); left[c] = after[c] - pool[c]; }
-  p.restricted = (p.restricted || []).filter(r => !use.includes(r) || left[r.c]-- > 0);
+  p.restricted = had.filter(r => !use.includes(r) || left[r.c]-- > 0);
   p.pool = pool;
+  return had.filter(r => !p.restricted.includes(r));
 }
 
 /**

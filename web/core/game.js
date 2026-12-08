@@ -980,7 +980,8 @@ function payMana(s, seat, cost, except, label, ctx) {
   for (const { src, opt } of orderPlan(choice, srcs)) runMana(s, seat, s.objs[src.id], src.abil[opt], src.options[opt]);
   const before = poolFor(s, seat, ctx), r = pay(before, cost, 0);
   if (!r.ok) throw new Illegal(`${label}: nicht genug Mana.`);
-  settlePool(s, seat, ctx, r.pool);
+  const spentR = settlePool(s, seat, ctx, r.pool), so = ctx?.spell != null ? s.objs[ctx.spell] : null;
+  if (so && spentR.some(m => m.noCounter && (m.noCounter === 'True' || valid(s, so.id, `Card.${m.noCounter}`, { ctrl: seat, src: m.src, svars: {} })))) so.noCounter = true; // Cavern of Souls
   if (r.life) loseLife(s, seat, r.life); // 107.4f Phyrexian mana
   return Object.fromEntries(Object.keys(before).map(c => [c, before[c] - r.pool[c]]).filter(([, n]) => n > 0)); // what was spent, per color
 }

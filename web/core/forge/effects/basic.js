@@ -35,9 +35,10 @@ effect('Mill', ['NumCards', 'Defined', 'RememberMilled', 'Optional'], (s, sa, p)
 });
 
 // Mana abilities resolve immediately (605.3); sa.manaSyms is the option picked by the payment plan.
-effect('Mana', ['Produced', 'Amount', 'RestrictValid', 'Defined'], (s, sa, p) => {
+effect('Mana', ['Produced', 'Amount', 'RestrictValid', 'Defined', 'AddsNoCounter'], (s, sa, p) => {
   const seat = p.Defined ? affectedPlayers(s, sa, p)[0] ?? sa.ctrl : sa.ctrl; // "its controller adds an additional {G}"
-  const pl = s.players[seat], add = c => (p.RestrictValid ? (pl.restricted ||= []).push({ c, valid: p.RestrictValid, src: sa.src }) : pl.pool[c]++); // 106.6
+  // 106.6; AddsNoCounter$: "that spell can't be countered" travels with the mana (game.js payMana)
+  const pl = s.players[seat], add = c => (p.RestrictValid || p.AddsNoCounter ? (pl.restricted ||= []).push({ c, valid: p.RestrictValid || 'Spell,Activated', src: sa.src, ...(p.AddsNoCounter && { noCounter: p.AddsNoCounter }) }) : pl.pool[c]++);
   if (sa.manaSyms) { for (const c of sa.manaSyms) add(c); return; }
   const opts = produced(s, seat, { ...p, Amount: String(amount(s, sa, p.Amount ?? 1)) }, chosenOf(s, sa)) || [];
   let i = 0;
