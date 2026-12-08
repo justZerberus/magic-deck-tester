@@ -1,7 +1,7 @@
 // 614 replacement effects from Forge R: lines: zone changes (614.1, 614.12 "enters tapped/with counters"), damage
 // (614.1a, 615 prevention; 616 order) and "can't happen" untaps (Layer$ CantHappen). Effects (Forge Effect$ with
 // ReplacementEffects$) carry their own in the command zone.
-import { hooks } from './zones.js';
+import { hooks, entryCounters } from './zones.js';
 import { def } from './db.js';
 import { ch, log } from './state.js';
 import { ask, Ask, Illegal } from './ask.js';
@@ -111,6 +111,7 @@ hooks.entering = (s, n, from) => {
   const list = guard(s, n, () => candidates(s, n, 'Moved').filter(c => zoneOk(c.r.Destination, 'battlefield') && (!c.r.Origin || zoneOk(c.r.Origin, from)) &&
     (!c.r.ValidCard || valid(s, n.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r))) || [];
   applyAll(s, n, list, c => { const sa = sourceSa(s, c, { replaced: n.id, etb: n.id }); execute(s, sa, nodes(sa.face, c.r.ReplaceWith)); });
+  const before = n.def;
   for (const layer of ['Copy', 'Other']) for (const k of ch(s, n).keywords) { // Forge K:ETBReplacement:<layer>:<SVar>[:Optional]: "as this enters, …" (614.1c, 614.12)
     const [name, l, svar, opt] = k.split(':');
     if (name !== 'ETBReplacement' || l !== layer) continue;
@@ -118,6 +119,7 @@ hooks.entering = (s, n, from) => {
     if (opt === 'Optional' && !ask(s, { seat: n.ctrl, kind: 'yesno', prompt: `${ch(s, n).name}: ${paramsOf(sa.face, svar)?.SpellDescription || svar}?`, default: true })) continue;
     guard(s, n, () => execute(s, sa, nodes(sa.face, svar)));
   }
+  if (n.def !== before) Object.assign(n.counters, entryCounters(s, n)); // entered as a copy of a planeswalker (707.9)
   if (ch(s, n).subtypes.includes('Saga')) addCounters(s, n.id, 'LORE', 1); // 715.3a
   for (const k of ch(s, n).keywords) { // 702.? etbCounter: "enters with N counters" (Forge K:etbCounter:<type>:<n>[:<condition>])
     const [name, type, num = '1', cond] = k.split(':');

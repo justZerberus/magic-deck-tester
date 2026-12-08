@@ -34,7 +34,9 @@ export function modOf(s, sa, p) {
 // shortcut: no dependencies (613.8) and no copy (1) or control (2) layers here, add them with Clone/GainControl statics
 export function applyMods(c, mods, counters) {
   mods.sort((a, b) => a.ts - b.ts);
-  for (const { mod: m } of mods) { // layer 4: type
+  for (const { mod: m } of mods) { // layer 1 (copy exceptions, 707.9b) and 4: type
+    if (m.SetName) c.name = m.SetName;
+    if (m.NonLegendary) c.supertypes = c.supertypes.filter(t => t !== 'Legendary');
     if (m.RemoveCardTypes) c.types = [];
     if (m.RemoveCreatureTypes || m.RemoveSubTypes) c.subtypes = [];
     if (m.RemoveLandTypes) c.subtypes = c.subtypes.filter(t => !BASIC_TYPES.includes(t));
@@ -133,6 +135,7 @@ layers.apply = (s, o, c) => {
     }
   }
   for (const e of s.effects) if (e.ids.includes(o.id)) mods.push(e);
+  if (o.copyMod) mods.push({ ts: -1, mod: o.copyMod }); // 707.9b: part of the copiable values, so before every other effect of its layer
   const r = applyMods(c, mods, o.counters);
   memo?.set(o, r);
   return r;
@@ -233,6 +236,7 @@ const removeEffect = (s, id) => { s.command.splice(s.command.indexOf(id), 1); de
 /** 514.2 "until end of turn" ('eot'), 511.3 "until end of combat" ('combat'): these effects end now. */
 export function endEffects(s, when) {
   for (const e of s.effects) if (e.until === when && e.control) undoControl(s, e);
+  for (const e of s.effects) if (e.until === when && e.clone && s.objs[e.clone.id]) Object.assign(s.objs[e.clone.id], e.clone.prev); // "becomes a copy until end of turn"
   s.effects = s.effects.filter(e => e.until !== when);
   for (const id of [...s.command]) if (s.objs[id].effect && s.objs[id].until === when) removeEffect(s, id);
 }
@@ -246,6 +250,7 @@ export function expireEffects(s) {
       for (const { id, from } of e.back.cards) if (s.objs[id]?.zone === 'exile') move(s, id, from);
       return false;
     }
+    if (e.clone) return !gone(e.clone.id);
     if (!e.control) return true;
     if (gone(e.control.id)) return false;
     if (e.endIf?.includes('LeavesPlay') && gone(e.control.src)) { undoControl(s, e); return false; }

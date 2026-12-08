@@ -286,3 +286,39 @@ test('blocks: "for each player/creature" (RepeatEach): Winds of Change, Rakdos C
   s = drain(s.decision ? answer(s, [2]) : s);
   assert.deepEqual(s.players.map(p => p.life), [38, 39]);
 });
+
+test('blocks: copies (707): enter as a copy (Clone), populate (Coursers\' Accord), "becomes a copy until end of turn" (Cytoshape), token copy except not legendary (Helm of the Host)', () => {
+  let s = table([{ hand: ['Clone'], battlefield: lands('Island', 4) }, { battlefield: ['Hill Giant'] }]);
+  const card = s.objs[find(s, 'Clone')].card;
+  s = resolve(passRound(act(s, 0, { type: 'cast', id: find(s, 'Clone') })));
+  const c = Object.values(s.objs).find(o => o.card === card);
+  assert.equal(ch(s, c).name, 'Hill Giant', 'the Clone is a Hill Giant');
+  assert.deepEqual([ch(s, c).p, ch(s, c).t], [3, 3]);
+  destroy(s, c.id);
+  s = settle(s);
+  assert.ok(find(s, 'Clone', 'graveyard'), 'in the graveyard it is a Clone again (400.7)');
+
+  s = table([{ hand: ["Coursers' Accord"], battlefield: [...lands('Forest', 3), ...lands('Plains', 3)] }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, "Coursers' Accord") }));
+  const centaurs = s.battlefield.filter(id => ch(s, s.objs[id]).name.includes('Centaur'));
+  assert.equal(centaurs.length, 2, 'populate copies the Centaur token');
+  assert.ok(centaurs.every(id => s.objs[id].token && ch(s, s.objs[id]).p === 3));
+
+  s = table([{ hand: ['Cytoshape'], battlefield: ['Grizzly Bears', 'Forest', 'Island', 'Island'] }, { battlefield: ['Hill Giant'] }]);
+  const bear = find(s, 'Grizzly Bears');
+  s = passRound(answer(act(s, 0, { type: 'cast', id: find(s, 'Cytoshape') }), [bear]));
+  assert.match(s.decision.ask.prompt, /nonlegendary creature to copy/);
+  s = resolve(answer(s, [find(s, 'Hill Giant')]));
+  assert.equal(ch(s, s.objs[bear]).name, 'Hill Giant');
+  s = toStep(s, 1, 'upkeep');
+  assert.equal(ch(s, s.objs[bear]).name, 'Grizzly Bears', 'until end of turn');
+
+  s = table([{ battlefield: ['Helm of the Host', 'Isamaru, Hound of Konda'] }, {}]);
+  s.objs[find(s, 'Helm of the Host')].attachedTo = find(s, 'Isamaru, Hound of Konda');
+  s = toStep(s, 0, 'begincombat');
+  s = drain(s);
+  const dogs = s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Isamaru, Hound of Konda');
+  assert.equal(dogs.length, 2, 'the copy is not legendary, so both stay (704.5j)');
+  const tok = s.objs[dogs.find(id => s.objs[id].token)];
+  assert.ok(!ch(s, tok).supertypes.includes('Legendary') && ch(s, tok).keywords.includes('Haste'));
+});

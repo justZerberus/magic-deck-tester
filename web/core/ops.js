@@ -158,8 +158,8 @@ export function mill(s, seat, n) {
 /** 111: create a token from a definition key ("@w_1_1_soldier") under `ctrl`. */
 export function createToken(s, defKey, ctrl, opts = {}) {
   if (s.players[ctrl].lost) return null; // 800.4b
-  const o = newObj(s, { card: null, def: defKey, owner: ctrl, ctrl, zone: 'battlefield', token: true,
-    tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: {} });
+  const o = newObj(s, { card: null, def: defKey, owner: ctrl, ctrl, zone: 'battlefield', token: true, face: opts.face || 0,
+    tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: {}, ...(opts.copyMod && { copyMod: opts.copyMod }) });
   o.counters = entryCounters(s, o);
   zoneHooks.entering?.(s, o, null); // 614.12
   s.battlefield.push(o.id);

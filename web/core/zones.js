@@ -49,7 +49,8 @@ export function move(s, id, to, opts = {}) {
   unlink(s, o);
   delete s.objs[id];
   if (o.zone === 'battlefield') for (const a of Object.values(s.objs)) if (a.attachedTo === id) a.attachedTo = null; // 704.5m/n check later
-  const n = { id: s.nextId++, ts: s.ts++, card: o.card, def: o.def, owner: o.owner, zone: to, face: opts.face ?? 0,
+  // 400.7: a new object, so copy effects on the old one end
+  const n = { id: s.nextId++, ts: s.ts++, card: o.card, def: o.card ? s.cards[o.card].def : o.def, owner: o.owner, zone: to, face: opts.face ?? 0,
     ctrl: to === 'battlefield' || to === 'stack' ? opts.ctrl ?? o.owner : o.owner };
   if (o.token) n.token = true;
   if (o.copy) { if (to === 'battlefield') n.token = true; else n.copy = true; } // 608.3f; elsewhere it ceases to exist (704.5e)
