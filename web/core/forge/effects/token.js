@@ -1,12 +1,12 @@
 // Token (111, 701.7 create).
 import { effect, affectedObjects, atEOT, lasting } from '../ability.js';
 import { amount, defined, valid } from '../eval.js';
-import { createTokens, seatOf, isPlayerRef, attach } from '../../ops.js';
+import { createTokens, seatOf, isPlayerRef, attach, playerRef } from '../../ops.js';
 import { modOf } from '../../statics.js';
 import { enterAttacking } from '../../combat.js';
 import { obj } from '../../zones.js';
 import { ask } from '../../ask.js';
-import { ch } from '../../state.js';
+import { ch, living } from '../../state.js';
 
 effect('Token', ['TokenAmount', 'TokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
   'TokenAttacking', 'AtEOT', 'AttachedTo'], (s, sa, p) => {
@@ -63,6 +63,25 @@ effect('CopyPermanent', ['Defined', 'NumCopies', 'Controller', 'TokenTapped', 'T
   const ctrl = p.Controller ? defined(s, sa, p.Controller).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl, n = amount(s, sa, p.NumCopies ?? 1), ex = exceptions(s, sa, p), made = [];
   made.push(...createTokens(s, from.filter(x => x != null).map(id => copiable(s, id, ex)).filter(Boolean).map(v => ({ ...v, n })), ctrl, { tapped: p.TokenTapped === 'True' }));
   if (made.length) created(s, sa, p, made);
+});
+
+/** 702.116a myriad: for each opponent other than the defending player, you may create a token copy tapped and attacking that player; exiled at end of combat. */
+effect('Myriad', [], (s, sa) => {
+  const at = s.combat?.attackers[sa.src]?.target, made = [];
+  if (at == null) return;
+  const defender = isPlayerRef(at) ? seatOf(at) : s.objs[at]?.ctrl, v = copiable(s, sa.src, {});
+  // shortcut: the copy attacks the player, never a planeswalker they control
+  for (const seat of living(s)) if (v && seat !== sa.ctrl && seat !== defender && ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `Myriad: Kopie greift ${s.players[seat].name} an?`, default: true })) {
+    for (const id of createTokens(s, [{ ...v, n: 1 }], sa.ctrl, { tapped: true })) { enterAttacking(s, id, sa.ctrl, playerRef(seat)); made.push(id); }
+  }
+  atEOT(s, sa, 'ExileCombat', made);
+});
+
+/** 702.141a encore: for each opponent, a token copy with haste that attacks that opponent this turn if able; sacrificed at the next end step. */
+effect('Encore', [], (s, sa) => {
+  const v = copiable(s, sa.src, {}), made = [];
+  if (v) for (const seat of living(s)) if (seat !== sa.ctrl) for (const id of createTokens(s, [{ ...v, n: 1 }], sa.ctrl)) { s.objs[id].attacksIfAble = playerRef(seat); made.push(id); }
+  created(s, sa, { PumpKeywords: 'Haste', AtEOT: 'Sacrifice' }, made);
 });
 
 /** 707.2: an object becomes a copy of another ("enter as a copy of", "becomes a copy of … until end of turn"). */

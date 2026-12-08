@@ -9,6 +9,7 @@ import { valid, conditionsHold, ZONES, amount, CMP, defined } from './forge/eval
 import { addCounters, isPlayerRef, seatOf, playerRef, mill } from './ops.js';
 import { runtime, nodes, execute, paramsOf, apiOf } from './forge/ability.js';
 import { support } from './forge/registry.js';
+import { inPhases } from './triggers.js';
 
 const zoneOk = (v, zone) => !v || v === 'Any' || v === 'All' || v.split(',').some(z => ZONES[z.trim()] === zone);
 const applied = new Set(); // 614.5: a replacement effect applies to an event only once (per running replacement)
@@ -265,6 +266,11 @@ export function cantUntap(s, o) {
   return candidates(s, o, 'Untap').some(c => c.r.Layer === 'CantHappen' && valid(s, o.id, c.r.ValidCard || 'Card.Self', sourceSa(s, c)) &&
     (c.r.ValidStepTurnToController !== 'You' || s.turn.active === o.ctrl) && conditionsHold(s, sourceSa(s, c), c.r));
 }
+
+/** 614.1b, 614.10: "skip your draw step" (Event$ BeginPhase | Phase$ Draw | Skip$ True). */
+export const skipsStep = (s, step) => candidates(s, null, 'BeginPhase').some(c => c.r.Skip === 'True' && c.r.Phase && inPhases(step, c.r.Phase)
+  && v(s, playerRef(s.turn.active), c.r.ValidPlayer, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
+support('repl:BeginPhase', ...['ActiveZones', 'ValidPlayer', 'Phase', 'Skip'].map(p => `repl:BeginPhase.${p}`));
 
 /** "This spell can't be countered" (Event$ Counter | Layer$ CantHappen). */
 hooks.uncounterable = (s, o) => candidates(s, o, 'Counter').some(c => c.r.Layer === 'CantHappen' && v(s, o.id, c.r.ValidCard, sourceSa(s, c)) &&

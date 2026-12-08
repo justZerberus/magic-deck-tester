@@ -86,6 +86,7 @@ const PROPS = {
   MultiColor: (s, o, c) => c.colors.length > 1,
   Colorless: (s, o, c) => c.colors.length === 0,
   nonColorless: (s, o, c) => c.colors.length > 0,
+  offspring: (s, o) => !!o.offspring, // 702.175a: its offspring cost was paid
   kicked: (s, o, c, sa, arg) => (arg ? [].concat(o.kicked || []).includes(+arg) : !!o.kicked), // "kicked 2": with its second kicker cost (702.33d)
   singleTarget: (s, o) => Object.values(o.targets || {}).flat().length === 1, // "spell with a single target" (115.7)
   numTargets: (s, o, c, sa, arg) => compare(s, sa, Object.values(o.targets || {}).flat().length, arg.trim()), // "numTargets EQ1"

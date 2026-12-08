@@ -343,7 +343,7 @@ export const cantActivate = (s, seat, id, p) => activeStatics(s, 'CantBeActivate
 });
 export const goadedBy = (s, id) => [...s.effects.filter(e => e.goad != null && e.ids.includes(id)).map(e => e.goad),
   ...activeStatics(s, 'Continuous').filter(x => x.st.Goad === 'True' && affectedBy(s, x).includes(id)).map(x => x.sa.ctrl)]; // "is goaded" as long as the static applies
-export const mustAttack = (s, id) => goadedBy(s, id).length > 0 || activeStatics(s, 'MustAttack').some(({ st, sa }) => valid(s, id, st.ValidCreature, sa)); // 701.15b
+export const mustAttack = (s, id) => goadedBy(s, id).length > 0 || s.objs[id]?.attacksIfAble != null || activeStatics(s, 'MustAttack').some(({ st, sa }) => valid(s, id, st.ValidCreature, sa)); // 701.15b
 
 support('static:CantAttack', ...['ValidCard', 'Target', 'UnlessDefender'].map(p => `static:CantAttack.${p}`), 'static:CantBeCast', ...['ValidCard', 'Caster', 'Origin', 'NumLimitEachTurn'].map(p => `static:CantBeCast.${p}`),
   'static:RaiseCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:RaiseCost.${p}`));

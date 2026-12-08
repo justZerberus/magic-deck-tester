@@ -38,16 +38,22 @@ export function kwParams(kw) {
     case 'Station': // 702.184a: tap another untapped creature you control: charge counters equal to its power, as a sorcery
       return { AB: 'PutCounter', Cost: 'tapXType<1/Creature.Other+YouCtrl/eine andere ungetappte Kreatur>', Defined: 'Self', CounterType: 'CHARGE', Station: 'True', SorcerySpeed: 'True',
         SpellDescription: 'Station' };
+    case 'Transmute': // 702.53a: discard this: search for a card with the same mana value, as a sorcery
+      return { AB: 'ChangeZone', Cost: `${args[0]} Discard<1/CARDNAME>`, ActivationZone: 'Hand', SorcerySpeed: 'True', Origin: 'Library', Destination: 'Hand',
+        ChangeType: 'Card.cmcEQTransmuteX', ChangeNum: '1', SpellDescription: `Transmutieren ${args[0]}` };
+    case 'Encore': // 702.141a
+      return { AB: 'Encore', Cost: `${args[0]} ExileFromGrave<1/CARDNAME>`, ActivationZone: 'Graveyard', SorcerySpeed: 'True', SpellDescription: `Zugabe ${args[0]}` };
     default: return null;
   }
 }
+const KW_SVARS = { Transmute: { TransmuteX: 'Count$CardManaCost' } };
 
 /** 717.2a: "as long as this Class is level N or greater, it has [abilities]": one Continuous static per class level bar. */
 export const classStatics = face => (face.classStatics ??= face.keywords.filter(k => k.startsWith('Class:'))
   .map(k => { const [, n, , ...rest] = k.split(':'); return { Mode: 'Continuous', AffectedDefined: 'Self', ClassLevel: n, ...params(rest.join(':')) }; }));
 
 /** Keyword abilities that are activated abilities of a card in a zone: [{ab, params}]. */
-export const kwActivated = (keywords, zone) => keywords.map(k => ({ ab: `K:${k}`, params: kwParams(k) }))
+export const kwActivated = (keywords, zone) => keywords.map(k => ({ ab: `K:${k}`, params: kwParams(k), svars: KW_SVARS[k.split(':')[0]] }))
   .filter(x => x.params?.AB && (x.params.ActivationZone ? x.params.ActivationZone.toLowerCase() === zone : zone === 'battlefield'));
 
 /** Alternative costs from keywords (118.9): [{alt, cost, zone}]. Flashback is cast from the graveyard (702.34a). */
@@ -79,10 +85,10 @@ export function unmorphCost(keywords) {
   return null;
 }
 
-/** Optional additional costs (601.2b): kicker (702.33a), buyback (702.27a): [{cost, flag, label}]. */
+/** Optional additional costs (601.2b): kicker (702.33a), buyback (702.27a), offspring (702.175a): [{cost, flag, label}]. */
 export const kickers = keywords => keywords.flatMap(k => {
   const [name, cost] = k.split(':');
-  return name === 'Kicker' ? k.slice(7).split(':').map((c, i) => ({ cost: c, flag: 'kicked', n: i + 1, label: 'Kicker' })) : name === 'Buyback' ? [{ cost, flag: 'buyback', label: 'Rückkauf' }] : [];
+  return name === 'Kicker' ? k.slice(7).split(':').map((c, i) => ({ cost: c, flag: 'kicked', n: i + 1, label: 'Kicker' })) : name === 'Buyback' ? [{ cost, flag: 'buyback', label: 'Rückkauf' }] : name === 'Offspring' ? [{ cost, flag: 'offspring', label: 'Nachkommen' }] : [];
 });
 
 /** Triggered abilities of keywords handled here (Echo 702.30a, Evoke 702.74a …): one or a list. Same shape as keywordTriggers in triggers.js. */
@@ -143,6 +149,11 @@ export function kwTriggers(k) {
     svars: { MobilizeTokens: `DB$ Token | TokenAmount$ ${n} | TokenScript$ r_1_1_warrior | TokenTapped$ True | TokenAttacking$ True | AtEOT$ Sacrifice` } };
   if (name === 'Evolve') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Creature.Other+YouCtrl+evolves', TriggerZones: 'Battlefield', Execute: 'EvolveCounter' }, // 702.100a
     svars: { EvolveCounter: 'DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1 | ConditionDefined$ TriggeredCard | ConditionPresent$ Card.evolves' } }; // 702.100b: checked again
+  if (name === 'Offspring') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self+offspring', Execute: 'OffspringCopy' }, // 702.175a
+    svars: { OffspringCopy: 'DB$ CopyPermanent | Defined$ TriggeredCardLKICopy | SetPower$ 1 | SetToughness$ 1' } };
+  if (name === 'Myriad') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'MyriadCopies' }, svars: { MyriadCopies: 'DB$ Myriad' } }; // 702.116a
+  if (name === 'Firebending') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'FirebendingMana' }, // 702.189a
+    svars: { FirebendingMana: `DB$ Mana | Defined$ You | CombatMana$ True | Produced$ R | Amount$ ${n}` } };
   if (name === 'Storm') return { t: { Mode: 'SpellCast', ValidCard: 'Card.Self', Execute: 'StormCopy' }, // 702.40a
     svars: { StormCopy: 'DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Amount$ StormCount | MayChooseTarget$ True', StormCount: 'Count$StormCount' } };
   return null;
@@ -156,7 +167,7 @@ export const exileActionOf = keywords => keywords.map(k => k.split(':')).filter(
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
 support('kw:Ninjutsu', 'kw:Bestow', 'kw:Living Weapon', 'kw:Modular', 'kw:Vanishing', 'kw:Disturb', 'kw:Aftermath', 'valid:unblocked', 'kw:Class', 'trig:ClassLevelGained', 'trig:ClassLevelGained.ClassLevel', 'static:Continuous.ClassLevel', 'kw:Partner with', 'kw:Dash', 'kw:Warp', 'kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
-support('kw:Split second', 'kw:Eternalize', 'kw:Retrace', 'kw:Fabricate', 'kw:Mobilize', 'kw:Evolve', 'valid:evolves', 'kw:Multikicker', 'kw:Riot', 'kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
+support('kw:Umbra armor', 'kw:Transmute', 'kw:Encore', 'kw:Escalate', 'kw:Offspring', 'valid:offspring', 'kw:Myriad', 'kw:Firebending', 'kw:Split second', 'kw:Eternalize', 'kw:Retrace', 'kw:Fabricate', 'kw:Mobilize', 'kw:Evolve', 'valid:evolves', 'kw:Multikicker', 'kw:Riot', 'kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Extort', 'kw:Hideaway', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

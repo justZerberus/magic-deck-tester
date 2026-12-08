@@ -8,7 +8,7 @@ import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach
 import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases } from './triggers.js';
-import { cantUntap } from './replace.js';
+import { cantUntap, skipsStep } from './replace.js';
 import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
@@ -171,10 +171,11 @@ function pass(s, seat) {
 
 function nextStep(s) {
   const t = s.turn;
-  for (const p of s.players) { p.pool = emptyPool(); p.restricted = []; } // 500.4
+  const inCombat = ['begincombat', 'attackers', 'blockers', 'firststrike', 'damage'].includes(t.step);
+  for (const p of s.players) { p.pool = emptyPool(); p.restricted = inCombat ? (p.restricted || []).filter(r => r.combat) : []; } // 500.4; firebending: until end of combat
   if (t.step === 'endcombat') { s.combat = null; endEffects(s, 'combat'); } // 511.3
   const noAttackers = () => !s.combat || !Object.keys(s.combat.attackers).length;
-  const skip = n => ['blockers', 'firststrike', 'damage'].includes(n) && noAttackers() || (n === 'firststrike' && !anyFirstStrike(s)); // 508.8, 510.4
+  const skip = n => ['blockers', 'firststrike', 'damage'].includes(n) && noAttackers() || (n === 'firststrike' && !anyFirstStrike(s)) || skipsStep(s, n); // 508.8, 510.4, 614.1b
   const added = (t.added || []).filter(x => x.after === t.step && !t.again); // 500.8: added phases come directly after the specified one
   if (added.length) { t.added = t.added.filter(x => !added.includes(x)); t.queue = [...added.flatMap(x => x.steps), ...(t.queue || [])]; t.resume ??= STEPS.indexOf(t.step) + 1; }
   while (t.queue?.length && skip(t.queue[0])) t.queue.shift();
@@ -543,7 +544,15 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
     const entwine = face.keywords.find(k => k.startsWith('Entwine:'))?.slice(8); // 702.42a: all modes, for an additional cost
     if (entwine && !so.ability && opts.length === choices.length && canPay(s, seat, withCost(parts, entwine), src, so.id)
       && ask(s, { seat, kind: 'yesno', prompt: `Kombinieren (${costLabel(entwine)}): alle Modi wählen?`, default: false })) { so.modes = [...choices]; so.entwined = true; parts = withCost(parts, entwine); }
-    else so.modes = ask(s, { seat, kind: 'mode', prompt: 'Modus wählen', options: opts, min, max: Math.min(n, opts.length), default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
+    else {
+      const esc = so.ability ? null : face.keywords.find(k => k.startsWith('Escalate:'))?.slice(9); // 702.120a: the cost again for each mode beyond the first
+      const total = k => { let c = parts; for (let i = 1; i < k; i++) c = withCost(c, esc); return c; }, max = Math.min(n, opts.length);
+      let fit = max;
+      while (esc && fit > min && !canPay(s, seat, total(fit), src, so.id)) fit--;
+      so.modes = ask(s, { seat, kind: 'mode', prompt: 'Modus wählen', options: opts, min, max, default: opts.slice(0, Math.min(n, fit)).map(x => x.i),
+        ...(esc && { validate: v => (canPay(s, seat, total(v.length), src, so.id) ? null : 'Eskalieren: nicht bezahlbar') }) }).map(i => choices[i]);
+      if (esc) parts = total(so.modes.length);
+    }
   }
   if (hasX(parts)) {
     const max = xMax(s, seat, parts, src, so.ability ? null : so.id), tree = treeOf(so);
@@ -822,6 +831,7 @@ function resolveTop(s) {
     const carry = { x: so.x || 0 };
     if (!so.copy && so.from) carry.cast = { by: so.ctrl, from: so.from }; // "if it was cast" (wasCast…)
     if (so.kicked) carry.kicked = so.kicked;
+    if (so.offspring) carry.offspring = true;
     for (const m of so.manaCounters || []) (carry.extraCounters ||= {})[m.kind] = (carry.extraCounters[m.kind] || 0) + amount(s, { ctrl: so.ctrl, src: m.src, svars: def(m.def)?.faces[0]?.svars || {} }, m.num);
     if (so.alt === 'Evoke') carry.evoked = true;
     if (so.bestowed) carry.bestowed = true; // 702.103b

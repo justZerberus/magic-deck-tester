@@ -1853,3 +1853,65 @@ test('blocks: additional costs from statics once targets are chosen (Terror of t
   s = passRound(answer(act(s, 1, { type: 'cast', id: find(s, 'Shock') }), ['p0']));
   assert.equal(s.players[1].life, 37, 'other targets cost nothing extra');
 });
+
+test('blocks: skip a step (Necropotence)', () => {
+  let s = table([{ battlefield: ['Necropotence'], library: ['Island', 'Island'] }, { library: ['Forest', 'Forest'] }], { step: 'upkeep' });
+  s = passRound(s);
+  assert.equal(s.turn.step, 'main1', 'the draw step is skipped');
+  assert.equal(s.players[0].hand.length, 0);
+});
+
+test('blocks: offspring (Coruscation Mage), myriad (Banshee of the Dread Choir), firebending (Boiling Rock Rioter)', () => {
+  let o = table([{ hand: ['Coruscation Mage'], battlefield: lands('Mountain', 4) }, {}]);
+  o = drain(act(o, 0, { type: 'cast', id: find(o, 'Coruscation Mage') }));
+  const mages = o.battlefield.filter(id => ch(o, o.objs[id]).name === 'Coruscation Mage');
+  assert.deepEqual(mages.map(id => ch(o, o.objs[id]).p).sort(), [1, 2], 'the card and a 1/1 token copy');
+
+  const attack = (s, name) => {
+    s.objs[find(s, name)].since = -1;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, name), target: 'p1' }]);
+    while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+    return s;
+  };
+  let m = attack(table([{ battlefield: ['Banshee of the Dread Choir'] }, {}, {}, {}], { step: 'begincombat' }), 'Banshee of the Dread Choir');
+  const copies = Object.entries(m.combat.attackers).filter(([id]) => m.objs[id].token).map(([, a]) => a.target).sort();
+  assert.deepEqual(copies, ['p2', 'p3'], 'a tapped attacking copy for each other opponent');
+  m = toStep(m, 0, 'main2');
+  assert.equal(m.battlefield.filter(id => m.objs[id].token).length, 0, 'exiled at end of combat');
+
+  let f = attack(table([{ battlefield: ['Boiling Rock Rioter'] }, {}], { step: 'begincombat' }), 'Boiling Rock Rioter');
+  assert.equal(f.players[0].restricted.filter(r => r.c === 'R').length, 1, '{R} that stays during combat');
+  f = toStep(f, 0, 'main2');
+  assert.equal(f.players[0].restricted.length, 0, 'gone after combat');
+});
+
+test('blocks: escalate (Collective Resistance), transmute (Muddle the Mixture), umbra armor (Bear Umbra), encore (Amphin Mutineer)', () => {
+  const cast = n => { const t = table([{ hand: ['Collective Resistance'], battlefield: ['Grizzly Bears', ...lands('Forest', n)] }, { battlefield: ['Sol Ring', 'Necropotence'] }]);
+    let s = act(t, 0, { type: 'cast', id: find(t, 'Collective Resistance') });
+    return { modes: s.decision.ask.default.length, s: drain(s) }; };
+  assert.equal(cast(4).modes, 3, 'all three modes with {1}{G}{G}{G}');
+  assert.equal(cast(3).modes, 2, 'two with three lands');
+  const r = cast(3).s;
+  assert.equal(r.battlefield.filter(id => r.objs[id].tapped).length, 3, 'escalate paid once');
+
+  let m = table([{ hand: ['Muddle the Mixture'], library: ['Island', 'Grizzly Bears'], battlefield: lands('Island', 3) }, {}]);
+  m = drain(act(m, 0, legalActions(m, 0).find(a => a.type === 'activate' && a.id === find(m, 'Muddle the Mixture'))));
+  assert.ok(m.players[0].hand.some(id => m.objs[id].name === 'Grizzly Bears' || ch(m, m.objs[id]).name === 'Grizzly Bears'), 'a card with the same mana value');
+  assert.ok(find(m, 'Muddle the Mixture', 'graveyard'));
+
+  const u = table([{ battlefield: ['Grizzly Bears', 'Bear Umbra'] }, {}]);
+  u.objs[find(u, 'Bear Umbra')].attachedTo = find(u, 'Grizzly Bears');
+  u.objs[find(u, 'Grizzly Bears')].damage = 1;
+  destroy(u, find(u, 'Grizzly Bears'));
+  assert.ok(find(u, 'Bear Umbra', 'graveyard'), 'the Aura is destroyed instead');
+  assert.equal(u.objs[find(u, 'Grizzly Bears', 'battlefield')].damage, 0, 'damage removed');
+
+  let e = table([{ graveyard: ['Amphin Mutineer'], battlefield: lands('Island', 6) }, {}, {}, {}], { step: 'main1' });
+  e = drain(act(e, 0, legalActions(e, 0).find(a => a.type === 'activate' && a.id === find(e, 'Amphin Mutineer', 'graveyard'))));
+  const toks = e.battlefield.filter(id => e.objs[id].token && ch(e, e.objs[id]).name === 'Amphin Mutineer');
+  assert.deepEqual(toks.map(id => e.objs[id].attacksIfAble).sort(), ['p1', 'p2', 'p3'], 'one for each opponent');
+  assert.ok(toks.every(id => ch(e, e.objs[id]).keywords.includes('Haste')));
+  while (e.decision?.ask.kind !== 'attackers') e = e.decision ? answerDefault(e) : pass(e);
+  assert.deepEqual(e.decision.ask.options.filter(o => toks.includes(o.id)).map(o => [o.must, o.targets]).sort(), [[true, ['p1']], [true, ['p2']], [true, ['p3']]], 'each must attack its opponent');
+});

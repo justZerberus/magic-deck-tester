@@ -38,6 +38,8 @@ export function enterAttacking(s, id, seat, prefer, same = false) {
 
 /** 701.15b: a goaded creature attacks a player other than the goading players if able (508.1d: the most requirements). */
 function goadTargets(s, id, targets) {
+  const only = s.objs[id].attacksIfAble; // 702.141a encore: that opponent, if able
+  if (only != null && targets.includes(only)) return [only];
   const by = goadedBy(s, id);
   if (!by.length) return targets;
   const pref = targets.filter(t => isPlayerRef(t) && !by.includes(seatOf(t)));
