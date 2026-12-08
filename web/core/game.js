@@ -485,6 +485,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   if (adjust) parts = adjust(Object.values(so.targets).flat()); // 601.2f: reductions that depend on the targets
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;
+  if (sa.tapped) so.tapped = sa.tapped;
 }
 
 /** 601.2f: the cost minus n generic mana (never below zero). */
@@ -893,7 +894,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
           else if (part.kind === 'Reveal') log(s, `${s.players[seat].name} deckt ${ch(s, s.objs[id]).name} auf`);
           else if (part.kind === 'Return') move(s, id, 'hand');
           else if (part.kind === 'Discard') discard(s, id);
-          else s.objs[id].tapped = true;
+          else { s.objs[id].tapped = true; if (sa) (sa.tapped ||= []).push(id); } // "the tapped creature" (Station)
         }
       }
     }

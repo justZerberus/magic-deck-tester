@@ -182,7 +182,7 @@ export function mayLookAt(s, seat) {
   }
   return out;
 }
-support('static:Continuous.MayLookAt');
+support('static:Continuous.MayLookAt', 'static:*.Station'); // 722.2a: conditionsHold
 
 const statics = (s, mode, id) => [...activeStatics(s, mode), ...(id != null ? ownStatics(s, id, mode) : [])];
 const who = (s, seat, sa, v) => !v || valid(s, playerRef(seat), v, sa);

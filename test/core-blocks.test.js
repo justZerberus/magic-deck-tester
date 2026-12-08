@@ -1034,3 +1034,19 @@ test('blocks: day and night (732), daybound (702.145, Bird Admirer)', () => {
   assert.equal(s.dayNight, 'day', '732.2b: two spells');
   assert.equal(name(), 'Bird Admirer');
 });
+
+test('blocks: station (702.184) and STATION N+ (722.2, Atmospheric Greenhouse)', () => {
+  let s = table([{ battlefield: ['Atmospheric Greenhouse', 'Craw Wurm', 'Grizzly Bears'] }, {}]);
+  const ship = find(s, 'Atmospheric Greenhouse'), station = by => {
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === ship));
+    if (s.decision?.ask.kind === 'choose') s = answer(s, [find(s, by)]);
+    s = drain(s);
+  };
+  station('Craw Wurm');
+  assert.equal(s.objs[ship].counters.CHARGE, 6, 'its power');
+  assert.ok(!ch(s, s.objs[ship]).types.includes('Creature'), 'not yet STATION 8+');
+  station('Grizzly Bears');
+  const c = ch(s, s.objs[ship]);
+  assert.deepEqual([c.types.includes('Creature'), c.p, c.t, c.keywords.includes('Flying')], [true, 5, 4, true]);
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === ship), 'no other untapped creature');
+});
