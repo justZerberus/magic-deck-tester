@@ -8,7 +8,7 @@ import { gainLife, addCounters, destroy, discard, dealDamages } from '../web/cor
 import { canBlock } from '../web/core/combat.js';
 import { valid, amount, defined } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
-import { cantAttack } from '../web/core/statics.js';
+import { cantAttack, goadedBy } from '../web/core/statics.js';
 import { leaks, invariants } from '../web/core/invariants.js';
 import { move } from '../web/core/zones.js';
 
@@ -1332,4 +1332,31 @@ test('blocks: player properties, highest per player, outlaw, two kicker costs, D
   t = drain(t);
   assert.ok(find(t, 'Seal of Cleansing', 'graveyard'), 'kicked 2: destroy target enchantment');
   assert.equal(t.players[1].hand.length, 2, 'kicked 1 did not trigger');
+});
+
+test('blocks: static goad, RemoveType (Acquired Mutation, Athreos)', () => {
+  const s = table([{ battlefield: ['Acquired Mutation', 'Athreos, God of Passage'] }, { battlefield: ['Grizzly Bears'] }]);
+  const bears = find(s, 'Grizzly Bears');
+  s.objs[find(s, 'Acquired Mutation')].attachedTo = bears;
+  assert.deepEqual(goadedBy(s, bears), [0], '701.15: goaded by the Aura\'s controller');
+  const athreos = ch(s, s.objs[find(s, 'Athreos, God of Passage')]);
+  assert.ok(!athreos.types.includes('Creature') && athreos.types.includes('Enchantment'), 'devotion 3 < 7: not a creature');
+});
+
+test('blocks: "activate only if" via CheckSVar (formidable: Atarka Beastbreaker)', () => {
+  const lands5 = lands('Forest', 5);
+  const s = table([{ battlefield: ['Atarka Beastbreaker', 'Grizzly Bears', ...lands5] }, {}]);
+  assert.ok(!legalActions(s, 0).some(x => x.type === 'activate' && x.id === find(s, 'Atarka Beastbreaker')), 'total power 4 < 8');
+  const t = table([{ battlefield: ['Atarka Beastbreaker', 'Colossal Dreadmaw', ...lands5] }, {}]);
+  assert.ok(legalActions(t, 0).some(x => x.type === 'activate' && x.id === find(t, 'Atarka Beastbreaker')), '2 + 6 = 8');
+});
+
+test('blocks: for each opponent, up to one target (Dismantling Wave)', () => {
+  let s = table([{ hand: ['Dismantling Wave'], battlefield: lands('Plains', 3) }, { battlefield: ['Seal of Cleansing', 'Sol Ring'] }, { battlefield: ['Sol Ring'] }]);
+  s = act(s, 0, legalActions(s, 0).find(x => x.type === 'cast'));
+  const [a, b, c] = [find(s, 'Seal of Cleansing'), ...all(s, 'Sol Ring')];
+  assert.equal(s.decision.ask.max, 2);
+  assert.throws(() => answer(s, [a, b]), /verschiedene/, 'two of the same player: refused');
+  s = drain(answer(s, [a, c]));
+  assert.ok(find(s, 'Seal of Cleansing', 'graveyard') && find(s, 'Sol Ring', 'graveyard') && find(s, 'Sol Ring', 'battlefield'));
 });

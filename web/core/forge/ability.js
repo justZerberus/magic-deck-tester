@@ -25,7 +25,7 @@ export function effect(api, paramNames, fn) {
 }
 
 // Parameters every effect understands (handled here).
-support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'Cost', 'RememberObjects', 'RememberTargets', 'StackDescription', 'SpellDescription']
+support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsForEachPlayer', 'Cost', 'RememberObjects', 'RememberTargets', 'StackDescription', 'SpellDescription']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || null;
@@ -128,9 +128,9 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null) {
     if (free.length < min) throw new Illegal(`Keine gültigen Ziele (${p.TgtPrompt || p.ValidTgts})`);
     const ok = payable ? free.filter(t => payable([t])) : free;
     const old = keep?.[key]?.filter(r => free.some(o => String(o) === String(r)));
-    const ctrls = v => v.map(r => (isPlayerRef(r) ? seatOf(r) : s.objs[r]?.ctrl)); // 115.? "targets … controlled by the same player / different players"
+    const ctrls = v => v.map(r => (isPlayerRef(r) ? seatOf(r) : s.objs[r]?.zone === 'battlefield' ? s.objs[r].ctrl : s.objs[r]?.owner)); // "controlled by / in the graveyard of the same / different players"
     const together = v => (p.TargetsWithSameController && new Set(ctrls(v)).size > 1 ? 'Die Ziele müssen denselben Beherrscher haben'
-      : p.TargetsWithDifferentControllers && new Set(ctrls(v)).size < v.length ? 'Die Ziele müssen verschiedene Beherrscher haben' : null);
+      : (p.TargetsWithDifferentControllers || p.TargetsForEachPlayer) && new Set(ctrls(v)).size < v.length ? 'Die Ziele müssen verschiedene Beherrscher haben' : null);
     const fit = v => (!together(v) ? v : v.filter((r, i) => (p.TargetsWithSameController ? ctrls([r])[0] === ctrls(v)[0] : !ctrls(v.slice(0, i)).includes(ctrls([r])[0])))); // a valid default
     sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`, options: free, min, max: Math.min(max, free.length), target: true, harmful: harmful(p),
       default: fit(old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min)),
@@ -194,7 +194,7 @@ export function execute(s, sa, tree) {
     sa.cur = key;
     const api = apiOf(p), fn = EFFECTS[api], gaps = fn ? nodeGaps(def(sa.def).faces[sa.faceIndex], key, p) : [`api:${api}`];
     try {
-      if (!conditionsHold(s, sa, p.AB || p.SP ? { ...p, IsPresent: undefined } : p)) continue; // IsPresent$ of an ability is a restriction on activating it (602.5b)
+      if (!conditionsHold(s, sa, p.AB || p.SP ? { ...p, IsPresent: undefined, CheckSVar: undefined } : p)) continue; // IsPresent$/CheckSVar$ of an ability restrict activating it (602.5b)
       if (gaps.length && !manual(s, sa, p, gaps, !!fn)) continue; // M8: the player does it by hand, or lets the engine try
       if (p.UnlessCost && unlessPaid(s, sa, p) !== (p.UnlessSwitched === 'True')) continue; // switched: only if paid
       if (p.OptionalDecider && !optionalYes(s, sa, p)) continue; // "you may"

@@ -27,6 +27,7 @@ export function modOf(s, sa, p) {
   for (const [k, prefix] of [['AddAbility', ''], ['AddTrigger', 'G:']]) if (p[k]) {
     m[k] = p[k].split(/\s*&\s*/).map(n => ({ key: prefix + n, params: svarParams(sa.svars?.[n] || ''), svars: sa.svars, src: sa.src })).filter(g => g.params);
   }
+  if (p.RemoveType) m.RemoveType = words(p.RemoveType); // "RemoveType$ Creature": no longer that type (205.1b)
   for (const k of ['SetColor', 'AddColor']) if (p[k]) m[k] = words(p[k]).flatMap(c => (c === 'All' ? Object.values(COLOR) : c === 'ChosenColor' ? [chosenOf(s, sa).color].filter(Boolean) : COLOR[c] ? [COLOR[c]] : []));
   for (const k of ['RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveAllAbilities', 'CharacteristicDefining'])
     if (p[k] === 'True') m[k] = true;
@@ -41,6 +42,7 @@ export function applyMods(c, mods, counters) {
     if (m.SetName) c.name = m.SetName;
     if (m.NonLegendary) c.supertypes = c.supertypes.filter(t => t !== 'Legendary');
     if (m.RemoveCardTypes) c.types = [];
+    if (m.RemoveType) for (const k of ['types', 'supertypes', 'subtypes']) c[k] = c[k].filter(t => !m.RemoveType.includes(t));
     if (m.RemoveCreatureTypes || m.RemoveSubTypes) c.subtypes = [];
     if (m.RemoveLandTypes) c.subtypes = c.subtypes.filter(t => !isLandType(t)); // 305.7
     for (const w of m.AddType || []) {
@@ -166,7 +168,7 @@ export const maxHandSize = (s, seat) => (playerStatics(s, seat).some(x => x.st.S
 
 support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 'EffectZone', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness',
   'AddKeyword', 'RemoveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes',
-  'RemoveAllAbilities', 'CharacteristicDefining', 'AddHiddenKeyword', 'AdjustLandPlays', 'SetMaxHandSize', 'AddSVar', 'AddAbility', 'AddTrigger', 'AddStaticAbility'].map(p => `static:Continuous.${p}`),
+  'RemoveAllAbilities', 'CharacteristicDefining', 'AddHiddenKeyword', 'AdjustLandPlays', 'SetMaxHandSize', 'AddSVar', 'AddAbility', 'AddTrigger', 'AddStaticAbility', 'RemoveType', 'Goad'].map(p => `static:Continuous.${p}`),
   'static:*.EffectZone');
 
 // --- statics outside the layer system ----------------------------------------------------------------------------
@@ -303,7 +305,8 @@ export const cantActivate = (s, seat, id, p) => activeStatics(s, 'CantBeActivate
     throw new Error(`CantBeActivated ValidSA ${pr} nicht unterstützt`); // shortcut: such a static blocks nothing it can't name
   }));
 });
-export const goadedBy = (s, id) => s.effects.filter(e => e.goad != null && e.ids.includes(id)).map(e => e.goad);
+export const goadedBy = (s, id) => [...s.effects.filter(e => e.goad != null && e.ids.includes(id)).map(e => e.goad),
+  ...activeStatics(s, 'Continuous').filter(x => x.st.Goad === 'True' && affectedBy(s, x).includes(id)).map(x => x.sa.ctrl)]; // "is goaded" as long as the static applies
 export const mustAttack = (s, id) => goadedBy(s, id).length > 0 || activeStatics(s, 'MustAttack').some(({ st, sa }) => valid(s, id, st.ValidCreature, sa)); // 701.15b
 
 support('static:CantAttack', ...['ValidCard', 'Target', 'UnlessDefender'].map(p => `static:CantAttack.${p}`), 'static:CantBeCast', ...['ValidCard', 'Caster', 'Origin', 'NumLimitEachTurn'].map(p => `static:CantBeCast.${p}`),

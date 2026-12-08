@@ -349,7 +349,7 @@ export function amount(s, sa, v) {
   const neg = v.startsWith('-');
   if (neg || v.startsWith('+')) v = v.slice(1);
   const sv = sa.svars?.[v] ?? (v.includes('$') ? v : null);
-  const n = sv != null ? countExpr(s, sa, sv) : v === 'X' ? sa.x || 0 : (() => { throw new Error(`Zahl nicht unterstützt: ${v}`); })();
+  const n = sv != null ? countExpr(s, sa, sv) : v === 'X' ? sa.x || 0 : v === 'OneEach' ? living(s).length : (() => { throw new Error(`Zahl nicht unterstützt: ${v}`); })();
   return neg ? -n : n;
 }
 

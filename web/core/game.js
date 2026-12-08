@@ -366,7 +366,12 @@ function castable(s, seat, o, opt, may) {
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
   const root = opt.ab ? paramsOf(face, opt.ab) : {};
   return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null, o.id) : null))
-    && conditionsHold(s, sa, { IsPresent: root?.IsPresent, PresentCompare: root?.PresentCompare, PresentZone: root?.PresentZone }); // "cast only if …"
+    && conditionsHold(s, sa, restriction(root || {})); // "cast only if …"
+}
+
+/** The "only if …" parts of an ability or spell (Forge restrictions): checked when casting or activating, not on resolution. */
+function restriction(p) {
+  return { IsPresent: p.IsPresent, PresentCompare: p.PresentCompare, PresentZone: p.PresentZone, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare };
 }
 
 const treeFor = (face, ab) => nodes(face, ab);
@@ -605,7 +610,7 @@ function activatable(s, seat, o, x) {
   const sa = { ...runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }) };
   const cost = abilityCost(s, seat, o, x), face = abilityFace(ch(s, o), x);
   return canPay(s, seat, cost, o.id) && targetsAvailable(s, sa, face, nodes(face, x.ab), hasX(cost) ? xMax(s, seat, cost, o.id) : null)
-    && conditionsHold(s, sa, { IsPresent: p.IsPresent, PresentCompare: p.PresentCompare, PresentZone: p.PresentZone }); // 602.5b: "activate only if …"
+    && conditionsHold(s, sa, restriction(p)); // 602.5b: "activate only if …"
 }
 
 /** 602.2 */
@@ -846,7 +851,7 @@ hooks.payUnless = (s, seat, costStr, sa, p) => {
 };
 
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
-  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.PlayerTurn', 'api:*.Ultimate');
+  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare');
 
 // ---------------------------------------------------------------------------------------------------------------
 // Costs (118, 601.2g–h)
