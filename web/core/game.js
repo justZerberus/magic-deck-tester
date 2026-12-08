@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf } from './triggers.js';
 import { cantUntap } from './replace.js';
-import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer } from './statics.js';
+import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool } from './mana.js';
@@ -340,7 +340,7 @@ function castable(s, seat, o, opt, may) {
   const face = def(o.def).faces[opt.face];
   if (!timingOk(s, seat, o, face)) return false;
   if (opt.alt?.startsWith('S') && !altCostUsable(s, seat, o.id, face.statics[+opt.alt.slice(1)])) return false;
-  let parts = reduceGeneric(spellCost(s, o, face, opt.ab, o.zone, opt.alt), costReduction(s, seat, o.id, { spell: true }));
+  let parts = spellParts(s, seat, o, face, opt, may);
   if (face.keywords.includes('Delve')) parts = reduceGeneric(parts, s.players[seat].graveyard.length); // 702.66a
   // shortcut: convoke counts every untapped creature as {1} here, even one that is also needed for mana; paying then fails and the cast is refused
   if (face.keywords.includes('Convoke')) parts = reduceGeneric(parts, convokers(s, seat).length);
@@ -351,6 +351,10 @@ function castable(s, seat, o, opt, may) {
 }
 
 const treeFor = (face, ab) => nodes(face, ab);
+/** Cast from elsewhere only by a permission (601.3b): not the card's own zone for this option. */
+const permissionFor = (s, seat, o, opt, may) => (o.zone === 'command' || (o.owner === seat && o.zone === opt.zone) ? null : playPermission(s, seat, o.id, may));
+/** 601.2f: the total cost of casting o with this option, after reductions and what a permission changes. */
+const spellParts = (s, seat, o, face, opt, may) => permittedCost(reduceGeneric(spellCost(s, o, face, opt.ab, o.zone, opt.alt), costReduction(s, seat, o.id, { spell: true })), permissionFor(s, seat, o, opt, may));
 
 /** 601.2c: can the targets be chosen? Targets that depend on X ("mana value X") need some X from 0 to xmax to have them. */
 function targetsAvailable(s, sa, face, tree, xmax = null) {
@@ -399,8 +403,9 @@ function castSpell(s, seat, a) {
   const opt = spellOptions(s, o).filter(x => x.type === 'cast' && x.face === (a.face ?? 0) && (a.ab === undefined || x.ab === a.ab) && (x.alt ?? null) === (a.alt ?? null))
     .find(x => castable(s, seat, o, x)); // e.g. from hand or from exile after an Adventure
   if (!opt) throw new Illegal(`${ch(s, o).name} kann jetzt nicht gewirkt werden.`);
-  const face = def(o.def).faces[opt.face];
-  cast(s, seat, o, opt, reduceGeneric(spellCost(s, o, face, opt.ab, o.zone, opt.alt), costReduction(s, seat, o.id, { spell: true }))); // 601.2f
+  const face = def(o.def).faces[opt.face], parts = spellParts(s, seat, o, face, opt); // 601.2f
+  usePermission(s, permissionFor(s, seat, o, opt));
+  cast(s, seat, o, opt, parts);
 }
 
 /** Cast a spell while another resolves (Forge Play$, 608.2g): timing doesn't matter; free: without paying its mana cost (118.9). */
@@ -669,6 +674,7 @@ function playLand(s, seat, a) {
   const opt = o && spellOptions(s, o).find(x => x.type === 'play' && x.face === (a.face ?? 0));
   if (!opt || !(o.zone === 'hand' && o.owner === seat || o.zone !== 'hand' && mayPlay(s, seat, o.id)) || !sorceryTime(s, seat)) throw new Illegal('Land kann jetzt nicht gespielt werden.');
   if (s.players[seat].landsPlayed >= landLimit(s, seat)) throw new Illegal('Du hast in diesem Zug schon ein Land gespielt.'); // 305.2
+  if (!(o.zone === 'hand' && o.owner === seat)) usePermission(s, playPermission(s, seat, o.id));
   s.players[seat].landsPlayed++;
   const land = move(s, o.id, 'battlefield', { face: opt.face });
   if (land) s.events.push({ type: 'LandPlayed', card: land.id, player: seat });

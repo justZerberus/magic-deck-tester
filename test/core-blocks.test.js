@@ -854,3 +854,23 @@ test('blocks: a tutor to the top shuffles first (701.23, Vampiric Tutor)', () =>
   s = drain(answer(s, [find(s, 'Grizzly Bears', 'library')]));
   assert.equal(ch(s, s.objs[s.players[0].library[0]]).name, 'Grizzly Bears');
 });
+
+test('blocks: play permissions (601.3b): any type of mana (Hostage Taker), without mana cost and once per type (Aminatou\'s Augury)', () => {
+  let s = table([{ hand: ['Hostage Taker'], battlefield: [...lands('Island', 2), ...lands('Swamp', 3)] }, { battlefield: ['Llanowar Elves'] }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Hostage Taker') }));
+  const elves = find(s, 'Llanowar Elves', 'exile');
+  s.turn.priority = 0;
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === elves), '{G} paid with black mana');
+  s = drain(act(s, 0, { type: 'cast', id: elves }));
+  assert.equal(s.objs[find(s, 'Llanowar Elves')].ctrl, 0);
+
+  s = table([{ hand: ['Aminatou\'s Augury'], battlefield: lands('Island', 8), library: ['Grizzly Bears', 'Grizzly Bears', 'Shock', 'Wastes', 'Wastes', 'Wastes', 'Wastes', 'Wastes'] }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Aminatou\'s Augury') }));
+  s.turn.priority = 0;
+  const bears = s.exile.filter(id => ch(s, s.objs[id]).name === 'Grizzly Bears');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === bears[0]), 'free, no lands left');
+  s = drain(act(s, 0, { type: 'cast', id: bears[0] }));
+  s.turn.priority = 0;
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast' && a.id === bears[1]), 'one creature spell');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Shock', 'exile')), 'and one instant');
+});

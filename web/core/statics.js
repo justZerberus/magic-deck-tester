@@ -225,11 +225,29 @@ export function altCostUsable(s, seat, id, st) {
 }
 
 /** 601.3b: may seat play card id from the zone it is in (Forge Continuous MayPlay$, e.g. "you may cast CARDNAME from your graveyard")? */
-export function mayPlay(s, seat, id, active = activeStatics(s, 'Continuous')) {
-  const zone = s.objs[id]?.zone;
-  return [...active, ...ownStatics(s, id, 'Continuous')].some(({ st, sa }) => st.MayPlay === 'True' && sa.ctrl === seat
-    && (st.AffectedZone || '').split(',').some(z => z.toLowerCase() === zone) && valid(s, id, st.Affected, sa));
+/** 601.3b: the static that lets seat play card id from where it is ({st, sa}), or null. MayPlayLimit$ N: N times each turn. */
+export function playPermission(s, seat, id, active = activeStatics(s, 'Continuous')) {
+  const zone = s.objs[id]?.zone, used = thisTurn(s).mayPlayed || {};
+  return [...active, ...ownStatics(s, id, 'Continuous')].find(x => x.st.MayPlay === 'True' && x.sa.ctrl === seat
+    && (x.st.AffectedZone || '').split(',').some(z => z.toLowerCase() === zone) && valid(s, id, x.st.Affected, x.sa)
+    && !(x.st.MayPlayLimit && (used[permKey(x)] || 0) >= +x.st.MayPlayLimit)) || null;
 }
+export const mayPlay = (s, seat, id, active) => !!playPermission(s, seat, id, active);
+const permKey = x => `${x.src.id}:${x.st.Description ?? x.st.Affected}`;
+/** A card was played with this permission (counts toward MayPlayLimit). */
+export const usePermission = (s, x) => { if (x?.st.MayPlayLimit) { const u = (thisTurn(s).mayPlayed ||= {}); u[permKey(x)] = (u[permKey(x)] || 0) + 1; } };
+/**
+ * The mana part of a spell cast with a permission: none (MayPlayWithoutManaCost, 118.9), or payable with mana of any
+ * type/color (MayPlayIgnoreType/IgnoreColor). shortcut: "any type/color" turns colored symbols into generic ones, so a
+ * hybrid or Phyrexian symbol costs {1}; exact for the usual "spend mana as though it were mana of any type"
+ */
+export function permittedCost(parts, x) {
+  if (!x) return parts;
+  if (x.st.MayPlayWithoutManaCost === 'True') return parts.filter(p => p.kind !== 'mana');
+  if (x.st.MayPlayIgnoreType === 'True' || x.st.MayPlayIgnoreColor === 'True') return parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(y => (/^(\d+|X)$/.test(y) ? y : '1')) } : p));
+  return parts;
+}
+support(...['MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayPlayText'].map(k => `static:Continuous.${k}`));
 /** 118.9: alternative costs for equip abilities (Forge AlternativeCost ValidSA$ Activated.Equip), as cost strings. */
 export const equipAltCosts = (s, seat) => activeStatics(s, 'AlternativeCost')
   .filter(({ st, sa }) => st.ValidSA === 'Activated.Equip' && (!st.ValidPlayer || st.ValidPlayer === 'You') && sa.ctrl === seat).map(x => x.st.Cost);

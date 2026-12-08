@@ -232,7 +232,13 @@ function definedOne(s, sa, d) {
     case 'TargetedController': return [...new Set(tg.filter(r => !isPlayerRef(r)).map(r => obj(s, r)).filter(Boolean).map(o => playerRef(o.ctrl)))];
     case 'TargetedOwner': return [...new Set(tg.filter(r => !isPlayerRef(r)).map(r => obj(s, r)).filter(Boolean).map(o => playerRef(o.owner)))];
     case 'ParentTarget': return [...(sa.parentTargets?.() || [])];
-    case 'Remembered': return [...(sa.remembered || [])];
+    case 'Remembered': case 'RememberedLKI': return [...(sa.remembered || [])]; // ids stay readable via LKI
+    case 'RememberedCard': return (sa.remembered || []).filter(r => !isPlayerRef(r));
+    case 'ThisTargetedCard': return (sa.targets?.[sa.cur] || []).filter(r => !isPlayerRef(r)); // this node's own targets
+    case 'TargetedAndYou': return [...new Set([...tg, playerRef(sa.ctrl)])];
+    case 'TopOfLibrary': return s.players[sa.ctrl].library.slice(0, 1);
+    case 'Sacrificed': return [...(sa.sacrificed || [])]; // sacrificed as a cost (LKI)
+    case 'RememberedPlayer': return (sa.remembered || []).filter(isPlayerRef);
     case 'Imprinted': return [...(s.objs[sa.src]?.imprinted || [])];
     case 'ExiledWith': return s.exile.filter(id => s.objs[id].exiledWith === sa.src);
     case 'ChosenCard': return [...(chosenOf(s, sa).cards || [])].filter(id => obj(s, id));
@@ -269,7 +275,7 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSpellAbilityController',
-  'ChosenCard', 'ChosenPlayer', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'Enchanted', 'Equipped', 'Player', 'Opponent'].map(d => `defined:${d}`));
+  'ChosenCard', 'ChosenPlayer', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'TargetedAndYou', 'TopOfLibrary', 'Sacrificed', 'Enchanted', 'Equipped', 'Player', 'Opponent'].map(d => `defined:${d}`));
 
 /** "Count$Valid Creature.YouCtrl[$Fn]": how many match, or Fn over them (sum of power, greatest power, different names). */
 const zoneCount = (s, sa, zone, expr) => {
