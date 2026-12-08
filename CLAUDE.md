@@ -50,7 +50,7 @@ npm run test:live                 # Abgleich mit echten Scryfall-Daten (Netz)
 npm run test:e2e                  # Browser-Test (Playwright + Chromium; in Cloud-Sitzungen vorinstalliert)
 python3 -m http.server -d web     # App im Browser: http://localhost:8000
 node tools/coverage.mjs           # Abdeckung Forge/Oracle/kombiniert + fehlende Bausteine (--decks, --cards N, --feature X)
-node tools/fuzz.mjs 8 1           # Bots spielen Zufallsdecks aus voll unterstützten Karten; listet Laufzeitfehler (Partien, Seed, --cards a,b)
+node tools/fuzz.mjs 8 1           # Bots spielen Zufallsdecks aus voll unterstützten Karten; listet Laufzeitfehler (Partien, Seed, --cards a,b, --only N)
 node tools/forge-import.mjs       # Forge-Skripte → web/forge/ (Sparse-Clone; --forge <Checkout> nimmt einen vorhandenen)
 NODE_USE_ENV_PROXY=1 node tools/test-cards.mjs  # Testdaten der Deckkarten (Proxy-Schalter nur in Cloud-Sitzungen)
 ./gradlew assembleDebug           # APK (Android SDK nötig, läuft im CI)
