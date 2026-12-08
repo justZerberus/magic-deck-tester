@@ -89,6 +89,7 @@ export function move(s, id, to, opts = {}) {
   if (to === 'exile' && opts.by != null) n.exiledWith = opts.by; // 406.6: exiled with that source
   if (o.copy) { if (to === 'battlefield') n.token = true; else n.copy = true; } // 608.3f; elsewhere it ceases to exist (704.5e)
   if (to === 'battlefield') Object.assign(n, { tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: entryCounters(s, n) }, opts.carry);
+  if (n.extraCounters) { for (const [k, v] of Object.entries(n.extraCounters)) n.counters[k] = (n.counters[k] || 0) + v; delete n.extraCounters; } // "enters with additional counters" (614.1c)
   if (to === 'graveyard' || to === 'exile') { if (isCommander(s, n)) n.cmdReturn = true; } // 704.6d
   s.objs[n.id] = n;
   if (to === 'battlefield') hooks.entering?.(s, n, o.zone); // 614.12

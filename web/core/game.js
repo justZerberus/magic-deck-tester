@@ -19,6 +19,7 @@ import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, 
 export { treeOf };
 import { defined, conditionsHold } from './forge/eval.js';
 import { valid, amount } from './forge/eval.js';
+import { svarParams } from './forge/parse.js';
 import { support } from './forge/registry.js';
 import { emptyPool, COLORS } from '../engine/mana.js';
 import './forge/effects/index.js';
@@ -818,6 +819,7 @@ function resolveTop(s) {
     const carry = { x: so.x || 0 };
     if (!so.copy && so.from) carry.cast = { by: so.ctrl, from: so.from }; // "if it was cast" (wasCast…)
     if (so.kicked) carry.kicked = so.kicked;
+    for (const m of so.manaCounters || []) (carry.extraCounters ||= {})[m.kind] = (carry.extraCounters[m.kind] || 0) + amount(s, { ctrl: so.ctrl, src: m.src, svars: def(m.def)?.faces[0]?.svars || {} }, m.num);
     if (so.alt === 'Evoke') carry.evoked = true;
     if (so.bestowed) carry.bestowed = true; // 702.103b
     if (so.spent) carry.spent = so.spent; // converge, "mana spent to cast it"
@@ -1020,6 +1022,13 @@ function payMana(s, seat, cost, except, label, ctx) {
   if (!r.ok) throw new Illegal(`${label}: nicht genug Mana.`);
   const spentR = settlePool(s, seat, ctx, r.pool), so = ctx?.spell != null ? s.objs[ctx.spell] : null;
   if (so && spentR.some(m => m.noCounter && (m.noCounter === 'True' || valid(s, so.id, `Card.${m.noCounter}`, { ctrl: seat, src: m.src, svars: {} })))) so.noCounter = true; // Cavern of Souls
+  for (const m of so ? spentR.filter(m => m.whenSpent || m.addsCounters) : []) { // "when that mana is spent to cast …" (Path of Ancestry), "… it enters with counters" (Opal Palace)
+    const d = s.objs[m.src]?.def ?? s.lki[m.src]?.def, face = def(d)?.faces[0], sa = { ctrl: seat, src: m.src, svars: face?.svars || {} };
+    const t = m.whenSpent && svarParams(face?.svars[m.whenSpent] || '');
+    if (t && (!t.ValidCard || valid(s, so.id, t.ValidCard, sa))) s.pending.push({ src: m.src, ctrl: seat, def: d, face: 0, key: 'delayed', exec: t.Execute, svars: null, data: { Card: [so.id] } });
+    const [who, kind, num] = (m.addsCounters || '').split('_');
+    if (num && valid(s, so.id, who, sa)) (so.manaCounters ||= []).push({ kind, num, src: m.src, def: d }); // counted as it enters
+  }
   if (r.life) loseLife(s, seat, r.life); // 107.4f Phyrexian mana
   return Object.fromEntries(Object.keys(before).map(c => [c, before[c] - r.pool[c]]).filter(([, n]) => n > 0)); // what was spent, per color
 }

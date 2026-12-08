@@ -1760,3 +1760,18 @@ test('blocks: remove from combat (Reconnaissance), owned by an opponent (Tataru 
     w = drain(act(w, 0, { type: 'play', id: find(w, 'Starting Town') })); return w.objs[find(w, 'Starting Town')].tapped; };
   assert.deepEqual([town(3), town(4)], [false, true]);
 });
+
+test('blocks: mana that does something when spent (Path of Ancestry: scry, Opal Palace: counters on the commander)', () => {
+  const path = spell => { let s = table([{ hand: [spell], battlefield: ['Path of Ancestry'], commander: 'Llanowar Elves' }, {}]);
+    s = settle(act(s, 0, { type: 'cast', id: find(s, spell) }));
+    return s.stack.length; };
+  assert.deepEqual([path('Elvish Mystic'), path('Fyndhorn Elves')], [2, 2]);
+  let b = table([{ hand: ['Wild Growth'], battlefield: ['Path of Ancestry'], commander: 'Llanowar Elves' }, {}]);
+  b = settle(act(b, 0, { type: 'cast', id: find(b, 'Wild Growth') }));
+  assert.equal(b.stack.length, 1, 'not for a spell without the type');
+
+  let o = table([{ battlefield: ['Opal Palace'], commander: 'Llanowar Elves' }, {}]);
+  o.players[0].pool.C = 1; // the plan does not chain a source into a mana-costing one (greedy), so {1} is floating
+  o = drain(act(o, 0, { type: 'cast', id: find(o, 'Llanowar Elves', 'command') }));
+  assert.equal(o.objs[find(o, 'Llanowar Elves', 'battlefield')].counters.P1P1, 1, 'cast from the command zone once');
+});
