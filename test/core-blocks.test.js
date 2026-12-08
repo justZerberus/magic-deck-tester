@@ -1171,3 +1171,19 @@ test('blocks: Class levels (717, Fighter Class)', () => {
   assert.equal(s.objs[cls].classLevel, 2);
   assert.ok(equip(), 'level 2: equip costs {2} less, so {2} is free');
 });
+
+test('blocks: ninjutsu (702.49, Dokuchi Shadow-Walker)', () => {
+  let s = table([{ hand: ['Dokuchi Shadow-Walker'], battlefield: ['Grizzly Bears', ...lands('Swamp', 4)] }, {}, {}]);
+  const bears = find(s, 'Grizzly Bears'), ninja = find(s, 'Dokuchi Shadow-Walker');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bears, target: 'p2' }]);
+  assert.ok(!legalActions(s, 0).some(a => a.id === ninja && a.type === 'activate'), 'not before blockers are declared');
+  while (s.turn.step !== 'blockers' || s.turn.priority !== 0 || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.id === ninja && a.type === 'activate')));
+  const n = find(s, 'Dokuchi Shadow-Walker', 'battlefield');
+  assert.equal(s.combat.attackers[n]?.target, 'p2', 'attacking what the returned creature attacked');
+  assert.ok(s.objs[n].tapped);
+  assert.ok(s.players[0].hand.includes(find(s, 'Grizzly Bears', 'hand')));
+  s = toStep(s, 0, 'main2');
+  assert.equal(s.players[2].life, 35);
+});

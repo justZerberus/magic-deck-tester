@@ -55,6 +55,7 @@ const PROPS = {
   tapped: (s, o) => !!o.tapped,
   untapped: (s, o) => !o.tapped,
   attacking: (s, o) => !!s.combat?.attackers[o.id],
+  unblocked: (s, o) => !!s.combat?.attackers[o.id] && ['blockers', 'firststrike', 'damage', 'endcombat'].includes(s.turn.step) && !s.combat.attackers[o.id].blocked, // 509.1h
   blocking: (s, o) => !!s.combat?.blockers[o.id],
   Attached: (s, o, c, sa) => o.attachedTo != null && o.attachedTo === sa.src, // attached to the source (Forge CardProperty)
   equipped: (s, o) => s.battlefield.some(id => s.objs[id].attachedTo === o.id && ch(s, s.objs[id]).subtypes.includes('Equipment')),

@@ -26,10 +26,11 @@ const attackTargets = (s, a) => [...opponents(s, a).map(playerRef),
   ...s.battlefield.filter(id => { const o = s.objs[id], c = ch(s, o); return o.ctrl !== a && (is(c, 'Planeswalker') || is(c, 'Battle')); })];
 
 /** 508.4: a creature put onto the battlefield attacking; its controller chooses what it attacks. It was never declared (no "attacks" triggers). */
-export function enterAttacking(s, id, seat, prefer) {
+export function enterAttacking(s, id, seat, prefer, same = false) {
   if (!s.combat || s.turn.active !== seat) return;
   const targets = attackTargets(s, seat);
   if (!targets.length) return;
+  if (same && targets.includes(prefer)) { s.combat.attackers[id] = { target: prefer, blockers: [], blocked: false }; return; } // 702.49c: the same one
   const [t] = ask(s, { seat, kind: 'choose', prompt: 'Was greift die Kreatur an?', options: targets, min: 1, max: 1, default: [targets.includes(prefer) ? prefer : targets[0]] });
   s.combat.attackers[id] = { target: t, blockers: [], blocked: false };
 }

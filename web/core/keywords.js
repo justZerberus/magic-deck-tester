@@ -27,6 +27,9 @@ export function kwParams(kw) {
       return { AB: 'Animate', Cost: `Crew<${args[0]}>`, Defined: 'Self', Types: 'Artifact,Creature', SpellDescription: `Bemannen ${args[0]}` };
     case 'Level up': // 702.87a: put a level counter on this, as a sorcery
       return { AB: 'PutCounter', Cost: args[0], Defined: 'Self', CounterType: 'LEVEL', CounterNum: '1', SorcerySpeed: 'True', SpellDescription: `Aufleveln ${args[0]}` };
+    case 'Ninjutsu': // 702.49a: return an unblocked attacker you control to hand: put this onto the battlefield tapped and attacking
+      return { AB: 'ChangeZone', Cost: `${args[0]} Return<1/Creature.attacking+unblocked+YouCtrl/ungeblockter Angreifer>`, ActivationZone: 'Hand',
+        Defined: 'Self', Origin: 'Hand', Destination: 'Battlefield', Tapped: 'True', Ninjutsu: 'True', SpellDescription: `Ninjutsu ${args[0]}` };
     case 'Class': // 717.2a: "[Cost]: This Class's level becomes N. Activate only if this Class is level N-1 and only as a sorcery"
       return { AB: 'ClassLevelUp', Cost: args[1], SorcerySpeed: 'True', ClassLevelUp: args[0], SpellDescription: `Stufe ${args[0]}` };
     case 'Station': // 702.184a: tap another untapped creature you control: charge counters equal to its power, as a sorcery
@@ -125,7 +128,7 @@ export const exileActionOf = keywords => keywords.map(k => k.split(':')).filter(
 /** 702.62a: "Suspend N—[cost]": [{n, cost}] of a card's keywords. */
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
-support('kw:Class', 'trig:ClassLevelGained', 'trig:ClassLevelGained.ClassLevel', 'static:Continuous.ClassLevel', 'kw:Partner with', 'kw:Dash', 'kw:Warp', 'kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
+support('kw:Ninjutsu', 'valid:unblocked', 'kw:Class', 'trig:ClassLevelGained', 'trig:ClassLevelGained.ClassLevel', 'static:Continuous.ClassLevel', 'kw:Partner with', 'kw:Dash', 'kw:Warp', 'kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
 support('kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them

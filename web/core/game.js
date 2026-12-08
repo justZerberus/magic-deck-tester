@@ -508,6 +508,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;
   if (sa.tapped) so.tapped = sa.tapped;
+  if (sa.returned) so.returned = sa.returned;
 }
 
 /** 601.2f: the cost minus n generic mana (never below zero). */
@@ -930,7 +931,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
           if (part.kind === 'Sac') { sacrifice(s, id); if (sa) (sa.sacrificed ||= []).push(id); } // old id stays readable via LKI
           else if (part.kind === 'Exile' || part.kind === 'ExileFromHand' || part.kind === 'ExileFromGrave') move(s, id, 'exile');
           else if (part.kind === 'Reveal') log(s, `${s.players[seat].name} deckt ${ch(s, s.objs[id]).name} auf`);
-          else if (part.kind === 'Return') move(s, id, 'hand');
+          else if (part.kind === 'Return') { if (sa) (sa.returned ||= []).push({ id, target: s.combat?.attackers[id]?.target }); move(s, id, 'hand'); } // ninjutsu: what it attacked
           else if (part.kind === 'Discard') discard(s, id);
           else { s.objs[id].tapped = true; if (sa) (sa.tapped ||= []).push(id); } // "the tapped creature" (Station)
         }
