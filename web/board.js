@@ -94,6 +94,14 @@ function NumberPick({ q, answer }) {
     <${Confirm} onClick=${() => answer(n)}>Bestätigen</${Confirm}>`;
 }
 
+/** 201.3: any card name; the visible names are suggestions. */
+function NameEntry({ q, answer }) {
+  const [n, setN] = useState(q.default ?? '');
+  return html`<div class="row"><input list="name-options" value=${n} aria-label="Kartenname" maxlength="200" onInput=${e => setN(e.target.value)} />
+    <datalist id="name-options">${q.options.map(o => html`<option value=${o} />`)}</datalist></div>
+    <${Confirm} ok=${!!n.trim()} onClick=${() => answer(n.trim())}>Bestätigen</${Confirm}>`;
+}
+
 function Order({ v, q, answer }) {
   const [list, setList] = useState(q.default || q.options.map(o => o.i ?? o));
   const label = r => { const o = q.options.find(x => same(x.i ?? x, r)); return o?.label ?? nameOf(v, r); };
@@ -198,7 +206,7 @@ function Manual({ v, q, answer, hide, onCard }) {
     </div>`;
 }
 
-const DIALOGS = { manual: Manual, look: Look, choose: Choose, mode: Modes, number: NumberPick, order: Order, pay: Pay, attackers: Attackers, blockers: Blockers, damage: Damage, yesno: YesNo };
+const DIALOGS = { manual: Manual, look: Look, choose: Choose, mode: Modes, number: NumberPick, name: NameEntry, order: Order, pay: Pay, attackers: Attackers, blockers: Blockers, damage: Damage, yesno: YesNo };
 const WIDE = ['choose', 'attackers', 'blockers', 'look', 'manual'];
 
 function AskDialog({ v, send, hide, onCard }) {

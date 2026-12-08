@@ -46,8 +46,9 @@ effect('Mana', ['Produced', 'Amount', 'RestrictValid'], (s, sa, p) => {
   for (const c of opts[i] || []) add(c);
 });
 
-effect('Cleanup', ['ClearRemembered', 'ClearImprinted', 'ClearChosenCard', 'ClearChosenType'], (s, sa, p) => {
+effect('Cleanup', ['ClearRemembered', 'ClearImprinted', 'ClearChosenCard', 'ClearChosenType', 'ClearNamedCard'], (s, sa, p) => {
   if (p.ClearRemembered) sa.remembered = [];
+  if (p.ClearNamedCard) for (const c of [s.objs[sa.src]?.chosen, sa.chosen]) if (c) delete c.name;
   if (p.ClearImprinted && s.objs[sa.src]) s.objs[sa.src].imprinted = [];
 });
 

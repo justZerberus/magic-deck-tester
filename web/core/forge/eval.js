@@ -74,6 +74,7 @@ const PROPS = {
   Colorless: (s, o, c) => c.colors.length === 0,
   nonColorless: (s, o, c) => c.colors.length > 0,
   kicked: (s, o) => !!o.kicked, evoked: (s, o) => !!o.evoked, echoDue: (s, o) => !!o.echoDue, // keywords.js
+  NamedCard: (s, o, c, sa) => !!chosenOf(s, sa).name && c.name === chosenOf(s, sa).name, // 201.3
   ChosenType: (s, o, c, sa) => !!chosenOf(s, sa).type && typeMatch(c, chosenOf(s, sa).type),
   ChosenColor: (s, o, c, sa) => c.colors.includes(chosenOf(s, sa).color),
   ChosenCard: (s, o, c, sa) => (chosenOf(s, sa).cards || []).includes(o.id),

@@ -683,3 +683,33 @@ test('blocks: prepared (723.3, Abigale), suspected (701.60, Person of Interest),
   s = drain(answer(act(s, 0, { type: 'cast', id: s.players[0].hand[0] }), ['p1']));
   assert.equal(s.players[0].hand.length, 1, 'solved: draws a card');
 });
+
+test('blocks: naming a card (201.3, Pithing Needle, Cabal Therapy), "can\'t be activated" (602.5, Collector Ouphe), state triggers (603.8, Bog Serpent)', () => {
+  let s = table([{ hand: ['Pithing Needle'], battlefield: ['Mountain'] }, { battlefield: ['Aether Vial', 'Bonebind Orator'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Pithing Needle') });
+  while (s.decision?.ask.kind !== 'name') s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.decision.ask.default, 'Aether Vial', 'suggests what the opponents use');
+  assert.throws(() => answer(s, ' '));
+  s = drain(answer(s, 'Aether Vial'));
+  assert.ok(s.log.includes('P1 nennt Aether Vial'));
+  s.turn.priority = 1;
+  assert.ok(!legalActions(s, 1).some(a => a.type === 'activate' && a.id === find(s, 'Aether Vial')), 'the named card\'s abilities are off');
+
+  s = table([{ battlefield: ['Collector Ouphe', 'Sol Ring', 'Forest'] }, {}]);
+  assert.ok(!view(s, 0).mana.some(m => m.id === find(s, 'Sol Ring')), 'no mana from artifacts');
+  assert.ok(view(s, 0).mana.some(m => m.id === find(s, 'Forest')));
+
+  s = table([{ hand: ['Cabal Therapy'], battlefield: ['Swamp'] }, { hand: ['Shock', 'Shock', 'Grizzly Bears'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Cabal Therapy') });
+  while (s.decision?.ask.kind !== 'name') s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!s.decision.ask.options.includes('Shock'), 'the opponent\'s hand is hidden: its names are not suggested');
+  s = drain(answer(s, 'Shock'));
+  assert.equal(s.players[1].hand.length, 1, 'both Shocks discarded');
+  assert.ok(find(s, 'Grizzly Bears', 'hand'));
+
+  s = table([{ battlefield: ['Bog Serpent', 'Swamp'] }, {}]);
+  destroy(s, find(s, 'Swamp'));
+  s = settle(passRound(settle(s)));
+  s = drain(s);
+  assert.ok(find(s, 'Bog Serpent', 'graveyard'), 'no Swamps: sacrificed');
+});

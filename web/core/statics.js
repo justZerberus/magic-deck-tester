@@ -242,6 +242,19 @@ export const cantBeCast = (s, seat, id) => statics(s, 'CantBeCast', id).some(({ 
     return !st.NumLimitEachTurn || (thisTurn(s).cast || []).filter(c => obj(s, c)?.ctrl === seat).length >= +st.NumLimitEachTurn;
   } catch { return false; }
 });
+/** 602.5: "activated abilities of … can't be activated" (CantBeActivated); p: the ability's params. */
+export const cantActivate = (s, seat, id, p) => activeStatics(s, 'CantBeActivated').some(({ st, sa }) => {
+  if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) return false;
+  if (st.Activator && !valid(s, playerRef(seat), st.Activator, sa)) return false;
+  if (st.AffectedZone && obj(s, id)?.zone !== st.AffectedZone.toLowerCase()) return false;
+  const mana = p.AB === 'Mana' || p.Mana != null;
+  return !st.ValidSA || st.ValidSA.split(',').some(v => v.split('.').slice(1).every(pr => {
+    if (pr === '!ManaAbility') return !mana;
+    if (pr === 'ManaAbility') return mana;
+    if (pr === 'Loyalty') return !!p.Planeswalker;
+    throw new Error(`CantBeActivated ValidSA ${pr} nicht unterstützt`); // shortcut: such a static blocks nothing it can't name
+  }));
+});
 export const goadedBy = (s, id) => s.effects.filter(e => e.goad != null && e.ids.includes(id)).map(e => e.goad);
 export const mustAttack = (s, id) => goadedBy(s, id).length > 0 || activeStatics(s, 'MustAttack').some(({ st, sa }) => valid(s, id, st.ValidCreature, sa)); // 701.15b
 
@@ -251,7 +264,7 @@ support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'Va
   'static:Continuous.MayPlay', 'static:Continuous.EffectZone', 'static:CastWithFlash', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
   'static:AlternativeCost', ...['ValidSA', 'ValidCard', 'ValidPlayer', 'Cost'].map(p => `static:AlternativeCost.${p}`),
   'static:CantBlock', 'static:CantBlock.ValidCard', 'static:CantBlockBy', 'static:CantBlockBy.ValidAttacker', 'static:CantBlockBy.ValidBlocker',
-  'static:MustAttack', 'static:MustAttack.ValidCreature');
+  'static:MustAttack', 'static:MustAttack.ValidCreature', 'static:CantBeActivated', ...['ValidCard', 'ValidSA', 'Activator', 'AffectedZone'].map(k => `static:CantBeActivated.${k}`));
 
 // --- duration of continuous effects (611.2) ----------------------------------------------------------------------
 function undoControl(s, { control: c }) {

@@ -195,7 +195,27 @@ function extraTriggers(s, o, t, ev) {
 
 /** Match recorded events against all triggers; triggered abilities wait in s.pending (603.2). */
 export const collect = s => readOnly(s, () => collectNow(s));
+
+mode('Always', [], null, () => null); // state triggers: see stateTriggers
+/** 603.8: a state trigger checks the game state, not events; it doesn't trigger again while it waits or is on the stack. */
+function stateTriggers(s) {
+  let live = null;
+  for (const id of s.battlefield) {
+    const o = s.objs[id];
+    if (!def(o.def)?.faces[o.face || 0]?.triggers.some(t => t.Mode === 'Always')) continue; // shortcut: printed state triggers only
+    for (const { key, t, svars } of triggersOf(s, o)) {
+      if (t.Mode !== 'Always' || !homeZones(t).includes('battlefield')) continue;
+      live ??= new Set([...s.stack.map(x => s.objs[x]?.stateKey), ...s.pending.map(p => p.stateKey)]);
+      const stateKey = `${id}:${key}`, ctx = { src: id, ctrl: o.ctrl, svars, remembered: [] };
+      if (live.has(stateKey)) continue;
+      try { if (!conditionHolds(s, t, ctx)) continue; } catch (e) { if (e instanceof Illegal || e.q) throw e; continue; }
+      s.pending.push({ src: id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: null, data: {}, optional: t.OptionalDecider || null, stateKey });
+      live.add(stateKey);
+    }
+  }
+}
 function collectNow(s) {
+  stateTriggers(s);
   if (!s.events.length && !s.delayed.length) { s.left = []; return; }
   const events = s.events;
   s.events = [];
@@ -262,7 +282,7 @@ const faceOf = p => (p.svars ? { ...def(p.def).faces[p.face], svars: { ...def(p.
 function stackTrigger(s, p) {
   const name = def(p.def)?.faces[p.face]?.name ?? '?';
   const so = { id: s.nextId++, ts: s.ts++, ability: true, trigger: true, src: p.src, def: p.def, face: p.face, ab: p.exec, ctrl: p.ctrl, owner: p.ctrl,
-    zone: 'stack', targets: {}, x: 0, name, card: null, data: p.data, optional: p.optional, extraSvars: p.svars, remembered: p.remembered || [], recheck: p.recheck, rememberedNumber: p.number ?? null };
+    zone: 'stack', targets: {}, x: 0, name, card: null, data: p.data, optional: p.optional, extraSvars: p.svars, remembered: p.remembered || [], recheck: p.recheck, rememberedNumber: p.number ?? null, stateKey: p.stateKey };
   s.objs[so.id] = so;
   s.stack.push(so.id);
   s.turn.passes = 0;

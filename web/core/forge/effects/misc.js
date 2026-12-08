@@ -100,6 +100,26 @@ effect('ChooseColor', ['Defined', 'Exclude'], (s, sa, p) => {
   log(s, `${s.players[seat].name} wählt ${COLOR_NAME[opts[i]]}`);
 });
 
+/** "Choose a card name" (201.3). shortcut: with no visible name to suggest (and default to) nothing is named, until bots know a card list. */
+effect('NameCard', ['Defined', 'ValidCards', 'ValidDescription', 'AtRandom', 'ChooseFromList'], (s, sa, p) => {
+  const [seat = sa.ctrl] = affectedPlayers(s, sa, p, 'You');
+  const pl = s.players[seat];
+  const seen = [...s.battlefield, ...s.exile, ...s.stack, ...s.command, ...s.players.flatMap(x => x.graveyard), ...pl.hand, ...pl.library].filter(id => s.objs[id] && !s.objs[id].hidden && !s.objs[id].ability && !s.objs[id].effect);
+  let names = p.ChooseFromList ? p.ChooseFromList.split(',').map(x => x.trim())
+    : [...new Set(seen.filter(id => valid(s, id, p.ValidCards || 'Card', sa)).map(id => ch(s, s.objs[id]).name).filter(Boolean))].sort();
+  const foe = s.battlefield.filter(id => s.objs[id].ctrl !== seat).map(id => ch(s, s.objs[id]).name); // default: a name the opponents use
+  const def = names.find(n => foe.includes(n)) ?? names[0];
+  if (def == null) return;
+  let name;
+  if (p.AtRandom) name = names[int(s, names.length)];
+  else if (p.ChooseFromList) name = names[ask(s, { seat, kind: 'mode', prompt: 'Kartennamen nennen', options: names.map((n, i) => ({ i, label: n })), min: 1, max: 1, default: [names.indexOf(def)] })[0]];
+  // 201.3: any name, also of cards nobody can see (an opponent's hand); visible names are only suggestions.
+  // shortcut: ValidCards is not checked against typed names (needs the full card list), add once the app ships one
+  else name = ask(s, { seat, kind: 'name', prompt: p.ValidDescription ? `Kartennamen nennen (${p.ValidDescription})` : 'Kartennamen nennen', options: names, default: def }).trim();
+  setChosen(s, sa, 'name', name);
+  log(s, `${pl.name} nennt ${name}`);
+});
+
 effect('ChoosePlayer', ['Defined', 'Choices', 'RememberChosen', 'ChoiceTitle'], (s, sa, p) => {
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
   const opts = living(s).map(playerRef).filter(r => !p.Choices || valid(s, r, p.Choices, sa));

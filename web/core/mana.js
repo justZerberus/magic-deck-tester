@@ -3,7 +3,7 @@ import { pay, COLORS } from '../engine/mana.js';
 import { ch, is, sick, hasKw } from './state.js';
 import { def } from './db.js';
 import { parseCost } from './costs.js';
-import { readOnly } from './statics.js';
+import { readOnly, cantActivate } from './statics.js';
 import { valid } from './forge/eval.js';
 
 const BASIC = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
@@ -35,10 +35,10 @@ export function produced(s, seat, p, chosen = null) {
 export function manaAbilities(s, o) {
   const c = ch(s, o), out = [];
   const lands = c.subtypes.filter(t => BASIC[t]);
-  if (lands.length) out.push({ key: 'L', params: { AB: 'Mana', Cost: 'T' }, cost: parseCost('T'), opts: lands.map(t => [BASIC[t]]), pen: 0 }); // 305.6
+  if (lands.length && !cantActivate(s, o.ctrl, o.id, { AB: 'Mana' })) out.push({ key: 'L', params: { AB: 'Mana', Cost: 'T' }, cost: parseCost('T'), opts: lands.map(t => [BASIC[t]]), pen: 0 }); // 305.6
   const abilities = [...(c.noAbilities ? [] : c.face.abilities.map((p, i) => [p, `A${i}`])), ...(c.grantedAbilities || []).map(g => [g.params, g.key])]; // 613.1f
   for (const [p, key] of abilities) {
-    if (p.AB !== 'Mana' || p.ValidTgts) continue;
+    if (p.AB !== 'Mana' || p.ValidTgts || cantActivate(s, o.ctrl, o.id, p)) continue;
     const opts = produced(s, o.ctrl, p, o.chosen);
     if (!opts) continue;
     const cost = parseCost(p.Cost || '');

@@ -29,6 +29,7 @@ export const answersUsed = () => rt.i;
  *   blockers  {options: [{id, attackers}]}  -> [{id, attacker}]
  *   damage  {amount, recipients, lethal}    -> {ref: n}
  *   order   {options: [ref]}                -> [ref] (all, in order)
+ *   name    {options: [name]}               -> name  (free text, options are suggestions; 201.3 any card name)
  *   look    {options: [ref]}                -> true         (hidden cards shown to this player only, e.g. "look at a hand")
  *   manual  {text, why, auto, src}          -> [edit] | true | 'auto'  (manual.js: do it by hand; repeats until true/'auto')
  * A choose/mode question with no real choice (exactly min = max options) is answered without asking.
@@ -67,6 +68,9 @@ function check(q, v) {
       break;
     case 'yesno':
       if (typeof v !== 'boolean') bad('ja oder nein');
+      break;
+    case 'name':
+      if (typeof v !== 'string' || !v.trim() || v.length > 200) bad('Kartenname eingeben');
       break;
     case 'look':
       if (v !== true) bad('bestätigen');
