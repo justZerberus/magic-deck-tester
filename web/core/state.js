@@ -80,6 +80,7 @@ export function ch(s, o) {
   if (typeof c.p === 'string') c.p = 0;
   if (typeof c.t === 'string') c.t = 0;
   if (o.face > 0 && d.mode === 'DoubleFaced') c.cmc = d.faces[0].cmc; // 712.6d
+  if (o.bestowed) Object.assign(c, { types: [...c.types.filter(x => x !== 'Creature' && x !== 'Enchantment'), 'Enchantment'], subtypes: ['Aura'], keywords: [...c.keywords, 'Enchant:Creature'], p: null, t: null }); // 702.103b
   if (o.zone !== 'battlefield' && o.zone !== 'stack') return layers.apply && s.effects.some(e => e.ids.includes(o.id)) ? layers.apply(s, o, c) : c;
   if (o.counters?.LOYALTY != null) c.loyalty = o.counters.LOYALTY;
   if (o.zone === 'stack') return c;

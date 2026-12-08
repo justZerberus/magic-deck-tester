@@ -1187,3 +1187,25 @@ test('blocks: ninjutsu (702.49, Dokuchi Shadow-Walker)', () => {
   s = toStep(s, 0, 'main2');
   assert.equal(s.players[2].life, 35);
 });
+
+test('blocks: bestow (702.103, Hopeful Eidolon)', () => {
+  let s = table([{ hand: ['Hopeful Eidolon'], battlefield: ['Grizzly Bears', ...lands('Plains', 4)] }, {}, {}]);
+  const bears = find(s, 'Grizzly Bears');
+  const a = legalActions(s, 0).find(x => x.type === 'cast' && x.alt === 'Bestow');
+  assert.ok(a, 'bestow offered');
+  s = drain(act(s, 0, a));
+  const e = find(s, 'Hopeful Eidolon', 'battlefield');
+  assert.equal(s.objs[e].attachedTo, bears);
+  assert.ok(!ch(s, s.objs[e]).types.includes('Creature'));
+  assert.equal(ch(s, s.objs[bears]).p, 3);
+  destroy(s, bears);
+  s = pass(s);
+  assert.equal(s.objs[e]?.attachedTo, null, '702.103f: stays, unattached');
+  assert.deepEqual([ch(s, s.objs[e]).p, ch(s, s.objs[e]).types.includes('Creature')], [1, true]);
+  let t = table([{ hand: ['Hopeful Eidolon'], battlefield: ['Grizzly Bears', ...lands('Plains', 4)] }, {}, {}]);
+  t = act(t, 0, legalActions(t, 0).find(x => x.type === 'cast' && x.alt === 'Bestow'));
+  destroy(t, find(t, 'Grizzly Bears'));
+  t = drain(t);
+  const e2 = find(t, 'Hopeful Eidolon', 'battlefield');
+  assert.ok(e2 && ch(t, t.objs[e2]).types.includes('Creature'), '702.103e: target gone, resolves as a creature');
+});

@@ -311,7 +311,7 @@ export function spellOptions(s, o) {
     const abs = isPermanentFace(face) ? [sp.find(([p]) => p.SP === 'Attach')?.[1] ?? (enchant ? `K:${enchant}` : null)] : sp.map(([, k]) => k);
     for (const ab of abs) {
       out.push({ type: 'cast', face: f, ab, zone: o.prepareOf != null || o.warped != null ? 'exile' : 'hand' });
-      for (const a of [...kwAltCosts(face.keywords), ...ownAltCosts(face)]) out.push({ type: 'cast', face: f, ab, zone: a.zone || 'hand', alt: a.alt });
+      for (const a of [...kwAltCosts(face.keywords), ...ownAltCosts(face)]) out.push({ type: 'cast', face: f, ab: a.ab || ab, zone: a.zone || 'hand', alt: a.alt });
       if (d.mode === 'Adventure' && f === 0) out.push({ type: 'cast', face: 0, ab, zone: 'exile', adventure: true }); // 716.3d: not as an Adventure again
     }
   }
@@ -453,6 +453,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   if (s.turn.active === seat && (s.turn.step === 'main1' || s.turn.step === 'main2')) sp.mainPhase = true; // "if you cast it during your main phase"
   Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });
   if (opt.alt) sp.alt = opt.alt; // 118.9
+  if (opt.alt === 'Bestow') sp.bestowed = true; // 702.103b
   for (const k of extra.manual ? [] : kickers(face.keywords)) { // 702.33, 702.27: an optional additional cost, chosen while announcing (601.2b)
     const kick = parseCost(k.cost);
     if (canPay(s, seat, [...parts, ...kick], null, sp.id) && ask(s, { seat, kind: 'yesno', prompt: `${k.label} ${k.cost} bezahlen?`, default: true })) {
@@ -754,7 +755,8 @@ function resolveTop(s) {
     if (so.ability) removeAbility(); else if (s.objs[id]?.zone === 'stack') move(s, id, 'graveyard'); // 608.2n
     return;
   }
-  if (so.alt === 'Overload') overloadTargets(s, sa, tree);
+  if (so.bestowed && !checkTargets(s, sa, tree)) { delete so.bestowed; so.ab = null; } // 702.103e: resolves as a creature spell
+  else if (so.alt === 'Overload') overloadTargets(s, sa, tree);
   else if (!checkTargets(s, sa, tree)) { // 608.2b
     log(s, `${so.ability ? so.name : face.name}: alle Ziele ungültig`);
     if (so.ability) removeAbility(); else move(s, id, 'graveyard');
@@ -765,6 +767,7 @@ function resolveTop(s) {
     if (!so.copy && so.from) carry.cast = { by: so.ctrl, from: so.from }; // "if it was cast" (wasCast…)
     if (so.kicked) carry.kicked = true;
     if (so.alt === 'Evoke') carry.evoked = true;
+    if (so.bestowed) carry.bestowed = true; // 702.103b
     if (face.keywords.some(k => k.startsWith('Echo:'))) carry.echoDue = true; // 702.30a
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
     if (n && so.alt === 'Dash') { s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null }); atEOT(s, sa, 'Hand', [n.id]); } // 702.109a

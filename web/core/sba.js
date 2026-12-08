@@ -12,7 +12,7 @@ const enchantable = (s, o, c) => { const k = c.keywords.find(x => x.startsWith('
 
 /** Perform all applicable state-based actions once, simultaneously (704.3). Returns true if any was performed. */
 export function sba(s) {
-  const lose = [], toGrave = [], toDestroy = [], vanishIds = [], toSac = [];
+  const lose = [], toGrave = [], toDestroy = [], vanishIds = [], toSac = [], unbestow = [];
   for (const p of s.players) {
     if (p.lost) continue;
     if (p.life <= 0) lose.push([p.seat, 'hat 0 oder weniger Leben']); // 704.5a
@@ -35,7 +35,7 @@ export function sba(s) {
     if (is(c, 'Planeswalker') && (o.counters?.LOYALTY || 0) <= 0) { toGrave.push(id); continue; } // 704.5i
     if (is(c, 'Battle') && (o.counters?.DEFENSE || 0) <= 0 && o.counters?.DEFENSE != null) { toGrave.push(id); continue; } // 704.5w
     const gone = t => t == null || (typeof t === 'string' ? s.players[+t.slice(1)]?.lost !== false : !s.objs[t]);
-    if (c.subtypes.includes('Aura') && (gone(o.attachedTo) || !enchantable(s, o, c))) { toGrave.push(id); continue; } // 704.5m
+    if (c.subtypes.includes('Aura') && (gone(o.attachedTo) || !enchantable(s, o, c))) { (o.bestowed ? unbestow : toGrave).push(id); continue; } // 704.5m; 702.103f: a bestowed Aura stays as a creature
     if ((c.subtypes.includes('Equipment')) && o.attachedTo != null && (!s.objs[o.attachedTo] || !is(ch(s, s.objs[o.attachedTo]), 'Creature'))) o.attachedTo = null; // 704.5n
     if (c.supertypes.includes('Legendary')) { const k = `${o.ctrl}|${c.name}`; legends.set(k, [...(legends.get(k) || []), id]); }
     const chapters = c.subtypes.includes('Saga') && +(c.keywords.find(k => k.startsWith('Chapter:'))?.split(':')[1] || 0);
@@ -51,8 +51,9 @@ export function sba(s) {
   }
   const cmdBack = Object.values(s.objs).filter(o => o.cmdReturn);
   for (const id of s.battlefield) delete s.objs[id].deathtouched; // 704.5h looks only since the last check
-  const any = lose.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length || toSac.length;
+  const any = lose.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length || toSac.length || unbestow.length;
   if (!any) return false;
+  for (const id of unbestow) { const o = s.objs[id]; delete o.bestowed; if (o.attachedTo != null) s.events.push({ type: 'Unattached', attachment: id, object: o.attachedTo }); o.attachedTo = null; }
   for (const id of vanishIds) vanish(s, id);
   for (const id of toGrave) if (s.objs[id]) move(s, id, 'graveyard');
   for (const id of toDestroy) destroy(s, id);
