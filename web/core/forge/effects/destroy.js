@@ -7,9 +7,13 @@ import { ch } from '../../state.js';
 
 const remember = (sa, p, ids) => { if (p.RememberDestroyed || p.RememberSacrificed) sa.remembered.push(...ids); };
 
-effect('Destroy', ['Defined', 'NoRegen', 'RememberDestroyed', 'Sacrifice'], (s, sa, p) => {
+effect('Destroy', ['Defined', 'NoRegen', 'RememberDestroyed', 'Sacrifice', 'RememberLKI'], (s, sa, p) => {
   const out = [];
-  for (const id of affectedObjects(s, sa, p)) { const n = p.Sacrifice ? sacrifice(s, id) : destroy(s, id, p.NoRegen === 'True'); if (n) out.push(n.id); }
+  for (const id of affectedObjects(s, sa, p)) {
+    const n = p.Sacrifice ? sacrifice(s, id) : destroy(s, id, p.NoRegen === 'True');
+    if (n) out.push(n.id);
+    if (n && p.RememberLKI) sa.remembered.push(id); // the destroyed permanent as it last existed
+  }
   remember(sa, p, out);
 });
 

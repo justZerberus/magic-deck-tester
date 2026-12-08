@@ -18,13 +18,15 @@ function unlink(s, o) {
   const list = zoneOf(s, o.zone, o.owner);
   const i = list.indexOf(o.id);
   if (i >= 0) list.splice(i, 1);
-  if (o.zone === 'battlefield') {
-    if (s.combat) {
-      delete s.combat.attackers[o.id];
-      delete s.combat.blockers[o.id];
-      for (const a of Object.values(s.combat.attackers)) a.blockers = a.blockers.filter(b => b !== o.id); // 506.4
-    }
-  }
+  if (o.zone === 'battlefield') removeFromCombat(s, o.id);
+}
+
+/** 506.4: a permanent stops being an attacking, blocking or blocked creature. */
+export function removeFromCombat(s, id) {
+  if (!s.combat) return;
+  delete s.combat.attackers[id];
+  delete s.combat.blockers[id];
+  for (const a of Object.values(s.combat.attackers)) a.blockers = a.blockers.filter(b => b !== id);
 }
 
 /**

@@ -1,9 +1,9 @@
 // Mana abilities (605), mana pool and automatic payment. Uses web/engine/mana.js for paying from a pool.
 import { pay, COLORS } from '../engine/mana.js';
-import { ch, is, sick, hasKw, probe } from './state.js';
+import { ch, probe } from './state.js';
 import { def } from './db.js';
 import { parseCost } from './costs.js';
-import { readOnly, cantActivate } from './statics.js';
+import { readOnly, cantActivate, tapSick } from './statics.js';
 import { valid, defined, amount } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
 
@@ -113,7 +113,7 @@ function sourcesOf(s, seat, except, ctx) {
   for (const id of s.battlefield) {
     const o = s.objs[id];
     if (o.ctrl !== seat || o.tapped || except.includes(id)) continue;
-    if (is(ch(s, o), 'Creature') && sick(s, o) && !hasKw(ch(s, o), 'Haste')) continue; // 302.6
+    if (tapSick(s, o)) continue; // 302.6
     const src = { id, options: [], pen: [], abil: [], costs: [] };
     for (const a of manaAbilities(s, o)) {
       if (!a.cost.some(x => x.kind === 'T') || !simpleCost(a.cost)) continue;

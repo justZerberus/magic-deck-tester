@@ -1,6 +1,6 @@
 // Primitive game actions used by rules and card effects (701 keyword actions, 120 damage, 119 life).
 import { ch, hasKw, is, newObj, isCommander, log, thisTurn } from './state.js';
-import { move, obj, entryCounters, hooks as zoneHooks } from './zones.js';
+import { move, obj, entryCounters, hooks as zoneHooks, removeFromCombat } from './zones.js';
 import { shuffle as rngShuffle } from './rng.js';
 
 const P = seat => `p${seat}`;
@@ -138,7 +138,7 @@ export function destroy(s, id, noRegen = false) {
   if (hasKw(ch(s, o), 'Indestructible')) return null;
   if (o.regen > 0 && !noRegen) { // 701.19a: instead remove all damage, tap it, remove it from combat
     o.regen--; o.damage = 0; tap(s, id); delete o.deathtouched;
-    if (s.combat) { delete s.combat.attackers[id]; delete s.combat.blockers[id]; }
+    removeFromCombat(s, id);
     log(s, `${ch(s, o).name} wird regeneriert`);
     s.events.push({ type: 'Regenerated', card: id });
     return null;

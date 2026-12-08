@@ -52,6 +52,7 @@ const PROPS = {
   TopLibrary: (s, o) => o.zone === 'library' && s.players[o.owner].library[0] === o.id,
   Historic: (s, o, c) => c.supertypes.includes('Legendary') || c.types.includes('Artifact') || c.subtypes.includes('Saga'), // 700.6
   ControlledBy: (s, o, c, sa, arg) => controllers(s, sa, arg).includes(o.ctrl),
+  OwnedBy: (s, o, c, sa, arg) => valid(s, playerRef(o.owner), arg, sa), // "Card.OwnedBy Opponent.!Active"
   Self: (s, o, c, sa) => o.id === sa.src,
   token: (s, o) => !!o.token,
   nonToken: (s, o) => !o.token,
@@ -184,6 +185,7 @@ function cardProp(s, o, c, sa, p) {
   else if (/^blockedBy[A-Z]\w*$/.test(p)) { const by = p.slice(9) === 'Source' ? [sa.src] : defined(s, sa, p.slice(9)); r = (s.combat?.attackers[o.id]?.blockers || []).some(b => by.map(String).includes(String(b))); } // "blockedBySource"
   else if (/^blocking[A-Z]\w*$/.test(p)) r = s.combat?.blockers[o.id] != null && defined(s, sa, p.slice(8)).map(String).includes(String(s.combat.blockers[o.id])); // "blockingTriggeredAttacker"
   else if (/^(greatest|least)(Power|Toughness)(ControlledBy\w+)?$/.test(p)) r = extreme(s, o, sa, p); // "greatestPowerControlledByYou"
+  else if (/^greatestCMC_/.test(p)) r = s.battlefield.filter(id => valid(s, id, p.slice(12), sa)).every(id => ch(s, s.objs[id]).cmc <= c.cmc); // "greatestCMC_Artifact": none of those has a greater mana value
   else if (/^(not)?named/.test(p)) r = (c.name === p.replace(/^(not)?named/, '')) !== p.startsWith('not'); // "namedRune Snag"
   else if (/^DamagedBy\S/.test(p)) r = damageTo(s, o.id).some(([src]) => p.slice(9).split(';').some(v => valid(s, src, v, sa)));
   else throw new Error(`Valid-Eigenschaft nicht unterstützt: ${p}`);
@@ -456,6 +458,7 @@ function countBase(s, sa, e) {
       case 'Party': return party(s, sa.ctrl);
       case 'Monarch': { const [a, b] = arg.split('.').filter(Boolean); return s.players[sa.ctrl].monarch ? +a : +b; } // "Count$Monarch.1.0"
       case 'Kicked': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.kicked ? +a : +b; } // "Count$Kicked.2.1"
+      case 'YourTurns': return s.players[sa.ctrl].turns || 0; // turns you have begun, this one included
       case 'TimesKicked': return [].concat(obj(s, sa.src)?.kicked || []).length; // 702.33c multikicker: once per payment
       case 'Domain': return new Set(s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl).flatMap(id => ch(s, s.objs[id]).subtypes) // 305.6
         .filter(t => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].includes(t))).size;
@@ -489,6 +492,7 @@ function countBase(s, sa, e) {
   if (kind === 'Sacrificed') return cardStat(s, sa, sa.sacrificed || [], what); // sacrificed as a cost, read via LKI
   if (kind === 'SVar') return amount(s, sa, what); // "SVar$X/Twice"
   if (kind === 'PlayerCountPropertyYou' && what === 'RingTemptedYou') return s.players[sa.ctrl].ring || 0;
+  if (kind === 'PlayerCountPropertyYou' && what.startsWith('HasProperty')) return valid(s, playerRef(sa.ctrl), `Player.${what.slice(11)}`, sa) ? 1 : 0; // "HasPropertyActive": 1 if you are
   if (kind === 'Number' && /^\d+$/.test(what)) return +what; // "Number$0"
   if (/^PlayerCount(Opponents|Players)$/.test(kind)) {
     const lives = (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).map(seat => s.players[seat].life);
@@ -515,7 +519,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
   'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
   ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal', 'HighestCardsInHand', 'LowestCardsInHand', 'HasPropertyisMonarch', ...PLAYER_DAMAGE.map(p => `HasProperty${p}`)].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
-  'count:CardCounters', 'count:UrzaLands', 'count:TriggeredCard.Valid', ...['Threshold', 'Metalcraft', 'Delirium', 'Hellbent', 'Revolt'].map(w => `count:${w}`), ...['CardManaCost', 'CardPower', 'CardToughness'].map(w => `count:RememberedLKI.${w}`), 'count:Devotion', 'count:DevotionDual', ...['TriggeredCard', 'Targeted', 'Remembered'].map(k => `count:${k}.CardCounters`), 'count:LifeYouGainedThisTurn', 'count:RingTemptedYou', 'count:YouDrewThisTurn', 'count:Converge', 'count:CastTotalManaSpent', 'count:Targeted.Valid', 'valid:EnchantedController', 'valid:named', 'valid:notnamed', 'count:PlayerCountPropertyYou.RingTemptedYou', 'count:Kicked', 'count:TimesKicked', 'valid:controls', 'valid:Allies', 'valid:ManaCost', 'count:TargetedPlayer.CardsInHand', 'count:TargetedPlayer.LifeTotal', 'count:CreaturesAttackedThisTurn', ...['TriggeredAttacker', 'Targeted', 'Remembered'].map(d => `valid:blocking${d}`), ...['Source', 'Self', 'Targeted', 'Remembered', 'TriggeredBlocker'].map(d => `valid:blockedBy${d}`), 'count:LastStateBattlefieldWithFallback', ...['Highest', 'Lowest'].flatMap(h => ['', 'Graveyard', 'Hand', 'Library'].flatMap(z => [`count:PlayerCountOpponents.${h}Valid${z}`, `count:PlayerCountPlayers.${h}Valid${z}`])), 'count:ThisTurnCast', 'count:StormCount',
+  'count:CardCounters', 'count:UrzaLands', 'count:TriggeredCard.Valid', ...['Threshold', 'Metalcraft', 'Delirium', 'Hellbent', 'Revolt'].map(w => `count:${w}`), ...['CardManaCost', 'CardPower', 'CardToughness'].map(w => `count:RememberedLKI.${w}`), 'count:Devotion', 'count:DevotionDual', ...['TriggeredCard', 'Targeted', 'Remembered'].map(k => `count:${k}.CardCounters`), 'count:LifeYouGainedThisTurn', 'count:RingTemptedYou', 'count:YouDrewThisTurn', 'count:Converge', 'count:CastTotalManaSpent', 'count:Targeted.Valid', 'valid:EnchantedController', 'valid:named', 'valid:notnamed', 'count:PlayerCountPropertyYou.RingTemptedYou', 'count:Kicked', 'count:TimesKicked', 'valid:OwnedBy', 'valid:greatestCMC', 'count:YourTurns', 'count:PlayerCountPropertyYou.HasPropertyActive', 'valid:controls', 'valid:Allies', 'valid:ManaCost', 'count:TargetedPlayer.CardsInHand', 'count:TargetedPlayer.LifeTotal', 'count:CreaturesAttackedThisTurn', ...['TriggeredAttacker', 'Targeted', 'Remembered'].map(d => `valid:blocking${d}`), ...['Source', 'Self', 'Targeted', 'Remembered', 'TriggeredBlocker'].map(d => `valid:blockedBy${d}`), 'count:LastStateBattlefieldWithFallback', ...['Highest', 'Lowest'].flatMap(h => ['', 'Graveyard', 'Hand', 'Library'].flatMap(z => [`count:PlayerCountOpponents.${h}Valid${z}`, `count:PlayerCountPlayers.${h}Valid${z}`])), 'count:ThisTurnCast', 'count:StormCount',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered', 'count:Morbid', 'count:Party', 'valid:DamagedBy', ...PLAYER_DAMAGE.map(p => `valid:${p}`));
 support(...['greatestPower', 'leastPower', 'leastToughness'].flatMap(x => ['', 'You', 'Remembered', 'Targeted', 'Opponent', 'TriggeredPlayer', 'TriggeredDefendingPlayer'].map(d => `valid:${x}${d && `ControlledBy${d}`}`)));

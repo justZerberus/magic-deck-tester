@@ -1,6 +1,6 @@
 // Static abilities (604) and the layer system (613): Forge S: lines and continuous effects from resolved abilities.
 // ch() in state.js calls applyLayers for objects on the battlefield.
-import { layers, ch, thisTurn } from './state.js';
+import { layers, ch, thisTurn, is, sick, hasKw } from './state.js';
 import { def, isLandType, creatureTypes } from './db.js';
 import { amount, valid, defined, conditionsHold, chosenOf } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
@@ -296,6 +296,12 @@ export const attackTaxes = (s, id, target) => activeStatics(s, 'CantAttackUnless
 support('static:CantAttackUnless', ...['ValidCard', 'Target', 'Cost'].map(p => `static:CantAttackUnless.${p}`));
 
 /** "Untap … during each other player's untap step" (Seedborn Muse): non-active players' permanents that untap in this untap step (502.3). */
+/** 302.6: a creature can't use {T}/{Q} abilities unless it was under its controller's control since their latest turn began (or has haste,
+ * or a static lets its abilities be activated "as though it had haste"). */
+export const tapSick = (s, o) => is(ch(s, o), 'Creature') && sick(s, o) && !hasKw(ch(s, o), 'Haste')
+  && !activeStatics(s, 'ActivateAbilityAsIfHaste').some(({ st, sa }) => !st.ValidCard || valid(s, o.id, st.ValidCard, sa));
+support('static:ActivateAbilityAsIfHaste', 'static:ActivateAbilityAsIfHaste.ValidCard');
+
 export const untapsInOtherStep = s => readOnly(s, () => new Set(activeStatics(s, 'UntapOtherPlayer').filter(({ sa }) => sa.ctrl !== s.turn.active)
   .flatMap(({ st, sa }) => s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl && valid(s, id, st.ValidCard, sa)))));
 support('static:UntapOtherPlayer', 'static:UntapOtherPlayer.ValidCard');

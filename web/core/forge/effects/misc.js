@@ -8,7 +8,7 @@ import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages,
 import { ask, Illegal } from '../../ask.js';
 import { ch, log, newObj, opponents, living, apnap } from '../../state.js';
 import { leave } from '../../sba.js';
-import { phaseOut } from '../../zones.js';
+import { phaseOut, removeFromCombat } from '../../zones.js';
 import { modOf } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
 import { int } from '../../rng.js';
@@ -63,9 +63,9 @@ effect('RingTemptsYou', [], (s, sa) => {
 });
 
 // --- GainControl (layer 2; shortcut: applied by changing ctrl directly, undone by the recorded effect) -----------------
-effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddKWs'], (s, sa, p) => {
+effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddKWs', 'AllValid'], (s, sa, p) => {
   const to = p.NewController ? defined(s, sa, p.NewController).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl;
-  for (const id of affectedObjects(s, sa, p)) {
+  for (const id of p.AllValid ? s.battlefield.filter(x => valid(s, x, p.AllValid, sa)) : affectedObjects(s, sa, p)) {
     const o = s.objs[id];
     if (!o || o.zone !== 'battlefield' || (o.ctrl === to && (o.baseCtrl ?? to) === to)) continue;
     const prev = o.baseCtrl ?? o.ctrl;
@@ -286,6 +286,13 @@ effect('Proliferate', [], (s, sa) => { // 701.34a
 });
 
 effect('Investigate', ['Num'], (s, sa, p) => { createTokens(s, [{ def: '@c_a_clue_draw', n: amount(s, sa, p.Num ?? 1) }], sa.ctrl); }); // 701.36a
+
+effect('RemoveFromCombat', ['Defined', 'RememberRemovedFromCombat'], (s, sa, p) => { // 506.4
+  for (const id of affectedObjects(s, sa, p, 'Targeted')) if (s.combat && (s.combat.attackers[id] || s.combat.blockers[id])) {
+    removeFromCombat(s, id);
+    if (p.RememberRemovedFromCombat) sa.remembered.push(id);
+  }
+});
 
 effect('LosesGame', ['Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) leave(s, seat, 'verliert das Spiel'); }); // 104.3
 // 104.2a: a player who wins makes every other player lose.

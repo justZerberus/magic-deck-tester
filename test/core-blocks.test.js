@@ -1713,3 +1713,50 @@ test('blocks: eternalize, retrace, fabricate, mobilize, evolve (Fanatic of Rhona
   g = drain(act(g, 0, { type: 'cast', id: find(g, 'Llanowar Elves') }));
   assert.equal(g.objs[find(g, 'Gyre Sage')].counters.P1P1, 1, 'the bears evolve it, the elves don\'t');
 });
+
+test('blocks: look, split three ways (Expressive Iteration), "if it dies this way" copies (Saw in Half), steal all artifacts (Hellkite Tyrant)', () => {
+  let s = table([{ hand: ['Expressive Iteration'], battlefield: ['Island', 'Mountain'], library: ['Forest', 'Island', 'Mountain', 'Plains'] }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Expressive Iteration') }));
+  const lib = s.players[0].library.map(id => ch(s, s.objs[id]).name);
+  assert.deepEqual([s.players[0].hand.map(id => ch(s, s.objs[id]).name), lib, s.exile.map(id => ch(s, s.objs[id]).name)], [['Forest'], ['Plains', 'Island'], ['Mountain']]);
+  assert.ok(legalActions(s, 0).some(a => a.type === 'play' && a.id === find(s, 'Mountain', 'exile')), 'the exiled card may be played this turn');
+
+  let h = table([{ hand: ['Saw in Half'], battlefield: lands('Swamp', 3) }, { battlefield: ['Grizzly Bears'] }]);
+  h = drain(act(h, 0, { type: 'cast', id: find(h, 'Saw in Half') }));
+  const copies = h.battlefield.filter(id => h.objs[id].token).map(id => [h.objs[id].ctrl, ch(h, h.objs[id]).p, ch(h, h.objs[id]).t]);
+  assert.deepEqual(copies, [[1, 1, 1], [1, 1, 1]], 'its controller gets two copies with half power and toughness');
+
+  let t = table([{ battlefield: ['Hellkite Tyrant'] }, { battlefield: ['Sol Ring', 'Mind Stone', 'Forest'] }], { step: 'begincombat' });
+  while (t.decision?.ask.kind !== 'attackers') t = t.decision ? answerDefault(t) : pass(t);
+  t = answer(t, [{ id: find(t, 'Hellkite Tyrant'), target: 'p1' }]);
+  for (let i = 0; i < 30 && t.turn.step !== 'main2'; i++) t = t.decision ? answerDefault(t) : pass(t);
+  assert.deepEqual(['Sol Ring', 'Mind Stone', 'Forest'].map(n => t.objs[find(t, n)].ctrl), [0, 0, 1]);
+});
+
+test('blocks: remove from combat (Reconnaissance), owned by an opponent (Tataru Taru), highest mana value (Padeem), abilities as though with haste (Thousand-Year Elixir), your turns (Starting Town)', () => {
+  let r = table([{ battlefield: ['Reconnaissance', 'Grizzly Bears'] }, {}], { step: 'begincombat' });
+  while (r.decision?.ask.kind !== 'attackers') r = r.decision ? answerDefault(r) : pass(r);
+  r = settle(answer(r, [{ id: find(r, 'Grizzly Bears'), target: 'p1' }]));
+  r = drain(act(r, 0, legalActions(r, 0).find(a => a.type === 'activate' && a.id === find(r, 'Reconnaissance'))));
+  assert.ok(!r.combat?.attackers[find(r, 'Grizzly Bears')] && !r.objs[find(r, 'Grizzly Bears')].tapped, 'no longer attacking, untapped');
+
+  let t = table([{ battlefield: ['Tataru Taru'] }, {}]);
+  draw(t, 1, 1);
+  t = drain(t);
+  const treasure = t.battlefield.find(id => t.objs[id].token);
+  assert.ok(treasure != null && t.objs[treasure].tapped && t.objs[treasure].ctrl === 0, 'a tapped Treasure when an opponent draws outside their turn');
+
+  const padeem = opp => { let p = table([{ battlefield: ['Padeem, Consul of Innovation', 'Mind Stone'] }, { battlefield: opp }], { step: 'untap' });
+    for (let i = 0; i < 20 && p.turn.step !== 'main1'; i++) p = p.decision ? answerDefault(p) : pass(p);
+    return p.players[0].hand.length; };
+  assert.equal(padeem([]) - padeem(['Coalition Relic']), 1, 'draws only with the artifact of the highest mana value');
+
+  const tapAbility = elixir => { const e = table([{ battlefield: ['Prodigal Sorcerer', ...(elixir ? ['Thousand-Year Elixir'] : [])] }, {}]);
+    e.objs[find(e, 'Prodigal Sorcerer')].since = 1;
+    return legalActions(e, 0).some(a => a.type === 'activate' && a.id === find(e, 'Prodigal Sorcerer')); };
+  assert.deepEqual([tapAbility(false), tapAbility(true)], [false, true]);
+
+  const town = turns => { let w = table([{ hand: ['Starting Town'] }, {}]); w.players[0].turns = turns;
+    w = drain(act(w, 0, { type: 'play', id: find(w, 'Starting Town') })); return w.objs[find(w, 'Starting Town')].tapped; };
+  assert.deepEqual([town(3), town(4)], [false, true]);
+});
