@@ -64,7 +64,7 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 - Oracle-Adapter verworfen: Sein „versteht die Karte“ zählt auch Schritte, die im Goldfish nichts taten, und er wäre ein zweites Regelmodell neben Forge (Stapel, Ersetzung, Layer). `engine/cards.js`/`effects.js` bleiben nur für den Vergleich in `tools/coverage.mjs`.
 
 ## M9 ff. Abdeckung
-- [ ] Top 1000 ≥ 90 %
+- [x] Top 1000 ≥ 90 % (8.12.2026: 90,2 %)
 - [ ] Top 5000 ≥ 80 %
 - [ ] alle Commander-legalen Karten
 
@@ -140,3 +140,4 @@ Stand 8.12.2026 nachts (M9-Pakete). Welche Bausteine Karten noch brauchen, misst
 | 8.12.2026 | 71,8 % alle · 82,0 % Top 1000 · 70,5 % Top 5000 · 94 % Top 100 · 100 % Decks | unverändert | 79,8 % | Ninjutsu, Göttergabe, „Der Ring führt dich in Versuchung“, Wirkungsdauern zentral (`lasting()`), Fuzz-Werkzeug; Messung ehrlicher (Zahlen hinter Vergleichen, Schlüsselwort-Argumenten, Dauern) |
 | 8.12.2026 | 70,3 % alle · 81,2 % Top 1000 · 69,2 % Top 5000 · 94 % Top 100 · 100 % Decks | unverändert | 78,7 % | Vorhersage, Planen, Monstrosität, Bolster, Power-up, Exhaust, „Marken auf eine gewählte Karte“, AtEOT für Animate/Pump/Zonenwechsel, Werwölfe, Tag und Nacht, Station, Hingabe, „stirbt sie, ins Exil“, Improvisieren, Blutdurst, Seelenwanderung, Aufleveln, zwei wählbare Zusatzkosten, Kombinieren, Sprint, Warp, Partner mit |
 | 8.12.2026 | 73,5 % alle · 88,9 % Top 1000 · 74,4 % Top 5000 · 99 % Top 100 · 100 % Decks | unverändert | 80,7 % | Fuzz-Runden Seed 11–14 und ihre Funde (Seed 14: 0 Probleme in 30 Partien); Valid-Ausdrücke wie Forge zerlegt, Spieler-Eigenschaften; Phasing, „Lebenspunkte können sich nicht ändern“, Seedborn Muse, Marken verschieben, Ziele ändern, Hideaway, Erpressen, Starthand-Aktionen (Leylines), Urzas Länder, Hardened Scales, Reanimate, Zieh-Auslöser (Orcish Bowmasters), verdeckt umdrehen, Spielstein-/Marken-Ersetzungen (Doubling Season), Angriffskosten (Ghostly Prison), mehrfacher Kicker, Mana „kann nicht neutralisiert werden“ (Cavern of Souls) |
+| 8.12.2026 | 74,1 % alle · 90,2 % Top 1000 · 75,1 % Top 5000 · 99 % Top 100 · 100 % Decks | unverändert | 81,0 % | Fähigkeitswörter als Bedingungen (Metalcraft, Threshold, Delirium, Revolt …), „nur während …“ (ActivationPhases), jeder Kreaturtyp (Maskwood Nexus), Handgröße, Leben statt Mana (Bolas's Citadel), Marken verschieben, Starthand-Aktionen |
