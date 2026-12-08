@@ -2347,3 +2347,21 @@ test('blocks: switch power and toughness (613.4d, About Face), after counters', 
   s = drain(passRound(s));
   assert.deepEqual([ch(s, s.objs[wall]).p, ch(s, s.objs[wall]).t], [1, 5], 'two switches cancel out');
 });
+
+test('blocks: numbers of remembered players (Warlock Class: PlayerCountRemembered$LifeLostThisTurn), "not chosen during your last combat"', () => {
+  const s = table([{ battlefield: ['Warlock Class'] }, {}, {}]);
+  loseLife(s, 1, 3);
+  loseLife(s, 2, 2);
+  const sa = { ctrl: 0, src: find(s, 'Warlock Class'), remembered: ['p1', 'p2'] };
+  assert.equal(amount(s, sa, 'PlayerCountRemembered$LifeLostThisTurn'), 5);
+  assert.equal(amount(s, { ...sa, remembered: ['p2'] }, 'PlayerCountRemembered$CardsInHand'), 0);
+
+  let e = table([{ battlefield: ["By Elspeth's Command"], library: lands('Plains', 5) }, {}, {}, {}], { step: 'main1' });
+  const modes = g => g.decision?.ask.kind === 'mode' ? g.decision.ask.options.map(o => o.i) : null;
+  while (!modes(e)) e = e.decision ? answerDefault(e) : pass(e);
+  assert.deepEqual(modes(e), [0, 1, 2], 'first combat: any mode');
+  e = answer(e, [2]);
+  while (e.turn.n < 5) e = e.decision ? answerDefault(e) : pass(e);
+  while (!modes(e)) e = e.decision ? answerDefault(e) : pass(e);
+  assert.ok(!modes(e).includes(2), 'the token mode was chosen last combat');
+});

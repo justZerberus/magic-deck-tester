@@ -164,7 +164,8 @@ export const share = (sa, p, ref, n) => (p.DividedAsYouChoose != null ? sa.divid
 
 /** Is a targeted effect bad for its target? (Forge marks the less obvious ones with IsCurse$, e.g. -X/-X pumps.) */
 /** Charm ChoiceRestriction$ (700.2): the modes this source already chose this game or this turn, which can't be chosen again. */
-const modeKey = (s, r) => (r === 'ThisGame' ? 'game' : r === 'ThisTurn' ? `turn${s.turn.n}` : null);
+// shortcut: "your last combat" is the last combat this source chose in, wrong after a combat it skipped; track combats if a card needs it
+const modeKey = (s, r) => (r === 'ThisGame' ? 'game' : r === 'ThisTurn' ? `turn${s.turn.n}` : r === 'YourLastCombat' ? 'lastCombat' : null);
 export function usedModes(s, src, root) {
   if (!root.ChoiceRestriction) return [];
   const k = modeKey(s, root.ChoiceRestriction);
@@ -173,7 +174,7 @@ export function usedModes(s, src, root) {
 }
 export function noteModes(s, src, root, modes) {
   const k = root.ChoiceRestriction && modeKey(s, root.ChoiceRestriction), o = s.objs[src];
-  if (k && o) (o.chosenModes ||= {})[k] = [...(o.chosenModes[k] || []), ...modes];
+  if (k && o) (o.chosenModes ||= {})[k] = [...(k === 'lastCombat' ? [] : o.chosenModes[k] || []), ...modes];
 }
 support('api:Charm.ChoiceRestriction');
 

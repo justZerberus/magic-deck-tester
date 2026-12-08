@@ -549,6 +549,9 @@ function countBase(s, sa, e) {
   if (kind === 'ParentTargeted') return cardStat(s, sa, sa.parentTargets?.() || [], what);
   if (kind === 'Sacrificed') return cardStat(s, sa, sa.sacrificed || [], what); // sacrificed as a cost, read via LKI
   if (kind === 'SVar') return amount(s, sa, what); // "SVar$X/Twice"
+  const group = kind === 'PlayerCountPropertyYou' ? [sa.ctrl] : PLAYER_GROUPS.includes(kind.slice(11)) && defined(s, sa, kind.slice(11)).filter(isPlayerRef).map(seatOf);
+  if (group && what === 'Amount') return group.length; // "PlayerCountRemembered$LifeLostThisTurn": summed over those players
+  if (group && PLAYER_NUMS[what]) return group.reduce((n, seat) => n + PLAYER_NUMS[what](s.players[seat]), 0);
   if (kind === 'PlayerCountPropertyYou' && what === 'RingTemptedYou') return s.players[sa.ctrl].ring || 0;
   if (kind === 'PlayerCountPropertyYou' && what.startsWith('HasProperty')) return valid(s, playerRef(sa.ctrl), `Player.${what.slice(11)}`, sa) ? 1 : 0; // "HasPropertyActive": 1 if you are
   if (kind === 'Number' && /^\d+$/.test(what)) return +what; // "Number$0"
@@ -576,7 +579,10 @@ function countBase(s, sa, e) {
   if (kind === 'Remembered' || kind === 'RememberedLKI') return what === 'Amount' ? (sa.remembered || []).filter(r => !isPlayerRef(r)).length : cardStat(s, sa, sa.remembered || [], what); // Forge: Amount counts cards
   throw new Error(`${kind}$ nicht unterstützt`);
 }
-const PLAYER_NUMS = { SpellsCastThisTurn: p => p.spells || 0, CardsDrawn: p => p.drawn || 0, LifeTotal: p => p.life }; // "CardsDrawn": this turn (Forge's getNumDrawnThisTurn)
+const PLAYER_NUMS = { SpellsCastThisTurn: p => p.spells || 0, CardsDrawn: p => p.drawn || 0, LifeTotal: p => p.life, LifeLostThisTurn: p => p.lostLife || 0, LifeGainedThisTurn: p => p.gained || 0,
+  CardsInHand: p => p.hand.length, CardsInGraveyard: p => p.graveyard.length, CardsInLibrary: p => p.library.length }; // "CardsDrawn": this turn (Forge's getNumDrawnThisTurn)
+const PLAYER_GROUPS = ['Remembered', 'Targeted', 'RememberedController', 'TargetedController', 'TriggeredPlayer'];
+support(...[...PLAYER_GROUPS, 'PropertyYou'].flatMap(g => ['Amount', ...Object.keys(PLAYER_NUMS)].map(w => `count:PlayerCount${g}.${w}`)));
 function playerNum(s, seat, what) {
   if (!PLAYER_NUMS[what]) throw new Error(`Spielerzahl ${what} nicht unterstützt`);
   return PLAYER_NUMS[what](s.players[seat]);
