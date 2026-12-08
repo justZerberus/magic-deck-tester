@@ -2165,3 +2165,26 @@ test('blocks: "do this only once each turn" (Pantlaza, ResolvedLimit), NMinus, N
   const bears = find(saw, 'Grizzly Bears');
   assert.deepEqual(['Grizzly Bears', 'Llanowar Elves'].map(n => valid(saw, find(saw, n), 'Permanent.NotDefinedTriggeredAttacker', { ctrl: 0, src: 0, svars: {}, trig: { Attacker: bears } })), [false, true]);
 });
+
+test('blocks: gift (702.174): instants give it first, permanents on entering', () => {
+  const blast = promise => {
+    let s = table([{ hand: ['Blooming Blast'], battlefield: lands('Mountain', 2) }, { battlefield: ['Grizzly Bears'] }]);
+    s = act(s, 0, { type: 'cast', id: find(s, 'Blooming Blast') });
+    s = answer(s, [promise ? 1 : 0]); // the opponent, or no gift
+    if (s.decision) s = answer(s, [find(s, 'Grizzly Bears')]);
+    return drain(s);
+  };
+  const yes = blast(true), no = blast(false);
+  assert.equal(yes.players[1].life, 37, 'promised: also 3 damage to the controller');
+  assert.equal(no.players[1].life, 40);
+  assert.equal(yes.battlefield.filter(id => ch(yes, yes.objs[id]).name === 'Treasure' && yes.objs[id].ctrl === 1).length, 1, 'the opponent gets a Treasure');
+
+  let k = table([{ hand: ['Kitnap'], battlefield: lands('Island', 4) }, { battlefield: ['Grizzly Bears'], library: ['Island'] }]);
+  k = act(k, 0, { type: 'cast', id: find(k, 'Kitnap') });
+  k = answer(k, [1]);
+  if (k.decision) k = answer(k, [find(k, 'Grizzly Bears')]);
+  k = drain(k);
+  assert.equal(k.players[1].hand.length, 1, 'the gift trigger: the opponent draws');
+  assert.equal(k.objs[find(k, 'Grizzly Bears')].ctrl, 0);
+  assert.ok(!k.objs[find(k, 'Grizzly Bears')].counters.STUN, 'no stun counters once the gift was promised');
+});

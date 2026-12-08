@@ -1,6 +1,6 @@
 // The rules engine: actions, priority (117), turn structure (500–514), casting (601), activating (602),
 // resolving (608). act() is the only way to change a game: (state, seat, action) -> new state.
-import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTurn } from './state.js';
+import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTurn, opponents } from './state.js';
 import { def } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, hooks as zoneHooks } from './zones.js';
@@ -517,6 +517,11 @@ function cast(s, seat, o, opt, parts, extra = {}) {
     if (kw === 'Replicate') sp.replicated = n; else if (kw === 'Squad') sp.squad = n; else sp.kicked = Array(n).fill(1);
     parts.splice(0, parts.length, ...times(n));
   }
+  if (!extra.manual && face.keywords.includes('Gift') && opponents(s, seat).length) { // 702.174a: "you may choose an opponent" as an additional cost
+    const opps = opponents(s, seat), what = svarParams(face.svars.GiftAbility || '')?.GiftDescription || 'ein Geschenk';
+    const [i] = ask(s, { seat, kind: 'mode', prompt: `Geschenk versprechen (${what})?`, options: [{ i: 0, label: 'Nein' }, ...opps.map((o, j) => ({ i: j + 1, label: s.players[o].name }))], min: 1, max: 1, default: [0] });
+    if (i) sp.promised = opps[i - 1]; // 702.174k
+  }
   const aac = extra.manual ? null : altAdditional(face)?.filter(c => canPay(s, seat, withCost(parts, c), null, sp.id));
   if (aac?.length) { // 601.2b: choose which additional cost to pay
     const pick = aac.length > 1 ? aac[ask(s, { seat, kind: 'mode', prompt: 'Zusätzliche Kosten wählen', options: aac.map((c, i) => ({ i, label: costLabel(c) })), min: 1, max: 1, default: [0] })[0]] : aac[0];
@@ -848,6 +853,7 @@ function resolveTop(s) {
     if (so.kicked) carry.kicked = so.kicked;
     if (so.offspring) carry.offspring = true;
     if (so.squad) carry.squad = so.squad;
+    if (so.promised != null) carry.promised = so.promised; // 702.174b: its enter trigger gives the gift
     for (const m of so.manaCounters || []) (carry.extraCounters ||= {})[m.kind] = (carry.extraCounters[m.kind] || 0) + amount(s, { ctrl: so.ctrl, src: m.src, svars: def(m.def)?.faces[0]?.svars || {} }, m.num);
     if (so.alt === 'Evoke') carry.evoked = true;
     if (so.bestowed) carry.bestowed = true; // 702.103b
@@ -877,6 +883,7 @@ function resolveTop(s) {
     payCost(s, so.ctrl, parts, { src: so.src, x: 0, label: so.name, sa });
   }
   if (so.ability) { const r = thisTurn(s).resolved, k = `${so.src}:${so.ab}`; r[k] = (r[k] || 0) + 1; }
+  if (!so.ability && so.promised != null && face.svars.GiftAbility) execute(s, sa, nodes(face, 'GiftAbility')); // 702.174j: the gift first
   execute(s, sa, tree);
   if (so.ability) removeAbility();
   else if (s.objs[id]?.zone === 'stack') { // 608.2n

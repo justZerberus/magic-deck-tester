@@ -8,7 +8,7 @@ import { obj } from '../../zones.js';
 import { ask } from '../../ask.js';
 import { ch, living } from '../../state.js';
 
-effect('Token', ['TokenAmount', 'TokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
+effect('Token', ['TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
   'TokenAttacking', 'AtEOT', 'AttachedTo'], (s, sa, p) => {
   const n = amount(s, sa, p.TokenAmount ?? 1);
   const owners = p.TokenOwner ? defined(s, sa, p.TokenOwner).filter(isPlayerRef).map(seatOf) : [sa.ctrl];

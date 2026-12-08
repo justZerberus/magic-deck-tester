@@ -36,6 +36,7 @@ const PROPS = {
   goaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)), // 701.15
   IsGoaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)),
   ExiledWithSource: (s, o, c, sa) => o.exiledWith != null && o.exiledWith === sa.src, // 406.6, 607.2a
+  PromisedGift: (s, o) => o.promised != null, // 702.174k
   ExiledWithSourceLKI: (s, o, c, sa) => o.exiledWith != null && o.exiledWith === sa.src, // read on the card as it left exile
   IsImprinted: (s, o, c, sa) => (s.objs[sa.src]?.imprinted || []).includes(o.id),
   EffectSource: (s, o, c, sa) => s.objs[sa.src]?.host === o.id,
@@ -320,6 +321,7 @@ function definedOne(s, sa, d) {
     case 'Sacrificed': return [...(sa.sacrificed || [])]; // sacrificed as a cost (LKI)
     case 'RememberedPlayer': return (sa.remembered || []).filter(isPlayerRef);
     case 'Imprinted': return [...(s.objs[sa.src]?.imprinted || [])];
+    case 'Promised': { const o = obj(s, sa.src); return o?.promised != null ? [playerRef(o.promised)] : []; } // the opponent chosen for the gift
     case 'ExiledWith': return s.exile.filter(id => s.objs[id].exiledWith === sa.src);
     case 'ChosenCard': return [...(chosenOf(s, sa).cards || [])].filter(id => obj(s, id));
     case 'ChosenPlayer': return chosenOf(s, sa).player ? [chosenOf(s, sa).player] : [];
@@ -498,6 +500,7 @@ function countBase(s, sa, e) {
       case 'Kicked': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.kicked ? +a : +b; } // "Count$Kicked.2.1"
       case 'CommanderCastFromCommandZone': return s.players[sa.ctrl].commanders.reduce((n, c) => n + (s.cards[c]?.tax || 0), 0); // 903.8: casts from the command zone
       case 'YourTurns': return s.players[sa.ctrl].turns || 0; // turns you have begun, this one included
+      case 'PromisedGift': { const [a, b] = arg.split('.').filter(Boolean); return amount(s, sa, obj(s, sa.src)?.promised != null ? a : b); } // "Count$PromisedGift.1.0"
       case 'Madness': { const [a, b] = arg.split('.').filter(Boolean); return amount(s, sa, obj(s, sa.src)?.alt === 'Madness' ? a : b); } // "Count$Madness.X.2": 702.35c
       case 'Replicated': return obj(s, sa.src)?.replicated || 0; // 702.56a
       case 'Squad': return obj(s, sa.src)?.squad || 0; // 702.157a
