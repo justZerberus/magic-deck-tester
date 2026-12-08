@@ -25,7 +25,7 @@ export function effect(api, paramNames, fn) {
 }
 
 // Parameters every effect understands (handled here).
-support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'Cost', 'RememberObjects', 'RememberTargets', 'StackDescription', 'SpellDescription']
+support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'Cost', 'RememberObjects', 'RememberTargets', 'StackDescription', 'SpellDescription']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || null;
@@ -127,9 +127,13 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null) {
     if (free.length < min) throw new Illegal(`Keine gültigen Ziele (${p.TgtPrompt || p.ValidTgts})`);
     const ok = payable ? free.filter(t => payable([t])) : free;
     const old = keep?.[key]?.filter(r => free.some(o => String(o) === String(r)));
+    const ctrls = v => v.map(r => (isPlayerRef(r) ? seatOf(r) : s.objs[r]?.ctrl)); // 115.? "targets … controlled by the same player / different players"
+    const together = v => (p.TargetsWithSameController && new Set(ctrls(v)).size > 1 ? 'Die Ziele müssen denselben Beherrscher haben'
+      : p.TargetsWithDifferentControllers && new Set(ctrls(v)).size < v.length ? 'Die Ziele müssen verschiedene Beherrscher haben' : null);
+    const fit = v => (!together(v) ? v : v.filter((r, i) => (p.TargetsWithSameController ? ctrls([r])[0] === ctrls(v)[0] : !ctrls(v.slice(0, i)).includes(ctrls([r])[0])))); // a valid default
     sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`, options: free, min, max: Math.min(max, free.length), target: true, harmful: harmful(p),
-      default: old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min),
-      validate: payable && (v => (payable(v) ? null : 'Mit diesem Ziel sind die Kosten nicht bezahlbar')) });
+      default: fit(old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min)),
+      validate: v => together(v) || (payable && !payable(v) ? 'Mit diesem Ziel sind die Kosten nicht bezahlbar' : null) });
     if (total !== Infinity && sa.targets[key].length > 1) (sa.divided ||= {})[key] = divide(s, sa.targets[key], total, seat);
   }
   sa.chain = [];

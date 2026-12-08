@@ -282,7 +282,8 @@ test('blocks: "for each player/creature" (RepeatEach): Winds of Change, Rakdos C
   let s = table([{ hand: ['Winds of Change', 'Forest', 'Forest'], battlefield: ['Mountain'] }, { hand: ['Forest'] }, { hand: [] }]);
   s = drain(act(s, 0, { type: 'cast', id: find(s, 'Winds of Change') }));
   assert.deepEqual(s.players.map(p => p.hand.length), [2, 1, 0], 'each player draws as many as they shuffled away');
-  assert.deepEqual(s.players.map(p => p.hand.map(id => ch(s, s.objs[id]).name).every(n => n === 'Wastes')), [true, true, true]);
+  const forests = p => [...p.hand, ...p.library].filter(id => ch(s, s.objs[id]).name === 'Forest').length;
+  assert.deepEqual(s.players.map(forests), [2, 1, 0], 'shuffled into the library (Shuffle$ True), maybe drawn again');
 
   s = table([{ hand: ['Rakdos Charm'], battlefield: ['Grizzly Bears', 'Grizzly Bears', 'Badlands', 'Badlands'] }, { battlefield: ['Hill Giant'] }]);
   s = passRound(act(s, 0, { type: 'cast', id: find(s, 'Rakdos Charm') }));
@@ -812,4 +813,44 @@ test('blocks: looking at hidden cards (MayLookAt: Courser of Kruphix reveals, Vi
   assert.deepEqual(view(s, 0).players[0].seen, [s.players[0].library[0]]);
   assert.deepEqual(view(s, 1).players[0].seen, [], 'hidden from the others');
   assert.equal(view(s, 1).objs[s.players[0].library[0]], undefined);
+});
+
+test('blocks: ChangeZone alternatives (Dina\'s Guidance: hand or graveyard), face-down exile (406.3, Praetor\'s Grasp), same controller (Carrion Beetles)', () => {
+  let s = table([{ hand: ['Dina\'s Guidance'], battlefield: ['Swamp', 'Forest', 'Forest'], library: ['Grizzly Bears', 'Island'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Dina\'s Guidance') });
+  while (s.decision?.ask.kind !== 'choose') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [find(s, 'Grizzly Bears', 'library')]);
+  assert.equal(s.decision.ask.kind, 'mode');
+  assert.deepEqual(s.decision.ask.options.map(o => o.label), ['Hand', 'Friedhof']);
+  s = drain(answer(s, [1]));
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
+
+  s = table([{ hand: ['Praetor\'s Grasp'], battlefield: [...lands('Swamp', 3), 'Mountain'] }, { library: ['Shock', 'Island'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Praetor\'s Grasp') });
+  while (s.decision?.ask.kind !== 'choose') s = s.decision ? answerDefault(s) : pass(s);
+  s = drain(answer(s, [find(s, 'Shock', 'library')]));
+  const ex = s.exile.find(id => s.objs[id].hidden);
+  assert.ok(ex != null, 'exiled face down');
+  assert.notEqual(view(s, 1).objs[ex]?.ch.name, 'Shock', 'its owner can\'t see it');
+  assert.equal(view(s, 0).objs[ex].real.name, 'Shock', 'you may look at it');
+  s.turn.priority = 0;
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === ex), 'you may cast it');
+  s = drain(answer(act(s, 0, { type: 'cast', id: ex }), ['p1']));
+  assert.equal(s.players[1].life, 38);
+  assert.deepEqual(leaks(s, view(s, 0)), []);
+
+  s = table([{ battlefield: ['Carrion Beetles', ...lands('Swamp', 3)], graveyard: ['Shock'] }, { graveyard: ['Island', 'Forest'] }]);
+  s = act(s, 0, { type: 'activate', id: find(s, 'Carrion Beetles'), ab: 'A0' });
+  while (s.decision?.ask.kind !== 'choose' || !s.decision.ask.target) s = answerDefault(s);
+  assert.throws(() => answer(s, [find(s, 'Shock', 'graveyard'), find(s, 'Island', 'graveyard')]), /denselben Beherrscher/);
+  s = drain(answer(s, [find(s, 'Island', 'graveyard'), find(s, 'Forest', 'graveyard')]));
+  assert.equal(s.players[1].graveyard.length, 0);
+});
+
+test('blocks: a tutor to the top shuffles first (701.23, Vampiric Tutor)', () => {
+  let s = table([{ hand: ['Vampiric Tutor'], battlefield: ['Swamp'], library: ['Island', 'Island', 'Island', 'Grizzly Bears', 'Island'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Vampiric Tutor') });
+  while (s.decision?.ask.kind !== 'choose') s = s.decision ? answerDefault(s) : pass(s);
+  s = drain(answer(s, [find(s, 'Grizzly Bears', 'library')]));
+  assert.equal(ch(s, s.objs[s.players[0].library[0]]).name, 'Grizzly Bears');
 });

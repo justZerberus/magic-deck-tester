@@ -1,7 +1,9 @@
 // ChangeZone / ChangeZoneAll: search, tutor, bounce, exile, reanimate (400, 701.23 search).
 import { effect, affectedObjects, affectedPlayers } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
-import { move } from '../../zones.js';
+import { move, ZONE } from '../../zones.js';
+import { enterAttacking } from '../../combat.js';
+import { int } from '../../rng.js';
 import { shuffleLibrary, isPlayerRef, seatOf, attach, addCounters } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch, log } from '../../state.js';
@@ -14,18 +16,32 @@ const Z = { Library: 'library', Hand: 'hand', Graveyard: 'graveyard', Battlefiel
 const zones = v => (v || '').split(',').map(z => Z[z.trim()]).filter(Boolean);
 
 function moveOpts(s, sa, p) {
-  return { tapped: p.Tapped === 'True', pos: p.LibraryPosition === '-1' ? 'bottom' : 'top', ctrl: p.GainControl ? sa.ctrl : undefined, by: sa.src };
+  return { tapped: p.Tapped === 'True', pos: p.LibraryPosition === '-1' ? 'bottom' : 'top', ctrl: p.GainControl ? sa.ctrl : undefined, by: sa.src,
+    faceDown: p.ExileFaceDown === 'True' && p.Destination === 'Exile' ? '@facedown' : undefined }; // 406.3: exiled face down
+}
+
+/** "… into your hand or on the bottom of your library" (DestinationAlternative): the owner, or AlternativeDecider, chooses. */
+function destination(s, sa, p, ids) {
+  const main = { dest: Z[p.Destination], pos: p.LibraryPosition === '-1' ? 'bottom' : 'top' };
+  if (!p.DestinationAlternative || !ids.length) return main;
+  const alt = { dest: Z[p.DestinationAlternative], pos: p.LibraryPositionAlternative === '-1' ? 'bottom' : 'top' };
+  const seat = p.AlternativeDecider ? defined(s, sa, p.AlternativeDecider).filter(isPlayerRef).map(seatOf)[0] : s.objs[ids[0]]?.owner ?? sa.ctrl;
+  if (seat == null) return main;
+  const label = d => (d.dest === 'library' ? `Bibliothek ${d.pos === 'bottom' ? 'unten' : 'oben'}` : ZONE[d.dest]);
+  const [i] = ask(s, { seat, kind: 'mode', prompt: `${ids.map(id => ch(s, s.objs[id]).name).join(', ')}: wohin?`, options: [main, alt].map((d, i) => ({ i, label: label(d) })), min: 1, max: 1, default: [0] });
+  return i ? alt : main;
 }
 
 function moveAll(s, sa, p, ids) {
-  const dest = Z[p.Destination], out = [], from = [];
+  const { dest, pos } = destination(s, sa, p, ids), out = [], from = [];
+  if (p.ForgetOtherRemembered) sa.remembered.length = 0;
   if (p.Duration === 'UntilHostLeavesPlay' && s.objs[sa.src]?.zone !== 'battlefield') return out; // 610.3a/b: it already left
   if (dest === 'library' && p.Reorder === 'True' && ids.length > 1) // "in any order": the first chosen ends on top
     ids = [...ask(s, { seat: sa.ctrl, kind: 'order', prompt: 'Reihenfolge (erste = oberste)', options: ids, default: ids })].reverse();
   const tf = p.Transformed === 'True' && dest === 'battlefield';
   for (const id of ids) {
     if (tf && def(s.objs[id]?.def)?.mode !== 'DoubleFaced') continue; // 712.11a: a card that isn't double-faced stays where it is
-    const old = s.objs[id]?.zone, n = move(s, id, dest, { ...moveOpts(s, sa, p), face: tf ? 1 : undefined });
+    const old = s.objs[id]?.zone, n = move(s, id, dest, { ...moveOpts(s, sa, p), pos, face: tf ? 1 : undefined });
     if (n) { out.push(n.id); from.push(old); }
     // shortcut: the counters are put on right after the move, not as it enters (122.6); same events, but an "enters" replacement can't see them yet
     if (n && p.WithCountersType) for (const type of p.WithCountersType.split(',')) addCounters(s, n.id, type.trim(), amount(s, sa, p.WithCountersAmount ?? 1));
@@ -42,6 +58,15 @@ function moveAll(s, sa, p, ids) {
   const live = out.filter(id => s.objs[id]?.zone === 'battlefield');
   if (p.StaticEffect && live.length) s.effects.push({ ts: s.ts++, ids: live, mod: modOf(s, sa, svarParams(sa.svars[p.StaticEffect])), until: null }); // "that creature is a Vampire in addition …"
   if (p.ForgetChanged) sa.remembered = sa.remembered.filter(r => !ids.includes(r));
+  if (p.Attacking && p.Attacking !== 'False' && dest === 'battlefield') for (const id of live) // 508.4: attacking what the source attacks, or the player named
+    enterAttacking(s, id, s.objs[id].ctrl, p.Attacking === 'True' ? s.combat?.attackers[sa.src]?.target : defined(s, sa, p.Attacking)[0]);
+  if (p.AttachedTo && dest === 'battlefield') for (const id of live) { // "put onto the battlefield attached to …" (303.4f)
+    let opts;
+    try { opts = defined(s, sa, p.AttachedTo); } catch { opts = s.battlefield.filter(c => valid(s, c, p.AttachedTo, sa)); }
+    opts = opts.filter(r => r !== id && (isPlayerRef(r) || s.objs[r]?.zone === 'battlefield'));
+    const [to] = opts.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Anlegen an', options: opts, min: 1, max: 1, default: opts.slice(0, 1) }) : opts;
+    if (to != null) attach(s, id, to);
+  }
   if (p.AttachAfter && dest === 'battlefield') for (const id of out) { // "… and attach it to a creature you control"
     const opts = s.battlefield.filter(c => c !== id && valid(s, c, p.AttachAfter, sa));
     const [to] = opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Anlegen an', options: opts, min: 0, max: 1, default: opts.slice(0, 1) }) : [];
@@ -52,13 +77,16 @@ function moveAll(s, sa, p, ids) {
 
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal', 'Imprint',
   'RememberChanged', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
-  'ShareLandType', 'Reorder', 'ForgetChanged', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed'], (s, sa, p) => {
-  const origins = zones(p.Origin);
+  'ShareLandType', 'Reorder', 'ForgetChanged', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
+  'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames',
+  'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'TargetsWithDefinedController', 'NoShuffle'], (s, sa, p) => {
+  // shortcut: OriginAlternative zones are always searched together with Origin (Forge asks first), fine for "library and/or graveyard"
+  const origins = [...zones(p.Origin), ...zones(p.OriginAlternative)];
   const targetsPlayers = p.ValidTgts && (sa.targets[sa.cur] || []).some(isPlayerRef);
   if ((p.ValidTgts && !targetsPlayers) || (p.Defined && !p.DefinedPlayer)) { // Hidden$ with Defined$: those cards (Forge)
     const ids = affectedObjects(s, sa, p).filter(id => s.objs[id] && (!origins.length || origins.includes(s.objs[id].zone)));
     if (p.Optional && ids.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Ausführen?', default: true })) return;
-    moveAll(s, sa, p, ids);
+    shuffleInto(s, sa, p, moveAll(s, sa, p, ids));
     return;
   }
   // hidden zones: the player chooses among the matching cards (701.23b: may fail to find in a hidden zone)
@@ -72,12 +100,25 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
     const hidden = origins.includes('library') || origins.includes('hand');
     const min = p.AnyNumber ? 0 : p.Mandatory || !hidden ? n : 0;
     const share = p.ShareLandType === 'True' ? ids => ids.length < 2 || ch(s, s.objs[ids[0]]).subtypes.some(t => ids.every(id => ch(s, s.objs[id]).subtypes.includes(t))) : null;
-    const pick = ask(s, { seat: chooser, kind: 'choose', prompt: `${p.ChangeTypeDesc || p.ChangeType || 'Karte'}: ${n} wählen`, options: cands, min, max: n,
-      default: share ? sameName(s, cands, n) : pickDefault(s, cands, n), validate: share && (v => (share(v) ? null : 'Die Karten müssen einen Landtyp gemeinsam haben')) });
+    const names = v => new Set(v.map(id => ch(s, s.objs[id]).name)).size === v.length;
+    let pick;
+    if (p.AtRandom) { const left = [...cands]; pick = Array.from({ length: n }, () => left.splice(int(s, left.length), 1)[0]); }
+    else pick = ask(s, { seat: chooser, kind: 'choose', prompt: `${p.ChangeTypeDesc || p.ChangeType || 'Karte'}: ${n} wählen`, options: cands, min, max: n,
+      default: share ? sameName(s, cands, n) : pickDefault(s, cands, n),
+      validate: v => (share && !share(v) ? 'Die Karten müssen einen Landtyp gemeinsam haben' : p.DifferentNames && !names(v) ? 'Die Karten müssen verschiedene Namen haben' : null) });
+    const searched = origins.includes('library') && p.Shuffle !== 'False' && !p.NoShuffle; // 701.23a
+    if (searched && Z[p.Destination] === 'library') shuffleLibrary(s, seat); // "then shuffle and put that card on top": shuffle first
     moveAll(s, sa, p, pick);
-    if (origins.includes('library') && p.Shuffle !== 'False') shuffleLibrary(s, seat); // 701.23a
+    if (searched && Z[p.Destination] !== 'library') shuffleLibrary(s, seat);
   }
 });
+
+/** "Shuffle them into their owners' libraries" (Defined cards, Shuffle$ True). */
+function shuffleInto(s, sa, p, out) {
+  if (Z[p.Destination] !== 'library' || p.Shuffle !== 'True' || p.NoShuffle) return;
+  const seats = p.TargetsWithDefinedController ? defined(s, sa, p.TargetsWithDefinedController).filter(isPlayerRef).map(seatOf) : out.map(id => s.objs[id]?.owner).filter(x => x != null);
+  for (const seat of new Set(seats)) shuffleLibrary(s, seat);
+}
 
 /** Default pick for "cards that share a land type": the name with the most copies. */
 function sameName(s, ids, n) {
@@ -97,7 +138,7 @@ effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuf
   const ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.filter(pl => !whose || whose.includes(pl.seat)).flatMap(pl => pl[z])
     : s[z].filter(id => !whose || whose.includes(s.objs[id].ctrl))))
     .filter(id => !p.ChangeType || valid(s, id, p.ChangeType, sa));
-  moveAll(s, sa, p, ids);
+  shuffleInto(s, sa, p, moveAll(s, sa, p, ids));
   if (origins.includes('library') && p.Shuffle === 'True') for (const pl of s.players) if (!pl.lost) shuffleLibrary(s, pl.seat);
 });
 

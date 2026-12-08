@@ -384,9 +384,12 @@ function xMax(s, seat, parts, src, spell = null) {
 }
 const hasX = parts => manaOf(parts).includes('X') || parts.some(x => x.kind !== 'mana' && x.n === 'X');
 
+/** A face-down card outside the battlefield (exiled face down, 406.3) as the card it is: what can be played from it. */
+const faceUp = o => (o?.hidden && o.zone !== 'battlefield' ? { ...o, def: o.hidden.def, face: o.hidden.face, hidden: undefined } : o);
+
 /** 601.2 */
 function castSpell(s, seat, a) {
-  const o = s.objs[a.id];
+  const o = faceUp(s.objs[a.id]);
   if (!o) throw new Illegal('Karte nicht gefunden.');
   if (a.manual) {
     const opt = manualCast(s, seat, o, a.face ?? 0);
@@ -402,7 +405,7 @@ function castSpell(s, seat, a) {
 
 /** Cast a spell while another resolves (Forge Play$, 608.2g): timing doesn't matter; free: without paying its mana cost (118.9). */
 hooks.castNow = (s, seat, id, { free = false, check = false, extra = {}, alt = undefined } = {}) => {
-  const o = s.objs[id];
+  const o = faceUp(s.objs[id]);
   for (const opt of spellOptions(s, o).filter(x => x.type === 'cast' && x.alt === alt)) {
     const face = def(o.def).faces[opt.face];
     let parts = spellCost(s, o, face, opt.ab, o.zone, alt);
@@ -662,7 +665,7 @@ function turnUp(s, seat, a) {
 
 /** 305: playing a land is a special action (116.2a). */
 function playLand(s, seat, a) {
-  const o = s.objs[a.id];
+  const o = faceUp(s.objs[a.id]);
   const opt = o && spellOptions(s, o).find(x => x.type === 'play' && x.face === (a.face ?? 0));
   if (!opt || !(o.zone === 'hand' && o.owner === seat || o.zone !== 'hand' && mayPlay(s, seat, o.id)) || !sorceryTime(s, seat)) throw new Illegal('Land kann jetzt nicht gespielt werden.');
   if (s.players[seat].landsPlayed >= landLimit(s, seat)) throw new Illegal('Du hast in diesem Zug schon ein Land gespielt.'); // 305.2
@@ -928,7 +931,7 @@ function actionsOf(s, seat) {
   const others = may.length ? [...s.exile, ...s.players.filter(x => x !== p).flatMap(x => x.graveyard), ...s.players.map(x => x.library[0]).filter(id => id != null)] : []; // 601.3b: cards you may play from elsewhere (top of a library: Courser of Kruphix)
   const adventures = s.exile.filter(id => (s.objs[id].onAdventure || s.objs[id].prepareOf != null) && s.objs[id].owner === seat && !others.includes(id)); // 716.3d, 723.3c
   for (const id of [...p.hand, ...p.graveyard, ...s.command.filter(id => s.objs[id].owner === seat), ...others, ...adventures]) {
-    const o = s.objs[id];
+    const o = faceUp(s.objs[id]);
     for (const opt of spellOptions(s, o)) {
       const name = def(o.def).faces[opt.face].name;
       if (opt.type === 'play') {
