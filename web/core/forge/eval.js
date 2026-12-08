@@ -343,9 +343,10 @@ function countExpr(s, sa, expr) {
 /** For a dies trigger, "its power" is the power it last had on the battlefield (603.10a). */
 const lkiFirst = (s, sa, kind, r) => (kind === 'TriggeredCard' && sa.trig?.CardLKICopy?.[0] != null && s.lki[sa.trig.CardLKICopy[0]] ? sa.trig.CardLKICopy[0] : r);
 
-const cardStat = (s, sa, refs, stat) => {
+const cardStat = (s, sa, refs, stat, arg = '') => {
   const o = refs.map(r => obj(s, r)).find(Boolean);
   if (!o) return 0;
+  if (stat === 'CardCounters') { const k = arg.replace(/^\./, '').trim(); return k === 'ALL' ? Object.values(o.counters || {}).reduce((a, b) => a + b, 0) : o.counters?.[k] || 0; }
   const c = view(s, o);
   return stat === 'CardPower' ? c.p ?? 0 : stat === 'CardToughness' ? c.t ?? 0 : stat === 'CardManaCost' ? c.cmc : stat === 'CardNumColors' ? c.colors.length : 0;
 };
@@ -356,6 +357,10 @@ function countBase(s, sa, e) {
   const [, kind, what, arg] = m;
   if (kind === 'Count') {
     switch (what) {
+      case 'Devotion': case 'DevotionDual': { // 700.5: mana symbols of the color(s) among the mana costs of permanents you control
+        const cols = arg.replace(/^\./, '').split('.').map(w => (w === 'Chosen' ? chosenOf(s, sa).color : COLORS[w])).filter(Boolean);
+        return s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl).flatMap(id => ch(s, s.objs[id]).face?.cost || []).filter(sym => sym.split('/').some(x => cols.includes(x))).length;
+      }
       case 'xPaid': return sa.x || obj(s, sa.src)?.x || 0; // a trigger reads its source's X (Forge: the host card)
       case 'TriggerRememberAmount': return sa.rememberedNumber ?? 0;
       case 'IfCastInOwnMainPhase': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.mainPhase ? +a : +b; } // "Count$IfCastInOwnMainPhase.2.1"
@@ -405,7 +410,7 @@ function countBase(s, sa, e) {
     const refs = triggered(s, sa, kind) || [];
     if (what === 'CardsInHand') return refs.filter(isPlayerRef).reduce((n, r) => n + s.players[seatOf(r)].hand.length, 0);
     if (what === 'LifeTotal') return refs.filter(isPlayerRef).reduce((n, r) => n + s.players[seatOf(r)].life, 0);
-    return cardStat(s, sa, refs.map(r => lkiFirst(s, sa, kind, r)), what.replace(/LKI$/, ''));
+    return cardStat(s, sa, refs.map(r => lkiFirst(s, sa, kind, r)), what.replace(/LKI$/, ''), arg);
   }
   if (kind === 'ParentTargeted') return cardStat(s, sa, sa.parentTargets?.() || [], what);
   if (kind === 'Sacrificed') return cardStat(s, sa, sa.sacrificed || [], what); // sacrificed as a cost, read via LKI
@@ -427,7 +432,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
   'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
   ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal', 'HasPropertyisMonarch', ...PLAYER_DAMAGE.map(p => `HasProperty${p}`)].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
-  'count:CardCounters', 'count:LifeYouGainedThisTurn', 'count:Kicked', 'count:ThisTurnCast', 'count:StormCount',
+  'count:CardCounters', 'count:Devotion', 'count:DevotionDual', ...['TriggeredCard', 'Targeted', 'Remembered'].map(k => `count:${k}.CardCounters`), 'count:LifeYouGainedThisTurn', 'count:Kicked', 'count:ThisTurnCast', 'count:StormCount',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered', 'count:Morbid', 'count:Party', 'valid:DamagedBy', ...PLAYER_DAMAGE.map(p => `valid:${p}`));
 support(...['greatestPower', 'leastPower', 'leastToughness'].flatMap(x => ['', 'You', 'Remembered', 'Targeted', 'Opponent', 'TriggeredPlayer', 'TriggeredDefendingPlayer'].map(d => `valid:${x}${d && `ControlledBy${d}`}`)));

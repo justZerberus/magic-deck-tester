@@ -831,6 +831,7 @@ function payable(s, seat, parts, src, spell) {
       case 'ExileFromHand': case 'Reveal': if (costChoices(s, seat, x, src).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'Draw': break; // 119? drawing from an empty library is allowed (704.5b later)
       case 'SubCounter': if (!o || (o.counters?.[x.counter] || 0) < num(x.n)) return false; break;
+      case 'RemoveAnyCounter': if (counterHolders(s, seat, x, src).reduce((a, id) => a + counterKinds(s, id, x.counter).reduce((b, k) => b + s.objs[id].counters[k], 0), 0) < num(x.n)) return false; break;
       case 'AddCounter': if (!o) return false; break;
       default: return false; // unknown cost part: not payable automatically
     }
@@ -856,6 +857,10 @@ function costChoices(s, seat, x, src) {
   return s.battlefield.filter(id => s.objs[id].ctrl === seat && valid(s, id, v, sa));
 }
 
+/** RemoveAnyCounter: kinds of counters on a permanent that qualify ("Any": every kind), and the permanents that have them. */
+const counterKinds = (s, id, type) => Object.entries(s.objs[id]?.counters || {}).filter(([k, n]) => n > 0 && (type === 'Any' || k === type)).map(([k]) => k);
+const counterHolders = (s, seat, x, src) => (x.self ? [src].filter(id => s.objs[id]) : costChoices(s, seat, x, src)).filter(id => counterKinds(s, id, x.counter).length);
+
 /** Pay a cost: mana first (601.2g: mana abilities), then the other parts. */
 function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   if (!canPay(s, seat, parts, src, spell)) throw new Illegal(`${label}: Kosten können nicht bezahlt werden.`);
@@ -870,6 +875,14 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
       case 'PayLife': loseLife(s, seat, n); break; // 119.4
       case 'PayEnergy': s.players[seat].counters.ENERGY -= n; break;
       case 'SubCounter': o.counters[part.counter] -= n; break;
+      case 'RemoveAnyCounter': for (let i = 0; i < n; i++) { // one at a time: from which permanent, then which kind
+        const opts = counterHolders(s, seat, part, src);
+        const [id] = opts.length > 1 ? ask(s, { seat, kind: 'choose', prompt: `${label}: eine Marke entfernen von`, options: opts, min: 1, max: 1, default: opts.slice(0, 1) }) : opts;
+        const kinds = counterKinds(s, id, part.counter);
+        const k = kinds.length > 1 ? kinds[ask(s, { seat, kind: 'mode', prompt: `${label}: welche Marke?`, options: kinds.map((label, i) => ({ i, label })), min: 1, max: 1, default: [0] })[0]] : kinds[0];
+        s.objs[id].counters[k]--;
+        s.events.push({ type: 'CounterRemoved', card: id, kind: k, amount: 1 });
+      } break;
       case 'AddCounter': addCounters(s, o.id, part.counter, n); break;
       case 'Draw': draw(s, seat, n); break;
       case 'Crew': {

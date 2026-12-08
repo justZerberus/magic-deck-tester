@@ -1050,3 +1050,27 @@ test('blocks: station (702.184) and STATION N+ (722.2, Atmospheric Greenhouse)',
   assert.deepEqual([c.types.includes('Creature'), c.p, c.t, c.keywords.includes('Flying')], [true, 5, 4, true]);
   assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === ship), 'no other untapped creature');
 });
+
+test('blocks: TriggeredCard$CardCounters (Chasm Skulker), devotion (700.5), RemoveAnyCounter cost, exile instead of dying (Anger of the Gods)', () => {
+  let s = table([{ battlefield: ['Chasm Skulker'] }, {}]);
+  s.objs[find(s, 'Chasm Skulker')].counters.P1P1 = 3;
+  destroy(s, find(s, 'Chasm Skulker'));
+  s = drain(s);
+  assert.equal(s.battlefield.filter(id => s.objs[id].token).length, 3, 'counters it had (LKI)');
+
+  s = table([{ hand: ['Aspect of Hydra'], battlefield: ['Grizzly Bears', 'Craw Wurm', 'Forest'] }, {}]);
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Aspect of Hydra') }), [find(s, 'Grizzly Bears')]));
+  assert.equal(ch(s, s.objs[find(s, 'Grizzly Bears')]).p, 5, '{1}{G} and {4}{G}{G}: devotion 3');
+
+  s = table([{ battlefield: ['Burdened Stoneback', 'Plains', 'Plains'] }, {}]);
+  const giant = find(s, 'Burdened Stoneback');
+  s.objs[giant].counters.M1M1 = 2;
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === giant)));
+  assert.equal(s.objs[giant].counters.M1M1, 1);
+  assert.ok(ch(s, s.objs[giant]).keywords.includes('Indestructible'));
+
+  s = table([{ hand: ['Anger of the Gods'], battlefield: ['Grizzly Bears', ...lands('Mountain', 3)] }, { battlefield: ['Grizzly Bears'] }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Anger of the Gods') }));
+  assert.equal(s.exile.length, 2, 'both Bears exiled');
+  assert.equal(s.players[1].graveyard.length, 0);
+});
