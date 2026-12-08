@@ -167,6 +167,23 @@ function ownStatics(s, id, mode) {
     .map(st => ({ src: o, st, sa: runtime(s, { src: id, ctrl: o.ctrl ?? o.owner, def: o.def, face: o.face, ability: true }) }))
     .filter(x => { try { return conditionsHold(s, x.sa, x.st); } catch { return false; } });
 }
+/**
+ * Hidden cards seat may look at (Continuous MayLookAt$ You: the static's controller, Player: everyone, i.e. revealed):
+ * the top of libraries, hands ("play with your hand revealed"), face-down exiled cards.
+ * shortcut: only the top card of each library is checked (every such card says TopLibrary), extend for "top X"
+ */
+export function mayLookAt(s, seat) {
+  const tops = s.players.map(p => p.library[0]).filter(id => id != null);
+  const zone = { Library: tops, Hand: s.players.flatMap(p => p.hand), Exile: s.exile };
+  const out = new Set();
+  for (const { st, sa } of [...activeStatics(s, 'Continuous'), ...tops.flatMap(id => ownStatics(s, id, 'Continuous'))]) {
+    if (!st.MayLookAt || (st.MayLookAt !== 'Player' && sa.ctrl !== seat)) continue;
+    for (const id of zone[st.AffectedZone] || []) { try { if (!st.Affected || valid(s, id, st.Affected, sa)) out.add(id); } catch { /* unsupported: hidden */ } }
+  }
+  return out;
+}
+support('static:Continuous.MayLookAt');
+
 const statics = (s, mode, id) => [...activeStatics(s, mode), ...(id != null ? ownStatics(s, id, mode) : [])];
 const who = (s, seat, sa, v) => !v || valid(s, playerRef(seat), v, sa);
 

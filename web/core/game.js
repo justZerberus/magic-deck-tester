@@ -925,7 +925,7 @@ function actionsOf(s, seat) {
   const out = [{ type: 'pass', label: 'Weiter' }];
   const p = s.players[seat];
   const may = mayPlayStatics(s);
-  const others = may.length ? [...s.exile, ...s.players.filter(x => x !== p).flatMap(x => x.graveyard)] : []; // 601.3b: cards you may play from elsewhere
+  const others = may.length ? [...s.exile, ...s.players.filter(x => x !== p).flatMap(x => x.graveyard), ...s.players.map(x => x.library[0]).filter(id => id != null)] : []; // 601.3b: cards you may play from elsewhere (top of a library: Courser of Kruphix)
   const adventures = s.exile.filter(id => (s.objs[id].onAdventure || s.objs[id].prepareOf != null) && s.objs[id].owner === seat && !others.includes(id)); // 716.3d, 723.3c
   for (const id of [...p.hand, ...p.graveyard, ...s.command.filter(id => s.objs[id].owner === seat), ...others, ...adventures]) {
     const o = s.objs[id];

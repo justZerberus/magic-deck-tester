@@ -1,7 +1,7 @@
 // What one player may see (docs/PLAN.md §2.6): other hands and all libraries hidden, no random seed, no replay base.
 import { ch } from './state.js';
 import { legalActions } from './game.js';
-import { readOnly } from './statics.js';
+import { readOnly, mayLookAt } from './statics.js';
 import { def } from './db.js';
 import { manaSources } from './mana.js';
 
@@ -20,12 +20,14 @@ function viewOf(s, seat) {
   const d = s.decision, mine = d && d.seat === seat;
   const ids = new Set([...s.battlefield, ...s.stack, ...s.exile, ...s.command, ...s.players.flatMap(p => p.graveyard),
     ...(seat != null ? s.players[seat].hand : [])]);
+  const peek = seat != null ? mayLookAt(s, seat) : new Set();
+  for (const id of peek) ids.add(id);
   if (mine) for (const x of [...(d.ask.options || []), ...(d.ask.reveal || [])]) if (s.objs[x?.id ?? x]) ids.add(x?.id ?? x); // searched or revealed cards
   const objs = {}, cards = {};
   for (const id of ids) {
     const o = s.objs[id];
     if (!o) continue;
-    if (o.hidden && o.ctrl !== seat) { const { hidden, card, ...rest } = o; objs[id] = { ...rest, card: null, ch: chars(s, o) }; continue; } // 708.5: only its controller may look at it
+    if (o.hidden && o.ctrl !== seat && !peek.has(id)) { const { hidden, card, ...rest } = o; objs[id] = { ...rest, card: null, ch: chars(s, o) }; continue; } // 708.5: only its controller may look at it
     objs[id] = { ...o, ch: chars(s, o), ...(o.hidden && { real: chars(s, { ...o, ...o.hidden }) }) };
     if (o.card) cards[o.card] = s.cards[o.card];
   }
@@ -33,6 +35,7 @@ function viewOf(s, seat) {
   return {
     seat,
     players: s.players.map(p => ({ ...p, library: p.library.length, hand: p.seat === seat ? [...p.hand] : p.hand.length,
+      seen: [...p.library.slice(0, 1), ...(p.seat === seat ? [] : p.hand)].filter(id => peek.has(id)), // top of library, revealed hand cards
       settings: p.seat === seat ? p.settings : undefined })),
     battlefield: [...s.battlefield], stack: [...s.stack], exile: [...s.exile], command: [...s.command],
     objs, cards, turn: { ...s.turn }, combat: s.combat, log: s.log.slice(-100), over: s.over, winner: s.winner,

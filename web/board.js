@@ -366,6 +366,8 @@ export function Board({ v, send, onExit, onRestart, bots }) {
   const cmdDamage = p => Math.max(0, ...Object.values(p.cmdDamage || {}));
   const graveyard = p => setZone({ title: `Friedhof: ${p.name}`, ids: [...p.graveyard].reverse() });
   const commanders = seat => v.command.filter(id => v.objs[id].owner === seat && !v.objs[id].effect);
+  /** Hidden cards this player may look at (top of library, revealed hands): MayLookAt. */
+  const seen = p => (p.seen || []).map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${setSheet} sel=${v.actions.some(a => same(a.id, id))} />`);
   const waitingFor = v.decision && !ask ? v.decision.seat : null;
   const last = v.log.at(-1);
   const targets = o => { const t = Object.values(o.targets || {}).flat(); return t.length ? ` → ${t.map(r => nameOf(v, r)).join(', ')}` : ''; };
@@ -386,6 +388,7 @@ export function Board({ v, send, onExit, onRestart, bots }) {
           <b>${t.priority === p.seat && !v.decision ? '◆ ' : ''}${p.name}</b>
           <span>❤ ${p.life}${p.poison ? ` ☠${p.poison}` : ''}${cmdDamage(p) ? ` ♛${cmdDamage(p)}` : ''}${p.monarch ? html` <span title="Monarch">👑</span>` : ''}</span>
           ${!p.dummy && html`<span class="muted small">✋${typeof p.hand === 'number' ? p.hand : p.hand.length} · 📚${p.library}</span>`}
+          ${seen(p)}
           ${p.graveyard.length > 0 && html`<button class="small" onClick=${() => graveyard(p)}>Friedhof ${p.graveyard.length}</button>`}
           ${commanders(p.seat).map(id => html`<button class="small" onClick=${() => setSheet(id)}>♛ ${nameOf(v, id)}</button>`)}
         </div>
@@ -398,6 +401,7 @@ export function Board({ v, send, onExit, onRestart, bots }) {
         <div class="seat-head">
           <b>${t.priority === me.seat && !v.decision ? '◆ ' : ''}${me.name}</b>
           <span class="muted small">📚${me.library}</span>
+          ${seen(me)}
           ${POOL.some(c => me.pool[c]) && html`<span>${POOL.filter(c => me.pool[c]).map(c => html`<${Sym} s=${c} />${me.pool[c]} `)}</span>`}
           ${me.restricted?.length > 0 && html`<span title=${`Nur für: ${me.restricted.map(r => r.valid).join(' · ')}`}>${me.restricted.map(r => html`<${Sym} s=${r.c} />`)}*</span>`}
           <button class="small" onClick=${() => graveyard(me)}>Friedhof ${me.graveyard.length}</button>

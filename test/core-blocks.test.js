@@ -9,6 +9,7 @@ import { canBlock } from '../web/core/combat.js';
 import { valid, amount } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
 import { cantAttack } from '../web/core/statics.js';
+import { leaks } from '../web/core/invariants.js';
 
 const lands = (name, n) => Array(n).fill(name);
 const settle = s => { while (s.decision) s = answerDefault(s); return s; };
@@ -795,4 +796,20 @@ test('blocks: blocking requirements (509.1c: Prized Unicorn, Lure via AddHiddenK
   s = attack(s, [find(s, 'Grizzly Bears')]);
   assert.deepEqual(s.decision.ask.default, [{ id: find(s, 'Llanowar Elves'), attacker: find(s, 'Grizzly Bears') }]);
   assert.throws(() => answer(s, []), /muss geblockt/);
+});
+
+test('blocks: looking at hidden cards (MayLookAt: Courser of Kruphix reveals, Vizier of the Menagerie only for you)', () => {
+  let s = table([{ battlefield: ['Courser of Kruphix'], library: ['Forest', 'Island'] }, {}]);
+  const top = s.players[0].library[0];
+  for (const seat of [0, 1]) {
+    const v = view(s, seat);
+    assert.deepEqual(v.players[0].seen, [top]);
+    assert.equal(v.objs[top].ch.name, 'Forest');
+    assert.deepEqual(leaks(s, v), []);
+  }
+  assert.ok(view(s, 0).actions.some(a => a.type === 'play' && a.id === top), 'play lands from the top');
+  s = table([{ battlefield: ['Vizier of the Menagerie'], library: ['Grizzly Bears'] }, {}]);
+  assert.deepEqual(view(s, 0).players[0].seen, [s.players[0].library[0]]);
+  assert.deepEqual(view(s, 1).players[0].seen, [], 'hidden from the others');
+  assert.equal(view(s, 1).objs[s.players[0].library[0]], undefined);
 });
