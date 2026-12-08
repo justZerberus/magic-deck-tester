@@ -1587,3 +1587,17 @@ test('blocks: "activate only during your upkeep" (ActivationPhases)', () => {
   const at = step => { const s = table([{ battlefield: ['Augur of Skulls'] }, { hand: ['Island', 'Island'] }], { step }); return legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'Augur of Skulls') && /abwerfen|discard/i.test(a.label)); };
   assert.deepEqual([at('upkeep'), at('main1')], [true, false]);
 });
+
+test('blocks: Threshold count, Metalcraft trigger, colors among permanents, NonRememberedController (Cabal Ritual, Inventors\' Fair, Faeburrow Elder, Plaguecrafter)', () => {
+  let c = table([{ hand: ['Cabal Ritual'], battlefield: lands('Swamp', 2), graveyard: lands('Island', 7) }, {}]);
+  c = drain(act(c, 0, { type: 'cast', id: find(c, 'Cabal Ritual') }));
+  assert.equal(c.players[0].pool.B, 5);
+  const f = table([{ battlefield: ['Faeburrow Elder', 'Llanowar Elves', 'Island'] }, {}]);
+  assert.equal(ch(f, f.objs[find(f, 'Faeburrow Elder')]).p, 2, 'green and blue');
+  let p = table([{ hand: ['Plaguecrafter'], battlefield: [...lands('Swamp', 3), 'Grizzly Bears'] }, { hand: ['Island'] }]);
+  p = drain(act(p, 0, { type: 'cast', id: find(p, 'Plaguecrafter') }));
+  assert.deepEqual([p.players[1].hand.length, p.players[0].hand.length], [0, 0], 'who sacrificed nothing discards');
+  let i = table([{ battlefield: ["Inventors' Fair", 'Sol Ring', 'Ornithopter', 'Ornithopter'] }, {}], { step: 'untap' });
+  for (let k = 0; k < 20 && i.turn.step !== 'draw'; k++) i = i.decision ? answerDefault(i) : pass(i);
+  assert.equal(i.players[0].life, 41);
+});

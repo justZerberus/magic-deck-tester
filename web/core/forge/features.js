@@ -104,7 +104,7 @@ function walk(p, kind, face, types, out, seen) {
     else if (pk === 'Type' && ids.includes('api:ChooseType')) out.add(`typelist:${v.trim()}`);
     else if (pk === 'Mode' && ids.includes('api:SetState')) out.add(`setstate:${v.trim()}`); // Flip, Unspecialize … are not done
     else if (pk === 'TargetType') { for (const x of v.split(',')) if (x.includes('.')) validFeats(x.trim(), types, out); } // "Spell.singleTarget"
-    else if (pk === 'Condition') out.add(`cond:${v}`);
+    else if (pk === 'Condition' || pk === 'Activation') out.add(`cond:${v.trim()}`);
     else if (pk === 'Duration' || pk === 'PumpDuration') out.add(`duration:${v.trim()}`); // when the effect ends (lasting() in ability.js)
     else if (pk === 'AddHiddenKeyword') for (const k of v.split(/\s*&\s*/)) out.add(`kw:HIDDEN ${k.trim()}`);
     else if (pk === 'AddKeyword' || pk === 'KW') for (const k of v.split(/\s*&\s*/)) out.add(`kw:${k.split(':')[0].replace(/ from .*$/, '')}`); // granted keywords must work too

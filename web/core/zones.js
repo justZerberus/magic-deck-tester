@@ -91,7 +91,7 @@ export function move(s, id, to, opts = {}) {
   s.objs[n.id] = n;
   if (to === 'battlefield') hooks.entering?.(s, n, o.zone); // 614.12
   s.events.push({ type: 'ChangesZone', id: n.id, old: id, origin: o.zone, destination: to });
-  if (o.zone === 'battlefield') s.left.push(id); // 603.10a look-back
+  if (o.zone === 'battlefield') { s.left.push(id); const t = thisTurn(s); if (!(t.leftCtrl ||= []).includes(o.ctrl)) t.leftCtrl.push(o.ctrl); } // 603.10a look-back; revolt
   const list = zoneOf(s, to, n.owner);
   if (to === 'library' && opts.pos !== 'bottom') list.unshift(n.id); // index 0 is the top
   else list.push(n.id); // stack: last is the top

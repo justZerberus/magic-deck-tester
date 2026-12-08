@@ -390,7 +390,7 @@ function castable(s, seat, o, opt, may) {
 
 /** The "only if …" parts of an ability or spell (Forge restrictions): checked when casting or activating, not on resolution. */
 function restriction(p) {
-  return { IsPresent: p.IsPresent, PresentCompare: p.PresentCompare, PresentZone: p.PresentZone, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare };
+  return { IsPresent: p.IsPresent, PresentCompare: p.PresentCompare, PresentZone: p.PresentZone, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare, Condition: p.Activation }; // "Activation$ Threshold"
 }
 
 const treeFor = (face, ab) => nodes(face, ab);
@@ -872,7 +872,7 @@ hooks.payUnless = (s, seat, costStr, sa, p) => {
 };
 
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
-  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases');
+  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.Activation');
 
 // ---------------------------------------------------------------------------------------------------------------
 // Costs (118, 601.2g–h)

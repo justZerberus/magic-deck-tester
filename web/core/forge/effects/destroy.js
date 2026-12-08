@@ -13,7 +13,7 @@ effect('Destroy', ['Defined', 'NoRegen', 'RememberDestroyed', 'Sacrifice'], (s, 
   remember(sa, p, out);
 });
 
-effect('DestroyAll', ['ValidCards', 'NoRegen', 'RememberDestroyed'], (s, sa, p) => {
+effect('DestroyAll', ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Zone'], (s, sa, p) => { // Zone$ Battlefield: the only zone permanents are destroyed in
   const ids = s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)); // 701.8: all at once
   const out = ids.map(id => destroy(s, id, p.NoRegen === 'True')).filter(Boolean).map(o => o.id);
   remember(sa, p, out);
