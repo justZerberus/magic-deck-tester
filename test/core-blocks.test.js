@@ -1582,3 +1582,8 @@ test('blocks: every creature type (Maskwood Nexus), hand size (Jin-Gitaxias), li
   assert.equal(s.players[0].life, 38, 'pay life equal to its mana value');
   assert.ok(legalActions(s, 0).some(a => a.type === 'play' && a.id === find(s, 'Forest')), 'lands from the top too');
 });
+
+test('blocks: "activate only during your upkeep" (ActivationPhases)', () => {
+  const at = step => { const s = table([{ battlefield: ['Augur of Skulls'] }, { hand: ['Island', 'Island'] }], { step }); return legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'Augur of Skulls') && /abwerfen|discard/i.test(a.label)); };
+  assert.deepEqual([at('upkeep'), at('main1')], [true, false]);
+});

@@ -7,7 +7,7 @@ import { move, vanish, phaseIn, hooks as zoneHooks } from './zones.js';
 import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave } from './sba.js';
-import { putOnStack, conditionHolds, triggersOf, tappedForMana } from './triggers.js';
+import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases } from './triggers.js';
 import { cantUntap } from './replace.js';
 import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
@@ -383,6 +383,7 @@ function castable(s, seat, o, opt, may) {
   if (aac) { if (!aac.length) return false; parts = withCost(parts, aac[0]); }
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
   const root = opt.ab ? paramsOf(face, opt.ab) : {};
+  if (root?.ActivationPhases && !inPhases(s.turn.step, root.ActivationPhases)) return false; // "cast this spell only during combat"
   return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null, o.id) : null))
     && conditionsHold(s, sa, restriction(root || {})); // "cast only if …"
 }
@@ -624,6 +625,7 @@ function activatable(s, seat, o, x) {
   if (p.ActivationLimit && (o.activated || 0) >= +p.ActivationLimit) return false;
   if (p.PlayerTurn && s.turn.active !== seat) return false;
   if (p.ActivationGameTypes && !p.ActivationGameTypes.split(',').includes('Commander')) return false; // this app only plays Commander (903)
+  if (p.ActivationPhases && !inPhases(s.turn.step, p.ActivationPhases)) return false; // "activate only during combat"
   if ((p.PowerUp || p.Exhaust) && o.once?.[x.ab]) return false; // 702.193a, 702.177a: only once
   if (p.ClassLevelUp && (o.classLevel || 1) !== +p.ClassLevelUp - 1) return false; // 717.2a
   const sa = { ...runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }) };
@@ -870,7 +872,7 @@ hooks.payUnless = (s, seat, costStr, sa, p) => {
 };
 
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
-  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes');
+  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases');
 
 // ---------------------------------------------------------------------------------------------------------------
 // Costs (118, 601.2g–h)

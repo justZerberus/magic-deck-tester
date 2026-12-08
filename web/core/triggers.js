@@ -3,7 +3,7 @@
 // abilities go on the stack in APNAP order, each player ordering their own (603.3b).
 // Leaves-the-battlefield triggers "look back in time" (603.10a): objects that left the battlefield since the last
 // check (s.left, with their last known information) still see the events.
-import { ch, hasKw, apnap, log, living, is, thisTurn } from './state.js';
+import { ch, hasKw, apnap, log, living, is, thisTurn, STEPS } from './state.js';
 import { def } from './db.js';
 import { ask, Illegal } from './ask.js';
 import { obj } from './zones.js';
@@ -21,6 +21,11 @@ const inZones = (v, zone) => !v || v === 'Any' || zonesOf(v).includes(zone);
 export const PHASES = { untap: ['Untap'], upkeep: ['Upkeep'], draw: ['Draw'], main1: ['Main1', 'Main'], begincombat: ['BeginCombat'],
   attackers: ['Declare Attackers'], blockers: ['Declare Blockers'], firststrike: [], damage: ['Combat Damage'], endcombat: ['EndCombat'],
   main2: ['Main2', 'Main'], end: ['End of Turn', 'End Of Turn'], cleanup: ['Cleanup'] };
+/** "ActivationPhases$ Upkeep->BeginCombat,Main2->Cleanup": is step one of them (ranges include both ends)? */
+export function inPhases(step, spec) {
+  const at = name => STEPS.findIndex(k => PHASES[k].includes(name.trim())), i = STEPS.indexOf(step);
+  return spec.split(',').some(part => { const [a, b = a] = part.split('->'); return at(a) >= 0 && at(a) <= i && i <= at(b); });
+}
 
 /** Record an event; it is matched against triggers before the next priority. */
 export function emit(s, ev) { s.events.push(ev); }
