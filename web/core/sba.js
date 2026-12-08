@@ -21,7 +21,7 @@ export function sba(s) {
     else if (Object.values(p.cmdDamage).some(n => n >= 21)) lose.push([p.seat, 'hat 21 Kampfschaden von einem Commander']); // 704.6c, 903.10a
   }
   for (const o of Object.values(s.objs)) {
-    if (o.token && o.zone !== 'battlefield') vanishIds.push(o.id); // 704.5d
+    if (o.token && o.zone !== 'battlefield' && o.zone !== 'phased') vanishIds.push(o.id); // 704.5d; 702.26d: phased-out tokens still exist
     if (o.copy && o.zone !== 'stack' && !(o.prepareOf != null && s.objs[o.prepareOf]?.prepared === o.id)) vanishIds.push(o.id); // 704.5e; 723.3c: a prepare copy stays while prepared
   }
   const legends = new Map();

@@ -3,13 +3,13 @@
 import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, sick, thisTurn } from './state.js';
 import { def } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
-import { move, vanish } from './zones.js';
+import { move, vanish, phaseIn, hooks as zoneHooks } from './zones.js';
 import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana } from './triggers.js';
 import { cantUntap } from './replace.js';
-import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost } from './statics.js';
+import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool } from './mana.js';
@@ -191,10 +191,13 @@ function nextStep(s) {
   t.priority = holder(s);
   const a = t.active;
   switch (t.step) {
-    case 'untap': // 502.3
-      for (const id of s.battlefield) if (s.objs[id].ctrl === a && !cantUntap(s, s.objs[id]) && !skipsUntap(s, id) && untapAnyway(s, id)) untap(s, id);
+    case 'untap': { // 502.3
+      phaseIn(s, a); // 502.1
+      const others = untapsInOtherStep(s);
+      for (const id of s.battlefield) if ((s.objs[id].ctrl === a || others.has(id)) && !cantUntap(s, s.objs[id]) && (s.objs[id].ctrl !== a || !skipsUntap(s, id)) && untapAnyway(s, id)) untap(s, id);
       t.priority = null; // 502.4
       break;
+    }
     case 'draw': draw(s, a, 1); break; // 504.1, 103.8c
     case 'main1': for (const id of s.battlefield) if (s.objs[id].ctrl === a && ch(s, s.objs[id]).subtypes.includes('Saga')) addCounters(s, id, 'LORE', 1); break; // 715.3c
     case 'attackers': declareAttackers(s); break;
@@ -864,7 +867,7 @@ function payable(s, seat, parts, src, spell) {
       case 'mana': break;
       case 'T': if (!o || o.tapped || (is(ch(s, o), 'Creature') && sick(s, o) && !hasKw(ch(s, o), 'Haste'))) return false; break; // 302.6
       case 'Q': if (!o || !o.tapped || (is(ch(s, o), 'Creature') && sick(s, o) && !hasKw(ch(s, o), 'Haste'))) return false; break;
-      case 'PayLife': if (p.life < amount(s, { ctrl: seat, svars: {} }, x.n)) return false; break; // 119.4
+      case 'PayLife': { const n = amount(s, { ctrl: seat, svars: {} }, x.n); if (p.life < n || (n > 0 && zoneHooks.lifeLocked?.(s, seat, 'lose'))) return false; break; } // 119.4, 119.8
       case 'PayEnergy': if ((p.counters?.ENERGY || 0) < num(x.n)) return false; break; // 107.14
       case 'Sac': if (!x.self && costChoices(s, seat, x, src).length < num(x.n)) return false; if (x.self && !o) return false; break;
       case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, src).length < num(x.n)) return false; break;

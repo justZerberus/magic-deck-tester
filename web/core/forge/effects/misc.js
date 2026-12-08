@@ -8,6 +8,7 @@ import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages,
 import { ask, Illegal } from '../../ask.js';
 import { ch, log, newObj, opponents, living, apnap } from '../../state.js';
 import { leave } from '../../sba.js';
+import { phaseOut } from '../../zones.js';
 import { modOf } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
 import { int } from '../../rng.js';
@@ -582,5 +583,13 @@ effect('ClassLevelUp', ['ClassLevelUp'], (s, sa, p) => { // 717.2a
 effect('DayTime', ['Value'], (s, sa, p) => setDayTime(s, p.Value === 'Switch' ? 'Switch' : p.Value.toLowerCase())); // 732.1
 support('kw:Daybound', 'kw:Nightbound');
 effect('TargetOnly', [], () => {}); // only chooses targets; its sub-abilities use them (ParentTarget)
+
+/** 702.26: phase out (phaseOut in zones.js); they phase in during their controller's next untap step (502.1). */
+effect('Phases', ['Defined', 'AnyNumber'], (s, sa, p) => {
+  let ids = affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield');
+  if (p.AnyNumber === 'True') ids = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Beliebig viele ausphasen', options: ids, min: 0, max: ids.length, default: ids });
+  if (ids.length) log(s, `Phasen aus: ${ids.map(id => ch(s, s.objs[id]).name).join(', ')}`);
+  for (const id of ids.filter(id => !ids.includes(s.objs[id].attachedTo))) phaseOut(s, id); // 702.26h: with what it's attached to, only indirectly
+});
 
 support('mode:DoubleFaced', 'setstate:Transform', 'setstate:TurnFaceDown', 'setstate:TurnFaceUp');

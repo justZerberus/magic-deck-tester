@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault } from '../web/core/game.js';
 import { ch } from '../web/core/state.js';
-import { gainLife, addCounters, destroy, discard, dealDamages, counter } from '../web/core/ops.js';
+import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { valid, amount, defined } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
@@ -1485,4 +1485,25 @@ test('blocks: Hardened Scales (ValidCounterType is a counter type), Urza lands',
     return manaSources(t, 0).find(m => m.id === find(t, "Urza's Tower"));
   };
   assert.notDeepEqual(tower(["Urza's Mine", "Urza's Power Plant"]), tower(["Urza's Mine"]));
+});
+
+test('blocks: phasing and "your life total can\'t change" (Teferi\'s Protection 702.26, 119.7), untap in others\' untap steps (Seedborn Muse)', () => {
+  let s = table([{ hand: ["Teferi's Protection"], battlefield: ['Grizzly Bears', ...lands('Plains', 3)] }, { battlefield: ['Mountain'] }]);
+  s = settle(passRound(act(s, 0, { type: 'cast', id: find(s, "Teferi's Protection") })));
+  assert.deepEqual(s.battlefield.map(id => ch(s, s.objs[id]).name), ['Mountain'], '702.26b: treated as though they don\'t exist');
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'phased');
+  loseLife(s, 0, 5); gainLife(s, 0, 3); dealDamage(s, find(s, 'Mountain'), 'p0', 2);
+  assert.equal(s.players[0].life, 40);
+  assert.deepEqual(invariants(s), []);
+  for (let i = 0; i < 40 && !(s.turn.active === 0 && s.turn.step === 'main1' && s.turn.n > 1); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.battlefield.length, 5, '502.1: they phase in');
+  assert.ok(s.battlefield.every(id => !s.objs[id].tapped), 'and untap');
+  loseLife(s, 0, 5);
+  assert.equal(s.players[0].life, 35, 'until your next turn');
+
+  let m = table([{ battlefield: ['Seedborn Muse', 'Forest'] }, { battlefield: ['Mountain'] }], { step: 'end' });
+  for (const id of m.battlefield) m.objs[id].tapped = true;
+  for (let i = 0; i < 12 && m.turn.step !== 'main1'; i++) m = m.decision ? answerDefault(m) : pass(m);
+  assert.equal(m.turn.active, 1);
+  assert.deepEqual(m.battlefield.map(id => m.objs[id].tapped), [false, false, false]);
 });

@@ -334,7 +334,9 @@ const section = o => (isCreature(o) ? 0 : o.ch.types.includes('Land') ? 2 : 1); 
 function Field({ v, seat, onCard, mine }) {
   const ids = v.battlefield.filter(id => v.objs[id].ctrl === seat);
   const rows = mine ? [0, 1, 2].map(k => ids.filter(id => section(v.objs[id]) === k)) : [ids.sort((a, b) => section(v.objs[a]) - section(v.objs[b]))];
-  return rows.map(r => r.length > 0 && html`<div class="cards">${stacks(v, r).map(st => html`<${CardView} key=${st[0]} v=${v} id=${st[0]} count=${st.length} onClick=${onCard} />`)}</div>`);
+  const phased = (v.phased || []).filter(id => v.objs[id]?.ctrl === seat);
+  return [...rows.map(r => r.length > 0 && html`<div class="cards">${stacks(v, r).map(st => html`<${CardView} key=${st[0]} v=${v} id=${st[0]} count=${st.length} onClick=${onCard} />`)}</div>`),
+    phased.length > 0 && html`<div class="cards phased" title="Ausgephast">${phased.map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${onCard} />`)}</div>`];
 }
 
 /** v: the view of your seat (seat null: you only watch). send(action) applies an action for that seat. */

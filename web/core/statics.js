@@ -5,7 +5,7 @@ import { def, isLandType } from './db.js';
 import { amount, valid, defined, conditionsHold, chosenOf } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
 import { svarParams } from './forge/parse.js';
-import { move, obj } from './zones.js';
+import { move, obj, hooks as zoneHooks } from './zones.js';
 import { playerRef, isPlayerRef, seatOf } from './ops.js';
 import { support } from './forge/registry.js';
 import { classStatics } from './keywords.js';
@@ -284,6 +284,11 @@ export const attackTaxes = (s, id, target) => activeStatics(s, 'CantAttackUnless
 }).map(({ st, sa }) => ({ cost: /^[A-Z]\w*$/.test(st.Cost) && sa.svars?.[st.Cost] ? String(amount(s, sa, st.Cost)) : st.Cost, sa }));
 support('static:CantAttackUnless', ...['ValidCard', 'Target', 'Cost'].map(p => `static:CantAttackUnless.${p}`));
 
+/** "Untap … during each other player's untap step" (Seedborn Muse): non-active players' permanents that untap in this untap step (502.3). */
+export const untapsInOtherStep = s => readOnly(s, () => new Set(activeStatics(s, 'UntapOtherPlayer').filter(({ sa }) => sa.ctrl !== s.turn.active)
+  .flatMap(({ st, sa }) => s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl && valid(s, id, st.ValidCard, sa)))));
+support('static:UntapOtherPlayer', 'static:UntapOtherPlayer.ValidCard');
+
 /** Forge player property "controls<Valid>" (with "!" for "doesn't control"). */
 function defenderHas(s, seat, prop, sa) {
   const m = prop.match(/^(!?)controls(.+)$/);
@@ -399,3 +404,9 @@ export function expireEffects(s) {
   }
 }
 support(...['StaticAbilities', 'Duration', 'ExileOnMoved'].map(p => `api:Effect.${p}`));
+
+/** 119.7: "your life total can't change" (CantChangeLife), "can't gain life", "can't lose life". dir: 'gain' | 'lose'. */
+zoneHooks.lifeLocked = (s, seat, dir) => readOnly(s, () => ['CantChangeLife', dir === 'gain' ? 'CantGainLife' : 'CantLoseLife'].some(m => activeStatics(s, m).some(({ st, sa }) => {
+  try { return !st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa); } catch { return false; }
+})));
+support(...['CantChangeLife', 'CantGainLife', 'CantLoseLife'].flatMap(m => [`static:${m}`, `static:${m}.ValidPlayer`]));

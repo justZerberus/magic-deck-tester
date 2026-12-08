@@ -27,8 +27,33 @@ function unlink(s, o) {
   }
 }
 
+/**
+ * 702.26b: a phased-out permanent is treated as though it doesn't exist. Same object, no zone change (702.26d): it waits in s.phased
+ * with zone 'phased'. Its Auras and Equipment phase out with it, indirectly (702.26g).
+ */
+export function phaseOut(s, id, indirect = false) {
+  const o = s.objs[id];
+  if (o?.zone !== 'battlefield') return;
+  unlink(s, o); // removed from combat (506.4)
+  Object.assign(o, { zone: 'phased', phasedBy: o.ctrl, indirect });
+  (s.phased ||= []).push(id);
+  for (const a of Object.values(s.objs)) if (a.attachedTo === id && a.zone === 'battlefield') phaseOut(s, a.id, true);
+}
+/** 502.1: what phased out under the active player's control phases in, with what phased out indirectly along with it. */
+export function phaseIn(s, seat) {
+  const back = id => {
+    const o = s.objs[id];
+    s.phased.splice(s.phased.indexOf(id), 1);
+    o.zone = 'battlefield';
+    delete o.phasedBy; delete o.indirect;
+    s.battlefield.push(id);
+    for (const a of Object.values(s.objs)) if (a.attachedTo === id && a.zone === 'phased' && a.indirect) back(a.id);
+  };
+  for (const id of [...(s.phased || [])]) if (s.objs[id]?.zone === 'phased' && s.objs[id].phasedBy === seat && !s.objs[id].indirect) back(id);
+}
+
 /** Set by replace.js: replacement effects for zone changes (614). */
-export const hooks = { moving: null, entering: null, damage: null };
+export const hooks = { moving: null, entering: null, damage: null, lifeLocked: null }; // lifeLocked: statics.js
 
 /**
  * Move object `id` to zone `to` (for library/hand/graveyard: its owner's). opts: {ctrl, pos: 'top'|'bottom', tapped, face, carry}

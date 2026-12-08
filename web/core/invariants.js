@@ -6,7 +6,7 @@ import { mayLookAt } from './statics.js';
 /** Invariants of a game state. */
 export function invariants(s) {
   const out = [], seen = new Map();
-  const zones = [['battlefield', s.battlefield], ['stack', s.stack], ['exile', s.exile], ['command', s.command],
+  const zones = [['battlefield', s.battlefield], ['phased', s.phased || []], ['stack', s.stack], ['exile', s.exile], ['command', s.command],
     ...s.players.flatMap(p => ['library', 'hand', 'graveyard'].map(z => [z, p[z]]))];
   for (const [z, ids] of zones) for (const id of ids) {
     if (seen.has(id)) out.push(`Objekt ${id} liegt zweimal (${seen.get(id)}, ${z})`); // 400.1: one zone at a time
@@ -36,7 +36,7 @@ export function invariants(s) {
   return out;
 }
 
-const PUBLIC = ['battlefield', 'stack', 'exile', 'command', 'graveyard'];
+const PUBLIC = ['battlefield', 'phased', 'stack', 'exile', 'command', 'graveyard'];
 
 /** Hidden information in a player's view (view.js): other hands, libraries, the random seed, the replay base. */
 export function leaks(s, v) {

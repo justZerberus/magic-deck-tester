@@ -19,8 +19,11 @@ export function draw(s, seat, n = 1) {
 
 export function shuffleLibrary(s, seat) { rngShuffle(s, s.players[seat].library); }
 
+/** 119.7–119.8: "your life total can't change", "… can't gain/lose life" (statics.js). */
+const lifeLocked = (s, seat, dir) => !!zoneHooks.lifeLocked?.(s, seat, dir);
+
 export function gainLife(s, seat, n) {
-  if (n <= 0 || s.players[seat].lost) return 0;
+  if (n <= 0 || s.players[seat].lost || lifeLocked(s, seat, 'gain')) return 0;
   s.players[seat].life += n;
   s.players[seat].gained = (s.players[seat].gained || 0) + n;
   s.events.push({ type: 'LifeGained', player: seat, amount: n });
@@ -29,7 +32,7 @@ export function gainLife(s, seat, n) {
 }
 
 export function loseLife(s, seat, n) {
-  if (n <= 0 || s.players[seat].lost) return 0;
+  if (n <= 0 || s.players[seat].lost || lifeLocked(s, seat, 'lose')) return 0;
   s.players[seat].life -= n;
   s.events.push({ type: 'LifeLost', player: seat, amount: n });
   log(s, `${s.players[seat].name} verliert ${n} Leben`);
@@ -73,7 +76,7 @@ function dealOne(s, d) {
     const p = s.players[seatOf(target)];
     if (p.lost) return 0; // 800.4e
     if (hasKw(sc, 'Infect')) p.poison += n; // 120.3b, 702.90b
-    else { p.life -= n; s.events.push({ type: 'LifeLost', player: p.seat, amount: n }); } // 120.3a
+    else if (!lifeLocked(s, p.seat, 'lose')) { p.life -= n; s.events.push({ type: 'LifeLost', player: p.seat, amount: n }); } // 120.3a; dealt, but no life lost (119.7)
     if (combat) p.poison += sc.keywords.filter(k => k.startsWith('Toxic:')).reduce((a, k) => a + +k.slice(6), 0); // 702.164c
     if (combat && src.card && s.cards[src.card]?.commander) p.cmdDamage[src.card] = (p.cmdDamage[src.card] || 0) + n; // 903.10a
     if (combat && p.monarch && src.ctrl !== p.seat) becomeMonarch(s, src.ctrl); // 724.2; shortcut: right away, not as a triggered ability
