@@ -97,6 +97,10 @@ export function kwTriggers(k) {
     svars: { SuspendTick: 'DB$ RemoveCounter | Defined$ Self | CounterType$ TIME | CounterNum$ 1 | SubAbility$ SuspendCast',
       SuspendCast: 'DB$ Play | Defined$ Self | WithoutManaCost$ True | Optional$ True | Suspended$ True | ConditionPresent$ Card.Self+counters_EQ0_TIME | ConditionZone$ Exile' } };
   const n = args[0] || 1;
+  if (name === 'Extort') return { t: { Mode: 'SpellCast', ValidActivatingPlayer: 'You', TriggerZones: 'Battlefield', Execute: 'ExtortDrain' }, // 702.101a
+    svars: { ExtortDrain: 'AB$ LoseLife | Cost$ WB | Defined$ Opponent | LifeAmount$ 1 | SubAbility$ ExtortGain | SpellDescription$ Erpressen: jeder Gegner verliert 1 Leben, du erhältst so viel', ExtortGain: 'DB$ GainLife | Defined$ You | LifeAmount$ ExtortX', ExtortX: 'Count$Amount' } };
+  if (name === 'Hideaway') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self', Execute: 'HideawayDig' }, // 702.75a
+    svars: { HideawayDig: `DB$ Dig | Defined$ You | DigNum$ ${n} | DestinationZone$ Exile | ExileFaceDown$ True | RestRandomOrder$ True` } };
   if (name === 'Exalted') return { t: { Mode: 'Attacks', ValidCard: 'Creature.YouCtrl', Alone: 'True', TriggerZones: 'Battlefield', Execute: 'ExaltedPump' }, // 702.83a
     svars: { ExaltedPump: 'DB$ Pump | Defined$ TriggeredAttacker | NumAtt$ +1 | NumDef$ +1' } };
   if (name === 'Bushido') { const svars = { BushidoPump: `DB$ Pump | Defined$ Self | NumAtt$ +${n} | NumDef$ +${n}` }; // 702.45a
@@ -140,6 +144,6 @@ export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k
 
 support('kw:Ninjutsu', 'kw:Bestow', 'kw:Living Weapon', 'kw:Modular', 'kw:Vanishing', 'kw:Disturb', 'kw:Aftermath', 'valid:unblocked', 'kw:Class', 'trig:ClassLevelGained', 'trig:ClassLevelGained.ClassLevel', 'static:Continuous.ClassLevel', 'kw:Partner with', 'kw:Dash', 'kw:Warp', 'kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
 support('kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
-  'kw:Exalted', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
+  'kw:Exalted', 'kw:Extort', 'kw:Hideaway', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

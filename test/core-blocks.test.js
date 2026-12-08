@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
-import { act, legalActions, answerDefault } from '../web/core/game.js';
+import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
 import { ch } from '../web/core/state.js';
 import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
@@ -1530,4 +1530,22 @@ test('blocks: Reanimate (RememberLKI), War Room (Commander only), draw triggers 
   for (let i = 0; i < 40 && a.turn.step !== 'main2'; i++) a = a.decision?.ask.kind === 'attackers' ? answer(a, [{ id: au, target: 'p1' }]) : a.decision ? answerDefault(a) : pass(a);
   assert.equal(a.players[1].life, 34, 'two combats');
   assert.equal(a.log.filter(l => l === 'Auslöser: Aurelia, the Warleader').length, 1, 'only the first attack each turn');
+});
+
+test('blocks: opening hand (Leyline 103.6), Extort (702.101), Hideaway (702.75)', () => {
+  let s = newGame({ players: [{ name: 'A', cards: [{ name: 'Leyline of Anticipation', qty: 20 }, { name: 'Island', qty: 20 }], commanders: [] }, { name: 'B', cards: [{ name: 'Island', qty: 40 }], commanders: [] }], seed: 5 });
+  const asks = [];
+  while (s.decision) { asks.push(s.decision.ask.prompt); s = answerDefault(s); }
+  const ley = s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Leyline of Anticipation');
+  assert.ok(ley.length > 0 && ley.length === asks.filter(a => a.startsWith('Leyline')).length, 'each one in the opening hand may begin on the battlefield');
+
+  let e = table([{ hand: ['Grizzly Bears'], battlefield: ['Crypt Ghast', ...lands('Plains', 2), ...lands('Forest', 2)] }, {}]);
+  e = drain(act(e, 0, { type: 'cast', id: find(e, 'Grizzly Bears') }));
+  assert.deepEqual(e.players.map(p => p.life), [41, 39]);
+
+  let h = table([{ hand: ['Mosswort Bridge'], library: ['Craterhoof Behemoth', ...lands('Island', 4)] }, {}]);
+  h = drain(act(h, 0, { type: 'play', id: find(h, 'Mosswort Bridge') }));
+  const hidden = h.exile.map(id => h.objs[id]);
+  assert.deepEqual(hidden.map(o => [o.def, o.hidden?.def, o.exiledWith]), [['@facedown', 'craterhoof behemoth', find(h, 'Mosswort Bridge')]], 'exiled face down with the land');
+  assert.equal(h.players[0].library.length, 4, 'the rest on the bottom');
 });

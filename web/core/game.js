@@ -283,8 +283,23 @@ function start(s) {
     const pick = ask(s, { seat, kind: 'choose', prompt: `${k} Karte(n) unter die Bibliothek legen`, options: [...hand], min: k, max: k, default: cheapest(s, hand, k, true) });
     for (const id of pick) move(s, id, 'library', { pos: 'bottom' });
   }
+  for (const seat of apnap(s, s.turn.active)) openingHandActions(s, seat);
   log(s, `${s.players[s.turn.active].name} beginnt.`);
 }
+
+/** 103.6: "if this card is in your opening hand, you may begin the game with it on the battlefield" (Forge K:MayEffectFromOpeningHand:<SVar>[:!PlayFirst]). */
+function openingHandActions(s, seat) {
+  for (const id of [...s.players[seat].hand]) {
+    const o = s.objs[id], c = o?.zone === 'hand' && ch(s, o), k = c && c.keywords.find(x => x.startsWith('MayEffectFromOpeningHand:'));
+    if (!k) continue;
+    const [, svar, cond] = k.split(':');
+    if ((cond === '!PlayFirst' && seat === s.turn.active) || (cond === 'PlayFirst' && seat !== s.turn.active)) continue;
+    const tree = nodes(c.face, svar);
+    if (!tree.length || !ask(s, { seat, kind: 'yesno', prompt: `${c.name} aus der Starthand nutzen (ins Spiel bringen)?`, default: true })) continue;
+    execute(s, runtime(s, { src: id, ctrl: seat, def: o.def, face: o.face, ability: true }), tree);
+  }
+}
+support('kw:MayEffectFromOpeningHand');
 
 function keepDefault(s, seat, mulls) {
   const lands = s.players[seat].hand.filter(id => is(ch(s, s.objs[id]), 'Land')).length;

@@ -42,7 +42,7 @@ effect('Surveil', ['Amount', 'Defined'], (s, sa, p) => { // 701.25a
 });
 
 effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
-  'Defined', 'Optional', 'AnyNumber', 'RestRandomOrder', 'RememberChanged', 'Tapped'], (s, sa, p) => {
+  'Defined', 'Optional', 'AnyNumber', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'ExileFaceDown'], (s, sa, p) => {
   const n = amount(s, sa, p.DigNum ?? 1);
   for (const seat of affectedPlayers(s, sa, p)) {
     const cards = top(s, seat, n);
@@ -55,7 +55,7 @@ effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'Destina
     const dest = ZONES[p.DestinationZone || 'Hand'], moved = [];
     for (const id of pick) {
       if (dest === 'library') { place(s, seat, [id], p.LibraryPosition === '-1' ? 'bottom' : 'top'); continue; }
-      const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src });
+      const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src, faceDown: p.ExileFaceDown === 'True' && dest === 'exile' ? '@facedown' : undefined }); // 406.3
       if (o) moved.push(o.id);
     }
     if (p.RememberChanged) sa.remembered.push(...moved);
