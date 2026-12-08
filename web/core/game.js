@@ -201,6 +201,7 @@ function nextStep(s) {
     case 'firststrike': combatDamage(s, true); break;
     case 'damage': combatDamage(s, false); break;
     case 'cleanup': cleanup(s); break;
+    case 'end': if (s.players[a].monarch) draw(s, a, 1); break; // 724.2; shortcut: drawn as the step begins, not as a triggered ability
   }
   if (t.step !== 'cleanup') s.events.push({ type: 'Phase', step: t.step, player: a, extra }); // "at the beginning of …" (503.1, 513.1 …)
 }
@@ -210,6 +211,7 @@ function beginTurn(s) {
   if (t.n > 0) do t.active = nextSeat(s, t.active); while (s.players[t.active].dummy); // 800.4k: players who left get no turn; dummies get none
   t.n++;
   s.players[t.active].lastTurn = t.n;
+  endEffects(s, `next:${t.active}`); // 611.2b "until your next turn"
   s.players[t.active].landsPlayed = 0;
   for (const id of s.battlefield) delete s.objs[id].activated; // "only once each turn" (606.3, ActivationLimit$)
   t.record = { activated: [], resolved: {} };

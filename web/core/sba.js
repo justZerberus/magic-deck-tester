@@ -1,7 +1,7 @@
 // State-based actions (704) and leaving the game (800.4a, 104.3).
 import { ch, is, hasKw, living, log, nextSeat } from './state.js';
 import { move, vanish } from './zones.js';
-import { destroy, sacrifice } from './ops.js';
+import { destroy, sacrifice, becomeMonarch } from './ops.js';
 import { ask } from './ask.js';
 import { def } from './db.js';
 import { valid } from './forge/eval.js';
@@ -76,6 +76,7 @@ export function leave(s, seat, why = 'gibt auf') {
   if (p.lost) return;
   p.lost = true;
   log(s, `${p.name} scheidet aus (${why}).`);
+  if (p.monarch) { p.monarch = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) becomeMonarch(s, next); } // 724.4
   for (const o of Object.values(s.objs)) if (o.owner === seat) vanish(s, o.id); // owned objects leave the game
   for (const id of [...s.stack]) { const o = s.objs[id]; if (o?.ability && o.ctrl === seat) vanish(s, id); }
   for (const id of [...s.battlefield]) if (s.objs[id].ctrl === seat) move(s, id, 'exile'); // still controlled -> exiled

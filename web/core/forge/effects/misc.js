@@ -2,9 +2,9 @@
 // GainControl (layer 2), choices (GenericChoice, ChooseNumber, TwoPiles), counters (PutCounterAll, Proliferate 701.34),
 // Investigate (701.36), LosesGame, RevealHand, TapOrUntap.
 import { effect, affectedObjects, affectedPlayers, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf } from '../ability.js';
-import { amount, valid, defined, CMP } from '../eval.js';
+import { amount, valid, defined, CMP, hasSubtype } from '../eval.js';
 import { svarParams } from '../parse.js';
-import { createToken, addCounters, playerRef, isPlayerRef, seatOf, dealDamages } from '../../ops.js';
+import { createToken, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
 import { ch, log, newObj, opponents, living, apnap } from '../../state.js';
 import { leave } from '../../sba.js';
@@ -297,6 +297,42 @@ effect('FlipCoin', ['Flipper', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbil
     if (wins) { if (p.RememberWinner) sa.remembered.push(playerRef(seat)); runWith(s, sa, p.WinSubAbility, 'Wins', wins); }
     if (losses) { if (p.RememberLoser) sa.remembered.push(playerRef(seat)); runWith(s, sa, p.LoseSubAbility, 'Losses', losses); }
   }
+});
+
+/** 701.47a amass [type] N: with no Army, create a 0/0 black [type] Army token first; then N +1/+1 counters on an Army you control, which becomes a [type] too. */
+effect('Amass', ['Type', 'Num', 'RememberAmass', 'Defined'], (s, sa, p) => {
+  const [seat] = affectedPlayers(s, sa, p, 'You'), type = p.Type;
+  if (seat == null) return;
+  const armies = () => s.battlefield.filter(id => s.objs[id].ctrl === seat && hasSubtype(ch(s, s.objs[id]), 'Army'));
+  if (!armies().length) { const key = `@b_0_0_${type.toLowerCase()}_army`; createToken(s, def(key) ? key : '@b_0_0_army', seat); }
+  const opts = armies();
+  if (!opts.length) return;
+  const [id] = opts.length > 1 ? ask(s, { seat, kind: 'choose', prompt: 'Armee wählen', options: opts, min: 1, max: 1, default: opts.slice(0, 1) }) : opts;
+  addCounters(s, id, 'P1P1', amount(s, sa, p.Num ?? 1));
+  if (!hasSubtype(ch(s, s.objs[id]), type)) s.effects.push({ ts: s.ts++, ids: [id], mod: { AddType: [type] }, until: null });
+  if (p.RememberAmass) sa.remembered.push(id);
+});
+
+/** 701.15a goad: until your next turn the creature attacks each combat if able and attacks a player other than you if able (see combat.js). */
+effect('Goad', ['Defined', 'Duration', 'RememberGoaded'], (s, sa, p) => {
+  if (p.Duration && p.Duration !== 'Permanent') throw new Error(`Goad Duration$ ${p.Duration} nicht unterstützt`);
+  for (const id of affectedObjects(s, sa, p)) {
+    if (s.objs[id]?.zone !== 'battlefield') continue;
+    s.effects.push({ ts: s.ts++, ids: [id], mod: {}, goad: sa.ctrl, until: p.Duration ? null : `next:${sa.ctrl}` });
+    if (p.RememberGoaded) sa.remembered.push(id);
+    log(s, `${ch(s, s.objs[id]).name} wird aufgestachelt`);
+  }
+});
+
+effect('BecomeMonarch', ['Defined'], (s, sa, p) => becomeMonarch(s, affectedPlayers(s, sa, p, 'You')[0])); // 724.1
+
+/** Remembering and imprinting without another effect (Forge BookkeepingEffect; RememberObjects$ is handled for every node). */
+effect('Bookkeeping', ['Defined', 'ImprintCards', 'ForgetObjects', 'ForgetImprinted', 'RememberAll'], (s, sa, p) => {
+  const host = s.objs[sa.src], refs = v => defined(s, sa, v);
+  if (p.RememberAll) sa.remembered.push(...s.battlefield.filter(id => valid(s, id, p.RememberAll, sa)));
+  if (p.ImprintCards && host) (host.imprinted ||= []).push(...refs(p.ImprintCards).filter(r => !isPlayerRef(r)));
+  if (p.ForgetImprinted && host?.imprinted) { const gone = refs(p.ForgetImprinted); host.imprinted = host.imprinted.filter(r => !gone.includes(r)); }
+  if (p.ForgetObjects) { const gone = refs(p.ForgetObjects); sa.remembered = sa.remembered.filter(r => !gone.includes(r)); }
 });
 
 effect('TapOrUntap', ['Defined'], (s, sa, p) => {

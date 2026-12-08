@@ -4,10 +4,11 @@ import { amount, valid, defined } from '../eval.js';
 import { dealDamages, playerRef, isPlayerRef } from '../../ops.js';
 import { living, ch, is } from '../../state.js';
 
-effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose'], (s, sa, p) => {
+effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DamageMap'], (s, sa, p) => {
   const n = amount(s, sa, p.NumDmg);
   const src = p.DamageSource ? defined(s, sa, p.DamageSource)[0] : sa.src;
   const list = affected(s, sa, p).map(target => ({ src, target, n: share(sa, p, target, n) }));
+  if (p.DamageMap) sa.damageMap ||= []; // dealt together by DamageResolve (120.3)
   if (sa.damageMap) { sa.damageMap.push(...list); return; } // RepeatEach DamageMap$: dealt together afterwards
   sa.lastAmount = dealDamages(s, list).reduce((a, b) => a + b, 0); // 120.3: at once
 });
@@ -16,8 +17,11 @@ effect('DamageAll', ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription']
   const n = amount(s, sa, p.NumDmg);
   const objs = p.ValidCards ? s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)) : [];
   const players = p.ValidPlayers ? living(s).map(playerRef).filter(r => valid(s, r, p.ValidPlayers, sa)) : [];
-  dealDamages(s, [...objs, ...players].map(target => ({ src: sa.src, target, n })));
+  const list = [...objs, ...players].map(target => ({ src: sa.src, target, n }));
+  if (sa.damageMap) sa.damageMap.push(...list); else dealDamages(s, list);
 });
+
+effect('DamageResolve', [], (s, sa) => { const map = sa.damageMap || []; delete sa.damageMap; dealDamages(s, map); }); // all damage of the DamageMap$ at once
 
 // 701.14: fight. Fighters as Forge picks them: Defined first, then the target (or two Defined, or two targets).
 effect('Fight', ['Defined'], (s, sa, p) => {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault } from '../web/core/game.js';
 import { ch } from '../web/core/state.js';
-import { gainLife, addCounters, destroy, discard } from '../web/core/ops.js';
+import { gainLife, addCounters, destroy, discard, dealDamages } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { valid } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
@@ -565,4 +565,46 @@ test('blocks: damage divided as you choose (601.2d, Arc Lightning), madness (702
   assert.equal(s.battlefield.filter(x => s.objs[x].tapped).length, 2, 'paid {2}');
   s = toStep(toStep(s, 1, 'draw'), 0, 'draw');
   assert.ok(find(s, 'Arctic Wolves', 'graveyard'), 'two age counters: {4} not payable, sacrificed');
+});
+
+test('blocks: amass (701.47, Callous Dismissal), damage dealt together (Arc Trail), "is dealt damage" (Bellowing Aegisaur), "deals damage" (Armadillo Cloak)', () => {
+  let s = table([{ hand: ['Callous Dismissal', 'Callous Dismissal'], battlefield: lands('Island', 4) }, { battlefield: ['Llanowar Elves', 'Grizzly Bears'] }]);
+  s = drain(answer(act(s, 0, { type: 'cast', id: s.players[0].hand[0] }), [find(s, 'Llanowar Elves')]));
+  const army = s.battlefield.find(id => ch(s, s.objs[id]).subtypes.includes('Army'));
+  assert.deepEqual([ch(s, s.objs[army]).subtypes.includes('Zombie'), ch(s, s.objs[army]).p], [true, 1], 'a 0/0 Zombie Army with a counter');
+  s = drain(answer(act(s, 0, { type: 'cast', id: s.players[0].hand[0] }), [find(s, 'Grizzly Bears')]));
+  assert.equal(ch(s, s.objs[army]).p, 2, 'the same Army grows');
+
+  s = table([{ hand: ['Arc Trail'], battlefield: lands('Mountain', 2) }, { battlefield: ['Bellowing Aegisaur', 'Llanowar Elves'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Arc Trail') });
+  s = drain(answer(answer(s, [find(s, 'Bellowing Aegisaur')]), ['p1']));
+  assert.deepEqual([s.objs[find(s, 'Bellowing Aegisaur')].damage, s.players[1].life], [2, 39]);
+  assert.equal(s.objs[find(s, 'Llanowar Elves')].counters.P1P1, 1, 'enrage triggered once');
+
+  s = table([{ hand: ['Armadillo Cloak'], battlefield: ['Grizzly Bears', 'Forest', 'Plains', 'Plains'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Grizzly Bears')].since = -1;
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Armadillo Cloak') })); // the only target
+  s = toStep(s, 0, 'main1');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = toStep(answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]), 0, 'main2');
+  assert.deepEqual([s.players[1].life, s.players[0].life], [36, 44], 'gains life equal to the damage');
+});
+
+test('blocks: goad (701.15, Disrupt Decorum), the monarch (724, Court of Grace)', () => {
+  let s = table([{ hand: ['Disrupt Decorum'], battlefield: lands('Mountain', 4) }, { battlefield: ['Grizzly Bears'] }, { battlefield: ['Llanowar Elves'] }]);
+  s.objs[find(s, 'Grizzly Bears')].since = -1;
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Disrupt Decorum') }));
+  while (!(s.decision?.ask.kind === 'attackers' && s.turn.active === 1)) s = s.decision ? answerDefault(s) : pass(s);
+  const opt = s.decision.ask.options.find(o => o.id === find(s, 'Grizzly Bears'));
+  assert.deepEqual([opt.must, opt.targets], [true, ['p2']], 'must attack, and not the goading player');
+  s = toStep(answerDefault(s), 0, 'upkeep');
+  assert.ok(!s.effects.some(e => e.goad != null), 'ends as the goading player\'s next turn begins');
+
+  s = table([{ hand: ['Court of Grace'], battlefield: lands('Plains', 4), library: lands('Plains', 3) }, { battlefield: ['Llanowar Elves'] }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Court of Grace') }));
+  assert.ok(s.players[0].monarch);
+  s = toStep(s, 0, 'end');
+  assert.equal(s.players[0].hand.length, 1, 'the monarch draws at the end step');
+  dealDamages(s, [{ src: find(s, 'Llanowar Elves'), target: 'p0', n: 1, combat: true }]);
+  assert.deepEqual([s.players[0].monarch, s.players[1].monarch], [false, true], 'combat damage takes it');
 });

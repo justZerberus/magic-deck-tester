@@ -92,11 +92,17 @@ mode('DamageDone', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageDone',
   if (!v(s, ev.source, t.ValidSource, ctx) || !v(s, ev.target, t.ValidTarget, ctx)) return null;
   return { Source: [ev.source], SourceLKICopy: [ev.source], Target: [ev.target], Card: [ev.source], DamageAmount: ev.amount, Amount: ev.amount };
 });
-mode('DamageDoneOnce', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageBatch', (s, t, ev, ctx) => {
-  const ds = ev.deals.filter(d => (t.CombatDamage !== 'True' || d.combat) && v(s, d.source, t.ValidSource, ctx) && v(s, d.target, t.ValidTarget, ctx));
-  if (!ds.length) return null;
-  return { Sources: [...new Set(ds.map(d => d.source))], Target: [ds[0].target], DamageAmount: ds.reduce((n, d) => n + d.amount, 0) };
+const batch = (s, t, ev, ctx) => ev.deals.filter(d => (t.CombatDamage !== 'True' || d.combat) && (t.CombatDamage !== 'False' || !d.combat) && v(s, d.source, t.ValidSource, ctx) && v(s, d.target, t.ValidTarget, ctx));
+const sum = ds => ds.reduce((n, d) => n + d.amount, 0);
+mode('DamageDoneOnce', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageBatch', (s, t, ev, ctx) => { // once per recipient
+  const ds = batch(s, t, ev, ctx);
+  return ds.length ? { Sources: [...new Set(ds.map(d => d.source))], Target: [ds[0].target], TargetLKICopy: [ds[0].target], DamageAmount: sum(ds), Amount: sum(ds) } : null;
 });
+mode('DamageDealtOnce', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageDealtBatch', (s, t, ev, ctx) => { // once per source
+  const ds = batch(s, t, ev, ctx);
+  return ds.length ? { Source: [ds[0].source], SourceLKICopy: [ds[0].source], Card: [ds[0].source], Targets: ds.map(d => d.target), Target: ds.map(d => d.target), DamageAmount: sum(ds), Amount: sum(ds) } : null;
+});
+mode('BecomeMonarch', ['ValidPlayer'], 'BecomeMonarch', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
 mode('Drawn', ['ValidCard', 'Number'], 'Drawn', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.Number || +t.Number === ev.number) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('LifeGained', ['ValidPlayer'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('LifeLost', ['ValidPlayer'], 'LifeLost', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));

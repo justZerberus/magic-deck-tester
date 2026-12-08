@@ -58,6 +58,9 @@ export function dealDamages(s, list) {
     if (d.dealt && hasKw(sourceChars(s, d.src), 'Lifelink')) { const c = obj(s, d.src).ctrl; lifelink.set(c, (lifelink.get(c) || 0) + d.dealt); }
   }
   for (const [seat, n] of lifelink) gainLife(s, seat, n); // 702.15b
+  const done = ds.filter(d => d.dealt > 0).map(d => ({ source: d.src, target: d.target, amount: d.dealt, combat: !!d.combat }));
+  for (const t of new Set(done.map(d => d.target))) s.events.push({ type: 'DamageBatch', deals: done.filter(d => d.target === t) }); // "is dealt damage by one or more sources"
+  for (const src of new Set(done.map(d => d.source))) s.events.push({ type: 'DamageDealtBatch', deals: done.filter(d => d.source === src) }); // "deals damage to one or more …"
   return ds.map(d => d.dealt);
 }
 
@@ -72,6 +75,7 @@ function dealOne(s, d) {
     else { p.life -= n; s.events.push({ type: 'LifeLost', player: p.seat, amount: n }); } // 120.3a
     if (combat) p.poison += sc.keywords.filter(k => k.startsWith('Toxic:')).reduce((a, k) => a + +k.slice(6), 0); // 702.164c
     if (combat && src.card && s.cards[src.card]?.commander) p.cmdDamage[src.card] = (p.cmdDamage[src.card] || 0) + n; // 903.10a
+    if (combat && p.monarch && src.ctrl !== p.seat) becomeMonarch(s, src.ctrl); // 724.2; shortcut: right away, not as a triggered ability
     log(s, `${sc.name} fügt ${p.name} ${n} Schaden zu`);
   } else {
     const t = s.objs[target];
@@ -140,6 +144,15 @@ export function sacrifice(s, id) {
   const n = move(s, id, 'graveyard');
   s.events.push({ type: 'Sacrificed', id: n?.id, old: id, player: o.ctrl });
   return n;
+}
+
+/** 724.1: the monarch is a designation; only one player has it. */
+export function becomeMonarch(s, seat) {
+  if (seat == null || s.players[seat].monarch) return;
+  for (const p of s.players) p.monarch = false;
+  s.players[seat].monarch = true;
+  log(s, `${s.players[seat].name} wird Monarch`);
+  s.events.push({ type: 'BecomeMonarch', player: seat });
 }
 
 export function discard(s, id) { // 701.9

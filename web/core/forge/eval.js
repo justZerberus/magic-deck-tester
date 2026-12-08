@@ -23,6 +23,8 @@ const creatureTypesOf = c => (c.keywords.includes('Changeling') ? ['*'] : c.subt
 
 // Card properties ("Creature.<prop>+<prop>"); value: (s, o, c, sa, arg) -> boolean.
 const PROPS = {
+  goaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)), // 701.15
+  IsGoaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)),
   ExiledWithSource: (s, o, c, sa) => o.exiledWith != null && o.exiledWith === sa.src, // 406.6, 607.2a
   IsImprinted: (s, o, c, sa) => (s.objs[sa.src]?.imprinted || []).includes(o.id),
   EffectSource: (s, o, c, sa) => s.objs[sa.src]?.host === o.id,
@@ -119,6 +121,7 @@ function playerMatch(s, seat, sa, head, props) {
     else if (pr === 'Active') { if (seat !== s.turn.active) return false; }
     else if (pr === 'IsRemembered') { if (!(sa.remembered || []).includes(playerRef(seat))) return false; }
     else if (pr === 'Chosen') { if (chosenOf(s, sa).player !== playerRef(seat)) return false; }
+    else if (pr === 'isMonarch') { if (!p.monarch) return false; } // 724
     else if (pr === 'EnchantedBy') { if (s.objs[sa.src]?.attachedTo !== `p${seat}`) return false; } // an Aura with enchant player
     else throw new Error(`Spieler-Eigenschaft nicht unterstützt: ${pr}`);
   }
@@ -307,6 +310,7 @@ function countBase(s, sa, e) {
       case 'CardPower': case 'CardToughness': case 'CardManaCost': return cardStat(s, sa, [sa.src], what);
       case 'CardCounters': { const c = obj(s, sa.src)?.counters || {}, k = arg.replace(/^\./, '').trim(); return k === 'ALL' ? Object.values(c).reduce((a, b) => a + b, 0) : c[k] || 0; }
       case 'LifeYouGainedThisTurn': return s.players[sa.ctrl].gained || 0;
+      case 'Monarch': { const [a, b] = arg.split('.').filter(Boolean); return s.players[sa.ctrl].monarch ? +a : +b; } // "Count$Monarch.1.0"
       case 'Kicked': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.kicked ? +a : +b; } // "Count$Kicked.2.1"
       case 'Domain': return new Set(s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl).flatMap(id => ch(s, s.objs[id]).subtypes) // 305.6
         .filter(t => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].includes(t))).size;
@@ -335,6 +339,7 @@ function countBase(s, sa, e) {
   if (/^PlayerCount(Opponents|Players)$/.test(kind)) {
     const lives = (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).map(seat => s.players[seat].life);
     if (what === 'Amount') return lives.length;
+    if (what === 'HasPropertyisMonarch') return s.players.filter(p => !p.lost && p.monarch).length;
     if (what === 'LowestLifeTotal') return lives.length ? Math.min(...lives) : 0;
     if (what === 'HighestLifeTotal') return lives.length ? Math.max(...lives) : 0;
   }
@@ -345,13 +350,13 @@ function countBase(s, sa, e) {
 support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower', 'count:Sacrificed.CardToughness', 'count:Sacrificed.CardManaCost', 'count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount', 'Result'].map(w => `count:TriggerCount.${w}`),
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
   'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
-  ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal'].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
+  ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal', 'HasPropertyisMonarch'].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
   'count:CardCounters', 'count:LifeYouGainedThisTurn', 'count:Kicked', 'count:ThisTurnCast_Card', 'count:StormCount',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered');
 support('valid:sharesCreatureTypeWith', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
   ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`), 'valid:ThisTurnEntered', 'valid:ThisTurnEnteredFrom', 'defined:Imprinted', 'defined:ExiledWith', 'defined:AttachedBy',
-  ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`));
+  ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`), ...['Active', 'IsRemembered', 'Chosen', 'EnchantedBy', 'isMonarch'].map(p => `valid:${p}`), 'count:Monarch');
 
 // --- conditions ----------------------------------------------------------------------------------------------------
 export const ZONES = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };

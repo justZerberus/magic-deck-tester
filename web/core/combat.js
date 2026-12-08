@@ -4,7 +4,7 @@ import { ch, is, hasKw, opponents, apnap, sick, log, thisTurn } from './state.js
 import { ask } from './ask.js';
 import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom } from './ops.js';
 import { support } from './forge/registry.js';
-import { cantBlock, cantBeBlockedBy, mustAttack, cantAttack } from './statics.js';
+import { cantBlock, cantBeBlockedBy, mustAttack, cantAttack, goadedBy } from './statics.js';
 import { valid } from './forge/eval.js';
 
 // Keywords the rules code handles (combat, targeting, damage, state-based actions, timing).
@@ -33,6 +33,14 @@ export function enterAttacking(s, id, seat, prefer) {
   s.combat.attackers[id] = { target: t, blockers: [], blocked: false };
 }
 
+/** 701.15b: a goaded creature attacks a player other than the goading players if able (508.1d: the most requirements). */
+function goadTargets(s, id, targets) {
+  const by = goadedBy(s, id);
+  if (!by.length) return targets;
+  const pref = targets.filter(t => isPlayerRef(t) && !by.includes(seatOf(t)));
+  return pref.length ? pref : targets;
+}
+
 /** 508.1: the active player declares attackers. */
 export function declareAttackers(s) {
   const a = s.turn.active;
@@ -40,7 +48,7 @@ export function declareAttackers(s) {
   if (s.players[a].lost) return;
   const all = attackTargets(s, a);
   const cands = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === a && canAttack(s, o))
-    .map(o => ({ id: o.id, targets: all.filter(t => !cantAttack(s, o.id, t)) })).filter(x => x.targets.length); // 508.1c restrictions
+    .map(o => ({ id: o.id, targets: goadTargets(s, o.id, all.filter(t => !cantAttack(s, o.id, t))) })).filter(x => x.targets.length); // 508.1c restrictions
   if (!cands.length) return;
   const must = cands.filter(x => mustAttack(s, x.id)).map(x => x.id); // 508.1d: requirements, as many as possible
   const decl = ask(s, { seat: a, kind: 'attackers', prompt: 'Angreifer bestimmen', options: cands.map(x => ({ ...x, must: must.includes(x.id) })),
