@@ -2122,3 +2122,16 @@ test('blocks: Chrome Mox (imprint, reflected colors), Mindbreak Trap (opponents\
   assert.equal(amount(b, sa, 'PlayerCountRegisteredOpponents$HighestLifeLostThisTurn'), 3);
   assert.equal(amount(b, sa, 'Count$MostCardName Artifact.YouCtrl'), 2, 'two Ornithopters');
 });
+
+test('blocks: cast a copy of a card (Isochron Scepter, 707.12)', () => {
+  let s = table([{ hand: ['Isochron Scepter', 'Lightning Bolt'], battlefield: lands('Mountain', 4) }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Isochron Scepter') }));
+  assert.ok(find(s, 'Lightning Bolt', 'exile'), 'imprinted');
+  s = act(s, 0, { type: 'activate', id: find(s, 'Isochron Scepter'), ab: 'A0' });
+  s = passRound(s);
+  s = answer(s, [s.decision.ask.options[0]]); // cast the copy
+  s = drain(answer(s, ['p1']));
+  assert.equal(s.players[1].life, 37);
+  assert.ok(find(s, 'Lightning Bolt', 'exile'), 'the card stays imprinted');
+  assert.equal(s.players[0].graveyard.length, 0, 'the copy ceased to exist (704.5e)');
+});

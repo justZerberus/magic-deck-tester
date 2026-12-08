@@ -498,7 +498,13 @@ effect('TapOrUntap', ['Defined'], (s, sa, p) => {
 const playerOf = (s, sa, v) => (v ? defined(s, sa, v).filter(isPlayerRef).map(seatOf)[0] : null) ?? sa.ctrl;
 
 /** "You may cast a spell with mana value 5 or less from your hand without paying its mana cost" (608.2g, 118.9). */
-effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ReplaceGraveyard'], (s, sa, p) => {
+/** 707.12: a copy of a card, made in the card's zone, owned by the player who will cast it; if it isn't cast it ceases to exist (704.5e). */
+function cardCopy(s, id, seat) {
+  const o = s.objs[id], c = newObj(s, { card: null, def: o.def, face: o.face || 0, owner: seat, ctrl: seat, zone: o.zone, copy: true });
+  (['hand', 'graveyard', 'library'].includes(o.zone) ? s.players[o.owner][o.zone] : s[o.zone]).push(c.id);
+  return c.id;
+}
+effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ReplaceGraveyard', 'CopyCard'], (s, sa, p) => {
   const seat = playerOf(s, sa, p.Controller), free = p.WithoutManaCost === 'True', zone = (p.ValidZone || 'Hand').toLowerCase();
   const pool = p.Defined ? defined(s, sa, p.Defined).filter(r => typeof r === 'number') : p.ValidTgts ? sa.targets[sa.cur] || [] : zone === 'exile' ? s.exile : s.players.flatMap(pl => pl[zone] || []);
   const ok = pool.filter(id => s.objs[id] && (!p.Valid || valid(s, id, p.Valid, sa)) && (!p.ValidSA || valid(s, id, p.ValidSA.replace(/\bSpell\b/g, 'Card'), sa))
@@ -506,7 +512,7 @@ effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'C
   const n = p.Amount === 'All' ? ok.length : Math.min(amount(s, sa, p.Amount ?? 1), ok.length);
   if (!n) return;
   const pick = ask(s, { seat, kind: 'choose', prompt: `Karte wirken${free ? ' (ohne Manakosten)' : ''}`, options: ok, min: p.Optional === 'True' ? 0 : n, max: n, default: ok.slice(0, n) });
-  for (const id of pick) if (s.objs[id] && hooks.castNow(s, seat, id, { free, extra: { ...(p.Suspended === 'True' && { suspended: true }), ...(p.ReplaceGraveyard === 'Exile' && { exileInstead: true }) } }) && p.RememberPlayed) sa.remembered.push(s.stack.at(-1)); // the spell just cast
+  for (const orig of pick) if (s.objs[orig] && hooks.castNow(s, seat, p.CopyCard === 'True' ? cardCopy(s, orig, seat) : orig, { free, extra: { ...(p.Suspended === 'True' && { suspended: true }), ...(p.ReplaceGraveyard === 'Exile' && { exileInstead: true }) } }) && p.RememberPlayed) sa.remembered.push(s.stack.at(-1)); // the spell just cast
 });
 
 /** 707.10: put copies of a spell or ability on the stack; with MayChooseTarget the copy's controller may choose new targets (707.10c). */
