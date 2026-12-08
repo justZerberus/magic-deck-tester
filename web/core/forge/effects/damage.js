@@ -7,7 +7,9 @@ import { living, ch, is } from '../../state.js';
 effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource'], (s, sa, p) => {
   const n = amount(s, sa, p.NumDmg);
   const src = p.DamageSource ? defined(s, sa, p.DamageSource)[0] : sa.src;
-  sa.lastAmount = dealDamages(s, affected(s, sa, p).map(target => ({ src, target, n }))).reduce((a, b) => a + b, 0); // 120.3: at once
+  const list = affected(s, sa, p).map(target => ({ src, target, n }));
+  if (sa.damageMap) { sa.damageMap.push(...list); return; } // RepeatEach DamageMap$: dealt together afterwards
+  sa.lastAmount = dealDamages(s, list).reduce((a, b) => a + b, 0); // 120.3: at once
 });
 
 effect('DamageAll', ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription'], (s, sa, p) => {

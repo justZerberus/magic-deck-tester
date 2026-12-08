@@ -83,8 +83,9 @@ function pickDefault(s, ids, n) {
 }
 
 effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition'], (s, sa, p) => {
-  const origins = zones(p.Origin);
-  const ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.flatMap(pl => pl[z]) : [...s[z]]))
+  const origins = zones(p.Origin), whose = p.Defined || p.ValidTgts ? affectedPlayers(s, sa, p) : null; // "target player's graveyard"
+  const ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.filter(pl => !whose || whose.includes(pl.seat)).flatMap(pl => pl[z])
+    : s[z].filter(id => !whose || whose.includes(s.objs[id].ctrl))))
     .filter(id => !p.ChangeType || valid(s, id, p.ChangeType, sa));
   moveAll(s, sa, p, ids);
   if (origins.includes('library') && p.Shuffle === 'True') for (const pl of s.players) if (!pl.lost) shuffleLibrary(s, pl.seat);

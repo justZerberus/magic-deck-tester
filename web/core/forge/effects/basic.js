@@ -47,6 +47,14 @@ effect('Cleanup', ['ClearRemembered', 'ClearImprinted', 'ClearChosenCard', 'Clea
 // 603.7: delayed triggered abilities ("at the beginning of the next end step, …").
 effect('EchoPaid', [], (s, sa) => { if (s.objs[sa.src]) delete s.objs[sa.src].echoDue; }); // 702.30a: paid once
 
+// 603.12 reflexive trigger ("when you do, …"): triggers now, goes on the stack the next time a player would receive priority
+effect('ImmediateTrigger', ['Execute', 'RememberObjects', 'TriggerAmount', 'RememberSVarAmount'], (s, sa, p) => {
+  const remembered = p.RememberObjects ? defined(s, sa, p.RememberObjects) : [...sa.remembered];
+  const number = p.RememberSVarAmount ? amount(s, sa, p.RememberSVarAmount) : sa.rememberedNumber;
+  for (let i = amount(s, sa, p.TriggerAmount ?? 1); i > 0; i--)
+    s.pending.push({ src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, key: 'immediate', exec: p.Execute, svars: sa.svars, data: sa.trig, remembered, number });
+});
+
 effect('DelayedTrigger', ['Mode', 'Phase', 'ValidPlayer', 'Execute', 'RememberObjects', 'ThisTurn', 'ValidCard', 'Origin', 'Destination', 'DelayedTriggerDefinedPlayer', 'NextTurn', 'RememberNumber'], (s, sa, p) => {
   const t = { ...p };
   delete t.DB; delete t.AB; delete t.SP;

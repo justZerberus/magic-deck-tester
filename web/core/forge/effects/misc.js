@@ -4,9 +4,9 @@
 import { effect, affectedObjects, affectedPlayers, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
 import { svarParams } from '../parse.js';
-import { createToken, addCounters, playerRef, isPlayerRef, seatOf } from '../../ops.js';
+import { createToken, addCounters, playerRef, isPlayerRef, seatOf, dealDamages } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
-import { ch, log, newObj, opponents, living } from '../../state.js';
+import { ch, log, newObj, opponents, living, apnap } from '../../state.js';
 import { leave } from '../../sba.js';
 import { modOf } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
@@ -131,6 +131,32 @@ effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount',
   setChosen(s, sa, 'cards', chosen);
   if (p.RememberChosen) sa.remembered.push(...chosen);
 });
+/** "For each player/card, …": the sub-ability runs once per player or card, which is Remembered meanwhile (Forge RepeatEachEffect). */
+effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
+  'DamageMap', 'ChangeZoneTable', 'StartingWith'], (s, sa, p) => {
+  const sub = nodes(sa.face, p.RepeatSubAbility), run = ref => {
+    const others = isPlayerRef(ref) ? sa.remembered.filter(isPlayerRef) : []; // swap out other remembered players (Forge)
+    sa.remembered = [...sa.remembered.filter(r => !others.includes(r)), ref];
+    execute(s, sa, sub);
+    sa.remembered = [...others, ...sa.remembered.filter(r => r !== ref)];
+  };
+  if (p.DamageMap) sa.damageMap = []; // the damage of all rounds is dealt at once (120.3)
+  const zones = (p.Zone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
+  const cards = p.RepeatCards ? zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z])).filter(id => valid(s, id, p.RepeatCards, sa))
+    : p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r)) : [];
+  for (const id of cards) run(id);
+  if (p.RepeatPlayers) {
+    if (p.ClearRememberedBeforeLoop) sa.remembered = [];
+    const first = p.StartingWith ? defined(s, sa, p.StartingWith).filter(isPlayerRef).map(seatOf)[0] : s.turn.active;
+    const order = apnap(s, first ?? s.turn.active), refs = defined(s, sa, p.RepeatPlayers).filter(isPlayerRef);
+    for (const seat of order.filter(x => refs.includes(playerRef(x)))) { // 101.4: APNAP
+      if (p.RepeatOptionalForEachPlayer && !ask(s, { seat, kind: 'yesno', prompt: p.RepeatOptionalMessage || 'Ausführen?', default: true })) continue;
+      run(playerRef(seat));
+    }
+  }
+  if (sa.damageMap) { const map = sa.damageMap; delete sa.damageMap; dealDamages(s, map); }
+});
+
 effect('GenericChoice', ['Defined', 'Choices'], (s, sa, p) => {
   const choices = p.Choices.split(',').map(c => c.trim());
   const [seat] = affectedPlayers(s, sa, p);

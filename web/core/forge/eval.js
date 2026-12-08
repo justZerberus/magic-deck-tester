@@ -107,6 +107,7 @@ function playerMatch(s, seat, sa, head, props) {
   for (const pr of props) {
     if (pr === 'Opponent' || pr === 'OppNotYou' || pr === 'NonYou' || pr === 'Other') { if (seat === sa.ctrl) return false; }
     else if (pr === 'You') { if (seat !== sa.ctrl) return false; }
+    else if (pr === 'IsRemembered') { if (!(sa.remembered || []).includes(playerRef(seat))) return false; }
     else if (pr === 'Chosen') { if (chosenOf(s, sa).player !== playerRef(seat)) return false; }
     else if (pr === 'EnchantedBy') { if (s.objs[sa.src]?.attachedTo !== `p${seat}`) return false; } // an Aura with enchant player
     else throw new Error(`Spieler-Eigenschaft nicht unterstützt: ${pr}`);
@@ -187,7 +188,9 @@ function definedOne(s, sa, d) {
     case 'Player': return living(s).map(playerRef);
     case 'Opponent': case 'Player.Opponent': return opponents(s, sa.ctrl).map(playerRef);
     case 'Player.Other': case 'Player.NonYou': return opponents(s, sa.ctrl).map(playerRef);
-    default: throw new Error(`Defined nicht unterstützt: ${d}`);
+    default:
+      if (/^Player[.+]/.test(d)) return living(s).filter(seat => playerMatch(s, seat, sa, 'Player', d.split(/[.+]/).slice(1))).map(playerRef); // "Player.IsRemembered"
+      throw new Error(`Defined nicht unterstützt: ${d}`);
   }
 }
 support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount');
@@ -308,7 +311,7 @@ function countBase(s, sa, e) {
     if (what === 'LowestLifeTotal') return lives.length ? Math.min(...lives) : 0;
     if (what === 'HighestLifeTotal') return lives.length ? Math.max(...lives) : 0;
   }
-  if (kind === 'Remembered') return what === 'Amount' ? (sa.remembered || []).length : cardStat(s, sa, sa.remembered || [], what);
+  if (kind === 'Remembered') return what === 'Amount' ? (sa.remembered || []).filter(r => !isPlayerRef(r)).length : cardStat(s, sa, sa.remembered || [], what); // Forge: Amount counts cards
   throw new Error(`${kind}$ nicht unterstützt`);
 }
 support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower', 'count:Sacrificed.CardToughness', 'count:Sacrificed.CardManaCost', 'count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount'].map(w => `count:TriggerCount.${w}`),

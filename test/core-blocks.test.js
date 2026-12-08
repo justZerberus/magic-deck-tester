@@ -265,3 +265,24 @@ test('blocks: chosen color: mana of that color, "whenever a player casts a spell
   s = drain(act(s, 0, { type: 'cast', id: find(s, 'Llanowar Elves') }));
   assert.equal(s.players[0].life, 41);
 });
+
+test('blocks: reflexive trigger "when you do, …" (603.12, Cavalier of Night)', () => {
+  let s = table([{ hand: ['Cavalier of Night'], battlefield: ['Grizzly Bears', ...lands('Swamp', 5)] }, { battlefield: ['Hill Giant'] }]);
+  s = passRound(act(s, 0, { type: 'cast', id: find(s, 'Cavalier of Night') }));
+  const asks = [];
+  while (s.decision || s.stack.length) { if (s.decision) asks.push(s.decision.ask.kind); s = s.decision ? answerDefault(s) : pass(s); }
+  assert.equal(find(s, 'Grizzly Bears', 'graveyard') != null, true, 'sacrificed');
+  assert.ok(find(s, 'Hill Giant', 'graveyard'), 'when you do: destroy target creature an opponent controls');
+});
+
+test('blocks: "for each player/creature" (RepeatEach): Winds of Change, Rakdos Charm deals all damage at once', () => {
+  let s = table([{ hand: ['Winds of Change', 'Forest', 'Forest'], battlefield: ['Mountain'] }, { hand: ['Forest'] }, { hand: [] }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Winds of Change') }));
+  assert.deepEqual(s.players.map(p => p.hand.length), [2, 1, 0], 'each player draws as many as they shuffled away');
+  assert.deepEqual(s.players.map(p => p.hand.map(id => ch(s, s.objs[id]).name).every(n => n === 'Wastes')), [true, true, true]);
+
+  s = table([{ hand: ['Rakdos Charm'], battlefield: ['Grizzly Bears', 'Grizzly Bears', 'Badlands', 'Badlands'] }, { battlefield: ['Hill Giant'] }]);
+  s = passRound(act(s, 0, { type: 'cast', id: find(s, 'Rakdos Charm') }));
+  s = drain(s.decision ? answer(s, [2]) : s);
+  assert.deepEqual(s.players.map(p => p.life), [38, 39]);
+});
