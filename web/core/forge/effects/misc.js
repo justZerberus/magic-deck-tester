@@ -15,13 +15,13 @@ import { support } from '../registry.js';
 
 // --- Animate ------------------------------------------------------------------------------------------------------
 const ANIMATE = ['Power', 'Toughness', 'Types', 'Colors', 'OverwriteColors', 'Keywords', 'RemoveKeywords', 'RemoveAllAbilities', 'OverwriteTypes',
-  'RemoveCardTypes', 'RemoveCreatureTypes', 'Duration'];
+  'RemoveCardTypes', 'RemoveCreatureTypes', 'Duration', 'Triggers'];
 /** Animate params -> layer modification (Power/Toughness set the base, 7b). */
 function animateMod(s, sa, p) {
   return modOf(s, sa, {
     SetPower: p.Power, SetToughness: p.Toughness, AddType: p.Types, AddKeyword: p.Keywords, RemoveKeyword: p.RemoveKeywords,
     RemoveAllAbilities: p.RemoveAllAbilities, RemoveCardTypes: p.OverwriteTypes === 'True' ? 'True' : p.RemoveCardTypes, RemoveCreatureTypes: p.RemoveCreatureTypes,
-    [p.OverwriteColors === 'True' ? 'SetColor' : 'AddColor']: p.Colors,
+    [p.OverwriteColors === 'True' ? 'SetColor' : 'AddColor']: p.Colors, AddTrigger: p.Triggers?.replace(/\s*,\s*/g, ' & '),
   });
 }
 const until = p => (p.Duration === 'Permanent' ? null : p.Duration === 'UntilEndOfCombat' ? 'combat' : 'eot');

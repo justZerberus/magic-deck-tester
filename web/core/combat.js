@@ -1,6 +1,6 @@
 // Combat (506–511) for multiplayer: attack any opponent or their planeswalkers (802), blockers in APNAP order
 // (802.4), first-strike damage step (510.4), damage divided among blockers as the attacker's controller chooses (510.1c).
-import { ch, is, hasKw, opponents, apnap, sick, log } from './state.js';
+import { ch, is, hasKw, opponents, apnap, sick, log, thisTurn } from './state.js';
 import { ask } from './ask.js';
 import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom } from './ops.js';
 import { support } from './forge/registry.js';
@@ -54,6 +54,7 @@ export function declareAttackers(s) {
     if (!hasKw(ch(s, o), 'Vigilance')) o.tapped = true; // 508.1f
     s.combat.attackers[id] = { target: isPlayerRef(target) ? target : +target, blockers: [], blocked: false };
   }
+  (thisTurn(s).attacked ||= []).push(...decl.map(d => [+d.id, a])); // Count$AttackersDeclared
   for (const { id, target } of decl) s.events.push({ type: 'Attacks', attacker: +id, target: s.combat.attackers[id].target, defender: defenderOf(s, s.combat.attackers[id].target), count: decl.length }); // 508.1m
   if (decl.length) {
     s.events.push({ type: 'AttackersDeclared', attackers: decl.map(d => +d.id), player: a });

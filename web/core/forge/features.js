@@ -38,7 +38,10 @@ export function validFeats(v, types, out) {
 function countFeats(v, types, out) {
   const m = v.match(/^(\w+)\$(\w*)/);
   if (!m) { if (!/^-?\d+$/.test(v.trim())) out.add('count:?'); return; }
+  const te = m[1] === 'Count' && v.match(/^Count\$ThisTurnEntered_[A-Za-z]+(?:_from_[A-Za-z]+)?_([^/ ]+)/); // one feature, plus its Valid
+  if (te) { out.add('count:ThisTurnEntered'); validFeats(te[1], types, out); return; }
   out.add(m[1] === 'Count' ? `count:${m[2]}` : `count:${m[1]}.${m[2]}`);
+  if (m[1] === 'Remembered' && m[2] === 'Valid') validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
   if (m[1] === 'Count' && /^Valid/.test(m[2])) {
     const [expr, fn] = v.slice(m[0].length).split('/')[0].trim().split('$');
     validFeats(expr, types, out);

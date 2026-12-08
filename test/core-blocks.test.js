@@ -431,3 +431,24 @@ test('blocks: unearth (702.84), buyback (702.27), escape (702.138), rebound (702
   assert.ok(find(s, 'Grizzly Bears', 'battlefield'), 'the first nonland card with lesser mana value, cast for free');
   assert.deepEqual(s.players[0].library.slice(-2).map(id => ch(s, s.objs[id]).name), ['Forest', 'Hill Giant'], 'the rest on the bottom');
 });
+
+test('blocks: counts: domain (Tribal Flames), "unless you attacked this turn" (Chart a Course), creatures that died this turn (Bone Devourer)', () => {
+  let s = table([{ hand: ['Tribal Flames'], battlefield: ['Mountain', 'Forest', 'Forest', 'Island'] }, {}]);
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Tribal Flames') }), ['p1']));
+  assert.equal(s.players[1].life, 37, 'three basic land types');
+
+  s = table([{ hand: ['Chart a Course'], battlefield: ['Island', 'Island'] }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Chart a Course') }));
+  assert.deepEqual([s.players[0].hand.length, s.players[0].graveyard.length], [1, 2], 'drew two, discarded one');
+  s = table([{ hand: ['Chart a Course'], battlefield: ['Island', 'Island', 'Grizzly Bears'] }, {}], { step: 'begincombat' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+  s = toStep(s, 0, 'main2');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Chart a Course') }));
+  assert.equal(s.players[0].hand.length, 2, 'attacked: no discard');
+
+  s = table([{ hand: ['Bone Devourer', 'Shock'], battlefield: ['Grizzly Bears', ...lands('Swamp', 4), 'Mountain'] }, { battlefield: ['Llanowar Elves'] }]);
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Shock') }), [find(s, 'Grizzly Bears')]));
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Bone Devourer') }));
+  assert.equal(s.objs[find(s, 'Bone Devourer')].counters.P1P1, 1, 'one creature died this turn');
+});

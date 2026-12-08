@@ -308,9 +308,16 @@ function countBase(s, sa, e) {
       case 'CardCounters': { const c = obj(s, sa.src)?.counters || {}, k = arg.replace(/^\./, '').trim(); return k === 'ALL' ? Object.values(c).reduce((a, b) => a + b, 0) : c[k] || 0; }
       case 'LifeYouGainedThisTurn': return s.players[sa.ctrl].gained || 0;
       case 'Kicked': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.kicked ? +a : +b; } // "Count$Kicked.2.1"
+      case 'Domain': return new Set(s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl).flatMap(id => ch(s, s.objs[id]).subtypes) // 305.6
+        .filter(t => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].includes(t))).size;
+      case 'AttackersDeclared': return new Set((thisTurn(s).attacked || []).filter(([, seat]) => seat === sa.ctrl).map(([id]) => id)).size; // creatures you attacked with this turn
       case 'StormCount': return Math.max(0, (thisTurn(s).cast || []).length - 1); // 702.40a: spells cast before it this turn
       case 'ThisTurnCast_Card': return (thisTurn(s).cast || []).filter(id => valid(s, id, `Card${arg.trim()}`, sa)).length; // ids of the spells as cast (LKI)
-      default: throw new Error(`Count$${what} nicht unterstützt`);
+      default: {
+        const te = `${what}${arg}`.match(/^ThisTurnEntered_([A-Za-z]+)(?:_from_([A-Za-z]+))?_(.+)$/); // "ThisTurnEntered_Graveyard_from_Battlefield_Creature.YouCtrl"
+        if (te) return (thisTurn(s).moved || []).filter(([id, from, to]) => to === ZONES[te[1]] && (!te[2] || from === ZONES[te[2]]) && valid(s, id, te[3].trim(), sa)).length;
+        throw new Error(`Count$${what} nicht unterstützt`);
+      }
     }
   }
   if (kind === 'Targeted') return cardStat(s, sa, sa.targetsFor?.() || [], what);
@@ -331,6 +338,7 @@ function countBase(s, sa, e) {
     if (what === 'LowestLifeTotal') return lives.length ? Math.min(...lives) : 0;
     if (what === 'HighestLifeTotal') return lives.length ? Math.max(...lives) : 0;
   }
+  if (kind === 'Remembered' && what === 'Valid') return (sa.remembered || []).filter(r => valid(s, r, arg.trim(), sa)).length; // "Remembered$Valid Creature"
   if (kind === 'Remembered') return what === 'Amount' ? (sa.remembered || []).filter(r => !isPlayerRef(r)).length : cardStat(s, sa, sa.remembered || [], what); // Forge: Amount counts cards
   throw new Error(`${kind}$ nicht unterstützt`);
 }
@@ -340,7 +348,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal'].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
   'count:CardCounters', 'count:LifeYouGainedThisTurn', 'count:Kicked', 'count:ThisTurnCast_Card', 'count:StormCount',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
-  ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount');
+  ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered');
 support('valid:sharesCreatureTypeWith', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
   ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`), 'valid:ThisTurnEntered', 'valid:ThisTurnEnteredFrom', 'defined:Imprinted', 'defined:ExiledWith', 'defined:AttachedBy',
   ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`));

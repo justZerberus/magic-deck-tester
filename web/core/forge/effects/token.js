@@ -1,7 +1,7 @@
 // Token (111, 701.7 create).
 import { effect, affectedObjects } from '../ability.js';
 import { amount, defined, valid } from '../eval.js';
-import { createToken, seatOf, isPlayerRef } from '../../ops.js';
+import { createToken, seatOf, isPlayerRef, attach } from '../../ops.js';
 import { modOf } from '../../statics.js';
 import { enterAttacking } from '../../combat.js';
 import { obj } from '../../zones.js';
@@ -9,7 +9,7 @@ import { ask } from '../../ask.js';
 import { ch } from '../../state.js';
 
 effect('Token', ['TokenAmount', 'TokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
-  'TokenAttacking', 'AtEOT'], (s, sa, p) => {
+  'TokenAttacking', 'AtEOT', 'AttachedTo'], (s, sa, p) => {
   const n = amount(s, sa, p.TokenAmount ?? 1);
   const owners = p.TokenOwner ? defined(s, sa, p.TokenOwner).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
   const made = [];
@@ -19,6 +19,7 @@ effect('Token', ['TokenAmount', 'TokenScript', 'TokenOwner', 'TokenTapped', 'Rem
     made.push(t.id);
   }
   if (!made.length) return;
+  if (p.AttachedTo) { const [to] = defined(s, sa, p.AttachedTo); if (to != null) for (const id of made) attach(s, id, to); } // an Aura/Equipment token created attached (303.4f)
   // "create an X/X token": the X is fixed as the token is created
   if (p.TokenPower != null || p.TokenToughness != null) s.effects.push({ ts: s.ts++, ids: made, mod: modOf(s, sa, { SetPower: p.TokenPower, SetToughness: p.TokenToughness }), until: null });
   created(s, sa, p, made);

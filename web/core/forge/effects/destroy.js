@@ -24,14 +24,17 @@ const shield = (s, ids) => { for (const id of ids) if (s.objs[id]?.zone === 'bat
 effect('Regenerate', ['Defined'], (s, sa, p) => shield(s, affectedObjects(s, sa, p, 'Self')));
 effect('RegenerateAll', ['ValidCards'], (s, sa, p) => shield(s, s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))));
 
-effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage'], (s, sa, p) => {
+effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional'], (s, sa, p) => {
   const n = amount(s, sa, p.Amount ?? 1), out = [];
+  const may = seat => !p.Optional || ask(s, { seat, kind: 'yesno', prompt: `${p.SacMessage || p.SacValid || 'Diese Karte'} opfern?`, default: true });
   if ((p.SacValid || 'Self') === 'Self' || p.SacValid === 'Card.Self') {
+    if (!may(sa.ctrl)) return;
     const n2 = sacrifice(s, sa.src);
     if (n2) out.push(n2.id);
   } else {
     for (const seat of affectedPlayers(s, sa, p)) {
       const opts = s.battlefield.filter(id => s.objs[id].ctrl === seat && valid(s, id, p.SacValid, { ...sa, ctrl: seat }));
+      if (opts.length && !may(seat)) continue;
       const k = Math.min(n, opts.length);
       const pick = ask(s, { seat, kind: 'choose', prompt: `${k} opfern (${p.SacValid})`, options: opts, min: k, max: k,
         default: [...opts].sort((a, b) => (ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc)).slice(0, k) });
