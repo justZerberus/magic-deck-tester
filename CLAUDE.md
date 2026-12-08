@@ -2,7 +2,7 @@
 
 Commander-App (4 Spieler, regelkonform wie MTG Arena). Web-App ohne Build-Schritt in `web/` (Preact + htm), Android-Hülle in `app/` (WebView lädt `web/` aus den Assets), Browser-Version über GitHub Pages (`web/`).
 
-**Zuerst lesen:** `docs/PLAN.md` (Architekturentscheidung, Begründungen), `docs/ROADMAP.md` (was fertig ist, was als Nächstes kommt). Nach jedem Meilenstein beide Dateien und `README.md` aktualisieren.
+**Zuerst lesen:** `docs/PLAN.md` (Architekturentscheidung, Begründungen), `docs/ROADMAP.md` (was fertig ist, was als Nächstes kommt; der Abschnitt „Übergabe“ oben sagt, wo die letzte Sitzung stehen geblieben ist). Nach jedem Meilenstein beide Dateien und `README.md` aktualisieren, am Ende einer Sitzung die Übergabe.
 
 ## Grundsatz
 
@@ -51,6 +51,7 @@ npm run test:e2e                  # Browser-Test (Playwright + Chromium; in Clou
 python3 -m http.server -d web     # App im Browser: http://localhost:8000
 node tools/coverage.mjs           # Abdeckung Forge/Oracle/kombiniert + fehlende Bausteine (--decks, --cards N, --feature X)
 node tools/fuzz.mjs 8 1           # Bots spielen Zufallsdecks aus voll unterstützten Karten; listet Laufzeitfehler (Partien, Seed, --cards a,b oder a;b bei Namen mit Komma, --only N; FUZZ_TRACE=1 protokolliert jede Aktion)
+node tools/missing.mjs "Karte"    # welche Forge-Bausteine einer Karte fehlen
 node tools/forge-import.mjs       # Forge-Skripte → web/forge/ (Sparse-Clone; --forge <Checkout> nimmt einen vorhandenen)
 NODE_USE_ENV_PROXY=1 node tools/test-cards.mjs  # Testdaten der Deckkarten (Proxy-Schalter nur in Cloud-Sitzungen)
 ./gradlew assembleDebug           # APK (Android SDK nötig, läuft im CI)
