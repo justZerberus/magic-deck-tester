@@ -2,7 +2,7 @@
 // GainControl (layer 2), choices (GenericChoice, ChooseNumber, TwoPiles), counters (PutCounterAll, Proliferate 701.34),
 // Investigate (701.36), LosesGame, RevealHand, TapOrUntap.
 import { effect, affectedObjects, affectedPlayers, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf } from '../ability.js';
-import { amount, valid, defined } from '../eval.js';
+import { amount, valid, defined, CMP } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createToken, addCounters, playerRef, isPlayerRef, seatOf, dealDamages } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
@@ -223,6 +223,79 @@ effect('RevealHand', ['Defined', 'Look', 'RememberRevealed'], (s, sa, p) => {
       ask(s, { seat: sa.ctrl, kind: 'look', prompt: `Hand von ${s.players[seat].name}`, options: [...hand], default: true });
     }
     if (p.RememberRevealed) sa.remembered.push(...hand);
+  }
+});
+
+/** Reveal cards from a hand (701.20a): chosen, at random, defined or all matching cards. */
+effect('Reveal', ['Defined', 'RevealValid', 'RevealDefined', 'RevealAllValid', 'Random', 'AnyNumber', 'NumCards', 'Optional', 'RememberRevealed', 'RevealToAll', 'RevealTitle'], (s, sa, p) => {
+  const n = amount(s, sa, p.NumCards ?? 1);
+  for (const seat of affectedPlayers(s, sa, p, 'You')) {
+    const hand = s.players[seat].hand, ok = hand.filter(id => !p.RevealValid || valid(s, id, p.RevealValid, sa));
+    if (!hand.length) continue;
+    let shown;
+    if (p.Random) { const left = [...ok]; shown = Array.from({ length: Math.min(n, left.length) }, () => left.splice(int(s, left.length), 1)[0]); }
+    else if (p.RevealDefined) shown = defined(s, sa, p.RevealDefined).filter(r => !isPlayerRef(r));
+    else if (p.RevealAllValid) shown = hand.filter(id => valid(s, id, p.RevealAllValid, sa));
+    else {
+      const max = p.AnyNumber ? ok.length : Math.min(n, ok.length), min = p.AnyNumber || p.Optional ? 0 : max;
+      shown = max ? ask(s, { seat, kind: 'choose', prompt: p.RevealTitle || 'Karte(n) aufdecken', options: ok, min, max, default: ok.slice(0, max) }) : [];
+    }
+    log(s, `${s.players[seat].name} zeigt: ${shown.map(id => ch(s, s.objs[id]).name).join(', ') || '(nichts)'}`);
+    if (p.RememberRevealed) sa.remembered.push(...shown);
+  }
+});
+
+/** "If …, do A. Otherwise, do B." (Forge BranchEffect). */
+effect('Branch', ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], (s, sa, p) => {
+  const cmp = p.BranchConditionSVarCompare || 'GE1';
+  const next = CMP[cmp.slice(0, 2)](amount(s, sa, p.BranchConditionSVar), amount(s, sa, cmp.slice(2))) ? p.TrueSubAbility : p.FalseSubAbility;
+  if (next) execute(s, sa, nodes(sa.face, next));
+});
+
+/** Runs a sub-ability with a number stored in an SVar ("for each flip you won …"). */
+function runWith(s, sa, key, svar, n) {
+  if (svar) sa.svars = { ...sa.svars, [svar]: String(n) };
+  if (key) execute(s, sa, nodes(sa.face, key));
+}
+
+/** 706: roll dice; the result (natural result plus modifiers, 706.2) picks a line of the results table (706.3a). */
+effect('RollDice', ['Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'ResultSVar', 'Defined', 'SubsForEach'], (s, sa, p) => {
+  const sides = amount(s, sa, p.Sides ?? 6), n = amount(s, sa, p.Amount ?? 1), mod = amount(s, sa, p.Modifier ?? 0);
+  const table = (p.ResultSubAbilities || '').split(',').filter(Boolean).map(x => x.trim().split(':'));
+  const inRange = (k, r) => { const [a, b = a] = k.split('-'); return +a <= r && r <= +b; };
+  const run = r => { const hit = table.find(([k]) => k !== 'Else' && inRange(k, r)) || table.find(([k]) => k === 'Else'); if (hit) runWith(s, sa, hit[1]); };
+  for (const seat of affectedPlayers(s, sa, p, 'You')) {
+    const rolls = Array.from({ length: n }, () => 1 + int(s, sides)), total = rolls.reduce((a, b) => a + b, mod);
+    log(s, `${s.players[seat].name} würfelt (W${sides}): ${rolls.join(' + ')}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}` : ''}${n > 1 || mod ? ` = ${total}` : ''}`);
+    // shortcut: a modifier counts toward a single die's result only; with several dice the triggers see natural results
+    for (const r of rolls) s.events.push({ type: 'RolledDie', player: seat, sides, natural: r, result: n === 1 ? r + mod : r });
+    s.events.push({ type: 'RolledDieOnce', player: seat, result: total });
+    if (p.ResultSVar) sa.svars = { ...sa.svars, [p.ResultSVar]: String(total) };
+    if (p.SubsForEach) rolls.forEach(run); else run(total);
+  }
+});
+
+/** 705: flip coins. Calling heads or tails is no real choice (either call wins half the time), so the engine draws win or loss directly (705.2). */
+effect('FlipCoin', ['Flipper', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'FlipUntilYouLose', 'RememberWinner', 'RememberLoser'], (s, sa, p) => {
+  const flippers = p.Flipper ? defined(s, sa, p.Flipper).filter(isPlayerRef).map(seatOf) : [sa.ctrl], n = amount(s, sa, p.Amount ?? 1);
+  for (const seat of flippers) {
+    let wins = 0, losses = 0;
+    for (let i = 0; i < n || (p.FlipUntilYouLose && !losses); i++) { // "flip until you lose a flip"
+      const won = int(s, 2) === 0;
+      if (won) wins++; else losses++;
+      s.events.push({ type: 'FlippedCoin', player: seat, result: p.NoCall ? (won ? 'Heads' : 'Tails') : won ? 'Win' : 'Lose' }); // 705.2: no call, nobody wins
+    }
+    s.events.push({ type: 'FlippedCoinOnce', player: seat });
+    const who = s.players[seat].name;
+    log(s, p.NoCall ? `${who} wirft eine Münze: ${wins ? 'Kopf' : 'Zahl'}${n > 1 ? ` (${wins}× Kopf, ${losses}× Zahl)` : ''}`
+      : `${who} ${wins + losses > 1 ? `gewinnt ${wins} von ${wins + losses} Münzwürfen` : wins ? 'gewinnt den Münzwurf' : 'verliert den Münzwurf'}`);
+    if (p.NoCall) {
+      if (wins) runWith(s, sa, p.HeadsSubAbility, p.Amount && 'X', wins);
+      if (losses) runWith(s, sa, p.TailsSubAbility, p.Amount && 'X', losses);
+      continue;
+    }
+    if (wins) { if (p.RememberWinner) sa.remembered.push(playerRef(seat)); runWith(s, sa, p.WinSubAbility, 'Wins', wins); }
+    if (losses) { if (p.RememberLoser) sa.remembered.push(playerRef(seat)); runWith(s, sa, p.LoseSubAbility, 'Losses', losses); }
   }
 });
 

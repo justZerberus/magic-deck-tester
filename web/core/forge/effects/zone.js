@@ -8,6 +8,7 @@ import { ch, log } from '../../state.js';
 import { modOf } from '../../statics.js';
 import { svarParams } from '../parse.js';
 import { shuffle } from '../../rng.js';
+import { def } from '../../db.js';
 
 const Z = { Library: 'library', Hand: 'hand', Graveyard: 'graveyard', Battlefield: 'battlefield', Exile: 'exile', Stack: 'stack', Command: 'command' };
 const zones = v => (v || '').split(',').map(z => Z[z.trim()]).filter(Boolean);
@@ -21,8 +22,10 @@ function moveAll(s, sa, p, ids) {
   if (p.Duration === 'UntilHostLeavesPlay' && s.objs[sa.src]?.zone !== 'battlefield') return out; // 610.3a/b: it already left
   if (dest === 'library' && p.Reorder === 'True' && ids.length > 1) // "in any order": the first chosen ends on top
     ids = [...ask(s, { seat: sa.ctrl, kind: 'order', prompt: 'Reihenfolge (erste = oberste)', options: ids, default: ids })].reverse();
+  const tf = p.Transformed === 'True' && dest === 'battlefield';
   for (const id of ids) {
-    const old = s.objs[id]?.zone, n = move(s, id, dest, moveOpts(s, sa, p));
+    if (tf && def(s.objs[id]?.def)?.mode !== 'DoubleFaced') continue; // 712.11a: a card that isn't double-faced stays where it is
+    const old = s.objs[id]?.zone, n = move(s, id, dest, { ...moveOpts(s, sa, p), face: tf ? 1 : undefined });
     if (n) { out.push(n.id); from.push(old); }
     // shortcut: the counters are put on right after the move, not as it enters (122.6); same events, but an "enters" replacement can't see them yet
     if (n && p.WithCountersType) for (const type of p.WithCountersType.split(',')) addCounters(s, n.id, type.trim(), amount(s, sa, p.WithCountersAmount ?? 1));
@@ -49,7 +52,7 @@ function moveAll(s, sa, p, ids) {
 
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal', 'Imprint',
   'RememberChanged', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
-  'ShareLandType', 'Reorder', 'ForgetChanged', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration'], (s, sa, p) => {
+  'ShareLandType', 'Reorder', 'ForgetChanged', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed'], (s, sa, p) => {
   const origins = zones(p.Origin);
   const targetsPlayers = p.ValidTgts && (sa.targets[sa.cur] || []).some(isPlayerRef);
   if ((p.ValidTgts && !targetsPlayers) || (p.Defined && !p.DefinedPlayer)) { // Hidden$ with Defined$: those cards (Forge)
@@ -89,7 +92,7 @@ function pickDefault(s, ids, n) {
   return [...first, ...rest].slice(0, n);
 }
 
-effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint'], (s, sa, p) => {
+effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint', 'Transformed'], (s, sa, p) => {
   const origins = zones(p.Origin), whose = p.Defined || p.ValidTgts ? affectedPlayers(s, sa, p) : null; // "target player's graveyard"
   const ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.filter(pl => !whose || whose.includes(pl.seat)).flatMap(pl => pl[z])
     : s[z].filter(id => !whose || whose.includes(s.objs[id].ctrl))))

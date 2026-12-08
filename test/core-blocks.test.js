@@ -482,3 +482,61 @@ test('blocks: face down (708): morph cast for {3} as a nameless 2/2, hidden from
   s = settle(s);
   assert.ok(find(s, 'Den Protector', 'graveyard'));
 });
+
+test('blocks: branch (Rancid Earth with and without threshold), reveal from hand (Armored Kincaller)', () => {
+  let s = table([{ hand: ['Rancid Earth'], battlefield: lands('Swamp', 3), graveyard: lands('Swamp', 6) }, { battlefield: ['Forest', 'Llanowar Elves'] }]);
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Rancid Earth') }), [find(s, 'Forest')]));
+  assert.ok(find(s, 'Forest', 'graveyard') && find(s, 'Llanowar Elves', 'battlefield') && s.players[1].life === 40, 'six cards: only the land');
+  s = table([{ hand: ['Rancid Earth'], battlefield: lands('Swamp', 3), graveyard: lands('Swamp', 7) }, { battlefield: ['Forest', 'Llanowar Elves'] }]);
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Rancid Earth') }), [find(s, 'Forest')]));
+  assert.ok(find(s, 'Forest', 'graveyard') && find(s, 'Llanowar Elves', 'graveyard'), 'threshold: 1 damage to each creature');
+  assert.deepEqual([s.players[0].life, s.players[1].life], [39, 39]);
+
+  s = table([{ hand: ['Armored Kincaller', 'Armored Kincaller'], battlefield: lands('Forest', 3) }, {}]);
+  s = act(s, 0, { type: 'cast', id: s.players[0].hand[0] });
+  while (s.decision?.ask.kind !== 'choose') s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision.ask.options, s.players[0].hand, 'the other Dinosaur may be revealed');
+  s = drain(answerDefault(s));
+  assert.equal(s.players[0].life, 43);
+  assert.ok(s.log.some(l => l.includes('zeigt: Armored Kincaller')));
+});
+
+test('blocks: dice (706, Adorable Kitten, "whenever you roll" Brazen Dwarf), coins (705, Goblin Bangchuckers, Crazed Firecat)', () => {
+  let s = table([{ hand: ['Adorable Kitten'], battlefield: ['Plains', 'Brazen Dwarf'] }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Adorable Kitten') }));
+  const roll = +s.log.find(l => l.includes('würfelt (W6)')).match(/: (\d)$/)[1];
+  assert.equal(s.players[0].life, 40 + roll, 'gains life equal to the result');
+  assert.equal(s.players[1].life, 39, 'Brazen Dwarf triggered');
+
+  for (const seed of [1, 7]) { // seed 1 loses the flip, 7 wins it
+    s = table([{ battlefield: ['Goblin Bangchuckers'] }, {}], { seed });
+    s.objs[find(s, 'Goblin Bangchuckers')].since = -1;
+    s = drain(answer(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Goblin Bangchuckers'))), ['p1']));
+    const won = s.log.some(l => l.includes('gewinnt den Münzwurf'));
+    assert.equal(won, seed === 7);
+    assert.equal(s.players[1].life, won ? 38 : 40);
+    assert.equal(s.players[0].graveyard.length, won ? 0 : 1, 'lost: 2 damage to itself');
+  }
+
+  s = table([{ hand: ['Crazed Firecat'], battlefield: lands('Mountain', 7) }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Crazed Firecat') }));
+  const line = s.log.find(l => /Münzw/.test(l)), wins = /gewinnt (\d+) von/.test(line) ? +line.match(/gewinnt (\d+) von/)[1] : 0;
+  assert.ok(/verliert den Münzwurf|gewinnt \d+ von \d+/.test(line), line);
+  assert.equal(s.objs[find(s, 'Crazed Firecat')].counters.P1P1 || 0, wins, 'a counter for each flip won before the loss');
+});
+
+test('blocks: "blocks or becomes blocked by a creature" (Arrogant Bloodlord), return transformed (712.11a, Startled Awake)', () => {
+  let s = table([{ battlefield: ['Arrogant Bloodlord'] }, { battlefield: ['Llanowar Elves'] }], { step: 'begincombat' });
+  s.objs[find(s, 'Arrogant Bloodlord')].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Arrogant Bloodlord'), target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Llanowar Elves'), attacker: find(s, 'Arrogant Bloodlord') }]);
+  s = toStep(s, 0, 'main2');
+  assert.ok(find(s, 'Arrogant Bloodlord', 'graveyard'), 'destroyed at end of combat');
+
+  s = table([{ graveyard: ['Startled Awake'], battlefield: lands('Island', 5) }, {}]);
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Startled Awake'))));
+  const id = s.battlefield.find(x => s.objs[x].face === 1);
+  assert.equal(ch(s, s.objs[id]).name, 'Persistent Nightmare');
+});

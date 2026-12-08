@@ -63,6 +63,17 @@ mode('Blocks', ['ValidCard', 'ValidBlocked'], 'Blocks', (s, t, ev, ctx) =>
   v(s, ev.blocker, t.ValidCard, ctx) && v(s, ev.attacker, t.ValidBlocked, ctx) ? { Blocker: [ev.blocker], BlockerLKICopy: [ev.blocker], Attacker: [ev.attacker], Card: [ev.blocker] } : null);
 mode('AttackerBlocked', ['ValidCard', 'ValidBlocker'], 'AttackerBlocked', (s, t, ev, ctx) =>
   v(s, ev.attacker, t.ValidCard, ctx) && (!t.ValidBlocker || ev.blockers.some(b => v(s, b, t.ValidBlocker, ctx))) ? { Attacker: [ev.attacker], Blockers: ev.blockers, Card: [ev.attacker] } : null);
+mode('AttackerBlockedByCreature', ['ValidCard', 'ValidBlocker'], 'Blocks', (s, t, ev, ctx) => // once per blocker
+  v(s, ev.attacker, t.ValidCard, ctx) && v(s, ev.blocker, t.ValidBlocker, ctx) ? { Attacker: [ev.attacker], Blocker: [ev.blocker], Card: [ev.attacker] } : null);
+// shortcut: ValidResult$ Highest never matches, until a card needs it
+const dieOk = (vr, n) => !vr || (/^(EQ|NE|LT|LE|GT|GE)\d/.test(vr) ? CMP[vr.slice(0, 2)](n, +vr.slice(2)) : vr.split(',').map(Number).includes(n));
+mode('RolledDie', ['ValidPlayer', 'ValidResult', 'ValidSides', 'Natural'], 'RolledDie', (s, t, ev, ctx) =>
+  v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.ValidSides || +t.ValidSides === ev.sides) && dieOk(t.ValidResult, t.Natural === 'True' ? ev.natural : ev.result)
+    ? { Player: [playerRef(ev.player)], Result: ev.result } : null);
+mode('RolledDieOnce', ['ValidPlayer'], 'RolledDieOnce', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], Result: ev.result } : null));
+mode('FlippedCoin', ['ValidPlayer', 'ValidResult'], 'FlippedCoin', (s, t, ev, ctx) =>
+  v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.ValidResult || t.ValidResult === ev.result) ? { Player: [playerRef(ev.player)] } : null);
+mode('FlippedCoinOnce', ['ValidPlayer'], 'FlippedCoinOnce', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
 mode('AttackerUnblocked', ['ValidCard'], 'AttackerUnblocked', (s, t, ev, ctx) => (v(s, ev.attacker, t.ValidCard, ctx) ? { Attacker: [ev.attacker], Card: [ev.attacker], Defender: [ev.target] } : null));
 /** "that targets …": one of the stack object's targets matches. */
 const targetsOk = (s, id, tv, ctx) => !tv || Object.values(s.objs[id]?.targets || {}).flat().some(x => v(s, x, tv, ctx));
