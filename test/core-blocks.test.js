@@ -1406,3 +1406,18 @@ test('blocks: small parts for popular cards (Nykthos, Mana Vault, Jeska\'s Will 
   v = toStep(toStep(v, 1, 'main1'), 0, 'main1');
   assert.equal(v.players[0].life, 39, 'Mana Vault: tapped at the draw step, 1 damage (PresentDefined)');
 });
+
+test('blocks: costs to attack (Ghostly Prison, 508.1g–h)', () => {
+  const attack = lands => {
+    let s = table([{ battlefield: ['Grizzly Bears', 'Llanowar Elves', ...lands] }, { battlefield: ['Ghostly Prison'] }], { step: 'begincombat' });
+    s = passRound(s);
+    s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }, { id: find(s, 'Llanowar Elves'), target: 'p1' }]);
+    return settle(s);
+  };
+  const paid = attack(['Forest', 'Forest', 'Forest', 'Forest']);
+  assert.equal(Object.keys(paid.combat.attackers).length, 2, '{2} each, {4} paid');
+  assert.ok(paid.battlefield.filter(id => ch(paid, paid.objs[id]).name === 'Forest').every(id => paid.objs[id].tapped));
+  const unpaid = attack(['Forest', 'Forest']);
+  assert.equal(Object.keys(unpaid.combat.attackers).length, 0, 'can\'t pay {4}: they don\'t attack');
+  assert.ok(!unpaid.objs[find(unpaid, 'Grizzly Bears')].tapped);
+});

@@ -4,7 +4,8 @@ import { ch, is, hasKw, opponents, apnap, sick, log, thisTurn } from './state.js
 import { ask } from './ask.js';
 import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom, tap } from './ops.js';
 import { support } from './forge/registry.js';
-import { cantBlock, cantBeBlockedBy, mustAttack, cantAttack, goadedBy } from './statics.js';
+import { cantBlock, cantBeBlockedBy, mustAttack, cantAttack, goadedBy, attackTaxes } from './statics.js';
+import { hooks } from './forge/ability.js';
 import { valid } from './forge/eval.js';
 
 const LURE = 'All creatures able to block CARDNAME do so.', MUST = 'CARDNAME must be blocked if able.';
@@ -58,18 +59,37 @@ export function declareAttackers(s) {
     validate: v => (!Array.isArray(v) ? 'Liste erwartet'
       : v.some(x => !cands.find(o => String(o.id) === String(x.id))?.targets.map(String).includes(String(x.target))) ? 'ungültiger Angreifer oder ungültiges Ziel'
       : new Set(v.map(x => String(x.id))).size !== v.length ? 'doppelt'
-      : must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich' : null) });
-  for (const { id, target } of decl) {
-    const o = s.objs[id];
-    if (!hasKw(ch(s, o), 'Vigilance')) tap(s, o.id); // 508.1f
-    s.combat.attackers[id] = { target: isPlayerRef(target) ? target : +target, blockers: [], blocked: false };
+      : must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich' : null) }).filter(Boolean);
+  const mark = s.events.length, tapAll = () => decl.filter(d => !hasKw(ch(s, s.objs[d.id]), 'Vigilance')).map(d => (tap(s, +d.id), +d.id)); // 508.1f
+  let tapped = tapAll();
+  if (!payAttackTaxes(s, a, decl)) { // 508.1h: not paid, undone; the others attack
+    for (const id of tapped) s.objs[id].tapped = false;
+    s.events.length = mark;
+    tapped = tapAll();
   }
+  for (const { id, target } of decl) s.combat.attackers[id] = { target: isPlayerRef(target) ? target : +target, blockers: [], blocked: false };
   (thisTurn(s).attacked ||= []).push(...decl.map(d => [+d.id, a])); // Count$AttackersDeclared
   for (const { id, target } of decl) s.events.push({ type: 'Attacks', attacker: +id, target: s.combat.attackers[id].target, defender: defenderOf(s, s.combat.attackers[id].target), count: decl.length }); // 508.1m
   if (decl.length) {
     s.events.push({ type: 'AttackersDeclared', attackers: decl.map(d => +d.id), player: a });
     log(s, `${s.players[a].name} greift mit ${decl.length} Kreatur(en) an`);
   }
+}
+
+/**
+ * 508.1g–h: total the costs to attack (Ghostly Prison, Propaganda …) and offer them once; numbers are added up. Attackers are already
+ * tapped (508.1f), so they can't pay. false: not paid, the taxed creatures were taken out of decl.
+ * shortcut: if they aren't paid, the taxed creatures just don't attack (instead of declaring again, 508.1h); upgrade if players need to re-pick
+ */
+function payAttackTaxes(s, a, decl) {
+  const taxed = decl.map(d => ({ d, taxes: attackTaxes(s, +d.id, isPlayerRef(d.target) ? d.target : +d.target) })).filter(x => x.taxes.length);
+  if (!taxed.length) return true;
+  const all = taxed.flatMap(x => x.taxes), generic = all.filter(t => /^\d+$/.test(t.cost)).reduce((n, t) => n + +t.cost, 0);
+  const cost = [generic ? String(generic) : '', ...all.filter(t => !/^\d+$/.test(t.cost)).map(t => t.cost)].filter(Boolean).join(' ');
+  if (!cost || hooks.payUnless(s, a, cost, all[0].sa, { UnlessSwitched: 'True', SpellDescription: `${taxed.length} Kreatur(en) greifen an` })) return true;
+  log(s, `${s.players[a].name} bezahlt die Angriffskosten nicht`);
+  for (const x of taxed) decl.splice(decl.indexOf(x.d), 1);
+  return false;
 }
 
 /** Can blocker b block attacker a? (509.1a/b: flying 702.9b, reach, protection 702.16f, menace checked as a whole) */

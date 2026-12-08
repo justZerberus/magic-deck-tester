@@ -278,6 +278,12 @@ export const cantAttack = (s, id, target) => activeStatics(s, 'CantAttack').some
     return !(st.UnlessDefender && defenderHas(s, isPlayerRef(target) ? seatOf(target) : s.objs[target].ctrl, st.UnlessDefender, sa));
   } catch { return false; } // unsupported part: no restriction
 });
+/** 508.1g: costs to attack with creature id at target ("can't attack you unless its controller pays {2}"): [{cost, sa}], amounts resolved. */
+export const attackTaxes = (s, id, target) => activeStatics(s, 'CantAttackUnless').filter(({ st, sa }) => {
+  try { return (!st.ValidCard || valid(s, id, st.ValidCard, sa)) && (!st.Target || valid(s, target, st.Target, sa)); } catch { return false; } // unsupported part: no cost
+}).map(({ st, sa }) => ({ cost: /^[A-Z]\w*$/.test(st.Cost) && sa.svars?.[st.Cost] ? String(amount(s, sa, st.Cost)) : st.Cost, sa }));
+support('static:CantAttackUnless', ...['ValidCard', 'Target', 'Cost'].map(p => `static:CantAttackUnless.${p}`));
+
 /** Forge player property "controls<Valid>" (with "!" for "doesn't control"). */
 function defenderHas(s, seat, prop, sa) {
   const m = prop.match(/^(!?)controls(.+)$/);
