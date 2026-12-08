@@ -8,7 +8,7 @@ import { support } from './registry.js';
 import { isTypeWord, isCreatureType, def } from '../db.js';
 
 const COLORS = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
-const OBJECT_WORDS = { Card: () => true, Object: () => true, Any: () => true, Permanent: o => o.zone === 'battlefield', Spell: o => o.zone === 'stack' && !o.ability, Effect: o => !!o.effect };
+const OBJECT_WORDS = { Card: () => true, Object: () => true, Any: () => true, Permanent: (o, c) => o.zone === 'battlefield' || ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker'].some(t => c.types.includes(t)), Spell: o => o.zone === 'stack' && !o.ability, Effect: o => !!o.effect }; // Permanent elsewhere: a permanent card (110.4)
 export const CMP = { EQ: (a, b) => a === b, NE: (a, b) => a !== b, LT: (a, b) => a < b, LE: (a, b) => a <= b, GT: (a, b) => a > b, GE: (a, b) => a >= b };
 
 /** What the source chose ("choose a creature type/color/player/card"): kept on the object, or on the running ability if it is gone. */
@@ -255,7 +255,7 @@ export function valid(s, ref, expr, sa) {
     if (!o) continue;
     c ??= view(s, o);
     if (head === 'Any') { if ((o.zone === 'battlefield' || o.lki) && ['Creature', 'Planeswalker', 'Battle'].some(t => c.types.includes(t))) return true; continue; } // 115.4
-    if (OBJECT_WORDS[head] ? !OBJECT_WORDS[head](o) : !typeMatch(c, head)) continue;
+    if (OBJECT_WORDS[head] ? !OBJECT_WORDS[head](o, c) : !typeMatch(c, head)) continue;
     if (props.every(p => p === '' || cardProp(s, o, c, sa, p))) return true;
   }
   return false;

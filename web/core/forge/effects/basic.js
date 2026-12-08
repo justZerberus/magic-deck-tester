@@ -7,10 +7,12 @@ import { ask } from '../../ask.js';
 import { ch } from '../../state.js';
 import { move } from '../../zones.js';
 
-effect('Draw', ['NumCards', 'Defined', 'Upto'], (s, sa, p) => {
+effect('Draw', ['NumCards', 'Defined', 'Upto', 'RememberDrawn'], (s, sa, p) => {
   const n = amount(s, sa, p.NumCards ?? 1);
-  for (const seat of affectedPlayers(s, sa, p)) // 121; "up to N": the drawing player chooses
-    draw(s, seat, p.Upto === 'True' ? ask(s, { seat, kind: 'number', prompt: `Bis zu ${n} Karten ziehen`, min: 0, max: n, default: n }) : n);
+  for (const seat of affectedPlayers(s, sa, p)) { // 121; "up to N": the drawing player chooses
+    const got = draw(s, seat, p.Upto === 'True' ? ask(s, { seat, kind: 'number', prompt: `Bis zu ${n} Karten ziehen`, min: 0, max: n, default: n }) : n);
+    if (p.RememberDrawn) sa.remembered.push(...got);
+  }
 });
 
 effect('GainLife', ['LifeAmount', 'Defined'], (s, sa, p) => {

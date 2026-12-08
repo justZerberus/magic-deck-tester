@@ -7,7 +7,7 @@ import { ch, hasKw, apnap, log, living, is, thisTurn, STEPS } from './state.js';
 import { def } from './db.js';
 import { ask, Illegal } from './ask.js';
 import { obj } from './zones.js';
-import { valid, amount, conditionsHold, CMP } from './forge/eval.js';
+import { valid, amount, conditionsHold, CMP, chosenOf } from './forge/eval.js';
 import { support } from './forge/registry.js';
 import { chooseTargets, runtime, nodes, paramsOf, apiOf, execute } from './forge/ability.js';
 import { playerRef, isPlayerRef } from './ops.js';
@@ -117,7 +117,9 @@ mode('LifeGained', ['ValidPlayer'], 'LifeGained', (s, t, ev, ctx) => (v(s, playe
 mode('LifeLost', ['ValidPlayer'], 'LifeLost', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('Sacrificed', ['ValidCard', 'ValidPlayer'], 'Sacrificed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
 mode('Destroyed', ['ValidCards'], 'Destroyed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCards, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
-mode('TapsForMana', ['ValidCard', 'Activator'], 'TapsForMana', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.Activator, ctx)
+// Produced$: "tapped for {C}", "for mana of the chosen color"
+const producedOk = (s, t, ev, ctx) => !t.Produced || [].concat(ev.produced || []).some(c => String(c).includes(t.Produced === 'ChosenColor' ? chosenOf(s, ctx).color : t.Produced));
+mode('TapsForMana', ['ValidCard', 'Activator', 'Produced'], 'TapsForMana', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.Activator, ctx) && producedOk(s, t, ev, ctx)
   ? { Card: [ev.card], Activator: [playerRef(ev.player)], Player: [playerRef(ev.player)], Produced: ev.produced } : null));
 mode('Foretell', ['ValidCard', 'ValidPlayer'], 'Foretell', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('BecomesPlotted', ['ValidCard', 'ValidPlayer'], 'BecomesPlotted', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));

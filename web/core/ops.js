@@ -9,15 +9,17 @@ export const seatOf = r => +r.slice(1);
 export { P as playerRef };
 
 /** stepDraw: the draw of the draw step (504.1); its first card is "the first one they draw in their draw step". */
+/** 121.2: seat draws n cards; returns the ids of the cards drawn. */
 export function draw(s, seat, n = 1, stepDraw = false) {
-  const p = s.players[seat];
+  const p = s.players[seat], out = [];
   for (let i = 0; i < n; i++) {
     if (zoneHooks.cantDraw?.(s, seat)) continue; // 121.3
     if (zoneHooks.drawing?.(s, seat, stepDraw && i === 0)) continue; // 614.1: "if you would draw a card, … instead"; dredge (702.52a)
     if (!p.library.length) { p.drewEmpty = true; continue; } // 704.5b
     const c = move(s, p.library[0], 'hand');
-    if (c) s.events.push({ type: 'Drawn', card: c.id, player: seat, number: (p.drawn = (p.drawn || 0) + 1), firstInStep: stepDraw && i === 0 });
+    if (c) { out.push(c.id); s.events.push({ type: 'Drawn', card: c.id, player: seat, number: (p.drawn = (p.drawn || 0) + 1), firstInStep: stepDraw && i === 0 }); }
   }
+  return out;
 }
 
 export function shuffleLibrary(s, seat) { rngShuffle(s, s.players[seat].library); }

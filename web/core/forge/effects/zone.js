@@ -4,7 +4,7 @@ import { amount, valid, defined } from '../eval.js';
 import { move, ZONE } from '../../zones.js';
 import { enterAttacking } from '../../combat.js';
 import { int } from '../../rng.js';
-import { shuffleLibrary, isPlayerRef, seatOf, attach, addCounters } from '../../ops.js';
+import { shuffleLibrary, isPlayerRef, seatOf, attach, addCounters, playerRef } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch, log } from '../../state.js';
 import { modOf } from '../../statics.js';
@@ -81,7 +81,7 @@ function moveAll(s, sa, p, ids) {
 }
 
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal', 'Imprint',
-  'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
+  'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames',
   'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'TargetsWithDefinedController', 'NoShuffle'], (s, sa, p) => {
@@ -98,6 +98,8 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
   // ShuffleNonMandatory$: Forge marks searches whose "may" is the trigger's OptionalDecider; nothing to do here
   const seats = targetsPlayers ? sa.targets[sa.cur].filter(isPlayerRef).map(seatOf) : p.DefinedPlayer ? defined(s, sa, p.DefinedPlayer).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
   for (const seat of seats) {
+    if (p.Optional && p.DefinedPlayer && !ask(s, { seat, kind: 'yesno', prompt: 'Bibliothek durchsuchen?', default: true })) continue; // "each opponent may search"
+    if (p.RememberSearcher) sa.remembered.push(playerRef(seat));
     // shortcut: "an opponent chooses" (Chooser$ Opponent): the first opponent in turn order, not one the caster picks
     const chooser = p.Chooser ? defined(s, sa, p.Chooser).filter(isPlayerRef).map(seatOf)[0] ?? seat : seat;
     const cands = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
@@ -139,7 +141,7 @@ function pickDefault(s, ids, n) {
   return [...first, ...rest].slice(0, n);
 }
 
-effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint', 'Transformed', 'RandomOrder', 'UseAllOriginZones', 'AtEOT'], (s, sa, p) => {
+effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint', 'Transformed', 'RandomOrder', 'UseAllOriginZones', 'AtEOT', 'GainControl'], (s, sa, p) => {
   const origins = zones(p.Origin), whose = (p.Defined || p.ValidTgts) && !p.UseAllOriginZones ? affectedPlayers(s, sa, p) : null; // "target player's graveyard"
   let ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.filter(pl => !whose || whose.includes(pl.seat)).flatMap(pl => pl[z])
     : s[z].filter(id => !whose || whose.includes(s.objs[id].ctrl))))

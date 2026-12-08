@@ -1820,3 +1820,28 @@ test('blocks: life gain and loss replaced (The Wind Crystal, Bloodletter of Acla
   gainLife(r, 0, 3); gainLife(r, 1, 3);
   assert.deepEqual(r.players.map(p => p.life), [37, 43], 'an opponent loses that much instead');
 });
+
+test('blocks: tapped for {C} (Forsaken Monument), steal from all graveyards (Rise of the Dark Realms), each opponent may search (Tempt with Discovery), "you may copy this spell" (Sevinne\'s Reclamation)', () => {
+  let m = table([{ hand: ['Sol Ring'], battlefield: ['Forsaken Monument', 'Wastes'] }, {}]);
+  m = drain(act(m, 0, { type: 'cast', id: find(m, 'Sol Ring') }));
+  assert.deepEqual([m.players[0].pool.C, m.players[0].life], [1, 42], 'an additional {C}; a colorless spell gains 2 life');
+
+  let r = table([{ hand: ['Rise of the Dark Realms'], battlefield: lands('Swamp', 9) }, { graveyard: ['Grizzly Bears', 'Forest'] }]);
+  r = drain(act(r, 0, { type: 'cast', id: find(r, 'Rise of the Dark Realms') }));
+  assert.equal(r.objs[find(r, 'Grizzly Bears', 'battlefield')].ctrl, 0);
+
+  let t = table([{ hand: ['Tempt with Discovery'], battlefield: lands('Forest', 4) }, {}, {}]);
+  t = drain(act(t, 0, { type: 'cast', id: find(t, 'Tempt with Discovery') }));
+  assert.deepEqual(t.players.map(p => t.battlefield.filter(id => t.objs[id].ctrl === p.seat).length), [4 + 3, 1, 1], 'one land, then one more for each opponent who searched');
+
+  let v = table([{ graveyard: ["Sevinne's Reclamation", 'Sol Ring', 'Mind Stone'], battlefield: lands('Plains', 5) }, {}]);
+  v = act(v, 0, legalActions(v, 0).find(a => a.type === 'cast' && a.id === find(v, "Sevinne's Reclamation")));
+  for (let i = 0; i < 30 && (v.decision || v.stack.length); i++) {
+    const q = v.decision?.ask;
+    if (!q) { v = passRound(v); continue; }
+    if (q.kind === 'choose' && q.options.includes(find(v, 'Mind Stone', 'graveyard')) && v.stack.length === 2) v = answer(v, [find(v, 'Mind Stone', 'graveyard')]);
+    else if (q.kind === 'choose' && q.options.includes(find(v, 'Sol Ring', 'graveyard'))) v = answer(v, [find(v, 'Sol Ring', 'graveyard')]);
+    else v = answer(v, q.kind === 'yesno' ? true : q.default);
+  }
+  assert.ok(find(v, 'Sol Ring', 'battlefield') && find(v, 'Mind Stone', 'battlefield'), 'the copy returns a second card');
+});
