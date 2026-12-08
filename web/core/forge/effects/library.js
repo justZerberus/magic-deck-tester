@@ -49,9 +49,9 @@ effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'Destina
     if (!cards.length) continue;
     if (p.Reveal === 'True') log(s, `Aufgedeckt: ${names(s, cards)}`);
     const ok = p.ChangeValid ? cards.filter(id => valid(s, id, p.ChangeValid, sa)) : cards;
-    const k = p.ChangeNum === 'All' ? ok.length : Math.min(amount(s, sa, p.ChangeNum ?? 1), ok.length);
+    const any = p.ChangeNum === 'Any', k = p.ChangeNum === 'All' || any ? ok.length : Math.min(amount(s, sa, p.ChangeNum ?? 1), ok.length); // "Any": any number of them
     const pick = p.ChangeNum === 'All' ? ok : ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `${k} Karte(n) wählen`, options: ok,
-      min: p.Optional === 'True' || p.AnyNumber === 'True' ? 0 : k, max: k, default: ok.slice(0, k) });
+      min: p.Optional === 'True' || p.AnyNumber === 'True' || any ? 0 : k, max: k, default: ok.slice(0, k) });
     const dest = ZONES[p.DestinationZone || 'Hand'], moved = [];
     for (const id of pick) {
       if (dest === 'library') { place(s, seat, [id], p.LibraryPosition === '-1' ? 'bottom' : 'top'); continue; }

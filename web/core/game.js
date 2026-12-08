@@ -466,7 +466,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   for (const k of extra.manual ? [] : kickers(face.keywords)) { // 702.33, 702.27: an optional additional cost, chosen while announcing (601.2b)
     const kick = parseCost(k.cost);
     if (canPay(s, seat, [...parts, ...kick], null, sp.id) && ask(s, { seat, kind: 'yesno', prompt: `${k.label} ${k.cost} bezahlen?`, default: true })) {
-      sp[k.flag] = true;
+      sp[k.flag] = k.n ? [...(sp[k.flag] || []), k.n] : true; // kicked: which kicker costs were paid (702.33d)
       for (const part of kick) { const m = parts.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms = [...m.syms, ...part.syms]; else parts.push(part); }
     }
   }
@@ -774,7 +774,7 @@ function resolveTop(s) {
   if (!so.ability && isPermanentFace(face)) { // 608.3
     const carry = { x: so.x || 0 };
     if (!so.copy && so.from) carry.cast = { by: so.ctrl, from: so.from }; // "if it was cast" (wasCast…)
-    if (so.kicked) carry.kicked = true;
+    if (so.kicked) carry.kicked = so.kicked;
     if (so.alt === 'Evoke') carry.evoked = true;
     if (so.bestowed) carry.bestowed = true; // 702.103b
     if (so.spent) carry.spent = so.spent; // converge, "mana spent to cast it"

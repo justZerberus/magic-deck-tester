@@ -86,7 +86,7 @@ export function canBlock(s, b, a) {
   if (protectedFrom(s, ac, bc)) return false;
   if (hasKw(ac, 'Unblockable') || hasKw(ac, "CARDNAME can't be blocked.")) return false;
   for (const k of ac.keywords.filter(x => x.startsWith('Landwalk:'))) // 702.14c
-    if (s.battlefield.some(id => s.objs[id].ctrl === b.ctrl && valid(s, id, k.slice(9).includes('.') ? k.slice(9) : `Land.${k.slice(9)}`, { ctrl: b.ctrl, src: b.id, svars: {} }))) return false;
+    if (s.battlefield.some(id => s.objs[id].ctrl === b.ctrl && valid(s, id, k.split(':')[1].includes('.') ? k.split(':')[1] : `Land.${k.split(':')[1]}`, { ctrl: b.ctrl, src: b.id, svars: {} }))) return false;
   return true;
 }
 

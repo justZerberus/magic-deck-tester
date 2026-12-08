@@ -6,7 +6,7 @@ import { act, legalActions, answerDefault } from '../web/core/game.js';
 import { ch } from '../web/core/state.js';
 import { gainLife, addCounters, destroy, discard, dealDamages } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
-import { valid, amount } from '../web/core/forge/eval.js';
+import { valid, amount, defined } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
 import { cantAttack } from '../web/core/statics.js';
 import { leaks, invariants } from '../web/core/invariants.js';
@@ -1309,4 +1309,27 @@ test('blocks: living weapon, modular, vanishing, aftermath, disturb', () => {
   assert.ok(find(t, 'Appeal', 'exile'), '702.127a: exiled as it leaves the stack');
   t = drain(act(t, 0, legalActions(t, 0).find(x => x.type === 'cast' && x.alt === 'Disturb')));
   assert.ok(find(t, 'Hook-Haunt Drifter', 'battlefield'), '702.146a: transformed');
+});
+
+test('blocks: player properties, highest per player, outlaw, two kicker costs, Defined X.prop', () => {
+  const s = table([{ battlefield: ['Llanowar Elves', 'Colossal Dreadmaw', 'Forest'] }, { battlefield: ['Grizzly Bears', 'Forest', 'Forest'] }, {}]);
+  const sa = { ctrl: 0, src: find(s, 'Forest'), svars: {} };
+  assert.ok(valid(s, 'p0', 'Player.controlsCreature.powerGE4_GE1', sa), 'Dreadmaw has power 6');
+  assert.ok(!valid(s, 'p1', 'Player.controlsCreature.powerGE4_GE1', sa));
+  assert.ok(valid(s, 'p1', 'Player.Opponent+controlsElf_EQ0', sa) && !valid(s, 'p0', 'Player.controlsElf_EQ0', sa));
+  assert.ok(!valid(s, 'p1', 'Player.Allies', sa), 'no teams');
+  assert.equal(amount(s, sa, 'PlayerCountOpponents$HighestValid Land.YouCtrl'), 2);
+  assert.equal(amount(s, sa, 'PlayerCountPlayers$LowestValid Creature.YouCtrl'), 0);
+  assert.equal(amount(s, sa, 'Count$LastStateBattlefieldWithFallback Creature.YouCtrl'), 2);
+  assert.ok(!valid(s, find(s, 'Llanowar Elves'), 'Card.Outlaw', sa));
+  const elves = { ...sa, src: find(s, 'Llanowar Elves') };
+  assert.deepEqual([defined(s, elves, 'Self.Creature').length, defined(s, elves, 'Self.Land').length], [1, 0], 'Defined narrowed by a property');
+
+  let t = table([{ hand: ['Thunderscape Battlemage'], battlefield: ['Mountain', ...lands('Swamp', 3), 'Forest'] }, { hand: ['Island', 'Island'], battlefield: ['Seal of Cleansing'] }]);
+  t = act(t, 0, legalActions(t, 0).find(x => x.type === 'cast'));
+  t = answer(t, false); // not the {1}{B} kicker
+  t = answer(t, true); // the {G} kicker
+  t = drain(t);
+  assert.ok(find(t, 'Seal of Cleansing', 'graveyard'), 'kicked 2: destroy target enchantment');
+  assert.equal(t.players[1].hand.length, 2, 'kicked 1 did not trigger');
 });

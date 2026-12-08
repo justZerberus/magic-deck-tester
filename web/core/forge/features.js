@@ -26,6 +26,7 @@ function prop(p, types) {
   const m = n.match(CMP);
   if (m) return `${m[1]}#cmp`;
   if (/^(not)?named/.test(n)) return n.startsWith('not') ? 'notnamed' : 'named'; // a card name follows
+  if (/^controls[A-Z]/.test(n)) return 'controls'; // player: "controlsElf_EQ0", the type is checked like any Valid
   return n.replace(/_.*$/, '').replace(/\d.*$/, '');
 }
 
@@ -47,7 +48,8 @@ function countFeats(v, types, out) {
   const arg = m[1] === 'Count' && m[2] === 'CastTotalManaSpent' && v.slice(m[0].length).split('/')[0].trim(); // "… Treasure": only mana from Treasures
   out.add(m[1] === 'Count' ? `count:${m[2]}${arg ? `.${arg}` : ''}` : `count:${m[1]}.${m[2]}`);
   if (m[1] === 'Remembered' && m[2] === 'Valid') validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
-  if (m[1] === 'Count' && /^Valid/.test(m[2])) {
+  if (/^PlayerCount\w+$/.test(m[1]) && /Valid/.test(m[2])) validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out); // "HighestValid Land.YouCtrl"
+  if (m[1] === 'Count' && /^(Valid|LastStateBattlefieldWithFallback)/.test(m[2])) {
     const [expr, fn] = v.slice(m[0].length).split('/')[0].trim().split('$');
     validFeats(expr, types, out);
     if (fn) out.add(`count:Valid$${fn}`);
@@ -91,7 +93,12 @@ function walk(p, kind, face, types, out, seen) {
       validFeats(v, types, out);
       for (const [, r] of v.matchAll(/(?:EQ|NE|LT|LE|GT|GE)([A-Za-z]\w*)/g)) if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out); } // "cmcLEX": X is an amount
     }
-    else if (DEFINED.test(pk)) out.add(`defined:${v.split(/[ .,&]/)[0]}`);
+    else if (DEFINED.test(pk)) for (const d of v.split('&').map(x => x.trim())) { // "Remembered & Imprinted", "Imprinted.ExiledWithSource"
+      const [h, ...rest] = d.split(/[ .,]/);
+      out.add(`defined:${h}`);
+      if (rest.length && d[h.length] === '.') validFeats(`${/^Player/.test(h) ? 'Player' : 'Card'}.${d.slice(h.length + 1)}`, types, out);
+    }
+    else if (pk === 'Type' && ids.includes('api:ChooseType')) out.add(`typelist:${v.trim()}`);
     else if (pk === 'Condition') out.add(`cond:${v}`);
     else if (pk === 'Duration' || pk === 'PumpDuration') out.add(`duration:${v.trim()}`); // when the effect ends (lasting() in ability.js)
     else if (pk === 'AddHiddenKeyword') for (const k of v.split(/\s*&\s*/)) out.add(`kw:HIDDEN ${k.trim()}`);

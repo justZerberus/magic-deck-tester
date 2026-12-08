@@ -77,7 +77,7 @@ export function unmorphCost(keywords) {
 /** Optional additional costs (601.2b): kicker (702.33a), buyback (702.27a): [{cost, flag, label}]. */
 export const kickers = keywords => keywords.flatMap(k => {
   const [name, cost] = k.split(':');
-  return name === 'Kicker' ? [{ cost: k.slice(7), flag: 'kicked', label: 'Kicker' }] : name === 'Buyback' ? [{ cost, flag: 'buyback', label: 'Rückkauf' }] : [];
+  return name === 'Kicker' ? k.slice(7).split(':').map((c, i) => ({ cost: c, flag: 'kicked', n: i + 1, label: 'Kicker' })) : name === 'Buyback' ? [{ cost, flag: 'buyback', label: 'Rückkauf' }] : [];
 });
 
 /** Triggered abilities of keywords handled here (Echo 702.30a, Evoke 702.74a …): one or a list. Same shape as keywordTriggers in triggers.js. */

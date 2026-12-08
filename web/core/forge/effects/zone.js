@@ -100,9 +100,9 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
     const chooser = p.Chooser ? defined(s, sa, p.Chooser).filter(isPlayerRef).map(seatOf)[0] ?? seat : seat;
     const cands = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
       .filter(id => !p.ChangeType || valid(s, id, p.ChangeType, { ...sa, ctrl: seat }));
-    const n = Math.min(p.ChangeNum === 'All' ? cands.length : amount(s, sa, p.ChangeNum ?? 1), cands.length);
+    const n = Math.min(p.ChangeNum === 'All' || p.ChangeNum === 'Any' ? cands.length : amount(s, sa, p.ChangeNum ?? 1), cands.length);
     const hidden = origins.includes('library') || origins.includes('hand');
-    const min = p.AnyNumber ? 0 : p.Mandatory || !hidden ? n : 0;
+    const min = p.AnyNumber || p.ChangeNum === 'Any' ? 0 : p.Mandatory || !hidden ? n : 0;
     const share = p.ShareLandType === 'True' ? ids => ids.length < 2 || ch(s, s.objs[ids[0]]).subtypes.some(t => ids.every(id => ch(s, s.objs[id]).subtypes.includes(t))) : null;
     const names = v => new Set(v.map(id => ch(s, s.objs[id]).name)).size === v.length;
     let pick;

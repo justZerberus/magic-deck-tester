@@ -89,7 +89,8 @@ function setChosen(s, sa, key, v) {
   (sa.chosen ||= {})[key] = v;
 }
 const COLOR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, COLOR_NAME = { W: 'Weiß', U: 'Blau', B: 'Schwarz', R: 'Rot', G: 'Grün' };
-const TYPE_LISTS = { Creature: creatureTypes, Land: landTypes, 'Basic Land': () => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'],
+const BASIC_TYPES = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'];
+const TYPE_LISTS = { Creature: creatureTypes, Land: landTypes, 'Basic Land': () => BASIC_TYPES, 'Nonbasic Land': () => landTypes().filter(t => !BASIC_TYPES.includes(t)),
   Card: () => ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'] };
 
 /** The option most common among the chooser's own cards (Forge AI "MostProminent…"): a sensible default. */
@@ -99,6 +100,7 @@ function prominent(s, seat, opts, of) {
   return opts.reduce((best, w, i) => ((n.get(w) || 0) > (n.get(opts[best]) || 0) ? i : best), 0);
 }
 
+support(...Object.keys(TYPE_LISTS).map(t => `typelist:${t}`));
 effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes'], (s, sa, p) => {
   let opts = p.ValidTypes ? p.ValidTypes.split(',').map(x => x.trim()) : TYPE_LISTS[p.Type.trim()]?.();
   if (!opts) throw new Error(`Typ-Auswahl nicht unterstützt: ${p.Type}`);
