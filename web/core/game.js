@@ -920,7 +920,7 @@ support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.R
 
 const canPay = (s, seat, parts, src, spell = null) => readOnly(s, () => payable(s, seat, parts, src, spell));
 function payable(s, seat, parts, src, spell) {
-  const p = s.players[seat], o = src != null ? s.objs[src] : null;
+  const p = s.players[seat], o = src != null ? s.objs[src] : null, me = src ?? spell; // me: a spell's own card is not one of its cost choices ("other")
   for (const x of parts) {
     switch (x.kind) {
       case 'mana': break;
@@ -928,13 +928,13 @@ function payable(s, seat, parts, src, spell) {
       case 'Q': if (!o || !o.tapped || tapSick(s, o)) return false; break;
       case 'PayLife': { const n = amount(s, { ctrl: seat, svars: {} }, x.n); if (p.life < n || (n > 0 && zoneHooks.lifeLocked?.(s, seat, 'lose'))) return false; break; } // 119.4, 119.8
       case 'PayEnergy': if ((p.counters?.ENERGY || 0) < num(x.n)) return false; break; // 107.14
-      case 'Sac': if (!x.self && costChoices(s, seat, x, src).length < num(x.n)) return false; if (x.self && !o) return false; break;
-      case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, src).length < num(x.n)) return false; break;
-      case 'Crew': if (crewPower(s, seat, src, costChoices(s, seat, x, src)) < num(x.n)) return false; break; // 702.122a
-      case 'ExileFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, src).length < num(x.n)) return false; break;
-      case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, src).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
-      case 'tapXType': if (costChoices(s, seat, x, src).length < num(x.n)) return false; break;
-      case 'ExileFromHand': case 'Reveal': if (costChoices(s, seat, x, src).filter(id => id !== spell).length < num(x.n)) return false; break;
+      case 'Sac': if (!x.self && costChoices(s, seat, x, me).length < num(x.n)) return false; if (x.self && !o) return false; break;
+      case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
+      case 'Crew': if (crewPower(s, seat, src, costChoices(s, seat, x, me)) < num(x.n)) return false; break; // 702.122a
+      case 'ExileFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
+      case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
+      case 'tapXType': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
+      case 'ExileFromHand': case 'Reveal': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'Draw': break; // 119? drawing from an empty library is allowed (704.5b later)
       case 'SubCounter': if (!o || (o.counters?.[x.counter] || 0) < num(x.n)) return false; break;
       case 'RemoveAnyCounter': if (counterHolders(s, seat, x, src).reduce((a, id) => a + counterKinds(s, id, x.counter).reduce((b, k) => b + s.objs[id].counters[k], 0), 0) < num(x.n)) return false; break;

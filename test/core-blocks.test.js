@@ -2049,3 +2049,25 @@ test('blocks: "counter target spell that targets a permanent you control" (Keep 
   destroy(l, find(l, 'Grizzly Bears')); destroy(l, find(l, 'Llanowar Elves'));
   assert.ok(find(l, 'Grizzly Bears', 'exile') && find(l, 'Llanowar Elves', 'graveyard'), "an opponent's creature is exiled instead");
 });
+
+test('blocks (fuzz): poisoned players (Norn\'s Decree), double power X times (Exponential Growth), escape needs other cards (Glimpse of Freedom)', () => {
+  const norn = poison => {
+    let s = table([{ battlefield: ['Grizzly Bears'], library: ['Island', 'Island'] }, { battlefield: ["Norn's Decree"] }], { step: 'begincombat' });
+    s.players[1].poison = poison;
+    s.objs[find(s, 'Grizzly Bears')].since = -1;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+    while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+    return s.players[0].hand.length;
+  };
+  assert.deepEqual([norn(1), norn(0)], [1, 0], 'the attacker draws only if the attacked player is poisoned');
+
+  let g = table([{ hand: ['Exponential Growth'], battlefield: ['Grizzly Bears', ...lands('Forest', 6)] }, {}]);
+  g = act(g, 0, { type: 'cast', id: find(g, 'Exponential Growth') });
+  g = drain(answer(g, 2));
+  assert.equal(ch(g, g.objs[find(g, 'Grizzly Bears')]).p, 8, '2 → 4 → 8');
+
+  const glimpse = n => { const s = table([{ graveyard: ['Glimpse of Freedom', ...lands('Forest', n)], battlefield: lands('Island', 3) }, {}]);
+    return legalActions(s, 0).some(a => a.id === find(s, 'Glimpse of Freedom', 'graveyard')); };
+  assert.deepEqual([glimpse(4), glimpse(5)], [false, true], 'escape: exile five other cards');
+});

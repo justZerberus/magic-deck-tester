@@ -2,15 +2,19 @@
 import { effect, affectedObjects, atEOT, lasting } from '../ability.js';
 import { amount, valid } from '../eval.js';
 import { ask } from '../../ask.js';
+import { ch } from '../../state.js';
 
 function pump(s, sa, p, ids) {
   const zone = (p.PumpZone || 'Battlefield').toLowerCase();
   ids = ids.filter(id => s.objs[id]?.zone === zone);
   if (!ids.length) return;
-  const mod = { AddPower: amount(s, sa, p.NumAtt ?? 0), AddToughness: amount(s, sa, p.NumDef ?? 0) };
+  const n = (v, id, stat) => (v === 'Double' ? ch(s, s.objs[id])[stat] ?? 0 : amount(s, sa, v ?? 0)); // "double its power": +X where X is its power (701.10)
+  const mod = { AddPower: n(p.NumAtt, ids[0], 'p'), AddToughness: n(p.NumDef, ids[0], 't') };
   if (p.KW) mod.AddKeyword = p.KW.split(/\s*&\s*/);
   if (p.KWChoice) { const ks = p.KWChoice.split(','); mod.AddKeyword = [...(mod.AddKeyword || []), ks[ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Fähigkeit wählen', options: ks.map((k, i) => ({ i, label: k })), min: 1, max: 1, default: [0] })[0]]]; }
-  s.effects.push({ ts: s.ts++, ids, mod, ...lasting(s, sa, p.Duration) });
+  const last = lasting(s, sa, p.Duration);
+  if (p.NumAtt === 'Double' || p.NumDef === 'Double') for (const id of ids) s.effects.push({ ts: s.ts++, ids: [id], mod: { ...mod, AddPower: n(p.NumAtt, id, 'p'), AddToughness: n(p.NumDef, id, 't') }, ...last });
+  else s.effects.push({ ts: s.ts++, ids, mod, ...last });
   atEOT(s, sa, p.AtEOT, ids);
 }
 
