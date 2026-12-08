@@ -42,6 +42,7 @@ export function kwAltCosts(keywords) {
     if (name === 'Evoke') out.push({ alt: 'Evoke', cost, zone: 'hand', label: 'Herbeirufen' }); // 702.74a
     if (['Morph', 'Megamorph', 'Disguise'].includes(name)) out.push({ alt: name, cost: '3', zone: 'hand', label: 'verdeckt', faceDown: true }); // 702.37c, 702.168a
     if (name === 'Escape') out.push({ alt: 'Escape', cost, zone: 'graveyard', label: 'Entkommen' }); // 702.138a
+    if (name === 'Madness') out.push({ alt: 'Madness', cost, zone: 'madness', label: 'Wahnsinn' }); // 702.35a: only while its trigger resolves (no such zone, so never offered as an action)
   }
   return out;
 }
@@ -67,6 +68,9 @@ export function kwTriggers(k) {
     svars: { MentorCounter: 'DB$ PutCounter | ValidTgts$ Creature.attacking+powerLTMentorX | CounterType$ P1P1 | CounterNum$ 1', MentorX: 'Count$CardPower' } };
   if (name === 'Echo') return { t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', TriggerZones: 'Battlefield', IsPresent: 'Card.Self+echoDue', Execute: 'EchoPay' },
     svars: { EchoPay: `DB$ Sacrifice | Defined$ Self | UnlessCost$ ${args[0]} | UnlessPayer$ You | SubAbility$ EchoDone`, EchoDone: 'DB$ EchoPaid' } };
+  if (name === 'Madness') return { t: { Mode: 'Discarded', ValidCard: 'Card.Self', TriggerZones: 'Exile', Execute: 'MadnessCast' }, svars: { MadnessCast: 'DB$ MadnessCast' } }; // 702.35a
+  if (name === 'Cumulative upkeep') return { t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', TriggerZones: 'Battlefield', Execute: 'CumUpkeep' }, // 702.24a
+    svars: { CumUpkeep: `DB$ CumulativeUpkeep | UpkeepCost$ ${args[0]}` } };
   if (name === 'Suspend') return { t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', TriggerZones: 'Exile', IsPresent: 'Card.Self+counters_GE1_TIME', PresentZone: 'Exile', Execute: 'SuspendTick' },
     // shortcut: "when the last time counter is removed" is part of the upkeep trigger, not a trigger of its own; nobody can respond in between
     svars: { SuspendTick: 'DB$ RemoveCounter | Defined$ Self | CounterType$ TIME | CounterNum$ 1 | SubAbility$ SuspendCast',
@@ -97,7 +101,7 @@ export function kwTriggers(k) {
 /** 702.62a: "Suspend N—[cost]": [{n, cost}] of a card's keywords. */
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
-support('kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
+support('kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

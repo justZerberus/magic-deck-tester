@@ -166,7 +166,7 @@ function candidates(s) {
     if (o.zone === 'battlefield' || o.ability) continue;
     const f = def(o.def)?.faces[o.face || 0];
     if (f?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield')) || (o.zone === 'stack' && f?.keywords.some(k => k === 'Storm' || k === 'Cascade')) ||
-      (o.zone === 'exile' && hasKw(ch(s, o), 'Suspend'))) out.push({ o, zone: o.zone });
+      (o.zone === 'exile' && (hasKw(ch(s, o), 'Suspend') || hasKw(ch(s, o), 'Madness')))) out.push({ o, zone: o.zone });
   }
   return out;
 }
@@ -272,6 +272,7 @@ function stackTrigger(s, p) {
     const tree = so.modes ? so.modes.flatMap(m => nodes(face, m)) : nodes(face, so.ab);
     chooseTargets(s, sa, tree, p.ctrl);
     so.targets = sa.targets;
+    so.divided = sa.divided;
     log(s, `Auslöser: ${name}`);
   } catch (e) {
     if (!(e instanceof Illegal)) throw e;

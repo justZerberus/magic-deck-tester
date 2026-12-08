@@ -59,7 +59,7 @@ export function runtime(s, so) {
   if (so.extraSvars) face = { ...face, svars: { ...face.svars, ...so.extraSvars } }; // keyword abilities bring their own svars
   const sa = {
     src: so.src ?? so.id, ctrl: so.ctrl, def: so.def, face, faceIndex: so.face || 0, svars: face.svars, ab: so.ab, trig: so.data || null, id: so.id,
-    targets: so.targets || {}, x: so.x || 0, remembered: [...(so.remembered || [])], sacrificed: so.sacrificed || [], rememberedNumber: so.rememberedNumber ?? null, chain: [], cur: null,
+    targets: so.targets || {}, divided: so.divided || {}, x: so.x || 0, remembered: [...(so.remembered || [])], sacrificed: so.sacrificed || [], rememberedNumber: so.rememberedNumber ?? null, chain: [], cur: null,
     self: so.ability || so.zone !== 'stack' ? null : so.id, // 115.5: a spell can't target itself
   };
   sa.targetsFor = () => { for (let i = sa.chain.length - 1; i >= 0; i--) if (sa.targets[sa.chain[i]]) return sa.targets[sa.chain[i]]; return []; };
@@ -120,7 +120,8 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null) {
     if (!p.ValidTgts) continue;
     sa.chain.push(key);
     const opts = targetOptions(s, sa, p);
-    const min = p.TargetMin != null ? amount(s, sa, p.TargetMin) : 1, max = p.TargetMax != null ? amount(s, sa, p.TargetMax) : 1;
+    const total = p.DividedAsYouChoose != null ? amount(s, sa, p.DividedAsYouChoose) : Infinity; // 601.2d: at least one to each target
+    const min = p.TargetMin != null ? amount(s, sa, p.TargetMin) : 1, max = Math.max(min, Math.min(total, p.TargetMax != null ? amount(s, sa, p.TargetMax) : 1));
     const used = p.TargetUnique ? Object.values(sa.targets).flat().map(String) : [];
     const free = opts.filter(o => !used.includes(String(o)));
     if (free.length < min) throw new Illegal(`Keine gültigen Ziele (${p.TgtPrompt || p.ValidTgts})`);
@@ -129,11 +130,26 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null) {
     sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`, options: free, min, max: Math.min(max, free.length), target: true, harmful: harmful(p),
       default: old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min),
       validate: payable && (v => (payable(v) ? null : 'Mit diesem Ziel sind die Kosten nicht bezahlbar')) });
+    if (total !== Infinity && sa.targets[key].length > 1) (sa.divided ||= {})[key] = divide(s, sa.targets[key], total, seat);
   }
   sa.chain = [];
   const spell = sa.id != null && s.objs[sa.id] && !s.objs[sa.id].ability;
   for (const r of new Set(Object.values(sa.targets).flat())) s.events.push({ type: 'BecomesTarget', target: r, source: sa.src, sa: sa.id, spell }); // 115.10, ward
 }
+
+/** 601.2d: the player divides the amount among the targets as they're chosen, at least one each. */
+function divide(s, targets, total, seat) {
+  const out = {}, name = r => (isPlayerRef(r) ? s.players[seatOf(r)].name : ch(s, s.objs[r]).name);
+  targets.forEach((r, i) => {
+    const rest = targets.length - i - 1;
+    out[r] = rest ? ask(s, { seat, kind: 'number', prompt: `Wie viel auf ${name(r)}? (noch ${total})`, min: 1, max: total - rest, default: Math.floor(total / (rest + 1)) }) : total;
+    total -= out[r];
+  });
+  return out;
+}
+
+/** The share of a divided amount for one target (601.2d), else the whole amount. */
+export const share = (sa, p, ref, n) => (p.DividedAsYouChoose != null ? sa.divided?.[sa.cur]?.[ref] ?? n : n);
 
 /** Is a targeted effect bad for its target? (Forge marks the less obvious ones with IsCurse$, e.g. -X/-X pumps.) */
 export const harmful = p => p.IsCurse === 'True' || /^(DealDamage|Destroy|ChangeZone|Counter|Discard|LoseLife|Sacrifice|Tap|Mill|PumpCurse|Debuff)$/.test(apiOf(p));

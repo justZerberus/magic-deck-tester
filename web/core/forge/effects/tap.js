@@ -1,5 +1,5 @@
 // Tap, Untap (701.26), TapAll, UntapAll, PutCounter (122).
-import { effect, affectedObjects, affected } from '../ability.js';
+import { effect, affectedObjects, affected, share } from '../ability.js';
 import { amount, valid } from '../eval.js';
 import { addCounters, isPlayerRef, seatOf } from '../../ops.js';
 import { ask } from '../../ask.js';
@@ -16,12 +16,12 @@ effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount'], (s, sa, p) => {
 effect('TapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) s.objs[id].tapped = true; });
 effect('UntapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) s.objs[id].tapped = false; });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['CounterType', 'CounterNum', 'Defined', 'Adapt', 'ETB'], (s, sa, p) => {
+effect('PutCounter', ['CounterType', 'CounterNum', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose'], (s, sa, p) => {
   const n = amount(s, sa, p.Adapt ?? p.CounterNum ?? 1), type = p.Adapt ? 'P1P1' : p.CounterType;
   for (const r of affected(s, sa, p, 'Self')) {
     if (isPlayerRef(r)) { const pl = s.players[seatOf(r)]; if (type === 'POISON') pl.poison += n; else (pl.counters ||= {})[type] = (pl.counters[type] || 0) + n; continue; } // 122.1
     if (p.Adapt && s.objs[r]?.counters?.P1P1 > 0) continue; // 701.46a adapt: only without +1/+1 counters
-    addCounters(s, r, type, n);
+    addCounters(s, r, type, share(sa, p, r, n));
   }
 });
 

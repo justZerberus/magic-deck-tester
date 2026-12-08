@@ -397,11 +397,11 @@ function castSpell(s, seat, a) {
 }
 
 /** Cast a spell while another resolves (Forge Play$, 608.2g): timing doesn't matter; free: without paying its mana cost (118.9). */
-hooks.castNow = (s, seat, id, { free = false, check = false, extra = {} } = {}) => {
+hooks.castNow = (s, seat, id, { free = false, check = false, extra = {}, alt = undefined } = {}) => {
   const o = s.objs[id];
-  for (const opt of spellOptions(s, o).filter(x => x.type === 'cast' && !x.alt)) {
+  for (const opt of spellOptions(s, o).filter(x => x.type === 'cast' && x.alt === alt)) {
     const face = def(o.def).faces[opt.face];
-    let parts = spellCost(s, o, face, opt.ab, o.zone, null);
+    let parts = spellCost(s, o, face, opt.ab, o.zone, alt);
     parts = free ? parts.filter(x => x.kind !== 'mana') : reduceGeneric(parts, costReduction(s, seat, o.id, { spell: true }));
     const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
     if (!safe(() => canPay(s, seat, parts, null, o.id) && targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : []))) continue;
@@ -461,6 +461,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   const sa = runtime(s, so);
   if (so.alt !== 'Overload') chooseTargets(s, sa, treeOf(so), seat, adjust && (ts => canPay(s, seat, adjust(ts), src))); // 601.2c; 702.96a: overload has no targets
   so.targets = sa.targets;
+  so.divided = sa.divided;
   if (adjust) parts = adjust(Object.values(so.targets).flat()); // 601.2f: reductions that depend on the targets
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;

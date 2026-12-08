@@ -1,9 +1,11 @@
 // Draw, life, mana, mill, cleanup.
-import { effect, affectedPlayers } from '../ability.js';
+import { effect, affectedPlayers, hooks } from '../ability.js';
 import { amount, defined, chosenOf } from '../eval.js';
-import { draw, gainLife, loseLife, mill } from '../../ops.js';
+import { draw, gainLife, loseLife, mill, addCounters, sacrifice } from '../../ops.js';
 import { produced } from '../../mana.js';
 import { ask } from '../../ask.js';
+import { ch } from '../../state.js';
+import { move } from '../../zones.js';
 
 effect('Draw', ['NumCards', 'Defined', 'Upto'], (s, sa, p) => {
   const n = amount(s, sa, p.NumCards ?? 1);
@@ -50,6 +52,25 @@ effect('Cleanup', ['ClearRemembered', 'ClearImprinted', 'ClearChosenCard', 'Clea
 });
 
 // 603.7: delayed triggered abilities ("at the beginning of the next end step, …").
+/** 702.24a cumulative upkeep: an age counter, then pay the cost once for each age counter or sacrifice it. */
+effect('CumulativeUpkeep', ['UpkeepCost'], (s, sa, p) => {
+  const o = s.objs[sa.src];
+  if (o?.zone !== 'battlefield') return;
+  addCounters(s, o.id, 'AGE', 1);
+  const n = o.counters?.AGE || 0, c = p.UpkeepCost;
+  const cost = /^\w+<\d+/.test(c) ? c.replace(/^(\w+)<(\d+)/, (m, k, a) => `${k}<${a * n}`) : Array(n).fill(c).join(' '); // PayLife<1> -> PayLife<n>; {1} -> {1} n times
+  if (!hooks.payUnless(s, sa.ctrl, cost, sa, { SpellDescription: 'opfern' })) sacrifice(s, o.id);
+});
+
+/** 702.35a madness: "When this card is exiled this way, its owner may cast it by paying its madness cost. If that player doesn't, they put it into their graveyard." */
+effect('MadnessCast', [], (s, sa) => {
+  const o = s.objs[sa.src];
+  if (o?.zone !== 'exile') return;
+  const can = hooks.castNow(s, o.owner, o.id, { alt: 'Madness', check: true });
+  if (can && ask(s, { seat: o.owner, kind: 'yesno', prompt: `${ch(s, o).name} für die Wahnsinnskosten wirken?`, default: true })) hooks.castNow(s, o.owner, o.id, { alt: 'Madness' });
+  else move(s, o.id, 'graveyard');
+});
+
 effect('EchoPaid', [], (s, sa) => { if (s.objs[sa.src]) delete s.objs[sa.src].echoDue; }); // 702.30a: paid once
 
 // 603.12 reflexive trigger ("when you do, …"): triggers now, goes on the stack the next time a player would receive priority

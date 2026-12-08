@@ -1,13 +1,13 @@
 // DealDamage (120), DamageAll.
-import { effect, affected } from '../ability.js';
+import { effect, affected, share } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
 import { dealDamages, playerRef, isPlayerRef } from '../../ops.js';
 import { living, ch, is } from '../../state.js';
 
-effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource'], (s, sa, p) => {
+effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose'], (s, sa, p) => {
   const n = amount(s, sa, p.NumDmg);
   const src = p.DamageSource ? defined(s, sa, p.DamageSource)[0] : sa.src;
-  const list = affected(s, sa, p).map(target => ({ src, target, n }));
+  const list = affected(s, sa, p).map(target => ({ src, target, n: share(sa, p, target, n) }));
   if (sa.damageMap) { sa.damageMap.push(...list); return; } // RepeatEach DamageMap$: dealt together afterwards
   sa.lastAmount = dealDamages(s, list).reduce((a, b) => a + b, 0); // 120.3: at once
 });

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault } from '../web/core/game.js';
 import { ch } from '../web/core/state.js';
-import { gainLife, addCounters, destroy } from '../web/core/ops.js';
+import { gainLife, addCounters, destroy, discard } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { valid } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
@@ -539,4 +539,30 @@ test('blocks: "blocks or becomes blocked by a creature" (Arrogant Bloodlord), re
   s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Startled Awake'))));
   const id = s.battlefield.find(x => s.objs[x].face === 1);
   assert.equal(ch(s, s.objs[id]).name, 'Persistent Nightmare');
+});
+
+test('blocks: damage divided as you choose (601.2d, Arc Lightning), madness (702.35, Basking Rootwalla, Arrogant Wurm), cumulative upkeep (702.24, Arctic Wolves)', () => {
+  let s = table([{ hand: ['Arc Lightning'], battlefield: lands('Mountain', 3) }, { battlefield: ['Llanowar Elves'] }]);
+  s = answer(act(s, 0, { type: 'cast', id: find(s, 'Arc Lightning') }), [find(s, 'Llanowar Elves'), 'p1']);
+  assert.equal(s.decision.ask.kind, 'number', 'how much to the first target');
+  assert.deepEqual([s.decision.ask.min, s.decision.ask.max], [1, 2], 'at least 1 for each target');
+  s = drain(answer(s, 1));
+  assert.ok(find(s, 'Llanowar Elves', 'graveyard'));
+  assert.equal(s.players[1].life, 38);
+
+  s = table([{ hand: ['Basking Rootwalla', 'Arrogant Wurm'], battlefield: lands('Forest', 2) }, {}]);
+  discard(s, find(s, 'Basking Rootwalla'));
+  discard(s, find(s, 'Arrogant Wurm'));
+  assert.equal(s.players[0].graveyard.length, 0, 'discarded into exile');
+  s = drain(s);
+  assert.ok(find(s, 'Basking Rootwalla', 'battlefield'), 'cast for its madness cost {0}');
+  assert.ok(find(s, 'Arrogant Wurm', 'graveyard'), '{2}{G} not payable: into the graveyard');
+
+  s = table([{ battlefield: ['Arctic Wolves', ...lands('Forest', 2)], library: lands('Forest', 5) }, { library: lands('Island', 5) }]);
+  s = toStep(s, 0, 'draw');
+  const w = find(s, 'Arctic Wolves');
+  assert.equal(s.objs[w].counters.AGE, 1);
+  assert.equal(s.battlefield.filter(x => s.objs[x].tapped).length, 2, 'paid {2}');
+  s = toStep(toStep(s, 1, 'draw'), 0, 'draw');
+  assert.ok(find(s, 'Arctic Wolves', 'graveyard'), 'two age counters: {4} not payable, sacrificed');
 });
