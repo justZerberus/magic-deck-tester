@@ -44,7 +44,8 @@ function countFeats(v, types, out) {
   if (te) { out.add('count:ThisTurnEntered'); validFeats(te[1], types, out); return; }
   const tc = m[1] === 'Count' && v.match(/^Count\$ThisTurnCast_([^/ ]+)/); // "Count$ThisTurnCast_Instant.YouCtrl,Sorcery.YouCtrl"
   if (tc) { out.add('count:ThisTurnCast'); validFeats(tc[1], types, out); return; }
-  out.add(m[1] === 'Count' ? `count:${m[2]}` : `count:${m[1]}.${m[2]}`);
+  const arg = m[1] === 'Count' && m[2] === 'CastTotalManaSpent' && v.slice(m[0].length).split('/')[0].trim(); // "… Treasure": only mana from Treasures
+  out.add(m[1] === 'Count' ? `count:${m[2]}${arg ? `.${arg}` : ''}` : `count:${m[1]}.${m[2]}`);
   if (m[1] === 'Remembered' && m[2] === 'Valid') validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
   if (m[1] === 'Count' && /^Valid/.test(m[2])) {
     const [expr, fn] = v.slice(m[0].length).split('/')[0].trim().split('$');

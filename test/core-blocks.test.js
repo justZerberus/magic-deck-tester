@@ -1276,3 +1276,9 @@ test('blocks: a replacement that moves the card itself (Mox Diamond, 614.1a)', (
   assert.ok(find(t, 'Mox Diamond', 'graveyard'), 'no land to discard: into the graveyard');
   assert.deepEqual(invariants(t), []);
 });
+
+test('blocks: mana spent to cast it (converge: Rancorous Archaic)', () => {
+  let s = table([{ hand: ['Rancorous Archaic'], battlefield: ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'] }, {}]);
+  s = drain(act(s, 0, legalActions(s, 0).find(x => x.type === 'cast')));
+  assert.equal(s.objs[find(s, 'Rancorous Archaic', 'battlefield')].counters.P1P1, 5);
+});

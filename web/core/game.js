@@ -770,6 +770,7 @@ function resolveTop(s) {
     if (so.kicked) carry.kicked = true;
     if (so.alt === 'Evoke') carry.evoked = true;
     if (so.bestowed) carry.bestowed = true; // 702.103b
+    if (so.spent) carry.spent = so.spent; // converge, "mana spent to cast it"
     if (face.keywords.some(k => k.startsWith('Echo:'))) carry.echoDue = true; // 702.30a
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
     if (n && so.alt === 'Dash') { s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null }); atEOT(s, sa, 'Hand', [n.id]); } // 702.109a
@@ -896,7 +897,8 @@ const counterHolders = (s, seat, x, src) => (x.self ? [src].filter(id => s.objs[
 function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   if (!canPay(s, seat, parts, src, spell)) throw new Illegal(`${label}: Kosten können nicht bezahlt werden.`);
   const mana = withX(manaOf(parts), x);
-  if (mana.length) payMana(s, seat, mana, tapsSelf(parts) && src != null ? [src] : [], label, payCtx(src, spell));
+  const spent = mana.length ? payMana(s, seat, mana, tapsSelf(parts) && src != null ? [src] : [], label, payCtx(src, spell)) : null;
+  if (spent && spell != null && s.objs[spell]) { const so = s.objs[spell]; so.spent ||= {}; for (const [c, n] of Object.entries(spent)) so.spent[c] = (so.spent[c] || 0) + n; } // "mana spent to cast it"
   const o = src != null ? s.objs[src] : null;
   for (const part of parts) {
     const n = typeof part.n === 'number' ? part.n : amount(s, sa, part.n);
@@ -964,10 +966,11 @@ function payMana(s, seat, cost, except, label, ctx) {
   }
   if (!choice) throw new Illegal(`${label}: nicht genug Mana.`);
   for (const { src, opt } of orderPlan(choice, srcs)) runMana(s, seat, s.objs[src.id], src.abil[opt], src.options[opt]);
-  const r = pay(poolFor(s, seat, ctx), cost, 0);
+  const before = poolFor(s, seat, ctx), r = pay(before, cost, 0);
   if (!r.ok) throw new Illegal(`${label}: nicht genug Mana.`);
   settlePool(s, seat, ctx, r.pool);
   if (r.life) loseLife(s, seat, r.life); // 107.4f Phyrexian mana
+  return Object.fromEntries(Object.keys(before).map(c => [c, before[c] - r.pool[c]]).filter(([, n]) => n > 0)); // what was spent, per color
 }
 
 function checkPlan(pool, cost, srcs, v) {
