@@ -2269,3 +2269,13 @@ test('blocks: spree (702.172): each chosen mode adds its cost (Three Steps Ahead
   assert.equal(two.battlefield.filter(id => two.objs[id].tapped).length, 6, '{U} + {3} + {2}');
   assert.equal(all(two, 'Grizzly Bears').length, 2, 'the copy');
 });
+
+test('blocks: targets with different mana values (Agadeem\'s Awakening: TargetsWithDifferentCMC)', () => {
+  let s = table([{ hand: ["Agadeem's Awakening // Agadeem, the Undercrypt"], graveyard: ['Grizzly Bears', 'Grizzly Bears', 'Llanowar Elves'], battlefield: lands('Swamp', 5) }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, "Agadeem's Awakening") });
+  while (s.decision?.ask.kind === 'number' || s.decision?.ask.kind === 'mode') s = answerDefault(s); // X = 2
+  const [b1, b2, elves] = s.decision.ask.options;
+  assert.throws(() => answer(s, [b1, b2, elves]), /verschiedene Manawerte/, 'two Grizzly Bears share a mana value');
+  s = drain(answer(s, [b1, elves]));
+  assert.deepEqual(s.battlefield.filter(id => s.objs[id].ctrl === 0 && !ch(s, s.objs[id]).types.includes('Land')).map(id => ch(s, s.objs[id]).name).sort(), ['Grizzly Bears', 'Llanowar Elves']);
+});

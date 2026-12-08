@@ -25,7 +25,7 @@ export function effect(api, paramNames, fn) {
 }
 
 // Parameters every effect understands (handled here).
-support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsForEachPlayer', 'TargetValidTargeting', 'Cost', 'RememberObjects', 'RememberTargets', 'StackDescription', 'SpellDescription']
+support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsForEachPlayer', 'TargetValidTargeting', 'Cost', 'RememberObjects', 'RememberTargets', 'StackDescription', 'SpellDescription']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || null;
@@ -132,9 +132,12 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null) {
     const ok = payable ? free.filter(t => payable([t])) : free;
     const old = keep?.[key]?.filter(r => free.some(o => String(o) === String(r)));
     const ctrls = v => v.map(r => (isPlayerRef(r) ? seatOf(r) : s.objs[r]?.zone === 'battlefield' ? s.objs[r].ctrl : s.objs[r]?.owner)); // "controlled by / in the graveyard of the same / different players"
+    const cmcs = v => v.map(r => (isPlayerRef(r) ? null : ch(s, s.objs[r]).cmc)); // "each with a different mana value" (Agadeem's Awakening)
     const together = v => (p.TargetsWithSameController && new Set(ctrls(v)).size > 1 ? 'Die Ziele müssen denselben Beherrscher haben'
-      : (p.TargetsWithDifferentControllers || p.TargetsForEachPlayer) && new Set(ctrls(v)).size < v.length ? 'Die Ziele müssen verschiedene Beherrscher haben' : null);
-    const fit = v => (!together(v) ? v : v.filter((r, i) => (p.TargetsWithSameController ? ctrls([r])[0] === ctrls(v)[0] : !ctrls(v.slice(0, i)).includes(ctrls([r])[0])))); // a valid default
+      : (p.TargetsWithDifferentControllers || p.TargetsForEachPlayer) && new Set(ctrls(v)).size < v.length ? 'Die Ziele müssen verschiedene Beherrscher haben'
+        : p.TargetsWithDifferentCMC && new Set(cmcs(v)).size < v.length ? 'Die Ziele brauchen verschiedene Manawerte' : null);
+    const fit = v => (!together(v) ? v : v.filter((r, i) => (p.TargetsWithSameController ? ctrls([r])[0] === ctrls(v)[0] // a valid default
+      : p.TargetsWithDifferentCMC ? !cmcs(v.slice(0, i)).includes(cmcs([r])[0]) : !ctrls(v.slice(0, i)).includes(ctrls([r])[0]))));
     sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`, options: free, min, max: Math.min(max, free.length), target: true, harmful: harmful(p),
       default: fit(old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min)),
       validate: v => together(v) || (payable && !payable(v) ? 'Mit diesem Ziel sind die Kosten nicht bezahlbar' : null) });
