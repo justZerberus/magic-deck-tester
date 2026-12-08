@@ -1146,3 +1146,10 @@ test('blocks: partner with (702.124j): the named partner from the library', () =
   s = drain(s);
   assert.ok(s.players[0].hand.some(id => ch(s, s.objs[id]).name === 'Alphinaud Leveilleur'));
 });
+
+test('blocks: damage redirected to a permanent (DamageTarget$, Empyrial Archangel)', () => {
+  let s = table([{ battlefield: ['Empyrial Archangel'] }, { hand: ['Shock'], battlefield: ['Mountain'] }], { active: 1 });
+  s = drain(answer(act(s, 1, { type: 'cast', id: find(s, 'Shock') }), ['p0']));
+  assert.equal(s.players[0].life, 40);
+  assert.equal(s.objs[find(s, 'Empyrial Archangel')].damage, 2, 'dealt to the Archangel instead');
+});

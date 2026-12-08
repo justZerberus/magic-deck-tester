@@ -1,12 +1,12 @@
 // 614 replacement effects from Forge R: lines: zone changes (614.1, 614.12 "enters tapped/with counters"), damage
 // (614.1a, 615 prevention; 616 order) and "can't happen" untaps (Layer$ CantHappen). Effects (Forge Effect$ with
 // ReplacementEffects$) carry their own in the command zone.
-import { hooks, entryCounters } from './zones.js';
+import { hooks, entryCounters, obj } from './zones.js';
 import { def } from './db.js';
 import { ch, log, thisTurn } from './state.js';
 import { ask, Ask, Illegal } from './ask.js';
-import { valid, conditionsHold, ZONES, amount, CMP } from './forge/eval.js';
-import { addCounters, isPlayerRef, seatOf } from './ops.js';
+import { valid, conditionsHold, ZONES, amount, CMP, defined } from './forge/eval.js';
+import { addCounters, isPlayerRef, seatOf, playerRef } from './ops.js';
 import { runtime, nodes, execute, paramsOf } from './forge/ability.js';
 import { support } from './forge/registry.js';
 
@@ -80,6 +80,10 @@ function damageApplies(s, c, d) {
   const sa = sourceSa(s, c, { replacing: d });
   if (r.ValidSource && !valid(s, d.src, r.ValidSource, sa)) return false;
   if (r.ValidTarget && !valid(s, d.target, r.ValidTarget, sa)) return false;
+  if (r.DamageTarget) { // 614.9: damage is only redirected to a player in the game or a creature, planeswalker or battle on the battlefield
+    const to = r.DamageTarget === 'ReplacedSourceController' ? [playerRef(obj(s, d.src)?.ctrl)] : defined(s, sa, r.DamageTarget);
+    if (to.some(x => (isPlayerRef(x) ? s.players[seatOf(x)]?.lost !== false : obj(s, x)?.zone !== 'battlefield' || !['Creature', 'Planeswalker', 'Battle'].some(t => ch(s, obj(s, x)).types.includes(t))))) return false;
+  }
   if (r.DamageAmount) { const m = r.DamageAmount.match(/^(EQ|NE|LT|LE|GT|GE)(.+)$/); if (!CMP[m[1]](d.n, amount(s, sa, m[2]))) return false; }
   return conditionsHold(s, sa, r);
 }
@@ -152,6 +156,6 @@ const v = (s, id, expr, sa) => !expr || valid(s, id, expr, sa);
 
 support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Counter.${p}`));
 support('kw:ETBReplacement', ...['ValidCard', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime'].map(p => `repl:Moved.${p}`), 'repl:Moved',
-  'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace'].map(p => `repl:DamageDone.${p}`),
+  'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition'].map(c => `repl:*.${c}`));
