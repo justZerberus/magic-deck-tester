@@ -46,6 +46,22 @@ effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration
   s.command.push(o.id);
 });
 
+// --- The Ring tempts you (701.54) -------------------------------------------------------------------------------
+effect('RingTemptsYou', [], (s, sa) => {
+  const seat = sa.ctrl, pl = s.players[seat];
+  if (!pl.ring) { // 701.54c: the emblem first
+    const f = def('@the-ring').faces[0], o = newObj(s, { card: null, def: '@the-ring', face: 0, owner: seat, ctrl: seat, zone: 'command', effect: true, until: null, statics: f.statics, triggers: f.triggers });
+    s.command.push(o.id);
+  }
+  pl.ring = (pl.ring || 0) + 1;
+  const mine = s.battlefield.filter(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).types.includes('Creature'));
+  const [bearer = null] = mine.length ? ask(s, { seat, kind: 'choose', prompt: 'Der Ring führt dich in Versuchung: Ringträger wählen', options: mine, min: 1, max: 1,
+    default: [mine.includes(pl.ringBearer) ? pl.ringBearer : mine[0]] }) : [];
+  pl.ringBearer = bearer; // 701.54a. shortcut: kept if another player gains control and gives it back; IsRingbearer checks the controller
+  log(s, `Der Ring führt ${pl.name} in Versuchung (${pl.ring}×)${bearer != null ? `: Ringträger ${ch(s, s.objs[bearer]).name}` : ''}`);
+  s.events.push({ type: 'RingTemptsYou', player: seat, card: bearer });
+});
+
 // --- GainControl (layer 2; shortcut: applied by changing ctrl directly, undone by the recorded effect) -----------------
 effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddKWs'], (s, sa, p) => {
   const to = p.NewController ? defined(s, sa, p.NewController).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl;

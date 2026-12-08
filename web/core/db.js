@@ -93,6 +93,21 @@ function faceDef(f, scryFace) {
   };
 }
 
+/** 701.54c: the emblem a player gets the first time the Ring tempts them; its abilities grow with the number of temptations (N). */
+const THE_RING = `Name:Der Ring
+Types:Emblem
+S:Mode$ Continuous | EffectZone$ Command | Affected$ Card.YouCtrl+IsRingbearer | AddType$ Legendary | Description$ Dein Ringträger ist legendär und kann nicht von Kreaturen mit größerer Stärke geblockt werden.
+S:Mode$ CantBlockBy | EffectZone$ Command | ValidAttacker$ Card.YouCtrl+IsRingbearer | ValidBlocker$ Creature.powerGTX
+T:Mode$ Attacks | ValidCard$ Card.YouCtrl+IsRingbearer | TriggerZones$ Command | CheckSVar$ N | SVarCompare$ GE2 | Execute$ RingLoot | TriggerDescription$ Wenn dein Ringträger angreift, ziehe eine Karte und wirf dann eine Karte ab.
+SVar:RingLoot:DB$ Draw | Defined$ You | NumCards$ 1 | SubAbility$ RingDiscard
+SVar:RingDiscard:DB$ Discard | Defined$ You | NumCards$ 1 | Mode$ TgtChoose
+T:Mode$ AttackerBlockedByCreature | ValidCard$ Card.YouCtrl+IsRingbearer | ValidBlocker$ Creature | TriggerZones$ Command | CheckSVar$ N | SVarCompare$ GE3 | Execute$ RingSac | TriggerDescription$ Wenn dein Ringträger von einer Kreatur geblockt wird, opfert deren Beherrscher sie am Ende des Kampfes.
+SVar:RingSac:DB$ Pump | Defined$ TriggeredBlocker | AtEOT$ SacrificeCombat
+T:Mode$ DamageDone | ValidSource$ Card.YouCtrl+IsRingbearer | ValidTarget$ Player | CombatDamage$ True | TriggerZones$ Command | CheckSVar$ N | SVarCompare$ GE4 | Execute$ RingDrain | TriggerDescription$ Wenn dein Ringträger einem Spieler Kampfschaden zufügt, verliert jeder Gegner 3 Leben.
+SVar:RingDrain:DB$ LoseLife | Defined$ Opponent | LifeAmount$ 3
+SVar:N:Count$RingTemptedYou
+SVar:X:Count$Valid Card.YouCtrl+IsRingbearer$CardPower`;
+
 /** Definition of a card name or token ("@r_1_1_goblin"); null if unknown. */
 export function def(k) {
   if (db.defs.has(k)) return db.defs.get(k);
@@ -100,6 +115,9 @@ export function def(k) {
   if (k === '@facedown' || k === '@facedown-ward') { // 708.2a: a face-down 2/2 creature without name, text, subtypes or mana cost (Disguise/Cloak: ward {2}, 702.168b)
     d = { key: k, name: '', mode: null, colorIdentity: [], faces: [faceDef({ name: '', manaCost: null, types: ['Creature'], pt: { p: 2, t: 2 }, keywords: k === '@facedown' ? [] : ['Ward:2'],
       abilities: [], triggers: [], statics: [], replacements: [], svars: {}, props: {} }, null)] };
+  } else if (k === '@the-ring') {
+    const sc = parseScript(THE_RING);
+    d = { key: k, name: sc.faces[0].name, mode: null, faces: sc.faces.map(f => faceDef(f, null)), colorIdentity: [] };
   } else if (k.startsWith('@')) {
     const block = db.tokens.get(k.slice(1));
     if (block) { const sc = parseScript(block); d = { key: k, name: sc.faces[0].name.replace(/ Token$/, ''), token: true, mode: null, faces: sc.faces.map(f => faceDef(f, null)), colorIdentity: [] }; }

@@ -27,6 +27,7 @@ const PROPS = {
   IsSuspected: (s, o) => s.effects.some(e => e.suspect && e.ids.includes(o.id)), // 701.60
   IsSolved: (s, o) => !!o.solved, // 702.169
   foretold: (s, o) => o.foretold != null, // 702.143
+  IsRingbearer: (s, o) => o.zone === 'battlefield' && s.players[o.ctrl]?.ringBearer === o.id, // 701.54e
   PartnerOfSource: (s, o, c, sa) => ch(s, obj(s, sa.src) || {}).keywords?.some(k => k === `Partner with:${c.name}` || k.startsWith(`Partner with:${c.name}:`)), // 702.124j: the named partner
   IsMonstrous: (s, o) => o.monstrous != null, monstrous: (s, o) => o.monstrous != null, // 701.37b
   goaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)), // 701.15
@@ -388,6 +389,7 @@ function countBase(s, sa, e) {
       case 'CardPower': case 'CardToughness': case 'CardManaCost': return cardStat(s, sa, [sa.src], what);
       case 'CardCounters': { const c = obj(s, sa.src)?.counters || {}, k = arg.replace(/^\./, '').trim(); return k === 'ALL' ? Object.values(c).reduce((a, b) => a + b, 0) : c[k] || 0; }
       case 'LifeYouGainedThisTurn': return s.players[sa.ctrl].gained || 0;
+      case 'RingTemptedYou': return s.players[sa.ctrl].ring || 0;
       case 'Morbid': { const [a, b] = arg.split('.').filter(Boolean); return amount(s, sa, (thisTurn(s).moved || []).some(([id, from, to]) => from === 'battlefield' && to === 'graveyard' && valid(s, id, 'Creature', sa)) ? a : b); } // "Count$Morbid.1.0": a creature died this turn
       case 'Party': return party(s, sa.ctrl);
       case 'Monarch': { const [a, b] = arg.split('.').filter(Boolean); return s.players[sa.ctrl].monarch ? +a : +b; } // "Count$Monarch.1.0"
@@ -417,6 +419,7 @@ function countBase(s, sa, e) {
   if (kind === 'ParentTargeted') return cardStat(s, sa, sa.parentTargets?.() || [], what);
   if (kind === 'Sacrificed') return cardStat(s, sa, sa.sacrificed || [], what); // sacrificed as a cost, read via LKI
   if (kind === 'SVar') return amount(s, sa, what); // "SVar$X/Twice"
+  if (kind === 'PlayerCountPropertyYou' && what === 'RingTemptedYou') return s.players[sa.ctrl].ring || 0;
   if (kind === 'Number' && /^\d+$/.test(what)) return +what; // "Number$0"
   if (/^PlayerCount(Opponents|Players)$/.test(kind)) {
     const lives = (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).map(seat => s.players[seat].life);
@@ -434,7 +437,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
   'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
   ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal', 'HasPropertyisMonarch', ...PLAYER_DAMAGE.map(p => `HasProperty${p}`)].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
-  'count:CardCounters', 'count:Devotion', 'count:DevotionDual', ...['TriggeredCard', 'Targeted', 'Remembered'].map(k => `count:${k}.CardCounters`), 'count:LifeYouGainedThisTurn', 'count:Kicked', 'count:ThisTurnCast', 'count:StormCount',
+  'count:CardCounters', 'count:Devotion', 'count:DevotionDual', ...['TriggeredCard', 'Targeted', 'Remembered'].map(k => `count:${k}.CardCounters`), 'count:LifeYouGainedThisTurn', 'count:RingTemptedYou', 'count:PlayerCountPropertyYou.RingTemptedYou', 'count:Kicked', 'count:ThisTurnCast', 'count:StormCount',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered', 'count:Morbid', 'count:Party', 'valid:DamagedBy', ...PLAYER_DAMAGE.map(p => `valid:${p}`));
 support(...['greatestPower', 'leastPower', 'leastToughness'].flatMap(x => ['', 'You', 'Remembered', 'Targeted', 'Opponent', 'TriggeredPlayer', 'TriggeredDefendingPlayer'].map(d => `valid:${x}${d && `ControlledBy${d}`}`)));

@@ -1209,3 +1209,22 @@ test('blocks: bestow (702.103, Hopeful Eidolon)', () => {
   const e2 = find(t, 'Hopeful Eidolon', 'battlefield');
   assert.ok(e2 && ch(t, t.objs[e2]).types.includes('Creature'), '702.103e: target gone, resolves as a creature');
 });
+
+test('blocks: the Ring tempts you (701.54, Took Reaper, Ringwraiths)', () => {
+  let s = table([{ battlefield: ['Took Reaper', 'Grizzly Bears'], graveyard: ['Ringwraiths'], library: ['Plains', 'Plains', 'Plains'] }, { battlefield: ['Hill Giant', 'Ornithopter'] }, {}]);
+  destroy(s, find(s, 'Took Reaper'));
+  s = drain(pass(s));
+  const bears = find(s, 'Grizzly Bears');
+  assert.equal(s.players[0].ringBearer, bears);
+  assert.ok(ch(s, s.objs[bears]).supertypes.includes('Legendary'), 'your Ring-bearer is legendary');
+  assert.ok(find(s, 'Ringwraiths', 'hand'), 'Ringwraiths returns when the Ring tempts you');
+  assert.deepEqual([canBlock(s, s.objs[find(s, 'Hill Giant')], s.objs[bears]), canBlock(s, s.objs[find(s, 'Ornithopter')], s.objs[bears])], [false, true], 'not by greater power');
+  s.players[0].ring = 4;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  const hand = s.players[0].hand.length;
+  s = answer(s, [{ id: bears, target: 'p2' }]);
+  s = toStep(s, 0, 'main2');
+  assert.equal(s.players[0].hand.length, hand, 'drew one, discarded one');
+  assert.equal(s.players[0].graveyard.length, 2);
+  assert.deepEqual([s.players[1].life, s.players[2].life], [37, 35], 'each opponent loses 3');
+});

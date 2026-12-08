@@ -117,6 +117,8 @@ mode('BecomesPlotted', ['ValidCard', 'ValidPlayer'], 'BecomesPlotted', (s, t, ev
 mode('BecomeMonstrous', ['ValidCard'], 'BecomeMonstrous', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card], Amount: ev.amount } : null)); // 701.37c
 mode('ClassLevelGained', ['ValidCard', 'ClassLevel'], 'ClassLevelGained', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.ClassLevel || +t.ClassLevel === ev.level) ? { Card: [ev.card] } : null)); // 717.2a
 mode('DayTimeChanges', [], 'DayTimeChanges', () => ({})); // 732.1a
+mode('RingTemptsYou', ['ValidCard', 'ValidPlayer'], 'RingTemptsYou', (s, t, ev, ctx) => ((!t.ValidCard || (ev.card != null && v(s, ev.card, t.ValidCard, ctx))) && v(s, playerRef(ev.player), t.ValidPlayer, ctx)
+  ? { Card: ev.card != null ? [ev.card] : [], Player: [playerRef(ev.player)] } : null)); // 701.54d
 mode('Connives', ['ValidCard'], 'Connives', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('Explores', ['ValidCard', 'ValidExplored'], 'Explores', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.ValidExplored || (ev.explored != null && v(s, ev.explored, t.ValidExplored, ctx)))
   ? { Card: [ev.card], Explored: ev.explored != null ? [ev.explored] : [], Player: [playerRef(ev.player)] } : null));
@@ -181,7 +183,7 @@ function candidates(s) {
   for (const id of s.left) if (s.lki[id]) out.push({ o: s.lki[id], zone: 'battlefield' });
   for (const id of s.command) if (s.objs[id].effect && s.objs[id].triggers?.length) out.push({ o: s.objs[id], zone: 'command' });
   for (const o of Object.values(s.objs)) {
-    if (o.zone === 'battlefield' || o.ability) continue;
+    if (o.zone === 'battlefield' || o.ability || o.effect) continue; // effects were added above, with their own triggers
     const f = def(o.def)?.faces[o.face || 0];
     if (f?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield')) || (o.zone === 'stack' && f?.keywords.some(k => k === 'Storm' || k === 'Cascade')) ||
       (o.zone === 'exile' && (hasKw(ch(s, o), 'Suspend') || hasKw(ch(s, o), 'Madness')))) out.push({ o, zone: o.zone });

@@ -376,7 +376,7 @@ export function Board({ v, send, onExit, onRestart, bots }) {
     <header class="top">
       <button class="icon" onClick=${() => setMenu(true)} aria-label="Menü">☰</button>
       <div class="turn"><b>Zug ${t.n}</b> · ${STEP_NAMES[t.step] || t.step} · ▶ ${v.players[t.active]?.name}${v.dayNight ? (v.dayNight === 'day' ? ' · ☀ Tag' : ' · ☾ Nacht') : ''}</div>
-      ${me && html`<span class="life">❤ ${me.life}${me.poison ? ` ☠${me.poison}` : ''}${me.monarch ? html` <span title="Monarch">👑</span>` : ''}</span>`}
+      ${me && html`<span class="life">❤ ${me.life}${me.poison ? ` ☠${me.poison}` : ''}${me.monarch ? html` <span title="Monarch">👑</span>` : ''}${me.ring ? html` <span title="Der Ring hat dich ${me.ring}× in Versuchung geführt">💍${me.ring}</span>` : ''}</span>`}
     </header>
     ${last && html`<button class="ticker muted small" onClick=${() => setLog(true)}>${last}</button>`}
     ${v.over && html`<div class=${cls('result', v.winner != null && v.winner === v.seat ? 'win' : 'lose')}>
@@ -386,7 +386,7 @@ export function Board({ v, send, onExit, onRestart, bots }) {
       ${order.map(p => html`<section class=${cls('seat', p.lost && 'out', t.active === p.seat && 'active')}>
         <div class="seat-head">
           <b>${t.priority === p.seat && !v.decision ? '◆ ' : ''}${p.name}</b>
-          <span>❤ ${p.life}${p.poison ? ` ☠${p.poison}` : ''}${cmdDamage(p) ? ` ♛${cmdDamage(p)}` : ''}${p.monarch ? html` <span title="Monarch">👑</span>` : ''}</span>
+          <span>❤ ${p.life}${p.poison ? ` ☠${p.poison}` : ''}${cmdDamage(p) ? ` ♛${cmdDamage(p)}` : ''}${p.monarch ? html` <span title="Monarch">👑</span>` : ''}${p.ring ? html` <span title="Der Ring: ${p.ring}× in Versuchung geführt">💍${p.ring}</span>` : ''}</span>
           ${!p.dummy && html`<span class="muted small">✋${typeof p.hand === 'number' ? p.hand : p.hand.length} · 📚${p.library}</span>`}
           ${seen(p)}
           ${p.graveyard.length > 0 && html`<button class="small" onClick=${() => graveyard(p)}>Friedhof ${p.graveyard.length}</button>`}
