@@ -20,7 +20,12 @@ effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount'], (s, sa, p) => {
 effect('TapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) tap(s, id); });
 effect('UntapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) untap(s, id); });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['CounterType', 'CounterNum', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station'], (s, sa, p) => {
+effect('PutCounter', ['CounterType', 'CounterNum', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource'], (s, sa, p) => {
+  if (p.CounterType === 'EachFromSource') { // 122.8: the same number of each kind the other object had (as it last existed)
+    const from = defined(s, sa, p.EachFromSource).map(r => obj(s, r)).find(Boolean)?.counters || {};
+    for (const r of affectedObjects(s, sa, p)) for (const [k, n] of Object.entries(from)) if (n > 0) addCounters(s, r, k, n);
+    return;
+  }
   const n = p.Station ? (sa.tapped || []).reduce((a, id) => a + Math.max(0, ch(s, obj(s, id) || {}).p ?? 0), 0) // 702.184a: the tapped creature's power
     : amount(s, sa, p.Adapt ?? p.Monstrosity ?? p.Bolster ?? p.CounterNum ?? 1), type = p.Adapt || p.Monstrosity || p.Bolster ? 'P1P1' : p.CounterType;
   for (const r of p.Choices || p.Bolster ? chosen(s, sa, p) : affected(s, sa, p, 'Self')) {
@@ -57,6 +62,38 @@ effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined'], (s, sa, p) => 
     o.counters[p.CounterType] -= n;
     s.events.push({ type: 'CounterRemoved', card: id, kind: p.CounterType, amount: n });
   }
+});
+
+/**
+ * Move counters from one permanent onto another (remove, then put). Source$/Defined$ name them; without both, two targets mean
+ * "from the first onto the second"; ValidSource$ moves from each of many, ValidDefined$ onto each of many (Forge MoveCounterEffect).
+ * CounterType$ Any: one kind chosen; All: every kind. CounterNum$ Any: as many as chosen; All: all.
+ */
+effect('MoveCounter', ['Source', 'ValidSource', 'Defined', 'ValidDefined', 'CounterType', 'CounterNum', 'RememberAmount'], (s, sa, p) => {
+  const on = id => s.objs[id]?.zone === 'battlefield', tg = (sa.targets[sa.cur] || []).filter(on);
+  let from, to;
+  if (p.ValidSource) { from = s.battlefield.filter(id => valid(s, id, p.ValidSource, sa)); to = defined(s, sa, p.Defined || 'Self').filter(on); }
+  else if (p.ValidDefined) { from = defined(s, sa, p.Source || 'Self').filter(on); to = s.battlefield.filter(id => !from.includes(id) && valid(s, id, p.ValidDefined, sa)); }
+  else if (!p.Source && !p.Defined && tg.length >= 2) [from, to] = [[tg[0]], [tg[1]]];
+  else { from = (p.Source ? defined(s, sa, p.Source) : tg).filter(on); to = (p.Defined ? defined(s, sa, p.Defined) : tg).filter(on); }
+  let total = 0;
+  for (const a of from) for (const b of to) {
+    if (a === b || !on(a) || !on(b)) continue;
+    const have = () => Object.keys(s.objs[a].counters || {}).filter(k => s.objs[a].counters[k] > 0);
+    let kinds = p.CounterType === 'All' || p.CounterType === 'Any' ? have() : [p.CounterType];
+    if (p.CounterType === 'Any' && kinds.length > 1) kinds = [kinds[ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Welche Marken verschieben?', options: kinds.map((k, i) => ({ i, label: k })), min: 1, max: 1, default: [0] })[0]]];
+    for (const k of kinds) {
+      const max = s.objs[a].counters?.[k] || 0;
+      const n = p.CounterNum === 'All' ? max : p.CounterNum === 'Any' ? (max ? ask(s, { seat: sa.ctrl, kind: 'number', prompt: `Wie viele ${k}-Marken verschieben (${ch(s, s.objs[a]).name} → ${ch(s, s.objs[b]).name})?`, min: 0, max, default: max }) : 0)
+        : Math.min(max, amount(s, sa, p.CounterNum ?? 1));
+      if (n <= 0) continue;
+      s.objs[a].counters[k] -= n;
+      s.events.push({ type: 'CounterRemoved', card: a, kind: k, amount: n });
+      addCounters(s, b, k, n);
+      total += n;
+    }
+  }
+  if (p.RememberAmount) sa.rememberedNumber = total;
 });
 
 /** "Double the number of each kind of counter on …" (701.10e: putting that many more counters). */

@@ -1549,3 +1549,24 @@ test('blocks: opening hand (Leyline 103.6), Extort (702.101), Hideaway (702.75)'
   assert.deepEqual(hidden.map(o => [o.def, o.hidden?.def, o.exiledWith]), [['@facedown', 'craterhoof behemoth', find(h, 'Mosswort Bridge')]], 'exiled face down with the land');
   assert.equal(h.players[0].library.length, 4, 'the rest on the bottom');
 });
+
+test('blocks: moving counters (Nesting Grounds, Forgotten Ancient), the same counters again (The Ozolith 122.8)', () => {
+  let s = table([{ battlefield: ['The Ozolith', 'Grizzly Bears', 'Llanowar Elves'] }, {}]);
+  s.objs[find(s, 'Grizzly Bears')].counters = { P1P1: 2, FLYING: 1 };
+  destroy(s, find(s, 'Grizzly Bears'));
+  s = drain(s);
+  assert.deepEqual(s.objs[find(s, 'The Ozolith')].counters, { P1P1: 2, FLYING: 1 }, 'those counters onto the Ozolith');
+  for (let i = 0; i < 10 && s.turn.step !== 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.objs[find(s, 'Llanowar Elves')].counters, { P1P1: 2, FLYING: 1 }, 'at the beginning of combat: all onto target creature');
+
+  let n = table([{ battlefield: ['Nesting Grounds', 'Wastes', 'Grizzly Bears', 'Llanowar Elves'] }, {}]);
+  n.objs[find(n, 'Grizzly Bears')].counters = { P1P1: 2 };
+  n = act(n, 0, legalActions(n, 0).find(a => a.type === 'activate' && a.id === find(n, 'Nesting Grounds')));
+  n = drain(answer(answer(n, [find(n, 'Grizzly Bears')]), [find(n, 'Llanowar Elves')]));
+  assert.deepEqual([n.objs[find(n, 'Grizzly Bears')].counters.P1P1, n.objs[find(n, 'Llanowar Elves')].counters.P1P1], [1, 1]);
+
+  let f = table([{ battlefield: ['Forgotten Ancient', 'Grizzly Bears'] }, {}], { step: 'untap' });
+  f.objs[find(f, 'Forgotten Ancient')].counters = { P1P1: 3 };
+  for (let i = 0; i < 20 && f.turn.step !== 'draw'; i++) f = f.decision ? answer(f, f.decision.ask.kind === 'number' ? 2 : f.decision.ask.default) : pass(f);
+  assert.deepEqual([f.objs[find(f, 'Forgotten Ancient')].counters.P1P1, f.objs[find(f, 'Grizzly Bears')].counters.P1P1], [1, 2]);
+});
