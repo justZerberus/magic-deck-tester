@@ -1153,7 +1153,7 @@ function actionsOf(s, seat) {
     if (o.zone === 'battlefield' && o.ctrl !== seat) continue;
     for (const x of activatedAbilities(s, o)) {
       const label = `${ch(s, o).name}: ${x.params.SpellDescription || x.params.AB}`;
-      if (safe(() => activatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, label });
+      if (safe(() => activatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, label, ...(x.mana && { mana: true }) });
       else if (gapsAt(o, o.face || 0, x.ab).length && safe(() => manualActivatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, manual: true, label: `${label} (von Hand)` });
       if (x.params.Equip) for (const alt of equipAltCosts(s, seat)) if (safe(() => activatable(s, seat, o, { ...x, cost: parseCost(alt) }))) out.push({ type: 'activate', id, ab: x.ab, alt, label: `${label} (für ${alt})` });
     }
@@ -1169,7 +1169,7 @@ function autoPass(s, seat) {
   const p = s.players[seat];
   if (p.dummy) return true;
   if (p.settings.fullControl) return false;
-  if (legalActions(s, seat).length <= 1) return true;
+  if (legalActions(s, seat).filter(a => !a.mana).length <= 1) return true; // a mana ability alone is no reason to stop (Arena)
   if (s.stack.length) return s.objs[s.stack.at(-1)].ctrl === seat; // your own spell on top: let it resolve
   return !p.settings.stops[s.turn.active === seat ? 'own' : 'opp'].includes(s.turn.step);
 }

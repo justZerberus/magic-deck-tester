@@ -88,6 +88,7 @@ function bot(v, level) {
     if (a.type === 'play') return 'land';
     if (a.type === 'suspend') return 'permanent';
     const p = paramsFor(a), f = faceOf(a);
+    if (a.type === 'activate' && a.mana) return 'mana'; // shortcut: bots don't float mana by hand (altars, Spirit Guides); they pay with what auto-pay taps
     if (a.type === 'activate') return !p ? 'other' : p.Equip ? 'equip' : p.Planeswalker ? 'walker' : 'ability';
     if (!p || p.SP === 'Attach') return f?.types.includes('Creature') ? 'creature' : 'permanent';
     const api = apiOf(p);
