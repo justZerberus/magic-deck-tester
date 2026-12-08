@@ -884,7 +884,8 @@ function resolveTop(s) {
   }
   if (so.ability) { const r = thisTurn(s).resolved, k = `${so.src}:${so.ab}`; r[k] = (r[k] || 0) + 1; }
   if (!so.ability && so.promised != null && face.svars.GiftAbility) execute(s, sa, nodes(face, 'GiftAbility')); // 702.174j: the gift first
-  execute(s, sa, tree);
+  if (so.trigger) s.resolving = `${so.src}:${so.ab}`; // permanents it puts onto the battlefield remember it (NotThisAbility$)
+  try { execute(s, sa, tree); } finally { delete s.resolving; }
   if (so.ability) removeAbility();
   else if (s.objs[id]?.zone === 'stack') { // 608.2n
     const as = so.copy || !so.face ? null : d.mode; // a copy is an Adventure/Omen too, but ceases to exist (704.5e)

@@ -24,11 +24,12 @@ function afterDamage(s, sa, p, list, dealt) {
   }
 }
 
-effect('DamageAll', ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'RememberDamaged', 'ReplaceDyingDefined'], (s, sa, p) => {
-  const n = amount(s, sa, p.NumDmg);
+effect('DamageAll', ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'RememberDamaged', 'ReplaceDyingDefined', 'DamageSource'], (s, sa, p) => {
+  const n = amount(s, sa, p.NumDmg), src = p.DamageSource ? defined(s, sa, p.DamageSource).find(r => !isPlayerRef(r)) : sa.src;
+  if (src == null) return; // the source is gone
   const objs = p.ValidCards ? s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)) : [];
   const players = p.ValidPlayers ? living(s).map(playerRef).filter(r => valid(s, r, p.ValidPlayers, sa)) : [];
-  const list = [...objs, ...players].map(target => ({ src: sa.src, target, n }));
+  const list = [...objs, ...players].map(target => ({ src, target, n }));
   if (sa.damageMap) sa.damageMap.push(...list); else afterDamage(s, sa, p, list, dealDamages(s, list));
 });
 

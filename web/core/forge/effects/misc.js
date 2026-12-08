@@ -208,8 +208,16 @@ effect('Repeat', ['RepeatSubAbility', 'RepeatCheckSVar', 'RepeatSVarCompare', 'M
 });
 
 effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
-  'DamageMap', 'ChangeZoneTable', 'StartingWith', 'ChooseOrder'], (s, sa, p) => {
+  'DamageMap', 'ChangeZoneTable', 'StartingWith', 'ChooseOrder', 'UseImprinted'], (s, sa, p) => {
   const sub = nodes(sa.face, p.RepeatSubAbility), run = ref => {
+    const host = s.objs[sa.src];
+    if (p.UseImprinted === 'True' && host && !isPlayerRef(ref)) { // each card in turn is "Imprinted" (Curse of the Swine: ImprintedController)
+      const had = host.imprinted || [];
+      host.imprinted = [ref];
+      execute(s, sa, sub);
+      if (s.objs[sa.src]) s.objs[sa.src].imprinted = had;
+      return;
+    }
     const others = isPlayerRef(ref) ? sa.remembered.filter(isPlayerRef) : []; // swap out other remembered players (Forge)
     sa.remembered = [...sa.remembered.filter(r => !others.includes(r)), ref];
     execute(s, sa, sub);

@@ -65,8 +65,17 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 
 ## M9 ff. Abdeckung
 - [x] Top 1000 ≥ 90 % (8.12.2026: 90,2 %; jetzt 95,1 %)
-- [ ] Top 5000 ≥ 80 %
+- [x] Top 5000 ≥ 80 % (9.12.2026: 80,7 %)
 - [ ] alle Commander-legalen Karten
+
+## M10 Leistung
+- [ ] Sehr viele Auslöser auf einmal ohne quadratische Wiederholung (siehe „Bekannte Lücken“)
+
+## M11 Bedienung (Wünsche, Priorität gering: erst angehen, wenn die Engine fertig ist)
+- [ ] In den Kampf und in den Endschritt geht der aktive Spieler selbst weiter, auch wenn er nichts tun kann. Heute geht der Auto-Pass (`autoPass()` in `game.js`) dort automatisch weiter und verrät den Gegnern, dass die Hand nichts mehr hergibt.
+- [ ] Blocker deklarieren: sichtbar machen, welcher Blocker welchen Angreifer blockt (Linie oder Markierung). Bedienung umdrehen: erst den eigenen Blocker antippen, dann die Kreatur, die er blockt.
+- [ ] Spielbeginn: ein Würfelwurf, den alle Spieler sehen, entscheidet, wer anfängt (103.1, Zufall über den Seed im Zustand).
+- [ ] Zug zurücknehmen (Fehlklick). Zwei Schalter im Menü: erstens, ob Zurücknehmen erlaubt ist; zweitens, ob jeder frei zurücknehmen darf oder die Mitspieler abstimmen. Ansatz: frühere Zustände aufbewahren (`act()` ist deterministisch). Nicht über neue verdeckte Informationen hinweg (Ziehen, Mischen, Aufdecken), sonst sieht man die nächste Karte.
 
 ## Bekannte Lücken im neuen Kern
 

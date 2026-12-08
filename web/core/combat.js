@@ -4,7 +4,7 @@ import { ch, is, hasKw, opponents, apnap, sick, log, thisTurn } from './state.js
 import { ask } from './ask.js';
 import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom, tap } from './ops.js';
 import { support } from './forge/registry.js';
-import { cantBlock, cantBeBlockedBy, mustAttack, cantAttack, goadedBy, attackTaxes } from './statics.js';
+import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes } from './statics.js';
 import { hooks } from './forge/ability.js';
 import { valid } from './forge/eval.js';
 
@@ -40,6 +40,7 @@ export function enterAttacking(s, id, seat, prefer, same = false) {
 function goadTargets(s, id, targets) {
   const only = s.objs[id].attacksIfAble; // 702.141a encore: that opponent, if able
   if (only != null && targets.includes(only)) return [only];
+  for (const refs of mustAttackRefs(s, id)) { const pref = targets.filter(t => refs.includes(String(t))); if (pref.length) targets = pref; } // 508.1d: "attacks that player if able"
   const by = goadedBy(s, id);
   if (!by.length) return targets;
   const pref = targets.filter(t => isPlayerRef(t) && !by.includes(seatOf(t)));

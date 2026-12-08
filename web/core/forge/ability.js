@@ -64,7 +64,7 @@ export function runtime(s, so) {
     self: so.ability || so.zone !== 'stack' ? null : so.id, // 115.5: a spell can't target itself
   };
   sa.targetsFor = () => { for (let i = sa.chain.length - 1; i >= 0; i--) if (sa.targets[sa.chain[i]]) return sa.targets[sa.chain[i]]; return []; };
-  sa.parentTargets = () => { let seen = false; for (let i = sa.chain.length - 1; i >= 0; i--) { if (sa.targets[sa.chain[i]]) { if (seen) return sa.targets[sa.chain[i]]; seen = true; } } return []; };
+  sa.parentTargets = () => { for (let i = sa.chain.length - 2; i >= 0; i--) if (sa.targets[sa.chain[i]]) return sa.targets[sa.chain[i]]; return []; }; // the nearest node above the current one (the last in chain) with targets
   return sa;
 }
 

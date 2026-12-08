@@ -34,7 +34,7 @@ export function emit(s, ev) { s.events.push(ev); }
 // match(s, t, ev, ctx) -> data for the triggered ability (Forge's Triggered… objects) or null.
 const MODES = {};
 const COMMON = ['Execute', 'TriggerZones', 'OptionalDecider', 'CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone',
-  'NoResolvingCheck', 'Secondary', 'Static', 'TriggerController', 'ActivationLimit', 'ResolvedLimit'];
+  'NoResolvingCheck', 'Secondary', 'Static', 'TriggerController', 'ActivationLimit', 'ResolvedLimit', 'NotThisAbility'];
 function mode(name, params, event, match) {
   MODES[name] = { event, match };
   support(`trig:${name}`, ...[...COMMON, ...params].map(p => `trig:${name}.${p}`));
@@ -268,6 +268,7 @@ function collectNow(s) {
           catch (e) { if (e instanceof Illegal || e.q) throw e; log(s, `Nicht automatisch: Auslöser ${def(o.def)?.name}: ${e.message}`); }
           continue;
         }
+        if (t.NotThisAbility === 'True' && ev.card != null && s.objs[ev.card]?.via === `${o.id}:${t.Execute}`) continue; // "if it wasn't put onto the battlefield with this ability"
         const limitKey = t.ResolvedLimit ? `${o.id}:${key}` : null; // "do this only once each turn": counted as it resolves (game.js)
         if (limitKey && (thisTurn(s).resolvedTriggers?.[limitKey] || 0) >= +t.ResolvedLimit) continue;
         if (t.ActivationLimit) { const n = (thisTurn(s).triggered ||= {}), tk = `${o.id}:${key}`; if ((n[tk] || 0) >= +t.ActivationLimit) continue; n[tk] = (n[tk] || 0) + 1; } // "triggers only once each turn"

@@ -2200,3 +2200,34 @@ test('blocks: Sylvan Library (drawn this turn, a trigger with a cost, choose the
   assert.equal(s.players[0].hand.length, 2, 'drew three, put one back');
   assert.ok(['Island', 'Forest'].includes(ch(s, s.objs[s.players[0].library[0]]).name), 'a card drawn this turn on top');
 });
+
+test('blocks: Chandra\'s Ignition (DamageAll from another source), Curse of the Swine (UseImprinted), Training Grounds (MinMana), Kodama (NotThisAbility), Kardur (must attack another player)', () => {
+  let s = table([{ hand: ["Chandra's Ignition"], battlefield: ['Craterhoof Behemoth', ...lands('Mountain', 5)] }, { battlefield: ['Grizzly Bears'] }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, "Chandra's Ignition") })); // the only creature: chosen automatically
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard') && find(s, 'Craterhoof Behemoth', 'battlefield'));
+  assert.equal(s.players[1].life, 35, 'the creature deals damage equal to its power');
+
+  let c = table([{ hand: ['Curse of the Swine'], battlefield: lands('Island', 4) }, { battlefield: ['Grizzly Bears', 'Llanowar Elves'] }]);
+  c = act(c, 0, { type: 'cast', id: find(c, 'Curse of the Swine') });
+  c = drain(answer(c, 2)); // X = 2: both creatures are the only choice
+  assert.equal(c.battlefield.filter(id => ch(c, c.objs[id]).name === 'Boar' && c.objs[id].ctrl === 1).length, 2, 'their controller gets the Boars');
+
+  const guildmage = grounds => { const g = table([{ battlefield: ['Selesnya Guildmage', 'Shivan Dragon', ...lands('Forest', 3), ...(grounds ? ['Training Grounds'] : [])] }, {}]);
+    return legalActions(g, 0).filter(a => a.type === 'activate').map(a => ch(g, g.objs[a.id]).name); };
+  assert.deepEqual([guildmage(false).includes('Selesnya Guildmage'), guildmage(true).includes('Selesnya Guildmage')], [false, true], '{3}{G}{W} costs {2} less');
+  const dragon = table([{ battlefield: ['Shivan Dragon', 'Training Grounds'] }, {}]);
+  assert.ok(!legalActions(dragon, 0).some(a => a.id === find(dragon, 'Shivan Dragon')), '{R} stays {R} (MinMana)');
+
+  let k = table([{ hand: ['Grizzly Bears', 'Llanowar Elves'], battlefield: ['Kodama of the East Tree', ...lands('Forest', 2)] }, {}]);
+  k = act(k, 0, { type: 'cast', id: find(k, 'Grizzly Bears') });
+  k = passRound(k);
+  while (k.decision || k.stack.length) k = k.decision ? answer(k, k.decision.ask.kind === 'yesno' ? true : k.decision.ask.options.slice(0, 1)) : passRound(k);
+  assert.ok(find(k, 'Llanowar Elves', 'battlefield'), 'put onto the battlefield by Kodama');
+  assert.equal(k.stack.length, 0, 'and that does not trigger Kodama again');
+
+  let a = table([{ battlefield: ['Grizzly Bears'] }, { hand: ['Kardur, Doomscourge'] }, {}], { active: 1 });
+  move(a, find(a, 'Kardur, Doomscourge', 'hand'), 'battlefield');
+  a = toStep(a, 0, 'main1');
+  while (a.decision?.ask.kind !== 'attackers') a = a.decision ? answerDefault(a) : pass(a);
+  assert.deepEqual(a.decision.ask.default, [{ id: find(a, 'Grizzly Bears'), target: 'p2' }], 'attacks, and not Kardur\'s controller');
+});

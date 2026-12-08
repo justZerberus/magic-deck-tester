@@ -219,7 +219,14 @@ export function costReduction(s, seat, id, { spell, params = {}, targets = null 
   if (spell) for (const k of ch(s, s.objs[id]).keywords.filter(x => x.startsWith('Affinity:'))) // 702.41a
     n += s.battlefield.filter(x => s.objs[x].ctrl === seat && valid(s, x, k.slice(9), { ctrl: seat, src: id, svars: {} })).length;
   for (const [mode, sign] of [['ReduceCost', 1], ['RaiseCost', -1]]) for (const { st, sa } of statics(s, mode, spell ? id : null))
-    if (!st.Cost && costApplies(s, seat, id, st, sa, spell, params, targets)) n += sign * amount(s, sa, st.Amount ?? 1);
+    if (!st.Cost && costApplies(s, seat, id, st, sa, spell, params, targets)) {
+      let r = amount(s, sa, st.Amount ?? 1);
+      if (st.MinMana && sign > 0) { // "can't reduce the mana in that cost to less than one mana" (Training Grounds)
+        const total = parseCost(params.Cost || '').filter(x => x.kind === 'mana').flatMap(x => x.syms).reduce((a, x) => a + (/^\d+$/.test(x) ? +x : 1), 0);
+        r = Math.min(r, Math.max(0, total - n - +st.MinMana));
+      }
+      n += sign * r;
+    }
   return n;
 }
 
@@ -234,12 +241,13 @@ function costApplies(s, seat, id, st, sa, spell, params, targets) {
   try {
     if (!who(s, seat, sa, st.Activator)) return false;
     if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) return false;
+    if (st.AffectedZone && s.objs[id]?.zone !== st.AffectedZone.toLowerCase()) return false; // "activated abilities of creatures you control" (on the battlefield)
     if (st.ValidTarget && (targets || st.Cost) && !(targets || []).some(t => valid(s, t, st.ValidTarget, sa))) return false; // extra costs need a matching target
     if (st.Cost && /X|Y/.test(st.Cost)) return false; // shortcut: variable extra costs (PayLife<X>, Discard<X/…>) are skipped, add them with cards that need them
     return true;
   } catch { return false; } // unsupported part: no change
 }
-support('static:RaiseCost.Cost');
+support('static:RaiseCost.Cost', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone');
 
 /** 601.3e, 702.8: "you may cast … as though it had flash". */
 export const castWithFlash = (s, seat, id) => statics(s, 'CastWithFlash', id).some(({ st, sa }) => who(s, seat, sa, st.Caster) && (!st.ValidCard || valid(s, id, st.ValidCard, sa)));
@@ -343,6 +351,9 @@ export const cantActivate = (s, seat, id, p) => activeStatics(s, 'CantBeActivate
 });
 export const goadedBy = (s, id) => [...s.effects.filter(e => e.goad != null && e.ids.includes(id)).map(e => e.goad),
   ...activeStatics(s, 'Continuous').filter(x => x.st.Goad === 'True' && affectedBy(s, x).includes(id)).map(x => x.sa.ctrl)]; // "is goaded" as long as the static applies
+/** MustAttack$ of "must attack" statics that apply to id: per static, the refs it must attack if able (Kardur: a player other than you). */
+export const mustAttackRefs = (s, id) => activeStatics(s, 'MustAttack').filter(({ st, sa }) => st.MustAttack && valid(s, id, st.ValidCreature, sa))
+  .map(({ st, sa }) => (/^(Player|Opponent)\b/.test(st.MustAttack) ? s.players.filter(p => !p.lost).map(p => playerRef(p.seat)).filter(r => valid(s, r, st.MustAttack, sa)) : defined(s, sa, st.MustAttack)).map(String));
 export const mustAttack = (s, id) => goadedBy(s, id).length > 0 || s.objs[id]?.attacksIfAble != null || activeStatics(s, 'MustAttack').some(({ st, sa }) => valid(s, id, st.ValidCreature, sa)); // 701.15b
 
 support('static:CantAttack', ...['ValidCard', 'Target', 'UnlessDefender'].map(p => `static:CantAttack.${p}`), 'static:CantBeCast', ...['ValidCard', 'Caster', 'Origin', 'NumLimitEachTurn'].map(p => `static:CantBeCast.${p}`),
@@ -351,7 +362,7 @@ support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'Va
   'static:Continuous.MayPlay', 'static:Continuous.EffectZone', 'static:CastWithFlash', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
   'static:AlternativeCost', ...['ValidSA', 'ValidCard', 'ValidPlayer', 'Cost'].map(p => `static:AlternativeCost.${p}`),
   'static:CantBlock', 'static:CantBlock.ValidCard', 'static:CantBlockBy', 'static:CantBlockBy.ValidAttacker', 'static:CantBlockBy.ValidBlocker',
-  'static:MustAttack', 'static:MustAttack.ValidCreature', 'static:CantBeActivated', ...['ValidCard', 'ValidSA', 'Activator', 'AffectedZone'].map(k => `static:CantBeActivated.${k}`));
+  'static:MustAttack', 'static:MustAttack.ValidCreature', 'static:MustAttack.MustAttack', 'static:CantBeActivated', ...['ValidCard', 'ValidSA', 'Activator', 'AffectedZone'].map(k => `static:CantBeActivated.${k}`));
 
 // --- layer 2: control (613.1b) -----------------------------------------------------------------------------------
 /**
