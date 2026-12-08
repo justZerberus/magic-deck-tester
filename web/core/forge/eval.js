@@ -10,6 +10,9 @@ const COLORS = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
 const OBJECT_WORDS = { Card: () => true, Object: () => true, Any: () => true, Permanent: o => o.zone === 'battlefield', Spell: o => o.zone === 'stack' && !o.ability };
 export const CMP = { EQ: (a, b) => a === b, NE: (a, b) => a !== b, LT: (a, b) => a < b, LE: (a, b) => a <= b, GT: (a, b) => a > b, GE: (a, b) => a >= b };
 
+/** What the source chose ("choose a creature type/color/player/card"): kept on the object, or on the running ability if it is gone. */
+export const chosenOf = (s, sa) => ({ ...obj(s, sa.src)?.chosen, ...sa.chosen });
+
 /** Object or LKI plus its characteristics (LKI already holds them). */
 function view(s, o) { if (o.lki) return o; const c = ch(s, o); return { ...c, ...o, name: c.name }; }
 
@@ -53,7 +56,11 @@ const PROPS = {
   Colorless: (s, o, c) => c.colors.length === 0,
   nonColorless: (s, o, c) => c.colors.length > 0,
   kicked: (s, o) => !!o.kicked, evoked: (s, o) => !!o.evoked, echoDue: (s, o) => !!o.echoDue, // keywords.js
-  ChosenType: () => false, // shortcut: "choose a creature type" is not chosen yet, comes with M9 (ChooseType, ETBReplacement)
+  ChosenType: (s, o, c, sa) => !!chosenOf(s, sa).type && typeMatch(c, chosenOf(s, sa).type),
+  ChosenColor: (s, o, c, sa) => c.colors.includes(chosenOf(s, sa).color),
+  ChosenCard: (s, o, c, sa) => (chosenOf(s, sa).cards || []).includes(o.id),
+  ChosenCardStrict: (s, o, c, sa) => (chosenOf(s, sa).cards || []).includes(o.id),
+  ChosenCtrl: (s, o, c, sa) => chosenOf(s, sa).player === playerRef(o.ctrl),
   'cmc#cmp': null, 'power#cmp': null, 'toughness#cmp': null, // handled below
 };
 for (const [z, zone] of Object.entries({ Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack' })) PROPS[`inZone${z}`] = (s, o) => o.zone === zone;
@@ -100,6 +107,7 @@ function playerMatch(s, seat, sa, head, props) {
   for (const pr of props) {
     if (pr === 'Opponent' || pr === 'OppNotYou' || pr === 'NonYou' || pr === 'Other') { if (seat === sa.ctrl) return false; }
     else if (pr === 'You') { if (seat !== sa.ctrl) return false; }
+    else if (pr === 'Chosen') { if (chosenOf(s, sa).player !== playerRef(seat)) return false; }
     else if (pr === 'EnchantedBy') { if (s.objs[sa.src]?.attachedTo !== `p${seat}`) return false; } // an Aura with enchant player
     else throw new Error(`Spieler-Eigenschaft nicht unterstützt: ${pr}`);
   }
@@ -163,6 +171,8 @@ function definedOne(s, sa, d) {
     case 'TargetedOwner': return [...new Set(tg.filter(r => !isPlayerRef(r)).map(r => obj(s, r)).filter(Boolean).map(o => playerRef(o.owner)))];
     case 'ParentTarget': return [...(sa.parentTargets?.() || [])];
     case 'Remembered': return [...(sa.remembered || [])];
+    case 'ChosenCard': return [...(chosenOf(s, sa).cards || [])].filter(id => obj(s, id));
+    case 'ChosenPlayer': return chosenOf(s, sa).player ? [chosenOf(s, sa).player] : [];
     case 'ReplacedCard': return sa.replaced ? [sa.replaced] : [];
     case 'ReplacedSource': return sa.replacing ? [sa.replacing.src] : [];
     case 'ReplacedTarget': return sa.replacing ? [sa.replacing.target] : [];
@@ -185,7 +195,7 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSpellAbilityController',
-  'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'Enchanted', 'Equipped', 'Player', 'Opponent'].map(d => `defined:${d}`));
+  'ChosenCard', 'ChosenPlayer', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'Enchanted', 'Equipped', 'Player', 'Opponent'].map(d => `defined:${d}`));
 
 /** "Count$Valid Creature.YouCtrl[$Fn]": how many match, or Fn over them (sum of power, greatest power, different names). */
 const zoneCount = (s, sa, zone, expr) => {

@@ -18,10 +18,11 @@ function combos(colors, n) {
 }
 
 /** Produced$ (+ Amount$) -> options, each a symbol list. "Any": n mana of one colour; "Combo …": any combination. */
-export function produced(s, seat, p) {
+export function produced(s, seat, p, chosen = null) {
   const amt = /^\d+$/.test(p.Amount || '') ? +p.Amount : 1;
   const v = (p.Produced || '').trim();
   const list = w => (w === 'Any' ? COLORS : w === 'ColorIdentity' ? identity(s, seat) : w.split(/\s+/));
+  if (v === 'Chosen' || v === 'ChosenColor') { const c = chosen?.color; return c ? [Array(amt).fill(c)] : []; } // "add one mana of the chosen color"
   if (v.startsWith('Combo ')) return combos(list(v.slice(6)), amt);
   let opts;
   if (v === 'Any') opts = COLORS.map(c => [c]);
@@ -38,7 +39,7 @@ export function manaAbilities(s, o) {
   const abilities = [...(c.noAbilities ? [] : c.face.abilities.map((p, i) => [p, `A${i}`])), ...(c.grantedAbilities || []).map(g => [g.params, g.key])]; // 613.1f
   for (const [p, key] of abilities) {
     if (p.AB !== 'Mana' || p.ValidTgts) continue;
-    const opts = produced(s, o.ctrl, p);
+    const opts = produced(s, o.ctrl, p, o.chosen);
     if (!opts) continue;
     const cost = parseCost(p.Cost || '');
     const pen = (p.SubAbility ? 2 : 0) + (cost.some(x => x.kind === 'Sac') ? 5 : 0) + (cost.some(x => x.kind === 'mana') ? 1 : 0);

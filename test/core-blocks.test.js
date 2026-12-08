@@ -97,6 +97,7 @@ test('blocks: granted abilities (613.1f): mana (Abundant Growth), activated (Aci
   assert.equal(s.players[0].hand.length, 2, 'upkeep trigger drew one, then the draw step');
 });
 
+const resolve = s => { while (s.decision || s.stack.length) s = s.decision ? answerDefault(s) : pass(s); return s; }; // without passing the step
 const drain = s => { do s = settle(passRound(settle(s))); while (s.stack.length); return s; };
 const toStep = (s, seat, step) => { do s = s.decision ? answerDefault(s) : pass(s); while (!(s.turn.step === step && s.turn.active === seat && !s.stack.length && !s.decision)); return s; };
 
@@ -235,4 +236,32 @@ test('blocks: "whenever a spell … you control counters is countered" checks th
   s = pass(answer(act(s, 1, { type: 'cast', id: find(s, 'Lightning Bolt') }), ['p0']));
   s = drain(act(s, 0, { type: 'cast', id: find(s, 'Counterspell') }));
   assert.ok(s.log.includes('Auslöser: Baral, Chief of Compliance'));
+});
+
+test('blocks: "as this enters, choose …" (ETBReplacement 614.12): creature type (Adaptive Automaton), opponent (Nyxathid)', () => {
+  let s = table([{ hand: ['Adaptive Automaton'], battlefield: ['Grizzly Bears', ...lands('Mountain', 3)] }, {}]);
+  s = passRound(act(s, 0, { type: 'cast', id: find(s, 'Adaptive Automaton') }));
+  assert.equal(s.decision.ask.prompt, 'Kreaturtyp wählen');
+  s = drain(answer(s, [s.decision.ask.options.find(o => o.label === 'Bear').i]));
+  const aa = s.objs[find(s, 'Adaptive Automaton')];
+  assert.equal(aa.chosen.type, 'Bear');
+  assert.ok(ch(s, aa).subtypes.includes('Bear'), 'is the chosen type too');
+  assert.equal(ch(s, s.objs[find(s, 'Grizzly Bears')]).p, 3);
+
+  s = table([{ hand: ['Nyxathid'], battlefield: lands('Swamp', 3) }, { hand: ['Forest', 'Forest'] }, { hand: [] }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Nyxathid') }));
+  const nx = s.objs[find(s, 'Nyxathid')];
+  assert.equal(nx.chosen.player, 'p1', 'default: the first opponent');
+  assert.equal(ch(s, nx).p, 5, '-1/-1 per card in that hand');
+});
+
+test('blocks: chosen color: mana of that color, "whenever a player casts a spell of the chosen color" (Paradise Plume)', () => {
+  let s = table([{ hand: ['Paradise Plume', 'Llanowar Elves'], battlefield: lands('Mountain', 4) }, {}]);
+  s = passRound(act(s, 0, { type: 'cast', id: find(s, 'Paradise Plume') }));
+  assert.equal(s.decision.ask.prompt, 'Farbe wählen');
+  s = resolve(answer(s, [s.decision.ask.options.find(o => o.label === 'Grün').i]));
+  assert.equal(s.objs[find(s, 'Paradise Plume')].chosen.color, 'G');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Llanowar Elves')), 'the Plume makes {G}');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Llanowar Elves') }));
+  assert.equal(s.players[0].life, 41);
 });

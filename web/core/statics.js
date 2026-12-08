@@ -2,7 +2,7 @@
 // ch() in state.js calls applyLayers for objects on the battlefield.
 import { layers, ch } from './state.js';
 import { def } from './db.js';
-import { amount, valid, defined, conditionsHold } from './forge/eval.js';
+import { amount, valid, defined, conditionsHold, chosenOf } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
 import { svarParams } from './forge/parse.js';
 import { move } from './zones.js';
@@ -19,12 +19,12 @@ export function modOf(s, sa, p) {
   const m = {};
   for (const k of ['AddPower', 'AddToughness', 'SetPower', 'SetToughness']) if (p[k] != null) m[k] = amount(s, sa, p[k]);
   for (const k of ['AddKeyword', 'RemoveKeyword']) if (p[k]) m[k] = p[k].split(/\s*&\s*/);
-  if (p.AddType) m.AddType = words(p.AddType);
+  if (p.AddType) m.AddType = words(p.AddType).map(w => (w === 'ChosenType' ? chosenOf(s, sa).type : w)).filter(Boolean);
   // 613.1f: granted abilities keep the svars of the card that grants them (their sub-abilities and X live there)
   for (const [k, prefix] of [['AddAbility', ''], ['AddTrigger', 'G:']]) if (p[k]) {
     m[k] = p[k].split(/\s*&\s*/).map(n => ({ key: prefix + n, params: svarParams(sa.svars?.[n] || ''), svars: sa.svars, src: sa.src })).filter(g => g.params);
   }
-  for (const k of ['SetColor', 'AddColor']) if (p[k]) m[k] = words(p[k]).flatMap(c => (c === 'All' ? Object.values(COLOR) : COLOR[c] ? [COLOR[c]] : []));
+  for (const k of ['SetColor', 'AddColor']) if (p[k]) m[k] = words(p[k]).flatMap(c => (c === 'All' ? Object.values(COLOR) : c === 'ChosenColor' ? [chosenOf(s, sa).color].filter(Boolean) : COLOR[c] ? [COLOR[c]] : []));
   for (const k of ['RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveAllAbilities', 'CharacteristicDefining'])
     if (p[k] === 'True') m[k] = true;
   return m;

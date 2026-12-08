@@ -9,7 +9,7 @@ const CARD_TYPES = new Set(['Artifact', 'Battle', 'Creature', 'Enchantment', 'In
 const SUPERTYPES = new Set(['Basic', 'Legendary', 'Snow', 'World', 'Ongoing']);
 const COLOR_NAMES = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 
-const db = { scripts: new Map(), tokens: new Map(), scry: {}, defs: new Map(), typeWords: new Set(), creatureTypes: new Set() };
+const db = { scripts: new Map(), tokens: new Map(), scry: {}, defs: new Map(), typeWords: new Set(), creatureTypes: new Set(), landTypes: new Set() };
 
 export function loadForge(cardsText, tokensText = '') {
   db.scripts = indexScripts(cardsText);
@@ -18,7 +18,12 @@ export function loadForge(cardsText, tokensText = '') {
   const other = new Set();
   for (const m of `${cardsText}\n${tokensText}`.matchAll(/^Types:(.*)$/gm)) {
     const ws = m[1].trim().split(/\s+/), kindred = ws.some(w => w === 'Creature' || w === 'Kindred' || w === 'Tribal');
-    for (const w of ws) { db.typeWords.add(w); if (!CARD_TYPES.has(w) && !SUPERTYPES.has(w)) (kindred ? db.creatureTypes : other).add(w); }
+    for (const w of ws) {
+      db.typeWords.add(w);
+      if (CARD_TYPES.has(w) || SUPERTYPES.has(w)) continue;
+      (kindred ? db.creatureTypes : other).add(w);
+      if (ws.includes('Land')) db.landTypes.add(w);
+    }
   }
   for (const w of other) db.creatureTypes.delete(w); // 205.3m: Forest (Dryad Arbor) or Equipment (kindred artifacts) are no creature types
 }
@@ -26,6 +31,8 @@ export function loadForge(cardsText, tokensText = '') {
 /** Creature types (205.3m), as far as any card or token uses them. */
 export const creatureTypes = () => [...db.creatureTypes].sort();
 export const isCreatureType = w => db.creatureTypes.has(w);
+/** Land types (205.3i), as far as any card uses them. */
+export const landTypes = () => [...db.landTypes].filter(w => !db.creatureTypes.has(w)).sort();
 
 /** Is w a card type, supertype or subtype ("Goblin", "Basic", "Equipment")? */
 export const isTypeWord = w => db.typeWords.has(w) || CARD_TYPES.has(w) || SUPERTYPES.has(w);

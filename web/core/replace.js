@@ -7,7 +7,7 @@ import { ch, log } from './state.js';
 import { ask, Ask, Illegal } from './ask.js';
 import { valid, conditionsHold, ZONES, amount, CMP } from './forge/eval.js';
 import { addCounters, isPlayerRef, seatOf } from './ops.js';
-import { runtime, nodes, execute } from './forge/ability.js';
+import { runtime, nodes, execute, paramsOf } from './forge/ability.js';
 import { support } from './forge/registry.js';
 
 const zoneOk = (v, zone) => !v || v === 'Any' || v === 'All' || v.split(',').some(z => ZONES[z.trim()] === zone);
@@ -111,6 +111,13 @@ hooks.entering = (s, n, from) => {
   const list = guard(s, n, () => candidates(s, n, 'Moved').filter(c => zoneOk(c.r.Destination, 'battlefield') && (!c.r.Origin || zoneOk(c.r.Origin, from)) &&
     (!c.r.ValidCard || valid(s, n.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r))) || [];
   applyAll(s, n, list, c => { const sa = sourceSa(s, c, { replaced: n.id, etb: n.id }); execute(s, sa, nodes(sa.face, c.r.ReplaceWith)); });
+  for (const layer of ['Copy', 'Other']) for (const k of ch(s, n).keywords) { // Forge K:ETBReplacement:<layer>:<SVar>[:Optional]: "as this enters, …" (614.1c, 614.12)
+    const [name, l, svar, opt] = k.split(':');
+    if (name !== 'ETBReplacement' || l !== layer) continue;
+    const sa = runtime(s, { src: n.id, ctrl: n.ctrl, def: n.def, face: n.face, ability: true, x: n.x });
+    if (opt === 'Optional' && !ask(s, { seat: n.ctrl, kind: 'yesno', prompt: `${ch(s, n).name}: ${paramsOf(sa.face, svar)?.SpellDescription || svar}?`, default: true })) continue;
+    guard(s, n, () => execute(s, sa, nodes(sa.face, svar)));
+  }
   if (ch(s, n).subtypes.includes('Saga')) addCounters(s, n.id, 'LORE', 1); // 715.3a
   for (const k of ch(s, n).keywords) { // 702.? etbCounter: "enters with N counters" (Forge K:etbCounter:<type>:<n>[:<condition>])
     const [name, type, num = '1', cond] = k.split(':');
@@ -126,7 +133,7 @@ export function cantUntap(s, o) {
     (c.r.ValidStepTurnToController !== 'You' || s.turn.active === o.ctrl) && conditionsHold(s, sourceSa(s, c), c.r));
 }
 
-support(...['ValidCard', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer'].map(p => `repl:Moved.${p}`), 'repl:Moved',
+support('kw:ETBReplacement', ...['ValidCard', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer'].map(p => `repl:Moved.${p}`), 'repl:Moved',
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition'].map(c => `repl:*.${c}`));

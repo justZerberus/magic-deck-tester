@@ -6,10 +6,11 @@ import { amount, valid, defined } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createToken, addCounters, playerRef, isPlayerRef, seatOf } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
-import { ch, log, newObj, opponents } from '../../state.js';
+import { ch, log, newObj, opponents, living } from '../../state.js';
 import { leave } from '../../sba.js';
 import { modOf } from '../../statics.js';
-import { def } from '../../db.js';
+import { def, creatureTypes, landTypes } from '../../db.js';
+import { int } from '../../rng.js';
 import { support } from '../registry.js';
 
 // --- Animate ------------------------------------------------------------------------------------------------------
@@ -62,6 +63,74 @@ effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddK
 });
 
 // --- choices ------------------------------------------------------------------------------------------------------
+
+/** "Choose a creature type / color / player / card": kept on the source (chosenOf in eval.js) and on the running ability. */
+function setChosen(s, sa, key, v) {
+  if (s.objs[sa.src]) (s.objs[sa.src].chosen ||= {})[key] = v;
+  (sa.chosen ||= {})[key] = v;
+}
+const COLOR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, COLOR_NAME = { W: 'Weiß', U: 'Blau', B: 'Schwarz', R: 'Rot', G: 'Grün' };
+const TYPE_LISTS = { Creature: creatureTypes, Land: landTypes, 'Basic Land': () => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'],
+  Card: () => ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'] };
+
+/** The option most common among the chooser's own cards (Forge AI "MostProminent…"): a sensible default. */
+function prominent(s, seat, opts, of) {
+  const n = new Map();
+  for (const o of Object.values(s.objs)) if (o.owner === seat && !o.token && !o.ability) for (const w of of(ch(s, o))) n.set(w, (n.get(w) || 0) + 1);
+  return opts.reduce((best, w, i) => ((n.get(w) || 0) > (n.get(opts[best]) || 0) ? i : best), 0);
+}
+
+effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes'], (s, sa, p) => {
+  let opts = p.ValidTypes ? p.ValidTypes.split(',').map(x => x.trim()) : TYPE_LISTS[p.Type.trim()]?.();
+  if (!opts) throw new Error(`Typ-Auswahl nicht unterstützt: ${p.Type}`);
+  if (p.InvalidTypes) opts = opts.filter(t => !p.InvalidTypes.split(',').includes(t));
+  const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
+  const [i] = ask(s, { seat, kind: 'mode', prompt: p.Type?.trim() === 'Creature' ? 'Kreaturtyp wählen' : 'Typ wählen', options: opts.map((label, i) => ({ i, label })), min: 1, max: 1,
+    default: [prominent(s, seat, opts, c => [...c.subtypes, ...c.types])] });
+  setChosen(s, sa, 'type', opts[i]);
+  log(s, `${s.players[seat].name} wählt ${opts[i]}`);
+});
+
+effect('ChooseColor', ['Defined', 'Exclude'], (s, sa, p) => {
+  const excl = (p.Exclude || '').split(',').map(x => COLOR[x.trim().toLowerCase()]);
+  const opts = ['W', 'U', 'B', 'R', 'G'].filter(c => !excl.includes(c));
+  const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
+  const [i] = ask(s, { seat, kind: 'mode', prompt: 'Farbe wählen', options: opts.map((c, i) => ({ i, label: COLOR_NAME[c] })), min: 1, max: 1, default: [prominent(s, seat, opts, c => c.colors)] });
+  setChosen(s, sa, 'color', opts[i]);
+  log(s, `${s.players[seat].name} wählt ${COLOR_NAME[opts[i]]}`);
+});
+
+effect('ChoosePlayer', ['Defined', 'Choices', 'RememberChosen', 'ChoiceTitle'], (s, sa, p) => {
+  const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
+  const opts = living(s).map(playerRef).filter(r => !p.Choices || valid(s, r, p.Choices, sa));
+  if (!opts.length) return;
+  const [r] = ask(s, { seat, kind: 'choose', prompt: 'Spieler wählen', options: opts, min: 1, max: 1, default: opts.slice(0, 1) });
+  setChosen(s, sa, 'player', r);
+  if (p.RememberChosen) sa.remembered.push(r);
+  log(s, `${s.players[seat].name} wählt ${s.players[seatOf(r)].name}`);
+});
+
+const ZONE = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
+effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle'], (s, sa, p) => {
+  const zones = (p.ChoiceZone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
+  const all = zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z])).filter(id => !p.Choices || valid(s, id, p.Choices, sa));
+  const n = amount(s, sa, p.Amount ?? 1), chosen = [];
+  for (const seat of affectedPlayers(s, sa, p)) {
+    const ctl = p.ControlledByPlayer === 'Chooser' ? [seat] : p.ControlledByPlayer ? defined(s, sa, p.ControlledByPlayer).filter(isPlayerRef).map(seatOf) : null;
+    const opts = all.filter(id => !ctl || ctl.includes(s.objs[id].ctrl ?? s.objs[id].owner)), max = Math.min(n, opts.length);
+    if (!max) continue;
+    let pick;
+    if (p.AtRandom) { const left = [...opts]; pick = Array.from({ length: max }, () => left.splice(int(s, left.length), 1)[0]); }
+    else {
+      const min = p.Mandatory ? Math.min(p.MinAmount != null ? +p.MinAmount : n, max) : 0;
+      pick = ask(s, { seat, kind: 'choose', prompt: p.ChoiceTitle || `${max} Karte(n) wählen`, options: opts, min, max, default: opts.slice(0, max) });
+    }
+    if (p.Reveal) log(s, `${s.players[seat].name} wählt ${pick.map(id => ch(s, s.objs[id]).name).join(', ')}`);
+    chosen.push(...pick);
+  }
+  setChosen(s, sa, 'cards', chosen);
+  if (p.RememberChosen) sa.remembered.push(...chosen);
+});
 effect('GenericChoice', ['Defined', 'Choices'], (s, sa, p) => {
   const choices = p.Choices.split(',').map(c => c.trim());
   const [seat] = affectedPlayers(s, sa, p);
