@@ -242,7 +242,7 @@ effect('GenericChoice', ['Defined', 'Choices'], (s, sa, p) => {
 
 effect('ChooseNumber', ['Min', 'Max', 'Defined'], (s, sa, p) => {
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
-  sa.chosenNumber = ask(s, { seat, kind: 'number', prompt: 'Zahl wählen', min: amount(s, sa, p.Min ?? 0), max: amount(s, sa, p.Max ?? 0), default: amount(s, sa, p.Max ?? 0) });
+  setChosen(s, sa, 'number', sa.chosenNumber = ask(s, { seat, kind: 'number', prompt: 'Zahl wählen', min: amount(s, sa, p.Min ?? 0), max: amount(s, sa, p.Max ?? 0), default: amount(s, sa, p.Max ?? 0) })); // "cmcEQChosen"
 });
 
 /** Fact or Fiction: a separator splits the cards, the chooser picks a pile (ChosenPile/UnchosenPile run on the piles). */
@@ -548,10 +548,26 @@ effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases']
 
 /** 701.27a transform: a double-faced permanent turns to its other face; it stays the same object (701.27c). */
 effect('SetState', ['Defined', 'Mode'], (s, sa, p) => {
-  if (p.Mode !== 'Transform') throw new Error(`SetState ${p.Mode} nicht unterstützt`);
+  if (!['Transform', 'TurnFaceDown', 'TurnFaceUp'].includes(p.Mode)) throw new Error(`SetState ${p.Mode} nicht unterstützt`);
   for (const id of affectedObjects(s, sa, p)) {
     const o = s.objs[id];
-    if (o?.zone !== 'battlefield' || def(o.def)?.mode !== 'DoubleFaced') continue; // 701.27d
+    if (o?.zone !== 'battlefield') continue;
+    if (p.Mode === 'TurnFaceDown') { // 708.2a: a 2/2 without name or text; same object, counters and attachments stay
+      if (o.hidden) continue;
+      log(s, `${ch(s, o).name}: verdeckt`);
+      Object.assign(o, { hidden: { def: o.def, face: o.face }, def: '@facedown', face: 0 });
+      s.events.push({ type: 'TurnFaceDown', card: id });
+      continue;
+    }
+    if (p.Mode === 'TurnFaceUp') { // 708.8: without paying a morph cost (no megamorph counter, 702.37b)
+      if (!o.hidden) continue;
+      Object.assign(o, o.hidden);
+      delete o.hidden;
+      log(s, `${ch(s, o).name}: aufgedeckt`);
+      s.events.push({ type: 'TurnFaceUp', card: id });
+      continue;
+    }
+    if (def(o.def)?.mode !== 'DoubleFaced') continue; // 701.27d
     o.face = o.face ? 0 : 1;
     log(s, `${ch(s, o).name}: verwandelt`);
     s.events.push({ type: 'Transformed', card: id });
@@ -567,4 +583,4 @@ effect('DayTime', ['Value'], (s, sa, p) => setDayTime(s, p.Value === 'Switch' ? 
 support('kw:Daybound', 'kw:Nightbound');
 effect('TargetOnly', [], () => {}); // only chooses targets; its sub-abilities use them (ParentTarget)
 
-support('mode:DoubleFaced');
+support('mode:DoubleFaced', 'setstate:Transform', 'setstate:TurnFaceDown', 'setstate:TurnFaceUp');

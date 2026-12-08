@@ -354,12 +354,12 @@ const VALID_FNS = ['CardPower', 'CardToughness', 'CardManaCost', 'GreatestCardPo
 /** Amount: integer literal, SVar name (Count$…, Targeted$CardPower …) with /Plus.N style operations. */
 export function amount(s, sa, v) {
   if (v == null || v === '') return 0;
-  v = String(v).trim().replace(/^CastSA>/, ''); // shortcut: the cast spell's values are read from the trigger's source
+  v = String(v).trim().replace(/^[+-]?(CastSA|Spawner)>/, m => m.slice(0, m.search(/[A-Z]/))); // shortcut: the cast spell's values are read from the trigger's source; an immediate trigger keeps its spawner's data (ImmediateTrigger)
   if (/^[+-]?\d+$/.test(v)) return +v;
   const neg = v.startsWith('-');
   if (neg || v.startsWith('+')) v = v.slice(1);
   const sv = sa.svars?.[v] ?? (v.includes('$') ? v : null);
-  const n = sv != null ? countExpr(s, sa, sv) : v === 'X' ? sa.x || 0 : v === 'OneEach' ? living(s).length : (() => { throw new Error(`Zahl nicht unterstützt: ${v}`); })();
+  const n = sv != null ? countExpr(s, sa, sv) : v === 'X' ? sa.x || 0 : v === 'OneEach' ? living(s).length : v === 'Chosen' ? chosenOf(s, sa).number ?? 0 : (() => { throw new Error(`Zahl nicht unterstützt: ${v}`); })();
   return neg ? -n : n;
 }
 
@@ -393,7 +393,7 @@ const cardStat = (s, sa, refs, stat, arg = '') => {
 
 function countBase(s, sa, e) {
   const m = e.match(/^(\w+)\$(\w*)\s*(.*)$/);
-  if (!m) return amount(s, sa, e);
+  if (!m) { if (e.includes('$')) throw new Error(`Zahl nicht unterstützt: ${e}`); return amount(s, sa, e); }
   const [, kind, what, arg] = m;
   if (kind === 'Count') {
     switch (what) {
@@ -418,7 +418,7 @@ function countBase(s, sa, e) {
       case 'CardsInYourHand': case 'InYourHand': return s.players[sa.ctrl].hand.length;
       case 'YourLifeTotal': return s.players[sa.ctrl].life;
       case 'RememberedSize': return (sa.remembered || []).length;
-      case 'ChosenNumber': return sa.chosenNumber ?? 0;
+      case 'ChosenNumber': return sa.chosenNumber ?? chosenOf(s, sa).number ?? 0;
       case 'Amount': return sa.lastAmount || 0;
       case 'Compare': { // "Count$Compare Y GE1.2.1": if Y >= 1 then 2 else 1
         const [x, rest] = arg.split(/\s+/), m = rest.match(/^(EQ|NE|LT|LE|GT|GE)([^.]+)\.([^.]+)\.(.+)$/);

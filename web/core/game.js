@@ -803,7 +803,7 @@ function resolveTop(s) {
   if (so.trigger && !triggerStillApplies(s, so, sa)) { removeAbility(); return; }
   const root = so.trigger && paramsOf(sa.face, so.ab);
   if (root?.AB && root.Cost) { // a triggered ability with a cost: "you may pay …; if you do, …" (603.5 + 117.12)
-    const parts = parseCost(root.Cost);
+    const parts = parseCost(root.Cost).map(x => ({ ...x, trig: sa.trig })); // "Sac<1/Card.TriggeredSources>"
     if (!canPay(s, so.ctrl, parts, so.src) || !ask(s, { seat: so.ctrl, kind: 'yesno', prompt: `${so.name}: ${root.Cost} bezahlen? (${root.SpellDescription || apiOf(root)})`, default: true })) { removeAbility(); return; }
     payCost(s, so.ctrl, parts, { src: so.src, x: 0, label: so.name, sa });
   }
@@ -891,7 +891,7 @@ const payCtx = (src, spell) => (spell != null ? { spell } : { src });
 const num = n => (typeof n === 'number' ? n : 0); // shortcut: X in non-mana costs counts as 0 for the check
 
 function costChoices(s, seat, x, src) {
-  const sa = { ctrl: seat, src, svars: {}, remembered: [] };
+  const sa = { ctrl: seat, src, svars: {}, remembered: [], trig: x.trig };
   const v = x.valid.replace(/;/g, ',');
   if (x.kind === 'Discard') return s.players[seat].hand.filter(id => x.valid === 'Hand' || x.valid === 'Random' || valid(s, id, v, sa));
   if (x.kind === 'ExileFromHand' || x.kind === 'Reveal') return s.players[seat].hand.filter(id => valid(s, id, v, sa));

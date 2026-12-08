@@ -1443,3 +1443,33 @@ test('blocks: new targets for a spell on the stack (Redirect, ChangeTargets 115.
   s = drain(answer(s, ['p1']));
   assert.deepEqual(s.players.map(p => p.life), [40, 37], 'the Bolt hits its new target');
 });
+
+test('blocks: fuzz seed 13 (face down 708.2a, chosen number, untap by the triggered player, Spawner>, TriggeredSources in a cost)', () => {
+  let s = table([{ battlefield: ['Wall of Deceit', ...lands('Island', 4)] }, {}]);
+  const w = find(s, 'Wall of Deceit');
+  s = drain(settle(act(s, 0, legalActions(s, 0).find(x => x.type === 'activate' && x.id === w))));
+  assert.deepEqual([ch(s, s.objs[w]).name, ch(s, s.objs[w]).p], ['', 2], 'a nameless 2/2');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'turnUp' && a.id === w), 'morph: can be turned up again');
+
+  let n = table([{ hand: ['Nyota Uhura, Communications'], battlefield: lands('Island', 3), library: lands('Island', 2) }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }]);
+  n = passRound(act(n, 0, { type: 'cast', id: find(n, 'Nyota Uhura, Communications') }));
+  n = settle(passRound(answer(n, 1)));
+  n.turn.priority = 1;
+  n = drain(answer(act(n, 1, { type: 'cast', id: find(n, 'Lightning Bolt') }), ['p0']));
+  assert.equal(n.players[0].hand.length, 1, 'mana value 1 = the chosen number: draw');
+
+  let r = table([{ battlefield: ['Rising Waters', 'Island'] }, { battlefield: ['Forest', 'Forest'] }], { step: 'end' });
+  for (const id of r.battlefield) r.objs[id].tapped = true;
+  for (let i = 0; i < 12 && r.turn.step !== 'main1'; i++) r = r.decision ? answerDefault(r) : pass(r);
+  assert.deepEqual(r.battlefield.filter(id => !r.objs[id].tapped).map(id => r.objs[id].ctrl), [1], 'the upkeep player untaps one of their lands');
+
+  let h = table([{ battlefield: ['Hurska Sweet-Tooth', 'Forest', 'Plains'] }, {}]);
+  gainLife(h, 0, 4);
+  h = drain(h);
+  assert.equal(ch(h, h.objs[find(h, 'Hurska Sweet-Tooth')]).p, 7, '+X/+X, X = the life gained by the spawning trigger');
+
+  let d = table([{ battlefield: ["Descendants' Fury", 'Grizzly Bears'], library: ['Grizzly Bears', 'Forest'] }, {}], { step: 'begincombat' });
+  d = answer(passRound(d), [{ id: find(d, 'Grizzly Bears'), target: 'p1' }]);
+  for (let i = 0; i < 30 && d.turn.step !== 'end'; i++) d = d.decision ? answerDefault(d) : pass(d);
+  assert.ok(d.log.includes('Grizzly Bears: Bibliothek → Schlachtfeld'), 'sacrificed one of the damage sources, found a Bear');
+});

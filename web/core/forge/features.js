@@ -102,6 +102,7 @@ function walk(p, kind, face, types, out, seen) {
       else if (/^Valid\w*$/.test(h) && d[h.length] === ' ') validFeats(d.slice(h.length + 1), types, out); // "Defined$ Valid Creature.blockedBySource"
     }
     else if (pk === 'Type' && ids.includes('api:ChooseType')) out.add(`typelist:${v.trim()}`);
+    else if (pk === 'Mode' && ids.includes('api:SetState')) out.add(`setstate:${v.trim()}`); // Flip, Unspecialize … are not done
     else if (pk === 'TargetType') { for (const x of v.split(',')) if (x.includes('.')) validFeats(x.trim(), types, out); } // "Spell.singleTarget"
     else if (pk === 'Condition') out.add(`cond:${v}`);
     else if (pk === 'Duration' || pk === 'PumpDuration') out.add(`duration:${v.trim()}`); // when the effect ends (lasting() in ability.js)

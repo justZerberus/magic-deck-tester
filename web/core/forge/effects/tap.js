@@ -1,5 +1,5 @@
 // Tap, Untap (701.26), TapAll, UntapAll, PutCounter (122).
-import { effect, affectedObjects, affected, share } from '../ability.js';
+import { effect, affectedObjects, affectedPlayers, affected, share } from '../ability.js';
 import { amount, valid, defined, ZONES } from '../eval.js';
 import { ch } from '../../state.js';
 import { obj, hooks } from '../../zones.js';
@@ -8,12 +8,14 @@ import { ask } from '../../ask.js';
 
 effect('Tap', ['Defined', 'ETB'], (s, sa, p) => { for (const id of affectedObjects(s, sa, p)) tap(s, id); });
 effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount'], (s, sa, p) => {
-  let ids = affectedObjects(s, sa, p);
-  if (p.UntapType) { // "untap up to N lands": the controller chooses among tapped ones
-    const opts = s.battlefield.filter(id => s.objs[id].tapped && valid(s, id, `${p.UntapType}.YouCtrl`, sa)), n = Math.min(amount(s, sa, p.Amount ?? 1), opts.length);
-    ids = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `Bis zu ${n} enttappen`, options: opts, min: p.UntapUpTo === 'True' ? 0 : n, max: n, default: opts.slice(0, n) });
+  if (p.UntapType) { // "untap up to N lands": each defined player chooses among their tapped ones (Forge UntapEffect)
+    for (const seat of affectedPlayers(s, sa, p, 'You')) {
+      const opts = s.battlefield.filter(id => s.objs[id].tapped && s.objs[id].ctrl === seat && valid(s, id, p.UntapType, sa)), n = Math.min(amount(s, sa, p.Amount ?? 1), opts.length);
+      for (const id of ask(s, { seat, kind: 'choose', prompt: `Bis zu ${n} enttappen`, options: opts, min: p.UntapUpTo === 'True' ? 0 : n, max: n, default: opts.slice(0, n) })) untap(s, id);
+    }
+    return;
   }
-  for (const id of ids) untap(s, id);
+  for (const id of affectedObjects(s, sa, p)) untap(s, id);
 });
 effect('TapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) tap(s, id); });
 effect('UntapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) untap(s, id); });
