@@ -899,10 +899,13 @@ function triggerStillApplies(s, so, sa) {
     const t = src && triggersOf(s, src).find(x => x.key === so.recheck)?.t;
     if (t && !conditionHolds(s, t, sa)) { log(s, `${so.name}: Bedingung nicht mehr erfüllt`); return false; }
   }
+  const done = so.limitKey ? (thisTurn(s).resolvedTriggers ||= {}) : null;
+  if (done && (done[so.limitKey] || 0) >= so.limit) return false; // "only once each turn": another instance already did it
   if (so.optional) {
     const who = so.optional === 'You' ? so.ctrl : (defined(s, sa, so.optional).filter(r => typeof r === 'string').map(r => +r.slice(1))[0] ?? so.ctrl);
-    return ask(s, { seat: who, kind: 'yesno', prompt: `${so.name}: ${(paramsOf(sa.face, so.ab) || {}).SpellDescription || 'Fähigkeit ausführen'}?`, default: true });
+    if (!ask(s, { seat: who, kind: 'yesno', prompt: `${so.name}: ${(paramsOf(sa.face, so.ab) || {}).SpellDescription || 'Fähigkeit ausführen'}?`, default: true })) return false;
   }
+  if (done) done[so.limitKey] = (done[so.limitKey] || 0) + 1;
   return true;
 }
 

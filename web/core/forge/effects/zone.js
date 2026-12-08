@@ -1,5 +1,5 @@
 // ChangeZone / ChangeZoneAll: search, tutor, bounce, exile, reanimate (400, 701.23 search).
-import { effect, affectedObjects, affectedPlayers, atEOT, lasting } from '../ability.js';
+import { effect, affectedObjects, affectedPlayers, atEOT, lasting, hooks } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
 import { move, ZONE } from '../../zones.js';
 import { enterAttacking } from '../../combat.js';
@@ -152,6 +152,27 @@ effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuf
 });
 
 /** "Reveal cards from the top of your library until you reveal a … card": found cards and the rest go where the params say. */
+/**
+ * 701.57a: discover N. Exile from the top until a nonland card with mana value N or less; cast it free or put it into your hand;
+ * the rest go to the bottom in a random order.
+ * shortcut: any face of the found card may be cast (701.57a wants the resulting spell's mana value ≤ N too); split cards are rare here
+ */
+effect('Discover', ['Num', 'Defined', 'RememberDiscovered'], (s, sa, p) => {
+  const seat = affectedPlayers(s, sa, p, 'You')[0] ?? sa.ctrl, n = amount(s, sa, p.Num), lib = s.players[seat].library;
+  const at = lib.findIndex(id => { const c = ch(s, s.objs[id]); return !c.types.includes('Land') && c.cmc <= n; });
+  const exiled = (at < 0 ? [...lib] : lib.slice(0, at + 1)).map(id => move(s, id, 'exile', { by: sa.src }).id);
+  log(s, `${s.players[seat].name} entdeckt ${n}: ${exiled.map(id => ch(s, s.objs[id]).name).join(', ') || '(nichts)'}`);
+  const hit = at < 0 ? null : exiled.at(-1), rest = hit == null ? exiled : exiled.slice(0, -1);
+  if (hit != null) {
+    if (p.RememberDiscovered) sa.remembered.push(hit);
+    const castable = hooks.castNow(s, seat, hit, { free: true, check: true });
+    if (castable && ask(s, { seat, kind: 'yesno', prompt: `${ch(s, s.objs[hit]).name} ohne Manakosten wirken? (Nein: auf die Hand)`, default: true })) hooks.castNow(s, seat, hit, { free: true });
+    else move(s, hit, 'hand');
+  }
+  shuffle(s, rest);
+  for (const id of rest) move(s, id, 'library', { pos: 'bottom' });
+});
+
 effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
   'RememberRevealed', 'Shuffle'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {

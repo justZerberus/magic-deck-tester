@@ -62,11 +62,13 @@ function countFeats(v, types, out, svars = {}, seen = new Set()) {
   for (const w of v.slice(m[0].length).split(/[^A-Za-z0-9_]+|(?<=[a-z])(?:EQ|NE|LT|LE|GT|GE)/)) if (w in svars && !seen.has(w)) { seen.add(w); countFeats(svars[w], types, out, svars, seen); }
 }
 
-export function costFeats(v, out) {
+export function costFeats(v, out, types = null) {
   for (const part of v.trim().split(/\s+(?![^<]*>)/)) {
     if (!part) continue;
     if (/^(?:\d+|X+|[WUBRGCS]|[WUBRG2C]\/[WUBRGP]|[WUBRG]P|[WUBRGC]{2})$/.test(part)) out.add('cost:Mana');
     else out.add(`cost:${part.replace(/<.*$/, '')}`);
+    const m = types && part.match(/^(Sac|Exile|ExileFromGrave|ExileFromHand|Discard|Return|tapXType|Reveal)<[^/>]*\/([^/>]+)/); // "Sac<1/Permanent.Other+NotDefinedTriggeredAttacker/…>": the choice must be evaluable
+    if (m && !/^(CARDNAME|NICKNAME|Hand|Random)$/.test(m[2])) validFeats(m[2].replace(/;/g, ','), types, out);
   }
 }
 
@@ -116,7 +118,7 @@ function walk(p, kind, face, types, out, seen) {
     else if (pk === 'Duration' || pk === 'PumpDuration') out.add(`duration:${v.trim()}`); // when the effect ends (lasting() in ability.js)
     else if (pk === 'AddHiddenKeyword') for (const k of v.split(/\s*&\s*/)) out.add(`kw:HIDDEN ${k.trim()}`);
     else if (pk === 'AddKeyword' || pk === 'KW') for (const k of v.split(/\s*&\s*/)) out.add(`kw:${k.split(':')[0].replace(/ from .*$/, '')}`); // granted keywords must work too
-    else if (COST.test(pk)) costFeats(v, out);
+    else if (COST.test(pk)) costFeats(v, out, types);
   }
 }
 

@@ -190,6 +190,7 @@ function cardProp(s, o, c, sa, p) {
   else if (/^sharesCardTypeWith( [\w.]+)?$/.test(p)) { const ref = p.split(' ')[1]; r = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).types.some(t => c.types.includes(t))); }
   else if (/^ThisTurnEntered(From_\w+)?$/.test(p)) { const from = p.split('_')[1]; r = o.entered?.[0] === s.turn.n && (!from || o.entered[1] === ZONES[from]); } // "entered (from …) this turn"
   else if (/^Triggered[A-Z]\w*$/.test(p)) r = defined(s, sa, p).includes(o.id); // "!TriggeredAttacker": not that object
+  else if (/^NotDefined(Targeted|TriggeredAttacker|TriggeredCard|Remembered|Imprinted|ParentTarget)$/.test(p)) r = !(defined(s, sa, p.slice(10)) || []).map(String).includes(String(o.id)); // "Permanent.NotDefinedTriggeredAttacker"
   else if (/^ManaCost\w+$/.test(p)) r = Array.isArray(c.cost) && c.cost.join('') === p.slice(8); // "ManaCost0", "ManaCost1": exactly that mana cost (a card without one has none, 202.1b)
   else if (/^blockedBy[A-Z]\w*$/.test(p)) { const by = p.slice(9) === 'Source' ? [sa.src] : defined(s, sa, p.slice(9)); r = (s.combat?.attackers[o.id]?.blockers || []).some(b => by.map(String).includes(String(b))); } // "blockedBySource"
   else if (/^blocking[A-Z]\w*$/.test(p)) { const by = p.slice(8) === 'Source' ? [sa.src] : defined(s, sa, p.slice(8)); r = s.combat?.blockers[o.id] != null && by.map(String).includes(String(s.combat.blockers[o.id])); } // "blockingTriggeredAttacker", "blockingSource"
@@ -399,7 +400,7 @@ export function amount(s, sa, v) {
 }
 
 const OPS = {
-  Plus: (n, a) => n + a, Minus: (n, a) => n - a, Times: (n, a) => n * a, Twice: n => 2 * n, Thrice: n => 3 * n,
+  Plus: (n, a) => n + a, Minus: (n, a) => n - a, NMinus: (n, a) => a - n, Times: (n, a) => n * a, Twice: n => 2 * n, Thrice: n => 3 * n,
   HalfUp: n => Math.ceil(n / 2), HalfDown: n => Math.floor(n / 2), Negative: n => -n, LimitMax: (n, a) => Math.min(n, a), LimitMin: (n, a) => Math.max(n, a),
 };
 support(...Object.keys(OPS).map(o => `countop:${o}`));
@@ -582,7 +583,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered', 'count:Morbid', 'count:Party', 'valid:DamagedBy', ...PLAYER_DAMAGE.map(p => `valid:${p}`));
 support(...['greatestPower', 'leastPower', 'leastToughness'].flatMap(x => ['', 'You', 'Remembered', 'Targeted', 'Opponent', 'TriggeredPlayer', 'TriggeredDefendingPlayer'].map(d => `valid:${x}${d && `ControlledBy${d}`}`)));
-support('valid:sharesCreatureTypeWith', 'valid:sharesCardTypeWith', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget', 'TriggeredDefender'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
+support(...['Targeted', 'TriggeredAttacker', 'TriggeredCard', 'Remembered', 'Imprinted', 'ParentTarget'].map(d => `valid:NotDefined${d}`), 'valid:sharesCreatureTypeWith', 'valid:sharesCardTypeWith', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget', 'TriggeredDefender'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
   ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`), 'valid:ThisTurnEntered', 'valid:ThisTurnEnteredFrom', 'defined:Imprinted', 'defined:ExiledWith', 'defined:AttachedBy',
   ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`), ...Array.from({ length: 21 }, (_, n) => `count:Number.${n}`), ...['Active', 'IsRemembered', 'Chosen', 'EnchantedBy', 'isMonarch', 'IsPoisoned', 'TargetedPlayerOwn'].map(p => `valid:${p}`), 'count:Monarch');
 

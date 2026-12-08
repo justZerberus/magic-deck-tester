@@ -2135,3 +2135,33 @@ test('blocks: cast a copy of a card (Isochron Scepter, 707.12)', () => {
   assert.ok(find(s, 'Lightning Bolt', 'exile'), 'the card stays imprinted');
   assert.equal(s.players[0].graveyard.length, 0, 'the copy ceased to exist (704.5e)');
 });
+
+test('blocks: discover (Chimil, 701.57)', () => {
+  const run = cast => {
+    let s = table([{ battlefield: ['Chimil, the Inner Sun'], library: ['Forest', 'Island', 'Llanowar Elves', 'Plains'] }, {}], { step: 'main2' });
+    s = pass(s);
+    while (s.turn.step !== 'end' || s.stack.length || s.decision) s = s.decision ? answer(s, s.decision.ask.kind === 'yesno' ? cast : s.decision.ask.default) : pass(s);
+    return s;
+  };
+  const yes = run(true), no = run(false);
+  assert.ok(find(yes, 'Llanowar Elves', 'battlefield'), 'cast for free');
+  assert.ok(find(no, 'Llanowar Elves', 'hand'), 'or put into the hand');
+  assert.deepEqual(yes.players[0].library.map(id => ch(yes, yes.objs[id]).name).sort(), ['Forest', 'Island', 'Plains'], 'the rest on the bottom');
+  assert.equal(ch(yes, yes.objs[yes.players[0].library[0]]).name, 'Plains', 'below the cards not exiled');
+});
+
+test('blocks: "do this only once each turn" (Pantlaza, ResolvedLimit), NMinus, NotDefined in a cost (fuzz: Saw)', () => {
+  let s = table([{ hand: ['Carnage Tyrant', 'Ghalta, Primal Hunger'], battlefield: ['Pantlaza, Sun-Favored'], library: ['Llanowar Elves', 'Elvish Mystic', 'Forest'] }, {}]);
+  const enter = (g, n, yes) => { move(g, find(g, n, 'hand'), 'battlefield'); g = passRound(g); while (g.decision || g.stack.length) g = g.decision ? answer(g, g.decision.ask.kind === 'yesno' ? yes : g.decision.ask.default) : passRound(g); return g; };
+  s = enter(s, 'Carnage Tyrant', false);
+  s = enter(s, 'Ghalta, Primal Hunger', true);
+  assert.ok(find(s, 'Llanowar Elves', 'battlefield'), 'declined once, so it may still happen');
+  const g = table([{ hand: ['Carnage Tyrant', 'Ghalta, Primal Hunger'], battlefield: ['Pantlaza, Sun-Favored'], library: ['Llanowar Elves', 'Elvish Mystic', 'Forest'] }, {}]);
+  const twice = enter(enter(g, 'Carnage Tyrant', true), 'Ghalta, Primal Hunger', true);
+  assert.ok(find(twice, 'Llanowar Elves', 'battlefield') && find(twice, 'Elvish Mystic', 'library'), 'only once each turn');
+
+  assert.equal(amount(g, { ctrl: 0, src: 0, svars: { X: 'Number$3' } }, 'SVar$X/NMinus.10'), 7);
+  const saw = table([{ battlefield: ['Grizzly Bears', 'Llanowar Elves'] }, {}]);
+  const bears = find(saw, 'Grizzly Bears');
+  assert.deepEqual(['Grizzly Bears', 'Llanowar Elves'].map(n => valid(saw, find(saw, n), 'Permanent.NotDefinedTriggeredAttacker', { ctrl: 0, src: 0, svars: {}, trig: { Attacker: bears } })), [false, true]);
+});

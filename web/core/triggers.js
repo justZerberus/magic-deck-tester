@@ -34,7 +34,7 @@ export function emit(s, ev) { s.events.push(ev); }
 // match(s, t, ev, ctx) -> data for the triggered ability (Forge's Triggered… objects) or null.
 const MODES = {};
 const COMMON = ['Execute', 'TriggerZones', 'OptionalDecider', 'CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone',
-  'NoResolvingCheck', 'Secondary', 'Static', 'TriggerController', 'ActivationLimit'];
+  'NoResolvingCheck', 'Secondary', 'Static', 'TriggerController', 'ActivationLimit', 'ResolvedLimit'];
 function mode(name, params, event, match) {
   MODES[name] = { event, match };
   support(`trig:${name}`, ...[...COMMON, ...params].map(p => `trig:${name}.${p}`));
@@ -268,10 +268,12 @@ function collectNow(s) {
           catch (e) { if (e instanceof Illegal || e.q) throw e; log(s, `Nicht automatisch: Auslöser ${def(o.def)?.name}: ${e.message}`); }
           continue;
         }
+        const limitKey = t.ResolvedLimit ? `${o.id}:${key}` : null; // "do this only once each turn": counted as it resolves (game.js)
+        if (limitKey && (thisTurn(s).resolvedTriggers?.[limitKey] || 0) >= +t.ResolvedLimit) continue;
         if (t.ActivationLimit) { const n = (thisTurn(s).triggered ||= {}), tk = `${o.id}:${key}`; if ((n[tk] || 0) >= +t.ActivationLimit) continue; n[tk] = (n[tk] || 0) + 1; } // "triggers only once each turn"
         for (let k = 1 + extraTriggers(s, o, t, ev); k > 0; k--)
           s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) ? svars : null, data, // keyword and granted triggers bring their svars
-            optional: t.OptionalDecider || null, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null });
+            optional: t.OptionalDecider || null, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null, ...(limitKey && { limitKey, limit: +t.ResolvedLimit }) });
       }
     }
   }
@@ -337,7 +339,7 @@ const faceOf = p => (p.svars ? { ...def(p.def).faces[p.face], svars: { ...def(p.
 function stackTrigger(s, p) {
   const name = def(p.def)?.faces[p.face]?.name ?? '?';
   const so = { id: s.nextId++, ts: s.ts++, ability: true, trigger: true, src: p.src, def: p.def, face: p.face, ab: p.exec, ctrl: p.ctrl, owner: p.ctrl,
-    zone: 'stack', targets: {}, x: 0, name, card: null, data: p.data, optional: p.optional, extraSvars: p.svars, remembered: p.remembered || [], recheck: p.recheck, rememberedNumber: p.number ?? null, stateKey: p.stateKey };
+    zone: 'stack', targets: {}, x: 0, name, card: null, data: p.data, optional: p.optional, extraSvars: p.svars, remembered: p.remembered || [], recheck: p.recheck, rememberedNumber: p.number ?? null, stateKey: p.stateKey, ...(p.limitKey && { limitKey: p.limitKey, limit: p.limit }) };
   s.objs[so.id] = so;
   s.stack.push(so.id);
   s.turn.passes = 0;
