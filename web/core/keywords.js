@@ -60,6 +60,7 @@ export function kwAltCosts(keywords) {
     if (name === 'Dash') out.push({ alt: 'Dash', cost, label: 'Sprint' }); // 702.109a
     if (name === 'Bestow') out.push({ alt: 'Bestow', cost, label: 'Göttergabe', ab: 'K:Enchant:Creature' }); // 702.103a: cast as an Aura spell (702.103b)
     if (name === 'Warp') out.push({ alt: 'Warp', cost, label: 'Warp' }); // 702.185a
+    if (name === 'Disturb') out.push({ alt: 'Disturb', cost, zone: 'graveyard', label: 'Heimsuchen', face: 1 }); // 702.146a: transformed, from your graveyard
     if (name === 'Foretell') out.push({ alt: 'Foretell', cost, zone: 'exile', label: 'vorhergesagt' }); // 702.143a: from exile, on a later turn
     if (name === 'Plot') out.push({ alt: 'Plot', cost: '0', zone: 'exile', label: 'geplant, ohne Manakosten' }); // 702.170d
     if (name === 'Madness') out.push({ alt: 'Madness', cost, zone: 'madness', label: 'Wahnsinn' }); // 702.35a: only while its trigger resolves (no such zone, so never offered as an action)
@@ -117,6 +118,14 @@ export function kwTriggers(k) {
       CascadeCast: 'DB$ Play | Defined$ Remembered | WithoutManaCost$ True | Optional$ True | SubAbility$ CascadeBottom',
       // shortcut: the rest goes to the bottom in the order it was exiled, not a random order
       CascadeBottom: 'DB$ ChangeZoneAll | ChangeType$ Card.ExiledWithSource | Origin$ Exile | Destination$ Library | LibraryPosition$ -1', CascadeX: 'Count$CardManaCost' } };
+  if (name === 'Living Weapon') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self', Execute: 'GermToken' }, // 702.92a
+    svars: { GermToken: 'DB$ Token | TokenScript$ b_0_0_phyrexian_germ | RememberTokens$ True | SubAbility$ GermAttach', GermAttach: 'DB$ Attach | Defined$ Remembered' } };
+  if (name === 'Modular') return { t: { Mode: 'ChangesZone', Origin: 'Battlefield', Destination: 'Graveyard', ValidCard: 'Card.Self', OptionalDecider: 'You', Execute: 'ModularMove' }, // 702.43a
+    svars: { ModularMove: 'DB$ PutCounter | ValidTgts$ Artifact.Creature | TgtPrompt$ Artefaktkreatur | CounterType$ P1P1 | CounterNum$ ModularX', ModularX: 'TriggeredCard$CardCounters.P1P1' } };
+  if (name === 'Vanishing') return { t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', TriggerZones: 'Battlefield', IsPresent: 'Card.Self+counters_GE1_TIME', Execute: 'VanishTick' }, // 702.63a
+    // shortcut: "when the last time counter is removed, sacrifice it" is part of the upkeep trigger, like suspend
+    svars: { VanishTick: 'DB$ RemoveCounter | Defined$ Self | CounterType$ TIME | CounterNum$ 1 | SubAbility$ VanishSac',
+      VanishSac: 'DB$ Sacrifice | Defined$ Self | ConditionPresent$ Card.Self+counters_EQ0_TIME' } };
   if (name === 'Storm') return { t: { Mode: 'SpellCast', ValidCard: 'Card.Self', Execute: 'StormCopy' }, // 702.40a
     svars: { StormCopy: 'DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | Amount$ StormCount | MayChooseTarget$ True', StormCount: 'Count$StormCount' } };
   return null;
@@ -129,7 +138,7 @@ export const exileActionOf = keywords => keywords.map(k => k.split(':')).filter(
 /** 702.62a: "Suspend N—[cost]": [{n, cost}] of a card's keywords. */
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
-support('kw:Ninjutsu', 'kw:Bestow', 'valid:unblocked', 'kw:Class', 'trig:ClassLevelGained', 'trig:ClassLevelGained.ClassLevel', 'static:Continuous.ClassLevel', 'kw:Partner with', 'kw:Dash', 'kw:Warp', 'kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
+support('kw:Ninjutsu', 'kw:Bestow', 'kw:Living Weapon', 'kw:Modular', 'kw:Vanishing', 'kw:Disturb', 'kw:Aftermath', 'valid:unblocked', 'kw:Class', 'trig:ClassLevelGained', 'trig:ClassLevelGained.ClassLevel', 'static:Continuous.ClassLevel', 'kw:Partner with', 'kw:Dash', 'kw:Warp', 'kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
 support('kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them

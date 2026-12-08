@@ -308,16 +308,22 @@ export function spellOptions(s, o) {
     if (!face) continue;
     if (face.types.includes('Land')) { out.push({ type: 'play', face: f }); continue; }
     if (face.cost == null) continue; // no mana cost: can't be cast normally (202.1b)
-    const sp = face.abilities.map((p, i) => [p, `A${i}`]).filter(([p]) => p.SP);
-    const enchant = face.keywords.find(k => k.startsWith('Enchant:'));
-    const abs = isPermanentFace(face) ? [sp.find(([p]) => p.SP === 'Attach')?.[1] ?? (enchant ? `K:${enchant}` : null)] : sp.map(([, k]) => k);
+    const abs = spellAbs(face);
     for (const ab of abs) {
-      out.push({ type: 'cast', face: f, ab, zone: o.prepareOf != null || o.warped != null ? 'exile' : 'hand' });
-      for (const a of [...kwAltCosts(face.keywords), ...ownAltCosts(face)]) out.push({ type: 'cast', face: f, ab: a.ab || ab, zone: a.zone || 'hand', alt: a.alt });
+      const home = face.keywords.includes('Aftermath') ? 'graveyard' : o.prepareOf != null || o.warped != null ? 'exile' : 'hand'; // 702.127a: that half only from a graveyard
+      out.push({ type: 'cast', face: f, ab, zone: home });
+      for (const a of [...kwAltCosts(face.keywords), ...ownAltCosts(face)]) out.push({ type: 'cast', face: a.face ?? f, ab: a.ab || (a.face != null ? spellAbs(d.faces[a.face])[0] : ab), zone: a.zone || 'hand', alt: a.alt });
       if (d.mode === 'Adventure' && f === 0) out.push({ type: 'cast', face: 0, ab, zone: 'exile', adventure: true }); // 716.3d: not as an Adventure again
     }
   }
   return out;
+}
+
+/** The spell abilities a face is cast with: a permanent's (null, or its Aura's Attach), else each SP ability. */
+function spellAbs(face) {
+  const sp = face.abilities.map((p, i) => [p, `A${i}`]).filter(([p]) => p.SP);
+  const enchant = face.keywords.find(k => k.startsWith('Enchant:'));
+  return isPermanentFace(face) ? [sp.find(([p]) => p.SP === 'Attach')?.[1] ?? (enchant ? `K:${enchant}` : null)] : sp.map(([, k]) => k);
 }
 
 const sorceryTime = (s, seat) => s.turn.active === seat && (s.turn.step === 'main1' || s.turn.step === 'main2') && !s.stack.length; // 307.1
@@ -332,7 +338,7 @@ function timingOk(s, seat, o, face) {
 /** Full cost of casting: Forge Cost$ of the spell ability (includes the mana cost) or the face's mana cost, + commander tax. */
 function spellCost(s, o, face, ab, from, alt) {
   const p = ab ? paramsOf(face, ab) : null;
-  const altCost = alt && [...kwAltCosts(face.keywords), ...ownAltCosts(face)].find(a => a.alt === alt)?.cost;
+  const altCost = alt && [...def(o.def).faces.flatMap(f => kwAltCosts(f.keywords)), ...ownAltCosts(face)].find(a => a.alt === alt)?.cost; // disturb: the front face's keyword
   const parts = altCost ? parseCost(altCost) : p?.Cost ? parseCost(p.Cost) : [{ kind: 'mana', syms: [...face.cost] }];
   const tax = from === 'command' ? 2 * s.cards[o.card].tax : 0; // 903.8
   if (tax) { const m = parts.find(x => x.kind === 'mana'); if (m) m.syms = [...m.syms, String(tax)]; else parts.unshift({ kind: 'mana', syms: [String(tax)] }); }
@@ -456,6 +462,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });
   if (opt.alt) sp.alt = opt.alt; // 118.9
   if (opt.alt === 'Bestow') sp.bestowed = true; // 702.103b
+  if (from === 'graveyard' && face.keywords.includes('Aftermath')) sp.aftermath = true; // 702.127a: exiled when it leaves the stack
   for (const k of extra.manual ? [] : kickers(face.keywords)) { // 702.33, 702.27: an optional additional cost, chosen while announcing (601.2b)
     const kick = parseCost(k.cost);
     if (canPay(s, seat, [...parts, ...kick], null, sp.id) && ask(s, { seat, kind: 'yesno', prompt: `${k.label} ${k.cost} bezahlen?`, default: true })) {
@@ -1029,7 +1036,7 @@ function actionsOf(s, seat) {
       if (opt.type === 'play') {
         if ((o.zone === 'hand' && o.owner === seat || o.zone !== 'hand' && mayPlay(s, seat, id, may)) && sorceryTime(s, seat) && p.landsPlayed < landLimit(s, seat)) out.push({ type: 'play', id, face: opt.face, label: `${name} spielen` });
       } else if (safe(() => castable(s, seat, o, opt, may))) {
-        const f = def(o.def).faces[opt.face], alt = opt.alt ? [...kwAltCosts(f.keywords), ...ownAltCosts(f)].find(a => a.alt === opt.alt) : null;
+        const f = def(o.def).faces[opt.face], alt = opt.alt ? [...def(o.def).faces.flatMap(x => kwAltCosts(x.keywords)), ...ownAltCosts(f)].find(a => a.alt === opt.alt) : null; // disturb: the front face's keyword
         out.push({ type: 'cast', id, face: opt.face, ab: opt.ab, ...(alt && { alt: opt.alt }), label: `${name} wirken${alt ? ` (${alt.label || 'alternative Kosten'})` : ''}` });
       }
     }

@@ -145,6 +145,10 @@ hooks.entering = (s, n, from) => {
     const sa = runtime(s, { src: n.id, ctrl: n.ctrl, def: n.def, face: n.face, ability: true, x: n.x });
     guard(s, n, () => addCounters(s, n.id, type, amount(s, sa, num)));
   }
+  for (const k of ch(s, n).keywords) { // 702.43a modular N, 702.63a vanishing N: enters with N counters
+    const [name, num] = k.split(':'), type = { Modular: 'P1P1', Vanishing: 'TIME' }[name];
+    if (type && +num > 0) guard(s, n, () => addCounters(s, n.id, type, +num));
+  }
 };
 
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */

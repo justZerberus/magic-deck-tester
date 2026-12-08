@@ -1282,3 +1282,31 @@ test('blocks: mana spent to cast it (converge: Rancorous Archaic)', () => {
   s = drain(act(s, 0, legalActions(s, 0).find(x => x.type === 'cast')));
   assert.equal(s.objs[find(s, 'Rancorous Archaic', 'battlefield')].counters.P1P1, 5);
 });
+
+test('blocks: living weapon, modular, vanishing, aftermath, disturb', () => {
+  let s = table([{ hand: ['Flayer Husk', 'Arcbound Worker', 'Calciderm'], battlefield: ['Ornithopter', ...lands('Plains', 6)] }, {}]);
+  const cast = (s, name) => drain(act(s, 0, legalActions(s, 0).find(x => x.type === 'cast' && x.id === find(s, name, 'hand'))));
+  s = cast(s, 'Flayer Husk');
+  const germ = find(s, 'Phyrexian Germ', 'battlefield');
+  assert.equal(s.objs[find(s, 'Flayer Husk', 'battlefield')].attachedTo, germ, '702.92a: a Germ, equipped');
+  assert.equal(ch(s, s.objs[germ]).p, 1);
+  s = cast(s, 'Arcbound Worker');
+  const worker = find(s, 'Arcbound Worker', 'battlefield');
+  assert.equal(s.objs[worker].counters.P1P1, 1, '702.43a');
+  destroy(s, worker);
+  s = drain(pass(s));
+  assert.equal(s.objs[find(s, 'Ornithopter')].counters?.P1P1, 1, 'modular: the counter moves to an artifact creature');
+  s = cast(s, 'Calciderm');
+  assert.equal(s.objs[find(s, 'Calciderm', 'battlefield')].counters.TIME, 4, '702.63a');
+  s = toStep(toStep(s, 1, 'main1'), 0, 'main1');
+  assert.equal(s.objs[find(s, 'Calciderm', 'battlefield')].counters.TIME, 3);
+
+  let t = table([{ graveyard: ['Appeal // Authority', 'Baithook Angler'], hand: ['Appeal // Authority'], battlefield: [...lands('Plains', 2), ...lands('Island', 2)] }, { battlefield: ['Grizzly Bears'] }]);
+  const acts = legalActions(t, 0).filter(x => x.type === 'cast');
+  assert.ok(!acts.some(x => x.id === find(t, 'Appeal', 'hand') && x.face === 1), 'Authority not from the hand');
+  assert.ok(!acts.some(x => x.id === find(t, 'Appeal', 'graveyard') && x.face === 0), 'Appeal not from the graveyard');
+  t = drain(act(t, 0, acts.find(x => x.id === find(t, 'Appeal', 'graveyard') && x.face === 1)));
+  assert.ok(find(t, 'Appeal', 'exile'), '702.127a: exiled as it leaves the stack');
+  t = drain(act(t, 0, legalActions(t, 0).find(x => x.type === 'cast' && x.alt === 'Disturb')));
+  assert.ok(find(t, 'Hook-Haunt Drifter', 'battlefield'), '702.146a: transformed');
+});

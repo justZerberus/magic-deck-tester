@@ -38,7 +38,7 @@ export const hooks = { moving: null, entering: null, damage: null };
 export function move(s, id, to, opts = {}) {
   const o = s.objs[id];
   if (!o) return null;
-  if (o.zone === 'stack' && o.alt === 'Flashback' && to !== 'stack') to = 'exile'; // 702.34a
+  if (o.zone === 'stack' && (o.alt === 'Flashback' || o.aftermath) && to !== 'stack') to = 'exile'; // 702.34a, 702.127a
   // 903.9b: a commander that would go to its owner's hand or library may go to the command zone instead
   if ((to === 'hand' || to === 'library') && isCommander(s, o) && o.zone !== 'command' &&
       ask(s, { seat: o.owner, kind: 'yesno', prompt: `${def(o.def).name} in die Kommandozone statt ${to === 'hand' ? 'auf die Hand' : 'in die Bibliothek'}?`, default: true })) to = 'command';
