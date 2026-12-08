@@ -1,7 +1,7 @@
 // Forge building blocks added by coverage (M9 packages): each test plays one or two cards that needed the block.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { table, find, pass, passRound, answer } from './core-helpers.js';
+import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault } from '../web/core/game.js';
 import { ch } from '../web/core/state.js';
 import { gainLife, addCounters, destroy, discard, dealDamages } from '../web/core/ops.js';
@@ -1227,4 +1227,17 @@ test('blocks: the Ring tempts you (701.54, Took Reaper, Ringwraiths)', () => {
   assert.equal(s.players[0].hand.length, hand, 'drew one, discarded one');
   assert.equal(s.players[0].graveyard.length, 2);
   assert.deepEqual([s.players[1].life, s.players[2].life], [37, 35], 'each opponent loses 3');
+});
+
+test('blocks: triggers only once each turn (Elvish Warmaster), Targeted$Valid (Bring Low), cards drawn this turn (Fists of Flame)', () => {
+  let s = table([{ hand: ['Llanowar Elves', 'Llanowar Elves', 'Bring Low', 'Fists of Flame'], battlefield: ['Elvish Warmaster', 'Grizzly Bears', ...lands('Forest', 2), ...lands('Mountain', 6)], library: ['Plains', 'Plains'] }, {}]);
+  for (let i = 0; i < 2; i++) s = drain(act(s, 0, legalActions(s, 0).find(x => x.type === 'cast' && x.id === find(s, 'Llanowar Elves', 'hand'))));
+  assert.equal(all(s, 'Elf Warrior', 'battlefield').length, 1, 'only once each turn');
+  const bears = find(s, 'Grizzly Bears');
+  const castAt = (s, name) => { s = act(s, 0, legalActions(s, 0).find(x => x.type === 'cast' && x.id === find(s, name))); while (s.decision?.ask.target) s = answer(s, [bears]); return drain(s); };
+  s = castAt(s, 'Fists of Flame');
+  assert.equal(ch(s, s.objs[bears]).p, 2 + s.players[0].drawn);
+  addCounters(s, bears, 'P1P1', 3);
+  s = castAt(s, 'Bring Low');
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'), '5 damage to a creature with a +1/+1 counter');
 });

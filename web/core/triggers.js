@@ -3,7 +3,7 @@
 // abilities go on the stack in APNAP order, each player ordering their own (603.3b).
 // Leaves-the-battlefield triggers "look back in time" (603.10a): objects that left the battlefield since the last
 // check (s.left, with their last known information) still see the events.
-import { ch, hasKw, apnap, log, living, is } from './state.js';
+import { ch, hasKw, apnap, log, living, is, thisTurn } from './state.js';
 import { def } from './db.js';
 import { ask, Illegal } from './ask.js';
 import { obj } from './zones.js';
@@ -29,7 +29,7 @@ export function emit(s, ev) { s.events.push(ev); }
 // match(s, t, ev, ctx) -> data for the triggered ability (Forge's Triggered… objects) or null.
 const MODES = {};
 const COMMON = ['Execute', 'TriggerZones', 'OptionalDecider', 'CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone',
-  'NoResolvingCheck', 'Secondary', 'Static', 'TriggerController'];
+  'NoResolvingCheck', 'Secondary', 'Static', 'TriggerController', 'ActivationLimit'];
 function mode(name, params, event, match) {
   MODES[name] = { event, match };
   support(`trig:${name}`, ...[...COMMON, ...params].map(p => `trig:${name}.${p}`));
@@ -233,6 +233,9 @@ function collectNow(s) {
   if (!s.events.length && !s.delayed.length) { s.left = []; return; }
   const events = s.events;
   s.events = [];
+  const moved = events.filter(e => e.type === 'ChangesZone');
+  // "one or more … enter/die" (Forge ChangesZoneAll). shortcut: all zone changes since the last check are one batch (Forge: per action), split when it matters
+  if (moved.length) events.push({ type: 'ChangesZoneAll', moves: moved });
   for (const { o, zone } of candidates(s)) {
     for (const { key, t, svars } of triggersOf(s, o)) {
       const m = MODES[t.Mode];
@@ -249,6 +252,7 @@ function collectNow(s) {
           continue;
         }
         if (!data) continue;
+        if (t.ActivationLimit) { const n = (thisTurn(s).triggered ||= {}), tk = `${o.id}:${key}`; if ((n[tk] || 0) >= +t.ActivationLimit) continue; n[tk] = (n[tk] || 0) + 1; } // "triggers only once each turn"
         for (let k = 1 + extraTriggers(s, o, t, ev); k > 0; k--)
           s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) ? svars : null, data, // keyword and granted triggers bring their svars
             optional: t.OptionalDecider || null, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null });
