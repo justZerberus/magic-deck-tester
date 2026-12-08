@@ -85,6 +85,7 @@ function walk(p, kind, face, types, out, seen) {
     if (VALID.test(pk)) validFeats(v, types, out);
     else if (DEFINED.test(pk)) out.add(`defined:${v.split(/[ .,&]/)[0]}`);
     else if (pk === 'Condition') out.add(`cond:${v}`);
+    else if (pk === 'AddHiddenKeyword') for (const k of v.split(/\s*&\s*/)) out.add(`kw:HIDDEN ${k.trim()}`);
     else if (pk === 'AddKeyword' || pk === 'KW') for (const k of v.split(/\s*&\s*/)) out.add(`kw:${k.split(':')[0].replace(/ from .*$/, '')}`); // granted keywords must work too
     else if (COST.test(pk)) costFeats(v, out);
   }

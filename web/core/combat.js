@@ -7,10 +7,11 @@ import { support } from './forge/registry.js';
 import { cantBlock, cantBeBlockedBy, mustAttack, cantAttack, goadedBy } from './statics.js';
 import { valid } from './forge/eval.js';
 
+const LURE = 'All creatures able to block CARDNAME do so.', MUST = 'CARDNAME must be blocked if able.';
 // Keywords the rules code handles (combat, targeting, damage, state-based actions, timing).
 support(...['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender',
   'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Protection', 'Landwalk', 'Infect', 'Wither', 'Fear', 'Intimidate', 'Shadow', 'Horsemanship', 'Skulk', 'Changeling',
-  "HIDDEN CARDNAME can't block.", "HIDDEN CARDNAME can't attack or block.", "HIDDEN CARDNAME can't attack.", "HIDDEN This card doesn't untap during your next untap step.", 'You may choose not to untap CARDNAME during your untap step.'].map(k => `kw:${k}`));
+  "HIDDEN CARDNAME can't block.", "HIDDEN CARDNAME can't attack or block.", ...[LURE, MUST].flatMap(k => [k, `HIDDEN ${k}`]), "HIDDEN CARDNAME can't attack.", "HIDDEN This card doesn't untap during your next untap step.", 'You may choose not to untap CARDNAME during your untap step.'].map(k => `kw:${k}`));
 
 /** Who a target ref belongs to (attacked player, or controller of an attacked planeswalker/battle). */
 const defenderOf = (s, t) => (t == null ? null : isPlayerRef(t) ? seatOf(t) : s.objs[t]?.ctrl ?? null);
@@ -96,7 +97,8 @@ export function declareBlockers(s) {
     const opts = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === d)
       .map(o => ({ id: o.id, attackers: mine.filter(a => canBlock(s, o, s.objs[a])) })).filter(o => o.attackers.length);
     if (!opts.length) continue;
-    const decl = ask(s, { seat: d, kind: 'blockers', prompt: 'Blocker bestimmen', options: opts, default: [],
+    const req = requirements(s, opts, mine);
+    const decl = ask(s, { seat: d, kind: 'blockers', prompt: 'Blocker bestimmen', options: opts, default: req.forced,
       validate: v => {
         if (!Array.isArray(v)) return 'Liste erwartet';
         if (new Set(v.map(x => String(x.id))).size !== v.length) return 'Jeder Blocker blockt nur eine Kreatur'; // 509.1a
@@ -105,7 +107,7 @@ export function declareBlockers(s) {
           const n = v.filter(x => String(x.attacker) === String(a)).length;
           if (n === 1 && hasKw(ch(s, s.objs[a]), 'Menace')) return `${ch(s, s.objs[a]).name} hat Bedrohlichkeit`;
         }
-        return null;
+        return req.error(v);
       } });
     for (const { id, attacker } of decl) {
       s.combat.blockers[id] = +attacker;
@@ -117,6 +119,32 @@ export function declareBlockers(s) {
   for (const [id, a] of Object.entries(s.combat.attackers)) {
     s.events.push(a.blocked ? { type: 'AttackerBlocked', attacker: +id, blockers: [...a.blockers] } : { type: 'AttackerUnblocked', attacker: +id, target: a.target });
   }
+}
+
+/**
+ * 509.1c: blocking requirements ("all creatures able to block it do so", "must be blocked if able"): what they force
+ * (the default) and the first one a declaration breaks.
+ * shortcut: each requirement is checked on its own instead of maximizing over all declarations; requirements on attackers
+ * with menace are not enforced, and "must be blocked" only counts blockers no lure binds. Enough for single lures.
+ */
+function requirements(s, opts, mine) {
+  const kw = (a, k) => hasKw(ch(s, s.objs[a]), k) && !hasKw(ch(s, s.objs[a]), 'Menace');
+  const name = id => ch(s, s.objs[id]).name, same = (a, b) => String(a) === String(b);
+  const lures = o => o.attackers.filter(a => kw(a, LURE));
+  const forced = opts.filter(o => lures(o).length).map(o => ({ id: o.id, attacker: lures(o)[0] }));
+  const free = opts.filter(o => !lures(o).length);
+  for (const a of mine.filter(a => kw(a, MUST) && !forced.some(x => same(x.attacker, a)))) {
+    const o = free.find(o => o.attackers.includes(a) && !forced.some(x => same(x.id, o.id)));
+    if (o) forced.push({ id: o.id, attacker: a });
+  }
+  const error = v => {
+    const blocks = id => v.find(x => same(x.id, id));
+    for (const o of opts) if (lures(o).length && !lures(o).some(a => same(blocks(o.id)?.attacker, a))) return `${name(o.id)} muss ${name(lures(o)[0])} blocken`;
+    const spare = (o, a) => o.attackers.includes(a) && !(blocks(o.id) && kw(blocks(o.id).attacker, MUST)); // not busy with another such attacker
+    for (const a of mine) if (kw(a, MUST) && free.some(o => spare(o, a)) && !v.some(x => same(x.attacker, a))) return `${name(a)} muss geblockt werden`;
+    return null;
+  };
+  return { forced, error };
 }
 
 const strikes = (c, first) => (first ? hasKw(c, 'First Strike') || hasKw(c, 'Double Strike') : true);

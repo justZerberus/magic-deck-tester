@@ -49,10 +49,12 @@ effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddK
   const to = p.NewController ? defined(s, sa, p.NewController).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl;
   for (const id of affectedObjects(s, sa, p)) {
     const o = s.objs[id];
-    if (!o || o.zone !== 'battlefield' || o.ctrl === to) continue;
-    const prev = o.ctrl;
+    if (!o || o.zone !== 'battlefield' || (o.ctrl === to && (o.baseCtrl ?? to) === to)) continue;
+    const prev = o.baseCtrl ?? o.ctrl;
+    if (o.baseCtrl != null) o.baseCtrl = to;
+    o.ctrlTs = s.ts++; // later than the statics in play (613.7, controlLayer)
+    if (o.ctrl !== to) o.since = s.turn.n; // 302.6: a new controller
     o.ctrl = to;
-    o.since = s.turn.n; // 302.6: a new controller
     if (p.Untap === 'True') o.tapped = false;
     const lose = (p.LoseControl || '').split(',');
     if (lose.length && lose[0]) s.effects.push({ ts: s.ts++, ids: [], mod: {}, control: { id, prev, to, src: sa.src }, until: lose.includes('EOT') ? 'eot' : null, endIf: lose });

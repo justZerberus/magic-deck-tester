@@ -20,6 +20,7 @@ export function modOf(s, sa, p) {
   const m = {};
   for (const k of ['AddPower', 'AddToughness', 'SetPower', 'SetToughness']) if (p[k] != null) m[k] = amount(s, sa, p[k]);
   for (const k of ['AddKeyword', 'RemoveKeyword']) if (p[k]) m[k] = p[k].split(/\s*&\s*/);
+  if (p.AddHiddenKeyword) m.AddKeyword = [...(m.AddKeyword || []), ...p.AddHiddenKeyword.split(/\s*&\s*/).map(k => `HIDDEN ${k}`)]; // rules text without reminder
   if (p.AddType) m.AddType = words(p.AddType).map(w => (w === 'ChosenType' ? chosenOf(s, sa).type : w)).filter(Boolean);
   // 613.1f: granted abilities keep the svars of the card that grants them (their sub-abilities and X live there)
   for (const [k, prefix] of [['AddAbility', ''], ['AddTrigger', 'G:']]) if (p[k]) {
@@ -153,7 +154,7 @@ export const maxHandSize = (s, seat) => (playerStatics(s, seat).some(x => x.st.S
 
 support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 'EffectZone', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness',
   'AddKeyword', 'RemoveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes',
-  'RemoveAllAbilities', 'CharacteristicDefining', 'AdjustLandPlays', 'SetMaxHandSize', 'AddSVar', 'AddAbility', 'AddTrigger'].map(p => `static:Continuous.${p}`),
+  'RemoveAllAbilities', 'CharacteristicDefining', 'AddHiddenKeyword', 'AdjustLandPlays', 'SetMaxHandSize', 'AddSVar', 'AddAbility', 'AddTrigger'].map(p => `static:Continuous.${p}`),
   'static:*.EffectZone');
 
 // --- statics outside the layer system ----------------------------------------------------------------------------
@@ -266,10 +267,42 @@ support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'Va
   'static:CantBlock', 'static:CantBlock.ValidCard', 'static:CantBlockBy', 'static:CantBlockBy.ValidAttacker', 'static:CantBlockBy.ValidBlocker',
   'static:MustAttack', 'static:MustAttack.ValidCreature', 'static:CantBeActivated', ...['ValidCard', 'ValidSA', 'Activator', 'AffectedZone'].map(k => `static:CantBeActivated.${k}`));
 
+// --- layer 2: control (613.1b) -----------------------------------------------------------------------------------
+/**
+ * Static "you control enchanted creature" (Control Magic). Resolved control effects set o.ctrl (and o.ctrlTs); a
+ * static with a later timestamp wins over them (613.7), o.baseCtrl keeps the controller the statics override.
+ * shortcut: applied with the state-based actions (checkState), not in the middle of a resolution; enough for auras and lords
+ */
+export function controlLayer(s) {
+  const sts = activeStatics(s, 'Continuous').filter(x => x.st.GainControl);
+  if (!sts.length && !s.battlefield.some(id => s.objs[id].baseCtrl != null)) return false;
+  let any = false;
+  for (const id of s.battlefield) {
+    const o = s.objs[id];
+    const win = sts.filter(x => x.src.ts > (o.ctrlTs ?? -1) && affects(s, x, id)).sort((a, b) => b.src.ts - a.src.ts)[0];
+    const to = win ? newController(s, win) : o.baseCtrl ?? o.ctrl;
+    if (to != null && o.baseCtrl == null && to !== o.ctrl) o.baseCtrl = o.ctrl;
+    if (!win) delete o.baseCtrl;
+    if (to != null && to !== o.ctrl) { o.ctrl = to; o.since = s.turn.n; any = true; } // 302.6: a new controller
+  }
+  return any;
+}
+function newController(s, { st, sa }) {
+  try {
+    if (st.GainControl === 'You') return sa.ctrl;
+    if (st.GainControl === 'ChosenPlayer') return chosenOf(s, sa).player != null ? seatOf(chosenOf(s, sa).player) : null;
+    return s.players.find(p => !p.lost && valid(s, playerRef(p.seat), st.GainControl, sa))?.seat ?? null; // "Player.isMonarch"
+  } catch { return null; }
+}
+support('static:Continuous.GainControl');
+
 // --- duration of continuous effects (611.2) ----------------------------------------------------------------------
 function undoControl(s, { control: c }) {
   const o = s.objs[c.id];
-  if (o?.zone === 'battlefield' && o.ctrl === c.to) { o.ctrl = c.prev; o.since = s.turn.n; }
+  if (o?.zone !== 'battlefield') return;
+  delete o.ctrlTs; // the effect ends: older statics apply again (controlLayer)
+  if (o.baseCtrl != null) o.baseCtrl = c.prev;
+  else if (o.ctrl === c.to) { o.ctrl = c.prev; o.since = s.turn.n; }
 }
 const removeEffect = (s, id) => { s.command.splice(s.command.indexOf(id), 1); delete s.objs[id]; };
 

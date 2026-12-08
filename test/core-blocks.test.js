@@ -757,3 +757,42 @@ test('blocks: connive (701.50, Raffine\'s Informant), explore (701.44, Jadelight
   assert.equal(s.players[0].hand.length, 1);
   assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
 });
+
+test('blocks: static control (613.1b layer 2, Control Magic)', () => {
+  let s = table([{ hand: ['Control Magic'], battlefield: lands('Island', 4) }, { battlefield: ['Grizzly Bears'] }]);
+  const bear = find(s, 'Grizzly Bears');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Control Magic') }));
+  assert.equal(s.objs[bear].ctrl, 0, 'P1 controls the Bears');
+  assert.equal(s.objs[bear].since, s.turn.n, 'summoning sick for the new controller (302.6)');
+  destroy(s, find(s, 'Control Magic'));
+  s = settle(passRound(settle(s)));
+  assert.equal(s.objs[bear].ctrl, 1, 'the Aura is gone: control returns');
+  assert.equal(s.objs[bear].baseCtrl, undefined);
+});
+
+test('blocks: blocking requirements (509.1c: Prized Unicorn, Lure via AddHiddenKeyword, Irresistible Prey)', () => {
+  const attack = (s, ids) => {
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, ids.map(id => ({ id, target: 'p1' })));
+    while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+    return s;
+  };
+  let s = table([{ battlefield: ['Prized Unicorn'] }, { battlefield: ['Grizzly Bears', 'Llanowar Elves'] }], { step: 'begincombat' });
+  const uni = find(s, 'Prized Unicorn'), bears = find(s, 'Grizzly Bears');
+  s = attack(s, [uni]);
+  assert.equal(s.decision.ask.default.length, 2, 'both must block');
+  assert.throws(() => answer(s, []), /muss/);
+  assert.throws(() => answer(s, [{ id: bears, attacker: uni }]), /Llanowar Elves muss/);
+
+  s = table([{ hand: ['Lure'], battlefield: ['Grizzly Bears', ...lands('Forest', 3)] }, { battlefield: ['Llanowar Elves'] }]);
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Lure') }), [find(s, 'Grizzly Bears')]));
+  assert.ok(ch(s, s.objs[find(s, 'Grizzly Bears')]).keywords.some(k => k.includes('able to block')));
+  s = attack(s, [find(s, 'Grizzly Bears')]);
+  assert.throws(() => answer(s, []), /muss/);
+
+  s = table([{ hand: ['Irresistible Prey'], battlefield: ['Grizzly Bears', 'Forest'] }, { battlefield: ['Llanowar Elves'] }]);
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Irresistible Prey') }), [find(s, 'Grizzly Bears')]));
+  s = attack(s, [find(s, 'Grizzly Bears')]);
+  assert.deepEqual(s.decision.ask.default, [{ id: find(s, 'Llanowar Elves'), attacker: find(s, 'Grizzly Bears') }]);
+  assert.throws(() => answer(s, []), /muss geblockt/);
+});
