@@ -31,7 +31,7 @@ const errors = [];
 let failed = false;
 try {
   const page = await browser.newPage();
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => errors.push(`${e.message} ${(e.stack || '').split('\n').slice(1, 4).join(' ')}`));
   page.on('console', m => m.type() === 'error' && !/Failed to load resource|ERR_FAILED/.test(m.text()) && errors.push(m.text()));
   await page.route(url => !url.href.startsWith(base), r => r.abort()); // offline: no Scryfall, no images
   await page.addInitScript(([c, st]) => {
@@ -89,7 +89,7 @@ try {
   console.log(`ok: Solo bis ${await page.locator('.top .turn').innerText()}`);
 } catch (e) {
   failed = true;
-  console.error('E2E fehlgeschlagen:', e.message);
+  console.error('E2E fehlgeschlagen:', e.message, errors.length ? `\nSeitenfehler: ${errors.join('\n')}` : '');
 } finally {
   await browser.close();
   server.close();

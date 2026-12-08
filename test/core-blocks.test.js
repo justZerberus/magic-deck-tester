@@ -1492,6 +1492,8 @@ test('blocks: phasing and "your life total can\'t change" (Teferi\'s Protection 
   s = settle(passRound(act(s, 0, { type: 'cast', id: find(s, "Teferi's Protection") })));
   assert.deepEqual(s.battlefield.map(id => ch(s, s.objs[id]).name), ['Mountain'], '702.26b: treated as though they don\'t exist');
   assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'phased');
+  const v = view(s, 1);
+  assert.ok(v.phased.includes(find(s, 'Grizzly Bears')) && Array.isArray(v.exile) && Array.isArray(v.command), 'shown apart');
   loseLife(s, 0, 5); gainLife(s, 0, 3); dealDamage(s, find(s, 'Mountain'), 'p0', 2);
   assert.equal(s.players[0].life, 40);
   assert.deepEqual(invariants(s), []);

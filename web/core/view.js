@@ -37,7 +37,7 @@ function viewOf(s, seat) {
     players: s.players.map(p => ({ ...p, library: p.library.length, hand: p.seat === seat ? [...p.hand] : p.hand.length,
       seen: [...p.library.slice(0, 1), ...(p.seat === seat ? [] : p.hand)].filter(id => peek.has(id)), // top of library, revealed hand cards
       settings: p.seat === seat ? p.settings : undefined })),
-    battlefield: [...s.battlefield], phased: [...(s.phased || [])], stack: [...s.stack], // 702.26b: shown apart, as if not there exile: [...s.exile], command: [...s.command],
+    battlefield: [...s.battlefield], phased: [...(s.phased || [])], stack: [...s.stack], exile: [...s.exile], command: [...s.command], // phased: 702.26b, shown apart
     objs, cards, turn: { ...s.turn }, combat: s.combat, log: s.log.slice(-100), over: s.over, winner: s.winner, dayNight: s.dayNight, // 732
     decision: d ? (mine ? { seat: d.seat, ask: d.ask, cancelable: d.cancelable && d.journal.seat === seat } : { seat: d.seat, kind: d.ask.kind }) : null,
     actions: seat != null ? legalActions(s, seat) : [],
