@@ -1915,3 +1915,23 @@ test('blocks: escalate (Collective Resistance), transmute (Muddle the Mixture), 
   while (e.decision?.ask.kind !== 'attackers') e = e.decision ? answerDefault(e) : pass(e);
   assert.deepEqual(e.decision.ask.options.filter(o => toks.includes(o.id)).map(o => [o.must, o.targets]).sort(), [[true, ['p1']], [true, ['p2']], [true, ['p3']]], 'each must attack its opponent');
 });
+
+test('blocks: cast from a graveyard, exiled instead (Diluvian Primordial), your choice of keyword (Alchemist\'s Gift), blocking the source, different powers', () => {
+  let d = table([{ hand: ['Diluvian Primordial'], battlefield: lands('Island', 7) }, { graveyard: ['Divination'], library: ['Forest', 'Forest'] }, { graveyard: ['Grizzly Bears'] }]);
+  d = drain(act(d, 0, { type: 'cast', id: find(d, 'Diluvian Primordial') }));
+  assert.equal(d.players[0].hand.length, 2, 'Divination cast for free from an opponent\'s graveyard');
+  assert.ok(find(d, 'Divination', 'exile'), 'and exiled instead of going to the graveyard');
+
+  let g = table([{ hand: ["Alchemist's Gift"], battlefield: ['Grizzly Bears', 'Swamp'] }, {}]);
+  g = passRound(act(g, 0, { type: 'cast', id: find(g, "Alchemist's Gift") })); // the only target is chosen for you
+  assert.deepEqual(g.decision.ask.options.map(o => o.label), ['Deathtouch', 'Lifelink']);
+  g = drain(answer(g, [1]));
+  const bears = ch(g, g.objs[find(g, 'Grizzly Bears')]);
+  assert.deepEqual([bears.p, bears.keywords.includes('Lifelink'), bears.keywords.includes('Deathtouch')], [3, true, false]);
+
+  const b = table([{ battlefield: ['Grizzly Bears', 'Llanowar Elves', 'Raging Goblin'] }, { battlefield: ['Ornithopter', 'Wall of Wood'] }]);
+  const [bear, elf] = ['Grizzly Bears', 'Llanowar Elves'].map(n => find(b, n));
+  b.combat = { attackers: { [bear]: { target: 'p1', blockers: [find(b, 'Ornithopter')] } }, blockers: { [find(b, 'Ornithopter')]: bear }, dealtFirst: [] };
+  assert.deepEqual(['Ornithopter', 'Wall of Wood'].map(n => valid(b, find(b, n), 'Creature.blockingSource', { ctrl: 0, src: bear })), [true, false]);
+  assert.equal(amount(b, { ctrl: 0, src: elf, svars: {} }, 'Count$Valid Creature.YouCtrl$DifferentCardPower'), 2, 'powers 2, 1, 1');
+});
