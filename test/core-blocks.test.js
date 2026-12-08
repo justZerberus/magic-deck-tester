@@ -376,3 +376,25 @@ test('blocks: "enters with additional counters" (Grumgully), copy with counters 
   const ego = s.battlefield.find(id => s.objs[id].ctrl === 0 && ch(s, s.objs[id]).name === 'Hill Giant');
   assert.equal(ch(s, s.objs[ego]).p, 4, 'a Hill Giant with one more +1/+1 counter');
 });
+
+test('blocks: "exiled with" (406.6, Faceless Butcher), imprint (Dino DNA), Defined$ Valid (Golgari Charm)', () => {
+  let s = table([{ hand: ['Faceless Butcher'], battlefield: lands('Swamp', 4) }, { battlefield: ['Hill Giant'] }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Faceless Butcher') }));
+  assert.ok(find(s, 'Hill Giant', 'exile'));
+  destroy(s, find(s, 'Faceless Butcher'));
+  s = drain(s);
+  assert.ok(find(s, 'Hill Giant', 'battlefield'), 'returns when the Butcher leaves');
+
+  s = table([{ battlefield: ['Dino DNA', ...lands('Forest', 7)], graveyard: ['Grizzly Bears'] }, {}]);
+  const ab = (name, i) => legalActions(s, 0).filter(a => a.type === 'activate' && a.id === find(s, name))[i];
+  s = drain(act(s, 0, ab('Dino DNA', 0)));
+  assert.equal(s.objs[find(s, 'Grizzly Bears', 'exile')].exiledWith, find(s, 'Dino DNA'));
+  s = drain(act(s, 0, ab('Dino DNA', 0)));
+  const dino = s.objs[s.battlefield.find(id => s.objs[id].token)];
+  assert.deepEqual([ch(s, dino).name, ch(s, dino).p, ch(s, dino).t, ch(s, dino).colors, ch(s, dino).subtypes, ch(s, dino).keywords.includes('Trample')], ['Grizzly Bears', 6, 6, ['G'], ['Dinosaur'], true]);
+
+  s = table([{ hand: ['Golgari Charm'], battlefield: ['Grizzly Bears', 'Hill Giant', 'Swamp', 'Forest'] }, { battlefield: ['Llanowar Elves'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Golgari Charm') });
+  s = resolve(passRound(answer(s, [2])));
+  assert.deepEqual([find(s, 'Grizzly Bears'), find(s, 'Hill Giant'), find(s, 'Llanowar Elves')].map(id => s.objs[id].regen || 0), [1, 1, 0]);
+});

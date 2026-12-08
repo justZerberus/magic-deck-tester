@@ -23,6 +23,13 @@ const creatureTypesOf = c => (c.keywords.includes('Changeling') ? ['*'] : c.subt
 
 // Card properties ("Creature.<prop>+<prop>"); value: (s, o, c, sa, arg) -> boolean.
 const PROPS = {
+  ExiledWithSource: (s, o, c, sa) => o.exiledWith != null && o.exiledWith === sa.src, // 406.6, 607.2a
+  IsImprinted: (s, o, c, sa) => (s.objs[sa.src]?.imprinted || []).includes(o.id),
+  EffectSource: (s, o, c, sa) => s.objs[sa.src]?.host === o.id,
+  RememberedPlayerCtrl: (s, o, c, sa) => (sa.remembered || []).includes(playerRef(o.ctrl)),
+  TargetedPlayerCtrl: (s, o, c, sa) => defined(s, sa, 'TargetedPlayer').includes(playerRef(o.ctrl)),
+  HasCounters: (s, o) => Object.values(o.counters || {}).some(n => n > 0),
+  enchanted: (s, o) => s.battlefield.some(id => s.objs[id].attachedTo === o.id && ch(s, s.objs[id]).subtypes.includes('Aura')),
   Permanent: (s, o, c) => ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker'].some(x => c.types.includes(x)), // 110.4: a permanent card (as a property)
   YouCtrl: (s, o, c, sa) => o.ctrl === sa.ctrl,
   OppCtrl: (s, o, c, sa) => o.ctrl !== sa.ctrl,
@@ -95,6 +102,7 @@ function cardProp(s, o, c, sa, p) {
     const ref = p.split(' ')[1], others = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean);
     r = others.some(x => { const a = creatureTypesOf(view(s, x)), b = creatureTypesOf(c); return a.some(t => t === '*' ? b.length : b.includes(t) || b.includes('*')); });
   }
+  else if (/^ThisTurnEntered(From_\w+)?$/.test(p)) { const from = p.split('_')[1]; r = o.entered?.[0] === s.turn.n && (!from || o.entered[1] === ZONES[from]); } // "entered (from …) this turn"
   else if (/^Triggered[A-Z]\w*$/.test(p)) r = defined(s, sa, p).includes(o.id); // "!TriggeredAttacker": not that object
   else throw new Error(`Valid-Eigenschaft nicht unterstützt: ${p}`);
   return neg ? !r : r;
@@ -174,6 +182,8 @@ function definedOne(s, sa, d) {
     case 'TargetedOwner': return [...new Set(tg.filter(r => !isPlayerRef(r)).map(r => obj(s, r)).filter(Boolean).map(o => playerRef(o.owner)))];
     case 'ParentTarget': return [...(sa.parentTargets?.() || [])];
     case 'Remembered': return [...(sa.remembered || [])];
+    case 'Imprinted': return [...(s.objs[sa.src]?.imprinted || [])];
+    case 'ExiledWith': return s.exile.filter(id => s.objs[id].exiledWith === sa.src);
     case 'ChosenCard': return [...(chosenOf(s, sa).cards || [])].filter(id => obj(s, id));
     case 'ChosenPlayer': return chosenOf(s, sa).player ? [chosenOf(s, sa).player] : [];
     case 'ReplacedCard': return sa.replaced ? [sa.replaced] : [];
@@ -190,7 +200,15 @@ function definedOne(s, sa, d) {
     case 'Player': return living(s).map(playerRef);
     case 'Opponent': case 'Player.Opponent': return opponents(s, sa.ctrl).map(playerRef);
     case 'Player.Other': case 'Player.NonYou': return opponents(s, sa.ctrl).map(playerRef);
-    default:
+    default: {
+      const zoned = d.match(/^Valid(\w*) (.+)$/); // "Valid Creature.YouCtrl", "ValidGraveyard Creature.YouOwn"
+      if (zoned) {
+        const z = zoned[1] === 'All' ? null : ZONES[zoned[1] || 'Battlefield'];
+        const ids = z == null ? Object.keys(s.objs).map(Number) : ['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : [...s[z]];
+        return ids.filter(id => valid(s, id, zoned[2], sa));
+      }
+      if (d.startsWith('AttachedBy ')) return definedOne(s, sa, d.slice(11)).map(id => obj(s, id)?.attachedTo).filter(x => x != null); // what those are attached to
+    }
       if (/^Player[.+]/.test(d)) return living(s).filter(seat => playerMatch(s, seat, sa, 'Player', d.split(/[.+]/).slice(1))).map(playerRef); // "Player.IsRemembered"
       throw new Error(`Defined nicht unterstützt: ${d}`);
   }
@@ -324,7 +342,8 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount');
 support('valid:sharesCreatureTypeWith', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
-  ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`));
+  ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`), 'valid:ThisTurnEntered', 'valid:ThisTurnEnteredFrom', 'defined:Imprinted', 'defined:ExiledWith', 'defined:AttachedBy',
+  ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`));
 
 // --- conditions ----------------------------------------------------------------------------------------------------
 export const ZONES = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };

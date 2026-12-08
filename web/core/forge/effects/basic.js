@@ -46,6 +46,7 @@ effect('Mana', ['Produced', 'Amount', 'RestrictValid'], (s, sa, p) => {
 
 effect('Cleanup', ['ClearRemembered', 'ClearImprinted', 'ClearChosenCard', 'ClearChosenType'], (s, sa, p) => {
   if (p.ClearRemembered) sa.remembered = [];
+  if (p.ClearImprinted && s.objs[sa.src]) s.objs[sa.src].imprinted = [];
 });
 
 // 603.7: delayed triggered abilities ("at the beginning of the next end step, …").

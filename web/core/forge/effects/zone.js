@@ -13,7 +13,7 @@ const Z = { Library: 'library', Hand: 'hand', Graveyard: 'graveyard', Battlefiel
 const zones = v => (v || '').split(',').map(z => Z[z.trim()]).filter(Boolean);
 
 function moveOpts(s, sa, p) {
-  return { tapped: p.Tapped === 'True', pos: p.LibraryPosition === '-1' ? 'bottom' : 'top', ctrl: p.GainControl ? sa.ctrl : undefined };
+  return { tapped: p.Tapped === 'True', pos: p.LibraryPosition === '-1' ? 'bottom' : 'top', ctrl: p.GainControl ? sa.ctrl : undefined, by: sa.src };
 }
 
 function moveAll(s, sa, p, ids) {
@@ -28,6 +28,7 @@ function moveAll(s, sa, p, ids) {
     if (n && p.WithCountersType) for (const type of p.WithCountersType.split(',')) addCounters(s, n.id, type.trim(), amount(s, sa, p.WithCountersAmount ?? 1));
   }
   if (p.RememberChanged) sa.remembered.push(...out);
+  if (p.Imprint && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...out); // the source remembers them across its abilities
   if (p.Duration === 'UntilHostLeavesPlay' && out.length) s.effects.push({ ts: s.ts++, ids: [], mod: {}, back: { host: sa.src, cards: out.map((id, i) => ({ id, from: from[i] })) } }); // 610.3
   const live = out.filter(id => s.objs[id]?.zone === 'battlefield');
   if (p.StaticEffect && live.length) s.effects.push({ ts: s.ts++, ids: live, mod: modOf(s, sa, svarParams(sa.svars[p.StaticEffect])), until: null }); // "that creature is a Vampire in addition …"
@@ -40,7 +41,7 @@ function moveAll(s, sa, p, ids) {
   return out;
 }
 
-effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal',
+effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal', 'Imprint',
   'RememberChanged', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Reorder', 'ForgetChanged', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration'], (s, sa, p) => {
   const origins = zones(p.Origin);
@@ -82,7 +83,7 @@ function pickDefault(s, ids, n) {
   return [...first, ...rest].slice(0, n);
 }
 
-effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition'], (s, sa, p) => {
+effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint'], (s, sa, p) => {
   const origins = zones(p.Origin), whose = p.Defined || p.ValidTgts ? affectedPlayers(s, sa, p) : null; // "target player's graveyard"
   const ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.filter(pl => !whose || whose.includes(pl.seat)).flatMap(pl => pl[z])
     : s[z].filter(id => !whose || whose.includes(s.objs[id].ctrl))))

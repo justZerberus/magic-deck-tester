@@ -55,12 +55,12 @@ effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'Destina
     const dest = ZONES[p.DestinationZone || 'Hand'], moved = [];
     for (const id of pick) {
       if (dest === 'library') { place(s, seat, [id], p.LibraryPosition === '-1' ? 'bottom' : 'top'); continue; }
-      const o = move(s, id, dest, { tapped: p.Tapped === 'True' });
+      const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src });
       if (o) moved.push(o.id);
     }
     if (p.RememberChanged) sa.remembered.push(...moved);
     const rest = cards.filter(id => !pick.includes(id)), dest2 = ZONES[p.DestinationZone2 || 'Library'];
-    if (dest2 !== 'library') { for (const id of rest) move(s, id, dest2); continue; }
+    if (dest2 !== 'library') { for (const id of rest) move(s, id, dest2, { by: sa.src }); continue; }
     const where = (p.LibraryPosition2 ?? '-1') === '-1' ? 'bottom' : 'top';
     if (p.RestRandomOrder === 'True') shuffle(s, rest);
     place(s, seat, p.RestRandomOrder === 'True' ? rest : order(s, sa.ctrl, rest, where === 'top' ? 'Reihenfolge oben' : 'Reihenfolge unten'), where);
