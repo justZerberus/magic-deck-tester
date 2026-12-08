@@ -1117,3 +1117,22 @@ test('blocks: one of two additional costs (Bone Shards), entwine (702.42, Barbed
   assert.equal(s.players[1].graveyard.length, 1);
   assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 5, '{2}{R} + {2}');
 });
+
+test('blocks: dash (702.109, Alesha\'s Vanguard) and warp (702.185, Bygone Colossus)', () => {
+  let s = table([{ hand: ['Alesha\'s Vanguard'], battlefield: lands('Swamp', 3) }, {}]);
+  const dash = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Dash');
+  s = drain(act(s, 0, dash));
+  const orc = find(s, 'Alesha\'s Vanguard', 'battlefield');
+  assert.ok(ch(s, s.objs[orc]).keywords.includes('Haste'));
+  s = drain(toStep(s, 0, 'end'));
+  assert.deepEqual(s.players[0].hand.map(id => ch(s, s.objs[id]).name), ['Alesha\'s Vanguard'], 'back to hand at the end step');
+
+  s = table([{ hand: ['Bygone Colossus'], battlefield: lands('Wastes', 9) }, {}]);
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Warp')));
+  s = drain(toStep(s, 0, 'end'));
+  const ex = find(s, 'Bygone Colossus', 'exile');
+  assert.ok(ex != null && s.objs[ex].warped === 1, 'exiled at the end step');
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast' && a.id === ex), 'not this turn');
+  s = toStep(toStep(s, 1, 'main1'), 0, 'main1');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === ex && !a.alt), 'from exile on a later turn, for its mana cost');
+});

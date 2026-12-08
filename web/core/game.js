@@ -15,7 +15,7 @@ import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from 
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool } from './mana.js';
 import { parseCost, manaOf, tapsSelf, COST_KINDS } from './costs.js';
 import { manual, editError, applyEdits } from './manual.js';
-import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf } from './forge/ability.js';
+import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf, atEOT } from './forge/ability.js';
 export { treeOf };
 import { defined, conditionsHold } from './forge/eval.js';
 import { valid, amount } from './forge/eval.js';
@@ -310,7 +310,7 @@ export function spellOptions(s, o) {
     const enchant = face.keywords.find(k => k.startsWith('Enchant:'));
     const abs = isPermanentFace(face) ? [sp.find(([p]) => p.SP === 'Attach')?.[1] ?? (enchant ? `K:${enchant}` : null)] : sp.map(([, k]) => k);
     for (const ab of abs) {
-      out.push({ type: 'cast', face: f, ab, zone: o.prepareOf != null ? 'exile' : 'hand' });
+      out.push({ type: 'cast', face: f, ab, zone: o.prepareOf != null || o.warped != null ? 'exile' : 'hand' });
       for (const a of [...kwAltCosts(face.keywords), ...ownAltCosts(face)]) out.push({ type: 'cast', face: f, ab, zone: a.zone || 'hand', alt: a.alt });
       if (d.mode === 'Adventure' && f === 0) out.push({ type: 'cast', face: 0, ab, zone: 'exile', adventure: true }); // 716.3d: not as an Adventure again
     }
@@ -342,6 +342,7 @@ function castable(s, seat, o, opt, may) {
   else if (!(o.owner === seat && o.zone === opt.zone) && !(opt.zone === 'hand' && !opt.alt && mayPlay(s, seat, o.id, may))) return false; // 601.3b
   if (opt.adventure && !o.onAdventure) return false;
   if (opt.alt === 'Foretell' && !(o.foretold < s.turn.n)) return false; // 702.143a: a later turn
+  if (o.zone === 'exile' && o.warped != null && !(o.warped < s.turn.n)) return false; // 702.185a: after the current turn
   if (opt.alt === 'Plot' && !(o.plotted < s.turn.n && sorceryTime(s, seat))) return false; // 702.170d: a later turn, main phase, empty stack
   if (cantBeCast(s, seat, o.id)) return false; // 101.2
   const face = def(o.def).faces[opt.face];
@@ -764,6 +765,8 @@ function resolveTop(s) {
     if (so.alt === 'Evoke') carry.evoked = true;
     if (face.keywords.some(k => k.startsWith('Echo:'))) carry.echoDue = true; // 702.30a
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
+    if (n && so.alt === 'Dash') { s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null }); atEOT(s, sa, 'Hand', [n.id]); } // 702.109a
+    if (n && so.alt === 'Warp') atEOT(s, sa, 'Warp', [n.id]); // 702.185a
     const passive = (d.gaps || []).filter(g => g.face === (so.face || 0) && !/^(\d+:)?A\d+$/.test(g.part)); // abilities ask when used; statics and triggers can't
     if (n && passive.length) log(s, `⚠ ${face.name}: von Hand – ${passive.map(g => g.text).join(' · ')}`);
     const root = so.ab && paramsOf(face, so.ab);
@@ -1008,7 +1011,7 @@ function actionsOf(s, seat) {
   const p = s.players[seat];
   const may = mayPlayStatics(s);
   const others = may.length ? [...s.exile, ...s.players.filter(x => x !== p).flatMap(x => x.graveyard), ...s.players.map(x => x.library[0]).filter(id => id != null)] : []; // 601.3b: cards you may play from elsewhere (top of a library: Courser of Kruphix)
-  const adventures = s.exile.filter(id => (s.objs[id].onAdventure || s.objs[id].prepareOf != null || s.objs[id].foretold != null || s.objs[id].plotted != null) && s.objs[id].owner === seat && !others.includes(id)); // 716.3d, 723.3c, 702.143a, 702.170d
+  const adventures = s.exile.filter(id => (s.objs[id].onAdventure || s.objs[id].prepareOf != null || s.objs[id].foretold != null || s.objs[id].plotted != null || s.objs[id].warped != null) && s.objs[id].owner === seat && !others.includes(id)); // 716.3d, 723.3c, 702.143a, 702.170d
   for (const id of [...p.hand, ...p.graveyard, ...s.command.filter(id => s.objs[id].owner === seat), ...others, ...adventures]) {
     const o = faceUp(s.objs[id]);
     for (const opt of spellOptions(s, o)) {

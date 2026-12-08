@@ -47,6 +47,7 @@ function moveAll(s, sa, p, ids) {
     if (n && p.WithCountersType) for (const type of p.WithCountersType.split(',')) addCounters(s, n.id, type.trim(), amount(s, sa, p.WithCountersAmount ?? 1));
   }
   if (p.RememberChanged) sa.remembered.push(...out);
+  if (p.Warped) for (const id of out) s.objs[id].warped = s.turn.n; // 702.185a: castable after this turn
   if (p.Unearth) for (const id of out.filter(x => s.objs[x]?.zone === 'battlefield')) { // 702.84a
     s.objs[id].unearthed = true;
     s.effects.push({ ts: s.ts++, ids: [id], mod: { AddKeyword: ['Haste'] }, until: null });
@@ -78,7 +79,7 @@ function moveAll(s, sa, p, ids) {
 
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal', 'Imprint',
   'RememberChanged', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
-  'ShareLandType', 'Reorder', 'ForgetChanged', 'AtEOT', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
+  'ShareLandType', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames',
   'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'TargetsWithDefinedController', 'NoShuffle'], (s, sa, p) => {
   // shortcut: OriginAlternative zones are always searched together with Origin (Forge asks first), fine for "library and/or graveyard"

@@ -223,7 +223,7 @@ function nodeGaps(face, key, p) {
 /** Hooks set by game.js: "… unless [player] pays [cost]" (118.12) and casting a spell during resolution (Play). */
 const BACK = 'DB$ ChangeZone | Defined$ DelayTriggerRemembered | Origin$ Battlefield | Destination$';
 const AT_EOT = { Sacrifice: 'DB$ SacrificeAll | Defined$ DelayTriggerRemembered', SacrificeCtrl: 'DB$ SacrificeAll | Defined$ DelayTriggerRemembered',
-  Destroy: 'DB$ Destroy | Defined$ DelayTriggerRemembered', Exile: `${BACK} Exile`, Hand: `${BACK} Hand`, Library: `${BACK} Library | Shuffle$ True` };
+  Destroy: 'DB$ Destroy | Defined$ DelayTriggerRemembered', Exile: `${BACK} Exile`, Warp: `${BACK} Exile | Warped$ True`, Hand: `${BACK} Hand`, Library: `${BACK} Library | Shuffle$ True` };
 /** AtEOT$ "Sacrifice", "Exile", "YourExile", "SacrificeCombat", "ExileUpkeep" …: a delayed trigger (603.7) at the next end step (yours), end of combat or upkeep. */
 export function atEOT(s, sa, where, ids) {
   if (!where || !ids.length) return;
