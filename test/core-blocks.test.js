@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault } from '../web/core/game.js';
 import { ch } from '../web/core/state.js';
-import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter } from '../web/core/ops.js';
+import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { valid, amount, defined } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
@@ -1508,4 +1508,26 @@ test('blocks: phasing and "your life total can\'t change" (Teferi\'s Protection 
   for (let i = 0; i < 12 && m.turn.step !== 'main1'; i++) m = m.decision ? answerDefault(m) : pass(m);
   assert.equal(m.turn.active, 1);
   assert.deepEqual(m.battlefield.map(id => m.objs[id].tapped), [false, false, false]);
+});
+
+test('blocks: Reanimate (RememberLKI), War Room (Commander only), draw triggers (Orcish Bowmasters, Faerie Mastermind), first attack (Aurelia)', () => {
+  let r = table([{ hand: ['Reanimate'], battlefield: ['Swamp'] }, { graveyard: ['Grizzly Bears'] }]);
+  r = drain(act(r, 0, { type: 'cast', id: find(r, 'Reanimate') }));
+  assert.deepEqual([r.players[0].life, r.objs[find(r, 'Grizzly Bears')].ctrl], [38, 0], 'loses life equal to its mana value');
+  const w = table([{ battlefield: ['War Room', ...lands('Wastes', 3)], library: ['Island'] }, {}]);
+  assert.ok(legalActions(w, 0).some(a => a.type === 'activate' && a.id === find(w, 'War Room')));
+
+  let b = table([{ battlefield: ['Orcish Bowmasters', 'Faerie Mastermind'], library: lands('Island', 2) }, { library: lands('Island', 3) }], { active: 1, step: 'upkeep' });
+  for (let i = 0; i < 4 && b.turn.step !== 'main1'; i++) b = b.decision ? answerDefault(b) : pass(b);
+  assert.ok(!b.log.some(l => l.startsWith('Auslöser')), 'the first card in the draw step: nothing');
+  draw(b, 1, 1);
+  b = drain(b);
+  assert.deepEqual(b.log.filter(l => l.startsWith('Auslöser')).sort(), ['Auslöser: Faerie Mastermind', 'Auslöser: Orcish Bowmasters']);
+  assert.equal(b.players[0].hand.length, 1);
+
+  let a = table([{ battlefield: ['Aurelia, the Warleader'] }, {}], { step: 'begincombat' });
+  const au = find(a, 'Aurelia, the Warleader');
+  for (let i = 0; i < 40 && a.turn.step !== 'main2'; i++) a = a.decision?.ask.kind === 'attackers' ? answer(a, [{ id: au, target: 'p1' }]) : a.decision ? answerDefault(a) : pass(a);
+  assert.equal(a.players[1].life, 34, 'two combats');
+  assert.equal(a.log.filter(l => l === 'Auslöser: Aurelia, the Warleader').length, 1, 'only the first attack each turn');
 });

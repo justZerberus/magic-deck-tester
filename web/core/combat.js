@@ -68,8 +68,9 @@ export function declareAttackers(s) {
     tapped = tapAll();
   }
   for (const { id, target } of decl) s.combat.attackers[id] = { target: isPlayerRef(target) ? target : +target, blockers: [], blocked: false };
+  const before = new Set((thisTurn(s).attacked || []).map(([id]) => id));
   (thisTurn(s).attacked ||= []).push(...decl.map(d => [+d.id, a])); // Count$AttackersDeclared
-  for (const { id, target } of decl) s.events.push({ type: 'Attacks', attacker: +id, target: s.combat.attackers[id].target, defender: defenderOf(s, s.combat.attackers[id].target), count: decl.length }); // 508.1m
+  for (const { id, target } of decl) s.events.push({ type: 'Attacks', attacker: +id, target: s.combat.attackers[id].target, defender: defenderOf(s, s.combat.attackers[id].target), count: decl.length, first: !before.has(+id) }); // 508.1m
   if (decl.length) {
     s.events.push({ type: 'AttackersDeclared', attackers: decl.map(d => +d.id), player: a });
     log(s, `${s.players[a].name} greift mit ${decl.length} Kreatur(en) an`);

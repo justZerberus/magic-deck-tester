@@ -42,7 +42,7 @@ function moveAll(s, sa, p, ids) {
   for (const id of ids) {
     if (tf && def(s.objs[id]?.def)?.mode !== 'DoubleFaced') continue; // 712.11a: a card that isn't double-faced stays where it is
     const old = s.objs[id]?.zone, n = move(s, id, dest, { ...moveOpts(s, sa, p), pos, face: tf ? 1 : undefined });
-    if (n) { out.push(n.id); from.push(old); }
+    if (n) { out.push(n.id); from.push(old); if (p.RememberLKI) sa.remembered.push(id); } // the card as it last was (LKI)
     // shortcut: the counters are put on right after the move, not as it enters (122.6); same events, but an "enters" replacement can't see them yet
     if (n && p.WithCountersType) for (const type of p.WithCountersType.split(',')) addCounters(s, n.id, type.trim(), amount(s, sa, p.WithCountersAmount ?? 1));
   }
@@ -79,7 +79,7 @@ function moveAll(s, sa, p, ids) {
 }
 
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'Reveal', 'Imprint',
-  'RememberChanged', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
+  'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames',
   'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'TargetsWithDefinedController', 'NoShuffle'], (s, sa, p) => {

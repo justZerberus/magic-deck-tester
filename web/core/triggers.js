@@ -51,9 +51,9 @@ const lastTurnOk = (s, t) => (!t.WerewolfTransformCondition || s.turn.lastSpells
   && (!t.WerewolfUntransformCondition || s.turn.lastSpells?.some(n => n >= 2)); // "if a player cast two or more spells last turn"
 mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep', 'WerewolfTransformCondition', 'WerewolfUntransformCondition'], 'Phase', (s, t, ev, ctx) => !(t.FirstUpkeep === 'True' && ev.extra) && lastTurnOk(s, t) &&
   (t.Phase || 'Upkeep').split(',').some(p => PHASES[ev.step].includes(p.trim())) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
-mode('Attacks', ['ValidCard', 'Attacked', 'Alone'], 'Attacks', (s, t, ev, ctx) => {
+mode('Attacks', ['ValidCard', 'Attacked', 'Alone', 'FirstAttack'], 'Attacks', (s, t, ev, ctx) => {
   if (!v(s, ev.attacker, t.ValidCard, ctx) || (t.Attacked && !v(s, ev.target, t.Attacked, ctx))) return null;
-  if (t.Alone && ev.count !== 1) return null;
+  if ((t.Alone && ev.count !== 1) || (t.FirstAttack === 'True' && !ev.first)) return null; // "attacks for the first time each turn"
   return { Attacker: [ev.attacker], AttackerLKICopy: [ev.attacker], Card: [ev.attacker], Defender: [ev.target], DefendingPlayer: [playerRef(ev.defender)], Attacked: [ev.target] };
 });
 mode('AttackersDeclared', ['AttackingPlayer', 'ValidAttackers'], 'AttackersDeclared', (s, t, ev, ctx) => {
@@ -105,7 +105,8 @@ mode('DamageDealtOnce', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageD
   return ds.length ? { Source: [ds[0].source], SourceLKICopy: [ds[0].source], Card: [ds[0].source], Targets: ds.map(d => d.target), Target: ds.map(d => d.target), DamageAmount: sum(ds), Amount: sum(ds) } : null;
 });
 mode('BecomeMonarch', ['ValidPlayer'], 'BecomeMonarch', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
-mode('Drawn', ['ValidCard', 'Number'], 'Drawn', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.Number || +t.Number === ev.number) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
+mode('Drawn', ['ValidCard', 'ValidPlayer', 'Number', 'FirstCardInDrawStep'], 'Drawn', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.Number || +t.Number === ev.number)
+  && (!t.FirstCardInDrawStep || (t.FirstCardInDrawStep === 'True') === !!ev.firstInStep) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('LifeGained', ['ValidPlayer'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('LifeLost', ['ValidPlayer'], 'LifeLost', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('Sacrificed', ['ValidCard', 'ValidPlayer'], 'Sacrificed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));

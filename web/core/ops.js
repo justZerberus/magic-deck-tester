@@ -8,12 +8,13 @@ export const isPlayerRef = r => typeof r === 'string' && r[0] === 'p';
 export const seatOf = r => +r.slice(1);
 export { P as playerRef };
 
-export function draw(s, seat, n = 1) {
+/** stepDraw: the draw of the draw step (504.1); its first card is "the first one they draw in their draw step". */
+export function draw(s, seat, n = 1, stepDraw = false) {
   const p = s.players[seat];
   for (let i = 0; i < n; i++) {
     if (!p.library.length) { p.drewEmpty = true; continue; } // 704.5b
     const c = move(s, p.library[0], 'hand');
-    if (c) s.events.push({ type: 'Drawn', card: c.id, player: seat, number: (p.drawn = (p.drawn || 0) + 1) });
+    if (c) s.events.push({ type: 'Drawn', card: c.id, player: seat, number: (p.drawn = (p.drawn || 0) + 1), firstInStep: stepDraw && i === 0 });
   }
 }
 
