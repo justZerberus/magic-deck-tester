@@ -112,6 +112,17 @@ function computeStatics(s, mode) {
         try { if (conditionsHold(s, sa, st)) out.push({ src: o, st, sa }); } catch { /* unsupported condition: inactive */ }
       }
     }
+    // 613.1f: statics granted by Continuous statics (AddStaticAbility$), with the svars of the granting card; not granted further
+    for (const g of (mode === 'Continuous' ? [...out] : activeStatics(s, 'Continuous')).filter(x => x.st.AddStaticAbility && !x.granted)) {
+      try {
+        for (const id of affectedBy(s, g)) for (const name of g.st.AddStaticAbility.split(/\s*[&,]\s*/)) {
+          const st = svarParams(g.sa.svars?.[name] || ''), o = s.objs[id];
+          if (!st || (st.Mode !== mode && !st.Mode?.split(',').includes(mode))) continue;
+          const sa = runtime(s, { src: id, ctrl: o.ctrl, def: o.def, face: o.face, ability: true, extraSvars: g.sa.svars });
+          try { if (conditionsHold(s, sa, st)) out.push({ src: o, st, sa, granted: true }); } catch { /* unsupported condition: inactive */ }
+        }
+      } catch { /* unsupported Affected: grants nothing */ }
+    }
     const lost = new Set(out.filter(x => x.st.RemoveAllAbilities === 'True').flatMap(x => affectedBy(s, x))); // 613.1f
     return lost.size ? out.filter(x => !lost.has(x.src.id)) : out;
   } finally { busy--; }
@@ -154,7 +165,7 @@ export const maxHandSize = (s, seat) => (playerStatics(s, seat).some(x => x.st.S
 
 support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 'EffectZone', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness',
   'AddKeyword', 'RemoveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes',
-  'RemoveAllAbilities', 'CharacteristicDefining', 'AddHiddenKeyword', 'AdjustLandPlays', 'SetMaxHandSize', 'AddSVar', 'AddAbility', 'AddTrigger'].map(p => `static:Continuous.${p}`),
+  'RemoveAllAbilities', 'CharacteristicDefining', 'AddHiddenKeyword', 'AdjustLandPlays', 'SetMaxHandSize', 'AddSVar', 'AddAbility', 'AddTrigger', 'AddStaticAbility'].map(p => `static:Continuous.${p}`),
   'static:*.EffectZone');
 
 // --- statics outside the layer system ----------------------------------------------------------------------------

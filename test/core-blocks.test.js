@@ -1153,3 +1153,11 @@ test('blocks: damage redirected to a permanent (DamageTarget$, Empyrial Archange
   assert.equal(s.players[0].life, 40);
   assert.equal(s.objs[find(s, 'Empyrial Archangel')].damage, 2, 'dealt to the Archangel instead');
 });
+
+test('blocks: granted static abilities (AddStaticAbility$, Sedge Sliver)', () => {
+  let s = table([{ battlefield: ['Sedge Sliver', 'Swamp'] }, {}]);
+  s = pass(s);
+  assert.equal(ch(s, s.objs[find(s, 'Sedge Sliver')]).p, 3, '+1/+1 as long as you control a Swamp');
+  s = table([{ battlefield: ['Sedge Sliver', 'Mountain'] }, {}]);
+  assert.equal(ch(s, s.objs[find(s, 'Sedge Sliver')]).p, 2);
+});
