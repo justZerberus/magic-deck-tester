@@ -121,12 +121,14 @@ function Pay({ v, q, answer }) {
 
 function Attackers({ v, q, answer }) {
   const [decl, setDecl] = useState(q.default || []);
-  const targets = q.options[0]?.targets || [];
+  const targets = q.options.flatMap(o => o.targets).filter((t, i, a) => a.findIndex(x => same(x, t)) === i); // 508.1c: not every creature can attack everything
   const [tgt, setTgt] = useState(targets[0]);
+  const can = o => o.targets.some(x => same(x, tgt));
   const target = id => decl.find(x => same(x.id, id))?.target;
   const flip = id => {
     const o = q.options.find(x => same(x.id, id)), t = target(id);
     if (t != null && same(t, tgt)) { if (!o.must) setDecl(decl.filter(x => !same(x.id, id))); return; } // 508.1d: must attack if able
+    if (!can(o)) return;
     setDecl([...decl.filter(x => !same(x.id, id)), { id, target: tgt }]);
   };
   const count = t => decl.filter(x => same(x.target, t)).length;
@@ -135,7 +137,7 @@ function Attackers({ v, q, answer }) {
       ${nameOf(v, t)}${isP(t) ? ` (❤ ${v.players[+t.slice(1)].life})` : ''}${count(t) ? ` ⚔${count(t)}` : ''}</button>`)}</div>
     <div class="grid">${q.options.map(o => html`<${CardView} key=${o.id} v=${v} id=${o.id} sel=${target(o.id) != null}
       tag=${target(o.id) != null ? `⚔ ${nameOf(v, target(o.id))}` : o.must ? 'muss angreifen' : null} onClick=${flip} />`)}</div>
-    <div class="row"><button onClick=${() => setDecl([...decl, ...q.options.filter(o => target(o.id) == null).map(o => ({ id: o.id, target: tgt }))])}>Alle übrigen → ${nameOf(v, tgt)}</button></div>
+    <div class="row"><button onClick=${() => setDecl([...decl, ...q.options.filter(o => target(o.id) == null && can(o)).map(o => ({ id: o.id, target: tgt }))])}>Alle übrigen → ${nameOf(v, tgt)}</button></div>
     <${Confirm} onClick=${() => answer(decl)}>${decl.length ? `Angreifen (${decl.length})` : 'Nicht angreifen'}</${Confirm}>`;
 }
 

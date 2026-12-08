@@ -4,7 +4,7 @@ import { ch, is, hasKw, opponents, apnap, sick, log } from './state.js';
 import { ask } from './ask.js';
 import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom } from './ops.js';
 import { support } from './forge/registry.js';
-import { cantBlock, cantBeBlockedBy, mustAttack } from './statics.js';
+import { cantBlock, cantBeBlockedBy, mustAttack, cantAttack } from './statics.js';
 import { valid } from './forge/eval.js';
 
 // Keywords the rules code handles (combat, targeting, damage, state-based actions, timing).
@@ -38,14 +38,15 @@ export function declareAttackers(s) {
   const a = s.turn.active;
   s.combat = { attackers: {}, blockers: {}, dealtFirst: [] };
   if (s.players[a].lost) return;
-  const cands = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === a && canAttack(s, o));
-  const targets = attackTargets(s, a);
-  if (!cands.length || !targets.length) return;
-  const must = cands.filter(o => mustAttack(s, o.id)).map(o => o.id); // 508.1d: requirements, as many as possible
-  const decl = ask(s, { seat: a, kind: 'attackers', prompt: 'Angreifer bestimmen', options: cands.map(o => ({ id: o.id, targets, must: must.includes(o.id) })),
-    default: must.map(id => ({ id, target: targets[0] })),
+  const all = attackTargets(s, a);
+  const cands = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === a && canAttack(s, o))
+    .map(o => ({ id: o.id, targets: all.filter(t => !cantAttack(s, o.id, t)) })).filter(x => x.targets.length); // 508.1c restrictions
+  if (!cands.length) return;
+  const must = cands.filter(x => mustAttack(s, x.id)).map(x => x.id); // 508.1d: requirements, as many as possible
+  const decl = ask(s, { seat: a, kind: 'attackers', prompt: 'Angreifer bestimmen', options: cands.map(x => ({ ...x, must: must.includes(x.id) })),
+    default: must.map(id => ({ id, target: cands.find(x => x.id === id).targets[0] })),
     validate: v => (!Array.isArray(v) ? 'Liste erwartet'
-      : v.some(x => !cands.some(o => String(o.id) === String(x.id)) || !targets.map(String).includes(String(x.target))) ? 'ungültiger Angreifer oder ungültiges Ziel'
+      : v.some(x => !cands.find(o => String(o.id) === String(x.id))?.targets.map(String).includes(String(x.target))) ? 'ungültiger Angreifer oder ungültiges Ziel'
       : new Set(v.map(x => String(x.id))).size !== v.length ? 'doppelt'
       : must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich' : null) });
   for (const { id, target } of decl) {

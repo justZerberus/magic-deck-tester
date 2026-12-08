@@ -185,7 +185,7 @@ function bot(v, level) {
 
   function attackers(q) {
     const cands = q.options.map(o => o.id).filter(id => P(id) > 0 || q.options.find(o => o.id === id).must);
-    const players = q.options[0]?.targets.filter(r => typeof r === 'string') || [];
+    const players = [...new Set(q.options.flatMap(o => o.targets))].filter(r => typeof r === 'string');
     const through = (seat, ids) => { // damage that gets past this opponent's untapped blockers (the biggest attackers get blocked)
       const pw = ids.map(P).sort((a, b) => b - a);
       return pw.slice(untappedBlockers(seat).length).reduce((n, p) => n + p, 0);
@@ -202,7 +202,7 @@ function bot(v, level) {
       else if (!killedBy(id, main, true)) to = main;
       else if (hard) to = opps.find(p => players.includes(`p${p}`) && !killedBy(id, p, true)) ?? null; // spread: someone it can attack safely
       if (to == null && o.must) to = main;
-      if (to != null && cands.includes(id)) out.push({ id, target: players.includes(`p${to}`) ? `p${to}` : o.targets[0] });
+      if (to != null && cands.includes(id)) out.push({ id, target: o.targets.includes(`p${to}`) ? `p${to}` : o.targets[0] });
       else if (o.must) out.push({ id, target: o.targets[0] });
     }
     if (hard && lethal == null) { // keep blockers back if the strongest opponent could otherwise kill the bot next turn

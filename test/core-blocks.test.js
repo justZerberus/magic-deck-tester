@@ -322,3 +322,24 @@ test('blocks: copies (707): enter as a copy (Clone), populate (Coursers\' Accord
   const tok = s.objs[dogs.find(id => s.objs[id].token)];
   assert.ok(!ch(s, tok).supertypes.includes('Legendary') && ch(s, tok).keywords.includes('Haste'));
 });
+
+test('blocks: cost increases (601.2f, Sphere of Resistance, Thalia), "can\'t cast more than one spell each turn" (Rule of Law)', () => {
+  const castable = (s, name) => legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, name));
+  let s = table([{ hand: ['Grizzly Bears', 'Shock'], battlefield: ['Sphere of Resistance', 'Thalia, Guardian of Thraben', 'Forest', 'Mountain'] }, {}]);
+  assert.ok(!castable(s, 'Grizzly Bears'), '{1}{G} + {1}');
+  assert.ok(!castable(s, 'Shock'), '{R} + {1} + {1}');
+  s = table([{ hand: ['Grizzly Bears', 'Shock'], battlefield: ['Sphere of Resistance', 'Thalia, Guardian of Thraben', 'Forest', 'Mountain', 'Mountain'] }, {}]);
+  assert.ok(castable(s, 'Grizzly Bears') && castable(s, 'Shock'));
+
+  s = table([{ hand: ['Grizzly Bears', 'Llanowar Elves'], battlefield: ['Rule of Law', ...lands('Forest', 4)] }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Llanowar Elves') }));
+  assert.ok(!castable(s, 'Grizzly Bears'), 'one spell each turn');
+});
+
+test('blocks: attack restrictions (508.1c): Moat, "can\'t attack unless defending player controls an Island" (Deep-Sea Serpent)', () => {
+  const declare = s => { while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s); return s.decision.ask.options.map(o => [o.id, o.targets]); };
+  let s = table([{ battlefield: ['Deep-Sea Serpent', 'Grizzly Bears'] }, { battlefield: ['Island'] }, { battlefield: ['Forest'] }], { step: 'begincombat' });
+  assert.deepEqual(declare(s), [[find(s, 'Deep-Sea Serpent'), ['p1']], [find(s, 'Grizzly Bears'), ['p1', 'p2']]], 'the Serpent only attacks the player with an Island');
+  s = table([{ battlefield: ['Serra Angel', 'Grizzly Bears', 'Moat'] }, {}], { step: 'begincombat' });
+  assert.deepEqual(declare(s), [[find(s, 'Serra Angel'), ['p1']]], 'without flying they can\'t attack');
+});

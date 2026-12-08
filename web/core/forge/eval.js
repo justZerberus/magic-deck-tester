@@ -107,6 +107,7 @@ function playerMatch(s, seat, sa, head, props) {
   for (const pr of props) {
     if (pr === 'Opponent' || pr === 'OppNotYou' || pr === 'NonYou' || pr === 'Other') { if (seat === sa.ctrl) return false; }
     else if (pr === 'You') { if (seat !== sa.ctrl) return false; }
+    else if (pr === 'Active') { if (seat !== s.turn.active) return false; }
     else if (pr === 'IsRemembered') { if (!(sa.remembered || []).includes(playerRef(seat))) return false; }
     else if (pr === 'Chosen') { if (chosenOf(s, sa).player !== playerRef(seat)) return false; }
     else if (pr === 'EnchantedBy') { if (s.objs[sa.src]?.attachedTo !== `p${seat}`) return false; } // an Aura with enchant player

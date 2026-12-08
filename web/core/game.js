@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf } from './triggers.js';
 import { cantUntap } from './replace.js';
-import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts } from './statics.js';
+import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool } from './mana.js';
@@ -331,6 +331,7 @@ function castable(s, seat, o, opt, may) {
   if (o.zone === 'command') { if (o.owner !== seat || !s.cards[o.card]?.commander || opt.alt) return false; } // 903.8
   else if (!(o.owner === seat && o.zone === opt.zone) && !(opt.zone === 'hand' && !opt.alt && mayPlay(s, seat, o.id, may))) return false; // 601.3b
   if (opt.adventure && !o.onAdventure) return false;
+  if (cantBeCast(s, seat, o.id)) return false; // 101.2
   const face = def(o.def).faces[opt.face];
   if (!timingOk(s, seat, o, face)) return false;
   if (opt.alt?.startsWith('S') && !altCostUsable(s, seat, o.id, face.statics[+opt.alt.slice(1)])) return false;
@@ -463,6 +464,10 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
 
 /** 601.2f: the cost minus n generic mana (never below zero). */
 function reduceGeneric(parts, n) {
+  if (n < 0) { // 601.2f: cost increases (applied before reductions; costReduction already netted them)
+    const m = parts.find(p => p.kind === 'mana');
+    return m ? parts.map(p => (p === m ? { ...p, syms: [...p.syms, String(-n)] } : p)) : [{ kind: 'mana', syms: [String(-n)] }, ...parts];
+  }
   if (!(n > 0)) return parts;
   return parts.map(p => {
     if (p.kind !== 'mana') return p;
