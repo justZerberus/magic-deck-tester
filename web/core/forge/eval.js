@@ -27,6 +27,7 @@ const PROPS = {
   IsSuspected: (s, o) => s.effects.some(e => e.suspect && e.ids.includes(o.id)), // 701.60
   IsSolved: (s, o) => !!o.solved, // 702.169
   foretold: (s, o) => o.foretold != null, // 702.143
+  PartnerOfSource: (s, o, c, sa) => ch(s, obj(s, sa.src) || {}).keywords?.some(k => k === `Partner with:${c.name}` || k.startsWith(`Partner with:${c.name}:`)), // 702.124j: the named partner
   IsMonstrous: (s, o) => o.monstrous != null, monstrous: (s, o) => o.monstrous != null, // 701.37b
   goaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)), // 701.15
   IsGoaded: (s, o) => s.effects.some(e => e.goad != null && e.ids.includes(o.id)),

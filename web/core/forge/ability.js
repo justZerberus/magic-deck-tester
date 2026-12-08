@@ -157,7 +157,7 @@ function divide(s, targets, total, seat) {
 export const share = (sa, p, ref, n) => (p.DividedAsYouChoose != null ? sa.divided?.[sa.cur]?.[ref] ?? n : n);
 
 /** Is a targeted effect bad for its target? (Forge marks the less obvious ones with IsCurse$, e.g. -X/-X pumps.) */
-export const harmful = p => p.IsCurse === 'True' || /^(DealDamage|Destroy|ChangeZone|Counter|Discard|LoseLife|Sacrifice|Tap|Mill|PumpCurse|Debuff)$/.test(apiOf(p));
+export const harmful = p => p.IsCurse === 'True' || (p.IsCurse !== 'False' && /^(DealDamage|Destroy|ChangeZone|Counter|Discard|LoseLife|Sacrifice|Tap|Mill|PumpCurse|Debuff)$/.test(apiOf(p)));
 
 /** Default target choice: opponents' things for harmful effects, own for helpful ones. */
 function defaultTargets(s, sa, p, opts, min) {

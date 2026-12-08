@@ -1136,3 +1136,13 @@ test('blocks: dash (702.109, Alesha\'s Vanguard) and warp (702.185, Bygone Colos
   s = toStep(toStep(s, 1, 'main1'), 0, 'main1');
   assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === ex && !a.alt), 'from exile on a later turn, for its mana cost');
 });
+
+test('blocks: partner with (702.124j): the named partner from the library', () => {
+  let s = table([{ hand: ['Alisaie Leveilleur'], battlefield: lands('Mountain', 2).concat(['Plains', 'Plains']), library: ['Wastes', 'Alphinaud Leveilleur', 'Wastes'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Alisaie Leveilleur') });
+  s = passRound(s);
+  assert.deepEqual(s.decision.ask.default, ['p0'], 'helpful: yourself by default');
+  s = answer(s, ['p0']);
+  s = drain(s);
+  assert.ok(s.players[0].hand.some(id => ch(s, s.objs[id]).name === 'Alphinaud Leveilleur'));
+});
