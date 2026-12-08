@@ -12,7 +12,7 @@ import { cantUntap, skipsStep } from './replace.js';
 import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
-import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool } from './mana.js';
+import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
 import { parseCost, manaOf, tapsSelf, COST_KINDS } from './costs.js';
 import { manual, editError, applyEdits } from './manual.js';
 import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf, atEOT, usedModes, noteModes } from './forge/ability.js';
@@ -641,14 +641,20 @@ function convoke(s, seat, parts, spell, type = 'Creature') {
   m.syms = rest(pick);
 }
 
-/** Activated abilities of a permanent other than mana abilities: [{ab, params, cost}]. */
+const isManaAbility = p => ['Mana', 'ManaReflected'].includes(p.AB) && !p.ValidTgts; // 605.1a
+/**
+ * Activated abilities of a permanent (or card in another zone): [{ab, params, cost, mana?}]. Mana abilities only if their cost
+ * is not one automatic payment can use (Phyrexian Altar, Lion's Eye Diamond, Spirit Guides): those are activated here (mana: true).
+ */
 export function activatedAbilities(s, o) {
   const c = ch(s, o);
   if (c.noAbilities) return []; // 613.1f
   return [...c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p })), ...kwActivated(c.keywords, o.zone),
     ...(c.grantedAbilities || []).map(g => ({ ab: g.key, params: g.params, svars: g.svars }))] // 613.1f: svars of the granting card
-    .filter(x => x.params.AB && !(['Mana', 'ManaReflected'].includes(x.params.AB) && !x.params.ValidTgts) && (x.params.ActivationZone || 'Battlefield').toLowerCase() === o.zone)
-    .map(x => ({ ...x, cost: parseCost(x.params.Cost || '') }));
+    .filter(x => x.params.AB && (x.params.ActivationZone || 'Battlefield').toLowerCase() === o.zone)
+    .map(x => ({ ...x, cost: parseCost(x.params.Cost || '') }))
+    .filter(x => !isManaAbility(x.params) || !simpleCost(x.cost) || o.zone !== 'battlefield')
+    .map(x => (isManaAbility(x.params) ? { ...x, mana: true } : x));
 }
 /** The face an ability's tree is read from: a granted ability's svars come along. */
 const abilityFace = (c, x) => (x.svars ? { ...c.face, svars: { ...c.face.svars, ...x.svars } } : c.face);
@@ -698,6 +704,7 @@ function activate(s, seat, a) {
     x = { ...x, cost: parseCost(a.alt) };
   }
   if (!x || !(a.manual ? manualActivatable(s, seat, o, x) : activatable(s, seat, o, x))) throw new Illegal('Diese Fähigkeit kann jetzt nicht aktiviert werden.');
+  if (x.mana) return activateMana(s, seat, o, x);
   const c = ch(s, o);
   const ab = { ability: true, src: o.id, def: o.def, face: o.face, ab: x.ab, ctrl: seat, owner: seat, zone: 'stack', targets: {}, x: 0, name: c.name, card: null,
     ...(x.svars && { extraSvars: x.svars }) };
@@ -934,7 +941,7 @@ function payable(s, seat, parts, src, spell) {
       case 'ExileFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
       case 'tapXType': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
-      case 'ExileFromHand': case 'Reveal': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
+      case 'ExileFromHand': case 'Reveal': if (x.self ? o?.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'Draw': break; // 119? drawing from an empty library is allowed (704.5b later)
       case 'SubCounter': if (!o || (o.counters?.[x.counter] || 0) < num(x.n)) return false; break;
       case 'RemoveAnyCounter': if (counterHolders(s, seat, x, src).reduce((a, id) => a + counterKinds(s, id, x.counter).reduce((b, k) => b + s.objs[id].counters[k], 0), 0) < num(x.n)) return false; break;
@@ -1079,6 +1086,20 @@ function runMana(s, seat, o, abKey, syms) {
   execute(s, sa, abKey === 'L' ? [{ key: 'L', p }] : nodes(face, abKey));
   if (cost.some(x => x.kind === 'T')) tappedForMana(s, o.id, seat, syms); // 106.12: "tapped for mana"
   if (cost.some(x => x.kind === 'Sac' && x.self)) sacrifice(s, o.id);
+}
+
+/** A mana ability with a cost automatic payment can't use (sacrifice a creature, discard, exile from hand): 605.3a, no stack. */
+function activateMana(s, seat, o, x) {
+  const c = ch(s, o), m = manaAbilities(s, o).find(y => y.key === x.ab);
+  if (!m?.opts.length) throw new Illegal('Diese Fähigkeit erzeugt jetzt kein Mana.');
+  const [i] = m.opts.length > 1 ? ask(s, { seat, kind: 'mode', prompt: `${c.name}: welches Mana?`, options: m.opts.map((op, j) => ({ i: j, label: op.map(y => `{${y}}`).join('') })), min: 1, max: 1, default: [0] }) : [0];
+  const sa = runtime(s, { src: o.id, ctrl: seat, def: o.def, face: o.face, ab: x.ab, ability: true, extraSvars: x.svars });
+  o.activated = (o.activated || 0) + 1;
+  log(s, `${s.players[seat].name} aktiviert ${c.name}`);
+  payCost(s, seat, abilityCost(s, seat, o, x), { src: o.id, label: c.name, sa });
+  sa.manaSyms = m.opts[i];
+  execute(s, sa, nodes(abilityFace(c, x), x.ab));
+  if (x.cost.some(y => y.kind === 'T')) tappedForMana(s, o.id, seat, m.opts[i]); // 106.12
 }
 
 /** Tapping a mana source by hand while holding priority (117.1d). */

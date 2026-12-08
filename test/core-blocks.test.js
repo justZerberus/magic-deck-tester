@@ -2071,3 +2071,54 @@ test('blocks (fuzz): poisoned players (Norn\'s Decree), double power X times (Ex
     return legalActions(s, 0).some(a => a.id === find(s, 'Glimpse of Freedom', 'graveyard')); };
   assert.deepEqual([glimpse(4), glimpse(5)], [false, true], 'escape: exile five other cards');
 });
+
+test('blocks: mana abilities with other costs (Phyrexian Altar, Lion\'s Eye Diamond, Simian Spirit Guide)', () => {
+  let s = table([{ hand: ['Simian Spirit Guide', 'Island'], battlefield: ['Phyrexian Altar', "Lion's Eye Diamond", 'Grizzly Bears'] }, {}]);
+  const color = (g, c) => answer(g, [g.decision.ask.options.find(o => o.label.startsWith(`{${c}}`)).i]);
+  s = act(s, 0, { type: 'activate', id: find(s, 'Phyrexian Altar'), ab: 'A0' });
+  s = color(s, 'B');
+  if (s.decision) s = answer(s, [find(s, 'Grizzly Bears')]);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'), 'the creature is the cost');
+  assert.equal(s.players[0].pool.B, 1, 'mana right away, no stack (605.3a)');
+  assert.equal(s.stack.length, 0);
+
+  s = act(s, 0, { type: 'activate', id: find(s, 'Simian Spirit Guide', 'hand'), ab: 'A0' });
+  assert.ok(find(s, 'Simian Spirit Guide', 'exile'));
+  assert.equal(s.players[0].pool.R, 1);
+
+  s = act(s, 0, { type: 'activate', id: find(s, "Lion's Eye Diamond"), ab: 'A0' });
+  s = color(s, 'U');
+  assert.equal(s.players[0].pool.U, 3);
+  assert.equal(s.players[0].hand.length, 0, 'discards the hand');
+  assert.ok(find(s, "Lion's Eye Diamond", 'graveyard'));
+  assert.ok(!manaSources(table([{ battlefield: ["Lion's Eye Diamond"] }, {}]), 0).length, 'never tapped while paying');
+});
+
+test('blocks: Chrome Mox (imprint, reflected colors), Mindbreak Trap (opponents\' spell counts), Mangara, Bloodchief Ascension, Mechanized Production', () => {
+  let s = table([{ hand: ['Chrome Mox', 'Lightning Bolt'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Chrome Mox') });
+  s = drain(s);
+  while (s.decision) s = answer(s, s.decision.ask.kind === 'yesno' ? true : [find(s, 'Lightning Bolt', 'hand')]);
+  s = drain(s);
+  assert.ok(find(s, 'Lightning Bolt', 'exile'));
+  assert.deepEqual(manaSources(s, 0).find(x => x.id === find(s, 'Chrome Mox'))?.options, [['R']], 'one mana of the exiled card\'s colors');
+  const mox = { ctrl: 0, src: find(s, 'Chrome Mox'), svars: {} };
+  assert.equal(amount(s, mox, 'Imprinted$CardManaCost'), 1);
+  const shares = n => valid(s, find(s, n), 'Card.sharesCardTypeWith Imprinted.ExiledWithSource', mox);
+  assert.deepEqual([shares('Lightning Bolt'), shares('Chrome Mox')], [true, false], 'fuzz: Cemetery Protector');
+
+  const trap = spells => { const g = table([{ hand: ['Mindbreak Trap'] }, {}]); g.players[1].spells = spells; return legalActions(g, 0).some(a => a.id === find(g, 'Mindbreak Trap')); };
+  assert.deepEqual([trap(2), trap(3)], [false, true], 'free once an opponent cast three spells this turn');
+
+  let m = table([{ battlefield: ['Mangara, the Diplomat'], library: ['Island', 'Island'] }, { battlefield: ['Grizzly Bears', 'Llanowar Elves'] }], { active: 1, step: 'begincombat' });
+  while (m.decision?.ask.kind !== 'attackers') m = m.decision ? answerDefault(m) : pass(m);
+  m = answer(m, ['Grizzly Bears', 'Llanowar Elves'].map(n => ({ id: find(m, n), target: 'p0' })));
+  while (m.stack.length || m.decision) m = m.decision ? answerDefault(m) : pass(m);
+  assert.equal(m.players[0].hand.length, 1, 'two creatures attack Mangara\'s controller: draw');
+
+  const b = table([{ battlefield: ['Bloodchief Ascension', 'Ornithopter', 'Ornithopter', 'Memnite'] }, {}, {}]);
+  b.players[1].lostLife = 1; b.players[2].lostLife = 3;
+  const sa = { ctrl: 0, src: find(b, 'Bloodchief Ascension'), svars: {} };
+  assert.equal(amount(b, sa, 'PlayerCountRegisteredOpponents$HighestLifeLostThisTurn'), 3);
+  assert.equal(amount(b, sa, 'Count$MostCardName Artifact.YouCtrl'), 2, 'two Ornithopters');
+});

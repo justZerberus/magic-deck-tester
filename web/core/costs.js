@@ -15,7 +15,7 @@ export function parseCost(str) {
     }
     const [n, valid = '', desc = ''] = m[2].split('/');
     const part = { kind: m[1], n: /^\d+$/.test(n) ? +n : n, valid, desc };
-    if (['Sac', 'Exile', 'Return', 'Discard', 'ExileFromGrave'].includes(m[1])) part.self = valid === 'CARDNAME';
+    if (['Sac', 'Exile', 'Return', 'Discard', 'ExileFromGrave', 'ExileFromHand'].includes(m[1])) part.self = valid === 'CARDNAME';
     if (m[1] === 'AddCounter' || m[1] === 'SubCounter') part.counter = valid;
     if (m[1] === 'RemoveAnyCounter') { const [, type, v = 'CARDNAME', d = ''] = m[2].split('/'); Object.assign(part, { counter: type, valid: v, desc: d, self: v === 'CARDNAME' || v === 'NICKNAME' }); } // <n/type|Any/Valid/desc>
     parts.push(part);
@@ -25,7 +25,7 @@ export function parseCost(str) {
 }
 
 export const manaOf = parts => parts.filter(p => p.kind === 'mana').flatMap(p => p.syms);
-export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q' || (p.self && p.kind !== 'Return' && p.kind !== 'Discard' && p.kind !== 'ExileFromGrave'));
+export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q' || (p.self && !['Return', 'Discard', 'ExileFromGrave', 'ExileFromHand'].includes(p.kind)));
 
 // Cost parts the engine pays (game.js payCost).
 export const COST_KINDS = ['T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter'];

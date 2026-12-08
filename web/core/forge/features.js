@@ -47,8 +47,10 @@ function countFeats(v, types, out, svars = {}, seen = new Set()) {
   const tc = m[1] === 'Count' && v.match(/^Count\$ThisTurnCast_([^/ ]+)/); // "Count$ThisTurnCast_Instant.YouCtrl,Sorcery.YouCtrl"
   if (tc) { out.add('count:ThisTurnCast'); validFeats(tc[1], types, out); }
   const arg = m[1] === 'Count' && m[2] === 'CastTotalManaSpent' && v.slice(m[0].length).split('/')[0].trim(); // "… Treasure": only mana from Treasures
-  if (!te && !tc) out.add(m[1] === 'Count' ? `count:${m[2]}${arg ? `.${arg}` : ''}` : `count:${m[1]}.${m[2]}`);
-  if ((m[1] === 'Remembered' || m[1] === 'Targeted') && m[2] === 'Valid') validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
+  const cond = /^PlayerCount\w+$/.test(m[1]) && /^Condition/.test(m[2]) && v.slice(m[0].length).trim().split(/[\s/]/)[0]; // "ConditionGE3 SpellsCastThisTurn": one feature per player number
+  if (cond) out.add(`count:${m[1]}.Condition.${cond}`);
+  else if (!te && !tc) out.add(m[1] === 'Count' ? `count:${m[2]}${arg ? `.${arg}` : ''}` : `count:${m[1]}.${m[2]}`);
+  if (['Remembered', 'Targeted', 'Imprinted', 'ExiledWith', 'Sacrificed'].includes(m[1]) && m[2] === 'Valid') validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
   if (/^PlayerCount\w+$/.test(m[1]) && /Valid/.test(m[2])) validFeats(v.slice(m[0].length).split('/')[0].trim().replace(/^(,\w+)+\s+/, ''), types, out); // "HighestValid Land.YouCtrl", "…Graveyard,Library,Exile Card…"
   if (m[1] === 'Count' && /^(Valid|LastStateBattlefieldWithFallback|CreaturesAttackedThisTurn)/.test(m[2])) {
     const [expr, fn] = v.slice(m[0].length).split('/')[0].trim().split('$');
@@ -87,12 +89,17 @@ function walk(p, kind, face, types, out, seen) {
       }
       continue;
     }
-    if (/^(Count|Number|Remembered|Targeted|TriggerCount|SVar|PlayerCount\w+)\$/.test(v)) { countFeats(v, types, out, face.svars, seen); continue; } // inline amount: "CheckSVar$ Count$…"
+    if (/^(?:EQ|NE|LT|LE|GT|GE)?[A-Z]\w*\$/.test(v.trim())) { countFeats(v.trim().replace(/^(?:EQ|NE|LT|LE|GT|GE)(?=[A-Z])/, ''), types, out, face.svars, seen); continue; } // inline amount: "CheckSVar$ Count$…", "LifeAmount$ ExiledWith$CardManaCost"
     const cmp = /Compare$/.test(pk) && v.trim().replace(/^(EQ|NE|LT|LE|GT|GE)/, ''); // "SVarCompare$ GTY": Y is an amount too
     if (cmp && cmp in face.svars && !seen.has(cmp)) { seen.add(cmp); countFeats(face.svars[cmp], types, out, face.svars, seen); continue; }
     if (pk === 'Attributes') for (const a of v.split(',')) out.add(`attr:${a.trim()}`); // AlterAttribute: each designation must be known
     if (pk === 'Choices' && ids.includes('api:Protection') && v.trim() === 'AnyColor') continue; // a color list, handled by the effect
-    if (VALID.test(pk)) {
+    if (pk === 'Valid' && /^Defined\./.test(v.trim())) { // ManaReflected "Valid$ Defined.Imprinted": the colors of those objects (reflected() in mana.js)
+      const [h, ...rest] = v.trim().slice(8).split(' ');
+      out.add(`reflect:${h}`);
+      if (rest.length) validFeats(rest.join(' '), types, out);
+    }
+    else if (VALID.test(pk)) {
       validFeats(v, types, out);
       for (const [, r] of v.matchAll(/(?:EQ|NE|LT|LE|GT|GE)([A-Za-z]\w*)/g)) if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out, face.svars, seen); } // "cmcLEX": X is an amount
     }

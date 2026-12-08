@@ -37,7 +37,7 @@ effect('Mill', ['NumCards', 'Defined', 'RememberMilled', 'Optional'], (s, sa, p)
 });
 
 // Mana abilities resolve immediately (605.3); sa.manaSyms is the option picked by the payment plan.
-effect('Mana', ['Produced', 'Amount', 'RestrictValid', 'Defined', 'AddsNoCounter', 'TriggersWhenSpent', 'AddsCounters', 'CombatMana'], (s, sa, p) => {
+effect('Mana', ['Produced', 'Amount', 'RestrictValid', 'Defined', 'AddsNoCounter', 'TriggersWhenSpent', 'AddsCounters', 'CombatMana', 'InstantSpeed'], (s, sa, p) => {
   const seat = p.Defined ? affectedPlayers(s, sa, p)[0] ?? sa.ctrl : sa.ctrl; // "its controller adds an additional {G}"
   // 106.6; AddsNoCounter$, TriggersWhenSpent$, AddsCounters$: what happens when it is spent travels with the mana (game.js payMana)
   const tags = { ...(p.AddsNoCounter && { noCounter: p.AddsNoCounter }), ...(p.TriggersWhenSpent && { whenSpent: p.TriggersWhenSpent }), ...(p.AddsCounters && { addsCounters: p.AddsCounters }), ...(p.CombatMana && { combat: true }) }; // combat: kept until end of combat

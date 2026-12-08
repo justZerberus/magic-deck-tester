@@ -67,7 +67,8 @@ export function manaAbilities(s, o, noReflect = false) {
 }
 
 /** Can this ability be activated just by tapping (and maybe sacrificing itself / paying mana)? */
-const simpleCost = cost => cost.every(x => x.kind === 'T' || x.kind === 'mana' || (x.kind === 'Sac' && x.self));
+/** Costs automatic payment can use (605.3a): {T}, mana, sacrificing the source itself. Other mana abilities are activated by hand. */
+export const simpleCost = cost => cost.every(x => x.kind === 'T' || x.kind === 'mana' || (x.kind === 'Sac' && x.self));
 
 /**
  * 106.6: may mana with this restriction (Forge RestrictValid$, from source src) pay for ctx: {spell: id} or {src: id} (an ability)?
@@ -116,7 +117,7 @@ function sourcesOf(s, seat, except, ctx) {
     if (tapSick(s, o)) continue; // 302.6
     const src = { id, options: [], pen: [], abil: [], costs: [] };
     for (const a of manaAbilities(s, o)) {
-      if (!a.cost.some(x => x.kind === 'T') || !simpleCost(a.cost)) continue;
+      if (!a.cost.some(x => x.kind === 'T') || !simpleCost(a.cost) || a.params.InstantSpeed) continue; // "activate only as an instant": not while paying (Lion's Eye Diamond)
       if (a.params.RestrictValid && ctx && !restrictionOk(s, seat, { valid: a.params.RestrictValid, src: id }, ctx)) continue;
       const mana = a.cost.filter(x => x.kind === 'mana').flatMap(x => x.syms);
       for (const opt of a.opts) { src.options.push(opt); src.pen.push(a.pen); src.abil.push(a.key); src.costs.push(mana); }
