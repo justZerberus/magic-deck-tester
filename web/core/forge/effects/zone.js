@@ -93,7 +93,8 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
   // ShuffleNonMandatory$: Forge marks searches whose "may" is the trigger's OptionalDecider; nothing to do here
   const seats = targetsPlayers ? sa.targets[sa.cur].filter(isPlayerRef).map(seatOf) : p.DefinedPlayer ? defined(s, sa, p.DefinedPlayer).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
   for (const seat of seats) {
-    const chooser = p.Chooser === 'You' ? sa.ctrl : seat;
+    // shortcut: "an opponent chooses" (Chooser$ Opponent): the first opponent in turn order, not one the caster picks
+    const chooser = p.Chooser ? defined(s, sa, p.Chooser).filter(isPlayerRef).map(seatOf)[0] ?? seat : seat;
     const cands = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
       .filter(id => !p.ChangeType || valid(s, id, p.ChangeType, { ...sa, ctrl: seat }));
     const n = Math.min(p.ChangeNum === 'All' ? cands.length : amount(s, sa, p.ChangeNum ?? 1), cands.length);

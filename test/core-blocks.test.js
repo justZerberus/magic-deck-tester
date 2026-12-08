@@ -908,3 +908,16 @@ test('blocks: Repeat (Ad Nauseam), StoreSVar (Rhystic Lightning), Debuff (Canopy
   s = drain(act(s, 0, { type: 'cast', id: find(s, 'Canopy Claws') }));
   assert.ok(!ch(s, s.objs[find(s, 'Wind Drake')]).keywords.includes('Flying'));
 });
+
+test('blocks: an opponent chooses (Chooser$ Opponent), different names (Elemental Teachings)', () => {
+  let s = table([{ hand: ['Elemental Teachings'], battlefield: lands('Forest', 5), library: ['Island', 'Swamp', 'Mountain', 'Plains', 'Island'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Elemental Teachings') });
+  while (s.decision?.ask.kind !== 'choose') s = s.decision ? answerDefault(s) : pass(s);
+  const lib = s.players[0].library, isl = lib.filter(id => ch(s, s.objs[id]).name === 'Island');
+  assert.throws(() => answer(s, [isl[0], isl[1], find(s, 'Swamp', 'library'), find(s, 'Mountain', 'library')]), /verschiedene Namen/);
+  s = answer(s, s.decision.ask.default);
+  assert.equal(s.decision.seat, 1, 'the opponent picks two for the graveyard');
+  s = drain(answerDefault(s));
+  assert.equal(s.players[0].graveyard.length, 3, 'two lands and the spell');
+  assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 0).length, 7);
+});

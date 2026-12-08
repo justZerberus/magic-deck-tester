@@ -221,7 +221,7 @@ function triggered(s, sa, d) {
 function definedOne(s, sa, d) {
   const tg = sa.targetsFor?.() || [];
   if (d.startsWith('Triggered')) { const r = triggered(s, sa, d); if (r) return r; }
-  const own = d.match(/^(Remembered|Targeted|Self|Enchanted|Equipped|ParentTarget)(Controller|Owner)$/);
+  const own = d.match(/^(Remembered|Targeted|Self|Enchanted|Equipped|ParentTarget|ParentTargeted|Imprinted)(Controller|Owner)$/);
   if (own) return [...new Set(definedOne(s, sa, own[1]).map(r => toPlayer(s, r, own[2])).filter(Boolean))];
   switch (d) {
     case 'You': return [playerRef(sa.ctrl)];
@@ -231,7 +231,9 @@ function definedOne(s, sa, d) {
     case 'TargetedCard': return tg.filter(r => !isPlayerRef(r));
     case 'TargetedController': return [...new Set(tg.filter(r => !isPlayerRef(r)).map(r => obj(s, r)).filter(Boolean).map(o => playerRef(o.ctrl)))];
     case 'TargetedOwner': return [...new Set(tg.filter(r => !isPlayerRef(r)).map(r => obj(s, r)).filter(Boolean).map(o => playerRef(o.owner)))];
-    case 'ParentTarget': return [...(sa.parentTargets?.() || [])];
+    case 'ParentTarget': case 'ParentTargeted': return [...(sa.parentTargets?.() || [])];
+    case 'ThisTargetedPlayer': return (sa.targets?.[sa.cur] || []).filter(isPlayerRef);
+    case 'EffectSource': { const h = s.objs[sa.src]?.host; return h != null ? [h] : []; } // the card that made this effect
     case 'Remembered': case 'RememberedLKI': return [...(sa.remembered || [])]; // ids stay readable via LKI
     case 'RememberedCard': return (sa.remembered || []).filter(r => !isPlayerRef(r));
     case 'ThisTargetedCard': return (sa.targets?.[sa.cur] || []).filter(r => !isPlayerRef(r)); // this node's own targets
@@ -277,7 +279,7 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSpellAbilityController',
-  'ChosenCard', 'ChosenPlayer', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'TargetedAndYou', 'TargetedOrController', 'TopOfLibrary', 'Sacrificed', 'Enchanted', 'Equipped', 'Player', 'Opponent'].map(d => `defined:${d}`));
+  'ChosenCard', 'ChosenPlayer', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'ParentTargetedController', 'TopOfLibrary', 'Sacrificed', 'Enchanted', 'Equipped', 'Player', 'Opponent'].map(d => `defined:${d}`));
 
 /** "Count$Valid Creature.YouCtrl[$Fn]": how many match, or Fn over them (sum of power, greatest power, different names). */
 const zoneCount = (s, sa, zone, expr) => {
