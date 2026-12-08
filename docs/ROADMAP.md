@@ -78,9 +78,10 @@ Stand 8.12.2026 (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node 
 |---|---|---|
 | Ziehen, Lebensgewinn, Marken ersetzen (`repl:Draw`, `GainLife`, `AddCounter`); Schaden teilweise umleiten (`ReplaceSplitDamage`) | 614 | M9 |
 | Abhängigkeiten im Layersystem | 613.8 | M9 |
-| Kopier-Layer (Clone, Spark Double); Kontrollwechsel als Layer 2 (heute direkt am Objekt) | 613.2, 707 | M9 |
+| Kontrollwechsel als Layer 2 (heute direkt am Objekt) | 613.2 | M9 |
 | Verdeckte Karten (Morph, Manifest, Disguise) | 708 | M9 |
-| Kreaturtyp oder Name wählen („as … enters, choose a creature type“: Cavern of Souls, Herald's Horn) | 614.12 | M9 |
+| Karte benennen (`NameCard`: Pithing Needle, Meddling Mage) | 614.12 | M9 |
+| `Remembered` gilt nur innerhalb einer Fähigkeit (Forge merkt es sich an der Karte über Fähigkeiten hinweg) | – | M9 |
 
 **Vereinfachungen** (läuft, aber nicht ganz nach Regel)
 
@@ -97,6 +98,10 @@ Stand 8.12.2026 (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node 
 | Werte des gewirkten Zaubers in Auslösern (`CastSA>`) kommen von der Quelle des Auslösers | – | M9 |
 | „Diesen Zug aktiviert“ gibt es nur für Ausrüsten | – | M9 |
 | Ersetzungseffekte außerhalb des Schlachtfelds wirken nur für die Karte selbst (Effekte in der Kommandozone ausgenommen) | 614.12 | M9 |
+| Klone „bis …“: nur „bis Zugende“; Kopier-Ausnahmen gelten als Layer 1 vor allen anderen Effekten | 707.9b | M9 |
+| Kaskade legt den Rest in Exil-Reihenfolge unter die Bibliothek, nicht zufällig | 702.85a | M9 |
+| Kostenerhöhungen nur um generisches Mana (`RaiseCost` mit `Cost$ B`/`Sac<…>` wirkt nicht) | 601.2f | M9 |
+| Ausgraben: „würde es das Spielfeld verlassen, stattdessen ins Exil“ wirkt wie Endgültigkeit vor anderen Ersetzungen | 702.84a | M9 |
 | Schutzschild über mehrere Ereignisse („verhindere die nächsten 3 Schaden“ als `Number$`-SVar) verhindert jedes Mal den vollen Betrag | 615.7 | M9 |
 | Stärke/Widerstand „*“ ist außerhalb des Schlachtfelds 0 | 208.2 | M9 |
 | Bots nutzen von Forges KI-Hinweisen nur `IsCurse$`; Schwer ist in der Simulation nicht klar stärker als Mittel | – | M9 |
@@ -110,7 +115,7 @@ Stand 8.12.2026 (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node 
 | Stapel zeigt Ziele als Namen, keine Pfeile; Zielwahl im Dialog statt auf dem Spielfeld | – | bleibt vorerst |
 | Kein Rückgängig (wie Arena); nur „Abbrechen“ beim Wirken und Aktivieren | – | bleibt |
 
-**Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 8.12.2026; Zahl = Karten, die ihn brauchen): „as … enters“ `kw:ETBReplacement` 391, Kopie eines Permanents `api:CopyPermanent` 324, `api:ImmediateTrigger` 293, `api:RepeatEach` 281, `api:ChooseCard` 274, `api:ChooseType` 166, `api:Clone` 164, verdeckt `kw:Morph` 153, `valid:ExiledWithSource` 145, `static:CantAttack` 143, `api:PutCounter.ETB` 132, `api:ChooseColor` 122.
+**Häufigste fehlende Bausteine** (alle Commander-Karten, Stand 8.12.2026, später; Zahl = Karten, die ihn brauchen): verdeckt `kw:Morph` 153 und `trig:TurnFaceUp` 121, `api:AlterAttribute` 117, `api:Animate.Triggers` 103, `api:Bookkeeping` 96, `static:Continuous.MayLookAt` 96, `api:Branch` 91, `api:RollDice` 89, kumulative Versorgung 83, `api:DealDamage.DividedAsYouChoose` 72, `api:Amass` 71, `api:FlipCoin` 69, `api:NameCard` 68.
 
 ## Abdeckung (Verlauf)
 
@@ -122,3 +127,4 @@ Stand 8.12.2026 (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node 
 | 7.12.2026 | 47,1 % alle · 67,8 % Top 1000 · 91 % Top 100 · 100 % Decks | unverändert | 66,2 % | M4: Auslöser, Ersetzung, Layer, Schlüsselwörter, Kopien, Phasen |
 | 7.12.2026 | 47,6 % alle · 68,5 % Top 1000 | unverändert | 66,5 % | Schaden als gleichzeitiges Ereignis mit Ersetzung und Verhinderung (614, 615, 616.1), Nebel, Ersetzungen in Effekten |
 | 8.12.2026 | 56,2 % alle · 72,0 % Top 1000 · 55,1 % Top 5000 · 92 % Top 100 · 100 % Decks | unverändert | 69,7 % | M9-Pakete: Regenerieren, Sagas, Bemannen, verliehene Fähigkeiten, Kampf, Ausweich- und Auslöser-Schlüsselwörter, Affinität, Einberufen, Typ-Umwandeln, Abenteuer, Omen, eingeschränktes Mana, Exil bis zum Verlassen |
+| 8.12.2026 | 61,6 % alle · 77,1 % Top 1000 · 62,0 % Top 5000 · 92 % Top 100 · 100 % Decks | unverändert | 73,2 % | „as … enters“ und Wählen (Typ, Farbe, Spieler, Karte), „wenn du das tust“, „für jeden …“, Kopien und Klone, Angriffs-/Wirk-Beschränkungen, Kostenerhöhung, „kann nicht neutralisiert werden“, Schadensschilde, „mit … ins Exil“, Einprägen, Ausgraben, Rückkauf, Entkommen, Rückprall, Kaskade, Domäne, Zugzählungen |
