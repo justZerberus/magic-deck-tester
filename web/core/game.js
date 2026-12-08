@@ -10,7 +10,7 @@ import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf } from './triggers.js';
 import { cantUntap } from './replace.js';
 import { landLimit, maxHandSize, endEffects, expireEffects, costReduction, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts } from './statics.js';
-import { kwActivated, kwAltCosts, kickers, suspendOf } from './keywords.js';
+import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool } from './mana.js';
 import { parseCost, manaOf, tapsSelf, COST_KINDS } from './costs.js';
@@ -109,6 +109,7 @@ function doAction(s, seat, a) {
     case 'activate': return activate(s, seat, a);
     case 'mana': return manualMana(s, seat, a);
     case 'suspend': return suspend(s, seat, a);
+    case 'turnUp': return turnUp(s, seat, a);
     default: throw new Illegal(`Unbekannte Aktion ${a.type}`);
   }
 }
@@ -411,8 +412,11 @@ hooks.castNow = (s, seat, id, { free = false, check = false, extra = {} } = {}) 
 };
 
 function cast(s, seat, o, opt, parts, extra = {}) {
-  const from = o.zone, card = o.card, face = def(o.def).faces[opt.face];
-  const sp = Object.assign(move(s, o.id, 'stack', { ctrl: seat, face: opt.face }), extra); // 601.2a
+  const from = o.zone, card = o.card;
+  let face = def(o.def).faces[opt.face];
+  const down = opt.alt && kwAltCosts(face.keywords).find(a => a.alt === opt.alt)?.faceDown ? (opt.alt === 'Disguise' ? '@facedown-ward' : '@facedown') : undefined; // 702.37c
+  const sp = Object.assign(move(s, o.id, 'stack', { ctrl: seat, face: opt.face, faceDown: down }), extra); // 601.2a
+  if (down) face = def(sp.def).faces[0];
   if (s.turn.active === seat && (s.turn.step === 'main1' || s.turn.step === 'main2')) sp.mainPhase = true; // "if you cast it during your main phase"
   Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });
   if (opt.alt) sp.alt = opt.alt; // 118.9
@@ -425,7 +429,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   }
   if (face.keywords.includes('Delve')) delve(s, seat, parts);
   if (face.keywords.includes('Convoke')) convoke(s, seat, parts, sp.id);
-  log(s, `${s.players[seat].name} wirkt ${face.name}${sp.manual ? ' (von Hand)' : ''}`);
+  log(s, `${s.players[seat].name} wirkt ${face.name || 'eine verdeckte Kreatur'}${sp.manual ? ' (von Hand)' : ''}`);
   if (sp.manual) announceManual(s, seat, sp, parts, null);
   else announce(s, seat, sp, face, parts); // 601.2b–h
   if (from === 'command') s.cards[card].tax++; // 903.8
@@ -629,6 +633,23 @@ function suspend(s, seat, a) {
   payCost(s, seat, parseCost(sus.cost), { src: null, x: 0, label: def(o.def).name, sa: null });
   const n = move(s, o.id, 'exile');
   if (n) addCounters(s, n.id, 'TIME', sus.n);
+  s.turn.passes = 0;
+}
+
+/** 116.2b, 702.37e: turn a face-down permanent you control face up (a special action): pay its morph/disguise cost. Same object, no stack. */
+function unmorphable(s, seat, o) {
+  const up = o?.zone === 'battlefield' && o.hidden && o.ctrl === seat && unmorphCost(def(o.hidden.def).faces[o.hidden.face || 0].keywords);
+  return up && canPay(s, seat, parseCost(up.cost), o.id) ? up : null;
+}
+function turnUp(s, seat, a) {
+  const o = s.objs[a.id], up = unmorphable(s, seat, o);
+  if (!up) throw new Illegal('Diese Karte kann jetzt nicht aufgedeckt werden.');
+  payCost(s, seat, parseCost(up.cost), { src: o.id, x: 0, label: 'Aufdecken', sa: null });
+  Object.assign(o, o.hidden);
+  delete o.hidden;
+  log(s, `${s.players[seat].name} deckt ${ch(s, o).name} auf`);
+  if (up.mega) addCounters(s, o.id, 'P1P1', 1); // 702.37b
+  s.events.push({ type: 'TurnFaceUp', card: o.id }); // 708.8
   s.turn.passes = 0;
 }
 
@@ -919,6 +940,7 @@ function actionsOf(s, seat) {
     }
   }
   for (const id of p.hand) if (safe(() => suspendable(s, seat, s.objs[id]))) out.push({ type: 'suspend', id, label: `${def(s.objs[id].def).name} aussetzen` });
+  for (const id of s.battlefield) { const up = s.objs[id].hidden && safe(() => unmorphable(s, seat, s.objs[id])); if (up) out.push({ type: 'turnUp', id, label: `${def(s.objs[id].hidden.def).name} aufdecken (${up.cost})` }); }
   for (const id of [...s.battlefield, ...p.hand, ...p.graveyard]) { // abilities of cards in hand/graveyard: ActivationZone$
     const o = s.objs[id];
     if (o.zone === 'battlefield' && o.ctrl !== seat) continue;

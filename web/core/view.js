@@ -22,7 +22,13 @@ function viewOf(s, seat) {
     ...(seat != null ? s.players[seat].hand : [])]);
   if (mine) for (const x of [...(d.ask.options || []), ...(d.ask.reveal || [])]) if (s.objs[x?.id ?? x]) ids.add(x?.id ?? x); // searched or revealed cards
   const objs = {}, cards = {};
-  for (const id of ids) { const o = s.objs[id]; if (o) { objs[id] = { ...o, ch: chars(s, o) }; if (o.card) cards[o.card] = s.cards[o.card]; } }
+  for (const id of ids) {
+    const o = s.objs[id];
+    if (!o) continue;
+    if (o.hidden && o.ctrl !== seat) { const { hidden, card, ...rest } = o; objs[id] = { ...rest, card: null, ch: chars(s, o) }; continue; } // 708.5: only its controller may look at it
+    objs[id] = { ...o, ch: chars(s, o), ...(o.hidden && { real: chars(s, { ...o, ...o.hidden }) }) };
+    if (o.card) cards[o.card] = s.cards[o.card];
+  }
   for (const p of s.players) for (const c of p.commanders) cards[c] = s.cards[c]; // commanders are public (903.6); the rest of a deck is not
   return {
     seat,

@@ -40,9 +40,16 @@ export function kwAltCosts(keywords) {
     if (name === 'Flashback') out.push({ alt: 'Flashback', cost, zone: 'graveyard', label: 'Rückblende' });
     if (name === 'Overload') out.push({ alt: 'Overload', cost, zone: 'hand', label: 'Überladen' }); // 702.96a
     if (name === 'Evoke') out.push({ alt: 'Evoke', cost, zone: 'hand', label: 'Herbeirufen' }); // 702.74a
+    if (['Morph', 'Megamorph', 'Disguise'].includes(name)) out.push({ alt: name, cost: '3', zone: 'hand', label: 'verdeckt', faceDown: true }); // 702.37c, 702.168a
     if (name === 'Escape') out.push({ alt: 'Escape', cost, zone: 'graveyard', label: 'Entkommen' }); // 702.138a
   }
   return out;
+}
+
+/** 702.37e, 702.168d: what a face-down permanent's real face lets it be turned face up for: {cost, mega} or null. */
+export function unmorphCost(keywords) {
+  for (const k of keywords) { const [name, cost] = k.split(':'); if (['Morph', 'Megamorph', 'Disguise'].includes(name)) return { cost, mega: name === 'Megamorph' }; }
+  return null;
 }
 
 /** Optional additional costs (601.2b): kicker (702.33a), buyback (702.27a): [{cost, flag, label}]. */
@@ -90,7 +97,7 @@ export function kwTriggers(k) {
 /** 702.62a: "Suspend N—[cost]": [{n, cost}] of a card's keywords. */
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
-support('kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
+support('kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

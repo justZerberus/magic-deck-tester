@@ -7,6 +7,7 @@ import { ch } from '../web/core/state.js';
 import { gainLife, addCounters, destroy } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { valid } from '../web/core/forge/eval.js';
+import { view } from '../web/core/view.js';
 
 const lands = (name, n) => Array(n).fill(name);
 const settle = s => { while (s.decision) s = answerDefault(s); return s; };
@@ -451,4 +452,33 @@ test('blocks: counts: domain (Tribal Flames), "unless you attacked this turn" (C
   s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Shock') }), [find(s, 'Grizzly Bears')]));
   s = drain(act(s, 0, { type: 'cast', id: find(s, 'Bone Devourer') }));
   assert.equal(s.objs[find(s, 'Bone Devourer')].counters.P1P1, 1, 'one creature died this turn');
+});
+
+test('blocks: face down (708): morph cast for {3} as a nameless 2/2, hidden from others, turned face up as a special action (702.37e), megamorph, "when turned face up"', () => {
+  let s = table([{ hand: ['Exalted Angel'], battlefield: lands('Plains', 7) }, {}]);
+  const fd = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Morph');
+  assert.ok(fd, 'castable face down');
+  s = drain(act(s, 0, fd));
+  const id = s.battlefield.find(x => s.objs[x].hidden);
+  let c = ch(s, s.objs[id]);
+  assert.deepEqual([c.name, c.p, c.t, c.types, c.colors, c.keywords], ['', 2, 2, ['Creature'], [], []]);
+  assert.equal(s.battlefield.filter(x => ch(s, s.objs[x]).name === 'Plains' && !s.objs[x].tapped).length, 4, 'paid {3}');
+  const other = view(s, 1).objs[id], mine = view(s, 0).objs[id];
+  assert.ok(!other.hidden && !other.card && !other.real && other.ch.name === '', 'the opponent sees a nameless 2/2');
+  assert.equal(mine.real.name, 'Exalted Angel', 'its controller may look at it (708.5)');
+  assert.ok(!s.log.some(l => l.includes('Exalted Angel')), 'nothing in the log');
+  const up = legalActions(s, 0).find(a => a.type === 'turnUp' && a.id === id);
+  s = act(s, 0, up);
+  c = ch(s, s.objs[id]);
+  assert.deepEqual([c.name, c.p, s.objs[id].id], ['Exalted Angel', 4, id], 'the same object, face up');
+
+  s = table([{ hand: ['Den Protector'], battlefield: lands('Forest', 5), graveyard: ['Shock'] }, {}]);
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Megamorph')));
+  const dp = s.battlefield.find(x => s.objs[x].hidden);
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'turnUp')));
+  assert.equal(ch(s, s.objs[dp]).p, 3, 'megamorph: a +1/+1 counter');
+  assert.ok(find(s, 'Shock', 'hand'), 'when turned face up: card back from the graveyard');
+  destroy(s, dp);
+  s = settle(s);
+  assert.ok(find(s, 'Den Protector', 'graveyard'));
 });

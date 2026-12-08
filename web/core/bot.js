@@ -47,7 +47,7 @@ export function botAction(v, level = 'medium', memo = {}) {
   if (memo.turn !== v.turn.n) Object.assign(memo, { turn: v.turn.n, failed: new Set() });
   const b = bot(v, level);
   if (v.decision) return { type: 'answer', value: b.answer(v.decision.ask) };
-  return b.choose(v.actions.filter(a => a.type !== 'pass' && !a.manual && !memo.failed.has(keyOf(a)))) || { type: 'pass' };
+  return b.choose(v.actions.filter(a => a.type !== 'pass' && !a.manual && !['Morph', 'Megamorph', 'Disguise'].includes(a.alt) && !memo.failed.has(keyOf(a)))) || { type: 'pass' }; // shortcut: bots don't cast face down
 }
 
 function bot(v, level) {

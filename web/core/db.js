@@ -96,7 +96,10 @@ function faceDef(f, scryFace) {
 export function def(k) {
   if (db.defs.has(k)) return db.defs.get(k);
   let d = null;
-  if (k.startsWith('@')) {
+  if (k === '@facedown' || k === '@facedown-ward') { // 708.2a: a face-down 2/2 creature without name, text, subtypes or mana cost (Disguise/Cloak: ward {2}, 702.168b)
+    d = { key: k, name: '', mode: null, colorIdentity: [], faces: [faceDef({ name: '', manaCost: null, types: ['Creature'], pt: { p: 2, t: 2 }, keywords: k === '@facedown' ? [] : ['Ward:2'],
+      abilities: [], triggers: [], statics: [], replacements: [], svars: {}, props: {} }, null)] };
+  } else if (k.startsWith('@')) {
     const block = db.tokens.get(k.slice(1));
     if (block) { const sc = parseScript(block); d = { key: k, name: sc.faces[0].name.replace(/ Token$/, ''), token: true, mode: null, faces: sc.faces.map(f => faceDef(f, null)), colorIdentity: [] }; }
   } else {

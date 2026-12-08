@@ -54,6 +54,7 @@ export function move(s, id, to, opts = {}) {
   const n = { id: s.nextId++, ts: s.ts++, card: o.card, def: o.card ? s.cards[o.card].def : o.def, owner: o.owner, zone: to, face: opts.face ?? 0,
     ctrl: to === 'battlefield' || to === 'stack' ? opts.ctrl ?? o.owner : o.owner };
   if (o.token) n.token = true;
+  if (opts.faceDown || (o.hidden && to === 'battlefield')) { n.hidden = o.hidden || { def: n.def, face: n.face }; n.def = o.hidden ? o.def : opts.faceDown; n.face = 0; } // 708.3: it stays face down
   n.entered = [s.turn?.n, o.zone]; // "entered … this turn"
   if (s.turn) (thisTurn(s).moved ||= []).push([n.id, o.zone, to]); // Count$ThisTurnEntered (read via LKI once it moved on)
   if (to === 'exile' && opts.by != null) n.exiledWith = opts.by; // 406.6: exiled with that source
@@ -67,7 +68,7 @@ export function move(s, id, to, opts = {}) {
   const list = zoneOf(s, to, n.owner);
   if (to === 'library' && opts.pos !== 'bottom') list.unshift(n.id); // index 0 is the top
   else list.push(n.id); // stack: last is the top
-  if (!HIDDEN.includes(o.zone) || !HIDDEN.includes(to)) log(s, `${s.lki[id].name}: ${ZONE[o.zone]} → ${ZONE[to]}`); // hidden moves stay out of the public log
+  if (!HIDDEN.includes(o.zone) || !HIDDEN.includes(to)) log(s, `${n.hidden ? 'Verdeckte Karte' : s.lki[id].name || def(n.def)?.name}: ${ZONE[o.zone]} → ${ZONE[to]}`); // hidden moves stay out of the public log
   return n;
 }
 

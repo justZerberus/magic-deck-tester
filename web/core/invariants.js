@@ -48,6 +48,7 @@ export function leaks(s, v) {
     if (typeof p.library !== 'number') out.push(`Sicht ${v.seat}: Bibliothek von ${p.name} sichtbar`);
     if (p.seat !== v.seat && typeof p.hand !== 'number') out.push(`Sicht ${v.seat}: Hand von ${p.name} sichtbar`);
   }
+  for (const o of Object.values(v.objs)) if (s.objs[o.id]?.hidden && s.objs[o.id].ctrl !== v.seat && (o.hidden || o.card || o.real)) out.push(`Sicht ${v.seat}: verdeckte Karte ${o.id} erkennbar`);
   const visible = new Set([...Object.values(v.objs).map(o => o.card), ...s.players.flatMap(p => p.commanders)]);
   for (const card of Object.keys(v.cards)) if (!visible.has(card)) out.push(`Sicht ${v.seat}: Karte ${card} sichtbar`);
   if ('rng' in v || (v.decision && ('base' in v.decision || 'journal' in v.decision))) out.push(`Sicht ${v.seat}: Zufallszustand oder Wiederholungsbasis sichtbar`);
