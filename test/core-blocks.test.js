@@ -4039,3 +4039,14 @@ test('blocks: "damage can\'t be prevented this turn" (615.12, CantPreventDamage:
   s = resolve(answer(s, [cho]));
   assert.ok(!s.objs[cho], 'Stomp: not prevented, 2 damage kills the 2/2');
 });
+
+test('blocks: detain: can\'t attack or block until your next turn (701.35a, Azorius Arrester)', () => {
+  let s = table([{ hand: ['Azorius Arrester'], battlefield: lands('Plains', 2) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  s = resolve(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')));
+  assert.ok(cantAttack(s, bears), 'detained');
+  s = toStep(s, 1, 'main1');
+  assert.ok(cantAttack(s, bears), 'still in the opponent\'s turn');
+  s = toStep(s, 0, 'upkeep');
+  assert.ok(!cantAttack(s, bears), 'over at your next turn');
+});

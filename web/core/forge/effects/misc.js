@@ -51,6 +51,15 @@ effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration
   }
 });
 
+effect('Detain', ['Defined'], (s, sa, p) => { // 701.35a: until your next turn, they can't attack or block and their activated abilities can't be activated
+  const ids = (p.Defined ? defined(s, sa, p.Defined) : sa.targets[sa.cur] || []).filter(id => s.objs[id]?.zone === 'battlefield');
+  if (!ids.length) return;
+  const st = svarParams('Mode$ CantAttack,CantBlock,CantBeActivated | ValidCard$ Card.IsRemembered | Description$ Festgehalten');
+  const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: sa.ctrl, ctrl: sa.ctrl, zone: 'command', effect: true, statics: [st], replacements: [], triggers: [], remembered: ids,
+    ...lasting(s, sa, 'UntilYourNextTurn'), host: sa.src });
+  s.command.push(o.id);
+});
+
 // --- The Ring tempts you (701.54) -------------------------------------------------------------------------------
 effect('RingTemptsYou', [], (s, sa) => {
   const seat = sa.ctrl, pl = s.players[seat];
