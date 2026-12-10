@@ -2437,3 +2437,19 @@ test('blocks: Spark Double copies, not legendary, with an extra +1/+1 counter (R
   assert.deepEqual([ch(s, s.objs[copy]).p, ch(s, s.objs[copy]).t], [3, 3]);
   assert.ok(!s.command.some(id => s.objs[id].def === 'spark double'), 'the effect is gone');
 });
+
+test('blocks: exert as it attacks (701.43, Ahn-Crop Champion): when you do, untap the others; it stays tapped next untap step', () => {
+  let s = table([{ battlefield: ['Ahn-Crop Champion', 'Grizzly Bears'] }, {}], { step: 'begincombat' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  const champ = find(s, 'Ahn-Crop Champion'), bears = find(s, 'Grizzly Bears');
+  s = answer(s, [{ id: champ, target: 'p1' }, { id: bears, target: 'p1' }]);
+  assert.equal(s.decision?.ask.kind, 'yesno', 'exert?');
+  s = answer(s, true);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!s.objs[bears].tapped, 'the other attacker untapped');
+  assert.ok(valid(s, champ, 'Creature.exertedThisTurn', { ctrl: 0 }));
+  while (s.turn.n < 3) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.objs[champ].tapped, 'exerted: no untap in its next untap step');
+  while (s.turn.n < 5) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!s.objs[champ].tapped, 'only that one');
+});

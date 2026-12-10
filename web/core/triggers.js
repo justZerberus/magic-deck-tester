@@ -141,6 +141,8 @@ mode('CounterAdded', ['ValidCard', 'CounterType', 'CounterAmount'], 'CounterAdde
 mode('CounterAddedOnce', ['ValidCard', 'CounterType'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) ? { Card: [ev.card], Amount: ev.amount } : null));
 mode('LandPlayed', ['ValidCard'], 'LandPlayed', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('TokenCreated', ['ValidToken', 'ValidPlayer'], 'TokenCreated', (s, t, ev, ctx) => (v(s, ev.card, t.ValidToken, ctx) && (!t.ValidPlayer || (s.objs[ev.card] && v(s, playerRef(s.objs[ev.card].ctrl), t.ValidPlayer, ctx))) ? { Card: [ev.card] } : null));
+mode('Exerted', ['ValidCard', 'ValidPlayer'], 'Exerted', (s, t, ev, ctx) => // 701.43
+  (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('BecomesTarget', ['ValidTarget', 'ValidSource', 'SourceType'], 'BecomesTarget', (s, t, ev, ctx) => {
   if (!v(s, ev.target, t.ValidTarget, ctx) || !v(s, ev.source, t.ValidSource, ctx)) return null;
   if (t.SourceType === 'Spell' && !ev.spell) return null;

@@ -131,6 +131,14 @@ function advance(s) {
   }
 }
 
+/** 701.43a exert: it won't untap during its controller's next untap step. */
+export function exert(s, id) {
+  const o = s.objs[id];
+  o.exerted = s.turn.n; // "notExertedThisTurn"
+  s.effects.push({ ts: s.ts++, ids: [id], mod: { AddKeyword: [`HIDDEN ${NO_UNTAP}`] }, until: null });
+  s.events.push({ type: 'Exerted', card: id, player: o.ctrl });
+  log(s, `${ch(s, o).name}: erschöpft`);
+}
 /** "doesn't untap during your next untap step": true once; the granting effect then ends for this object. */
 const NO_UNTAP = "This card doesn't untap during your next untap step.";
 function skipsUntap(s, id) {
@@ -937,6 +945,14 @@ hooks.payUnless = (s, seat, costStr, sa, p) => {
   return true;
 };
 
+/** An optional cost for an object (exert as it attacks): asks, pays; true if paid. */
+hooks.payOptional = (s, seat, costStr, src, what) => {
+  const parts = parseCost(costStr);
+  if (!canPay(s, seat, parts, src) || !ask(s, { seat, kind: 'yesno', prompt: `${ch(s, s.objs[src]).name}: ${what}?`, default: true })) return false;
+  payCost(s, seat, parts, { src, x: 0, label: ch(s, s.objs[src]).name, sa: null });
+  return true;
+};
+
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
   'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 
@@ -963,7 +979,7 @@ function payable(s, seat, parts, src, spell) {
       case 'Draw': break; // 119? drawing from an empty library is allowed (704.5b later)
       case 'SubCounter': if (!o || (o.counters?.[x.counter] || 0) < num(x.n)) return false; break;
       case 'RemoveAnyCounter': if (counterHolders(s, seat, x, src).reduce((a, id) => a + counterKinds(s, id, x.counter).reduce((b, k) => b + s.objs[id].counters[k], 0), 0) < num(x.n)) return false; break;
-      case 'AddCounter': if (!o) return false; break;
+      case 'AddCounter': case 'Exert': if (!o) return false; break;
       default: return false; // unknown cost part: not payable automatically
     }
   }
@@ -1017,6 +1033,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
       } break;
       case 'AddCounter': addCounters(s, o.id, part.counter, n, { cost: true }); break;
       case 'Draw': draw(s, seat, n); break;
+      case 'Exert': exert(s, o.id); break;
       case 'Crew': {
         const opts = costChoices(s, seat, part, src);
         const pick = ask(s, { seat, kind: 'choose', prompt: `${label}: Kreaturen mit Stärke ${n} oder mehr tappen`, options: opts, min: 1, max: opts.length,

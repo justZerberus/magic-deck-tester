@@ -4,7 +4,7 @@ import { ch, is, hasKw, opponents, apnap, sick, log, thisTurn } from './state.js
 import { ask } from './ask.js';
 import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom, tap } from './ops.js';
 import { support } from './forge/registry.js';
-import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes } from './statics.js';
+import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes, activeStatics } from './statics.js';
 import { hooks } from './forge/ability.js';
 import { valid } from './forge/eval.js';
 
@@ -70,6 +70,9 @@ export function declareAttackers(s) {
     s.events.length = mark;
     tapped = tapAll();
   }
+  for (const { id } of decl) for (const { st, sa } of activeStatics(s, 'OptionalAttackCost').filter(({ st, sa }) => valid(s, +id, st.ValidCard || 'Card.Self', sa))) // "you may exert it as it attacks" (701.43a)
+    if (hooks.payOptional(s, a, st.Cost, +id, st.Description || st.Cost) && st.Trigger) // "when you do, …" (603.12)
+      s.pending.push({ src: sa.src, ctrl: a, def: sa.def, face: sa.faceIndex, key: 'immediate', exec: st.Trigger, svars: sa.svars, data: null, remembered: [] });
   for (const { id, target } of decl) s.combat.attackers[id] = { target: isPlayerRef(target) ? target : +target, blockers: [], blocked: false };
   const before = new Set((thisTurn(s).attacked || []).map(([id]) => id));
   (thisTurn(s).attacked ||= []).push(...decl.map(d => [+d.id, a])); // Count$AttackersDeclared
@@ -222,3 +225,4 @@ export function combatDamage(s, first) {
   dealDamages(s, deals.map(([src, target, n]) => ({ src, target, n, combat: true }))); // 510.2: all at once
   if (first) c.dealtFirst = [...new Set(deals.map(d => d[0]))];
 }
+support('static:OptionalAttackCost', ...['ValidCard', 'Cost', 'Trigger'].map(k => `static:OptionalAttackCost.${k}`));
