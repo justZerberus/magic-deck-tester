@@ -27,6 +27,14 @@ export function inPhases(step, spec) {
   return spec.split(',').some(part => { const [a, b = a] = part.split('->'); return at(a) >= 0 && at(a) <= i && i <= at(b); });
 }
 
+/** 700.13: casting a spell, activating an ability or putting a trigger on the stack that targets an opponent, or a spell, permanent or graveyard card of theirs, is a crime. */
+export function crime(s, seat, targets) {
+  const theirs = r => { if (isPlayerRef(r)) return r !== playerRef(seat); const o = s.objs[r]; return !!o && (o.zone === 'graveyard' ? o.owner : ['battlefield', 'stack'].includes(o.zone) ? o.ctrl : seat) !== seat; };
+  if (!targets.some(theirs)) return;
+  const c = thisTurn(s).crimes ||= {};
+  c[seat] = (c[seat] || 0) + 1;
+  s.events.push({ type: 'CommitCrime', player: seat });
+}
 /** Record an event; it is matched against triggers before the next priority. */
 export function emit(s, ev) { s.events.push(ev); }
 
@@ -80,6 +88,7 @@ mode('AttackersDeclaredOneTarget', ['AttackingPlayer', 'ValidAttackers', 'Attack
   const att = ev.attackers.filter(a => v(s, a, t.ValidAttackers, ctx));
   return att.length ? { Attackers: att, AttackingPlayer: [playerRef(ev.player)], AttackedTarget: [ev.target], Amount: att.length } : null;
 });
+mode('CommitCrime', ['ValidPlayer'], 'CommitCrime', (s, t, ev, ctx) => v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
 mode('Blocks', ['ValidCard', 'ValidBlocked'], 'Blocks', (s, t, ev, ctx) =>
   v(s, ev.blocker, t.ValidCard, ctx) && v(s, ev.attacker, t.ValidBlocked, ctx) ? { Blocker: [ev.blocker], BlockerLKICopy: [ev.blocker], Attacker: [ev.attacker], Card: [ev.blocker] } : null);
 mode('AttackerBlocked', ['ValidCard', 'ValidBlocker'], 'AttackerBlocked', (s, t, ev, ctx) =>
@@ -415,6 +424,7 @@ function stackTrigger(s, p) {
     chooseTargets(s, sa, tree, p.ctrl);
     so.targets = sa.targets;
     so.divided = sa.divided;
+    crime(s, p.ctrl, Object.values(so.targets).flat());
     log(s, `Auslöser: ${name}`);
   } catch (e) {
     if (!(e instanceof Illegal)) throw e;

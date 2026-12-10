@@ -7,7 +7,7 @@ import { move, vanish, phaseIn, hooks as zoneHooks } from './zones.js';
 import { draw, mill, shuffleLibrary, loseLife, sacrifice, canSacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
-import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases } from './triggers.js';
+import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
 import { cantUntap, skipsStep, skipsExtraTurn } from './replace.js';
 import { activationLimit, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
@@ -662,6 +662,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   if (strive) parts = striven(Object.values(sa.targets).flat());
   so.targets = sa.targets;
   so.divided = sa.divided;
+  crime(s, seat, Object.values(so.targets).flat());
   if (adjust) parts = adjust(Object.values(so.targets).flat()); // 601.2f: reductions that depend on the targets
   for (const c of extraCosts(s, seat, so.ability ? src : so.id, { spell: !so.ability, params: root ?? {}, targets: Object.values(so.targets).flat() })) parts = withCost(parts, c); // 601.2f
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id });

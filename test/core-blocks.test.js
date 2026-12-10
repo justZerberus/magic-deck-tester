@@ -3845,3 +3845,14 @@ test('blocks: "whenever you attack a player": once for each player attacked (Att
   s = resolve(s);
   assert.equal(all(s, 'Lander', 'battlefield').length, 2);
 });
+
+test('blocks: crimes: targeting an opponent or their stuff (700.13, Patrolling Peacemaker)', () => {
+  let s = table([{ battlefield: ['Patrolling Peacemaker', 'Grizzly Bears'] }, { hand: ['Lightning Bolt', 'Lightning Bolt'], battlefield: ['Raging Goblin', 'Mountain', 'Mountain'] }], { active: 1, step: 'main1' });
+  const pm = find(s, 'Patrolling Peacemaker'); s.objs[pm].counters.P1P1 = 2; // placed, not entered
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  s = resolve(answer(s, [find(s, 'Raging Goblin')]));
+  assert.equal(s.objs[pm].counters.P1P1, 2, 'its own creature: no crime');
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  s = resolve(answer(s, [find(s, 'Grizzly Bears')]));
+  assert.equal(s.objs[pm].counters.P1P1, 3, 'proliferated');
+});
