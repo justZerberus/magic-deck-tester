@@ -3311,3 +3311,18 @@ test('blocks: targets with a property of their controller (Drown in the Loch), t
   assert.deepEqual([g.objs[bears].counters.P1P1, g.objs[bears].counters.Flying], [2, 1]);
   assert.ok(ch(g, g.objs[bears]).keywords.includes('Flying'));
 });
+
+test('blocks: a copy with an added trigger: Phantasmal Image is sacrificed when it becomes a target', () => {
+  let s = table([{ hand: ['Phantasmal Image'], battlefield: [...lands('Island', 2), 'Hill Giant'] }, { hand: ['Shock'], battlefield: lands('Mountain', 1) }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Phantasmal Image') });
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  const giants = all(s, 'Hill Giant', 'battlefield');
+  assert.equal(giants.length, 2, 'a copy of Hill Giant');
+  const image = giants.find(id => s.objs[id].def !== s.objs[giants[0]].def || id !== giants[0]) ?? giants[1];
+  assert.ok(ch(s, s.objs[image]).subtypes.includes('Illusion'));
+  s = pass(s);
+  s = act(s, 1, { type: 'cast', id: find(s, 'Shock') });
+  while (s.decision?.ask.target) s = answer(s, [image]);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(all(s, 'Hill Giant', 'battlefield').length, 1, 'sacrificed');
+});
