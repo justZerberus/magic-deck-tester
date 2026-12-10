@@ -3959,3 +3959,12 @@ test('blocks: "if an Aura you controlled was attached to it" (EnchantedBy Aura.Y
   s = drain(s);
   assert.ok(find(s, 'Llanowar Elves', 'hand'), 'returned to hand');
 });
+
+test('blocks: a second target that must differ from the first is checked before offering (TargetUnique, Shuri, Wakandan Inventor)', () => {
+  let s = table([{ battlefield: ['Shuri, Wakandan Inventor', 'Sol Ring', 'Forest', 'Forest'] }, {}], { step: 'main1' });
+  const shuri = find(s, 'Shuri, Wakandan Inventor');
+  const copy = () => legalActions(s, 0).find(a => a.type === 'activate' && a.id === shuri && /copy/.test(a.label));
+  assert.ok(!copy(), 'only one artifact');
+  s = table([{ battlefield: ['Shuri, Wakandan Inventor', 'Sol Ring', 'Ornithopter', 'Forest', 'Forest'] }, {}], { step: 'main1' });
+  assert.ok(copy());
+});

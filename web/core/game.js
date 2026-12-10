@@ -460,6 +460,7 @@ function targetsAvailable(s, sa, face, tree, xmax = null) {
     const choices = root.Choices.split(','), n = amount(s, sa, root.MinCharmNum ?? root.CharmNum ?? 1);
     return choices.filter(c => targetsAvailable(s, sa, face, nodes(face, c), xmax)).length >= (root.CanRepeatModes === 'True' ? Math.min(1, n) : n);
   }
+  const picked = []; // TargetUnique$: a later target must differ from the earlier ones (picked greedily)
   for (const { p } of tree) {
     if (!p.ValidTgts) continue;
     const xs = xTargets(p) && xmax != null ? Array.from({ length: Math.min(xmax, 30) + 1 }, (_, i) => i) : [sa.x || 0];
@@ -467,7 +468,11 @@ function targetsAvailable(s, sa, face, tree, xmax = null) {
       const sx = { ...sa, x };
       const min = p.TargetMin != null ? amount(s, sx, p.TargetMin) : 1;
       if (p.TargetMax != null) amount(s, sx, p.TargetMax); // throws for unsupported amounts (the card is then not offered)
-      return min <= 0 || targetOptions(s, sx, p).length >= min;
+      if (min <= 0) return true;
+      const opts = targetOptions(s, sx, p).filter(o => !p.TargetUnique || !picked.includes(String(o)));
+      if (opts.length < min) return false;
+      picked.push(...opts.slice(0, min).map(String));
+      return true;
     });
     if (!ok) return false;
   }
