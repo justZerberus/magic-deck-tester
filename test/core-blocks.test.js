@@ -4144,3 +4144,11 @@ test('blocks: Champion (702.72a: exile another Goblin or sacrifice it; it return
   assert.equal(mobs('battlefield').length, 1, 'the first Mob returns (a new object, 400.7) …');
   assert.ok(find(s, 'Goblin Guide', 'exile'), '… and champions the Goblin Guide again');
 });
+
+test('blocks: Count$OppGreatestLifeTotal in a Valid comparison (Galactus must attack an opponent with the most life)', () => {
+  const s = table([{ battlefield: ['Galactus, Devourer of Worlds'] }, {}, {}], { step: 'main1' });
+  s.players[2].life = 45;
+  assert.equal(amount(s, { ctrl: 0, src: find(s, 'Galactus, Devourer of Worlds'), svars: {} }, 'Count$OppGreatestLifeTotal'), 45);
+  assert.ok(valid(s, 'p2', 'Opponent.lifeEQX', { ctrl: 0, src: find(s, 'Galactus, Devourer of Worlds'), svars: { X: 'Count$OppGreatestLifeTotal' } }));
+  assert.ok(!valid(s, 'p1', 'Opponent.lifeEQX', { ctrl: 0, src: find(s, 'Galactus, Devourer of Worlds'), svars: { X: 'Count$OppGreatestLifeTotal' } }));
+});

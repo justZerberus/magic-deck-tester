@@ -86,6 +86,7 @@ function walk(p, kind, face, types, out, seen) {
   for (const [pk, v] of Object.entries(p).slice(1)) {
     if (IGNORE.test(pk)) continue;
     ids.forEach(id => out.add(`${id}.${pk}`));
+    for (const [, r] of v.matchAll(/[a-z](?:EQ|NE|LT|LE|GT|GE)([A-Z]\w*)/g)) if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out, face.svars, seen); } // a Valid comparing with an amount: "Opponent.lifeEQX"
     const refs = v.split(/[,&]/).map(s => s.trim().replace(/^(?:[\d-]+|Else):/, '').replace(/^[+-](?=[A-Za-z])/, '')); // ResultSubAbilities$ 1-9:DBA,Else:DBB; NumAtt$ +X
     if (refs.every(r => r in face.svars)) { // SubAbility$ DBDraw, Execute$ TrigToken, NumCards$ X …
       const sub = /Static/.test(pk) ? 'static' : /Replacement/.test(pk) ? 'repl' : 'trig';
