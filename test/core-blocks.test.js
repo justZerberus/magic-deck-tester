@@ -3733,3 +3733,13 @@ test('blocks: sneak: in your declare blockers step, return an unblocked attacker
   while (s.turn.step !== 'main2') s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[1].life, 35);
 });
+
+test('blocks: waterbend: tap artifacts and creatures for generic mana of that cost (701.67)', () => {
+  let s = table([{ hand: ['Benevolent River Spirit'], battlefield: ['Grizzly Bears', 'Ornithopter', ...lands('Island', 4)] }, {}], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'), '{U}{U} + waterbend {5}: 4 lands and 2 permanents are not enough');
+  s = table([{ hand: ['Benevolent River Spirit'], battlefield: ['Grizzly Bears', 'Ornithopter', ...lands('Island', 5)] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Benevolent River Spirit', 'battlefield'));
+  assert.ok(s.objs[find(s, 'Grizzly Bears')].tapped && s.objs[find(s, 'Ornithopter')].tapped);
+});

@@ -1087,7 +1087,7 @@ function payable(s, seat, parts, src, spell) {
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
       case 'tapXType': if (costChoices(s, seat, x, me).filter(id => id !== src || !parts.some(c => c.kind === 'T')).length < num(x.n)) return false; break; // {T} taps the source already (Heap Gate)
       case 'ExileFromHand': case 'Reveal': if (x.self ? o?.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
-      case 'Draw': break; // 119? drawing from an empty library is allowed (704.5b later)
+      case 'Draw': case 'Waterbend': break; // 119? drawing from an empty library is allowed (704.5b later); waterbend: with the mana below
       case 'Mill': if (p.library.length < num(x.n)) return false; break; // 701.17b: not with fewer cards in the library
       case 'SubCounter': if (!o || (o.counters?.[x.counter] || 0) < num(x.n)) return false; break;
       case 'RemoveAnyCounter': if (counterHolders(s, seat, x, src).reduce((a, id) => a + counterKinds(s, id, x.counter).reduce((b, k) => b + s.objs[id].counters[k], 0), 0) < num(x.n)) return false; break;
@@ -1095,7 +1095,8 @@ function payable(s, seat, parts, src, spell) {
       default: return false; // unknown cost part: not payable automatically
     }
   }
-  const mana = manaOf(parts).filter(c => c !== 'X');
+  const wb = Math.max(0, parts.reduce((n, x) => n + (x.kind === 'Waterbend' ? num(x.n) : 0), 0) - waterbenders(s, seat, src).length); // shortcut: counts every untapped artifact and creature, like convoke
+  const mana = [...manaOf(parts).filter(c => c !== 'X'), ...(wb ? [String(wb)] : [])];
   if (!mana.length) return true;
   const ctx = payCtx(src, spell);
   return !!plan(poolFor(s, seat, ctx), mana, manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx));
@@ -1123,7 +1124,7 @@ const counterHolders = (s, seat, x, src) => (x.self ? [src].filter(id => s.objs[
 /** Pay a cost: mana first (601.2g: mana abilities), then the other parts. */
 function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   if (!canPay(s, seat, parts, src, spell)) throw new Illegal(`${label}: Kosten können nicht bezahlt werden.`);
-  const mana = withX(manaOf(parts), x);
+  const mana = [...withX(manaOf(parts), x), ...waterbend(s, seat, parts, { src, x, label, sa })];
   const spent = mana.length ? payMana(s, seat, mana, tapsSelf(parts) && src != null ? [src] : [], label, payCtx(src, spell)) : null;
   if (spent && spell != null && s.objs[spell]) { const so = s.objs[spell]; so.spent ||= {}; for (const [c, n] of Object.entries(spent)) so.spent[c] = (so.spent[c] || 0) + n; } // "mana spent to cast it"
   const o = src != null ? s.objs[src] : null;
@@ -1174,6 +1175,18 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
       }
     }
   }
+}
+/** 701.67a waterbend: untapped artifacts and creatures that may each pay {1} of a waterbend cost. */
+const waterbenders = (s, seat, src) => s.battlefield.filter(id => { const o = s.objs[id], c = ch(s, o); return id !== src && o.ctrl === seat && !o.tapped && (is(c, 'Artifact') || is(c, 'Creature')); });
+/** Taps the artifacts and creatures the player picks for the waterbend parts; returns the generic mana left to pay (701.67b: only that part). */
+function waterbend(s, seat, parts, { src, x, label, sa }) {
+  const n = parts.reduce((a, p) => a + (p.kind !== 'Waterbend' ? 0 : p.n === 'X' ? x : typeof p.n === 'number' ? p.n : amount(s, sa || { ctrl: seat, svars: {} }, p.n)), 0);
+  if (!n) return [];
+  const opts = waterbenders(s, seat, src);
+  const mana = id => manaAbilities(s, s.objs[id]).length > 0, dflt = [...opts.filter(id => !mana(id)), ...opts.filter(mana)].slice(0, n); // keep mana sources for the mana
+  const pick = ask(s, { seat, kind: 'choose', prompt: `${label}: Wasserbändigen ${n} – Artefakte/Kreaturen tappen (je {1})`, options: opts, min: 0, max: Math.min(n, opts.length), default: dflt });
+  for (const id of pick) tap(s, id);
+  return n > pick.length ? [String(n - pick.length)] : [];
 }
 const crewPower = (s, seat, src, ids) => readOnly(s, () => ids.reduce((a, id) => a + Math.max(0, ch(s, s.objs[id]).p || 0), 0));
 /** A few creatures that are enough, strongest first (bots and the dialog's suggestion). */
