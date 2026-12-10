@@ -440,7 +440,7 @@ function targetsAvailable(s, sa, face, tree, xmax = null) {
   }
   for (const { p } of tree) {
     if (!p.ValidTgts) continue;
-    const xs = X_TARGET.test(p.ValidTgts) && xmax != null ? Array.from({ length: Math.min(xmax, 30) + 1 }, (_, i) => i) : [sa.x || 0];
+    const xs = xTargets(p) && xmax != null ? Array.from({ length: Math.min(xmax, 30) + 1 }, (_, i) => i) : [sa.x || 0];
     const ok = xs.some(x => {
       const sx = { ...sa, x };
       const min = p.TargetMin != null ? amount(s, sx, p.TargetMin) : 1;
@@ -452,6 +452,8 @@ function targetsAvailable(s, sa, face, tree, xmax = null) {
   return true;
 }
 const X_TARGET = /(EQ|NE|LT|LE|GT|GE)X\b/;
+// targets whose legality or number depend on X ("X target creatures", "with mana value X or less")
+const xTargets = p => p.ValidTgts && (X_TARGET.test(p.ValidTgts) || (p.TargetMin != null && !/^\d+$/.test(p.TargetMin)));
 
 /** 107.3, 601.2b: the largest X the player can pay for (mana and X in other costs: sacrifice X, remove X counters …). */
 function xMax(s, seat, parts, src, spell = null) {
@@ -621,7 +623,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   }
   if (hasX(parts)) {
     const max = xMax(s, seat, parts, src, so.ability ? null : so.id), tree = treeOf(so);
-    const fits = x => !tree.some(n => n.p.ValidTgts && X_TARGET.test(n.p.ValidTgts)) || targetsAvailable(s, runtime(s, { ...so, x }), face, tree);
+    const fits = x => !tree.some(n => xTargets(n.p)) || targetsAvailable(s, runtime(s, { ...so, x }), face, tree);
     const xs = Array.from({ length: max + 1 }, (_, i) => i).filter(fits);
     if (!xs.length) throw new Illegal('Für kein X gibt es ein gültiges Ziel.');
     so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min: 0, max, default: manaOf(parts).includes('X') ? xs.at(-1) : xs[0],

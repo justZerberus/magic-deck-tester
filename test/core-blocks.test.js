@@ -3015,3 +3015,14 @@ test('blocks: Necromancy, Animate Dead: reanimate and attach, cast at instant sp
   f = toStep(f, 0, 'upkeep');
   assert.ok(!onField(f, 'Necromancy'), 'cast at instant speed: sacrificed at end of turn');
 });
+
+test('blocks: X target creatures: X is offered only up to the number of legal targets (Curse of the Swine)', () => {
+  let s = table([{ hand: ['Curse of the Swine'], battlefield: [...lands('Island', 8), 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Curse of the Swine') });
+  assert.equal(s.decision.ask.kind, 'number');
+  assert.equal(s.decision.ask.default, 2, 'two creatures, not the six X the mana allows');
+  s = answerDefault(s);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(all(s, 'Boar', 'battlefield').length, 2);
+  assert.ok(!all(s, 'Hill Giant', 'battlefield').length);
+});
