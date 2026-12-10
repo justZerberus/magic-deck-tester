@@ -87,8 +87,8 @@ mode('AttackerUnblocked', ['ValidCard'], 'AttackerUnblocked', (s, t, ev, ctx) =>
 /** "that targets …": one of the stack object's targets matches. */
 const targetsOk = (s, id, tv, ctx) => !tv || Object.values(s.objs[id]?.targets || {}).flat().some(x => v(s, x, tv, ctx));
 for (const m of ['SpellCast', 'SpellCastOrCopy']) {
-  mode(m, ['ValidCard', 'ValidActivatingPlayer', 'ActivatorThisTurnCast', 'TargetsValid'], 'SpellCast', (s, t, ev, ctx) =>
-    v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.card, t.TargetsValid, ctx)
+  mode(m, ['ValidCard', 'ValidSA', 'ValidActivatingPlayer', 'ActivatorThisTurnCast', 'TargetsValid'], 'SpellCast', (s, t, ev, ctx) =>
+    v(s, ev.card, t.ValidCard, ctx) && v(s, ev.card, t.ValidSA?.replace(/^Spell\b/, 'Card'), ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.card, t.TargetsValid, ctx)
     && (!t.ActivatorThisTurnCast || CMP[t.ActivatorThisTurnCast.slice(0, 2)](ev.nth, +t.ActivatorThisTurnCast.slice(2))) // "your second spell each turn"
       ? { Card: [ev.card], SpellAbility: [ev.card], Activator: [playerRef(ev.player)], Player: [playerRef(ev.player)] } : null);
 }

@@ -501,6 +501,7 @@ effect('AlterAttribute', ['Attributes', 'Defined', 'Activate'], (s, sa, p) => {
         if (!on) s.effects = s.effects.filter(e => !(e.suspect && e.ids.includes(id)));
         if (on !== had) log(s, `${ch(s, o).name} ist ${on ? 'verdächtig' : 'nicht mehr verdächtig'}`);
       } else if (a === 'Solved') { if (on && !o.solved) log(s, `${ch(s, o).name} ist gelöst`); o.solved = on; }
+      else if (a === 'Harnessed') { if (on && !o.harnessed) log(s, `${ch(s, o).name} ist entfesselt`); o.harnessed = on; } // Infinity Stones: its ∞ ability is active
       else throw new Error(`AlterAttribute ${a} nicht unterstützt`);
     }
   }
@@ -514,7 +515,7 @@ function prepare(s, o, on) {
   o.prepared = c.id;
   log(s, `${ch(s, o).name} ist vorbereitet`);
 }
-support('attr:Prepared', 'attr:Suspected', 'attr:Solved');
+support('attr:Prepared', 'attr:Suspected', 'attr:Solved', 'attr:Harnessed');
 
 effect('TapOrUntap', ['Defined'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p)) {

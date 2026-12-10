@@ -2747,3 +2747,18 @@ test('blocks: "whenever a land\'s ability causes you to add mana of the chosen c
   s = act(s, 0, { type: 'mana', id: find(s, 'Mountain') });
   assert.equal(s.players[0].pool.R, 2, 'Mountain: {R} plus one more');
 });
+
+test('blocks: "if no mana was spent to cast it" (Boromir: SpellCast ValidSA ManaSpent), harnessed (The Soul Stone)', () => {
+  let s = table([{ hand: ['Ornithopter', 'Grizzly Bears'], battlefield: lands('Forest', 2) }, { battlefield: ['Boromir, Warden of the Tower'] }]);
+  s = drain(settle(act(s, 0, { type: 'cast', id: find(s, 'Ornithopter') })));
+  assert.equal(s.objs[find(s, 'Ornithopter', 'graveyard')].zone, 'graveyard', 'countered: no mana spent');
+  s = drain(settle(act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') })));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'battlefield');
+
+  s = table([{ battlefield: ['The Soul Stone', ...lands('Swamp', 7), 'Llanowar Elves'], graveyard: ['Hill Giant'] }, {}]);
+  s = drain(settle(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'The Soul Stone') && a.ab === 'A1'))));
+  assert.equal(s.objs[find(s, 'The Soul Stone')].harnessed, true);
+  s = toStep(s, 0, 'upkeep');
+  s = drain(s);
+  assert.equal(s.objs[find(s, 'Hill Giant')].zone, 'battlefield', 'its ∞ ability');
+});
