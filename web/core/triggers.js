@@ -59,7 +59,8 @@ mode('ChangesZoneAll', ['ValidCards', 'Origin', 'Destination'], 'ChangesZoneAll'
 });
 const lastTurnOk = (s, t) => (!t.WerewolfTransformCondition || s.turn.lastSpells?.every(n => n === 0)) // "if no spells were cast last turn"
   && (!t.WerewolfUntransformCondition || s.turn.lastSpells?.some(n => n >= 2)); // "if a player cast two or more spells last turn"
-mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep', 'WerewolfTransformCondition', 'WerewolfUntransformCondition'], 'Phase', (s, t, ev, ctx) => !(t.FirstUpkeep === 'True' && ev.extra) && lastTurnOk(s, t) &&
+mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep', 'PhaseCount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition'], 'Phase', (s, t, ev, ctx) => !(t.FirstUpkeep === 'True' && ev.extra) && lastTurnOk(s, t) &&
+  !(t.PhaseCount && ev.count !== +t.PhaseCount) &&
   (t.Phase || 'Upkeep').split(',').some(p => PHASES[ev.step].includes(p.trim())) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
 mode('Attacks', ['ValidCard', 'Attacked', 'Alone', 'FirstAttack', 'FirstCombat'], 'Attacks', (s, t, ev, ctx) => {
   if (!v(s, ev.attacker, t.ValidCard, ctx) || (t.Attacked && !v(s, ev.target, t.Attacked, ctx))) return null;

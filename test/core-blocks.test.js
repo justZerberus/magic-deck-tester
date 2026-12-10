@@ -3779,3 +3779,13 @@ test('blocks: manifest dread: one of the top two face down, the other into the g
   assert.equal(down.length, 1, 'a face-down 2/2');
   assert.deepEqual(s.players[1].graveyard.map(id => ch(s, s.objs[id]).name), ['Forest']);
 });
+
+test('blocks: "at the beginning of your second main phase" (PhaseCount, Defiant Survivor)', () => {
+  let s = table([{ battlefield: ['Defiant Survivor'], library: ['Island', 'Grizzly Bears', 'Forest', 'Island'] }, { library: lands('Island', 5) }], { step: 'upkeep' });
+  const sv = find(s, 'Defiant Survivor'); s.objs[sv].tapped = true;
+  s = toStep(s, 0, 'main1');
+  assert.equal(s.players[0].graveyard.length, 0, 'not in the first main phase');
+  s = toStep(s, 0, 'main2');
+  assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 0 && s.objs[id].hidden).length, 1, 'manifested dread');
+  assert.equal(s.players[0].graveyard.length, 1);
+});

@@ -220,7 +220,9 @@ function nextStep(s) {
     case 'upkeep': endEffects(s, `upkeep:${a}`); break;
     case 'end': endEffects(s, `end:${a}`); if (s.players[a].monarch) draw(s, a, 1); break; // 724.2; shortcut: drawn as the step begins, not as a triggered ability
   }
-  if (t.step !== 'cleanup') s.events.push({ type: 'Phase', step: t.step, player: a, extra }); // "at the beginning of …" (503.1, 513.1 …)
+  const pc = thisTurn(s).phaseCount ||= {}, pk = t.step.startsWith('main') ? 'main' : t.step; // "your second main phase" (505.1)
+  pc[pk] = (pc[pk] || 0) + 1;
+  if (t.step !== 'cleanup') s.events.push({ type: 'Phase', step: t.step, player: a, extra, count: pc[pk] }); // "at the beginning of …" (503.1, 513.1 …)
 }
 
 /** Delayed triggers of the extra turn just taken from the stack (AddTurn ExtraTurnDelayedTrigger$) start to watch, or go with a skipped turn. */
