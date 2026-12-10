@@ -2467,3 +2467,16 @@ test('blocks: exert a land for mana that gives a creature spell haste (Arena of 
   assert.ok(!ch(s, s.objs[ogre]).keywords.includes('Haste'), 'until end of turn');
   assert.ok(s.objs[arena].tapped, 'exerted');
 });
+
+test('blocks: splice onto Arcane (702.47, Desperate Ritual + Glacial Ray): the spliced card stays in hand, its effect and target are added', () => {
+  let s = table([{ hand: ['Desperate Ritual', 'Glacial Ray'], battlefield: lands('Mountain', 4) }, { life: 20 }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Desperate Ritual') });
+  assert.equal(s.decision.ask.prompt.startsWith('Spleißen'), true);
+  s = answer(s, [find(s, 'Glacial Ray')]);
+  while (s.decision) s = answer(s, s.decision.ask.options.includes('p1') ? ['p1'] : s.decision.ask.default);
+  s = passRound(s);
+  assert.equal(s.players[1].life, 18, 'Glacial Ray\'s 2 damage');
+  assert.equal(s.players[0].pool.R, 3, 'and the ritual\'s mana');
+  assert.equal(s.objs[find(s, 'Glacial Ray')].zone, 'hand', 'stays in hand');
+  assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 4, '{1}{R} + {1}{R}');
+});

@@ -531,6 +531,17 @@ function cast(s, seat, o, opt, parts, extra = {}) {
     const [i] = ask(s, { seat, kind: 'mode', prompt: `Geschenk versprechen (${what})?`, options: [{ i: 0, label: 'Nein' }, ...opps.map((o, j) => ({ i: j + 1, label: s.players[o].name }))], min: 1, max: 1, default: [0] });
     if (i) sp.promised = opps[i - 1]; // 702.174k
   }
+  const splice = extra.manual ? [] : s.players[seat].hand.flatMap(id => { // 702.47a: splice onto Arcane (or onto instant or sorcery)
+    const f = def(s.objs[id].def).faces[0], [, types, cost] = f.keywords.find(k => k.startsWith('Splice:'))?.split(':') || [], ab = spellAbs(f)[0];
+    return cost && ab && types.split(',').some(t => face.types.includes(t) || face.subtypes.includes(t)) ? [{ id, cost, def: s.objs[id].def, ab }] : [];
+  });
+  if (splice.length) {
+    const fits = v => canPay(s, seat, v.reduce((c, id) => withCost(c, splice.find(x => x.id === id).cost), parts), null, sp.id);
+    const pick = ask(s, { seat, kind: 'choose', prompt: 'Spleißen: Karten aus der Hand offenlegen und ihre Spleißkosten bezahlen', options: splice.map(x => x.id), min: 0, max: splice.length, default: [],
+      validate: v => (fits(v) ? null : 'Diese Spleißkosten sind nicht bezahlbar') });
+    for (const id of pick) { const x = splice.find(y => y.id === id); parts.splice(0, parts.length, ...withCost(parts, x.cost)); (sp.spliced ||= []).push({ def: x.def, ab: x.ab, targets: {} }); }
+    if (pick.length) log(s, `${s.players[seat].name} spleißt ${pick.map(id => ch(s, s.objs[id]).name).join(', ')}`); // 702.47c: the cards stay in hand
+  }
   const aac = extra.manual ? null : altAdditional(face)?.filter(c => canPay(s, seat, withCost(parts, c), null, sp.id));
   if (aac?.length) { // 601.2b: choose which additional cost to pay
     const pick = aac.length > 1 ? aac[ask(s, { seat, kind: 'mode', prompt: 'Zusätzliche Kosten wählen', options: aac.map((c, i) => ({ i, label: costLabel(c) })), min: 1, max: 1, default: [0] })[0]] : aac[0];
@@ -589,6 +600,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   const striven = ts => { let c = parts; for (let i = 1; i < new Set(ts.map(String)).size; i++) c = withCost(c, strive); return c; };
   const fits = adjust ? (ts => canPay(s, seat, adjust(ts), src)) : strive ? (ts => canPay(s, seat, striven(ts), src, so.id)) : null;
   if (so.alt !== 'Overload') chooseTargets(s, sa, treeOf(so), seat, fits); // 601.2c; 702.96a: overload has no targets
+  for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: 0, ab: sc.ab, modes: undefined, targets: {} }, sa2 = runtime(s, one); chooseTargets(s, sa2, treeOf(one), seat); sc.targets = sa2.targets; } // 702.47b
   if (strive) parts = striven(Object.values(sa.targets).flat());
   so.targets = sa.targets;
   so.divided = sa.divided;
@@ -902,6 +914,8 @@ function resolveTop(s) {
   if (!so.ability && so.promised != null && face.svars.GiftAbility) execute(s, sa, nodes(face, 'GiftAbility')); // 702.174j: the gift first
   if (so.trigger) s.resolving = `${so.src}:${so.ab}`; // permanents it puts onto the battlefield remember it (NotThisAbility$)
   try { execute(s, sa, tree); } finally { delete s.resolving; }
+  // 702.47b: then the spliced cards' effects, in order. shortcut: their targets don't count toward "all targets illegal" (608.2b); add if a deck needs it
+  for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: 0, ab: sc.ab, modes: undefined, targets: sc.targets }; execute(s, runtime(s, one), treeOf(one)); }
   if (so.ability) removeAbility();
   else if (s.objs[id]?.zone === 'stack') { // 608.2n
     const as = so.copy || !so.face ? null : d.mode; // a copy is an Adventure/Omen too, but ceases to exist (704.5e)
