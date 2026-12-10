@@ -20,7 +20,7 @@ effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount', 'ETB'], (s, sa, 
 effect('TapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) tap(s, id); });
 effect('UntapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) untap(s, id); });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['CounterType', 'CounterNum', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource'], (s, sa, p) => {
+effect('PutCounter', ['CounterType', 'CounterNum', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards'], (s, sa, p) => {
   if (p.CounterType === 'EachFromSource') { // 122.8: the same number of each kind the other object had (as it last existed)
     const from = defined(s, sa, p.EachFromSource).map(r => obj(s, r)).find(Boolean)?.counters || {};
     for (const r of affectedObjects(s, sa, p)) for (const [k, n] of Object.entries(from)) if (n > 0) addCounters(s, r, k, n);
@@ -36,7 +36,10 @@ effect('PutCounter', ['CounterType', 'CounterNum', 'Defined', 'Adapt', 'ETB', 'D
     }
     if (p.Adapt && s.objs[r]?.counters?.P1P1 > 0) continue; // 701.46a adapt: only without +1/+1 counters
     if (p.Monstrosity && (s.objs[r]?.zone !== 'battlefield' || s.objs[r].monstrous != null)) continue; // 701.37a
-    addCounters(s, r, type, share(sa, p, r, n));
+    const actor = s.actor; // "each player puts a counter": that player puts it (Placer$)
+    if (p.Placer) s.actor = defined(s, sa, p.Placer).filter(isPlayerRef).map(seatOf)[0] ?? actor;
+    try { addCounters(s, r, type, share(sa, p, r, n)); } finally { s.actor = actor; if (s.actor === undefined) delete s.actor; }
+    if (p.RememberCards) sa.remembered.push(r);
     if (p.Monstrosity) { s.objs[r].monstrous = n; s.events.push({ type: 'BecomeMonstrous', card: r, amount: n }); } // 701.37b, c
   }
 });

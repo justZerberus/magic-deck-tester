@@ -286,6 +286,10 @@ export function cantUntap(s, o) {
 /** 614.1b, 614.10: "skip your draw step" (Event$ BeginPhase | Phase$ Draw | Skip$ True). */
 export const skipsStep = (s, step) => candidates(s, null, 'BeginPhase').some(c => c.r.Skip === 'True' && c.r.Phase && inPhases(step, c.r.Phase)
   && v(s, playerRef(s.turn.active), c.r.ValidPlayer, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
+/** 614.10: "if an opponent would begin an extra turn, that player skips that turn instead" (Trouble in Pairs). */
+export const skipsExtraTurn = (s, seat) => candidates(s, null, 'BeginTurn').some(c => c.r.Skip === 'True' && c.r.ExtraTurn === 'True'
+  && v(s, playerRef(seat), c.r.ValidPlayer, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
+support('repl:BeginTurn', ...['ActiveZones', 'ValidPlayer', 'ExtraTurn', 'Skip'].map(p => `repl:BeginTurn.${p}`));
 support('repl:BeginPhase', ...['ActiveZones', 'ValidPlayer', 'Phase', 'Skip'].map(p => `repl:BeginPhase.${p}`));
 
 /** "This spell can't be countered" (Event$ Counter | Layer$ CantHappen). */

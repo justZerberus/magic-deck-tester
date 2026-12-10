@@ -2775,3 +2775,29 @@ test('blocks: landfall "if it\'s your main phase" adds a combat whose beginning 
   thisTurn(s).attacked = [[bears, 1], [bears, 1]];
   assert.equal(ch(s, s.objs[bears]).p, 4, 'attacked twice this turn: +2/+0');
 });
+
+test('blocks: each player puts a vow counter and sacrifices the rest; it can\'t attack you while it has one (Promise of Loyalty)', () => {
+  let s = table([{ hand: ['Promise of Loyalty'], battlefield: [...lands('Plains', 5), 'Grizzly Bears', 'Hill Giant'] }, { battlefield: ['Ornithopter', 'Llanowar Elves'] }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Promise of Loyalty') }));
+  const kept = seat => s.battlefield.filter(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).types.includes('Creature'));
+  assert.deepEqual([kept(0).length, kept(1).length], [1, 1], 'one creature each');
+  const bird = kept(1)[0];
+  assert.equal(s.objs[bird].counters.VOW, 1);
+  assert.ok(cantAttack(s, bird, 'p0'), "can't attack the caster");
+  assert.ok(!cantAttack(s, bird, 'p2'), 'can attack someone else');
+  s.objs[bird].counters.VOW = 0;
+  assert.ok(!cantAttack(s, bird, 'p0'), 'no vow counter: no restriction');
+});
+
+test('blocks: an opponent skips an extra turn (614.10, Trouble in Pairs), "attacks you with two or more creatures"', () => {
+  let s = table([{ battlefield: ['Trouble in Pairs'], library: lands('Island', 5) }, { battlefield: ['Grizzly Bears', 'Ornithopter'], library: lands('Island', 5) }, { library: lands('Island', 5) }], { active: 1 });
+  while (!(s.decision?.ask.kind === 'attackers')) s = s.decision ? answerDefault(s) : pass(s);
+  const hand = s.players[0].hand.length;
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p0' }, { id: find(s, 'Ornithopter'), target: 'p0' }]);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].hand.length, hand + 1, 'two attackers: draw a card');
+  s.extraTurns = [1];
+  const turns = s.players[1].turns;
+  s = toStep(s, 2, 'upkeep');
+  assert.equal(s.players[1].turns, turns, 'the extra turn was skipped');
+});

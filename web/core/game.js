@@ -8,7 +8,7 @@ import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach
 import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases } from './triggers.js';
-import { cantUntap, skipsStep } from './replace.js';
+import { cantUntap, skipsStep, skipsExtraTurn } from './replace.js';
 import { landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
@@ -225,7 +225,10 @@ function nextStep(s) {
 function beginTurn(s) {
   const t = s.turn;
   const prev = t.active;
-  while (s.extraTurns?.length && s.players[s.extraTurns.at(-1)].lost) s.extraTurns.pop();
+  while (s.extraTurns?.length && (s.players[s.extraTurns.at(-1)].lost || skipsExtraTurn(s, s.extraTurns.at(-1)))) {
+    const seat = s.extraTurns.pop();
+    if (!s.players[seat].lost) log(s, `${s.players[seat].name} überspringt den zusätzlichen Zug`);
+  }
   if (t.n > 0 && s.extraTurns?.length) { t.base ??= t.active; t.active = s.extraTurns.pop(); } // 500.7: the most recently created extra turn first
   else if (t.n > 0) { t.active = t.base ?? t.active; delete t.base; do t.active = nextSeat(s, t.active); while (s.players[t.active].dummy); } // 800.4k: players who left get no turn; dummies get none
   t.n++;

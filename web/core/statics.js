@@ -122,7 +122,8 @@ function computeStatics(s, mode) {
         if (st.Mode !== mode && !st.Mode?.split(',').includes(mode)) continue; // "CantAttack,CantBlock"
         const zone = st.EffectZone || 'Battlefield';
         if (!o.effect && (o.zone === 'command' ? !['Command', 'All'].includes(zone) : !['Battlefield', 'All'].includes(zone))) continue;
-        const sa = runtime(s, { src: id, ctrl: o.ctrl ?? o.owner, def: o.def, face: o.face, ability: true, remembered: o.remembered });
+        const sa = runtime(s, { src: id, ctrl: o.ctrl ?? o.owner, def: o.def, face: o.face, ability: true, // ForgetCounter$: "for as long as it has a vow counter on it"
+          remembered: o.forgetCounter ? o.remembered?.filter(r => s.objs[r]?.counters?.[o.forgetCounter] > 0) : o.remembered });
         try { if (conditionsHold(s, sa, st)) out.push({ src: o, st, sa }); } catch { /* unsupported condition: inactive */ }
       }
     }
