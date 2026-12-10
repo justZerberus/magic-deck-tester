@@ -115,3 +115,25 @@ effect('Explore', ['Defined', 'Num'], (s, sa, p) => {
     }
   }
 });
+
+/** 701.40a manifest, 701.58a cloak (with ward {2}): put cards onto the battlefield face down as 2/2 creatures, one at a time (701.40c). */
+function manifest(s, sa, p, down) {
+  const n = amount(s, sa, p.Amount ?? 1);
+  for (const seat of affectedPlayers(s, sa, { Defined: p.DefinedPlayer ?? 'You' })) {
+    let ids;
+    if (p.Choices || p.ChoiceZone) {
+      const opts = s.players[seat][ZONES[p.ChoiceZone || 'Hand']].filter(id => !p.Choices || valid(s, id, p.Choices, sa)), k = Math.min(n, opts.length);
+      ids = k ? ask(s, { seat, kind: 'choose', prompt: p.ChoiceTitle || `${k} Karte(n) verdeckt ins Spiel`, options: opts, min: k, max: k, default: opts.slice(0, k) }) : [];
+    } else ids = (p.Defined ?? 'TopOfLibrary') === 'TopOfLibrary' ? top(s, seat, n) : affectedObjects(s, sa, p);
+    if (p.Shuffle) shuffle(s, ids);
+    for (const id of ids) {
+      const o = move(s, id, 'battlefield', { faceDown: down, ctrl: seat, tapped: p.Tapped === 'True', by: sa.src });
+      if (!o) continue;
+      o.manifested = true; // 701.40b: may be turned face up for its mana cost if it's a creature card
+      if (p.RememberManifested || p.RememberCloaked) sa.remembered.push(o.id);
+    }
+  }
+}
+const MANIFEST = ['Amount', 'Defined', 'DefinedPlayer', 'Choices', 'ChoiceZone', 'ChoiceTitle', 'Shuffle', 'Tapped'];
+effect('Manifest', [...MANIFEST, 'RememberManifested'], (s, sa, p) => manifest(s, sa, p, '@facedown'));
+effect('Cloak', [...MANIFEST, 'RememberCloaked'], (s, sa, p) => manifest(s, sa, p, '@facedown-ward'));

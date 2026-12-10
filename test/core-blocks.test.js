@@ -2365,3 +2365,19 @@ test('blocks: numbers of remembered players (Warlock Class: PlayerCountRemembere
   while (!modes(e)) e = e.decision ? answerDefault(e) : pass(e);
   assert.ok(!modes(e).includes(2), 'the token mode was chosen last combat');
 });
+
+test('blocks: manifest (701.40, Reality Shift): a face-down 2/2, turned up for its mana cost if a creature card', () => {
+  let s = table([{ hand: ['Reality Shift'], battlefield: lands('Island', 2) }, { battlefield: ['Grizzly Bears', 'Forest'], library: ['Llanowar Elves', 'Island'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Reality Shift') });
+  s = drain(passRound(s));
+  const down = s.battlefield.find(id => s.objs[id].hidden);
+  assert.ok(down != null && s.objs[down].ctrl === 1, 'its controller manifests');
+  assert.deepEqual([ch(s, s.objs[down]).p, ch(s, s.objs[down]).t], [2, 2]);
+  assert.ok(valid(s, down, 'Creature.faceDown+manifested', { ctrl: 1 }));
+  assert.equal(s.objs[find(s, 'Grizzly Bears', 'exile')].zone, 'exile');
+  s = toStep(s, 1, 'main1');
+  const up = legalActions(s, 1).find(a => a.type === 'turnUp');
+  assert.ok(up, 'Llanowar Elves for {G}');
+  s = act(s, 1, up);
+  assert.equal(ch(s, s.objs[down]).name, 'Llanowar Elves');
+});

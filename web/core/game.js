@@ -806,7 +806,9 @@ function exileAction(s, seat, a) {
 
 /** 116.2b, 702.37e: turn a face-down permanent you control face up (a special action): pay its morph/disguise cost. Same object, no stack. */
 function unmorphable(s, seat, o) {
-  const up = o?.zone === 'battlefield' && o.hidden && o.ctrl === seat && unmorphCost(def(o.hidden.def).faces[o.hidden.face || 0].keywords);
+  const face = o?.hidden && def(o.hidden.def).faces[o.hidden.face || 0];
+  const up = o?.zone === 'battlefield' && o.hidden && o.ctrl === seat && (unmorphCost(face.keywords) // 701.40b, 701.58b: a manifested or cloaked creature card also for its mana cost
+    || (o.manifested && face.types.includes('Creature') && face.cost ? { cost: face.cost.join(' ') || '0' } : null));
   return up && canPay(s, seat, parseCost(up.cost), o.id) ? up : null;
 }
 function turnUp(s, seat, a) {
