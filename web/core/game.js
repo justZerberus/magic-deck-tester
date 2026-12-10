@@ -418,6 +418,7 @@ function castable(s, seat, o, opt, may) {
   if (face.keywords.includes('Convoke')) parts = reduceGeneric(parts, convokers(s, seat).length);
   if (face.keywords.includes('Improvise')) parts = reduceGeneric(parts, convokers(s, seat, 'Artifact').length); // 702.126a
   if (opt.alt === 'Harmonize') parts = reduceGeneric(parts, Math.max(0, ...convokers(s, seat).map(id => ch(s, s.objs[id]).p || 0))); // 702.180a: the strongest untapped creature
+  if (opt.alt === 'Emerge') { const opts = emergeFodder(s, seat, face); if (!opts.length) return false; parts = reduceGeneric(parts, Math.max(...opts.map(id => ch(s, s.objs[id]).cmc))); } // 702.119a
   const root = opt.ab ? paramsOf(face, opt.ab) : {};
   parts = withExtraCosts(s, seat, o.id, parts, root);
   const aac = altAdditional(face)?.filter(c => canPay(s, seat, withCost(parts, c), null, o.id));
@@ -556,6 +557,13 @@ function cast(s, seat, o, opt, parts, extra = {}) {
       const left = Math.max(0, generic - ch(s, s.objs[id]).p);
       m.syms = [...(left ? [String(left)] : []), ...m.syms.filter(x => !/^\d+$/.test(x))];
     }
+  }
+  if (opt.alt === 'Emerge') { // 702.119a: sacrifice a creature; the emerge cost is reduced by its mana value
+    const opts = emergeFodder(s, seat, face), m = parts.find(x => x.kind === 'mana');
+    const [id] = ask(s, { seat, kind: 'choose', prompt: 'Auftauchen: welche Kreatur opfern?', options: opts, min: 1, max: 1, default: [opts.reduce((a, b) => (ch(s, s.objs[b]).cmc > ch(s, s.objs[a]).cmc ? b : a))] });
+    if (m) m.syms = reduceGeneric([m], ch(s, s.objs[id]).cmc)[0].syms;
+    sacrifice(s, id); // shortcut: sacrificed while announcing, not with the other costs (601.2h); same result unless something triggers on it mid-cast
+    sp.emerged = [id]; // old id stays readable via LKI ("Emerged$CardToughness")
   }
   if (opt.alt === 'Prototype') { // 718.3b: its mana cost, color and power/toughness are the prototype's while on the stack and the battlefield
     const [, c, p, t] = face.keywords.find(k => k.startsWith('Prototype:')).split(':'), cost = forgeCost(c);
@@ -712,6 +720,8 @@ function delve(s, seat, parts) {
 }
 
 /** 702.51a convoke: untapped creatures you control, each tapped pays {1} or one mana of its color. 702.126a improvise: untapped artifacts, each pays {1}. */
+/** 702.119a: what an emerge spell may sacrifice (a creature; "Emerge:cost:Artifact" for the artifact variant). */
+const emergeFodder = (s, seat, face) => { const type = face.keywords.find(k => k.startsWith('Emerge:'))?.split(':')[2] || 'Creature'; return s.battlefield.filter(id => s.objs[id].ctrl === seat && is(ch(s, s.objs[id]), type) && canSacrifice(s, id)); };
 const convokers = (s, seat, type = 'Creature') => s.battlefield.filter(id => { const o = s.objs[id]; return o.ctrl === seat && !o.tapped && is(ch(s, o), type); });
 function convoke(s, seat, parts, spell, type = 'Creature') {
   const m = parts.find(p => p.kind === 'mana'), crs = convokers(s, seat, type);
@@ -976,6 +986,7 @@ function resolveTop(s) {
     if (so.promised != null) carry.promised = so.promised; // 702.174b: its enter trigger gives the gift
     for (const m of so.manaCounters || []) (carry.extraCounters ||= {})[m.kind] = (carry.extraCounters[m.kind] || 0) + amount(s, { ctrl: so.ctrl, src: m.src, svars: def(m.def)?.faces[0]?.svars || {} }, m.num);
     if (so.alt === 'Evoke') carry.evoked = true;
+    if (so.emerged) carry.emerged = so.emerged;
     if (so.alt === 'Escape') carry.escaped = true; // 702.138c "escaped"
     if (so.alt === 'Impending') { carry.impending = true; (carry.extraCounters ||= {}).TIME = (carry.extraCounters.TIME || 0) + +face.keywords.find(k => k.startsWith('Impending:')).split(':')[1]; } // 702.176a: enters with N time counters
     if (so.bestowed) carry.bestowed = true; // 702.103b

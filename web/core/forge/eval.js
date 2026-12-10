@@ -541,7 +541,7 @@ function countBase(s, sa, e) {
       case 'ColorsColorIdentity': return identity(s, sa.ctrl).length; // 903.4: your commanders' color identity
       case 'TotalCommanderCastFromCommandZone': return Object.values(s.cards).filter(c => c.commander && c.owner === sa.ctrl).reduce((n, c) => n + (c.tax || 0), 0); // 903.8: what the tax counts
       case 'CommittedCrimeThisTurn': { const [yes, no] = arg.replace(/^\./, '').split('.'); return amount(s, sa, thisTurn(s).crimes?.[sa.ctrl] ? yes : no); } // 700.13
-      case 'Threshold': case 'Metalcraft': case 'Delirium': case 'Hellbent': case 'Revolt': case 'Void': case 'Bargain': case 'Bargained': case 'Blessing': { // "Count$Threshold.5.3": 5 with threshold, else 3
+      case 'Threshold': case 'Metalcraft': case 'Delirium': case 'Hellbent': case 'Revolt': case 'Void': case 'Bargain': case 'Bargained': case 'Blessing': case 'Emerged': { // "Count$Threshold.5.3": 5 with threshold, else 3
         const [yes, no] = arg.replace(/^\./, '').split('.');
         return amount(s, sa, NAMED[what === 'Bargained' ? 'Bargain' : what](s, sa) ? yes : no);
       }
@@ -605,8 +605,8 @@ function countBase(s, sa, e) {
   const zoneOf = what.match(/^CardsIn(Hand|Library|Graveyard)$/); // "TargetedPlayer$CardsInLibrary", "TargetedController$CardsInGraveyard"
   if (zoneOf && (kind === 'TargetedPlayer' || kind === 'TargetedController'))
     return defined(s, sa, kind).filter(isPlayerRef).reduce((n, r) => n + s.players[seatOf(r)][zoneOf[1].toLowerCase()].length, 0);
-  if (['Imprinted', 'ExiledWith', 'Sacrificed', 'Convoked', 'Discarded'].includes(kind) && ['Amount', 'Valid', 'CardManaCost', 'CardPower', 'CardToughness'].includes(what)) { // "Imprinted$CardManaCost": of all of them
-    const refs = kind === 'Sacrificed' ? sa.sacrificed || [] : kind === 'Discarded' ? sa.discarded || [] : defined(s, sa, kind);
+  if (['Imprinted', 'ExiledWith', 'Sacrificed', 'Convoked', 'Discarded', 'Emerged'].includes(kind) && ['Amount', 'Valid', 'CardManaCost', 'CardPower', 'CardToughness'].includes(what)) { // "Imprinted$CardManaCost": of all of them
+    const refs = kind === 'Sacrificed' ? sa.sacrificed || [] : kind === 'Discarded' ? sa.discarded || [] : kind === 'Emerged' ? obj(s, sa.src)?.emerged || [] : defined(s, sa, kind);
     if (what === 'Amount') return refs.length;
     if (what === 'Valid') return refs.filter(r => obj(s, r) && valid(s, r, arg.trim(), sa)).length;
     return refs.reduce((n, r) => n + cardStat(s, sa, [r], what), 0);
@@ -697,6 +697,7 @@ const NAMED = { // Forge Condition$ words (ability words)
   Threshold: (s, sa) => s.players[sa.ctrl].graveyard.length >= 7,
   Hellbent: (s, sa) => s.players[sa.ctrl].hand.length === 0,
   Kicked: (s, sa) => !!obj(s, sa.src)?.kicked, // 702.33d
+  Emerged: (s, sa) => !!obj(s, sa.src)?.emerged, // 702.119a: "if its emerge cost was paid"
   Bargain: (s, sa) => !!obj(s, sa.src)?.bargained, // 702.166b
   Delirium: (s, sa) => new Set(s.players[sa.ctrl].graveyard.flatMap(id => ch(s, s.objs[id]).types)).size >= 4,
   Revolt: (s, sa) => (thisTurn(s).leftCtrl || []).includes(sa.ctrl), // a permanent you controlled left the battlefield this turn

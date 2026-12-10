@@ -4072,3 +4072,13 @@ test('blocks: "return this and another target creature" (ChangeZone ThisDefinedA
   s = resolve(s);
   assert.ok(find(s, 'Coastal Wizard', 'hand') && find(s, 'Grizzly Bears', 'hand'));
 });
+
+test('blocks: Emerge (702.119a: sacrifice a creature, cost reduced by its mana value; Adipose Offspring)', () => {
+  let s = table([{ hand: ['Adipose Offspring'], battlefield: [...lands('Plains', 4), 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const em = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Emerge');
+  assert.ok(em, '5W minus 2 fits in four Plains');
+  s = act(s, 0, em);
+  s = resolve(s);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard') && find(s, 'Adipose Offspring', 'battlefield'));
+  assert.equal(all(s, 'Alien').length + all(s, 'Alien Token').length, 2, 'X = the sacrificed creature\'s toughness');
+});
