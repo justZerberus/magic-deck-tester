@@ -3887,3 +3887,12 @@ test('blocks: "target creature blocks this creature this turn if able" (MustBloc
   assert.deepEqual(s.decision.ask.default, [{ id: bears, attacker: bs }]);
   assert.throws(() => answer(s, []), /Grizzly Bears muss/);
 });
+
+test('blocks: "shares a color with the most common color among all permanents" (SharesColorWith MostProminentColor, Barrin\'s Unmaking)', () => {
+  let s = table([{ hand: ["Barrin's Unmaking", "Barrin's Unmaking"], battlefield: ['Grizzly Bears', 'Llanowar Elves', ...lands('Island', 4)] }, { battlefield: ['Raging Goblin'] }], { step: 'main1' });
+  const cast = t => { s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')); s = resolve(answer(s, [t])); };
+  cast(find(s, 'Raging Goblin'));
+  assert.ok(find(s, 'Raging Goblin', 'battlefield'), 'red is not the most common color');
+  cast(find(s, 'Grizzly Bears'));
+  assert.ok(find(s, 'Grizzly Bears', 'hand'));
+});

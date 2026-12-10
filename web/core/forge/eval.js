@@ -211,7 +211,16 @@ function cardProp(s, o, c, sa, p) {
     const ref = p.split(' ').slice(1).join(' '), others = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean);
     r = others.some(x => { const a = creatureTypesOf(view(s, x)), b = creatureTypesOf(c); return a.some(t => t === '*' ? b.length : b.includes(t) || b.includes('*')); });
   }
-  else if (/^[sS]haresColorWith( (?!MostProminentColor|TopOfLibrary).+)?$/.test(p)) { const ref = p.split(' ').slice(1).join(' '); r = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).colors.some(k => c.colors.includes(k))); } // 105.4: shares a color
+  else if (/^[sS]haresColorWith( .+)?$/.test(p)) { // 105.4: shares a color
+    const ref = p.split(' ').slice(1).join(' ');
+    if (ref === 'MostProminentColor') { // "the most common color among all permanents or a color tied for most common"
+      const n = {}; for (const id of s.battlefield) for (const k of ch(s, s.objs[id]).colors) n[k] = (n[k] || 0) + 1;
+      const top = Math.max(0, ...Object.values(n)); r = top > 0 && c.colors.some(k => n[k] === top);
+    } else {
+      const refs = ref ? defined(s, sa, ref) : [sa.src];
+      r = refs.map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).colors.some(k => c.colors.includes(k)));
+    }
+  }
   else if (/^sharesCardTypeWith( .+)?$/.test(p)) { const ref = p.split(' ').slice(1).join(' '); r = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).types.some(t => c.types.includes(t))); }
   else if (/^ThisTurnEntered(From_\w+)?$/.test(p)) { const from = p.split('_')[1]; r = o.entered?.[0] === s.turn.n && (!from || o.entered[1] === ZONES[from]); } // "entered (from …) this turn"
   else if (/^Triggered[A-Z]\w*$/.test(p)) r = defined(s, sa, p).includes(o.id); // "!TriggeredAttacker": not that object
