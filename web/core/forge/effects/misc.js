@@ -269,10 +269,12 @@ effect('GenericChoice', ['Defined', 'Choices', 'TempRemember', 'FallbackAbility'
   }
 });
 
-effect('ChooseNumber', ['Min', 'Max', 'Defined'], (s, sa, p) => {
+effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random'], (s, sa, p) => {
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
   const min = amount(s, sa, p.Min ?? 0), max = p.Max != null ? Math.max(min, amount(s, sa, p.Max)) : min + 20; // no Max$: "a number greater than 0"
-  setChosen(s, sa, 'number', sa.chosenNumber = ask(s, { seat, kind: 'number', prompt: 'Zahl wählen', min, max, default: p.Max != null ? max : min })); // "cmcEQChosen"
+  const n = p.Random === 'True' ? min + int(s, max - min + 1) : ask(s, { seat, kind: 'number', prompt: 'Zahl wählen', min, max, default: p.Max != null ? max : min });
+  if (p.Random === 'True') log(s, `Zufällig gewählt: ${n}`);
+  setChosen(s, sa, 'number', sa.chosenNumber = n); // "cmcEQChosen"
 });
 
 /** Fact or Fiction: a separator splits the cards, the chooser picks a pile (ChosenPile/UnchosenPile run on the piles). */

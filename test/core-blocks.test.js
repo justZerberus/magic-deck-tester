@@ -2875,3 +2875,21 @@ test('blocks: "becomes a copy …, except it has this ability" (707.9a: Thespian
   c = upkeep(c, 'Hill Giant');
   assert.equal(ch(c, c.objs[plasm]).name, 'Hill Giant', 'the copied trigger works again');
 });
+
+test('blocks: a random number, exile until a nonland card with a different name, cast it free, the rest on the bottom (Tibalt\'s Trickery)', () => {
+  let s = table([{ hand: ["Tibalt's Trickery"], battlefield: lands('Mountain', 2) },
+    { hand: ['Grizzly Bears'], battlefield: lands('Forest', 2), library: ['Island', 'Island', 'Island', 'Forest', 'Grizzly Bears', 'Hill Giant', 'Mountain'] }], { active: 1 });
+  s = settle(act(s, 1, { type: 'cast', id: find(s, 'Grizzly Bears', 'hand') }));
+  s = pass(s);
+  s = act(s, 0, { type: 'cast', id: find(s, "Tibalt's Trickery") });
+  while (s.decision) s = answerDefault(s);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  const p1 = s.players[1], names = ids => ids.map(id => ch(s, s.objs[id]).name);
+  const milled = names(p1.graveyard).filter(n => n === 'Island').length;
+  assert.ok(milled >= 1 && milled <= 3, `milled ${milled}`);
+  assert.ok(names(p1.graveyard).includes('Grizzly Bears'), 'countered');
+  assert.ok(find(s, 'Hill Giant', 'battlefield'), 'the first nonland card with another name, cast for free');
+  assert.deepEqual(names(p1.library).slice(0, 1), ['Mountain'], 'the exiled cards went to the bottom');
+  assert.deepEqual(names(p1.library).slice(1).sort(), [...Array(3 - milled).fill('Island'), 'Forest', 'Grizzly Bears'].sort());
+  assert.equal(s.exile.length, 0);
+});

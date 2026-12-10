@@ -184,18 +184,21 @@ effect('Discover', ['Num', 'Defined', 'RememberDiscovered'], (s, sa, p) => {
 });
 
 effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
-  'RememberRevealed', 'Shuffle'], (s, sa, p) => {
+  'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     const want = amount(s, sa, p.Amount ?? 1), found = [], rest = [];
     for (const id of [...s.players[seat].library]) { if (found.length >= want) break; (valid(s, id, p.Valid, sa) ? found : rest).push(id); }
     log(s, `${s.players[seat].name} deckt auf: ${[...rest, ...found].map(id => ch(s, s.objs[id]).name).join(', ') || '(nichts)'}`);
+    if (p.ForgetOtherRemembered === 'True') sa.remembered = [];
     if (p.RememberRevealed) sa.remembered.push(...rest, ...found);
+    const imprint = n => { if (n && p.ImprintRevealed === 'True' && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(n.id); }; // "then put the exiled cards …"
     for (const id of found) { // without FoundDestination the card stays on top for the next part (Forge)
       const n = p.FoundDestination ? move(s, id, Z[p.FoundDestination], { by: sa.src }) : s.objs[id];
       if (n && p.RememberFound) sa.remembered.push(n.id);
+      imprint(n);
     }
     if (p.RevealRandomOrder === 'True') shuffle(s, rest);
-    for (const id of rest) move(s, id, Z[p.RevealedDestination || 'Graveyard'], { pos: p.RevealedLibraryPosition === '-1' ? 'bottom' : 'top', by: sa.src });
+    for (const id of rest) imprint(move(s, id, Z[p.RevealedDestination || 'Graveyard'], { pos: p.RevealedLibraryPosition === '-1' ? 'bottom' : 'top', by: sa.src }));
     if (p.Shuffle === 'True') shuffleLibrary(s, seat);
   }
 });
