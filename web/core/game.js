@@ -4,7 +4,7 @@ import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTu
 import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, hooks as zoneHooks } from './zones.js';
-import { draw, mill, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
+import { draw, mill, shuffleLibrary, loseLife, sacrifice, canSacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases } from './triggers.js';
@@ -1045,7 +1045,7 @@ function payable(s, seat, parts, src, spell) {
       case 'Q': if (!o || !o.tapped || tapSick(s, o)) return false; break;
       case 'PayLife': { const n = amount(s, { ctrl: seat, svars: {} }, x.n); if (p.life < n || (n > 0 && zoneHooks.lifeLocked?.(s, seat, 'lose'))) return false; break; } // 119.4, 119.8
       case 'PayEnergy': if ((p.counters?.ENERGY || 0) < num(x.n)) return false; break; // 107.14
-      case 'Sac': if (!x.self && costChoices(s, seat, x, me).length < num(x.n)) return false; if (x.self && !o) return false; break;
+      case 'Sac': if (!x.self && costChoices(s, seat, x, me).length < num(x.n)) return false; if (x.self && (!o || !canSacrifice(s, src))) return false; break;
       case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'Crew': if (crewPower(s, seat, src, costChoices(s, seat, x, me)) < num(x.n)) return false; break; // 702.122a
       case 'ExileFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
@@ -1078,7 +1078,7 @@ function costChoices(s, seat, x, src) {
   if (x.kind === 'tapXType') return s.battlefield.filter(id => s.objs[id].ctrl === seat && !s.objs[id].tapped && valid(s, id, v, sa));
   if (x.kind === 'Crew') return s.battlefield.filter(id => id !== src && s.objs[id].ctrl === seat && !s.objs[id].tapped && is(ch(s, s.objs[id]), 'Creature')); // summoning sick ones too (702.122c)
   if (x.kind === 'ExileFromGrave') return s.players[seat].graveyard.filter(id => id !== src && valid(s, id, v, sa));
-  return s.battlefield.filter(id => s.objs[id].ctrl === seat && valid(s, id, v, sa));
+  return s.battlefield.filter(id => s.objs[id].ctrl === seat && valid(s, id, v, sa) && (x.kind !== 'Sac' || canSacrifice(s, id)));
 }
 
 /** RemoveAnyCounter: kinds of counters on a permanent that qualify ("Any": every kind), and the permanents that have them. */

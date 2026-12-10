@@ -215,6 +215,7 @@ function bot(v, level) {
         if (!q.options.find(o => o.id === id).must && !kw(id, 'Vigilance')) out.splice(i, 1);
       }
     }
+    for (const [t, n] of Object.entries(q.caps || {})) for (const x of out.filter(x => String(x.target) === t).sort((a, b) => P(b.id) - P(a.id)).slice(n)) out.splice(out.indexOf(x), 1); // the strongest n
     return q.limit != null ? out.sort((a, b) => P(b.id) - P(a.id)).slice(0, q.limit) : out; // "no more than one creature can attack"
   }
 

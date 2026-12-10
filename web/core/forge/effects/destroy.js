@@ -1,7 +1,7 @@
 // Destroy (701.8), DestroyAll, Sacrifice (701.21), SacrificeAll.
 import { effect, affectedObjects, affectedPlayers } from '../ability.js';
 import { valid, amount, defined } from '../eval.js';
-import { destroy, sacrifice } from '../../ops.js';
+import { destroy, sacrifice, canSacrifice } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch } from '../../state.js';
 
@@ -37,7 +37,7 @@ effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'Sac
     if (n2) out.push(n2.id);
   } else {
     for (const seat of affectedPlayers(s, sa, p)) {
-      const opts = s.battlefield.filter(id => s.objs[id].ctrl === seat && valid(s, id, p.SacValid, { ...sa, ctrl: seat }));
+      const opts = s.battlefield.filter(id => s.objs[id].ctrl === seat && canSacrifice(s, id) && valid(s, id, p.SacValid, { ...sa, ctrl: seat }));
       if (opts.length && !may(seat)) continue;
       const k = Math.min(n, opts.length);
       const pick = ask(s, { seat, kind: 'choose', prompt: `${k} opfern (${p.SacValid})`, options: opts, min: k, max: k,

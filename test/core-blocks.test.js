@@ -3159,3 +3159,27 @@ test('blocks: one or more unblocked attackers trigger once: the attacker draws t
   assert.equal(s.objs[j].ctrl, 0);
   assert.ok(!s.objs[j].tapped, 'untapped');
 });
+
+test('blocks: no more than two creatures can attack you (Crawlspace), a creature that can\'t be sacrificed (Alexios)', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Grizzly Bears', 'Hill Giant'] }, { battlefield: ['Crawlspace'] }, {}], { step: 'begincombat' });
+  for (const id of s.battlefield) s.objs[id].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision.ask.caps, { p1: 2 });
+  const ids = all(s, 'Grizzly Bears').concat(find(s, 'Hill Giant'));
+  assert.throws(() => answer(s, ids.map(id => ({ id, target: 'p1' }))), /Zu viele Angreifer/);
+  s = answer(s, ids.map((id, i) => ({ id, target: i < 2 ? 'p1' : 'p2' })));
+  assert.equal(Object.keys(s.combat.attackers).length, 3, 'the third attacks another player');
+
+  let e = table([{ hand: ['Diabolic Edict'], battlefield: lands('Swamp', 2) }, { battlefield: ['Alexios, Deimos of Kosmos', 'Grizzly Bears'] }]);
+  e = act(e, 0, { type: 'cast', id: find(e, 'Diabolic Edict') });
+  while (e.stack.length || e.decision) e = e.decision ? answerDefault(e) : pass(e);
+  assert.ok(e.battlefield.some(id => ch(e, e.objs[id]).name === 'Alexios, Deimos of Kosmos'), 'not sacrificed');
+  assert.ok(!e.battlefield.some(id => ch(e, e.objs[id]).name === 'Grizzly Bears'), 'the other creature was');
+});
+
+test('blocks: the legend rule doesn\'t apply (Sakashima of a Thousand Faces copies a legend and keeps that ability)', () => {
+  let s = table([{ hand: ['Sakashima of a Thousand Faces'], battlefield: [...lands('Island', 4), 'Isamaru, Hound of Konda'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Sakashima of a Thousand Faces') });
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(all(s, 'Isamaru, Hound of Konda', 'battlefield').length, 2, 'both stay');
+});

@@ -163,9 +163,10 @@ export function destroy(s, id, noRegen = false) {
 }
 
 /** 701.21: sacrifice (only your own permanents; ignores indestructible). */
+export const canSacrifice = (s, id) => !zoneHooks.cantSacrifice?.(s, id);
 export function sacrifice(s, id) {
   const o = s.objs[id];
-  if (!o || o.zone !== 'battlefield') return null;
+  if (!o || o.zone !== 'battlefield' || !canSacrifice(s, id)) return null;
   const n = move(s, id, 'graveyard');
   s.events.push({ type: 'Sacrificed', id: n?.id, old: id, player: o.ctrl });
   return n;

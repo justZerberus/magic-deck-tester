@@ -33,13 +33,14 @@ function created(s, sa, p, made) {
 }
 
 // --- copies (707) -------------------------------------------------------------------------------------------------
-const EXCEPTIONS = ['AddTypes', 'AddKeywords', 'SetPower', 'SetToughness', 'SetColor', 'SetCreatureTypes', 'NewName', 'NonLegendary', 'RemoveCardTypes', 'RemoveSubTypes'];
+const EXCEPTIONS = ['AddStaticAbilities', 'AddTypes', 'AddKeywords', 'SetPower', 'SetToughness', 'SetColor', 'SetCreatureTypes', 'NewName', 'NonLegendary', 'RemoveCardTypes', 'RemoveSubTypes'];
 /** 707.9: "except it's …": the exceptions become part of the copy's copiable values. */
 function exceptions(s, sa, p) {
   const m = modOf(s, sa, { AddType: [p.AddTypes, p.SetCreatureTypes].filter(Boolean).join(' & ') || undefined, AddKeyword: p.AddKeywords, SetPower: p.SetPower, SetToughness: p.SetToughness,
     SetColor: p.SetColor, RemoveCardTypes: p.RemoveCardTypes, RemoveCreatureTypes: p.SetCreatureTypes ? 'True' : undefined, RemoveSubTypes: p.RemoveSubTypes });
   if (p.NewName) m.SetName = p.NewName;
   if (p.NonLegendary === 'True') m.NonLegendary = true;
+  if (p.AddStaticAbilities) m.AddStatic = p.AddStaticAbilities.split(/\s*[&,]\s*/).map(n => sa.svars[n]).filter(Boolean); // "except it has …" (Sakashima); read in computeStatics
   if (p.GainThisAbility === 'True') Object.assign(m, thisAbility(s, sa)); // 707.9a: "except it has this ability"
   return m;
 }

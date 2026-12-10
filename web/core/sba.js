@@ -5,7 +5,7 @@ import { destroy, sacrifice, becomeMonarch } from './ops.js';
 import { ask } from './ask.js';
 import { def } from './db.js';
 import { valid } from './forge/eval.js';
-import { readOnly } from './statics.js';
+import { readOnly, activeStatics } from './statics.js';
 
 /** 303.4d: an Aura's "enchant" keyword says what it can be attached to. */
 // "enchant creature put onto the battlefield with this" (Enchant:Creature.IsRemembered): the one it was attached to by that ability
@@ -28,7 +28,7 @@ export function sba(s) {
   }
   const legends = new Map(), ascend = new Set();
   let annihilated = false;
-  readOnly(s, () => { for (const id of s.battlefield) {
+  readOnly(s, () => { const noLegend = activeStatics(s, 'IgnoreLegendRule'); for (const id of s.battlefield) {
     const o = s.objs[id], c = ch(s, o);
     if (c.keywords.includes('Ascend')) ascend.add(o.ctrl); // 702.131c
     if (is(c, 'Creature')) {
@@ -40,7 +40,7 @@ export function sba(s) {
     const gone = t => t == null || (typeof t === 'string' ? s.players[+t.slice(1)]?.lost !== false : !s.objs[t]);
     if (c.subtypes.includes('Aura') && (gone(o.attachedTo) || !enchantable(s, o, c))) { (o.bestowed ? unbestow : toGrave).push(id); continue; } // 704.5m; 702.103f: a bestowed Aura stays as a creature
     if ((c.subtypes.includes('Equipment')) && o.attachedTo != null && (!s.objs[o.attachedTo] || !is(ch(s, s.objs[o.attachedTo]), 'Creature'))) o.attachedTo = null; // 704.5n
-    if (c.supertypes.includes('Legendary')) { const k = `${o.ctrl}|${c.name}`; legends.set(k, [...(legends.get(k) || []), id]); }
+    if (c.supertypes.includes('Legendary') && !noLegend.some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa))) { const k = `${o.ctrl}|${c.name}`; legends.set(k, [...(legends.get(k) || []), id]); }
     const chapters = c.subtypes.includes('Saga') && +(c.keywords.find(k => k.startsWith('Chapter:'))?.split(':')[1] || 0);
     if (chapters && (o.counters?.LORE || 0) >= chapters && !chapterPending(s, id)) toSac.push(id); // 715.4
     const pc = o.counters?.P1P1 || 0, mc = o.counters?.M1M1 || 0; // 704.5q
@@ -49,7 +49,7 @@ export function sba(s) {
   for (const seat of ascend) getBlessing(s, seat);
   for (const ids of legends.values()) {
     if (ids.length < 2) continue;
-    const seat = s.objs[ids[0]].ctrl; // 704.5j legend rule: the controller keeps one
+    const seat = s.objs[ids[0]].ctrl; // 704.5j legend rule: the controller keeps one (unless "the legend rule doesn't apply", IgnoreLegendRule)
     const [keep] = ask(s, { seat, kind: 'choose', prompt: `Legendenregel: welche ${ch(s, s.objs[ids[0]]).name} behalten?`, options: ids, min: 1, max: 1, default: [ids.at(-1)] });
     toGrave.push(...ids.filter(id => id !== keep));
   }

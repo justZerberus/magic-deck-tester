@@ -125,7 +125,7 @@ function computeStatics(s, mode) {
     const out = [];
     for (const id of [...s.battlefield, ...s.command]) {
       const o = s.objs[id], f = def(o.def)?.faces[o.face || 0];
-      for (const st of o.statics || (f ? [...f.statics, ...classStatics(f)] : [])) { // effect objects (Forge "Effect") carry their own statics
+      for (const st of o.statics || (f ? [...f.statics, ...classStatics(f), ...(o.copyMod?.AddStatic || []).map(x => svarParams(x)).filter(Boolean)] : [])) { // effect objects (Forge "Effect") carry their own statics
         if (st.Mode !== mode && !st.Mode?.split(',').includes(mode)) continue; // "CantAttack,CantBlock"
         const zone = st.EffectZone || 'Battlefield';
         if (!o.effect && (o.zone === 'command' ? !['Command', 'All'].includes(zone) : !['Battlefield', 'All'].includes(zone))) continue;
@@ -486,6 +486,9 @@ zoneHooks.lifeLocked = (s, seat, dir) => readOnly(s, () => ['CantChangeLife', di
   try { return !st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa); } catch { return false; }
 })));
 support(...['CantChangeLife', 'CantGainLife', 'CantLoseLife'].flatMap(m => [`static:${m}`, `static:${m}.ValidPlayer`]));
+/** "can't be sacrificed" (Alexios): not chosen, not sacrificed (701.21). */
+zoneHooks.cantSacrifice = (s, id) => readOnly(s, () => activeStatics(s, 'CantSacrifice').some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa)));
+support('static:CantSacrifice', 'static:CantSacrifice.ValidCard', 'static:IgnoreLegendRule', 'static:IgnoreLegendRule.ValidCard'); // IgnoreLegendRule: read by the legend rule in sba.js
 /** "… can't draw cards" / "… can't draw more than one card each turn" (Forge CantDraw, DrawLimit$): the draw doesn't happen (121.3). */
 zoneHooks.cantDraw = (s, seat) => readOnly(s, () => activeStatics(s, 'CantDraw').some(({ st, sa }) => {
   try { return (!st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa)) && (st.DrawLimit == null || (s.players[seat].drawn || 0) >= +st.DrawLimit); } catch { return false; }

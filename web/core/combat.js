@@ -48,8 +48,8 @@ function goadTargets(s, id, targets) {
 }
 
 /** The lowest MaxAttackers$/MaxBlockers$ of the AttackRestrict/BlockRestrict statics in play (Silent Arbiter), else Infinity. */
-const most = (s, mode, k) => Math.min(Infinity, ...activeStatics(s, mode).map(({ st }) => +st[k]).filter(n => n >= 0));
-support('static:AttackRestrict', 'static:AttackRestrict.MaxAttackers', 'static:BlockRestrict', 'static:BlockRestrict.MaxBlockers');
+const most = (s, mode, k) => Math.min(Infinity, ...activeStatics(s, mode).filter(({ st }) => !st.ValidDefender).map(({ st }) => +st[k]).filter(n => n >= 0));
+support('static:AttackRestrict', 'static:AttackRestrict.MaxAttackers', 'static:AttackRestrict.ValidDefender', 'static:BlockRestrict', 'static:BlockRestrict.MaxBlockers');
 
 /** 508.1: the active player declares attackers. */
 export function declareAttackers(s) {
@@ -62,13 +62,16 @@ export function declareAttackers(s) {
   if (!cands.length) return;
   const must = cands.filter(x => mustAttack(s, x.id)).map(x => x.id); // 508.1d: requirements, as many as possible
   const max = most(s, 'AttackRestrict', 'MaxAttackers'); // 508.1c "no more than one creature can attack each combat"
+  const caps = {}; // "no more than two creatures can attack you each combat" (Crawlspace)
+  for (const { st, sa } of activeStatics(s, 'AttackRestrict')) if (st.ValidDefender) for (const t of all) if (isPlayerRef(t) && valid(s, t, st.ValidDefender, sa)) caps[t] = Math.min(caps[t] ?? Infinity, +st.MaxAttackers);
   // shortcut: with more requirements than the limit allows, any attackers up to the limit are accepted
-  const decl = ask(s, { seat: a, kind: 'attackers', prompt: 'Angreifer bestimmen', options: cands.map(x => ({ ...x, must: must.includes(x.id) })), limit: max === Infinity ? null : max,
+  const decl = ask(s, { seat: a, kind: 'attackers', prompt: 'Angreifer bestimmen', options: cands.map(x => ({ ...x, must: must.includes(x.id) })), limit: max === Infinity ? null : max, ...(Object.keys(caps).length && { caps }),
     default: must.slice(0, max).map(id => ({ id, target: cands.find(x => x.id === id).targets[0] })),
     validate: v => (!Array.isArray(v) ? 'Liste erwartet'
       : v.some(x => !cands.find(o => String(o.id) === String(x.id))?.targets.map(String).includes(String(x.target))) ? 'ungültiger Angreifer oder ungültiges Ziel'
       : new Set(v.map(x => String(x.id))).size !== v.length ? 'doppelt'
       : v.length > max ? `Höchstens ${max} Angreifer`
+      : Object.entries(caps).some(([t, n]) => v.filter(x => String(x.target) === t).length > n) ? 'Zu viele Angreifer gegen diesen Spieler'
       : v.length < max && must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich' : null) }).filter(Boolean);
   const mark = s.events.length, tapAll = () => decl.filter(d => !hasKw(ch(s, s.objs[d.id]), 'Vigilance')).map(d => (tap(s, +d.id), +d.id)); // 508.1f
   let tapped = tapAll();
