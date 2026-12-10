@@ -59,7 +59,8 @@ mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep', 'WerewolfTransformConditio
 mode('Attacks', ['ValidCard', 'Attacked', 'Alone', 'FirstAttack', 'FirstCombat'], 'Attacks', (s, t, ev, ctx) => {
   if (!v(s, ev.attacker, t.ValidCard, ctx) || (t.Attacked && !v(s, ev.target, t.Attacked, ctx))) return null;
   if ((t.Alone && ev.count !== 1) || (t.FirstAttack === 'True' && !ev.first) || (t.FirstCombat === 'True' && ev.firstCombat === false)) return null; // "attacks for the first time each turn", "during the first combat phase"
-  return { Attacker: [ev.attacker], AttackerLKICopy: [ev.attacker], Card: [ev.attacker], Defender: [ev.target], DefendingPlayer: [playerRef(ev.defender)], Attacked: [ev.target] };
+  return { Attacker: [ev.attacker], AttackerLKICopy: [ev.attacker], Card: [ev.attacker], Defender: [ev.target], DefendingPlayer: [playerRef(ev.defender)], Attacked: [ev.target],
+    PlayersDefenders: (ev.defenders || []).map(playerRef) }; // melee (702.121a): the players attacked this combat
 });
 mode('AttackersDeclared', ['AttackingPlayer', 'ValidAttackers', 'AttackedTarget'], 'AttackersDeclared', (s, t, ev, ctx) => {
   if (!v(s, playerRef(ev.player), t.AttackingPlayer, ctx)) return null;
@@ -70,7 +71,7 @@ mode('AttackersDeclared', ['AttackingPlayer', 'ValidAttackers', 'AttackedTarget'
 mode('Blocks', ['ValidCard', 'ValidBlocked'], 'Blocks', (s, t, ev, ctx) =>
   v(s, ev.blocker, t.ValidCard, ctx) && v(s, ev.attacker, t.ValidBlocked, ctx) ? { Blocker: [ev.blocker], BlockerLKICopy: [ev.blocker], Attacker: [ev.attacker], Card: [ev.blocker] } : null);
 mode('AttackerBlocked', ['ValidCard', 'ValidBlocker'], 'AttackerBlocked', (s, t, ev, ctx) =>
-  v(s, ev.attacker, t.ValidCard, ctx) && (!t.ValidBlocker || ev.blockers.some(b => v(s, b, t.ValidBlocker, ctx))) ? { Attacker: [ev.attacker], Blockers: ev.blockers, Card: [ev.attacker] } : null);
+  v(s, ev.attacker, t.ValidCard, ctx) && (!t.ValidBlocker || ev.blockers.some(b => v(s, b, t.ValidBlocker, ctx))) ? { Attacker: [ev.attacker], Blockers: ev.blockers, Card: [ev.attacker], DefendingPlayer: ev.defender != null ? [playerRef(ev.defender)] : [] } : null);
 mode('AttackerBlockedByCreature', ['ValidCard', 'ValidBlocker'], 'Blocks', (s, t, ev, ctx) => // once per blocker
   v(s, ev.attacker, t.ValidCard, ctx) && v(s, ev.blocker, t.ValidBlocker, ctx) ? { Attacker: [ev.attacker], Blocker: [ev.blocker], Card: [ev.attacker] } : null);
 // shortcut: ValidResult$ Highest never matches, until a card needs it
@@ -152,6 +153,9 @@ mode('Taps', ['ValidCard'], 'Taps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCar
 mode('Untaps', ['ValidCard'], 'Untaps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('Unattached', ['ValidAttachment', 'ValidObject'], 'Unattached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidAttachment, ctx) && v(s, ev.object, t.ValidObject, ctx) ? { Attach: [ev.attachment], Object: [ev.object], Card: [ev.object] } : null));
 mode('Attached', ['ValidSource', 'ValidTarget'], 'Attached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidSource, ctx) && v(s, ev.object, t.ValidTarget, ctx) ? { Source: [ev.attachment], Target: [ev.object] } : null));
+mode('BecomeRenowned', ['ValidCard'], 'BecomeRenowned', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
+mode('Exploited', ['ValidCard', 'ValidSource'], 'Exploited', (s, t, ev, ctx) => // 702.110b
+  v(s, ev.card, t.ValidCard, ctx) && v(s, ev.source, t.ValidSource, ctx) ? { Card: [ev.card], CardLKICopy: [ev.card], Source: [ev.source] } : null);
 mode('Cycled', ['ValidCard'], 'Cycled', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('NewTurn', [], 'NewTurn', () => ({}));
 

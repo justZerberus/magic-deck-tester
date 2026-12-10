@@ -28,7 +28,7 @@ const shield = (s, ids) => { for (const id of ids) if (s.objs[id]?.zone === 'bat
 effect('Regenerate', ['Defined'], (s, sa, p) => shield(s, affectedObjects(s, sa, p, 'Self')));
 effect('RegenerateAll', ['ValidCards'], (s, sa, p) => shield(s, s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))));
 
-effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional'], (s, sa, p) => {
+effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional', 'Exploit'], (s, sa, p) => {
   const n = amount(s, sa, p.Amount ?? 1), out = [];
   const may = seat => !p.Optional || ask(s, { seat, kind: 'yesno', prompt: `${p.SacMessage || p.SacValid || 'Diese Karte'} opfern?`, default: true });
   if ((p.SacValid || 'Self') === 'Self' || p.SacValid === 'Card.Self') {
@@ -42,7 +42,11 @@ effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'Sac
       const k = Math.min(n, opts.length);
       const pick = ask(s, { seat, kind: 'choose', prompt: `${k} opfern (${p.SacValid})`, options: opts, min: k, max: k,
         default: [...opts].sort((a, b) => (ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc)).slice(0, k) });
-      for (const id of pick) { const o = sacrifice(s, id); if (o) out.push(o.id); }
+      for (const id of pick) {
+        const o = sacrifice(s, id);
+        if (o) out.push(o.id);
+        if (o && p.Exploit) s.events.push({ type: 'Exploited', card: id, source: sa.src }); // 702.110b: "when it exploits a creature"; id stays readable as LKI
+      }
     }
   }
   remember(sa, p, out);

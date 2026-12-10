@@ -2511,3 +2511,66 @@ test('blocks: casualty (702.153a, Light \'Em Up): sacrificing a creature with en
   assert.equal(s.objs[giant].damage, 2, 'the original hits the giant');
   assert.equal(s.objs[find(s, 'Serra Angel')].damage, 2, 'the copy hits the angel');
 });
+
+test('blocks: attack keywords: battle cry (702.91a), training (702.149a), melee (702.121a), dethrone (702.105a)', () => {
+  let s = table([{ battlefield: ['Goblin Wardriver', 'Grizzly Bears', 'Hopeful Initiate', 'Hill Giant', "Grenzo's Ruffians", "Marchesa's Emissary"] }, {}], { step: 'begincombat' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  const ids = ['Goblin Wardriver', 'Grizzly Bears', 'Hopeful Initiate', 'Hill Giant', "Grenzo's Ruffians", "Marchesa's Emissary"].map(n => find(s, n));
+  s = answer(s, ids.map(id => ({ id, target: 'p1' })));
+  s = drain(s);
+  const [war, bears, init, giant, ruff, emis] = ids.map(id => ch(s, s.objs[id]));
+  assert.equal(war.p, 2, 'battle cry: only the others');
+  assert.equal(bears.p, 3);
+  assert.equal(giant.p, 4);
+  assert.deepEqual([init.p, init.t], [3, 3], 'training: a +1/+1 counter (Hill Giant is stronger), plus battle cry');
+  assert.deepEqual([ruff.p, ruff.t], [4, 3], 'melee: +1/+1 for the one opponent attacked, plus battle cry');
+  assert.equal(s.objs[ids[5]].counters.P1P1, 1, 'dethrone: everyone at 40 life, tied for most');
+});
+
+test('blocks: afflict (702.130a), afterlife (702.135a), ingest (702.115a), renown (702.112a)', () => {
+  let s = table([{ battlefield: ['Khenra Eternal', 'Culling Drone', "Consul's Lieutenant"] }, { battlefield: ['Orzhov Enforcer'], library: ['Island', 'Forest'] }], { step: 'begincombat' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  const [khenra, drone, consul] = ['Khenra Eternal', 'Culling Drone', "Consul's Lieutenant"].map(n => find(s, n));
+  s = answer(s, [khenra, drone, consul].map(id => ({ id, target: 'p1' })));
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Orzhov Enforcer'), attacker: khenra }]);
+  s = toStep(s, 0, 'main2');
+  assert.equal(s.players[1].life, 40 - 1 - 2 - 2, 'afflict 1, then the drone and the lieutenant');
+  assert.equal(s.exile.filter(id => s.objs[id].owner === 1).length, 1, 'ingest');
+  assert.equal(s.objs[consul].counters.P1P1, 1, 'renown 1');
+  assert.equal(s.objs[consul].renowned, true);
+  assert.equal(all(s, 'Spirit').length, 1, 'afterlife: the deathtouch blocker died');
+});
+
+test('blocks: entering keywords: job select (702.182a), exploit (702.110a), backup (702.165a), unleash (702.98a), devour (702.82a)', () => {
+  let s = table([{ hand: ["Monk's Fist", 'Fell Stinger', 'Bola Slinger', 'Rakdos Cackler', 'Gluttonous Slime'], battlefield: [...lands('Swamp', 4), ...lands('Plains', 4), ...lands('Forest', 3), ...lands('Mountain', 2), 'Grizzly Bears', 'Llanowar Elves'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, "Monk's Fist") });
+  s = drain(s);
+  const hero = all(s, 'Hero')[0];
+  assert.equal(s.objs[find(s, "Monk's Fist")].attachedTo, hero, 'the Hero token wears it');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Fell Stinger') });
+  s = passRound(settle(s));
+  while (s.decision) s = answer(s, s.decision.ask.kind === 'yesno' ? true : s.decision.ask.options.includes(hero) ? [hero] : s.decision.ask.default);
+  s = drain(s);
+  assert.equal(s.objs[hero], undefined, 'exploited the Hero');
+  assert.equal(s.players[0].life, 38, 'Fell Stinger: target player (default: you) draws two and loses 2');
+  const bears = find(s, 'Grizzly Bears');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Bola Slinger') });
+  s = passRound(settle(s));
+  while (s.decision) s = answer(s, s.decision.ask.options?.includes(bears) ? [bears] : s.decision.ask.default);
+  s = drain(s);
+  assert.equal(s.objs[bears].counters.P1P1, 1, 'backup 1 on another creature');
+  assert.equal(ch(s, s.objs[bears]).grantedTriggers?.length, 1, 'and it gains the attack trigger until end of turn');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Rakdos Cackler') });
+  s = passRound(settle(s));
+  assert.match(s.decision.ask.prompt, /Entfesseln/);
+  s = drain(answer(s, true));
+  const cackler = find(s, 'Rakdos Cackler');
+  assert.equal(s.objs[cackler].counters.P1P1, 1);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Gluttonous Slime') });
+  s = passRound(settle(s));
+  assert.match(s.decision.ask.prompt, /Verschlingen/);
+  s = drain(answer(s, [cackler, find(s, 'Llanowar Elves')]));
+  assert.equal(s.objs[find(s, 'Gluttonous Slime')].counters.P1P1, 2);
+  assert.equal(s.objs[find(s, 'Gluttonous Slime')].devoured, 2);
+});

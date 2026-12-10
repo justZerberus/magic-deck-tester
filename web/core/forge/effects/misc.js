@@ -637,3 +637,18 @@ effect('Phases', ['Defined', 'AnyNumber'], (s, sa, p) => {
 });
 
 support('mode:DoubleFaced', 'setstate:Transform', 'setstate:TurnFaceDown', 'setstate:TurnFaceUp');
+
+// 702.112a renown N: "if it isn't renowned, put N +1/+1 counters on it and it becomes renowned" (checked again on resolution)
+effect('Renown', ['Num'], (s, sa, p) => {
+  const o = s.objs[sa.src];
+  if (o?.zone !== 'battlefield' || o.renowned) return;
+  addCounters(s, o.id, 'P1P1', amount(s, sa, p.Num));
+  o.renowned = true;
+  s.events.push({ type: 'BecomeRenowned', card: o.id });
+});
+
+// 702.165a backup: the target gains the abilities printed after backup until end of turn (the card's svar, applied to the target)
+effect('Backup', ['Abilities'], (s, sa, p) => {
+  const q = svarParams(sa.face.svars[p.Abilities] || '');
+  if (q) execute(s, sa, [{ key: p.Abilities, p: { ...q, Defined: 'Targeted' } }]);
+});

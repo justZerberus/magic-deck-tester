@@ -161,6 +161,29 @@ export function kwTriggers(k) {
   if (name === 'Firebending') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'FirebendingMana' }, // 702.189a
     svars: { FirebendingMana: `DB$ Mana | Defined$ You | CombatMana$ True | Produced$ R | Amount$ ${n}` } };
   if (name === 'Miracle') return { t: { Mode: 'Drawn', ValidCard: 'Card.Self', Number: '1', TriggerZones: 'Hand', Execute: 'MiracleCast' }, svars: { MiracleCast: 'DB$ MiracleCast' } }; // 702.94a
+  if (name === 'Battle cry') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'BattleCryPump' }, // 702.91a
+    svars: { BattleCryPump: 'DB$ PumpAll | ValidCards$ Creature.attacking+Other | NumAtt$ +1' } };
+  if (name === 'Afterlife') return { t: { Mode: 'ChangesZone', Origin: 'Battlefield', Destination: 'Graveyard', ValidCard: 'Card.Self', Execute: 'AfterlifeTokens' }, // 702.135a
+    svars: { AfterlifeTokens: `DB$ Token | TokenAmount$ ${n} | TokenScript$ wb_1_1_spirit_flying` } };
+  if (name === 'Afflict') return { t: { Mode: 'AttackerBlocked', ValidCard: 'Card.Self', ValidBlocker: 'Creature', TriggerZones: 'Battlefield', Execute: 'AfflictLose' }, // 702.130a
+    svars: { AfflictLose: `DB$ LoseLife | Defined$ TriggeredDefendingPlayer | LifeAmount$ ${n}` } };
+  if (name === 'Ingest') return { t: { Mode: 'DamageDone', ValidSource: 'Card.Self', ValidTarget: 'Player', CombatDamage: 'True', TriggerZones: 'Battlefield', Execute: 'IngestExile' }, // 702.115a
+    svars: { IngestExile: 'DB$ Dig | DigNum$ 1 | ChangeNum$ All | DestinationZone$ Exile | Defined$ TriggeredTarget' } };
+  if (name === 'Renown') return { t: { Mode: 'DamageDone', ValidSource: 'Card.Self+notRenowned', ValidTarget: 'Player', CombatDamage: 'True', TriggerZones: 'Battlefield', Execute: 'RenownCounters' }, // 702.112a
+    svars: { RenownCounters: `DB$ Renown | Num$ ${n}` } };
+  if (name === 'Dethrone') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', Attacked: 'Player.withMostLife', TriggerZones: 'Battlefield', Execute: 'DethroneCounter' }, // 702.105a
+    svars: { DethroneCounter: 'DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1' } };
+  if (name === 'Melee') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'MeleePump' }, // 702.121a
+    svars: { MeleePump: 'DB$ Pump | Defined$ TriggeredAttackerLKICopy | NumAtt$ +MeleeX | NumDef$ +MeleeX', MeleeX: 'TriggeredPlayersDefenders$Amount' } };
+  if (name === 'Training') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', IsPresent: 'Creature.attacking+Other+powerGTTrainingX', Execute: 'TrainingCounter' }, // 702.149a
+    svars: { TrainingCounter: 'DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1', TrainingX: 'Count$CardPower' } };
+  if (name === 'Job select') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self', Execute: 'JobHero' }, // 702.182a
+    svars: { JobHero: 'DB$ Token | TokenScript$ c_1_1_hero | RememberTokens$ True | SubAbility$ JobAttach', JobAttach: 'DB$ Attach | Defined$ Remembered' } };
+  if (name === 'Exploit') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self', Execute: 'ExploitSac' }, // 702.110a
+    svars: { ExploitSac: 'DB$ Sacrifice | SacValid$ Creature | Optional$ True | SacMessage$ Ausbeuten: eine Kreatur | Exploit$ True' } };
+  if (name === 'Backup') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self', Execute: 'BackupCounters' }, // 702.165a
+    svars: { BackupCounters: `DB$ PutCounter | ValidTgts$ Creature | TgtPrompt$ Verstärkung: Zielkreatur | CounterType$ P1P1 | CounterNum$ ${n} | SubAbility$ BackupGrant`,
+      BackupGrant: `DB$ Backup | Abilities$ ${args[1]} | ConditionDefined$ Targeted | ConditionPresent$ Card.Other` } };
   if (name === 'Casualty') return { t: { Mode: 'SpellCast', ValidCard: 'Card.Self+casualty', Execute: 'CasualtyCopy' }, // 702.153a: "when you do, copy this spell"
     svars: { CasualtyCopy: 'DB$ CopySpellAbility | Defined$ TriggeredSpellAbility | MayChooseTarget$ True' } };
   if (name === 'Replicate') return { t: { Mode: 'SpellCast', ValidCard: 'Card.Self', CheckSVar: 'ReplicateAmount', Execute: 'ReplicateCopy' }, // 702.56a
@@ -182,7 +205,8 @@ export const exileActionOf = keywords => keywords.map(k => k.split(':')).filter(
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
 support('kw:Ninjutsu', 'kw:Bestow', 'kw:Living Weapon', 'kw:Modular', 'kw:Vanishing', 'kw:Disturb', 'kw:Aftermath', 'valid:unblocked', 'kw:Class', 'trig:ClassLevelGained', 'trig:ClassLevelGained.ClassLevel', 'static:Continuous.ClassLevel', 'kw:Partner with', 'kw:Dash', 'kw:Warp', 'kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
-support('kw:Casualty', 'valid:casualty', 'kw:Splice', 'kw:Spree', 'api:*.ModeCost', 'kw:Gift', 'valid:PromisedGift', 'count:PromisedGift', 'defined:Promised', 'api:Draw.GiftDescription', 'api:Token.GiftDescription', 'kw:Fading', 'kw:Sunburst', 'kw:Scavenge', 'kw:Squad', 'kw:Miracle', 'kw:Replicate', 'kw:Strive', 'count:Replicated', 'kw:Umbra armor', 'kw:Transmute', 'kw:Encore', 'kw:Escalate', 'kw:Offspring', 'valid:offspring', 'kw:Myriad', 'kw:Firebending', 'kw:Split second', 'kw:Eternalize', 'kw:Retrace', 'kw:Fabricate', 'kw:Mobilize', 'kw:Evolve', 'valid:evolves', 'kw:Multikicker', 'kw:Riot', 'kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
+support('kw:Battle cry', 'kw:Afterlife', 'kw:Afflict', 'kw:Ingest', 'kw:Renown', 'valid:IsRenowned', 'trig:BecomeRenowned', 'trig:BecomeRenowned.ValidCard', 'kw:Dethrone', 'kw:Melee', 'kw:Training', 'kw:Job select', 'kw:Exploit', 'kw:Backup', 'kw:Unleash', 'kw:Devour', 'count:Devoured', 'valid:HasDevoured', 'trig:Exploited', 'trig:Exploited.ValidCard', 'trig:Exploited.ValidSource',
+  'kw:Casualty', 'valid:casualty', 'kw:Splice', 'kw:Spree', 'api:*.ModeCost', 'kw:Gift', 'valid:PromisedGift', 'count:PromisedGift', 'defined:Promised', 'api:Draw.GiftDescription', 'api:Token.GiftDescription', 'kw:Fading', 'kw:Sunburst', 'kw:Scavenge', 'kw:Squad', 'kw:Miracle', 'kw:Replicate', 'kw:Strive', 'count:Replicated', 'kw:Umbra armor', 'kw:Transmute', 'kw:Encore', 'kw:Escalate', 'kw:Offspring', 'valid:offspring', 'kw:Myriad', 'kw:Firebending', 'kw:Split second', 'kw:Eternalize', 'kw:Retrace', 'kw:Fabricate', 'kw:Mobilize', 'kw:Evolve', 'valid:evolves', 'kw:Multikicker', 'kw:Riot', 'kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Extort', 'kw:Hideaway', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', "kw:Doctor's companion", 'kw:Friends forever', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them
   'valid:kicked', 'valid:evoked', 'cond:Kicked');

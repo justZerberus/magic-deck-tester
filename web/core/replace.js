@@ -6,7 +6,7 @@ import { def } from './db.js';
 import { ch, log, thisTurn, probe } from './state.js';
 import { ask, Ask, Illegal } from './ask.js';
 import { valid, conditionsHold, ZONES, amount, CMP, defined } from './forge/eval.js';
-import { addCounters, isPlayerRef, seatOf, playerRef, mill } from './ops.js';
+import { addCounters, isPlayerRef, seatOf, playerRef, mill, sacrifice } from './ops.js';
 import { runtime, nodes, execute, paramsOf, apiOf } from './forge/ability.js';
 import { support } from './forge/registry.js';
 import { inPhases } from './triggers.js';
@@ -149,6 +149,17 @@ hooks.entering = (s, n, from) => {
     if (name !== 'etbCounter' || (cond && cond !== 'no Condition')) continue;
     const sa = runtime(s, { src: n.id, ctrl: n.ctrl, def: n.def, face: n.face, ability: true, x: n.x });
     guard(s, n, () => addCounters(s, n.id, type, amount(s, sa, num)));
+  }
+  for (const k of ch(s, n).keywords) if (k === 'Unleash' && ask(s, { seat: n.ctrl, kind: 'yesno', prompt: `${ch(s, n).name}: Entfesseln – mit einer +1/+1-Marke? (kann dann nicht blocken)`, default: true })) addCounters(s, n.id, 'P1P1', 1); // 702.98a
+  for (const k of ch(s, n).keywords) { // 702.82a devour N: sacrifice any number of other creatures as it enters, N +1/+1 counters for each
+    const [name, num] = k.split(':');
+    if (name !== 'Devour' || !(+num > 0)) continue;
+    const opts = s.battlefield.filter(id => id !== n.id && s.objs[id].ctrl === n.ctrl && ch(s, s.objs[id]).types.includes('Creature'));
+    const pick = opts.length ? ask(s, { seat: n.ctrl, kind: 'choose', prompt: `${ch(s, n).name}: Verschlingen ${num} – Kreaturen opfern`, options: opts, min: 0, max: opts.length, default: [] }) : [];
+    let k2 = 0;
+    for (const id of pick) if (sacrifice(s, id)) k2++;
+    n.devoured = (n.devoured || 0) + k2; // 702.82b
+    if (k2) addCounters(s, n.id, 'P1P1', +num * k2);
   }
   for (const k of ch(s, n).keywords) if (k === 'Riot') { // 702.136a: a +1/+1 counter, or haste; 702.136b: each instance separately
     if (ask(s, { seat: n.ctrl, kind: 'yesno', prompt: `${ch(s, n).name}: Krawall – mit einer +1/+1-Marke? (sonst Eile)`, default: true })) addCounters(s, n.id, 'P1P1', 1);

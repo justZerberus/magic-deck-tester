@@ -76,7 +76,8 @@ export function declareAttackers(s) {
   for (const { id, target } of decl) s.combat.attackers[id] = { target: isPlayerRef(target) ? target : +target, blockers: [], blocked: false };
   const before = new Set((thisTurn(s).attacked || []).map(([id]) => id));
   (thisTurn(s).attacked ||= []).push(...decl.map(d => [+d.id, a])); // Count$AttackersDeclared
-  for (const { id, target } of decl) s.events.push({ type: 'Attacks', attacker: +id, target: s.combat.attackers[id].target, defender: defenderOf(s, s.combat.attackers[id].target), count: decl.length, first: !before.has(+id), firstCombat: (thisTurn(s).combats || 1) === 1 }); // 508.1m
+  const defenders = [...new Set(decl.map(({ id }) => defenderOf(s, s.combat.attackers[id].target)).filter(d => d != null))];
+  for (const { id, target } of decl) s.events.push({ type: 'Attacks', defenders, attacker: +id, target: s.combat.attackers[id].target, defender: defenderOf(s, s.combat.attackers[id].target), count: decl.length, first: !before.has(+id), firstCombat: (thisTurn(s).combats || 1) === 1 }); // 508.1m
   if (decl.length) {
     s.events.push({ type: 'AttackersDeclared', attackers: decl.map(d => +d.id), targets: decl.map(d => s.combat.attackers[d.id].target), player: a });
     log(s, `${s.players[a].name} greift mit ${decl.length} Kreatur(en) an`);
@@ -106,6 +107,7 @@ export const blocked = (s, id) => Object.entries(s.combat?.attackers || {}).filt
 export function canBlock(s, b, a) {
   const bc = ch(s, b), ac = ch(s, a);
   if (!is(bc, 'Creature') || b.tapped || cantBlock(s, b.id) || cantBeBlockedBy(s, a.id, b.id)) return false; // 509.1b
+  if (bc.keywords.includes('Unleash') && b.counters?.P1P1 > 0) return false; // 702.98a
   if (hasKw(bc, "CARDNAME can't block.") || hasKw(bc, "CARDNAME can't attack or block.")) return false;
   if (hasKw(ac, 'Flying') && !hasKw(bc, 'Flying') && !hasKw(bc, 'Reach')) return false;
   if (hasKw(ac, 'Horsemanship') && !hasKw(bc, 'Horsemanship')) return false; // 702.31b
@@ -149,7 +151,7 @@ export function declareBlockers(s) {
     }
   }
   for (const [id, a] of Object.entries(s.combat.attackers)) {
-    s.events.push(a.blocked ? { type: 'AttackerBlocked', attacker: +id, blockers: [...a.blockers] } : { type: 'AttackerUnblocked', attacker: +id, target: a.target });
+    s.events.push(a.blocked ? { type: 'AttackerBlocked', attacker: +id, blockers: [...a.blockers], defender: defenderOf(s, a.target) } : { type: 'AttackerUnblocked', attacker: +id, target: a.target });
   }
 }
 
