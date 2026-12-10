@@ -1,5 +1,5 @@
 // Token (111, 701.7 create).
-import { effect, affectedObjects, atEOT, lasting } from '../ability.js';
+import { effect, affectedObjects, atEOT, lasting, paramsOf } from '../ability.js';
 import { amount, defined, valid } from '../eval.js';
 import { createTokens, seatOf, isPlayerRef, attach, playerRef } from '../../ops.js';
 import { modOf } from '../../statics.js';
@@ -40,7 +40,20 @@ function exceptions(s, sa, p) {
     SetColor: p.SetColor, RemoveCardTypes: p.RemoveCardTypes, RemoveCreatureTypes: p.SetCreatureTypes ? 'True' : undefined, RemoveSubTypes: p.RemoveSubTypes });
   if (p.NewName) m.SetName = p.NewName;
   if (p.NonLegendary === 'True') m.NonLegendary = true;
+  if (p.GainThisAbility === 'True') Object.assign(m, thisAbility(s, sa)); // 707.9a: "except it has this ability"
   return m;
+}
+/** The ability that is resolving, as a granted ability or trigger with the svars of its card (kept if it copies again). */
+function thisAbility(s, sa) {
+  const so = s.objs[sa.id];
+  if (so?.trigger) {
+    const t = /^T\d+$/.test(so.tkey || '') ? { t: sa.face.triggers[+so.tkey.slice(1)], svars: sa.svars } : ch(s, obj(s, sa.src) || {}).grantedTriggers?.find(g => g.key === so.tkey);
+    return t?.t ? { AddTrigger: [{ key: 'G:ThisAbility', params: t.t, svars: t.svars, src: sa.src }] } : {};
+  }
+  const root = sa.ab && paramsOf(sa.face, sa.ab);
+  if (!root) return {};
+  const text = Object.entries(root).map(([k, v]) => `${k}$ ${v}`).join(' | ');
+  return { AddAbility: [{ key: 'ThisAbility', params: root, svars: { ...sa.svars, ThisAbility: text }, src: sa.src }] };
 }
 /** 707.2–707.3: the copiable values of an object: its card face and the copy effects on it (as it last existed, if it left). */
 function copiable(s, id, extra) {
@@ -85,7 +98,8 @@ effect('Encore', [], (s, sa) => {
 });
 
 /** 707.2: an object becomes a copy of another ("enter as a copy of", "becomes a copy of … until end of turn"). */
-effect('Clone', ['Defined', 'Choices', 'ChoiceZone', 'ChoiceTitle', 'CloneTarget', 'Duration', 'Optional', 'IntoPlayTapped', ...EXCEPTIONS], (s, sa, p) => {
+// AddSVars$: the gained ability brings the svars of its card anyway
+effect('Clone', ['Defined', 'Choices', 'ChoiceZone', 'ChoiceTitle', 'CloneTarget', 'Duration', 'Optional', 'IntoPlayTapped', 'GainThisAbility', 'AddSVars', ...EXCEPTIONS], (s, sa, p) => {
   const from = p.Choices ? pick(s, sa, inZone(s, ZONE[p.ChoiceZone || 'Battlefield']).filter(id => id !== sa.src && valid(s, id, p.Choices, sa)), p.ChoiceTitle || 'Karte zum Kopieren')
     : affectedObjects(s, sa, p, 'Targeted')[0];
   if (from == null) return;

@@ -2848,3 +2848,30 @@ test('blocks: mana kept until end of turn (Birgi), boast (702.142a) twice with B
   s = toStep(s, 1, 'upkeep');
   assert.equal(s.players[0].restricted.length, 0, 'gone at end of turn');
 });
+
+test('blocks: "becomes a copy …, except it has this ability" (707.9a: Thespian\'s Stage, Cryptoplasm)', () => {
+  let s = table([{ battlefield: ["Thespian's Stage", ...lands('Mountain', 4)] }, { battlefield: ['Forest', 'Island'] }]);
+  const stage = find(s, "Thespian's Stage"), copy = (s, land) => {
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === stage && !a.manual && !a.mana && a.ab !== 'A0'));
+    while (s.decision) s = s.decision.ask.target ? answer(s, [find(s, land)]) : answerDefault(s);
+    return settle(passRound(s));
+  };
+  s = copy(s, 'Forest');
+  assert.equal(ch(s, s.objs[stage]).name, 'Forest');
+  s.objs[stage].tapped = false;
+  s = copy(s, 'Island');
+  assert.equal(ch(s, s.objs[stage]).name, 'Island', 'it kept the ability');
+
+  let c = table([{ battlefield: ['Cryptoplasm'], library: lands('Island', 5) }, { battlefield: ['Grizzly Bears', 'Hill Giant'], library: lands('Island', 5) }], { active: 1, step: 'end' });
+  const plasm = find(c, 'Cryptoplasm');
+  const upkeep = (c, target) => { // the trigger goes on the stack in our upkeep and asks for its target
+    do c = c.decision ? answerDefault(c) : pass(c); while (!(c.decision?.ask.target && c.turn.active === 0));
+    c = answer(c, [find(c, target)]);
+    while (c.stack.length || c.decision) c = c.decision ? answerDefault(c) : pass(c);
+    return c;
+  };
+  c = upkeep(c, 'Grizzly Bears');
+  assert.equal(ch(c, c.objs[plasm]).name, 'Grizzly Bears');
+  c = upkeep(c, 'Hill Giant');
+  assert.equal(ch(c, c.objs[plasm]).name, 'Hill Giant', 'the copied trigger works again');
+});

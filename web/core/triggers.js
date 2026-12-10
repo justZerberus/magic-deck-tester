@@ -360,7 +360,7 @@ const faceOf = p => (p.svars ? { ...def(p.def).faces[p.face], svars: { ...def(p.
 /** 603.3: the ability goes on the stack; its controller chooses modes and targets now (603.3c–d). */
 function stackTrigger(s, p) {
   const name = def(p.def)?.faces[p.face]?.name ?? '?';
-  const so = { id: s.nextId++, ts: s.ts++, ability: true, trigger: true, src: p.src, def: p.def, face: p.face, ab: p.exec, ctrl: p.ctrl, owner: p.ctrl,
+  const so = { id: s.nextId++, ts: s.ts++, ability: true, trigger: true, src: p.src, def: p.def, face: p.face, ab: p.exec, tkey: p.key, ctrl: p.ctrl, owner: p.ctrl,
     zone: 'stack', targets: {}, x: 0, name, card: null, data: p.data, optional: p.optional, extraSvars: p.svars, remembered: p.remembered || [], recheck: p.recheck, rememberedNumber: p.number ?? null, stateKey: p.stateKey, ...(p.limitKey && { limitKey: p.limitKey, limit: p.limit }) };
   s.objs[so.id] = so;
   s.stack.push(so.id);
