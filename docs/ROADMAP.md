@@ -2,34 +2,39 @@
 
 Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten offenen Punkt weiter. Nach jedem Meilenstein: Haken setzen, Abdeckung eintragen, README und CLAUDE.md prüfen.
 
-## Übergabe (zuletzt 10.12.2026): hier weitermachen
+## Übergabe (zuletzt 10.12.2026, zweite Sitzung): hier weitermachen
 
-**Stand:** Abdeckung Forge 98,1 % Top 1000 · 82,9 % Top 5000 · 80,2 % alle (kombiniert mit dem Oracle-Parser 84,7 %). Branch `claude/commander-engine`, alles committet und gepusht, `npm test` grün (303 Tests), `npm run test:e2e` grün. Nicht nach `main` mergen; der Nutzer testet den Branch über githack. Decklisten lädt der Nutzer erst hoch, wenn die Engine großflächig läuft.
+**Stand:** Abdeckung Forge 100 % Top 1000 · 85,8 % Top 5000 · 81,7 % alle (kombiniert mit dem Oracle-Parser 85,7 %). Branch `claude/commander-engine`, alles committet und gepusht, `npm test` grün (342 Tests). Nicht nach `main` mergen; der Nutzer testet den Branch über githack. Decklisten lädt der Nutzer erst hoch, wenn die Engine großflächig läuft.
 
 **Arbeitsweise (M9, offener Punkt „alle Commander-legalen Karten“):** Bausteine in der Reihenfolge der Messung, je Baustein ein kleiner Commit.
-1. `node tools/coverage.mjs --cards 1000` zeigt die Top-1000-Karten, denen noch etwas fehlt, und die Bausteine, die allein die meisten Karten freischalten. `node tools/missing.mjs "Kartenname"` listet die Lücken einer Karte.
+1. `node tools/coverage.mjs --cards 1000` zeigt die beliebtesten Karten, denen noch etwas fehlt, und die Bausteine, die allein die meisten Karten freischalten. `node tools/missing.mjs "Kartenname"` listet die Lücken einer Karte.
 2. Forge-Skript lesen (`grep -n "^Name:<Karte>$" -A15 web/forge/cards.txt`), bei Bedarf Forges Java-Code (Klonbefehl unten in CLAUDE.md).
 3. Umsetzen: Effekt-Parameter in `web/core/forge/effects/*.js` (Parameterliste von `effect()` meldet sie an), Valid/Count/Defined in `web/core/forge/eval.js` (am Ende `support(...)`), Statics/Layer in `web/core/statics.js`, Schlüsselwörter in `web/core/keywords.js`, Merkmalserkennung in `web/core/forge/features.js`.
 4. Test in `test/core-blocks.test.js` (eine Karte pro Baustein), `npm test`, commit, push.
-5. Alle paar Pakete ein Fuzz-Lauf (unten), Funde zuerst beheben.
+5. Alle paar Pakete ein Fuzz-Lauf und ein Smoke-Lauf (unten), Funde zuerst beheben.
 
 **Zuerst:** offene Punkte unter „Vom Nutzer gemeldete Fehler“.
 
-**Als Nächstes (Top 1000, Stand dieser Übergabe, 18 Karten fehlen noch):** Birgi (`Mana.PersistentMana`, `static:Activations`), Thespian's Stage (`Clone.GainThisAbility`), Tibalt's Trickery, Opposition Agent, Spellskite und Hydroelectric Specimen (`ChangeTargets.DefinedMagnet`), Trouble in Pairs (`repl:BeginTurn`), Torment of Hailfire (`GenericChoice.FallbackAbility`), Springheart Nantuko (`UnlessResolveSubs`), Whip of Erebos (`Animate.LeaveBattlefield`), The Soul Stone (harnessed), Beseech the Mirror (`kw:Bargain`), Boromir (`ManaSpent`), Promise of Loyalty, Throne of Eldraine (`Draw.ManaRestriction`), Cut a Deal, Moraug (`ExtraPhaseDelayedTrigger`), Caged Sun (Auslöser `ManaAdded`), Restoration Magic (`kw:Tiered`).
-Danach die Bausteine mit den meisten Freischaltungen (`node tools/coverage.mjs`, Abschnitt „Schalten allein …“): Banding 31, Venture 21, Sneak 20, Waterbend 18, `cost:Mandatory` 17, `PersistentMana` 17, `Dig.WithMayLook` 17, `cost:ExileAnyGrave` 16, Mayhem 15, `Charm.CanRepeatModes` 15, `PutCounter.Support` 15, ManifestDread 15, Awaken 15, Visit 15.
+**Als Nächstes (beliebteste Karten mit Lücken, Rang ~1000–1500):** Nyxbloom Ancient (`repl:ProduceMana`), Badgermole Cub (Earthbend), Elesh Norn Mother of Machines (`static:DisableTriggers`), Marvin (`GainsAbilitiesOf`), Ugin the Ineffable (`Token.ImprintTokens`), Skrelv (`Pump.DefinedKW`), Windcrag Siege (`SetChosenMode`), Deflecting Palm (`ChooseSource`), Tekuthal (`repl:Proliferate`), Sephiroth (`repl:Transform`), Homeward Path (`GainControlVariant`), Electro (`UnspentMana`), Secret Tunnel, Wheel of Misfortune, Chromatic Orrery und Agatha's Soul Cauldron (`ManaConvert`), Vorinclex (`repl:AddCounter.ValidSource`), Vigor, Wandering Archaic (`DigMultiple`), Scroll Rack (`Dig.WithMayLook`), All Will Be One, The Water Crystal (`repl:Mill`), Thousand-Year Storm, Avatar's Wrath (Airbend), Exploration Broodship (`Continuous.RaiseCost`), Echoes of Eternity, Invasion of Ikoria, Deadeye Navigator (Soulbond), Mantle of the Ancients, Rain of Riches, Odric, Phantasmal Image (`Clone.AddTriggers`), Final Fortune (`ExtraTurnDelayedTrigger`), Oath of Teferi und The Chain Veil (`static:NumLoyaltyAct`).
+Danach die Bausteine mit den meisten Freischaltungen (`node tools/coverage.mjs`, Abschnitt „Schalten allein …“): Banding 31, Venture 21, Sneak 20, Waterbend 18, `Dig.WithMayLook` 17, `cost:ExileAnyGrave` 16, Mayhem 15, `PutCounter.Support` 15, `Effect.EffectOwner` 15, ManifestDread 15, Awaken 15, Visit 15.
 
-**Fuzz:** letzte Läufe Seed 24–26 (je 30 Partien); Funde behoben (zusätzliche Kampfphasen hatten keinen Beginn-des-Kampfes-Schritt und keine zusätzliche Hauptphase, `lifeEQX`, `TopLibrary_Land`, `ControlledByPlayer$ Left`), Seed 26 ohne Probleme. Nächster Lauf, im Hintergrund (dauert ca. 8 Minuten):
-`FUZZ_TRACE=1 timeout 900 node tools/fuzz.mjs 30 27 > /tmp/fuzz27.txt 2> /tmp/fuzz27.trace`
-Eine Partie mit `--only N` nachspielen geht nur auf demselben Commit: der Kartenpool wächst mit jedem Baustein, dann bekommt Partie N andere Decks. `FUZZ_STACK=1` druckt bei Ausnahmen den Stack.
+**Prüfwerkzeuge:**
+- Fuzz: letzter Lauf Seed 29 (30 Partien, 1642 Zauber) ohne Probleme. Nächster Lauf im Hintergrund (ca. 11 Minuten): `FUZZ_TRACE=1 timeout 1200 node tools/fuzz.mjs 30 30 > /tmp/fuzz30.txt 2> /tmp/fuzz30.trace`. Eine Partie mit `--only N` nachspielen geht nur auf demselben Commit (der Kartenpool wächst mit jedem Baustein). `FUZZ_STACK=1` druckt bei Ausnahmen den Stack.
+- Smoke (neu): `node tools/smoke.mjs 1000 --from 0` wirkt jede voll unterstützte Top-Karte in einer Standardsituation und aktiviert ihre Fähigkeiten. Findet Karten, die als unterstützt gelten, aber nie angeboten werden oder hängen (so kamen Animate Dead, Curse of the Swine, Junk Winder, Beseech the Queen, Heap Gate, Chain of Smog, Vraska ans Licht). Top 6000 zuletzt ohne echte Funde; übrig sind nur Situationsfälle (z. B. „nur im Kampf“, „angreifende Kreatur“, „Spielstein nötig“, Rise of the Eldrazi braucht {C}{C}{C}).
+- Weder Fuzz noch Smoke finden Regelfehler ohne Absturz (Beispiel: Schlüsselwortmarken gaben bis zu dieser Sitzung kein Schlüsselwort). Beim Umsetzen eines Bausteins die Nachbarregeln mitprüfen.
 
 **Stolpersteine aus den letzten Sitzungen:**
-- Karten, die nicht in `test/data/cards.json` stehen, laufen in Tests trotzdem (Werte aus dem Forge-Skript). `find(s, name)` sucht den Namen der Vorderseite.
-- Fragen mit nur einer Möglichkeit beantwortet die Engine selbst. Wer im Test darauf antwortet, bekommt einen Fehler mit leerem `decision`.
+- Karten, die nicht in `test/data/cards.json` stehen, laufen in Tests trotzdem (Werte aus dem Forge-Skript). `find(s, name)` sucht den Namen der Vorderseite und wirft, wenn nichts gefunden wird.
+- Fragen mit nur einer Möglichkeit beantwortet die Engine selbst (auch Modus und Ziel). Wer im Test darauf antwortet, bekommt einen Fehler mit leerem `decision`.
 - Die Standardwahl bei Zielen ist das Minimum (mindestens ein Ziel); `ask.validate` steht nicht in `s.decision`, eine ungültige Antwort wirft beim `answer`.
-- Während einer offenen Frage zeigt der Zustand den halb gewirkten Zauber (zum Beispiel `x: 0`, noch nichts bezahlt).
-- Ein Zonenwechsel gibt der Karte eine neue id (400.7). Forge-Skripte erwarten, dass „Imprinted“ der Karte folgt; `ChangeZone` zieht das Imprint mit. `current(s, id)` in `zones.js` findet die neue id innerhalb des Zuges (Flicker).
-- Ein Schlüsselwort mit zwei Fähigkeiten (Reconfigure) bekommt einen zweiten Schlüssel `K:<kw>#unattach` (`kwActivated`/`kwParams` in `keywords.js`).
-- Auto-Bezahlen tappt Länder mit weiteren Fähigkeiten (War Room) zuletzt; Tests, die so ein Land aktivieren, brauchen genug andere Länder.
+- Fliegende Angreifer ohne mögliche Blocker: Die Blockfrage kommt nicht.
+- Testtische mit leerer Bibliothek enden beim nächsten Ziehen („Das Spiel ist vorbei“): Schleifen, die auf eine Frage warten, laufen sonst bis Spielende.
+- Ein Zonenwechsel gibt der Karte eine neue id (400.7). `current(s, id)` in `zones.js` findet die neue id innerhalb des Zuges (Flicker).
+- Kosten, die einer Karte beim Wirken oder Aktivieren gezahlt werden und später gelesen werden (geopfert, abgeworfen, einberufen, Leben für Phyrexian-Mana), stehen am Stapelobjekt (`so.sacrificed`, `so.discarded`, `convoked`, `phyrexianLife`) und gehen über `carry` (Auflösen in `game.js`) auf die bleibende Karte.
+- Aktivierte Fähigkeiten auf dem Stapel tragen `props` (Loyalty, Exhaust, hasTapCost …), damit `valid()` „Activated.Loyalty“ prüfen kann.
+- Wiederholbare Modi (Confluences) haben Schlüssel `Modus#2`, `Modus#3` (`modeNodes()` in `forge/ability.js`).
+
+**Neue Abkürzungen dieser Sitzung (Kommentar `shortcut:` im Code):** Schlüsselwortmarken mit dem Zeitstempel des Objekts statt der einzelnen Marke; Angriffsobergrenze pro Verteidiger (Crawlspace) zusammen mit Angriffspflichten nicht abgestimmt; MayFlashSac nur „am Ende des Zuges opfern“; Suchkontrolle (Opposition Agent) nur für Bibliothekssuchen.
 
 **Danach:** M10 (Leistung) und erst ganz am Ende M11 (Bedienungswünsche des Nutzers).
 
@@ -203,3 +208,4 @@ Stand 10.12.2026 (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node
 | 8.12.2026 | 77,5 % alle · 95,1 % Top 1000 · 79,4 % Top 5000 · 100 % Top 100 · 100 % Decks | unverändert | 83,0 % | Zusatzkosten aus Statics (Terror of the Peaks), Schritte überspringen (Necropotence), Offspring, Myriad, Firebending, Encore, Transmute, Escalate, Umbra armor, Strive, Replicate, Miracle, Sunburst, Fading, Scavenge, Squad, Lernen, Kreaturenzauber mit eigenen Kosten, Modi einmal pro Spiel/Zug, „Zauber, der … als Ziel hat“, Wirken aus fremden Friedhöfen per Ziel, Fuzz Seed 16–18; Messung liest mehr Valid-Parameter |
 | 9.12.2026 | 78,5 % alle · 97,2 % Top 1000 · 81,4 % Top 5000 · 100 % Top 100 · 100 % Decks | unverändert | 83,7 % | Manafähigkeiten mit anderen Kosten (Altäre, Lion's Eye Diamond), Chrome Mox, Discover, Gift, Spree, ResolvedLimit, ChooseEach, ForgetOnCast, verschiedene Manawerte als Ziele, Tainted Pact, Breach the Multiverse, je eine Karte pro Typ suchen (Krosan Verge), Stärke/Widerstand vertauschen (613.4d), Fuzz Seed 19–21 |
 | 10.12.2026 | 80,2 % alle · 98,1 % Top 1000 · 82,9 % Top 5000 · 100 % Top 100 · 100 % Decks | unverändert | 84,7 % | Manifestieren/Verhüllen, Spark Double, Erschöpfen, Arena of Glory, Spleißen, mehrere Kreaturen blocken, Verluste, Kampfschrei, Nachleben, Plage, Aufnehmen, Ruhm, Entthronen, Nahkampf, Training, Jobwahl, Ausbeuten, Verstärkung, Entfesseln, Verschlingen, Fusion, Einbalsamieren, Umkonfigurieren, Prototyp, Harmonisieren, Flicker-Fix, Fuzz Seed 22–26 |
+| 10.12.2026 | 81,7 % alle · 100 % Top 1000 · 85,8 % Top 5000 · 100 % Top 100 · 100 % Decks | unverändert | 85,7 % | Smoke-Werkzeug und seine Funde (X-Ziele, Mehrfachbonus, Affinität, Hybridkosten {2/B}, Phyrexian-Mana bezahlt zuerst mit Mana), Schlüsselwortmarken (122.1b), Animate Dead, Spielerschutz, Opposition Agent, Aven Mindcensor, Aufstieg, Spektakel, Einberufen-Bezug, Ausdauer, Compleated, überschüssiger Schaden, wiederholbare Modi, Pflichtkosten (Dark Depths), Crawlspace, Sakashima, Rings of Brighthearth, Coveted Jewel, Fuzz Seed 27–29 |

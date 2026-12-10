@@ -62,6 +62,7 @@ export function declareAttackers(s) {
   if (!cands.length) return;
   const must = cands.filter(x => mustAttack(s, x.id)).map(x => x.id); // 508.1d: requirements, as many as possible
   const max = most(s, 'AttackRestrict', 'MaxAttackers'); // 508.1c "no more than one creature can attack each combat"
+  // shortcut: per-defender caps are not weighed against attack requirements (508.1d); upgrade if a must-attack creature meets Crawlspace
   const caps = {}; // "no more than two creatures can attack you each combat" (Crawlspace)
   for (const { st, sa } of activeStatics(s, 'AttackRestrict')) if (st.ValidDefender) for (const t of all) if (isPlayerRef(t) && valid(s, t, st.ValidDefender, sa)) caps[t] = Math.min(caps[t] ?? Infinity, +st.MaxAttackers);
   // shortcut: with more requirements than the limit allows, any attackers up to the limit are accepted

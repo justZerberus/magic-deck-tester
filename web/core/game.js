@@ -948,7 +948,7 @@ function resolveTop(s) {
     if (n && so.alt === 'Dash') { s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null }); atEOT(s, sa, 'Hand', [n.id]); } // 702.109a
     if (n && so.alt === 'Warp') atEOT(s, sa, 'Warp', [n.id]); // 702.185a
     // "… its controller sacrifices it at the beginning of the next cleanup step"; shortcut: at the beginning of the next end step
-    if (n && so.flashSac) atEOT(s, sa, 'Sacrifice', [n.id]);
+    if (n && so.flashSac) atEOT(s, sa, 'Sacrifice', [n.id]); // shortcut: sacrificed at the end step, the card says "next cleanup step"; upgrade if a card cares
     for (const m of n ? so.manaKeywords || [] : []) s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: m.kw }, until: m.eot ? 'eot' : null });
     const passive = (d.gaps || []).filter(g => g.face === (so.face || 0) && !/^(\d+:)?A\d+$/.test(g.part)); // abilities ask when used; statics and triggers can't
     if (n && passive.length) log(s, `⚠ ${face.name}: von Hand – ${passive.map(g => g.text).join(' · ')}`);
