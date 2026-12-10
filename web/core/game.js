@@ -644,6 +644,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   for (const c of extraCosts(s, seat, so.ability ? src : so.id, { spell: !so.ability, params: root ?? {}, targets: Object.values(so.targets).flat() })) parts = withCost(parts, c); // 601.2f
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;
+  if (sa.discarded) so.discarded = sa.discarded;
   if (sa.tapped) so.tapped = sa.tapped;
   if (sa.returned) so.returned = sa.returned;
 }
@@ -1136,7 +1137,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
           else if (part.kind === 'Exile' || part.kind === 'ExileFromHand' || part.kind === 'ExileFromGrave') move(s, id, 'exile');
           else if (part.kind === 'Reveal') log(s, `${s.players[seat].name} deckt ${ch(s, s.objs[id]).name} auf`);
           else if (part.kind === 'Return') { if (sa) (sa.returned ||= []).push({ id, target: s.combat?.attackers[id]?.target }); move(s, id, 'hand'); } // ninjutsu: what it attacked
-          else if (part.kind === 'Discard') discard(s, id);
+          else if (part.kind === 'Discard') { discard(s, id); if (sa) (sa.discarded ||= []).push(id); } // "if the discarded card wasn't a land card"
           else { tap(s, id); if (sa) (sa.tapped ||= []).push(id); } // "the tapped creature" (Station)
         }
       }

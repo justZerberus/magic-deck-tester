@@ -2,7 +2,7 @@
 // A stack object stores {ab, face, targets: {nodeKey: [ref]}, x}; at runtime it becomes an "sa" with helpers.
 import { svarParams } from './parse.js';
 import { support } from './registry.js';
-import { valid, amount, defined, conditionsHold } from './eval.js';
+import { valid, amount, defined, conditionsHold, CMP } from './eval.js';
 import { ch, hasKw, log, living } from '../state.js';
 import { obj } from '../zones.js';
 import { isPlayerRef, seatOf, playerRef, protectedFrom } from '../ops.js';
@@ -25,7 +25,7 @@ export function effect(api, paramNames, fn) {
 }
 
 // Parameters every effect understands (handled here).
-support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsForEachPlayer', 'TargetValidTargeting', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription']
+support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || null;
@@ -60,7 +60,7 @@ export function runtime(s, so) {
   if (so.extraSvars || stored) face = { ...face, svars: { ...face.svars, ...so.extraSvars, ...stored } }; // keyword abilities bring their own svars
   const sa = {
     src: so.src ?? so.id, ctrl: so.ctrl, def: so.def, face, faceIndex: so.face || 0, svars: face.svars, ab: so.ab, trig: so.data || null, id: so.id,
-    targets: so.targets || {}, divided: so.divided || {}, x: so.x || 0, remembered: [...(so.remembered || [])], sacrificed: so.sacrificed || [], tapped: so.tapped || [], returned: so.returned || [], rememberedNumber: so.rememberedNumber ?? null, chain: [], cur: null,
+    targets: so.targets || {}, divided: so.divided || {}, x: so.x || 0, remembered: [...(so.remembered || [])], sacrificed: so.sacrificed || [], discarded: so.discarded || [], tapped: so.tapped || [], returned: so.returned || [], rememberedNumber: so.rememberedNumber ?? null, chain: [], cur: null,
     self: so.ability || so.zone !== 'stack' ? null : so.id, // 115.5: a spell can't target itself
   };
   sa.targetsFor = () => { for (let i = sa.chain.length - 1; i >= 0; i--) if (sa.targets[sa.chain[i]]) return sa.targets[sa.chain[i]]; return []; };
@@ -117,7 +117,15 @@ function optionsOf(s, sa, p, targeting) {
   if (zones.includes('stack') && tt.some(x => x.includes('.'))) ids.splice(0, ids.length, ...ids.filter(id => tt.some(x => !x.includes('.') || valid(s, id, `Card.${x.slice(x.indexOf('.') + 1)}`, sa))));
   const refs = [...living(s).map(playerRef), ...ids];
   return refs.filter(r => r !== sa.self && valid(s, r, p.ValidTgts, sa) && (!targeting || canTarget(s, r, sa))
-    && (!p.TargetValidTargeting || Object.values(s.objs[r]?.targets || {}).flat().some(t => valid(s, t, p.TargetValidTargeting, sa)))); // "target spell that targets you"
+    && (!p.TargetValidTargeting || Object.values(s.objs[r]?.targets || {}).flat().some(t => valid(s, t, p.TargetValidTargeting, sa))) // "target spell that targets you"
+    && (!p.TargetsWithControllerProperty || ctrlProperty(s, r, p.TargetsWithControllerProperty)));
+}
+/** "with mana value less than or equal to the number of cards in its controller's graveyard" (Drown in the Loch). */
+function ctrlProperty(s, r, prop) {
+  const m = prop.match(/^(cmc|power)(EQ|NE|LT|LE|GT|GE)CardsInGraveyard$/);
+  if (!m) throw new Error(`TargetsWithControllerProperty ${prop} nicht unterstützt`);
+  const o = s.objs[r], c = o && ch(s, o);
+  return !!c && CMP[m[2]](m[1] === 'cmc' ? c.cmc : c.p, s.players[o.ctrl].graveyard.length);
 }
 
 /** 702.96a overload: "target" becomes "each": every object that could have been chosen, decided on resolution (no targeting). */

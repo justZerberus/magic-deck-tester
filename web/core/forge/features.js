@@ -54,7 +54,7 @@ function countFeats(v, types, out, svars = {}, seen = new Set()) {
   const cond = /^PlayerCount\w+$/.test(m[1]) && /^Condition/.test(m[2]) && v.slice(m[0].length).trim().split(/[\s/]/)[0]; // "ConditionGE3 SpellsCastThisTurn": one feature per player number
   if (cond) out.add(`count:${m[1]}.Condition.${cond}`);
   else if (!te && !tc) out.add(m[1] === 'Count' ? `count:${m[2]}${arg ? `.${arg}` : ''}` : `count:${m[1]}.${m[2]}`);
-  if (['Remembered', 'Targeted', 'Imprinted', 'ExiledWith', 'Sacrificed'].includes(m[1]) && m[2] === 'Valid') validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
+  if (['Remembered', 'Targeted', 'Imprinted', 'ExiledWith', 'Sacrificed', 'Discarded'].includes(m[1]) && m[2] === 'Valid') validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
   if (/^PlayerCount\w+$/.test(m[1]) && /Valid/.test(m[2])) validFeats(v.slice(m[0].length).split('/')[0].trim().replace(/^(,\w+)+\s+/, ''), types, out); // "HighestValid Land.YouCtrl", "…Graveyard,Library,Exile Card…"
   if (m[1] === 'Count' && /^(Valid|LastStateBattlefieldWithFallback|CreaturesAttackedThisTurn)/.test(m[2])) {
     const [expr, fn] = v.slice(m[0].length).split('/')[0].trim().split('$');

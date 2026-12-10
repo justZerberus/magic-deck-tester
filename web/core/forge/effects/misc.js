@@ -300,9 +300,12 @@ effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'ChosenPile', 'Uncho
 });
 
 // --- counters, tokens, players ------------------------------------------------------------------------------------
-effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum'], (s, sa, p) => {
-  const n = amount(s, sa, p.CounterNum ?? 1);
-  for (const id of s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))) addCounters(s, id, p.CounterType, n);
+effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2'], (s, sa, p) => {
+  const n = amount(s, sa, p.CounterNum ?? 1), n2 = p.CounterType2 ? amount(s, sa, p.CounterNum2 ?? 1) : 0;
+  for (const id of s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))) {
+    addCounters(s, id, p.CounterType, n);
+    if (n2) addCounters(s, id, p.CounterType2, n2); // "two +1/+1 counters and a flying counter" (Guide of Souls)
+  }
 });
 
 effect('Proliferate', ['RememberPut'], (s, sa, p) => { // 701.34a

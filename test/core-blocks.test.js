@@ -3276,3 +3276,38 @@ test('blocks: a mandatory cost in a triggered ability: Dark Depths without ice c
   assert.ok(find(s, 'Dark Depths', 'graveyard'));
   assert.equal(ch(s, s.objs[find(s, 'Marit Lage', 'battlefield')]).p, 20);
 });
+
+test('blocks: the discarded card (Grab the Prize), an alternative cost was paid (Baleful Mastery)', () => {
+  const grab = discardName => {
+    let s = table([{ hand: ['Grab the Prize', discardName], battlefield: lands('Mountain', 2), library: lands('Island', 3) }, { library: lands('Island', 3) }]);
+    s = act(s, 0, { type: 'cast', id: find(s, 'Grab the Prize') });
+    while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+    return s.players[1].life;
+  };
+  assert.equal(grab('Shock'), 38, 'a nonland card: 2 damage');
+  assert.equal(grab('Island'), 40);
+
+  let b = table([{ hand: ['Baleful Mastery'], battlefield: lands('Swamp', 2) }, { battlefield: ['Hill Giant'], library: lands('Island', 3) }]);
+  const opt = legalActions(b, 0).find(a => a.type === 'cast' && a.alt);
+  assert.ok(opt, 'castable for {1}{B}');
+  b = act(b, 0, opt);
+  while (b.stack.length || b.decision) b = b.decision ? answerDefault(b) : pass(b);
+  assert.ok(find(b, 'Hill Giant', 'exile'));
+  assert.equal(b.players[1].hand.length, 1, 'the opponent draws');
+});
+
+test('blocks: targets with a property of their controller (Drown in the Loch), two counter kinds at once (Guide of Souls)', () => {
+  let s = table([{ hand: ['Drown in the Loch'], battlefield: ['Island', 'Swamp'] }, { battlefield: ['Grizzly Bears', 'Hill Giant'], graveyard: ['Island', 'Island', 'Island'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Drown in the Loch') });
+  assert.deepEqual(s.objs[s.stack[0]].targets.DBDestroy, [find(s, 'Grizzly Bears')], 'the only choice: mana value 2 ≤ 3 cards, Hill Giant (4) is not');
+
+  let g = table([{ battlefield: ['Guide of Souls', 'Grizzly Bears'] }, {}], { step: 'begincombat' });
+  g.players[0].counters = { ENERGY: 3 };
+  const bears = find(g, 'Grizzly Bears');
+  g.objs[bears].since = -1;
+  while (g.decision?.ask.kind !== 'attackers') g = g.decision ? answerDefault(g) : pass(g);
+  g = answer(g, [{ id: bears, target: 'p1' }]);
+  while (g.stack.length || g.decision) g = g.decision ? answerDefault(g) : pass(g);
+  assert.deepEqual([g.objs[bears].counters.P1P1, g.objs[bears].counters.Flying], [2, 1]);
+  assert.ok(ch(g, g.objs[bears]).keywords.includes('Flying'));
+});

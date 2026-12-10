@@ -17,6 +17,7 @@ const BASIC_TYPES = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'];
 const COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
 const words = v => String(v).split(/\s*&\s*|\s*,\s*/).filter(Boolean);
 
+const KEYWORD_COUNTERS = ['Flying', 'First Strike', 'Double Strike', 'Deathtouch', 'Decayed', 'Exalted', 'Haste', 'Hexproof', 'Indestructible', 'Lifelink', 'Menace', 'Reach', 'Shadow', 'Trample', 'Vigilance']; // 122.1b
 /** Evaluate the layer parameters of a static or effect into a modification {AddPower: 2, AddKeyword: […] …}. */
 export function modOf(s, sa, p) {
   const m = {};
@@ -171,6 +172,9 @@ layers.apply = (s, o, c) => {
     }
   }
   for (const e of s.effects) if (e.ids.includes(o.id)) mods.push(e);
+  const kwc = KEYWORD_COUNTERS.filter(k => o.counters?.[k] > 0);
+  // shortcut: keyword counters get the object's timestamp, not each counter's own (613.7); upgrade if "loses flying" vs a later flying counter matters
+  if (kwc.length) mods.push({ ts: o.ts ?? 0, mod: { AddKeyword: kwc } }); // 122.1b: a keyword counter gives the object that keyword
   if (o.copyMod) mods.push({ ts: -1, mod: o.copyMod }); // 707.9b: part of the copiable values, so before every other effect of its layer
   if (o.attachedTo != null && typeof o.attachedTo === 'number' && c.keywords.some(k => k.startsWith('Reconfigure:'))) mods.push({ ts: Infinity, mod: { RemoveType: ['Creature'] } }); // 702.151b
   const r = applyMods(c, mods, o.counters);
