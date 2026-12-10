@@ -3183,3 +3183,37 @@ test('blocks: the legend rule doesn\'t apply (Sakashima of a Thousand Faces copi
   while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(all(s, 'Isamaru, Hound of Konda', 'battlefield').length, 2, 'both stay');
 });
+
+test('blocks: excess damage to the creature\'s controller, only with trample (Ram Through, 120.4a)', () => {
+  const run = attacker => {
+    let s = table([{ hand: ['Ram Through'], battlefield: [...lands('Forest', 2), attacker] }, { battlefield: ['Grizzly Bears'] }]);
+    s = act(s, 0, { type: 'cast', id: find(s, 'Ram Through') });
+    while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+    return s;
+  };
+  let s = run('Colossal Dreadmaw');
+  assert.equal(s.players[1].life, 36, '6 power, 2 to kill the Bears, 4 to the player');
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
+  s = run('Hill Giant');
+  assert.equal(s.players[1].life, 40, 'no trample: no excess');
+});
+
+test('blocks: compleated: two fewer loyalty for each Phyrexian symbol paid with life; poison up to nine (Vraska, Betrayal\'s Sting)', () => {
+  const run = swamps => {
+    let s = table([{ hand: ["Vraska, Betrayal's Sting"], battlefield: lands('Swamp', swamps) }, {}]);
+    s = act(s, 0, { type: 'cast', id: find(s, "Vraska, Betrayal's Sting") });
+    while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+    return s;
+  };
+  let s = run(6);
+  assert.equal(s.objs[find(s, "Vraska, Betrayal's Sting", 'battlefield')].counters.LOYALTY, 6, 'paid with mana');
+  s = run(5);
+  assert.equal(s.players[0].life, 38);
+  const v = find(s, "Vraska, Betrayal's Sting", 'battlefield');
+  assert.equal(s.objs[v].counters.LOYALTY, 4, 'paid {B/P} with 2 life');
+  s.objs[v].counters.LOYALTY = 9;
+  s.players[1].poison = 3;
+  s = act(s, 0, legalActions(s, 0).filter(a => a.type === 'activate' && a.id === v).at(-1));
+  while (s.stack.length || s.decision) s = s.decision ? answer(s, s.decision.ask.target ? ['p1'] : s.decision.ask.default) : pass(s);
+  assert.equal(s.players[1].poison, 9);
+});

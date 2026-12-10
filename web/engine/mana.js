@@ -10,9 +10,9 @@ export const hasX = cost => cost.includes('X');
 /**
  * Pay `cost` (symbol list) from `pool`. Returns {ok, pool, life} or {ok:false, need}
  * where need is the first symbol that could not be paid ('W', 'C', 'W/U', 'generic').
- * Phyrexian symbols use mana when available, else 2 life.
+ * Phyrexian symbols use mana the generic part doesn't need, else 2 life (phyLife false: mana only).
  */
-export function pay(pool, cost, x = 0) {
+export function pay(pool, cost, x = 0, phyLife = true) {
   const p = { ...pool };
   let generic = 0, life = 0;
   const hybrid = [];
@@ -23,11 +23,12 @@ export function pay(pool, cost, x = 0) {
     else if (p[s] !== undefined) { if (p[s] > 0) p[s]--; else return { ok: false, need: s }; }
     else hybrid.push(s);
   }
+  hybrid.sort((a, b) => a.endsWith('/P') - b.endsWith('/P')); // Phyrexian last: it knows what the generic part still needs
   for (const h of hybrid) {
     const parts = h.split('/');
     if (parts.at(-1) === 'P') {
-      const c = parts.slice(0, -1).find(c => p[c] > 0);
-      if (c) p[c]--; else life += 2;
+      const c = parts.slice(0, -1).find(c => p[c] > 0), spare = Object.values(p).reduce((a, b) => a + b, 0) > generic;
+      if (c && (spare || !phyLife)) p[c]--; else if (phyLife) life += 2; else return { ok: false, need: h };
     } else if (/^\d+$/.test(parts[0])) {
       if (p[parts[1]] > 0) p[parts[1]]--; else generic += +parts[0];
     } else {

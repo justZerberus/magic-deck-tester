@@ -96,7 +96,7 @@ export function move(s, id, to, opts = {}) {
   if (s.turn) (thisTurn(s).moved ||= []).push([n.id, o.zone, to]); // Count$ThisTurnEntered (read via LKI once it moved on)
   if (to === 'exile' && opts.by != null) n.exiledWith = opts.by; // 406.6: exiled with that source
   if (o.copy) { if (to === 'battlefield') n.token = true; else n.copy = true; } // 608.3f; elsewhere it ceases to exist (704.5e)
-  if (to === 'battlefield') Object.assign(n, { tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: entryCounters(s, n) }, opts.carry, s.resolving && { via: s.resolving });
+  if (to === 'battlefield') { Object.assign(n, { tapped: !!opts.tapped, since: s.turn.n, damage: 0 }, opts.carry, s.resolving && { via: s.resolving }); n.counters = entryCounters(s, n); } // after carry: compleated reads it
   if (n.extraCounters) { for (const [k, v] of Object.entries(n.extraCounters)) n.counters[k] = (n.counters[k] || 0) + v; delete n.extraCounters; } // "enters with additional counters" (614.1c)
   if (to === 'graveyard' || to === 'exile') { if (isCommander(s, n)) n.cmdReturn = true; } // 704.6d
   s.objs[n.id] = n;
@@ -118,7 +118,7 @@ export const ZONE = { library: 'Bibliothek', hand: 'Hand', graveyard: 'Friedhof'
 /** 306.5b, 310.4b: planeswalkers enter with loyalty counters, battles with defense counters. */
 export function entryCounters(s, o) {
   const c = ch(s, { ...o, zone: 'library' }), out = {};
-  if (c.types.includes('Planeswalker') && typeof c.loyalty === 'number') out.LOYALTY = c.loyalty;
+  if (c.types.includes('Planeswalker') && typeof c.loyalty === 'number') out.LOYALTY = Math.max(0, c.loyalty - (c.keywords.includes('Compleated') ? 2 * (o.phyrexianLife || 0) : 0)); // 702.150a
   if (c.types.includes('Battle') && typeof c.face?.defense === 'number') out.DEFENSE = c.face.defense;
   return out;
 }

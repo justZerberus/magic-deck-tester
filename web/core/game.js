@@ -930,6 +930,7 @@ function resolveTop(s) {
     if (!so.copy && so.from) carry.cast = { by: so.ctrl, from: so.from }; // "if it was cast" (wasCast…)
     if (so.kicked) carry.kicked = so.kicked;
     if (so.convoked) carry.convoked = so.convoked;
+    if (so.phyrexianLife) carry.phyrexianLife = so.phyrexianLife;
     if (so.prototype) carry.prototype = so.prototype;
     if (so.bargained) carry.bargained = true; // "if it was bargained"
     if (so.offspring) carry.offspring = true;
@@ -1172,7 +1173,7 @@ function payMana(s, seat, cost, except, label, ctx) {
     if (num && valid(s, so.id, who, sa)) (so.manaCounters ||= []).push({ kind, num, src: m.src, def: d }); // counted as it enters
   }
   for (const m of so ? spentR.filter(m => m.addsKeywords && valid(s, so.id, m.addsKeywords.valid.replace(/^Spell\b/, 'Card'), { ctrl: seat, src: m.src, svars: {} })) : []) if (!(so.manaKeywords ||= []).some(x => x.src === m.src)) so.manaKeywords.push({ ...m.addsKeywords, src: m.src }); // "it gains haste": as it enters, once per source
-  if (r.life) loseLife(s, seat, r.life); // 107.4f Phyrexian mana
+  if (r.life) { loseLife(s, seat, r.life); if (so) so.phyrexianLife = (so.phyrexianLife || 0) + r.life / 2; } // 107.4f Phyrexian mana; compleated counts it
   return Object.fromEntries(Object.keys(before).map(c => [c, before[c] - r.pool[c]]).filter(([, n]) => n > 0)); // what was spent, per color
 }
 

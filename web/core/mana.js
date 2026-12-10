@@ -136,11 +136,12 @@ const fits = (opt, need) => (need === 'generic' ? opt.length > 0 : need.split('/
  * so sources are activated in the order of the plan.
  * shortcut: greedy (cheapest penalty, fewest colours first); misses exotic solutions; the player can tap by hand.
  */
-export function plan(pool, cost, sources) {
+export function plan(pool, cost, sources) { return planWith(pool, cost, sources, false) ?? planWith(pool, cost, sources, true); } // mana for Phyrexian symbols if the sources allow it, else life
+function planWith(pool, cost, sources, phyLife) {
   let p = { ...pool };
   const out = [], used = new Set();
   for (;;) {
-    const r = pay(p, cost, 0);
+    const r = pay(p, cost, 0, phyLife);
     if (r.ok) return out;
     const cands = [];
     for (const s of sources) {

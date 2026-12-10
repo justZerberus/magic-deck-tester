@@ -2,18 +2,31 @@
 import { effect, affected, share } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
 import { dealDamages, playerRef, isPlayerRef } from '../../ops.js';
-import { living, ch, is } from '../../state.js';
+import { living, ch, is, hasKw } from '../../state.js';
+import { obj } from '../../zones.js';
 
-effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined'], (s, sa, p) => {
+effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition'], (s, sa, p) => {
   const n = amount(s, sa, p.NumDmg);
   const src = p.DamageSource ? defined(s, sa, p.DamageSource)[0] : sa.src;
-  const list = affected(s, sa, p).map(target => ({ src, target, n: share(sa, p, target, n) }));
+  const list = excess(s, sa, p, affected(s, sa, p).map(target => ({ src, target, n: share(sa, p, target, n) })));
   if (p.DamageMap) sa.damageMap ||= []; // dealt together by DamageResolve (120.3)
   if (sa.damageMap) { sa.damageMap.push(...list); return; } // RepeatEach DamageMap$: dealt together afterwards
   const dealt = dealDamages(s, list); // 120.3: at once
   sa.lastAmount = dealt.reduce((a, b) => a + b, 0);
   afterDamage(s, sa, p, list, dealt);
 });
+
+/** 120.4a: damage beyond lethal to a creature goes to ExcessDamage$ instead ("if it has trample, excess damage is dealt to that creature's controller"). */
+function excess(s, sa, p, list) {
+  const src = obj(s, list[0]?.src), to = p.ExcessDamage && defined(s, sa, p.ExcessDamage)[0];
+  if (to == null || !src || (p.ExcessDamageCondition && !valid(s, src.id, p.ExcessDamageCondition, sa))) return list;
+  return list.flatMap(d => {
+    const o = !isPlayerRef(d.target) && s.objs[d.target], c = o && ch(s, o);
+    if (!c || !is(c, 'Creature')) return [d];
+    const left = Math.max(0, c.t - (o.damage || 0)), lethal = left && hasKw(ch(s, src), 'Deathtouch') ? 1 : left; // 702.2c
+    return d.n > lethal ? [{ ...d, n: lethal }, { src: d.src, target: to, n: d.n - lethal }] : [d];
+  });
+}
 
 function afterDamage(s, sa, p, list, dealt) {
   if (p.RememberDamaged) sa.remembered.push(...list.filter((x, i) => dealt[i] > 0).map(x => x.target));
