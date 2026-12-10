@@ -3931,3 +3931,13 @@ test('blocks: "for each artifact you sacrificed this turn", "cards you discarded
   discard(s, s.players[0].hand[0]);
   assert.equal(n('PlayerCountPropertyYou$CardsDiscardedThisTurn'), 1);
 });
+
+test('blocks: different mana values among cards, suspended cards (DifferentCardManaCost, valid suspended)', () => {
+  let s = table([{ hand: ['Rift Bolt'], battlefield: ['Grizzly Bears', 'Llanowar Elves', 'Sol Ring'] }, {}], { step: 'main1' });
+  const sa = { ctrl: 0, src: find(s, 'Grizzly Bears'), svars: { X: 'Count$Valid Permanent.YouCtrl$DifferentCardManaCost' }, remembered: [] };
+  assert.equal(amount(s, sa, 'X'), 2);
+  const rb = move(s, find(s, 'Rift Bolt'), 'exile');
+  assert.ok(!valid(s, rb.id, 'Card.suspended', sa), 'no time counter');
+  (rb.counters ||= {}).TIME = 1;
+  assert.ok(valid(s, rb.id, 'Card.suspended', sa));
+});
