@@ -613,9 +613,10 @@ const PHASE_OF = { untap: 'Beginning', upkeep: 'Beginning', draw: 'Beginning', m
 const LAST_STEP = { Beginning: 'draw', Combat: 'endcombat', EndCombat: 'endcombat', End: 'cleanup', Upkeep: 'upkeep' };
 
 /** 500.8: "after this phase, there is an additional combat phase (followed by an additional main phase)". */
-effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExecute'], (s, sa, p) => {
+effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExecute', 'NumPhases'], (s, sa, p) => {
   if (p.ConditionPhases && !p.ConditionPhases.split(',').some(ph => ph === PHASE_OF[s.turn.step] || ph.toLowerCase() === s.turn.step)) return;
-  const steps = [...(PHASE_STEPS[p.ExtraPhase] || []), ...(p.FollowedBy ? PHASE_STEPS[p.FollowedBy] || [] : [])];
+  const one = [...(PHASE_STEPS[p.ExtraPhase] || []), ...(p.FollowedBy ? PHASE_STEPS[p.FollowedBy] || [] : [])];
+  const steps = Array(Math.max(1, amount(s, sa, p.NumPhases ?? 1))).fill(one).flat(); // "two additional combat phases"
   if (!steps.length) throw new Error(`Zusätzliche Phase ${p.ExtraPhase} nicht unterstützt`);
   // the added steps follow the end of the named phase, by default of the current one ("this step" for an upkeep step)
   const after = p.AfterPhase ? (p.AfterPhase === 'Main' ? s.turn.step : LAST_STEP[p.AfterPhase]) : p.ExtraPhase === 'Upkeep' ? s.turn.step

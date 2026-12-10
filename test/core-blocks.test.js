@@ -2930,3 +2930,19 @@ test('blocks: city\'s blessing (702.131, Ascend), spectacle (702.137), mill as a
   assert.equal(m.players[0].graveyard.length, 1);
   assert.equal(legalActions(m, 0).some(a => a.type === 'activate' && a.id === find(m, 'Millikin') && !a.manual), false, 'tapped (and the library is empty)');
 });
+
+test('blocks: opponents cast only at sorcery speed (Teferi), two additional combats (Full Throttle), "if you\'re the monarch" check, trigger LKI controller', () => {
+  let s = table([{ battlefield: ['Teferi, Time Raveler', ...lands('Mountain', 6)], hand: ['Full Throttle'] }, { battlefield: ['Mountain'], hand: ['Shock'] }]);
+  s.objs[find(s, 'Teferi, Time Raveler')].counters = { LOYALTY: 4 };
+  s = act(s, 0, { type: 'cast', id: find(s, 'Full Throttle') });
+  while (s.decision) s = answerDefault(s);
+  s = pass(s);
+  assert.equal(s.turn.priority, 1);
+  assert.ok(!legalActions(s, 1).some(a => a.type === 'cast' && a.id === find(s, 'Shock') && !a.manual), 'no instants for opponents');
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.turn.added?.[0]?.steps.filter(x => x === 'begincombat').length, 2, 'two additional combat phases');
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [] };
+  s.players[0].monarch = true;
+  assert.equal(defined(s, sa, 'You.isMonarch').length, 1);
+  assert.deepEqual(defined(s, { ...sa, trig: { Card: [find(s, 'Mountain')] } }, 'TriggeredCardLKIController'), ['p0']);
+});

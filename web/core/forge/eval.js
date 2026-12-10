@@ -306,7 +306,7 @@ const toPlayer = (s, r, k) => (isPlayerRef(r) ? r : obj(s, r) ? playerRef(obj(s,
 function triggered(s, sa, d) {
   const m = d.match(/^Triggered(\w+?)(Controller|Owner)?$/);
   if (!m || !sa.trig) return null;
-  let refs = sa.trig[m[1]] ?? sa.trig[m[1].replace(/LKICopy$/, '')];
+  let refs = sa.trig[m[1]] ?? sa.trig[m[1].replace(/LKI(Copy)?$/, '')];
   if (refs == null) return [];
   refs = Array.isArray(refs) ? refs : [refs];
   if (m[1] === 'SpellAbility' || m[1] === 'SourceSA') refs = refs.filter(r => r != null);
@@ -660,6 +660,7 @@ export function conditionsHold(s, sa, p) {
   if (p.OpponentTurn === 'True' && s.turn.active === sa.ctrl) return false; // "during an opponent's turn"
   if (p.ConditionPhases && !inPhases(s.turn.step, p.ConditionPhases)) return false; // "if it's your main phase"
   if (p.Phase && p.Mode && p.Mode !== 'Phase' && !inPhases(s.turn.step, p.Phase)) return false; // a trigger only during these steps
+  if (p.CheckDefinedPlayer && !compare(s, sa, defined(s, sa, p.CheckDefinedPlayer).length, p.DefinedPlayerCompare ?? 'GE1')) return false; // "if you're the monarch"
   const chk = p.ConditionCheckSVar ?? p.CheckSVar;
   if (chk != null && !compare(s, sa, amount(s, sa, chk), p.ConditionSVarCompare ?? p.SVarCompare ?? 'GE1')) return false;
   const pres = p.ConditionPresent ?? p.IsPresent;
@@ -675,5 +676,5 @@ export function conditionsHold(s, sa, p) {
   return true;
 }
 const CONDS = ['ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
-support('trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
+support('trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
   ...Object.keys(NAMED).map(n => `cond:${n}`), ...FLAGS.flatMap(f => [`trig:*.${f}`, `static:*.${f}`]));
