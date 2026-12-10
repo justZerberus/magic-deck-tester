@@ -217,11 +217,17 @@ export function execute(s, sa, tree) {
     try {
       if (!conditionsHold(s, sa, p.AB || p.SP ? { ...p, IsPresent: undefined, CheckSVar: undefined } : p)) continue; // IsPresent$/CheckSVar$ of an ability restrict activating it (602.5b)
       if (gaps.length && !manual(s, sa, p, gaps, !!fn)) continue; // M8: the player does it by hand, or lets the engine try
-      if (p.UnlessCost && unlessPaid(s, sa, p) !== (p.UnlessSwitched === 'True')) continue; // switched: only if paid
+      let last = false; // UnlessResolveSubs$: the subabilities run only when the unless cost was (not) paid
+      if (p.UnlessCost) {
+        const paid = unlessPaid(s, sa, p), rest = p.UnlessResolveSubs === 'WhenNotPaid' ? !paid : p.UnlessResolveSubs === 'WhenPaid' ? paid : true;
+        if (paid !== (p.UnlessSwitched === 'True')) { if (rest) continue; break; } // switched: only if paid
+        last = !rest;
+      }
       if (p.OptionalDecider && !optionalYes(s, sa, p)) continue; // "you may"
       if (p.RememberTargets === 'True') sa.remembered.push(...(sa.targets[key] || [])); // before fn: the old ids stay readable as LKI
       fn(s, sa, p);
       if (p.RememberObjects) sa.remembered.push(...defined(s, sa, p.RememberObjects));
+      if (last) break;
     } catch (e) {
       if (e instanceof Ask || e instanceof Illegal) throw e;
       // shortcut: the effect may have done part of its work before failing; the player finishes it by hand
@@ -283,7 +289,7 @@ function unlessPaid(s, sa, p) {
   for (const seat of payers) if (hooks.payUnless(s, seat, p.UnlessCost, sa, p)) return true;
   return false;
 }
-support('api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.UnlessSwitched', 'api:*.OptionalDecider');
+support('api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.UnlessSwitched', 'api:*.UnlessResolveSubs', 'api:*.OptionalDecider');
 
 /** Helpers for effects: players and objects a node acts on (targets, else Defined, else a default). */
 export function affected(s, sa, p, dflt = 'You') {

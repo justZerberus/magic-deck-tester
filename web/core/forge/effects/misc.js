@@ -16,7 +16,7 @@ import { support } from '../registry.js';
 
 // --- Animate ------------------------------------------------------------------------------------------------------
 const ANIMATE = ['Power', 'Toughness', 'Types', 'Colors', 'OverwriteColors', 'Keywords', 'RemoveKeywords', 'RemoveAllAbilities', 'OverwriteTypes',
-  'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveLandTypes', 'RemoveTypes', 'CantHaveKeyword', 'Duration', 'Triggers', 'Abilities', 'AtEOT', 'AddAllCreatureTypes'];
+  'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveLandTypes', 'RemoveTypes', 'CantHaveKeyword', 'LeaveBattlefield', 'Duration', 'Triggers', 'Abilities', 'AtEOT', 'AddAllCreatureTypes'];
 /** Animate params -> layer modification (Power/Toughness set the base, 7b). */
 function animateMod(s, sa, p) {
   return modOf(s, sa, {
@@ -29,6 +29,7 @@ function animateMod(s, sa, p) {
 function animate(s, sa, p, ids) {
   ids = ids.filter(id => s.objs[id]?.zone === 'battlefield');
   if (ids.length) s.effects.push({ ts: s.ts++, ids, mod: animateMod(s, sa, p), ...lasting(s, sa, p.Duration) }); // 611.2c: the set is locked in
+  if (p.LeaveBattlefield === 'Exile') for (const id of ids) s.objs[id].exileOnLeave = true; // "exile it if it would leave the battlefield" (Whip of Erebos)
   atEOT(s, sa, p.AtEOT, ids);
 }
 effect('Animate', ['Defined', ...ANIMATE], (s, sa, p) => animate(s, sa, p, affectedObjects(s, sa, p, 'Self')));
@@ -253,13 +254,19 @@ effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'Defin
   if (sa.damageMap) { const map = sa.damageMap; delete sa.damageMap; dealDamages(s, map); }
 });
 
-effect('GenericChoice', ['Defined', 'Choices'], (s, sa, p) => {
+// Forge ChooseGenericEffect: each defined player chooses; choices with an unless cost they can't pay drop out, then the fallback
+effect('GenericChoice', ['Defined', 'Choices', 'TempRemember', 'FallbackAbility'], (s, sa, p) => {
   const choices = p.Choices.split(',').map(c => c.trim());
-  const [seat] = affectedPlayers(s, sa, p);
-  if (seat == null) return;
-  const opts = choices.map((c, i) => ({ i, label: paramsOf(sa.face, c)?.SpellDescription || c }));
-  const [i] = ask(s, { seat, kind: 'mode', prompt: 'Wähle eins', options: opts, min: 1, max: 1, default: [0] });
-  execute(s, sa, nodes(sa.face, choices[i]));
+  for (const seat of affectedPlayers(s, sa, p)) {
+    const opts = choices.map((c, i) => ({ i, q: paramsOf(sa.face, c) })).filter(({ q }) => !q?.UnlessCost || hooks.canPayUnless(s, seat, q.UnlessCost, sa))
+      .map(({ i, q }) => ({ i, label: q?.SpellDescription || choices[i] }));
+    const old = sa.remembered;
+    if (p.TempRemember === 'Chooser') sa.remembered = [...old.filter(r => !isPlayerRef(r)), playerRef(seat)];
+    try {
+      if (opts.length) execute(s, sa, nodes(sa.face, choices[ask(s, { seat, kind: 'mode', prompt: 'Wähle eins', options: opts, min: 1, max: 1, default: [opts[0].i] })[0]]));
+      else if (p.FallbackAbility) execute(s, sa, nodes(sa.face, p.FallbackAbility));
+    } finally { if (p.TempRemember === 'Chooser') sa.remembered = old; }
+  }
 });
 
 effect('ChooseNumber', ['Min', 'Max', 'Defined'], (s, sa, p) => {

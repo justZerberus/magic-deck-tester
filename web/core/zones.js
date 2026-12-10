@@ -79,7 +79,7 @@ export function move(s, id, to, opts = {}) {
       ask(s, { seat: o.owner, kind: 'yesno', prompt: `${def(o.def).name} in die Kommandozone statt ${to === 'hand' ? 'auf die Hand' : 'in die Bibliothek'}?`, default: true })) to = 'command';
   // 122.1h; shortcut: applied before other replacements, the affected player doesn't choose the order (616.1)
   if (to === 'graveyard' && o.zone === 'battlefield' && o.counters?.FINALITY > 0) to = 'exile';
-  if (o.unearthed && o.zone === 'battlefield' && to !== 'exile') to = 'exile'; // 702.84a; shortcut: like finality, before other replacements
+  if ((o.unearthed || o.exileOnLeave) && o.zone === 'battlefield' && to !== 'exile') to = 'exile'; // 702.84a; shortcut: like finality, before other replacements
   if (to === 'graveyard' && o.zone === 'battlefield' && s.effects.some(e => e.exileIfDies?.includes(o.id))) to = 'exile'; // "if it would die this turn, exile it instead" (DealDamage ReplaceDyingDefined$)
   if (hooks.moving && hooks.moving(s, o, to) === null) return null; // 614: the move was replaced
   s.lki[id] = snapshot(s, o);

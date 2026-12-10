@@ -2707,3 +2707,34 @@ test('blocks: bargain (702.166, Beseech the Mirror) and tiered (Restoration Magi
   assert.equal(s.decision.ask.kind, 'mode');
   assert.equal(s.decision.ask.max, 1, 'tiered: one mode');
 });
+
+test('blocks: each player makes the generic choice, fallback if nothing is payable (Torment of Hailfire); "unless" subabilities (Springheart Nantuko)', () => {
+  let s = table([{ hand: ['Torment of Hailfire'], battlefield: lands('Swamp', 3) }, { hand: ['Island'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Torment of Hailfire') });
+  while (s.decision?.ask.kind === 'number' || s.decision?.seat === 0) s = answer(s, s.decision.ask.kind === 'number' ? 1 : s.decision.ask.default);
+  while (s.decision || s.stack.length) s = s.decision ? answer(s, s.decision.ask.kind === 'yesno' ? true : s.decision.ask.default) : pass(s);
+  assert.equal(s.players[1].hand.length, 0, 'P2 discarded the Island');
+  assert.equal(s.players[1].life, 40);
+  assert.equal(s.players[2].life, 37, 'P3 had nothing to give: the fallback');
+
+  s = table([{ hand: ['Springheart Nantuko', 'Forest'], battlefield: [...lands('Forest', 3), 'Grizzly Bears'] }, {}]);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Bestow'));
+  s = drain(settle(s));
+  s = act(s, 0, { type: 'play', id: find(s, 'Forest', 'hand') });
+  while (s.decision || s.stack.length) s = s.decision ? answer(s, s.decision.ask.kind === 'yesno' ? false : s.decision.ask.default) : pass(s);
+  assert.equal(all(s, 'Insect').length, 1, 'not paid: an Insect');
+  assert.equal(all(s, 'Grizzly Bears').length, 1, 'and no copy');
+});
+
+test('blocks: "exile it if it would leave the battlefield" (Whip of Erebos), opponents who drew (Cut a Deal)', () => {
+  let s = table([{ battlefield: ['Whip of Erebos', ...lands('Swamp', 4)], graveyard: ['Grizzly Bears'] }, {}]);
+  s = drain(settle(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Whip of Erebos')))));
+  const bears = find(s, 'Grizzly Bears');
+  assert.equal(s.objs[bears].zone, 'battlefield');
+  destroy(s, bears);
+  assert.equal(s.objs[find(s, 'Grizzly Bears', 'exile')].zone, 'exile');
+
+  s = table([{ hand: ['Cut a Deal'], battlefield: lands('Plains', 3), library: lands('Plains', 5) }, { library: ['Island'] }, { library: ['Island'] }]);
+  s = drain(settle(act(s, 0, { type: 'cast', id: find(s, 'Cut a Deal') })));
+  assert.deepEqual(s.players.map(p => p.hand.length), [2, 1, 1]);
+});
