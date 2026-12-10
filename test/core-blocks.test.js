@@ -3514,3 +3514,29 @@ test('blocks: exiled face down, but you may look at it (WithMayLook) and play it
   assert.equal(view(s).objs[ex].real, undefined, 'others may not');
   assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === ex), 'and play it');
 });
+
+test('blocks: counter replacements by who puts them (ValidSource, Vorinclex, Monstrous Raider)', () => {
+  let s = table([{ hand: ['Gift of the Viper'], battlefield: ['Vorinclex, Monstrous Raider', 'Hill Giant', ...lands('Forest', 1)] }, { hand: ['Gift of the Viper'], battlefield: ['Grizzly Bears', ...lands('Forest', 1)] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Gift of the Viper') });
+  while (s.decision?.ask.options?.includes(find(s, 'Hill Giant'))) s = answer(s, [find(s, 'Hill Giant')]);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.objs[find(s, 'Hill Giant')].counters, { P1P1: 2, Reach: 2, Deathtouch: 2 }, 'you: twice that many');
+  s = pass(s);
+  s = act(s, 1, { type: 'cast', id: s.players[1].hand[0] });
+  while (s.decision?.ask.options?.includes(find(s, 'Grizzly Bears'))) s = answer(s, [find(s, 'Grizzly Bears')]);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.objs[find(s, 'Grizzly Bears')].counters ?? {}, {}, 'an opponent: half, rounded down');
+});
+
+test('blocks: exile from hand face down, you may look (ChangeZone WithMayLook, Scroll Rack)', () => {
+  let s = table([{ hand: ['Lightning Bolt', 'Shock'], battlefield: ['Scroll Rack', ...lands('Island', 1)], library: ['Grizzly Bears', 'Hill Giant', 'Island'] }, {}]);
+  const hand = [...s.players[0].hand];
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Scroll Rack')));
+  while (s.stack.length || s.decision) {
+    const q = s.decision?.ask;
+    if (q?.options?.includes(hand[0])) s = answer(s, hand);
+    else s = q ? answerDefault(s) : pass(s);
+  }
+  assert.deepEqual(s.players[0].hand.map(id => s.objs[id].name ?? ch(s, s.objs[id]).name).sort(), ['Grizzly Bears', 'Hill Giant']);
+  assert.deepEqual(s.players[0].library.slice(0, 2).map(id => ch(s, s.objs[id]).name).sort(), ['Lightning Bolt', 'Shock'], 'the exiled cards on top');
+});

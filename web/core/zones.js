@@ -92,6 +92,7 @@ export function move(s, id, to, opts = {}) {
   if (o.token) n.token = true;
   if (to === 'battlefield' && s.dayNight === 'night' && !n.face && def(n.def)?.mode === 'DoubleFaced' && def(n.def).faces[0].keywords.includes('Daybound')) n.face = 1; // 702.145b
   if (opts.faceDown || (o.hidden && to === 'battlefield')) { n.hidden = o.hidden || { def: n.def, face: n.face }; n.def = o.hidden ? o.def : opts.faceDown; n.face = 0; } // 708.3: it stays face down
+  if (opts.lookers && n.hidden) n.lookers = opts.lookers; // "you may look at it for as long as it remains exiled" (view.js)
   n.entered = [s.turn?.n, o.zone]; // "entered … this turn"
   if (s.turn) (thisTurn(s).moved ||= []).push([n.id, o.zone, to]); // Count$ThisTurnEntered (read via LKI once it moved on)
   if (to === 'exile' && opts.by != null) n.exiledWith = opts.by; // 406.6: exiled with that source

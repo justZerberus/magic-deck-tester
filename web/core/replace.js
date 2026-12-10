@@ -185,15 +185,16 @@ function runOnce(s, c, key, d, optionalSeat) {
 /**
  * 614.1: counters about to be put on ref (object id or player): the new number. Each applicable effect once, in the order the affected
  * player (the object's controller) chooses (616.1), checked again after each. EffectOnly$: not when counters are put as a cost.
- * shortcut: ValidSource$ (who puts them) is not known here, cards with it stay "not automatic"
+ * ValidSource$: the player putting them (the resolving object's controller, else the object's controller, 122.6).
  */
 hooks.addingCounters = (s, ref, kind, n, opts) => guard(s, obj(s, ref) || { def: null }, () => {
-  const d = { ref, kind, n }, done = new Set(), seat = isPlayerRef(ref) ? seatOf(ref) : obj(s, ref)?.ctrl ?? 0;
+  const seat = isPlayerRef(ref) ? seatOf(ref) : obj(s, ref)?.ctrl ?? 0, d = { ref, kind, n, by: s.actor ?? seat }, done = new Set();
   const applies = c => {
     const r = c.r, sa = sourceSa(s, c);
     if ((r.EffectOnly === 'True' && opts.cost) || (r.ValidCounterType && !r.ValidCounterType.split(',').includes(kind))) return false;
     if (r.ValidCard && (isPlayerRef(ref) || !valid(s, ref, r.ValidCard, sa))) return false;
     if (r.ValidPlayer && (!isPlayerRef(ref) || !valid(s, ref, r.ValidPlayer, sa))) return false;
+    if (r.ValidSource && !valid(s, playerRef(d.by), r.ValidSource, sa)) return false; // "if you would put …", "if an opponent would put …"
     return (!r.ValidObject || valid(s, ref, r.ValidObject, sa)) && conditionsHold(s, sa, r);
   };
   while (d.n > 0) {
@@ -308,7 +309,7 @@ support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition'].map(c => `repl:*.${c}`),
-  'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional'].map(p => `repl:AddCounter.${p}`),
+  'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional', 'ValidSource'].map(p => `repl:AddCounter.${p}`),
   'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'ReplaceWith', 'EffectOnly', 'Optional'].map(p => `repl:CreateToken.${p}`),
   'repl:Draw', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Optional', 'NotFirstCardInDrawStep'].map(p => `repl:Draw.${p}`), 'kw:Dredge',
   ...['GainLife', 'LifeReduced'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'PlayerTurn', 'IsDamage', 'ValidSource', 'Prevent'].map(p => `repl:${e}.${p}`)]));

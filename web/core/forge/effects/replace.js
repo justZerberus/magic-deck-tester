@@ -18,7 +18,7 @@ effect('ReplaceEffect', ['VarName', 'VarValue', 'VarType'], (s, sa, p) => {
 const TIMES = { Twice: n => 2 * n, Thrice: n => 3 * n, HalfDown: n => Math.floor(n / 2), HalfUp: n => Math.ceil(n / 2) };
 
 // 614.1: "twice that many counters", "that many plus one" (replace.js addingCounters): other counter types are left as they are
-effect('ReplaceCounter', ['Amount', 'ValidCounterType', 'ChooseCounter'], (s, sa, p) => {
+effect('ReplaceCounter', ['Amount', 'ValidCounterType', 'ChooseCounter', 'ValidSource'], (s, sa, p) => { // ValidSource$: checked by the replacement (replace.js)
   const d = sa.replacingCounters;
   if (!d) throw new Error('ReplaceCounter ohne Marken');
   d.updated = true;

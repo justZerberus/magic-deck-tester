@@ -55,8 +55,7 @@ effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'Destina
     const dest = ZONES[p.DestinationZone || 'Hand'], moved = [];
     for (const id of pick) {
       if (dest === 'library') { place(s, seat, [id], (p.LibraryPosition ?? '-1') === '-1' ? 'bottom' : 'top'); continue; } // Forge: bottom unless given
-      const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src, faceDown: p.ExileFaceDown === 'True' && dest === 'exile' ? '@facedown' : undefined }); // 406.3
-      if (o && p.WithMayLook === 'True' && o.hidden) o.lookers = [sa.ctrl]; // "you may look at them for as long as they remain exiled"
+      const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src, faceDown: p.ExileFaceDown === 'True' && dest === 'exile' ? '@facedown' : undefined, lookers: p.WithMayLook === 'True' ? [sa.ctrl] : undefined }); // 406.3
       if (o) moved.push(o.id);
     }
     if (p.RememberChanged) sa.remembered.push(...moved);
