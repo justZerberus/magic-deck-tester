@@ -63,6 +63,7 @@ export function dealDamages(s, list) {
     if (!(d.n > 0) || !obj(s, d.src)) { d.n = 0; continue; }
     const t = isPlayerRef(d.target) ? null : s.objs[d.target];
     if (t?.zone === 'battlefield' && protectedFrom(s, ch(s, t), sourceChars(s, d.src))) { d.n = 0; continue; } // 702.16e: damage is prevented
+    if (!t && zoneHooks.playerProtected?.(s, seatOf(d.target), d.src)) { d.n = 0; continue; } // a player with protection
     zoneHooks.damage?.(s, d); // may change amount and target (redirection), or replace the event (d.n = 0)
   }
   for (const d of ds) {

@@ -6,7 +6,7 @@ import { amount, valid, defined, conditionsHold, chosenOf } from './forge/eval.j
 import { runtime } from './forge/ability.js';
 import { svarParams } from './forge/parse.js';
 import { move, obj, hooks as zoneHooks } from './zones.js';
-import { playerRef, isPlayerRef, seatOf } from './ops.js';
+import { playerRef, isPlayerRef, seatOf, protectedFrom } from './ops.js';
 import { support } from './forge/registry.js';
 import { classStatics } from './keywords.js';
 import { parseCost } from './costs.js';
@@ -182,6 +182,21 @@ layers.apply = (s, o, c) => {
 export function playerStatics(s, seat) {
   return activeStatics(s, 'Continuous').filter(x => x.st.Affected && valid(s, `p${seat}`, x.st.Affected, x.sa));
 }
+/** Keywords a player has (702.11d hexproof, 702.16 protection, "you may pay 2 life rather than {B}"): from statics and from effects (Pump Defined$ You). */
+export const playerKeywords = (s, seat) => [...playerStatics(s, seat).flatMap(x => x.st.AddKeyword?.split(/\s*&\s*/) || []),
+  ...s.effects.filter(e => e.players?.includes(seat)).flatMap(e => e.mod.AddKeyword || [])];
+/** 702.16b, e: is the player protected from this source (its characteristics sc, its controller)? */
+export function playerProtected(s, seat, sc, srcCtrl) {
+  for (const k of playerKeywords(s, seat)) {
+    if (/^Protection from everything$/i.test(k)) return true;
+    const m = k.match(/^Protection:Player\.(Opponent|You)\b/); // "protection from each of your opponents"
+    if (m && srcCtrl != null && (m[1] === 'Opponent' ? srcCtrl !== seat : srcCtrl === seat)) return true;
+    if (!m && protectedFrom(s, { keywords: [k] }, sc)) return true;
+  }
+  return false;
+}
+zoneHooks.playerProtected = (s, seat, src) => { const o = obj(s, src); return !!o && playerProtected(s, seat, o.lki ? o : ch(s, o), o.ctrl); };
+
 /** 305.2: lands a player may play this turn. */
 export const landLimit = (s, seat) => 1 + playerStatics(s, seat).reduce((n, x) => n + (+x.st.AdjustLandPlays || 0), 0);
 /** 402.2: maximum hand size (Infinity for "no maximum hand size"). */

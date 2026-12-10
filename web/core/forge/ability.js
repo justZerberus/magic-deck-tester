@@ -11,7 +11,7 @@ import { def, TYPE_WORDS } from '../db.js';
 import { manual } from '../manual.js';
 import { nodeFeatures, missing } from './features.js';
 import { kwParams } from '../keywords.js';
-import { readOnly } from '../statics.js';
+import { readOnly, playerKeywords, playerProtected } from '../statics.js';
 
 const EFFECTS = {};
 
@@ -84,7 +84,10 @@ function sourceChars(s, sa) {
 
 /** 115, 702.11 hexproof, 702.18 shroud, 702.16b protection: can sa target ref? */
 export function canTarget(s, ref, sa) {
-  if (isPlayerRef(ref)) return !s.players[seatOf(ref)].lost;
+  if (isPlayerRef(ref)) { // 702.11d, 702.18d, 702.16b: a player with hexproof, shroud or protection
+    const seat = seatOf(ref), kws = playerKeywords(s, seat);
+    return !s.players[seat].lost && !kws.includes('Shroud') && !(kws.includes('Hexproof') && seat !== sa.ctrl) && !playerProtected(s, seat, sourceChars(s, sa), sa.ctrl);
+  }
   const o = s.objs[ref];
   if (!o) return false;
   if (o.zone !== 'battlefield') return true;

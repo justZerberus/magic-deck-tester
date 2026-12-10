@@ -47,6 +47,10 @@ function goadTargets(s, id, targets) {
   return pref.length ? pref : targets;
 }
 
+/** The lowest MaxAttackers$/MaxBlockers$ of the AttackRestrict/BlockRestrict statics in play (Silent Arbiter), else Infinity. */
+const most = (s, mode, k) => Math.min(Infinity, ...activeStatics(s, mode).map(({ st }) => +st[k]).filter(n => n >= 0));
+support('static:AttackRestrict', 'static:AttackRestrict.MaxAttackers', 'static:BlockRestrict', 'static:BlockRestrict.MaxBlockers');
+
 /** 508.1: the active player declares attackers. */
 export function declareAttackers(s) {
   const a = s.turn.active;
@@ -57,12 +61,15 @@ export function declareAttackers(s) {
     .map(o => ({ id: o.id, targets: goadTargets(s, o.id, all.filter(t => !cantAttack(s, o.id, t))) })).filter(x => x.targets.length); // 508.1c restrictions
   if (!cands.length) return;
   const must = cands.filter(x => mustAttack(s, x.id)).map(x => x.id); // 508.1d: requirements, as many as possible
-  const decl = ask(s, { seat: a, kind: 'attackers', prompt: 'Angreifer bestimmen', options: cands.map(x => ({ ...x, must: must.includes(x.id) })),
-    default: must.map(id => ({ id, target: cands.find(x => x.id === id).targets[0] })),
+  const max = most(s, 'AttackRestrict', 'MaxAttackers'); // 508.1c "no more than one creature can attack each combat"
+  // shortcut: with more requirements than the limit allows, any attackers up to the limit are accepted
+  const decl = ask(s, { seat: a, kind: 'attackers', prompt: 'Angreifer bestimmen', options: cands.map(x => ({ ...x, must: must.includes(x.id) })), limit: max === Infinity ? null : max,
+    default: must.slice(0, max).map(id => ({ id, target: cands.find(x => x.id === id).targets[0] })),
     validate: v => (!Array.isArray(v) ? 'Liste erwartet'
       : v.some(x => !cands.find(o => String(o.id) === String(x.id))?.targets.map(String).includes(String(x.target))) ? 'ungültiger Angreifer oder ungültiges Ziel'
       : new Set(v.map(x => String(x.id))).size !== v.length ? 'doppelt'
-      : must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich' : null) }).filter(Boolean);
+      : v.length > max ? `Höchstens ${max} Angreifer`
+      : v.length < max && must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich' : null) }).filter(Boolean);
   const mark = s.events.length, tapAll = () => decl.filter(d => !hasKw(ch(s, s.objs[d.id]), 'Vigilance')).map(d => (tap(s, +d.id), +d.id)); // 508.1f
   let tapped = tapAll();
   if (!payAttackTaxes(s, a, decl)) { // 508.1h: not paid, undone; the others attack
@@ -130,13 +137,14 @@ export function declareBlockers(s) {
     const opts = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === d)
       .map(o => ({ id: o.id, attackers: mine.filter(a => canBlock(s, o, s.objs[a])), max: Math.min(99, 1 + (ch(s, o).extraBlocks || 0)) })).filter(o => o.attackers.length); // max: how many it may block
     if (!opts.length) continue;
-    const req = requirements(s, opts, mine);
-    const decl = ask(s, { seat: d, kind: 'blockers', prompt: 'Blocker bestimmen', options: opts, default: req.forced,
+    const req = requirements(s, opts, mine), max = most(s, 'BlockRestrict', 'MaxBlockers') - Object.keys(s.combat.blockers).length;
+    const decl = ask(s, { seat: d, kind: 'blockers', prompt: 'Blocker bestimmen', options: opts, default: req.forced, limit: max === Infinity ? null : Math.max(0, max),
       validate: v => {
         if (!Array.isArray(v)) return 'Liste erwartet';
         if (new Set(v.map(x => `${x.id}:${x.attacker}`)).size !== v.length) return 'doppelt';
         for (const id of new Set(v.map(x => String(x.id)))) if (v.filter(x => String(x.id) === id).length > 1 + (ch(s, s.objs[id]).extraBlocks || 0)) return 'Jeder Blocker blockt nur eine Kreatur'; // 509.1a, unless it can block more
         if (v.some(x => !opts.some(o => String(o.id) === String(x.id) && o.attackers.map(String).includes(String(x.attacker))))) return 'ungültiger Block';
+        if (new Set(v.map(x => String(x.id))).size > max) return `Höchstens ${max} Blocker`; // 509.1b "no more than one creature can block each combat"
         for (const a of mine) { // 702.111b menace
           const n = v.filter(x => String(x.attacker) === String(a)).length;
           if (n === 1 && hasKw(ch(s, s.objs[a]), 'Menace')) return `${ch(s, s.objs[a]).name} hat Bedrohlichkeit`;

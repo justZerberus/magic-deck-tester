@@ -215,7 +215,7 @@ function bot(v, level) {
         if (!q.options.find(o => o.id === id).must && !kw(id, 'Vigilance')) out.splice(i, 1);
       }
     }
-    return out;
+    return q.limit != null ? out.sort((a, b) => P(b.id) - P(a.id)).slice(0, q.limit) : out; // "no more than one creature can attack"
   }
 
   function blockers(q) {
@@ -236,7 +236,7 @@ function bot(v, level) {
       used.add(b);
       if (!kw(a, 'Trample')) incoming -= P(a);
     }
-    return out;
+    return q.limit != null ? [...new Set(out.map(x => x.id))].slice(0, q.limit).flatMap(id => out.filter(x => x.id === id)) : out; // "no more than one creature can block"
   }
 
   return { choose, answer };

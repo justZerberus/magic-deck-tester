@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases } from './triggers.js';
 import { cantUntap, skipsStep, skipsExtraTurn } from './replace.js';
-import { activationLimit, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
+import { activationLimit, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -429,7 +429,7 @@ const costLabel = cost => parseCost(cost).map(p => (p.kind === 'mana' ? p.syms.m
 /** Cast from elsewhere only by a permission (601.3b): not the card's own zone for this option. */
 const permissionFor = (s, seat, o, opt, may) => (o.zone === 'command' || (o.owner === seat && o.zone === opt.zone) ? null : playPermission(s, seat, o.id, may));
 /** 601.2f: the total cost of casting o with this option, after reductions and what a permission changes. */
-const spellParts = (s, seat, o, face, opt, may) => permittedCost(reduceGeneric(spellCost(s, o, face, opt.ab, o.zone, opt.alt), costReduction(s, seat, o.id, { spell: true })), permissionFor(s, seat, o, opt, may), face.cmc);
+const spellParts = (s, seat, o, face, opt, may) => lifeFor(s, seat, permittedCost(reduceGeneric(spellCost(s, o, face, opt.ab, o.zone, opt.alt), costReduction(s, seat, o.id, { spell: true })), permissionFor(s, seat, o, opt, may), face.cmc));
 
 /** 601.2c: can the targets be chosen? Targets that depend on X ("mana value X") need some X from 0 to xmax to have them. */
 function targetsAvailable(s, sa, face, tree, xmax = null) {
@@ -749,7 +749,14 @@ function activatable(s, seat, o, x) {
 const abilityReduction = (s, seat, o, x, targets = null) => costReduction(s, seat, o.id, { spell: false, params: x.params, targets })
   + (x.params.ReduceCost ? amount(s, runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }), x.params.ReduceCost) : 0);
 
-const abilityCost = (s, seat, o, x, targets = null) => powerUp(s, o, x, reduceGeneric(x.cost, abilityReduction(s, seat, o, x, targets)));
+const abilityCost = (s, seat, o, x, targets = null) => lifeFor(s, seat, powerUp(s, o, x, reduceGeneric(x.cost, abilityReduction(s, seat, o, x, targets))));
+/** "For each {B} in a cost, you may pay 2 life rather than pay that mana" (K'rrik): those symbols become Phyrexian (107.4f). */
+// shortcut: paid with mana while there is some (as Phyrexian symbols are), not by choice, upgrade when the auto-payment asks about Phyrexian mana
+function lifeFor(s, seat, parts) {
+  const colors = playerKeywords(s, seat).filter(k => k.startsWith('PayLifeInsteadOf:')).map(k => k.split(':')[1]);
+  return colors.length ? parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(x => (colors.includes(x) ? `${x}/P` : x)) } : p)) : parts;
+}
+support('kw:PayLifeInsteadOf');
 
 /** 702.193a, b: a power-up ability costs less by the permanent's mana cost the turn it entered: each colored symbol pays the same symbol, the rest generic mana (118.7). */
 function powerUp(s, o, x, parts) {

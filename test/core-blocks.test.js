@@ -2946,3 +2946,33 @@ test('blocks: opponents cast only at sorcery speed (Teferi), two additional comb
   assert.equal(defined(s, sa, 'You.isMonarch').length, 1);
   assert.deepEqual(defined(s, { ...sa, trig: { Card: [find(s, 'Mountain')] } }, 'TriggeredCardLKIController'), ['p0']);
 });
+
+test('blocks: no more than one creature can attack / block each combat (508.1c, 509.1b, Silent Arbiter)', () => {
+  let s = table([{ battlefield: ['Silent Arbiter', 'Grizzly Bears', 'Hill Giant'] }, { battlefield: ['Ornithopter', 'Llanowar Elves'], library: lands('Island', 3) }]);
+  while (!(s.decision?.ask.kind === 'attackers')) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.decision.ask.limit, 1);
+  assert.throws(() => answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }, { id: find(s, 'Hill Giant'), target: 'p1' }]), /Höchstens 1/);
+  s = answer(s, [{ id: find(s, 'Hill Giant'), target: 'p1' }]);
+  while (!(s.decision?.ask.kind === 'blockers')) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.decision.ask.limit, 1);
+});
+
+test('blocks: players with hexproof (Leyline of Sanctity) or protection from everything (Teferi\'s Protection), 2 life for {B} (K\'rrik)', () => {
+  let s = table([{ battlefield: ['Leyline of Sanctity'] }, { battlefield: ['Mountain'], hand: ['Shock'] }], { active: 1 });
+  s = act(s, 1, { type: 'cast', id: find(s, 'Shock') });
+  assert.deepEqual(Object.values(s.objs[s.stack.at(-1)].targets).flat(), ['p1'], 'hexproof: not a target for opponents, the only one left is P2');
+
+  let t = table([{ hand: ["Teferi's Protection"], battlefield: lands('Plains', 3) }, {}]);
+  t = act(t, 0, { type: 'cast', id: find(t, "Teferi's Protection") });
+  while (t.stack.length || t.decision) t = t.decision ? answerDefault(t) : pass(t);
+  const bolt = { ctrl: 1, src: find(t, 'Plains'), svars: {}, remembered: [] };
+  t.objs[bolt.src].ctrl = 1;
+  dealDamage(t, bolt.src, 'p0', 3);
+  assert.equal(t.players[0].life, 40, 'protection: damage prevented');
+
+  let k = table([{ battlefield: ["K'rrik, Son of Yawgmoth"], hand: ['Dark Ritual'] }, {}]);
+  assert.ok(legalActions(k, 0).some(a => a.type === 'cast' && a.id === find(k, 'Dark Ritual') && !a.manual), 'no black mana: pay 2 life');
+  k = act(k, 0, { type: 'cast', id: find(k, 'Dark Ritual') });
+  while (k.decision) k = answerDefault(k);
+  assert.equal(k.players[0].life, 38);
+});

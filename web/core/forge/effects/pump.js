@@ -1,5 +1,5 @@
 // Pump / PumpAll: +N/+N and keywords until end of turn (layer 6 and 7c, 613; 611.2c locks the affected set).
-import { effect, affectedObjects, atEOT, lasting } from '../ability.js';
+import { effect, affectedObjects, affectedPlayers, atEOT, lasting } from '../ability.js';
 import { amount, valid } from '../eval.js';
 import { ask } from '../../ask.js';
 import { ch } from '../../state.js';
@@ -18,7 +18,11 @@ function pump(s, sa, p, ids) {
   atEOT(s, sa, p.AtEOT, ids);
 }
 
-effect('Pump', ['NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT'], (s, sa, p) => pump(s, sa, p, affectedObjects(s, sa, p)));
+effect('Pump', ['NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT'], (s, sa, p) => {
+  const players = affectedPlayers(s, sa, p, 'Self'); // "you gain protection from everything": keywords of players (statics.js playerKeywords)
+  if (players.length && p.KW) s.effects.push({ ts: s.ts++, ids: [], players, mod: { AddKeyword: p.KW.split(/\s*&\s*/) }, ...lasting(s, sa, p.Duration) });
+  pump(s, sa, p, affectedObjects(s, sa, p));
+});
 effect('PumpAll', ['NumAtt', 'NumDef', 'KW', 'ValidCards', 'Duration', 'AtEOT'], (s, sa, p) => pump(s, sa, p, s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))));
 
 /** "Target creature loses flying until end of turn" (Forge Debuff). */
