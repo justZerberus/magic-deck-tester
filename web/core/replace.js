@@ -151,6 +151,15 @@ hooks.entering = (s, n, from) => {
     const sa = runtime(s, { src: n.id, ctrl: n.ctrl, def: n.def, face: n.face, ability: true, x: n.x });
     guard(s, n, () => addCounters(s, n.id, type, amount(s, sa, num)));
   }
+  for (const k of ch(s, n).keywords) { // 702.104a tribute N: an opponent of your choice may put N +1/+1 counters on it as it enters
+    const [name, num] = k.split(':');
+    if (name !== 'Tribute') continue;
+    const opps = s.players.filter(p => !p.lost && p.seat !== n.ctrl).map(p => p.seat);
+    if (!opps.length) { n.tributed = false; continue; }
+    const [opp] = opps.length > 1 ? ask(s, { seat: n.ctrl, kind: 'choose', prompt: `${ch(s, n).name}: Tribut – welcher Gegner entscheidet?`, options: opps.map(seat => `p${seat}`), min: 1, max: 1, default: [`p${opps[0]}`] }).map(r => +r.slice(1)) : opps;
+    n.tributed = ask(s, { seat: opp, kind: 'yesno', prompt: `${ch(s, n).name}: Tribut zahlen – ${num} +1/+1-Marke(n) darauf legen? (sonst wirkt die Fähigkeit)`, default: false });
+    if (n.tributed) guard(s, n, () => addCounters(s, n.id, 'P1P1', +num || 1));
+  }
   for (const k of ch(s, n).keywords) if (k === 'Unleash' && ask(s, { seat: n.ctrl, kind: 'yesno', prompt: `${ch(s, n).name}: Entfesseln – mit einer +1/+1-Marke? (kann dann nicht blocken)`, default: true })) addCounters(s, n.id, 'P1P1', 1); // 702.98a
   for (const k of ch(s, n).keywords) { // 702.82a devour N: sacrifice any number of other creatures as it enters, N +1/+1 counters for each
     const [name, num] = k.split(':');

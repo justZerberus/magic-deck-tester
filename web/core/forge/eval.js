@@ -49,6 +49,7 @@ const PROPS = {
   HasDevoured: (s, o) => o.devoured > 0, // 702.82b
   IsRenowned: (s, o) => !!o.renowned, notRenowned: (s, o) => !o.renowned, // 702.112b
   casualty: (s, o) => !!o.casualty, // 702.153a: its casualty cost was paid
+  tributed: (s, o) => !!o.tributed, // 702.104b
   conspired: (s, o) => !!o.conspired, // 702.78a: its conspire cost was paid
   faceDown: (s, o) => !!o.hidden, faceUp: (s, o) => !o.hidden, // 708.2
   exertedThisTurn: (s, o) => o.exerted === s.turn.n, notExertedThisTurn: (s, o) => o.exerted !== s.turn.n, // 701.43

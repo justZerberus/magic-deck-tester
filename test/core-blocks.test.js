@@ -4002,3 +4002,19 @@ test('blocks: reinforce: discard it to put +1/+1 counters on target creature (70
   assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.P1P1, 1);
   assert.ok(find(s, "Break Ties", 'graveyard'));
 });
+
+test('blocks: tribute: an opponent may put counters on it, else its "if tribute wasn\'t paid" trigger (702.104, Fanatic of Xenagos)', () => {
+  const play = paid => {
+    let s = table([{ hand: ['Fanatic of Xenagos'], battlefield: [...lands('Mountain', 2), 'Forest'] }, {}], { step: 'main1' });
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+    while (s.decision || s.stack.length) s = s.decision?.seat === 1 && /Tribut/.test(s.decision.ask.prompt) ? answer(s, paid) : s.decision ? answerDefault(s) : pass(s);
+    return [s, find(s, 'Fanatic of Xenagos', 'battlefield')];
+  };
+  let [s, f] = play(true);
+  assert.equal(s.objs[f].counters.P1P1, 1);
+  assert.equal(ch(s, s.objs[f]).p, 4, 'no pump');
+  [s, f] = play(false);
+  assert.ok(!s.objs[f].counters.P1P1);
+  assert.equal(ch(s, s.objs[f]).p, 4, '+1/+1 until end of turn');
+  assert.ok(ch(s, s.objs[f]).keywords.includes('Haste'));
+});
