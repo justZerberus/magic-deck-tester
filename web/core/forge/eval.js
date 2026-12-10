@@ -29,6 +29,9 @@ const PROPS = {
   IsSuspected: (s, o) => s.effects.some(e => e.suspect && e.ids.includes(o.id)), // 701.60
   IsSolved: (s, o) => !!o.solved, // 702.169
   harnessed: (s, o) => !!o.harnessed,
+  escaped: (s, o) => !!o.escaped, // 702.138c
+  cmcEven: (s, o, c) => c.cmc % 2 === 0, cmcOdd: (s, o, c) => c.cmc % 2 === 1,
+  hasManaAbility: (s, o) => (def(o.def)?.faces[o.face || 0]?.abilities || []).some(a => /^Mana/.test(a.AB || '')), // shortcut: printed mana abilities only, not granted ones
   foretold: (s, o) => o.foretold != null, // 702.143
   StrictlySelf: (s, o, c, sa) => o.id === sa.src,
   DefenderCtrl: (s, o, c, sa) => defenders(s, sa.src).includes(o.ctrl),
@@ -474,7 +477,7 @@ function countBase(s, sa, e) {
         return s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl).flatMap(id => ch(s, s.objs[id]).face?.cost || []).filter(sym => sym.split('/').some(x => cols.includes(x))).length;
       }
       case 'xPaid': return sa.x || obj(s, sa.src)?.x || 0; // a trigger reads its source's X (Forge: the host card)
-      case 'TriggerRememberAmount': return sa.rememberedNumber ?? 0;
+      case 'TriggerRememberAmount': case 'RememberedNumber': return sa.rememberedNumber ?? 0;
       case 'IfCastInOwnMainPhase': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.mainPhase ? +a : +b; } // "Count$IfCastInOwnMainPhase.2.1"
       case 'ResolvedThisTurn': return thisTurn(s).resolved[`${sa.src}:${sa.ab}`] || 0;
       case 'YourCountersEnergy': return s.players[sa.ctrl].counters?.ENERGY || 0;
@@ -676,10 +679,11 @@ export function conditionsHold(s, sa, p) {
   if (p.CheckDefinedPlayer && !compare(s, sa, defined(s, sa, p.CheckDefinedPlayer).length, p.DefinedPlayerCompare ?? 'GE1')) return false; // "if you're the monarch"
   const chk = p.ConditionCheckSVar ?? p.CheckSVar;
   if (chk != null && !compare(s, sa, amount(s, sa, chk), p.ConditionSVarCompare ?? p.SVarCompare ?? 'GE1')) return false;
-  const pres = p.ConditionPresent ?? p.IsPresent;
+  if (p.LifeTotal && !compare(s, sa, s.players[defined(s, sa, p.LifeTotal).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl].life, p.LifeAmount ?? 'GE1')) return false; // "if you have 40 or more life"
+  const pres = p.ConditionPresent ?? p.IsPresent ?? p.ConditionNotPresent;
   if (pres != null) {
     const n = (p.ConditionDefined ?? p.PresentDefined) ? defined(s, sa, p.ConditionDefined ?? p.PresentDefined).filter(r => valid(s, r, pres, sa)).length : present(s, sa, pres, p.ConditionZone ?? p.PresentZone);
-    if (!compare(s, sa, n, p.ConditionCompare ?? p.PresentCompare ?? 'GE1')) return false;
+    if (!compare(s, sa, n, p.ConditionCompare ?? p.PresentCompare ?? (p.ConditionNotPresent != null ? 'EQ0' : 'GE1'))) return false;
   }
   for (const k of FLAGS) if (p[k] === 'True' && !NAMED[k](s, sa)) return false;
   if (p.Condition) {
@@ -688,6 +692,6 @@ export function conditionsHold(s, sa, p) {
   }
   return true;
 }
-const CONDS = ['ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
-support('trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
+const CONDS = ['ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
+support('trig:*.LifeTotal', 'trig:*.LifeAmount', 'static:*.LifeTotal', 'static:*.LifeAmount', 'count:RememberedNumber', 'trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
   ...Object.keys(NAMED).map(n => `cond:${n}`), ...FLAGS.flatMap(f => [`trig:*.${f}`, `static:*.${f}`]));

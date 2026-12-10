@@ -3376,3 +3376,42 @@ test('blocks: "hexproof from that color" (702.11d, DefinedKW, Skrelv), an effect
   assert.ok(targets('Doom Blade').includes(find(s, 'Hill Giant')));
   assert.ok(targets('Lightning Bolt').includes(bears), 'red ones can');
 });
+
+test('blocks: "if you have 40 or more life" (LifeTotal), "damage dealt this way" (RememberAmount), even mana values (Void Winnower)', () => {
+  let s = table([{ battlefield: ['Felidar Sovereign', 'Creeping Bloodsucker'], library: lands('Plains', 5) }, { library: lands('Island', 5) }, { library: lands('Island', 5) }], { active: 2 });
+  s.players[0].life = 38;
+  s = toStep(s, 0, 'draw');
+  assert.equal(s.players[0].life, 40, 'two opponents: two damage, two life');
+  assert.ok(!s.players[1].lost, 'the life check counts at the beginning of the upkeep only');
+  s = table([{ battlefield: ['Felidar Sovereign'], library: lands('Plains', 5) }, { library: lands('Island', 5) }], { active: 1 });
+  s.players[0].life = 40;
+  while (!s.over && !s.players[1].lost) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.players[1].lost, 'you win the game');
+  s = table([{ battlefield: ['Void Winnower'] }, { hand: ['Grizzly Bears', 'Lightning Bolt', 'Ornithopter'], battlefield: lands('Mountain', 2) }], { active: 1 });
+  const cast = n => legalActions(s, 1).some(a => a.type === 'cast' && a.id === find(s, n));
+  assert.deepEqual(['Grizzly Bears', 'Lightning Bolt', 'Ornithopter'].map(cast), [false, true, false], 'zero is even');
+});
+
+test('blocks: escaped (Uro), exiled from the battlefield (Soulherder), one counter of each kind (Gift of the Viper), hasManaAbility', () => {
+  let s = table([{ hand: ["Uro, Titan of Nature's Wrath"], battlefield: [...lands('Forest', 2), ...lands('Island', 1)], library: lands('Forest', 5) }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, "Uro, Titan of Nature's Wrath") });
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(all(s, "Uro, Titan of Nature's Wrath", 'graveyard').length, 1, 'cast: sacrificed');
+  s = table([{ graveyard: ["Uro, Titan of Nature's Wrath", ...lands('Island', 5)], battlefield: [...lands('Forest', 2), ...lands('Island', 2)], library: lands('Forest', 5) }, {}]);
+  const esc = legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, "Uro, Titan of Nature's Wrath"));
+  s = act(s, 0, esc);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(all(s, "Uro, Titan of Nature's Wrath", 'battlefield').length, 1, 'escaped: stays');
+  s = table([{ hand: ['Swords to Plowshares', 'Gift of the Viper'], battlefield: ['Soulherder', 'Hill Giant', 'Sol Ring', ...lands('Plains', 1), ...lands('Forest', 1)] }, { battlefield: ['Grizzly Bears'] }]);
+  assert.equal(valid(s, find(s, 'Sol Ring'), 'Artifact.hasManaAbility', { ctrl: 0, src: find(s, 'Soulherder') }), true);
+  assert.equal(valid(s, find(s, 'Soulherder'), 'Card.hasManaAbility', { ctrl: 0, src: find(s, 'Soulherder') }), false);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Swords to Plowshares') });
+  while (s.decision?.ask.options?.includes(find(s, 'Grizzly Bears'))) s = answer(s, [find(s, 'Grizzly Bears')]);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Soulherder')].counters.P1P1, 1);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Gift of the Viper') });
+  while (s.decision?.ask.options?.includes(find(s, 'Hill Giant'))) s = answer(s, [find(s, 'Hill Giant')]);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.objs[find(s, 'Hill Giant')].counters, { P1P1: 1, Reach: 1, Deathtouch: 1 });
+  assert.ok(ch(s, s.objs[find(s, 'Hill Giant')]).keywords.includes('Deathtouch'));
+});

@@ -5,7 +5,7 @@ import { dealDamages, playerRef, isPlayerRef } from '../../ops.js';
 import { living, ch, is, hasKw } from '../../state.js';
 import { obj } from '../../zones.js';
 
-effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition'], (s, sa, p) => {
+effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition', 'RememberAmount'], (s, sa, p) => {
   const n = amount(s, sa, p.NumDmg);
   const src = p.DamageSource ? defined(s, sa, p.DamageSource)[0] : sa.src;
   const list = excess(s, sa, p, affected(s, sa, p).map(target => ({ src, target, n: share(sa, p, target, n) })));
@@ -13,6 +13,7 @@ effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose',
   if (sa.damageMap) { sa.damageMap.push(...list); return; } // RepeatEach DamageMap$: dealt together afterwards
   const dealt = dealDamages(s, list); // 120.3: at once
   sa.lastAmount = dealt.reduce((a, b) => a + b, 0);
+  if (p.RememberAmount === 'True') sa.rememberedNumber = (sa.rememberedNumber ?? 0) + sa.lastAmount; // "you gain life equal to the damage dealt this way"
   afterDamage(s, sa, p, list, dealt);
 });
 
