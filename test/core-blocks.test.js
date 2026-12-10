@@ -3246,3 +3246,23 @@ test('blocks: "whenever you activate an ability that isn\'t a mana ability" copi
   while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[1].life, 38, 'the ability and its copy');
 });
+
+test('blocks: "prevent all damage that would be dealt to CARDNAME" (Cho-Manno) and only combat damage (Seraph of the Sword)', () => {
+  let s = table([{ hand: ['Shock', 'Shock'], battlefield: lands('Mountain', 2) }, { battlefield: ['Cho-Manno, Revolutionary', 'Seraph of the Sword'] }]);
+  for (const n of ['Cho-Manno, Revolutionary', 'Seraph of the Sword']) {
+    s = act(s, 0, { type: 'cast', id: s.players[0].hand.find(id => ch(s, s.objs[id]).name === 'Shock') });
+    while (s.decision?.ask.target) s = answer(s, [find(s, n)]);
+    while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  }
+  assert.equal(s.objs[find(s, 'Cho-Manno, Revolutionary', 'battlefield')].damage, 0);
+  assert.equal(s.objs[find(s, 'Seraph of the Sword', 'battlefield')].damage, 2, 'noncombat damage is dealt');
+});
+
+test('blocks: targetedBy: the other creatures of that player get -2/-0 (Public Execution)', () => {
+  let s = table([{ hand: ['Public Execution'], battlefield: lands('Swamp', 6) }, { battlefield: ['Hill Giant', 'Grizzly Bears'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Public Execution') });
+  while (s.decision?.ask.target) s = answer(s, [find(s, 'Hill Giant')]);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Hill Giant', 'graveyard'));
+  assert.equal(ch(s, s.objs[find(s, 'Grizzly Bears', 'battlefield')]).p, 0);
+});
