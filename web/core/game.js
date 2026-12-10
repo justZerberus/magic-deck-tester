@@ -223,14 +223,24 @@ function nextStep(s) {
   if (t.step !== 'cleanup') s.events.push({ type: 'Phase', step: t.step, player: a, extra }); // "at the beginning of …" (503.1, 513.1 …)
 }
 
+/** Delayed triggers of the extra turn just taken from the stack (AddTurn ExtraTurnDelayedTrigger$) start to watch, or go with a skipped turn. */
+function armExtra(s, take) {
+  for (const d of s.delayed.filter(d => d.extraSlot === s.extraTurns.length)) {
+    if (!take) { s.delayed.splice(s.delayed.indexOf(d), 1); continue; }
+    delete d.extraSlot;
+    d.thisTurn = d.t.ThisTurn === 'True';
+  }
+}
+
 function beginTurn(s) {
   const t = s.turn;
   const prev = t.active;
   while (s.extraTurns?.length && (s.players[s.extraTurns.at(-1)].lost || skipsExtraTurn(s, s.extraTurns.at(-1)))) {
     const seat = s.extraTurns.pop();
+    armExtra(s, false);
     if (!s.players[seat].lost) log(s, `${s.players[seat].name} überspringt den zusätzlichen Zug`);
   }
-  if (t.n > 0 && s.extraTurns?.length) { t.base ??= t.active; t.active = s.extraTurns.pop(); } // 500.7: the most recently created extra turn first
+  if (t.n > 0 && s.extraTurns?.length) { t.base ??= t.active; t.active = s.extraTurns.pop(); armExtra(s, true); } // 500.7: the most recently created extra turn first
   else if (t.n > 0) { t.active = t.base ?? t.active; delete t.base; do t.active = nextSeat(s, t.active); while (s.players[t.active].dummy); } // 800.4k: players who left get no turn; dummies get none
   t.n++;
   s.players[t.active].lastTurn = t.n;

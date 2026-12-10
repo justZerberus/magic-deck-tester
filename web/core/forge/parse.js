@@ -14,7 +14,12 @@ export function params(str) {
 }
 
 /** Parameter strings of an SVar that is an ability, trigger, static or replacement (else null: a number, Count$ …). */
-export const svarParams = v => (/^\s*(?:DB|AB|SP|ST|Mode|Event)\$/.test(v) ? params(v) : null);
+export const svarParams = v => {
+  if (/^\s*(?:DB|AB|SP|ST|Mode|Event)\$/.test(v)) return params(v);
+  if (!/\|\s*Mode\$/.test(v)) return null;
+  const p = params(v); // "ThisTurn$ True | Mode$ Phase …": a trigger whose head is not first
+  return { Mode: p.Mode, ...p };
+};
 
 const LISTS = { A: 'abilities', T: 'triggers', S: 'statics', R: 'replacements' };
 

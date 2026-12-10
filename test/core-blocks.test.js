@@ -3326,3 +3326,15 @@ test('blocks: a copy with an added trigger: Phantasmal Image is sacrificed when 
   while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(all(s, 'Hill Giant', 'battlefield').length, 1, 'sacrificed');
 });
+
+test('blocks: an extra turn with a delayed trigger: Final Fortune loses the game at that turn\'s end step', () => {
+  let s = table([{ hand: ['Final Fortune'], battlefield: lands('Mountain', 2), library: lands('Mountain', 5) }, { library: lands('Island', 5) }, { library: lands('Island', 5) }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Final Fortune') });
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  const n = s.turn.n;
+  while (s.turn.n === n) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.turn.active, 0, 'the extra turn follows');
+  assert.ok(!s.players[0].lost, 'not yet');
+  while (!s.players[0].lost && s.turn.n === n + 1) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.players[0].lost, 'lost at the end step of the extra turn');
+});

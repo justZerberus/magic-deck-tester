@@ -459,11 +459,17 @@ effect('Bookkeeping', ['Defined', 'ImprintCards', 'ForgetObjects', 'ForgetImprin
 });
 
 /** 500.7: extra turns directly after this one; the most recently created is taken first (see beginTurn). */
-effect('AddTurn', ['NumTurns', 'Defined'], (s, sa, p) => {
+effect('AddTurn', ['NumTurns', 'Defined', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     if (s.players[seat].dummy) continue; // dummies take no turns
     const n = amount(s, sa, p.NumTurns ?? 1);
-    for (let i = 0; i < n; i++) (s.extraTurns ||= []).push(seat);
+    for (let i = 0; i < n; i++) {
+      (s.extraTurns ||= []).push(seat);
+      if (!p.ExtraTurnDelayedTrigger) continue;
+      const t = { ...svarParams(sa.svars[p.ExtraTurnDelayedTrigger]) }; // "at the beginning of that turn's end step …": armed when that turn begins (beginTurn)
+      if (p.ExtraTurnDelayedTriggerExecute) t.Execute = p.ExtraTurnDelayedTriggerExecute;
+      s.delayed.push({ t, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, svars: null, remembered: [...sa.remembered], number: null, extraSlot: s.extraTurns.length - 1 });
+    }
     log(s, `${s.players[seat].name} erhält ${n > 1 ? `${n} zusätzliche Züge` : 'einen zusätzlichen Zug'}`);
   }
 });
@@ -521,6 +527,7 @@ function prepare(s, o, on) {
   log(s, `${ch(s, o).name} ist vorbereitet`);
 }
 support('attr:Prepared', 'attr:Suspected', 'attr:Solved', 'attr:Harnessed');
+support('trig:Phase.ThisTurn'); // the delayed trigger of an extra turn (AddTurn) watches that turn only
 
 effect('TapOrUntap', ['Defined'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p)) {

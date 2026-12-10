@@ -297,7 +297,7 @@ function collectNow(s) {
   }
   for (const d of [...s.delayed]) { // 603.7 delayed triggers
     const m = MODES[d.t.Mode];
-    if (d.after != null && s.turn.n <= d.after) continue; // "next turn's …"
+    if (d.after != null && s.turn.n <= d.after || d.extraSlot != null) continue; // "next turn's …"; an extra turn's trigger waits for that turn
     for (const ev of events) {
       if (!m || ev.type !== m.event) continue;
       const ctx = { src: d.src, ctrl: d.ctrl, svars: d.svars, remembered: d.remembered };
