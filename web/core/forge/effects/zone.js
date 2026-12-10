@@ -7,7 +7,7 @@ import { int } from '../../rng.js';
 import { shuffleLibrary, isPlayerRef, seatOf, attach, addCounters, playerRef } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch, log } from '../../state.js';
-import { modOf, activeStatics } from '../../statics.js';
+import { modOf, activeStatics, playerKeywords } from '../../statics.js';
 import { svarParams } from '../parse.js';
 import { shuffle } from '../../rng.js';
 import { def } from '../../db.js';
@@ -109,7 +109,8 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
     if (searching != null) chooser = searchController(s, chooser) ?? chooser;
     const each = p.ChangeType?.startsWith('EACH ') ? p.ChangeType.slice(5).split(' & ') : null; // "a Forest card and a Plains card": one of each, in order (Forge)
     const fits = (id, type) => valid(s, id, type, { ...sa, ctrl: seat });
-    const cands = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
+    const top4 = searching != null && playerKeywords(s, searching).includes('LimitSearchLibrary'); // Aven Mindcensor: "searches the top four cards of that library instead"
+    const cands = origins.flatMap(z => (z === 'library' && top4 ? s.players[seat].library.slice(0, 4) : ['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
       .filter(id => !p.ChangeType || (each ? each.some(type => fits(id, type)) : fits(id, p.ChangeType)));
     const n = Math.min(p.ChangeNum === 'All' || p.ChangeNum === 'Any' ? cands.length : amount(s, sa, p.ChangeNum ?? 1), cands.length);
     const hidden = origins.includes('library') || origins.includes('hand');
@@ -138,7 +139,7 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
 /** 722.1 "you control your opponents while they're searching their libraries": that player makes the choices of the search. */
 const searchController = (s, seat) => activeStatics(s, 'Continuous').find(({ st, sa }) => st.ControlOpponentsSearchingLibrary && valid(s, playerRef(seat), st.Affected, sa))?.sa.ctrl;
 // shortcut: only the choices of the search itself are controlled, not other decisions during it, upgrade with a card that needs more
-support('static:Continuous.ControlOpponentsSearchingLibrary', 'repl:Moved.FoundSearchingLibrary');
+support('kw:LimitSearchLibrary', 'static:Continuous.ControlOpponentsSearchingLibrary', 'repl:Moved.FoundSearchingLibrary');
 
 /** "Shuffle them into their owners' libraries" (Defined cards, Shuffle$ True). */
 function shuffleInto(s, sa, p, out) {

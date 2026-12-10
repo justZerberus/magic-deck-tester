@@ -14,7 +14,7 @@ export function kwParams(kw) {
     case 'Equip': // 702.6a
       return { AB: 'Attach', Cost: args[0], ValidTgts: args[1] || 'Creature.YouCtrl', SorcerySpeed: 'True', Equip: 'True', SpellDescription: `Ausrüsten ${args[0]}` };
     case 'Enchant': // 702.5a, 303.4a
-      return { SP: 'Attach', ValidTgts: args[0] || 'Creature', SpellDescription: `Verzaubert: ${tail(args) || args[0]}` };
+      return { SP: 'Attach', ValidTgts: args[0] || 'Creature', ...(/inZoneGraveyard/.test(args[0]) && { TgtZone: 'Graveyard' }), SpellDescription: `Verzaubert: ${tail(args) || args[0]}` }; // "enchant creature card in a graveyard"
     case 'Cycling': // 702.29a
       return { AB: 'Draw', Cost: `${args[0]} Discard<1/CARDNAME>`, ActivationZone: 'Hand', Cycling: 'True', SpellDescription: `Umwandeln ${args[0]}` };
     case 'TypeCycling': { // 702.29e: search for a card of the type instead of drawing

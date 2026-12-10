@@ -2976,3 +2976,42 @@ test('blocks: players with hexproof (Leyline of Sanctity) or protection from eve
   while (k.decision) k = answerDefault(k);
   assert.equal(k.players[0].life, 38);
 });
+
+test('blocks: an opponent searches only the top four cards (Aven Mindcensor)', () => {
+  let s = table([{ hand: ['Demonic Tutor'], battlefield: lands('Swamp', 2), library: ['Island', 'Island', 'Forest', 'Island', 'Grizzly Bears', 'Hill Giant'] },
+    { battlefield: ['Aven Mindcensor'], library: lands('Island', 5) }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Demonic Tutor') });
+  while (s.stack.length && !s.decision) s = pass(s);
+  assert.equal(s.decision.ask.options.length, 4, 'only the top four');
+  assert.ok(!s.decision.ask.options.includes(find(s, 'Grizzly Bears', 'library')));
+});
+
+test('blocks: Necromancy, Animate Dead: reanimate and attach, cast at instant speed it is sacrificed at end of turn (MayFlashSac)', () => {
+  let a = table([{ hand: ['Animate Dead'], battlefield: lands('Swamp', 2) }, { graveyard: ['Grizzly Bears'] }]);
+  a = act(a, 0, { type: 'cast', id: find(a, 'Animate Dead') });
+  while (a.stack.length || a.decision) a = a.decision ? answerDefault(a) : pass(a);
+  const bear = find(a, 'Grizzly Bears', 'battlefield');
+  assert.equal(a.objs[find(a, 'Animate Dead')].attachedTo, bear, 'enchant creature card in a graveyard, then the returned creature');
+  assert.equal(ch(a, a.objs[bear]).p, 1, '-1/-0');
+
+  let s = table([{ hand: ['Necromancy'], battlefield: lands('Swamp', 3), library: lands('Island', 3) }, { graveyard: ['Grizzly Bears'], library: lands('Island', 3) }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Necromancy') });
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  const bears = find(s, 'Grizzly Bears', 'battlefield'), necro = find(s, 'Necromancy');
+  assert.ok(bears, 'back from the graveyard');
+  assert.equal(s.objs[bears].ctrl, 0);
+  assert.equal(s.objs[necro].attachedTo, bears);
+  destroy(s, necro);
+  s = settle(passRound(s));
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  const onField = (s, n) => s.battlefield.some(id => ch(s, s.objs[id]).name === n);
+  assert.ok(!onField(s, 'Grizzly Bears'), 'Necromancy left: sacrificed');
+
+  let f = table([{ hand: ['Necromancy'], battlefield: lands('Swamp', 3), library: lands('Island', 3) }, { graveyard: ['Grizzly Bears'], library: lands('Island', 3) }], { active: 1 });
+  f = pass(f);
+  f = act(f, 0, legalActions(f, 0).find(a => a.type === 'cast' && a.id === find(f, 'Necromancy')) ?? (() => { throw new Error('not castable on another turn'); })());
+  while (f.stack.length || f.decision) f = f.decision ? answerDefault(f) : pass(f);
+  assert.ok(onField(f, 'Necromancy'));
+  f = toStep(f, 0, 'upkeep');
+  assert.ok(!onField(f, 'Necromancy'), 'cast at instant speed: sacrificed at end of turn');
+});

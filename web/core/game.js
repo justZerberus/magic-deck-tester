@@ -368,7 +368,7 @@ const splitSecond = s => s.stack.some(id => !s.objs[id].ability && hasKw(ch(s, s
 /** 117.1a, 702.8 flash */
 function timingOk(s, seat, o, face) {
   if (splitSecond(s)) return false;
-  if (face.types.includes('Instant') || hasKw({ keywords: face.keywords }, 'Flash') || castWithFlash(s, seat, o.id)) return true;
+  if (face.types.includes('Instant') || hasKw({ keywords: face.keywords }, 'Flash') || face.keywords.includes('MayFlashSac') || castWithFlash(s, seat, o.id)) return true;
   return sorceryTime(s, seat);
 }
 
@@ -503,7 +503,7 @@ const withPart = (parts, part) => { const m = parts.findIndex(x => x.kind === 'm
   return part.kind === 'mana' && m >= 0 ? parts.map((x, i) => (i === m ? { ...x, syms: [...x.syms, ...part.syms] } : x)) : [...parts, part]; };
 
 function cast(s, seat, o, opt, parts, extra = {}) {
-  const from = o.zone, card = o.card;
+  const from = o.zone, card = o.card, sorcery = sorceryTime(s, seat);
   if (o.prepareOf != null && s.objs[o.prepareOf]) delete s.objs[o.prepareOf].prepared; // 723.3c: unprepared as the copy becomes cast
   let face = def(o.def).faces[opt.face];
   const down = opt.alt && kwAltCosts(face.keywords).find(a => a.alt === opt.alt)?.faceDown ? (opt.alt === 'Disguise' ? '@facedown-ward' : '@facedown') : undefined; // 702.37c
@@ -513,6 +513,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });
   if (opt.alt) sp.alt = opt.alt; // 118.9
   if (opt.alt === 'Warp') thisTurn(s).warped = true;
+  if (!sorcery && face.keywords.includes('MayFlashSac') && !face.types.includes('Instant')) sp.flashSac = true; // "if you cast it any time a sorcery couldn't have been cast …"
   if (opt.alt === 'Harmonize') { // 702.180a: you may tap an untapped creature you control to reduce the generic cost by its power
     const m = parts.find(x => x.kind === 'mana'), generic = (m?.syms || []).filter(x => /^\d+$/.test(x)).reduce((n, x) => n + +x, 0);
     const opts = generic ? s.battlefield.filter(id => s.objs[id].ctrl === seat && !s.objs[id].tapped && is(ch(s, s.objs[id]), 'Creature') && ch(s, s.objs[id]).p > 0) : [];
@@ -756,7 +757,7 @@ function lifeFor(s, seat, parts) {
   const colors = playerKeywords(s, seat).filter(k => k.startsWith('PayLifeInsteadOf:')).map(k => k.split(':')[1]);
   return colors.length ? parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(x => (colors.includes(x) ? `${x}/P` : x)) } : p)) : parts;
 }
-support('kw:PayLifeInsteadOf');
+support('kw:PayLifeInsteadOf', 'kw:MayFlashSac');
 
 /** 702.193a, b: a power-up ability costs less by the permanent's mana cost the turn it entered: each colored symbol pays the same symbol, the rest generic mana (118.7). */
 function powerUp(s, o, x, parts) {
@@ -936,6 +937,8 @@ function resolveTop(s) {
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
     if (n && so.alt === 'Dash') { s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null }); atEOT(s, sa, 'Hand', [n.id]); } // 702.109a
     if (n && so.alt === 'Warp') atEOT(s, sa, 'Warp', [n.id]); // 702.185a
+    // "… its controller sacrifices it at the beginning of the next cleanup step"; shortcut: at the beginning of the next end step
+    if (n && so.flashSac) atEOT(s, sa, 'Sacrifice', [n.id]);
     for (const m of n ? so.manaKeywords || [] : []) s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: m.kw }, until: m.eot ? 'eot' : null });
     const passive = (d.gaps || []).filter(g => g.face === (so.face || 0) && !/^(\d+:)?A\d+$/.test(g.part)); // abilities ask when used; statics and triggers can't
     if (n && passive.length) log(s, `⚠ ${face.name}: von Hand – ${passive.map(g => g.text).join(' · ')}`);

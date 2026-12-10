@@ -8,7 +8,9 @@ import { valid } from './forge/eval.js';
 import { readOnly } from './statics.js';
 
 /** 303.4d: an Aura's "enchant" keyword says what it can be attached to. */
-const enchantable = (s, o, c) => { const k = c.keywords.find(x => x.startsWith('Enchant:')); return !k || valid(s, o.attachedTo, k.split(':')[1], { src: o.id, ctrl: o.ctrl, svars: {} }); };
+// "enchant creature put onto the battlefield with this" (Enchant:Creature.IsRemembered): the one it was attached to by that ability
+// shortcut: that is whatever it is attached to, upgrade if an effect can move such an Aura to another creature
+const enchantable = (s, o, c) => { const k = c.keywords.find(x => x.startsWith('Enchant:')); return !k || valid(s, o.attachedTo, k.split(':')[1], { src: o.id, ctrl: o.ctrl, svars: {}, remembered: [o.attachedTo] }); };
 
 /** Perform all applicable state-based actions once, simultaneously (704.3). Returns true if any was performed. */
 export function sba(s) {
