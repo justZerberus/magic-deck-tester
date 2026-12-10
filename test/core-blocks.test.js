@@ -3815,3 +3815,12 @@ test('blocks: graft: enters with counters, may move one onto another entering cr
   assert.ok(find(s, 'Simic Initiate', 'graveyard'), 'a 0/0 without its counter dies (704.5f)');
   assert.equal(s.objs[find(s, 'Grizzly Bears', 'battlefield')].counters.P1P1, 1);
 });
+
+test('blocks: "sacrifice all creatures you control" as a cost (Sac<All/…>, Soulblast)', () => {
+  let s = table([{ hand: ['Soulblast'], battlefield: ['Grizzly Bears', 'Grizzly Bears', ...lands('Mountain', 6)] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  while (s.decision?.ask.target) s = answer(s, ['p1']);
+  s = resolve(s);
+  assert.equal(s.players[0].graveyard.filter(id => ch(s, s.objs[id]).name === 'Grizzly Bears').length, 2);
+  assert.equal(s.players[1].life, 36, 'total power of the sacrificed creatures');
+});

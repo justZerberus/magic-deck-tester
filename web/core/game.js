@@ -1149,7 +1149,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   if (spent && spell != null && s.objs[spell]) { const so = s.objs[spell]; so.spent ||= {}; for (const [c, n] of Object.entries(spent)) so.spent[c] = (so.spent[c] || 0) + n; } // "mana spent to cast it"
   const o = src != null ? s.objs[src] : null;
   for (const part of parts) {
-    const n = typeof part.n === 'number' ? part.n : amount(s, sa, part.n);
+    const n = typeof part.n === 'number' ? part.n : part.n === 'All' ? costChoices(s, seat, part, src).length : amount(s, sa, part.n); // "sacrifice all creatures you control" (Soulblast)
     switch (part.kind) {
       case 'T': tap(s, o.id); break;
       case 'Q': untap(s, o.id); break;
