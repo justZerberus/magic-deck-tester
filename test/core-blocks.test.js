@@ -2574,3 +2574,13 @@ test('blocks: entering keywords: job select (702.182a), exploit (702.110a), back
   assert.equal(s.objs[find(s, 'Gluttonous Slime')].counters.P1P1, 2);
   assert.equal(s.objs[find(s, 'Gluttonous Slime')].devoured, 2);
 });
+
+test('blocks: an additional combat phase (500.8, Relentless Assault) has a beginning of combat step (Goblin Rabblemaster triggers twice)', () => {
+  let s = table([{ hand: ['Relentless Assault'], battlefield: [...lands('Mountain', 4), 'Goblin Rabblemaster'] }, {}]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Relentless Assault') }));
+  s = toStep(s, 0, 'main2');
+  const goblins = () => all(s, 'Goblin').length;
+  assert.equal(goblins(), 1, 'first combat');
+  s = toStep(s, 0, 'end');
+  assert.equal(goblins(), 2, 'the additional combat');
+});

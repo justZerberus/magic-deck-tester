@@ -574,9 +574,9 @@ effect('ChangeTargets', ['Defined', 'Optional', 'TargetType'], (s, sa, p) => {
 });
 
 // --- turn structure, transforming ----------------------------------------------------------------------------------
-const PHASE_STEPS = { Beginning: ['untap', 'upkeep', 'draw'], Upkeep: ['upkeep'], Combat: ['combat', 'attackers', 'blockers', 'firststrike', 'damage', 'endcombat'],
-  Main: ['main2'], End: ['end', 'cleanup'] }; // 505.1a: an additional main phase is a postcombat main phase
-const PHASE_OF = { untap: 'Beginning', upkeep: 'Beginning', draw: 'Beginning', main1: 'Main', main2: 'Main', combat: 'Combat', attackers: 'Combat', blockers: 'Combat',
+const PHASE_STEPS = { Beginning: ['untap', 'upkeep', 'draw'], Upkeep: ['upkeep'], Combat: ['begincombat', 'attackers', 'blockers', 'firststrike', 'damage', 'endcombat'],
+  Main: ['main2'], Main1: ['main2'], Main2: ['main2'], End: ['end', 'cleanup'] }; // 505.1a: an additional main phase is a postcombat main phase
+const PHASE_OF = { untap: 'Beginning', upkeep: 'Beginning', draw: 'Beginning', main1: 'Main', main2: 'Main', begincombat: 'Combat', attackers: 'Combat', blockers: 'Combat',
   firststrike: 'Combat', damage: 'Combat', endcombat: 'Combat', end: 'End', cleanup: 'End' };
 const LAST_STEP = { Beginning: 'draw', Combat: 'endcombat', EndCombat: 'endcombat', End: 'cleanup', Upkeep: 'upkeep' };
 
