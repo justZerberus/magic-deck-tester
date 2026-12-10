@@ -3555,3 +3555,12 @@ test('blocks: "choose Mardu or Jeskai" (SetChosenMode), attack triggers twice (P
   while (s.turn.step !== 'damage' && (s.stack.length || s.decision || s.turn.step === 'attackers')) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(all(s, 'Soldier', 'battlefield').length, 4, 'battle cry trigger and two tokens, twice');
 });
+
+test('blocks: mana that only carries a "when spent" trigger pays a ward cost (Lapis Orb, 106.6)', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Lapis Orb of Dragonkind', ...lands('Island', 1), ...lands('Mountain', 1)] }, { battlefield: ['Hexbane Tortoise'] }], { step: 'main1' });
+  const tortoise = find(s, 'Hexbane Tortoise');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  while (s.decision?.ask.target) s = answer(s, [tortoise]);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[tortoise], undefined, 'ward paid with the Orb and the Island, the bolt resolves');
+});

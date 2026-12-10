@@ -42,7 +42,7 @@ effect('Mana', ['Produced', 'Amount', 'RestrictValid', 'Defined', 'AddsNoCounter
   // 106.6; AddsNoCounter$, TriggersWhenSpent$, AddsCounters$: what happens when it is spent travels with the mana (game.js payMana)
   const tags = { ...(p.AddsNoCounter && { noCounter: p.AddsNoCounter }), ...(p.TriggersWhenSpent && { whenSpent: p.TriggersWhenSpent }), ...(p.AddsCounters && { addsCounters: p.AddsCounters }), ...(p.CombatMana && { combat: true }), ...(p.PersistentMana && { eot: true }),
     ...(p.AddsKeywords && { addsKeywords: { kw: p.AddsKeywords.split(/\s*&\s*/), valid: p.AddsKeywordsValid || 'Card', eot: p.AddsKeywordsUntil === 'UntilEOT' } }) }; // Arena of Glory // combat: kept until end of combat
-  const pl = s.players[seat], add = c => (p.RestrictValid || Object.keys(tags).length ? (pl.restricted ||= []).push({ c, valid: p.RestrictValid || 'Spell,Activated', src: sa.src, ...tags }) : pl.pool[c]++);
+  const pl = s.players[seat], add = c => (p.RestrictValid || Object.keys(tags).length ? (pl.restricted ||= []).push({ c, valid: p.RestrictValid, src: sa.src, ...tags }) : pl.pool[c]++);
   if (sa.manaSyms) { for (const c of sa.manaSyms) add(c); return; }
   const opts = produced(s, seat, { ...p, Amount: String(amount(s, sa, p.Amount ?? 1)) }, chosenOf(s, sa)) || [];
   let i = 0;
