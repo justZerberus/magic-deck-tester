@@ -914,7 +914,8 @@ function resolveTop(s) {
   if (so.ability) { const r = thisTurn(s).resolved, k = `${so.src}:${so.ab}`; r[k] = (r[k] || 0) + 1; }
   if (!so.ability && so.promised != null && face.svars.GiftAbility) execute(s, sa, nodes(face, 'GiftAbility')); // 702.174j: the gift first
   if (so.trigger) s.resolving = `${so.src}:${so.ab}`; // permanents it puts onto the battlefield remember it (NotThisAbility$)
-  try { execute(s, sa, tree); } finally { delete s.resolving; }
+  s.actor = so.ctrl;
+  try { execute(s, sa, tree); } finally { delete s.resolving; delete s.actor; }
   // 702.47b: then the spliced cards' effects, in order. shortcut: their targets don't count toward "all targets illegal" (608.2b); add if a deck needs it
   for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: 0, ab: sc.ab, modes: undefined, targets: sc.targets }; execute(s, runtime(s, one), treeOf(one)); }
   if (so.ability) removeAbility();

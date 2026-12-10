@@ -139,7 +139,8 @@ mode('Countered', ['ValidCard', 'ValidCause', 'ValidSA'], 'Countered', (s, t, ev
 const passes = (ev, spec) => { const cmp = CMP[spec.slice(0, 2)], n = +spec.slice(2); for (let k = ev.total - ev.amount + 1; k <= ev.total; k++) if (cmp(k, n)) return true; return false; };
 mode('CounterAdded', ['ValidCard', 'CounterType', 'CounterAmount'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind)
   && (!t.Chapter || (ev.total - ev.amount < t.Chapter && t.Chapter <= ev.total)) && (!t.CounterAmount || passes(ev, t.CounterAmount)) ? { Card: [ev.card], Amount: ev.amount } : null)); // 715.2c: chapters passed
-mode('CounterAddedOnce', ['ValidCard', 'CounterType'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) ? { Card: [ev.card], Amount: ev.amount } : null));
+mode('CounterAddedOnce', ['ValidCard', 'CounterType', 'ValidSource'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) && (!t.ValidSource || v(s, playerRef(ev.by), t.ValidSource, ctx))
+  ? { Card: [ev.card], Amount: ev.amount, Source: [playerRef(ev.by)] } : null)); // "whenever you put one or more counters"
 mode('LandPlayed', ['ValidCard'], 'LandPlayed', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('TokenCreated', ['ValidToken', 'ValidPlayer'], 'TokenCreated', (s, t, ev, ctx) => (v(s, ev.card, t.ValidToken, ctx) && (!t.ValidPlayer || (s.objs[ev.card] && v(s, playerRef(s.objs[ev.card].ctrl), t.ValidPlayer, ctx))) ? { Card: [ev.card] } : null));
 mode('Exerted', ['ValidCard', 'ValidPlayer'], 'Exerted', (s, t, ev, ctx) => // 701.43
@@ -153,6 +154,8 @@ mode('Taps', ['ValidCard'], 'Taps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCar
 mode('Untaps', ['ValidCard'], 'Untaps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('Unattached', ['ValidAttachment', 'ValidObject'], 'Unattached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidAttachment, ctx) && v(s, ev.object, t.ValidObject, ctx) ? { Attach: [ev.attachment], Object: [ev.object], Card: [ev.object] } : null));
 mode('Attached', ['ValidSource', 'ValidTarget'], 'Attached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidSource, ctx) && v(s, ev.object, t.ValidTarget, ctx) ? { Source: [ev.attachment], Target: [ev.object] } : null));
+mode('SearchedLibrary', ['ValidPlayer', 'SearchOwnLibrary'], 'SearchedLibrary', (s, t, ev, ctx) => // 701.23
+  v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (t.SearchOwnLibrary !== 'True' || ev.player === ev.owner) ? { Player: [playerRef(ev.player)] } : null);
 mode('BecomeRenowned', ['ValidCard'], 'BecomeRenowned', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('Exploited', ['ValidCard', 'ValidSource'], 'Exploited', (s, t, ev, ctx) => // 702.110b
   v(s, ev.card, t.ValidCard, ctx) && v(s, ev.source, t.ValidSource, ctx) ? { Card: [ev.card], CardLKICopy: [ev.card], Source: [ev.source] } : null);
@@ -175,7 +178,7 @@ function keywordTriggers(kws) {
   }
   return out;
 }
-support('kw:Ward', 'kw:Prowess', 'kw:Chapter', 'static:Panharmonicon', ...['ValidMode', 'ValidCard', 'ValidCause', 'Origin', 'Destination'].map(p => `static:Panharmonicon.${p}`));
+support('kw:Ward', 'kw:Prowess', 'kw:Chapter', 'static:Panharmonicon', ...['ValidMode', 'ValidCard', 'ValidCause', 'ValidActivator', 'Origin', 'Destination'].map(p => `static:Panharmonicon.${p}`));
 
 /** Triggers of an object (printed + keyword); each {key, t, svars}. */
 export function triggersOf(s, o) {
@@ -210,14 +213,16 @@ function candidates(s) {
 
 /** 603.2d Panharmonicon-like statics: "… causes a triggered ability of a permanent you control to trigger, it triggers an additional time". */
 function extraTriggers(s, o, t, ev) {
-  if (o.lki || !['ChangesZone', 'ChangesZoneAll'].includes(t.Mode)) return 0;
+  const spell = ['SpellCast', 'SpellCopy', 'SpellCastOrCopy'].includes(t.Mode); // Veyran: casting or copying a spell
+  if (o.lki || (!spell && !['ChangesZone', 'ChangesZoneAll'].includes(t.Mode))) return 0;
   let n = 0;
   for (const { st, sa } of activeStatics(s, 'Panharmonicon')) {
     if (st.ValidMode && !st.ValidMode.split(',').includes(t.Mode)) continue;
-    if (!inZones(st.Origin, ev.origin) || !inZones(st.Destination, ev.destination)) continue;
+    if (!spell && (!inZones(st.Origin, ev.origin) || !inZones(st.Destination, ev.destination))) continue;
     try {
       if (st.ValidCard && !valid(s, o.id, st.ValidCard, sa)) continue;
-      if (st.ValidCause && !valid(s, ev.origin === 'battlefield' ? ev.old : ev.id, st.ValidCause, sa)) continue;
+      if (st.ValidCause && !valid(s, spell ? ev.card : ev.origin === 'battlefield' ? ev.old : ev.id, st.ValidCause, sa)) continue;
+      if (st.ValidActivator && !(spell && valid(s, playerRef(ev.player), st.ValidActivator, sa))) continue;
     } catch { continue; }
     n++;
   }

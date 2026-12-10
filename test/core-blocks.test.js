@@ -2608,3 +2608,27 @@ test('blocks: counts and properties: starting life (903.7), commander casts (903
   destroy(s, find(s, 'Grizzly Bears'));
   assert.equal(amount(s, sa, 'D'), 1, 'void: a nonland permanent left the battlefield this turn');
 });
+
+test('blocks: searching a library triggers (701.23, Archivist of Oghma), a spell triggers twice (Veyran), "you put counters" (Terrasymbiosis)', () => {
+  let s = table([{ battlefield: ['Archivist of Oghma', 'Veyran, Voice of Duality', 'Terrasymbiosis', ...lands('Mountain', 2)], hand: ['Shock'], library: lands('Island', 5) },
+    { battlefield: ['Evolving Wilds'], library: ['Forest', 'Island'] }], { active: 1 });
+  const activate = (s, seat, name) => act(s, seat, legalActions(s, seat).find(a => a.type === 'activate' && a.id === find(s, name) && !a.manual));
+  s = settle(activate(s, 1, 'Evolving Wilds'));
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].life, 41, 'an opponent searched: gain 1 life');
+  assert.equal(s.players[0].hand.length, 2, 'and draw');
+  while (s.turn.priority !== 0) s = pass(s);
+  s = settle(act(s, 0, { type: 'cast', id: find(s, 'Shock') }));
+  assert.equal(s.stack.length, 3, 'Shock and two magecraft triggers');
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(ch(s, s.objs[find(s, 'Veyran, Voice of Duality')]).p, 4);
+});
+
+test('blocks: "can\'t have hexproof" (Arcane Lighthouse), "pay life equal to the colors in your commanders\' identity" (War Room)', () => {
+  let s = table([{ battlefield: ['Arcane Lighthouse', 'War Room', ...lands('Mountain', 4)], commander: 'Atarka, World Render' }, { battlefield: ['Gladecover Scout'] }]);
+  const activate = (s, name) => act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, name)));
+  s = passRound(settle(activate(s, 'Arcane Lighthouse')));
+  assert.equal(ch(s, s.objs[find(s, 'Gladecover Scout')]).keywords.includes('Hexproof'), false);
+  s = passRound(settle(activate(s, 'War Room')));
+  assert.equal(s.players[0].life, 38, 'Atarka: red and green');
+});

@@ -230,7 +230,7 @@ export function addCounters(s, id, kind, n, opts = {}) {
   if (n <= 0) return;
   o.counters ||= {};
   o.counters[kind] = (o.counters[kind] || 0) + n;
-  s.events.push({ type: 'CounterAdded', card: id, kind, amount: n, total: o.counters[kind] });
+  s.events.push({ type: 'CounterAdded', card: id, kind, amount: n, total: o.counters[kind], by: s.actor ?? o.ctrl }); // by: the player putting them (the resolving object's controller)
 }
 
 /** 701.6: counter a spell or ability on the stack. */

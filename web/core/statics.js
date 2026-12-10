@@ -21,7 +21,7 @@ const words = v => String(v).split(/\s*&\s*|\s*,\s*/).filter(Boolean);
 export function modOf(s, sa, p) {
   const m = {};
   for (const k of ['AddPower', 'AddToughness', 'SetPower', 'SetToughness']) if (p[k] != null) m[k] = amount(s, sa, p[k]);
-  for (const k of ['AddKeyword', 'RemoveKeyword']) if (p[k]) m[k] = p[k].split(/\s*&\s*/);
+  for (const k of ['AddKeyword', 'RemoveKeyword', 'CantHaveKeyword']) if (p[k]) m[k] = p[k].split(/\s*&\s*/);
   if (p.AddHiddenKeyword) m.AddKeyword = [...(m.AddKeyword || []), ...p.AddHiddenKeyword.split(/\s*&\s*/).map(k => `HIDDEN ${k}`)]; // rules text without reminder
   if (p.AddType) m.AddType = words(p.AddType).map(w => (w === 'ChosenType' ? chosenOf(s, sa).type : w)).filter(Boolean);
   // 613.1f: granted abilities keep the svars of the card that grants them (their sub-abilities and X live there)
@@ -69,6 +69,8 @@ export function applyMods(c, mods, counters) {
     if (m.CanBlockAny) c.extraBlocks = Infinity;
     if (m.AddTrigger) c.grantedTriggers = [...(c.grantedTriggers || []), ...m.AddTrigger.map(g => ({ key: g.key, t: g.params, svars: g.svars }))];
   }
+  const cant = mods.flatMap(x => x.mod.CantHaveKeyword || []); // "can't have hexproof": also those granted later (Arcane Lighthouse)
+  if (cant.length) c.keywords = c.keywords.filter(k => !cant.includes(k.split(':')[0]));
   for (const pass of [true, false]) for (const { mod: m } of mods) { // 7a characteristic-defining, then 7b set
     if (!!m.CharacteristicDefining !== pass) continue;
     if (m.SetPower != null) c.p = m.SetPower;
@@ -184,7 +186,7 @@ export function maxHandSize(s, seat) {
 
 support('static:Continuous.CanBlockAmount', 'static:Continuous.CanBlockAny');
 support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 'EffectZone', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness',
-  'AddKeyword', 'RemoveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes',
+  'AddKeyword', 'RemoveKeyword', 'CantHaveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes',
   'RemoveAllAbilities', 'CharacteristicDefining', 'AddHiddenKeyword', 'AdjustLandPlays', 'SetMaxHandSize', 'RaiseMaxHandSize', 'AddAllCreatureTypes', 'AddSVar', 'AddAbility', 'AddTrigger', 'AddStaticAbility', 'RemoveType', 'Goad'].map(p => `static:Continuous.${p}`),
   'static:*.EffectZone');
 

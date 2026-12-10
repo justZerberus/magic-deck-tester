@@ -115,7 +115,8 @@ function sourcesOf(s, seat, except, ctx) {
     const o = s.objs[id];
     if (o.ctrl !== seat || o.tapped || except.includes(id)) continue;
     if (tapSick(s, o)) continue; // 302.6
-    const src = { id, options: [], pen: [], abil: [], costs: [] };
+    const utility = (def(o.def)?.faces[o.face || 0]?.abilities || []).filter(p => p.AB && p.AB !== 'Mana').length; // keep utility lands (War Room) for their other abilities
+    const src = { id, options: [], pen: [], abil: [], costs: [], utility };
     for (const a of manaAbilities(s, o)) {
       if (!a.cost.some(x => x.kind === 'T') || !simpleCost(a.cost) || a.params.InstantSpeed) continue; // "activate only as an instant": not while paying (Lion's Eye Diamond)
       if (a.params.RestrictValid && ctx && !restrictionOk(s, seat, { valid: a.params.RestrictValid, src: id }, ctx)) continue;
@@ -147,11 +148,11 @@ export function plan(pool, cost, sources) {
       s.options.forEach((o, i) => {
         if (!fits(o, r.need)) return;
         if (s.costs[i].length && (o.length <= s.costs[i].length && r.need === 'generic' || !pay(p, s.costs[i], 0).ok)) return;
-        cands.push({ s, i, pen: s.pen[i] + s.costs[i].length, colors: new Set(s.options.flat()).size });
+        cands.push({ s, i, pen: s.pen[i] + s.costs[i].length, colors: new Set(s.options.flat()).size, utility: s.utility || 0 });
       });
     }
     if (!cands.length) return null;
-    cands.sort((a, b) => a.pen - b.pen || a.colors - b.colors);
+    cands.sort((a, b) => a.pen - b.pen || a.colors - b.colors || a.utility - b.utility);
     const { s, i } = cands[0];
     used.add(s.id);
     out.push({ id: s.id, opt: i });
