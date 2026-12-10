@@ -3415,3 +3415,20 @@ test('blocks: escaped (Uro), exiled from the battlefield (Soulherder), one count
   assert.deepEqual(s.objs[find(s, 'Hill Giant')].counters, { P1P1: 1, Reach: 1, Deathtouch: 1 });
   assert.ok(ch(s, s.objs[find(s, 'Hill Giant')]).keywords.includes('Deathtouch'));
 });
+
+test('blocks: earthbend (701.66a): a 0/0 land creature with haste and counters that returns tapped when it dies', () => {
+  let s = table([{ hand: ['Badgermole Cub'], battlefield: lands('Forest', 3) }, { hand: ['Lightning Bolt'], battlefield: lands('Mountain', 1) }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Badgermole Cub') });
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  const land = all(s, 'Forest', 'battlefield').find(id => s.objs[id].counters?.P1P1 === 1);
+  assert.ok(land != null, 'a Forest got a +1/+1 counter');
+  const c = ch(s, s.objs[land]);
+  assert.ok(c.types.includes('Creature') && c.types.includes('Land') && c.p === 1 && c.t === 1 && c.keywords.includes('Haste'));
+  s = pass(s);
+  s = act(s, 1, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  while (s.decision?.ask.options?.includes(land)) s = answer(s, [land]);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(all(s, 'Forest', 'battlefield').length, 3, 'returned');
+  const back = all(s, 'Forest', 'battlefield').find(id => s.objs[id].tapped && !s.objs[id].counters?.P1P1);
+  assert.ok(back != null && !ch(s, s.objs[back]).types.includes('Creature'), 'tapped, a land again');
+});

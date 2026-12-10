@@ -10,6 +10,7 @@ export function params(str) {
     if (i < 0) continue;
     out[seg.slice(0, i).trim()] = seg.slice(i + 1).trim();
   }
+  if ((out.SP ?? out.AB ?? out.DB) === 'Earthbend' && !out.ValidTgts) Object.assign(out, { ValidTgts: 'Land.YouCtrl', TgtPrompt: 'Land zum Erdbiegen wählen' }); // 701.66a: "target land you control" is part of the action
   return out;
 }
 

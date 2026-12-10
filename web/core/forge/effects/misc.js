@@ -474,6 +474,16 @@ effect('AddTurn', ['NumTurns', 'Defined', 'ExtraTurnDelayedTrigger', 'ExtraTurnD
   }
 });
 
+/** 701.66a earthbend N: the land becomes a 0/0 creature with haste, N +1/+1 counters; when it dies or is exiled, it returns tapped under your control. */
+effect('Earthbend', ['Num'], (s, sa, p) => {
+  const id = affectedObjects(s, sa, p).find(r => s.objs[r]?.zone === 'battlefield');
+  if (id == null) return;
+  s.effects.push({ ts: s.ts++, ids: [id], mod: modOf(s, sa, { SetPower: '0', SetToughness: '0', AddType: 'Creature', AddKeyword: 'Haste' }), until: null });
+  addCounters(s, id, 'P1P1', amount(s, sa, p.Num ?? 1));
+  s.delayed.push({ t: { Mode: 'ChangesZone', Origin: 'Battlefield', Destination: 'Graveyard,Exile', ValidCard: 'Card.IsRemembered', Execute: 'EarthbendReturn' }, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex,
+    svars: { EarthbendReturn: 'DB$ ChangeZone | Defined$ TriggeredNewCardLKICopy | Origin$ Graveyard,Exile | Destination$ Battlefield | Tapped$ True | GainControl$ True' }, remembered: [id], number: null });
+});
+
 /** "… gains protection from the color of your choice until end of turn" (702.16). */
 effect('Protection', ['Gains', 'Choices', 'Defined', 'Duration'], (s, sa, p) => {
   let qs = p.Gains.split(',').map(x => x.trim());
