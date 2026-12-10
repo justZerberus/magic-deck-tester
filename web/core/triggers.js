@@ -42,7 +42,7 @@ export function emit(s, ev) { s.events.push(ev); }
 // match(s, t, ev, ctx) -> data for the triggered ability (Forge's Triggered… objects) or null.
 const MODES = {};
 const COMMON = ['Execute', 'TriggerZones', 'OptionalDecider', 'CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone',
-  'NoResolvingCheck', 'Secondary', 'Static', 'TriggerController', 'ActivationLimit', 'ResolvedLimit', 'NotThisAbility'];
+  'NoResolvingCheck', 'Secondary', 'Static', 'TriggerController', 'ActivationLimit', 'ResolvedLimit', 'NotThisAbility', 'OneOff'];
 function mode(name, params, event, match) {
   MODES[name] = { event, match };
   support(`trig:${name}`, ...[...COMMON, ...params].map(p => `trig:${name}.${p}`));
@@ -322,6 +322,7 @@ function collectNow(s) {
           continue;
         }
         if (!data) continue;
+        if (t.OneOff === 'True') { if (o.spent?.includes(key)) continue; (o.spent ||= []).push(key); } // "when you next …": triggers only once
         if (t.Static === 'True') { // Forge static trigger: bookkeeping that happens at once, without the stack ("note the spell was cast")
           try { const sa = runtime(s, { src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, ab: t.Execute, data, extraSvars: /^[KG]:/.test(key) ? svars : null, ability: true, remembered: o.remembered }); execute(s, sa, nodes(sa.face, t.Execute)); }
           catch (e) { if (e instanceof Illegal || e.q) throw e; log(s, `Nicht automatisch: Auslöser ${def(o.def)?.name}: ${e.message}`); }

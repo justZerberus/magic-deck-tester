@@ -342,8 +342,8 @@ effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'CounterType
   }
 });
 
-effect('Proliferate', ['RememberPut'], (s, sa, p) => { // 701.34a
-  for (let i = zoneHooks.replacingNumber?.(s, 'Proliferate', sa.ctrl, 1) ?? 1; i > 0; i--) proliferate(s, sa, p); // 614.1: "proliferate twice instead" (Tekuthal)
+effect('Proliferate', ['RememberPut', 'Amount'], (s, sa, p) => { // 701.34a; Amount$: "proliferate twice"
+  for (let k = p.Amount ? amount(s, sa, p.Amount) : 1; k > 0; k--) for (let i = zoneHooks.replacingNumber?.(s, 'Proliferate', sa.ctrl, 1) ?? 1; i > 0; i--) proliferate(s, sa, p); // 614.1: "proliferate twice instead" (Tekuthal)
 });
 function proliferate(s, sa, p) {
   const opts = [...s.battlefield.filter(id => Object.values(s.objs[id].counters || {}).some(n => n > 0)),

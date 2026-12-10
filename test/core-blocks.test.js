@@ -3856,3 +3856,11 @@ test('blocks: crimes: targeting an opponent or their stuff (700.13, Patrolling P
   s = resolve(answer(s, [find(s, 'Grizzly Bears')]));
   assert.equal(s.objs[pm].counters.P1P1, 3, 'proliferated');
 });
+
+test('blocks: "when you cast your next spell this turn" triggers once (OneOff, Ride the Avalanche)', () => {
+  let s = table([{ hand: ['Ride the Avalanche', 'Grizzly Bears', 'Grizzly Bears'], battlefield: ['Raging Goblin', ...lands('Forest', 4), ...lands('Island', 2)] }, {}], { step: 'main1' });
+  const gob = find(s, 'Raging Goblin'), cast = name => act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && ch(s, s.objs[a.id]).name === name));
+  s = resolve(cast('Ride the Avalanche'));
+  for (let i = 0; i < 2; i++) { s = cast('Grizzly Bears'); while (s.decision || s.stack.length) s = s.decision?.ask.target ? answer(s, [gob]) : s.decision ? answerDefault(s) : pass(s); }
+  assert.equal(s.objs[gob].counters.P1P1, 2, 'only the first spell');
+});
