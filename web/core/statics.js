@@ -320,13 +320,14 @@ export const usePermission = (s, x) => { if (x?.st.MayPlayLimit) { const u = (th
  */
 export function permittedCost(parts, x, cmc = 0) {
   if (!x) return parts;
-  if (x.st.MayPlayWithoutManaCost === 'True') return parts.filter(p => p.kind !== 'mana');
+  const extra = x.st.RaiseCost ? parseCost(x.st.RaiseCost) : []; // 601.2f: "… by sacrificing a land in addition to paying its other costs"
+  if (x.st.MayPlayWithoutManaCost === 'True') return [...parts.filter(p => p.kind !== 'mana'), ...extra];
   // 118.9: "pay life equal to its mana value rather than pay its mana cost"; shortcut: reductions of the mana cost are lost, apply them after
-  if (x.st.MayPlayAltManaCost) return [...parts.filter(p => p.kind !== 'mana'), ...parseCost(x.st.MayPlayAltManaCost.replace(/ConvertedManaCost/g, String(cmc)))];
-  if (x.st.MayPlayIgnoreType === 'True' || x.st.MayPlayIgnoreColor === 'True') return parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(y => (/^(\d+|X)$/.test(y) ? y : '1')) } : p));
-  return parts;
+  if (x.st.MayPlayAltManaCost) return [...parts.filter(p => p.kind !== 'mana'), ...parseCost(x.st.MayPlayAltManaCost.replace(/ConvertedManaCost/g, String(cmc))), ...extra];
+  if (x.st.MayPlayIgnoreType === 'True' || x.st.MayPlayIgnoreColor === 'True') return [...parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(y => (/^(\d+|X)$/.test(y) ? y : '1')) } : p)), ...extra];
+  return [...parts, ...extra];
 }
-support(...['MayPlayLimit', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayPlayText', 'MayPlayAltManaCost'].map(k => `static:Continuous.${k}`));
+support(...['MayPlayLimit', 'RaiseCost', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayPlayText', 'MayPlayAltManaCost'].map(k => `static:Continuous.${k}`));
 /** 118.9: alternative costs for equip abilities (Forge AlternativeCost ValidSA$ Activated.Equip), as cost strings. */
 export const equipAltCosts = (s, seat) => activeStatics(s, 'AlternativeCost')
   .filter(({ st, sa }) => st.ValidSA === 'Activated.Equip' && (!st.ValidPlayer || st.ValidPlayer === 'You') && sa.ctrl === seat).map(x => x.st.Cost);

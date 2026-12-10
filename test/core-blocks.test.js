@@ -3338,3 +3338,16 @@ test('blocks: an extra turn with a delayed trigger: Final Fortune loses the game
   while (!s.players[0].lost && s.turn.n === n + 1) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(s.players[0].lost, 'lost at the end step of the extra turn');
 });
+
+test('blocks: a permission with an added cost: Exploration Broodship casts a permanent from the graveyard by sacrificing a land', () => {
+  let s = table([{ graveyard: ['Grizzly Bears', 'Shock'], battlefield: ['Exploration Broodship', ...lands('Forest', 3)] }, {}]);
+  s.objs[find(s, 'Exploration Broodship')].counters = { CHARGE: 8 };
+  const bears = find(s, 'Grizzly Bears');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === bears), 'offered from the graveyard');
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Shock')), 'permanent spells only');
+  s = act(s, 0, { type: 'cast', id: bears });
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(all(s, 'Grizzly Bears', 'battlefield').length, 1);
+  assert.equal(all(s, 'Forest', 'battlefield').length, 2, 'a land sacrificed');
+  assert.equal(all(s, 'Forest', 'graveyard').length, 1);
+});
