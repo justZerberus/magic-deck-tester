@@ -968,6 +968,11 @@ function resolveTop(s) {
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
     if (n && so.alt === 'Dash') { s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null }); atEOT(s, sa, 'Hand', [n.id]); } // 702.109a
     if (n && so.alt === 'Warp') atEOT(s, sa, 'Warp', [n.id]); // 702.185a
+    if (n && so.alt === 'Blitz') { // 702.152a: haste, "when it dies, draw a card", sacrificed at the next end step
+      const dies = svarParams(`Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ BlitzDraw | TriggerDescription$ Blitz: stirbt sie, ziehst du eine Karte.`);
+      s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'], AddTrigger: [{ key: 'G:BlitzDies', params: dies, svars: { BlitzDraw: 'DB$ Draw | Defined$ You | NumCards$ 1' }, src: n.id }] }, until: null });
+      atEOT(s, sa, 'Sacrifice', [n.id]);
+    }
     // "… its controller sacrifices it at the beginning of the next cleanup step"; shortcut: at the beginning of the next end step
     if (n && so.flashSac) atEOT(s, sa, 'Sacrifice', [n.id]); // shortcut: sacrificed at the end step, the card says "next cleanup step"; upgrade if a card cares
     for (const m of n ? so.manaKeywords || [] : []) s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: m.kw }, until: m.eot ? 'eot' : null });

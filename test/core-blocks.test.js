@@ -3691,3 +3691,17 @@ test('blocks: "target creature that player controls", "two targets that share a 
   s = answer(s, [find(s, 'Grizzly Bears'), find(s, 'Runeclaw Bear')]);
   assert.equal(s.stack.length, 1);
 });
+
+test('blocks: blitz: haste, sacrificed at the next end step, then draw a card (702.152a)', () => {
+  let s = table([{ hand: ['Mayhem Patrol'], battlefield: lands('Mountain', 2), library: lands('Island', 3) }, {}], { step: 'main1' });
+  const blitz = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Blitz');
+  assert.ok(blitz, 'Blitz offered');
+  s = act(s, 0, blitz);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  const patrol = find(s, 'Mayhem Patrol', 'battlefield');
+  assert.ok(ch(s, s.objs[patrol]).keywords.includes('Haste'));
+  const hand = s.players[0].hand.length;
+  for (let i = 0; i < 60 && s.turn.step !== 'cleanup' && s.turn.n === 1; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.players[0].graveyard.some(id => ch(s, s.objs[id]).name === 'Mayhem Patrol'), 'sacrificed');
+  assert.equal(s.players[0].hand.length, hand + 1, 'drew a card');
+});
