@@ -4050,3 +4050,10 @@ test('blocks: detain: can\'t attack or block until your next turn (701.35a, Azor
   s = toStep(s, 0, 'upkeep');
   assert.ok(!cantAttack(s, bears), 'over at your next turn');
 });
+
+test('blocks: token-only subtypes in Valid expressions (Artifact.Blood, Bloodcrazed Socialite)', () => {
+  let s = table([{ hand: ['Bloodcrazed Socialite'], battlefield: lands('Swamp', 4) }, {}], { step: 'main1' });
+  s = resolve(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')));
+  const blood = s.battlefield.find(id => s.objs[id].token);
+  assert.ok(valid(s, blood, 'Artifact.Blood+YouCtrl', { ctrl: 0, src: blood, remembered: [] }));
+});
