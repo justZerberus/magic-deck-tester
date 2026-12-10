@@ -703,6 +703,7 @@ function convoke(s, seat, parts, spell, type = 'Creature') {
   const pick = ask(s, { seat, kind: 'choose', prompt: type === 'Creature' ? 'Einberufen: Kreaturen tappen (je {1} oder ein Mana ihrer Farbe)' : 'Improvisieren: Artefakte tappen (je {1})', options: crs, min: 0, max: crs.length, default: order.slice(0, k),
     validate: v => (rest(v) ? null : 'Eine dieser Kreaturen bezahlt nichts mehr') });
   for (const id of pick) tap(s, id);
+  if (type === 'Creature' && s.objs[spell]) s.objs[spell].convoked = pick; // "each creature that convoked it"
   m.syms = rest(pick);
 }
 
@@ -928,6 +929,7 @@ function resolveTop(s) {
     const carry = { x: so.x || 0 };
     if (!so.copy && so.from) carry.cast = { by: so.ctrl, from: so.from }; // "if it was cast" (wasCast…)
     if (so.kicked) carry.kicked = so.kicked;
+    if (so.convoked) carry.convoked = so.convoked;
     if (so.prototype) carry.prototype = so.prototype;
     if (so.bargained) carry.bargained = true; // "if it was bargained"
     if (so.offspring) carry.offspring = true;

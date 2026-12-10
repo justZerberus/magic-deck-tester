@@ -52,6 +52,7 @@ python3 -m http.server -d web     # App im Browser: http://localhost:8000
 node tools/coverage.mjs           # Abdeckung Forge/Oracle/kombiniert + fehlende Bausteine (--decks, --cards N, --feature X)
 node tools/fuzz.mjs 8 1           # Bots spielen Zufallsdecks aus voll unterstützten Karten; listet Laufzeitfehler (Partien, Seed, --cards a,b oder a;b bei Namen mit Komma, --only N; FUZZ_TRACE=1 protokolliert jede Aktion)
 node tools/missing.mjs "Karte"    # welche Forge-Bausteine einer Karte fehlen
+node tools/smoke.mjs 1000         # jede voll unterstützte Top-Karte in einer Standardsituation wirken + Fähigkeiten aktivieren; listet nicht angebotene, abgelehnte, hängende (--from K, --only "Karte"; braucht den Scryfall-Cache von coverage.mjs)
 node tools/forge-import.mjs       # Forge-Skripte → web/forge/ (Sparse-Clone; --forge <Checkout> nimmt einen vorhandenen)
 NODE_USE_ENV_PROXY=1 node tools/test-cards.mjs  # Testdaten der Deckkarten (Proxy-Schalter nur in Cloud-Sitzungen)
 ./gradlew assembleDebug           # APK (Android SDK nötig, läuft im CI)

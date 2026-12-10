@@ -32,7 +32,7 @@ const situation = name => table([
 
 /** Answer and pass until the stack is empty; returns [state, problem or null]. */
 function settle(s) {
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 3000; i++) {
     if (!s.decision && !s.stack.length) return [s, null];
     s = s.decision ? answerDefault(s) : act(s, s.turn.priority, { type: 'pass' });
   }

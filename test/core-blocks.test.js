@@ -3067,3 +3067,17 @@ test('blocks: tapping another Gate is not offered with only the source itself; a
   assert.ok(steps < 50, 'the chain ends');
   assert.ok(s.players[1].hand.length <= 2, 'the target discarded');
 });
+
+test('blocks: creatures that convoked a spell (Venerated Loxodon, Ancient Imperiosaur)', () => {
+  let s = table([{ hand: ['Venerated Loxodon'], battlefield: [...lands('Plains', 2), 'Grizzly Bears', 'Grizzly Bears', 'Ornithopter'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Venerated Loxodon') });
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  const convoked = s.battlefield.filter(id => s.objs[id].tapped && ch(s, s.objs[id]).types.includes('Creature'));
+  assert.equal(convoked.length, 3, 'three creatures paid {3}');
+  for (const id of convoked) assert.equal(s.objs[id].counters?.P1P1, 1);
+
+  let d = table([{ hand: ['Ancient Imperiosaur'], battlefield: [...lands('Forest', 5), 'Grizzly Bears', 'Grizzly Bears'] }, {}]);
+  d = act(d, 0, { type: 'cast', id: find(d, 'Ancient Imperiosaur') });
+  while (d.stack.length || d.decision) d = d.decision ? answerDefault(d) : pass(d);
+  assert.equal(d.objs[find(d, 'Ancient Imperiosaur', 'battlefield')].counters?.P1P1, 4, 'two +1/+1 counters for each');
+});

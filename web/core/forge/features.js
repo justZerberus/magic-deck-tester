@@ -33,7 +33,11 @@ function prop(p, types) {
 export function validFeats(v, types, out) {
   for (const alt of v.split(/[,&]/)) {
     const parts = alt.trim().split(/[.+]/);
-    for (const p of parts.slice(1)) { const n = prop(p, types); if (n) out.add(`valid:${n}`); }
+    for (const p of parts.slice(1)) {
+      const n = prop(p, types), ref = p.match(/^!?shares\w+With (\w+)/)?.[1]; // "sharesCreatureTypeWith Convoked": the reference must be known
+      if (n) out.add(`valid:${n}`);
+      if (ref) out.add(`defined:${ref}`);
+    }
     if (parts[0] && !types.has(parts[0]) && !OBJECT_WORDS.has(parts[0]) && !COLORS.has(parts[0])) out.add(`valid:${prop(parts[0], types)}`);
   }
 }
