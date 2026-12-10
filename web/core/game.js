@@ -1021,8 +1021,23 @@ function resolveTop(s) {
       if (n?.zone === 'exile') s.delayed.push({ t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', Execute: 'ReboundCast' }, src: n.id, ctrl: so.ctrl, def: so.def, face: so.face || 0,
         svars: { ReboundCast: 'DB$ Play | Defined$ DelayTriggerRemembered | WithoutManaCost$ True | Optional$ True' }, remembered: [n.id], after: s.turn.n });
     }
+    else if (!so.copy && face.keywords.includes('Cipher') && cipher(s, so, id)) { /* encoded */ }
     else move(s, id, 'graveyard');
   }
+}
+/** 702.99a: you may exile the cipher card encoded on a creature you control; whenever that creature deals combat damage to a player, its controller may cast a copy for free (702.99b). */
+function cipher(s, so, id) {
+  const cr = s.battlefield.filter(c => s.objs[c].ctrl === so.ctrl && is(ch(s, s.objs[c]), 'Creature'));
+  if (!cr.length) return false;
+  const [c] = ask(s, { seat: so.ctrl, kind: 'choose', prompt: `${so.name}: auf einer Kreatur verschlüsseln?`, options: cr, min: 0, max: 1, default: [cr[0]] });
+  if (c == null) return false;
+  const n = move(s, id, 'exile');
+  if (n?.zone !== 'exile') return true;
+  n.encodedOn = c; // 702.99c: encoded while it stays in exile and that creature on the battlefield (a new id ends it, 400.7)
+  const t = svarParams(`Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | OptionalDecider$ You | Execute$ CipherCast | TriggerDescription$ Verschlüsselt: ${so.name}`);
+  s.effects.push({ ts: s.ts++, ids: [c], mod: { AddTrigger: [{ key: `G:Cipher${n.id}`, params: t, svars: { CipherCast: `DB$ Play | Defined$ Encoded_${n.id} | WithoutManaCost$ True | CopyCard$ True` }, src: c }] }, until: null });
+  log(s, `${so.name} wird auf ${ch(s, s.objs[c]).name} verschlüsselt`);
+  return true;
 }
 /** 603.4 intervening "if" is checked again on resolution; "you may" (OptionalDecider$) is asked now. */
 function triggerStillApplies(s, so, sa) {

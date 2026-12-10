@@ -3789,3 +3789,19 @@ test('blocks: "at the beginning of your second main phase" (PhaseCount, Defiant 
   assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 0 && s.objs[id].hidden).length, 1, 'manifested dread');
   assert.equal(s.players[0].graveyard.length, 1);
 });
+
+test('blocks: cipher: encoded on a creature, a free copy on combat damage to a player (702.99, Last Thoughts)', () => {
+  let s = table([{ hand: ['Last Thoughts'], battlefield: ['Grizzly Bears', ...lands('Island', 4)], library: lands('Island', 5) }, {}], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = resolve(s);
+  assert.equal(s.players[0].hand.length, 1, 'drew a card');
+  const lt = find(s, 'Last Thoughts', 'exile');
+  assert.equal(s.objs[lt].encodedOn, bears);
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bears, target: 'p1' }]);
+  while (s.turn.step !== 'main2') s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 38);
+  assert.equal(s.players[0].hand.length, 2, 'the copy drew another card');
+  assert.ok(find(s, 'Last Thoughts', 'exile'), 'still encoded');
+});

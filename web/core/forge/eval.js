@@ -331,6 +331,8 @@ function definedOne(s, sa, d) {
   if (d.startsWith('Triggered')) { const r = triggered(s, sa, d); if (r) return r; }
   const own = d.match(/^(Remembered|Targeted|Self|Enchanted|Equipped|ParentTarget|ParentTargeted|Imprinted)(Controller|Owner)$/);
   if (own) return [...new Set(definedOne(s, sa, own[1] === 'Remembered' ? 'RememberedLKI' : own[1]).map(r => toPlayer(s, r, own[2])).filter(Boolean))]; // its controller as it last was
+  const enc = d.match(/^Encoded_(\d+)$/); // a cipher card while it is encoded on this creature (702.99c)
+  if (enc) return s.objs[+enc[1]]?.zone === 'exile' && s.objs[+enc[1]].encodedOn === sa.src ? [+enc[1]] : [];
   switch (d) {
     case 'You': return [playerRef(sa.ctrl)];
     case 'Self': case 'Card.Self': return [sa.src];
