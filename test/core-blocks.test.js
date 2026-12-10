@@ -4028,3 +4028,14 @@ test('blocks: freerunning: only after an Assassin or your commander dealt combat
   thisTurn(s).damage.push([find(s, 'Brotherhood Ambushers', 'battlefield'), 'p1', true, 3]);
   assert.ok(fr());
 });
+
+test('blocks: "damage can\'t be prevented this turn" (615.12, CantPreventDamage: Stomp vs Cho-Manno)', () => {
+  let s = table([{ hand: ['Lightning Bolt', 'Bonecrusher Giant'], battlefield: lands('Mountain', 3) }, { battlefield: ['Cho-Manno, Revolutionary'] }], { step: 'main1' });
+  const cho = find(s, 'Cho-Manno, Revolutionary');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && ch(s, s.objs[a.id]).name === 'Lightning Bolt'));
+  s = resolve(answer(s, [cho]));
+  assert.ok(s.objs[cho] && !s.objs[cho].damage, 'prevented');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.face === 1));
+  s = resolve(answer(s, [cho]));
+  assert.ok(!s.objs[cho], 'Stomp: not prevented, 2 damage kills the 2/2');
+});

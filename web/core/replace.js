@@ -10,6 +10,7 @@ import { addCounters, isPlayerRef, seatOf, playerRef, mill, sacrifice } from './
 import { runtime, nodes, execute, paramsOf, apiOf } from './forge/ability.js';
 import { support } from './forge/registry.js';
 import { inPhases } from './triggers.js';
+import { cantPrevent } from './statics.js';
 
 const zoneOk = (v, zone) => !v || v === 'Any' || v === 'All' || v.split(',').some(z => ZONES[z.trim()] === zone);
 const applied = new Set(); // 614.5: a replacement effect applies to an event only once (per running replacement)
@@ -60,7 +61,8 @@ function applyAll(s, o, list, run) {
 hooks.damage = (s, d) => guard(s, s.objs[d.src] || { def: null }, () => {
   const done = new Set();
   while (d.n > 0) {
-    const list = candidates(s, null, 'DamageDone').filter(c => !done.has(c.k) && (guard(s, c.src, () => damageApplies(s, c, d)) || (done.add(c.k), false)));
+    const noPrevent = cantPrevent(s, d); // 615.12
+    const list = candidates(s, null, 'DamageDone').filter(c => !(noPrevent && (c.r.Prevent === 'True' || c.r.PreventionEffect === 'True' || c.r.ShieldTarget != null)) && !done.has(c.k) && (guard(s, c.src, () => damageApplies(s, c, d)) || (done.add(c.k), false)));
     if (!list.length) return;
     const c = pick(s, isPlayerRef(d.target) ? seatOf(d.target) : s.objs[d.target]?.ctrl ?? 0, list), name = def(c.src.def)?.name;
     done.add(c.k);

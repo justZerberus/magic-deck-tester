@@ -132,6 +132,11 @@ export const activationLimit = (s, seat, o, kind) => Math.max(1, ...activeStatic
   .map(({ st }) => +st.MinLimit || 0));
 support('static:Activations', ...['ValidCard', 'ValidSA', 'ValidPlayer', 'MinLimit'].map(k => `static:Activations.${k}`), 'valid:Boast', 'valid:PowerUp');
 
+/** "Damage can't be prevented" (Forge CantPreventDamage): for this damage event {src, target, combat}? (615.12) */
+export const cantPrevent = (s, d) => !!d.noPrevent || activeStatics(s, 'CantPreventDamage').some(({ st, sa }) => (!st.IsCombat || (st.IsCombat === 'True') === !!d.combat)
+  && (!st.ValidSource || valid(s, d.src, st.ValidSource, sa)) && (!(st.Affected || st.ValidTarget) || valid(s, d.target, st.Affected || st.ValidTarget, sa)));
+support(...['', '.ValidSource', '.IsCombat', '.Affected', '.ValidTarget'].map(p => `static:CantPreventDamage${p}`));
+
 export function activeStatics(s, mode) {
   if (frozen?.s === s) {
     if (!frozen.m.has(mode)) frozen.m.set(mode, computeStatics(s, mode));
