@@ -683,9 +683,9 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   if (hasX(parts)) {
     const max = xMax(s, seat, parts, src, so.ability ? null : so.id), tree = treeOf(so);
     const fits = x => !tree.some(n => xTargets(n.p)) || targetsAvailable(s, runtime(s, { ...so, x }), face, tree);
-    const xs = Array.from({ length: max + 1 }, (_, i) => i).filter(fits);
+    const min = parts.some(x => x.kind === 'XMin1') ? 1 : 0, xs = Array.from({ length: max + 1 }, (_, i) => i).filter(x => x >= min && fits(x));
     if (!xs.length) throw new Illegal('Für kein X gibt es ein gültiges Ziel.');
-    so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min: 0, max, default: manaOf(parts).includes('X') ? xs.at(-1) : xs[0],
+    so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min, max, default: manaOf(parts).includes('X') ? xs.at(-1) : xs[0],
       validate: x => (fits(x) ? null : 'Für dieses X gibt es kein gültiges Ziel') });
   }
   const sa = runtime(s, so), strive = so.ability ? null : face.keywords.find(k => k.startsWith('Strive:'))?.slice(7); // 207.2c strive: more for each target beyond the first
@@ -906,7 +906,7 @@ function manualActivatable(s, seat, o, x) {
 /** 601.2b–h for a spell or ability put on the stack by hand: X, the costs the engine can pay; targets and the rest by hand. */
 function announceManual(s, seat, so, parts, src) {
   const { auto, rest } = splitCost(s, seat, parts, src);
-  if (hasX(auto)) { const max = xMax(s, seat, auto, src); so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min: 0, max, default: max }); }
+  if (hasX(auto)) { const max = xMax(s, seat, auto, src); so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min: auto.some(x => x.kind === 'XMin1') ? 1 : 0, max, default: max }); }
   const sa = runtime(s, so);
   payCost(s, seat, auto, { src, x: so.x, label: so.name || def(so.def).faces[so.face || 0].name, sa, spell: so.ability ? null : so.id });
   if (rest.length) manual(s, sa, { SpellDescription: `Restliche Kosten von Hand bezahlen: ${rest.map(c => c.desc || `${c.kind} ${c.n} ${c.valid}`).join(', ')}` }, rest.map(c => `cost:${c.kind}`));
@@ -1138,6 +1138,7 @@ function payable(s, seat, parts, src, spell) {
     switch (x.kind) {
       case 'mana': break;
       case 'T': if (!o || o.tapped || tapSick(s, o)) return false; break; // 302.6
+      case 'XMin1': if (xMax(s, seat, parts, src, spell) < 1) return false; break; // 107.3: X must be at least 1
       case 'Q': if (!o || !o.tapped || tapSick(s, o)) return false; break;
       case 'PayLife': { const n = amount(s, { ctrl: seat, svars: {} }, x.n); if (p.life < n || (n > 0 && zoneHooks.lifeLocked?.(s, seat, 'lose'))) return false; break; } // 119.4, 119.8
       case 'PayEnergy': if ((p.counters?.ENERGY || 0) < num(x.n)) return false; break; // 107.14

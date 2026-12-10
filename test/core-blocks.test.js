@@ -4246,3 +4246,14 @@ test('blocks: descended (700.11: a permanent card went to your graveyard this tu
   assert.equal(amount(s, { ctrl: 0, svars: {} }, 'Count$YouDescendedThisTurn'), 1);
   assert.ok(valid(s, 'p0', 'You.descended', { ctrl: 0, svars: {} }) && !valid(s, 'p1', 'Player.descended', { ctrl: 0, svars: {} }));
 });
+
+test('blocks: cost XMin1 ("X can\'t be 0": Lair of the Hydra)', () => {
+  let s = table([{ battlefield: ['Lair of the Hydra'] }, {}], { step: 'main1' });
+  const lair = find(s, 'Lair of the Hydra');
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === lair && a.ab === 'A1'), 'G alone pays no X of at least 1');
+  s = table([{ battlefield: ['Lair of the Hydra', 'Forest', 'Forest'] }, {}], { step: 'main1' });
+  const act2 = legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Lair of the Hydra') && a.ab === 'A1');
+  assert.ok(act2);
+  s = act(s, 0, act2);
+  assert.equal(s.decision.ask.min, 1);
+});

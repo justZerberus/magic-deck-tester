@@ -9,7 +9,7 @@ export function parseCost(str) {
     if (!tok || tok === 'Mandatory') continue; // "Mandatory": a triggered ability's cost paid if able, without asking (game.js)
     const m = tok.match(/^(\w+)<([^>]*)>$/);
     if (!m) {
-      if (tok === 'T' || tok === 'Q') parts.push({ kind: tok });
+      if (tok === 'T' || tok === 'Q' || tok === 'XMin1') parts.push({ kind: tok }); // XMin1: "X can't be 0"
       else mana.push(...forgeCost(tok));
       continue;
     }
@@ -28,5 +28,5 @@ export const manaOf = parts => parts.filter(p => p.kind === 'mana').flatMap(p =>
 export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q' || (p.self && !['Return', 'Discard', 'ExileFromGrave', 'ExileFromHand', 'Exert'].includes(p.kind)));
 
 // Cost parts the engine pays (game.js payCost).
-export const COST_KINDS = ['Waterbend', 'ExileAnyGrave', 'ExiledMoveToGrave', 'T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'untapYType', 'Blight', 'DamageYou', 'CollectEvidence', 'Behold', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert', 'Mill'];
+export const COST_KINDS = ['Waterbend', 'ExileAnyGrave', 'ExiledMoveToGrave', 'T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'untapYType', 'Blight', 'DamageYou', 'CollectEvidence', 'Behold', 'XMin1', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert', 'Mill'];
 support('cost:Mana', 'cost:X', 'cost:Mandatory', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost');
