@@ -411,10 +411,11 @@ function castable(s, seat, o, opt, may) {
   if (face.keywords.includes('Convoke')) parts = reduceGeneric(parts, convokers(s, seat).length);
   if (face.keywords.includes('Improvise')) parts = reduceGeneric(parts, convokers(s, seat, 'Artifact').length); // 702.126a
   if (opt.alt === 'Harmonize') parts = reduceGeneric(parts, Math.max(0, ...convokers(s, seat).map(id => ch(s, s.objs[id]).p || 0))); // 702.180a: the strongest untapped creature
+  const root = opt.ab ? paramsOf(face, opt.ab) : {};
+  parts = withExtraCosts(s, seat, o.id, parts, root);
   const aac = altAdditional(face)?.filter(c => canPay(s, seat, withCost(parts, c), null, o.id));
   if (aac) { if (!aac.length) return false; parts = withCost(parts, aac[0]); }
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
-  const root = opt.ab ? paramsOf(face, opt.ab) : {};
   if (root?.Choices && root.Choices.split(',').every(c => paramsOf(face, c)?.ModeCost && !canPay(s, seat, withCost(parts, paramsOf(face, c).ModeCost), null, o.id))) return false; // 702.172a spree: no mode affordable
   if (root?.ActivationPhases && !inPhases(s.turn.step, root.ActivationPhases)) return false; // "cast this spell only during combat"
   return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null, o.id) : null))
@@ -439,6 +440,8 @@ const costLabel = cost => parseCost(cost).map(p => (p.kind === 'mana' ? p.syms.m
 /** Cast from elsewhere only by a permission (601.3b): not the card's own zone for this option. */
 const permissionFor = (s, seat, o, opt, may) => (o.zone === 'command' || (o.owner === seat && o.zone === opt.zone) ? null : playPermission(s, seat, o.id, may));
 /** 601.2f: the total cost of casting o with this option, after reductions and what a permission changes. */
+/** For legality checks: a spell's cost plus the extra costs that don't depend on targets (Alabaster Leech); announce adds them for real (601.2f). */
+const withExtraCosts = (s, seat, id, parts, params) => extraCosts(s, seat, id, { spell: true, params, targets: null }).reduce(withCost, parts);
 const spellParts = (s, seat, o, face, opt, may) => lifeFor(s, seat, permittedCost(reduceGeneric(spellCost(s, o, face, opt.ab, o.zone, opt.alt), costReduction(s, seat, o.id, { spell: true })), permissionFor(s, seat, o, opt, may), face.cmc));
 
 /** 601.2c: can the targets be chosen? Targets that depend on X ("mana value X") need some X from 0 to xmax to have them. */
@@ -503,7 +506,7 @@ hooks.castNow = (s, seat, id, { free = false, check = false, extra = {}, alt = u
     let parts = spellCost(s, o, face, opt.ab, o.zone, alt);
     parts = free ? parts.filter(x => x.kind !== 'mana') : reduceGeneric(parts, costReduction(s, seat, o.id, { spell: true }));
     const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
-    if (!safe(() => canPay(s, seat, parts, null, o.id) && targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : []))) continue;
+    if (!safe(() => canPay(s, seat, withExtraCosts(s, seat, o.id, parts, opt.ab ? paramsOf(face, opt.ab) : {}), null, o.id) && targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : []))) continue;
     if (!check) cast(s, seat, o, opt, parts, extra);
     return true;
   }

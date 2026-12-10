@@ -3564,3 +3564,12 @@ test('blocks: mana that only carries a "when spent" trigger pays a ward cost (La
   while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.objs[tortoise], undefined, 'ward paid with the Orb and the Island, the bolt resolves');
 });
+
+test('blocks: an extra mana cost from a static counts when offering the spell (Alabaster Leech, 601.2f)', () => {
+  let s = table([{ hand: ['Clever Lumimancer'], battlefield: ['Alabaster Leech', ...lands('Plains', 1), ...lands('Forest', 1)] }, {}], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'), '{W}{W} with one white source: not offered');
+  s = table([{ hand: ['Clever Lumimancer'], battlefield: ['Alabaster Leech', ...lands('Plains', 2)] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Clever Lumimancer', 'battlefield'));
+});
