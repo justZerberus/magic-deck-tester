@@ -3906,3 +3906,17 @@ test('blocks: "all other creatures with the same name" and "that card, if it is 
   assert.ok(find(s, 'Llanowar Elves', 'battlefield'));
   assert.ok(valid(s, find(s, 'Llanowar Elves'), 'Creature.sameName', { src: find(s, 'Llanowar Elves'), ctrl: 1, remembered: [] }));
 });
+
+test('blocks: blight as a cost (701.68a, Boggart Mischief) and "deals N damage to you" as an unless cost (Blazing Salvo)', () => {
+  let s = table([{ hand: ['Boggart Mischief'], battlefield: ['Grizzly Bears', ...lands('Swamp', 3)] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  while (s.decision || s.stack.length) s = s.decision?.ask.kind === 'yesno' ? answer(s, true) : s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.M1M1, 1);
+  assert.equal(all(s, 'Goblin', 'battlefield').length, 2);
+
+  s = table([{ hand: ['Blazing Salvo'], battlefield: ['Mountain'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  while (s.decision || s.stack.length) s = s.decision?.seat === 1 && s.decision.ask.kind === 'yesno' ? answer(s, true) : s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Grizzly Bears', 'battlefield'), 'its controller took the damage instead');
+  assert.equal(s.players[1].life, 35);
+});

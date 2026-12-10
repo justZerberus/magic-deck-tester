@@ -4,7 +4,7 @@ import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTu
 import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, hooks as zoneHooks } from './zones.js';
-import { draw, mill, shuffleLibrary, loseLife, sacrifice, canSacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
+import { draw, mill, shuffleLibrary, loseLife, dealDamage, playerRef, sacrifice, canSacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
@@ -1104,6 +1104,8 @@ function payable(s, seat, parts, src, spell) {
       case 'ExileFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'ExileAnyGrave': case 'ExiledMoveToGrave': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
+      case 'Blight': if (!costChoices(s, seat, x, me).length) return false; break;
+      case 'DamageYou': break;
       case 'untapYType': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'tapXType': if (costChoices(s, seat, x, me).filter(id => id !== src || !parts.some(c => c.kind === 'T')).length < num(x.n)) return false; break; // {T} taps the source already (Heap Gate)
       case 'ExileFromHand': case 'Reveal': if (x.self ? o?.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
@@ -1131,6 +1133,7 @@ function costChoices(s, seat, x, src) {
   const v = x.valid.replace(/;/g, ',');
   if (x.kind === 'Discard') return s.players[seat].hand.filter(id => x.valid === 'Hand' || x.valid === 'Random' || valid(s, id, v, sa));
   if (x.kind === 'ExileFromHand' || x.kind === 'Reveal') return s.players[seat].hand.filter(id => valid(s, id, v, sa));
+  if (x.kind === 'Blight') return s.battlefield.filter(id => s.objs[id].ctrl === seat && is(ch(s, s.objs[id]), 'Creature'));
   if (x.kind === 'untapYType') return s.battlefield.filter(id => id !== src && s.objs[id].tapped && valid(s, id, v, sa)); // "untap a tapped creature you control" (Halo Fountain)
   if (x.kind === 'tapXType') return s.battlefield.filter(id => s.objs[id].ctrl === seat && !s.objs[id].tapped && valid(s, id, v, sa));
   if (x.kind === 'Crew') return s.battlefield.filter(id => id !== src && s.objs[id].ctrl === seat && !s.objs[id].tapped && is(ch(s, s.objs[id]), 'Creature')); // summoning sick ones too (702.122c)
@@ -1157,6 +1160,13 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
       case 'T': tap(s, o.id); break;
       case 'Q': untap(s, o.id); break;
       case 'PayLife': loseLife(s, seat, n); break; // 119.4
+      case 'DamageYou': dealDamage(s, src ?? spell ?? sa?.src, playerRef(seat), n); break; // "this deals N damage to you" as a cost
+      case 'Blight': { // 701.68a: blight N = put N -1/-1 counters on a creature you control
+        const opts = costChoices(s, seat, part, src ?? spell);
+        const [id] = ask(s, { seat, kind: 'choose', prompt: `${label}: Fäulnis ${n} – auf welche deiner Kreaturen ${n} -1/-1-Marke(n)?`, options: opts, min: 1, max: 1, default: [opts.reduce((a, b) => (ch(s, s.objs[b]).t > ch(s, s.objs[a]).t ? b : a))] });
+        addCounters(s, id, 'M1M1', n);
+        break;
+      }
       case 'PayEnergy': { const c = (s.players[seat].counters ||= {}); c.ENERGY = (c.ENERGY || 0) - n; break; } // paying {E}0 without any energy
       case 'SubCounter': o.counters[part.counter] -= n; break;
       case 'RemoveAnyCounter': for (let i = 0; i < n; i++) { // one at a time: from which permanent, then which kind
