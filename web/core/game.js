@@ -395,6 +395,7 @@ function castable(s, seat, o, opt, may) {
   // shortcut: convoke counts every untapped creature as {1} here, even one that is also needed for mana; paying then fails and the cast is refused
   if (face.keywords.includes('Convoke')) parts = reduceGeneric(parts, convokers(s, seat).length);
   if (face.keywords.includes('Improvise')) parts = reduceGeneric(parts, convokers(s, seat, 'Artifact').length); // 702.126a
+  if (opt.alt === 'Harmonize') parts = reduceGeneric(parts, Math.max(0, ...convokers(s, seat).map(id => ch(s, s.objs[id]).p || 0))); // 702.180a: the strongest untapped creature
   const aac = altAdditional(face)?.filter(c => canPay(s, seat, withCost(parts, c), null, o.id));
   if (aac) { if (!aac.length) return false; parts = withCost(parts, aac[0]); }
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
@@ -507,6 +508,16 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });
   if (opt.alt) sp.alt = opt.alt; // 118.9
   if (opt.alt === 'Warp') thisTurn(s).warped = true;
+  if (opt.alt === 'Harmonize') { // 702.180a: you may tap an untapped creature you control to reduce the generic cost by its power
+    const m = parts.find(x => x.kind === 'mana'), generic = (m?.syms || []).filter(x => /^\d+$/.test(x)).reduce((n, x) => n + +x, 0);
+    const opts = generic ? s.battlefield.filter(id => s.objs[id].ctrl === seat && !s.objs[id].tapped && is(ch(s, s.objs[id]), 'Creature') && ch(s, s.objs[id]).p > 0) : [];
+    const [id] = opts.length ? ask(s, { seat, kind: 'choose', prompt: 'Harmonisieren: eine Kreatur tappen, um die Kosten um ihre Stärke zu senken?', options: opts, min: 0, max: 1, default: [] }) : [];
+    if (id != null) {
+      s.objs[id].tapped = true;
+      const left = Math.max(0, generic - ch(s, s.objs[id]).p);
+      m.syms = [...(left ? [String(left)] : []), ...m.syms.filter(x => !/^\d+$/.test(x))];
+    }
+  }
   if (opt.alt === 'Prototype') { // 718.3b: its mana cost, color and power/toughness are the prototype's while on the stack and the battlefield
     const [, c, p, t] = face.keywords.find(k => k.startsWith('Prototype:')).split(':'), cost = forgeCost(c);
     sp.prototype = { cost, cmc: cmcOf(cost), colors: colorsOf(cost), p: +p, t: +t };

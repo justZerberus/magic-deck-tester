@@ -2681,3 +2681,15 @@ test('blocks: prototype (718.3, Blitz Automaton): cast for the smaller cost with
   const h = move(s, o.id, 'hand');
   assert.deepEqual([ch(s, h).p, ch(s, h).cmc], [6, 7], 'back to its normal characteristics');
 });
+
+test('blocks: harmonize (702.180, Roamer\'s Routine): from the graveyard, a tapped creature lowers the cost, then exiled', () => {
+  let s = table([{ graveyard: ["Roamer's Routine"], battlefield: [...lands('Forest', 2), 'Hill Giant'], library: ['Forest', 'Island'] }, {}]);
+  const a = legalActions(s, 0).find(x => x.type === 'cast' && x.alt === 'Harmonize');
+  assert.ok(a, 'castable: Hill Giant pays 3 of the 4 generic');
+  s = act(s, 0, a);
+  assert.match(s.decision.ask.prompt, /Harmonisieren/);
+  s = drain(settle(answer(s, [find(s, 'Hill Giant')])));
+  assert.equal(s.objs[find(s, 'Hill Giant')].tapped, true);
+  assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Forest').length, 3, 'searched a Forest');
+  assert.equal(s.objs[find(s, "Roamer's Routine", 'exile')].zone, 'exile');
+});
