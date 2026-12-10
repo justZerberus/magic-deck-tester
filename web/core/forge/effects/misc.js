@@ -1,7 +1,7 @@
 // Effects of many kinds: Animate (layers 4–7), Effect (a continuous effect object with static abilities, 611.2),
 // GainControl (layer 2), choices (GenericChoice, ChooseNumber, TwoPiles), counters (PutCounterAll, Proliferate 701.34),
 // Investigate (701.36), LosesGame, RevealHand, TapOrUntap.
-import { effect, affectedObjects, affectedPlayers, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf } from '../ability.js';
+import { effect, affectedObjects, affectedPlayers, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf, targetOptions } from '../ability.js';
 import { amount, valid, defined, CMP, hasSubtype, chosenOf } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap } from '../../ops.js';
@@ -573,16 +573,35 @@ effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'
  * 115.7: choose new targets for a spell or ability on the stack; the player of this effect chooses, the old targets are preselected.
  * shortcut: "change the target" (without Optional$) may also keep it (115.7a wants a different one if possible); upgrade with a validate
  */
-effect('ChangeTargets', ['Defined', 'Optional', 'TargetType'], (s, sa, p) => {
+effect('ChangeTargets', ['Defined', 'Optional', 'TargetType', 'DefinedMagnet', 'ChangeSingleTarget'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p, 'Targeted')) {
     const o = s.objs[id];
     if (o?.zone !== 'stack' || !Object.keys(o.targets || {}).length) continue;
+    if (p.DefinedMagnet) { magnet(s, sa, o, defined(s, sa, p.DefinedMagnet)[0]); continue; }
     if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `Neue Ziele für ${o.ability ? o.name : ch(s, o).name} wählen?`, default: true })) continue;
     const osa = runtime(s, o), keep = o.targets;
     osa.targets = {};
     try { chooseTargets(s, osa, treeOf(o), sa.ctrl, null, keep); o.targets = osa.targets; } catch (e) { if (!(e instanceof Illegal)) throw e; }
   }
 });
+
+/** 115.7d "change a target of target spell or ability to this": one target becomes it, if it could be that target; else nothing changes. */
+function magnet(s, sa, o, to) {
+  if (to == null || !s.objs[to]) return;
+  const osa = runtime(s, o), slots = [];
+  for (const { key, p } of treeOf(o)) {
+    if (!o.targets[key]?.length || o.targets[key].some(r => String(r) === String(to))) continue;
+    osa.chain = [key];
+    if (targetOptions(s, osa, p).some(r => String(r) === String(to))) slots.push(...o.targets[key].map((r, i) => ({ key, i, r })));
+  }
+  if (!slots.length) return;
+  const name = r => (isPlayerRef(r) ? s.players[seatOf(r)].name : ch(s, s.objs[r]).name);
+  const [k] = slots.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Welches Ziel ändern?', options: slots.map((x, i) => ({ i, label: name(x.r) })), min: 1, max: 1, default: [0] }) : [0];
+  const { key, i, r } = slots[k];
+  o.targets = { ...o.targets, [key]: o.targets[key].map((x, j) => (j === i ? to : x)) };
+  log(s, `Ziel geändert: ${name(r)} → ${name(to)}`);
+  s.events.push({ type: 'BecomesTarget', target: to, source: o.src, sa: o.id, spell: !o.ability });
+}
 
 // --- turn structure, transforming ----------------------------------------------------------------------------------
 const PHASE_STEPS = { Beginning: ['untap', 'upkeep', 'draw'], Upkeep: ['upkeep'], Combat: ['begincombat', 'attackers', 'blockers', 'firststrike', 'damage', 'endcombat'],

@@ -710,10 +710,15 @@ export function activatedAbilities(s, o) {
   return [...c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p })), ...kwActivated(c.keywords, o.zone),
     ...(c.grantedAbilities || []).map(g => ({ ab: g.key, params: g.params, svars: g.svars }))] // 613.1f: svars of the granting card
     .filter(x => x.params.AB && (x.params.ActivationZone || 'Battlefield').toLowerCase() === o.zone)
-    .map(x => ({ ...x, cost: parseCost(x.params.Cost || '') }))
+    .map(x => ({ ...x, cost: onlyChosenColor(parseCost(x.params.Cost || ''), x.params.ManaRestriction, o) }))
     .filter(x => !isManaAbility(x.params) || !simpleCost(x.cost) || o.zone !== 'battlefield')
     .map(x => (isManaAbility(x.params) ? { ...x, mana: true } : x));
 }
+/** "Spend only mana of the chosen color to activate this ability": its generic mana becomes that color's (Throne of Eldraine). */
+// shortcut: cost reductions then no longer apply to that part, upgrade when a card reduces such a cost
+const onlyChosenColor = (cost, r, o) => (r === 'ChosenColor' && o.chosen?.color
+  ? cost.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.flatMap(x => (/^\d+$/.test(x) ? Array(+x).fill(o.chosen.color) : [x])) } : p)) : cost);
+support('api:*.ManaRestriction');
 /** The face an ability's tree is read from: a granted ability's svars come along. */
 const abilityFace = (c, x) => (x.svars ? { ...c.face, svars: { ...c.face.svars, ...x.svars } } : c.face);
 

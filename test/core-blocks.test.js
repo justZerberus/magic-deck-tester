@@ -2801,3 +2801,28 @@ test('blocks: an opponent skips an extra turn (614.10, Trouble in Pairs), "attac
   s = toStep(s, 2, 'upkeep');
   assert.equal(s.players[1].turns, turns, 'the extra turn was skipped');
 });
+
+test('blocks: "spend only mana of the chosen color to activate this ability" (Throne of Eldraine)', () => {
+  const can = forests => {
+    const s = table([{ battlefield: ['Throne of Eldraine', ...lands('Forest', forests), ...lands('Island', 3)] }, {}]);
+    s.objs[find(s, 'Throne of Eldraine')].chosen = { color: 'G' };
+    return legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'Throne of Eldraine') && a.ab === 'A1' && !a.manual); // A1: draw two cards
+  };
+  assert.equal(can(2), false, 'two green sources are not enough for {3}');
+  assert.equal(can(3), true);
+});
+
+test('blocks: "change a target of target spell or ability to this" (115.7d, Spellskite)', () => {
+  let s = table([{ battlefield: ['Spellskite', 'Grizzly Bears', 'Island'] }, { hand: ['Shock'], battlefield: ['Mountain'] }], { active: 1 });
+  const bears = find(s, 'Grizzly Bears'), skite = find(s, 'Spellskite');
+  s = act(s, 1, { type: 'cast', id: find(s, 'Shock') });
+  while (s.decision) s = s.decision.ask.target ? answer(s, [bears]) : answerDefault(s);
+  s = pass(s);
+  assert.equal(s.turn.priority, 0);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === skite && !a.manual));
+  const shock = s.stack.find(id => !s.objs[id].ability);
+  while (s.decision) s = s.decision.ask.target ? answer(s, [shock]) : answerDefault(s);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[bears].damage || 0, 0, 'the bears were not hit');
+  assert.equal(s.objs[skite].damage, 2, 'Spellskite took the shock');
+});
