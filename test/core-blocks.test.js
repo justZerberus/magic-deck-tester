@@ -4057,3 +4057,10 @@ test('blocks: token-only subtypes in Valid expressions (Artifact.Blood, Bloodcra
   const blood = s.battlefield.find(id => s.objs[id].token);
   assert.ok(valid(s, blood, 'Artifact.Blood+YouCtrl', { ctrl: 0, src: blood, remembered: [] }));
 });
+
+test('blocks: valid RememberedPlayerOwn (owned by a remembered player)', () => {
+  const s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: ['Llanowar Elves'] }], { step: 'main1' });
+  const sa = { ctrl: 0, src: find(s, 'Grizzly Bears'), remembered: ['p1'] };
+  assert.ok(valid(s, find(s, 'Llanowar Elves'), 'Permanent.RememberedPlayerOwn', sa));
+  assert.ok(!valid(s, find(s, 'Grizzly Bears'), 'Permanent.RememberedPlayerOwn', sa));
+});

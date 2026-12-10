@@ -57,6 +57,7 @@ const PROPS = {
   IsImprinted: (s, o, c, sa) => (s.objs[sa.src]?.imprinted || []).includes(o.id),
   EffectSource: (s, o, c, sa) => s.objs[sa.src]?.host === o.id,
   RememberedPlayerCtrl: (s, o, c, sa) => (sa.remembered || []).includes(playerRef(o.ctrl)),
+  RememberedPlayerOwn: (s, o, c, sa) => (sa.remembered || []).includes(playerRef(o.owner)),
   TargetedPlayerCtrl: (s, o, c, sa) => defined(s, sa, 'TargetedPlayer').includes(playerRef(o.ctrl)),
   TargetedPlayerOwn: (s, o, c, sa) => defined(s, sa, 'TargetedPlayer').includes(playerRef(o.owner)),
   HasCounters: (s, o) => Object.values(o.counters || {}).some(n => n > 0),
