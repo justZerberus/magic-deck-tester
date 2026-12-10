@@ -4,7 +4,7 @@ import { ch, is, hasKw, opponents, apnap, sick, log, thisTurn } from './state.js
 import { ask } from './ask.js';
 import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom, tap } from './ops.js';
 import { support } from './forge/registry.js';
-import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes, activeStatics } from './statics.js';
+import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes, activeStatics, readOnly } from './statics.js';
 import { hooks } from './forge/ability.js';
 import { valid } from './forge/eval.js';
 
@@ -56,15 +56,18 @@ export function declareAttackers(s) {
   const a = s.turn.active;
   s.combat = { attackers: {}, blockers: {}, dealtFirst: [] };
   if (s.players[a].lost) return;
-  const all = attackTargets(s, a);
-  const cands = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === a && canAttack(s, o))
-    .map(o => ({ id: o.id, targets: goadTargets(s, o.id, all.filter(t => !cantAttack(s, o.id, t))) })).filter(x => x.targets.length); // 508.1c restrictions
+  const { cands, must, max, caps } = readOnly(s, () => { // reading only: characteristics once for all candidates
+    const all = attackTargets(s, a);
+    const cands = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === a && canAttack(s, o))
+      .map(o => ({ id: o.id, targets: goadTargets(s, o.id, all.filter(t => !cantAttack(s, o.id, t))) })).filter(x => x.targets.length); // 508.1c restrictions
+    const must = cands.filter(x => mustAttack(s, x.id)).map(x => x.id); // 508.1d: requirements, as many as possible
+    const max = most(s, 'AttackRestrict', 'MaxAttackers'); // 508.1c "no more than one creature can attack each combat"
+    // shortcut: per-defender caps are not weighed against attack requirements (508.1d); upgrade if a must-attack creature meets Crawlspace
+    const caps = {}; // "no more than two creatures can attack you each combat" (Crawlspace)
+    for (const { st, sa } of activeStatics(s, 'AttackRestrict')) if (st.ValidDefender) for (const t of all) if (isPlayerRef(t) && valid(s, t, st.ValidDefender, sa)) caps[t] = Math.min(caps[t] ?? Infinity, +st.MaxAttackers);
+    return { cands, must, max, caps };
+  });
   if (!cands.length) return;
-  const must = cands.filter(x => mustAttack(s, x.id)).map(x => x.id); // 508.1d: requirements, as many as possible
-  const max = most(s, 'AttackRestrict', 'MaxAttackers'); // 508.1c "no more than one creature can attack each combat"
-  // shortcut: per-defender caps are not weighed against attack requirements (508.1d); upgrade if a must-attack creature meets Crawlspace
-  const caps = {}; // "no more than two creatures can attack you each combat" (Crawlspace)
-  for (const { st, sa } of activeStatics(s, 'AttackRestrict')) if (st.ValidDefender) for (const t of all) if (isPlayerRef(t) && valid(s, t, st.ValidDefender, sa)) caps[t] = Math.min(caps[t] ?? Infinity, +st.MaxAttackers);
   // shortcut: with more requirements than the limit allows, any attackers up to the limit are accepted
   const decl = ask(s, { seat: a, kind: 'attackers', prompt: 'Angreifer bestimmen', options: cands.map(x => ({ ...x, must: must.includes(x.id) })), limit: max === Infinity ? null : max, ...(Object.keys(caps).length && { caps }),
     default: must.slice(0, max).map(id => ({ id, target: cands.find(x => x.id === id).targets[0] })),

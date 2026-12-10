@@ -2,6 +2,7 @@
 import { ch, hasKw, is, newObj, isCommander, log, thisTurn } from './state.js';
 import { move, obj, entryCounters, hooks as zoneHooks, removeFromCombat } from './zones.js';
 import { shuffle as rngShuffle } from './rng.js';
+import { readOnly } from './statics.js';
 
 const P = seat => `p${seat}`;
 export const isPlayerRef = r => typeof r === 'string' && r[0] === 'p';
@@ -275,9 +276,9 @@ export function setDayTime(s, v) {
 }
 /** 702.145c–g: daybound/nightbound permanents set day or night and transform with it, immediately (not a state-based action). */
 export function dayNight(s) {
-  const bound = k => s.battlefield.filter(id => ch(s, s.objs[id]).keywords.includes(k));
-  if (s.dayNight == null) { if (bound('Daybound').length) setDayTime(s, 'day'); else if (bound('Nightbound').length) setDayTime(s, 'night'); } // 702.145d, g
-  const flip = s.dayNight === 'night' ? bound('Daybound').filter(id => !s.objs[id].face) : s.dayNight === 'day' ? bound('Nightbound').filter(id => s.objs[id].face === 1) : [];
+  const [day, night] = readOnly(s, () => ['Daybound', 'Nightbound'].map(k => s.battlefield.filter(id => ch(s, s.objs[id]).keywords.includes(k)))); // once per check: ch() outside readOnly recomputes every static
+  if (s.dayNight == null) { if (day.length) setDayTime(s, 'day'); else if (night.length) setDayTime(s, 'night'); } // 702.145d, g
+  const flip = s.dayNight === 'night' ? day.filter(id => !s.objs[id].face) : s.dayNight === 'day' ? night.filter(id => s.objs[id].face === 1) : [];
   for (const id of flip) { s.objs[id].face = s.objs[id].face ? 0 : 1; s.events.push({ type: 'Transformed', card: id }); }
   return flip.length > 0;
 }
