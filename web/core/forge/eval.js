@@ -331,7 +331,7 @@ function definedOne(s, sa, d) {
     case 'ExiledWith': return s.exile.filter(id => s.objs[id].exiledWith === sa.src);
     case 'ChosenCard': return [...(chosenOf(s, sa).cards || [])].filter(id => obj(s, id));
     case 'ChosenPlayer': return chosenOf(s, sa).player ? [chosenOf(s, sa).player] : [];
-    case 'ReplacedCard': return sa.replaced ? [sa.replaced] : [];
+    case 'ReplacedCard': case 'ReplacedNewCard': return sa.replaced ? [sa.replaced] : []; // as it enters, the old and the new card are the same here
     case 'ReplacedSource': return sa.replacing ? [sa.replacing.src] : [];
     case 'ReplacedTarget': return sa.replacing ? [sa.replacing.target] : [];
     case 'ReplacedPlayer': return sa.replacingLife ? [playerRef(sa.replacingLife.seat)] : sa.replacingDraw ? [playerRef(sa.replacingDraw.seat)] : [];
@@ -363,7 +363,7 @@ function definedOne(s, sa, d) {
   }
 }
 support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedPlayer', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount', 'count:ReplaceCount.CounterNum', 'count:ReplaceCount.LifeGained', 'count:ReplaceCount.Amount');
-support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
+support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'ReplacedNewCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSpellAbilityController',

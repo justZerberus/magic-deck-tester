@@ -2424,3 +2424,16 @@ test('blocks: a flickered commander comes back at the end step (the command zone
   k.players[0].counters = { Experience: 2 };
   assert.equal(amount(k, { ctrl: 0, src: find(k, 'Katara, Waterbending Master') }, 'Count$YourCountersExperience'), 2);
 });
+
+test('blocks: Spark Double copies, not legendary, with an extra +1/+1 counter (ReplacedNewCard)', () => {
+  let s = table([{ hand: ['Spark Double'], battlefield: ['Grizzly Bears', ...lands('Island', 4)] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Spark Double') });
+  s = drain(passRound(s));
+  const copies = all(s, 'Grizzly Bears', 'battlefield');
+  assert.equal(copies.length, 2);
+  const copy = copies.find(id => s.objs[id].card && s.cards[s.objs[id].card].def === 'spark double');
+  assert.ok(copy != null, 'the copy is Spark Double');
+  assert.equal(s.objs[copy].counters.P1P1, 1);
+  assert.deepEqual([ch(s, s.objs[copy]).p, ch(s, s.objs[copy]).t], [3, 3]);
+  assert.ok(!s.command.some(id => s.objs[id].def === 'spark double'), 'the effect is gone');
+});

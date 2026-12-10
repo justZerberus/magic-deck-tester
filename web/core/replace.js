@@ -120,9 +120,11 @@ function moving(s, o, to) {
 /** 614.12: o has just been put onto the battlefield (not yet in the zone list, no event seen): "enters tapped" etc. */
 hooks.entering = (s, n, from) => {
   for (const [k, v] of Object.entries(n.counters || {})) n.counters[k] = hooks.addingCounters(s, n.id, k, v, {}); // 122.6: "enters with" counters, doubled etc. (614.1)
-  const list = guard(s, n, () => candidates(s, n, 'Moved').filter(c => !movesItself(c) && zoneOk(c.r.Destination, 'battlefield') && (!c.r.Origin || zoneOk(c.r.Origin, from)) &&
+  const entering = () => guard(s, n, () => candidates(s, n, 'Moved').filter(c => !movesItself(c) && zoneOk(c.r.Destination, 'battlefield') && (!c.r.Origin || zoneOk(c.r.Origin, from)) &&
     (!c.r.ValidCard || valid(s, n.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r))) || [];
-  applyAll(s, n, list, c => { const sa = sourceSa(s, c, { replaced: n.id, etb: n.id }); execute(s, sa, nodes(sa.face, c.r.ReplaceWith)); });
+  const apply = c => { const sa = sourceSa(s, c, { replaced: n.id, etb: n.id }); execute(s, sa, nodes(sa.face, c.r.ReplaceWith)); };
+  const list = entering();
+  applyAll(s, n, list, apply);
   const before = n.def;
   const others = s.battlefield.filter(id => def(s.objs[id].def)?.faces[s.objs[id].face || 0]?.keywords.some(k => k.startsWith('ETBReplacement:'))).map(id => s.objs[id]);
   // Forge K:ETBReplacement:<layer>:<SVar>[:Optional|Mandatory[:<ActiveZones>:<ValidCard>]]: "as this enters, …" (614.1c, 614.12);
@@ -135,6 +137,7 @@ hooks.entering = (s, n, from) => {
     if (opt === 'Optional' && !ask(s, { seat: n.ctrl, kind: 'yesno', prompt: `${ch(s, src).name}: ${paramsOf(sa.face, svar)?.SpellDescription || svar}?`, default: true })) continue;
     guard(s, n, () => execute(s, sa, nodes(sa.face, svar)));
   }
+  applyAll(s, n, entering().filter(c => !list.some(x => x.k === c.k)), apply); // made by an "as it enters" choice (Spark Double's extra counter, 614.12)
   if (n.def !== before) Object.assign(n.counters, entryCounters(s, n)); // entered as a copy of a planeswalker (707.9)
   if (ch(s, n).subtypes.includes('Saga')) addCounters(s, n.id, 'LORE', 1); // 715.3a
   for (const k of ch(s, n).keywords) { // 702.54a bloodthirst N: enters with N +1/+1 counters if an opponent was dealt damage this turn
