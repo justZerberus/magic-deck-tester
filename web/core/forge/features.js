@@ -120,7 +120,10 @@ function walk(p, kind, face, types, out, seen) {
     else if (pk === 'Duration' || pk === 'PumpDuration') out.add(`duration:${v.trim()}`); // when the effect ends (lasting() in ability.js)
     else if (pk === 'AddHiddenKeyword') for (const k of v.split(/\s*&\s*/)) out.add(`kw:HIDDEN ${k.trim()}`);
     else if (pk === 'AddKeyword' || pk === 'KW') for (const k of v.split(/\s*&\s*/)) out.add(`kw:${k.split(':')[0].replace(/ from .*$/, '')}`); // granted keywords must work too
-    else if (COST.test(pk)) costFeats(v, out, types);
+    else if (COST.test(pk)) {
+      costFeats(v, out, types);
+      for (const [, r] of v.matchAll(/<([A-Za-z]\w*)[/>]/g)) if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out, face.svars, seen); } // "Draw<X/You>": X is an amount
+    }
   }
 }
 

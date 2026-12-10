@@ -1,7 +1,7 @@
 // Evaluating Forge expressions against the game state: Valid$ filters (CardProperty.java), Defined$ references,
 // amounts (SVar "Count$…", AbilityUtils.calculateAmount). sa = the running spell/ability (see ability.js).
 import { ch, is, hasKw, opponents, living, isCommander, thisTurn } from '../state.js';
-import { obj } from '../zones.js';
+import { obj, current } from '../zones.js';
 import { inPhases } from '../triggers.js';
 import { isPlayerRef, seatOf, playerRef } from '../ops.js';
 import { support } from './registry.js';
@@ -302,11 +302,11 @@ function definedOne(s, sa, d) {
   const tg = sa.targetsFor?.() || [];
   if (d.startsWith('Triggered')) { const r = triggered(s, sa, d); if (r) return r; }
   const own = d.match(/^(Remembered|Targeted|Self|Enchanted|Equipped|ParentTarget|ParentTargeted|Imprinted)(Controller|Owner)$/);
-  if (own) return [...new Set(definedOne(s, sa, own[1]).map(r => toPlayer(s, r, own[2])).filter(Boolean))];
+  if (own) return [...new Set(definedOne(s, sa, own[1] === 'Remembered' ? 'RememberedLKI' : own[1]).map(r => toPlayer(s, r, own[2])).filter(Boolean))]; // its controller as it last was
   switch (d) {
     case 'You': return [playerRef(sa.ctrl)];
     case 'Self': case 'Card.Self': return [sa.src];
-    case 'Targeted': return [...tg];
+    case 'Targeted': return tg.map(r => (isPlayerRef(r) ? r : current(s, r))); // the card where it is now ("exile target creature, then return it")
     case 'TargetedPlayer': return tg.filter(isPlayerRef);
     case 'TargetedCard': return tg.filter(r => !isPlayerRef(r));
     case 'TargetedController': return [...new Set(tg.filter(r => !isPlayerRef(r)).map(r => obj(s, r)).filter(Boolean).map(o => playerRef(o.ctrl)))];
@@ -314,7 +314,8 @@ function definedOne(s, sa, d) {
     case 'ParentTarget': case 'ParentTargeted': return [...(sa.parentTargets?.() || [])];
     case 'ThisTargetedPlayer': return (sa.targets?.[sa.cur] || []).filter(isPlayerRef);
     case 'EffectSource': { const h = s.objs[sa.src]?.host; return h != null ? [h] : []; } // the card that made this effect
-    case 'Remembered': case 'RememberedLKI': return [...(sa.remembered || [])]; // ids stay readable via LKI
+    case 'Remembered': return (sa.remembered || []).map(r => (isPlayerRef(r) ? r : current(s, r)));
+    case 'RememberedLKI': return [...(sa.remembered || [])]; // ids stay readable via LKI
     case 'NonRememberedController': { const ctrls = new Set((sa.remembered || []).map(r => obj(s, r)?.ctrl)); return living(s).filter(x => !ctrls.has(x)).map(playerRef); } // players who controlled none of them
     case 'RememberedCard': return (sa.remembered || []).filter(r => !isPlayerRef(r));
     case 'ThisTargetedCard': return (sa.targets?.[sa.cur] || []).filter(r => !isPlayerRef(r)); // this node's own targets
@@ -338,7 +339,7 @@ function definedOne(s, sa, d) {
       const r = sa.replacing?.[d === 'ReplacedSourceController' ? 'src' : 'target'];
       return r == null ? [] : [toPlayer(s, r, 'Controller')].filter(Boolean);
     }
-    case 'DelayTriggerRemembered': case 'DelayTriggerRememberedLKI': return [...(sa.remembered || [])];
+    case 'DelayTriggerRemembered': case 'DelayTriggerRememberedLKI': return (sa.remembered || []).map(r => (isPlayerRef(r) ? r : current(s, r)));
     case 'TargetedPlayer.Controller': return tg.filter(isPlayerRef);
     case 'Parent': return [sa.src]; // Forge: the root ability, i.e. this spell ("shuffle it into its owner's library", "copy this spell")
     case 'Enchanted': case 'Equipped': { const a = s.objs[sa.src]?.attachedTo; return a != null ? [a] : []; }
@@ -454,6 +455,7 @@ function countBase(s, sa, e) {
       case 'IfCastInOwnMainPhase': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.mainPhase ? +a : +b; } // "Count$IfCastInOwnMainPhase.2.1"
       case 'ResolvedThisTurn': return thisTurn(s).resolved[`${sa.src}:${sa.ab}`] || 0;
       case 'YourCountersEnergy': return s.players[sa.ctrl].counters?.ENERGY || 0;
+      case 'YourCountersExperience': case 'YourCountersRAD': return Object.entries(s.players[sa.ctrl].counters || {}).filter(([k]) => k.toUpperCase() === what.slice(12).toUpperCase()).reduce((n, [, v]) => n + v, 0); // "Experience" or "EXPERIENCE"
       case 'ThisTurnActivated_Activated': // shortcut: "Activated[.Equip|.Cycling][+YouCtrl][+inZoneGraveyard]" only, extend with more cards
         if (!/^\.?(Equip|Cycling)?(\+?YouCtrl)?(\+inZoneGraveyard)?$/.test(arg.trim())) throw new Error(`ThisTurnActivated ${arg} nicht unterstützt`);
         return thisTurn(s).activated.filter(a => (!/Equip/.test(arg) || a.equip) && (!/Cycling/.test(arg) || a.cycling) && (!/YouCtrl/.test(arg) || a.seat === sa.ctrl) && (!/inZoneGraveyard/.test(arg) || a.zone === 'graveyard')).length;
@@ -591,7 +593,7 @@ function playerNum(s, seat, what) {
 }
 support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower', 'count:Sacrificed.CardToughness', 'count:Sacrificed.CardManaCost', 'count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount', 'Result'].map(w => `count:TriggerCount.${w}`),
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
-  'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
+  'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:YourCountersExperience', 'count:YourCountersRAD', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
   ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal', 'HighestCardsInHand', 'LowestCardsInHand', 'HasPropertyisMonarch', ...PLAYER_DAMAGE.map(p => `HasProperty${p}`)].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',
   'count:CardCounters', 'count:UrzaLands', 'count:TriggeredCard.Valid', ...['Threshold', 'Metalcraft', 'Delirium', 'Hellbent', 'Revolt'].map(w => `count:${w}`), ...['CardManaCost', 'CardPower', 'CardToughness'].map(w => `count:RememberedLKI.${w}`), 'count:Devotion', 'count:DevotionDual', ...['TriggeredCard', 'Targeted', 'Remembered'].map(k => `count:${k}.CardCounters`), 'count:LifeYouGainedThisTurn', 'count:LifeOppsLostThisTurn', 'count:LifeYouLostThisTurn', 'valid:attackedThisTurn', 'trig:*.PlayerTurn', 'trig:*.OpponentTurn', 'static:*.PlayerTurn', 'static:*.OpponentTurn', 'api:PermanentCreature', 'api:PermanentNoncreature', 'count:RingTemptedYou', 'count:YouDrewThisTurn', 'count:Converge', 'count:CastTotalManaSpent', 'count:TriggeredCard.CastTotalManaSpent', 'count:Squad', 'count:Targeted.Valid', 'valid:EnchantedController', 'valid:named', 'valid:notnamed', 'count:PlayerCountPropertyYou.RingTemptedYou', 'count:Kicked', 'count:TimesKicked', 'count:Madness', 'valid:OwnedBy', 'valid:greatestCMC', 'count:YourTurns', 'count:ValidStack', 'valid:Effect', 'count:ValidCommand', 'count:ValidAll', 'count:MostCardName', ...['Imprinted', 'Self', 'ExiledWith', 'ValidGraveyard'].map(d => `reflect:${d}`), 'count:MaxOppDamageThisTurn', 'count:Adamant', 'count:Adamant_1', 'valid:hasMoreLifeThanYou', 'count:CommanderCastFromCommandZone', 'count:PlayerCountPropertyYou.HasPropertyActive', 'valid:controls', 'valid:Allies', 'valid:ManaCost', 'count:TargetedPlayer.CardsInHand', 'count:TargetedPlayer.LifeTotal', 'count:CreaturesAttackedThisTurn', ...['TriggeredAttacker', 'Targeted', 'Remembered', 'Source', 'Self', 'Equipped', 'Enchanted'].map(d => `valid:blocking${d}`), ...['Source', 'Self', 'Targeted', 'Remembered', 'TriggeredBlocker'].map(d => `valid:blockedBy${d}`), 'count:LastStateBattlefieldWithFallback', ...['Highest', 'Lowest'].flatMap(h => ['', 'Graveyard', 'Hand', 'Library'].flatMap(z => [`count:PlayerCountOpponents.${h}Valid${z}`, `count:PlayerCountPlayers.${h}Valid${z}`])), 'count:ThisTurnCast', 'count:StormCount', ...['Hand', 'Library', 'Graveyard'].flatMap(z => [`count:TargetedPlayer.CardsIn${z}`, `count:TargetedController.CardsIn${z}`]), ...['Imprinted', 'ExiledWith', 'Sacrificed'].flatMap(k => ['Amount', 'Valid', 'CardManaCost', 'CardPower', 'CardToughness'].map(w => `count:${k}.${w}`)), 'count:PlayerCountRegisteredOpponents.HighestLifeLostThisTurn', ...['SpellsCastThisTurn', 'CardsDrawn', 'LifeTotal'].flatMap(n => [`count:PlayerCountOpponents.Condition.${n}`, `count:PlayerCountPlayers.Condition.${n}`]),
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',

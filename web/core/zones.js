@@ -13,6 +13,12 @@ export function snapshot(s, o) {
 
 /** Object or its last known information. */
 export const obj = (s, id) => s.objs[id] || s.lki[id] || null;
+/** Where a card that changed zones this turn is now (Forge keeps a card's identity; 400.7: an effect finds the card it moved); the old id if it is gone. */
+export function current(s, id) {
+  let r = id;
+  while (!s.objs[r] && s.lki[r]?.next != null) r = s.lki[r].next;
+  return s.objs[r] ? r : id;
+}
 
 function unlink(s, o) {
   const list = zoneOf(s, o.zone, o.owner);
@@ -93,6 +99,7 @@ export function move(s, id, to, opts = {}) {
   if (n.extraCounters) { for (const [k, v] of Object.entries(n.extraCounters)) n.counters[k] = (n.counters[k] || 0) + v; delete n.extraCounters; } // "enters with additional counters" (614.1c)
   if (to === 'graveyard' || to === 'exile') { if (isCommander(s, n)) n.cmdReturn = true; } // 704.6d
   s.objs[n.id] = n;
+  s.lki[id].next = n.id; // current()
   if (to === 'battlefield') hooks.entering?.(s, n, o.zone); // 614.12
   s.events.push({ type: 'ChangesZone', id: n.id, old: id, origin: o.zone, destination: to });
   if (o.zone === 'battlefield') { s.left.push(id); const t = thisTurn(s); if (!(t.leftCtrl ||= []).includes(o.ctrl)) t.leftCtrl.push(o.ctrl); } // 603.10a look-back; revolt

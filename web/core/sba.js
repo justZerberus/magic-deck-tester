@@ -61,7 +61,8 @@ export function sba(s) {
   for (const o of cmdBack) { // 704.6d, 903.9a
     if (!s.objs[o.id]) continue;
     delete o.cmdReturn;
-    if (ask(s, { seat: o.owner, kind: 'yesno', prompt: `${def(o.def).name} in die Kommandozone zurücklegen?`, default: true })) move(s, o.id, 'command');
+    const back = s.delayed.some(d => d.remembered?.includes(o.id)); // flickered: a delayed trigger returns it (Flickerwisp, Conjurer's Closet)
+    if (ask(s, { seat: o.owner, kind: 'yesno', prompt: `${def(o.def).name} in die Kommandozone zurücklegen?${back ? ' (kommt sonst später zurück)' : ''}`, default: !back })) move(s, o.id, 'command');
   }
   for (const [seat, why] of lose) leave(s, seat, why);
   return true;

@@ -2391,3 +2391,36 @@ test('blocks: a delayed trigger that happens at once (Mistrise Village: DelayedT
   assert.equal(counter(s, bears), null, 'can\'t be countered');
   assert.equal(s.objs[bears].zone, 'stack');
 });
+
+test('blocks: flicker returns the card (400.7: the effect finds the card it moved; Ephemerate, Cloudshift, Momentary Blink, Conjurer\'s Closet)', () => {
+  for (const card of ['Ephemerate', 'Cloudshift', 'Momentary Blink']) {
+    let s = table([{ hand: [card], battlefield: ['Grizzly Bears', ...lands('Plains', 2)] }, {}]);
+    s = act(s, 0, { type: 'cast', id: find(s, card) });
+    s = drain(passRound(s));
+    assert.ok(all(s, 'Grizzly Bears', 'battlefield').length === 1, `${card}: back on the battlefield`);
+    assert.ok(!all(s, 'Grizzly Bears', 'exile').length, `${card}: not left in exile`);
+  }
+  let c = table([{ battlefield: ["Conjurer's Closet", 'Grizzly Bears'] }, {}], { step: 'main2' });
+  while (c.turn.n < 2) c = c.decision ? answerDefault(c) : pass(c);
+  assert.equal(all(c, 'Grizzly Bears', 'battlefield').length, 1, 'end step: exiled and returned');
+  assert.ok(c.log.includes('Grizzly Bears: Exil → Schlachtfeld'));
+});
+
+test('blocks: a flickered commander comes back at the end step (the command zone question defaults to no), experience counters', () => {
+  let s = table([{ hand: ['Flickerwisp'], battlefield: lands('Plains', 3), commander: 'Grizzly Bears' }, {}]);
+  const cmd = move(s, find(s, 'Grizzly Bears', 'command'), 'battlefield', { ctrl: 0 }).id;
+  s.objs[cmd].since = -1;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Flickerwisp') });
+  s = passRound(s); // Flickerwisp resolves, its trigger asks for the target
+  while (s.decision?.ask.target !== true) s = s.decision ? answerDefault(s) : passRound(s);
+  s = answer(s, [cmd]);
+  s = passRound(s);
+  assert.equal(s.decision?.ask.kind, 'yesno', 'may go to the command zone');
+  assert.equal(s.decision.ask.default, false, 'but it comes back');
+  while (s.turn.n < 2) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(all(s, 'Grizzly Bears', 'battlefield').length, 1);
+
+  const k = table([{ battlefield: ['Katara, Waterbending Master'] }, {}]);
+  k.players[0].counters = { Experience: 2 };
+  assert.equal(amount(k, { ctrl: 0, src: find(k, 'Katara, Waterbending Master') }, 'Count$YourCountersExperience'), 2);
+});

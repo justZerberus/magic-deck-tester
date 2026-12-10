@@ -1005,7 +1005,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
       case 'T': tap(s, o.id); break;
       case 'Q': untap(s, o.id); break;
       case 'PayLife': loseLife(s, seat, n); break; // 119.4
-      case 'PayEnergy': s.players[seat].counters.ENERGY -= n; break;
+      case 'PayEnergy': { const c = (s.players[seat].counters ||= {}); c.ENERGY = (c.ENERGY || 0) - n; break; } // paying {E}0 without any energy
       case 'SubCounter': o.counters[part.counter] -= n; break;
       case 'RemoveAnyCounter': for (let i = 0; i < n; i++) { // one at a time: from which permanent, then which kind
         const opts = counterHolders(s, seat, part, src);
