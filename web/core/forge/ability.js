@@ -25,7 +25,7 @@ export function effect(api, paramNames, fn) {
 }
 
 // Parameters every effect understands (handled here).
-support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription']
+support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || null;
@@ -118,8 +118,11 @@ function optionsOf(s, sa, p, targeting) {
   const refs = [...living(s).map(playerRef), ...ids];
   return refs.filter(r => r !== sa.self && valid(s, r, p.ValidTgts, sa) && (!targeting || canTarget(s, r, sa))
     && (!p.TargetValidTargeting || Object.values(s.objs[r]?.targets || {}).flat().some(t => valid(s, t, p.TargetValidTargeting, sa))) // "target spell that targets you"
-    && (!p.TargetsWithControllerProperty || ctrlProperty(s, r, p.TargetsWithControllerProperty)));
+    && (!p.TargetsWithControllerProperty || ctrlProperty(s, r, p.TargetsWithControllerProperty))
+    && (!p.TargetsWithDefinedController || (!isPlayerRef(r) && definedSeats(s, sa, p.TargetsWithDefinedController).includes(s.objs[r].zone === 'battlefield' ? s.objs[r].ctrl : s.objs[r].owner))));
 }
+/** Seats named by a Defined$ (players, or the controllers of objects): "target creature that player controls". */
+const definedSeats = (s, sa, d) => defined(s, sa, d).map(r => (isPlayerRef(r) ? seatOf(r) : (obj(s, r) || s.lki[r])?.ctrl)).filter(x => x != null);
 /** "with mana value less than or equal to the number of cards in its controller's graveyard" (Drown in the Loch). */
 function ctrlProperty(s, r, prop) {
   const m = prop.match(/^(cmc|power)(EQ|NE|LT|LE|GT|GE)CardsInGraveyard$/);
@@ -152,7 +155,8 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null) {
     const cmcs = v => v.map(r => (isPlayerRef(r) ? null : ch(s, s.objs[r]).cmc)); // "each with a different mana value" (Agadeem's Awakening)
     const together = v => (p.TargetsWithSameController && new Set(ctrls(v)).size > 1 ? 'Die Ziele müssen denselben Beherrscher haben'
       : (p.TargetsWithDifferentControllers || p.TargetsForEachPlayer) && new Set(ctrls(v)).size < v.length ? 'Die Ziele müssen verschiedene Beherrscher haben'
-        : p.TargetsWithDifferentCMC && new Set(cmcs(v)).size < v.length ? 'Die Ziele brauchen verschiedene Manawerte' : null);
+        : p.TargetsWithDifferentCMC && new Set(cmcs(v)).size < v.length ? 'Die Ziele brauchen verschiedene Manawerte'
+          : p.TargetsWithSameCreatureType && !shareCreatureType(s, v) ? 'Die Ziele müssen einen Kreaturtyp gemeinsam haben' : null);
     const fit = v => { // a valid default: as many targets as v, filled up from the other options
       if (!together(v)) return v;
       const out = [];
@@ -167,6 +171,13 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null) {
   sa.chain = [];
   const spell = sa.id != null && s.objs[sa.id] && !s.objs[sa.id].ability;
   for (const r of new Set(Object.values(sa.targets).flat())) s.events.push({ type: 'BecomesTarget', target: r, source: sa.src, sa: sa.id, spell }); // 115.10, ward
+}
+
+/** Do these objects share a creature type (changelings have all of them, 702.73a)? */
+function shareCreatureType(s, v) {
+  let common = null;
+  for (const r of v) { const c = ch(s, s.objs[r]); if (!c.keywords.includes('Changeling')) common = common ? common.filter(x => c.subtypes.includes(x)) : c.subtypes; }
+  return common == null || common.length > 0;
 }
 
 /** 601.2d: the player divides the amount among the targets as they're chosen, at least one each. */

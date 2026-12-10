@@ -3671,3 +3671,23 @@ test('blocks: "as long as it\'s blocking a Goblin" (valid blockingValid, Sting)'
   s = answer(s, [{ id: bears, attacker: goblin }]);
   assert.ok(ch(s, s.objs[bears]).keywords.includes('First Strike'));
 });
+
+test('blocks: "target creature that player controls", "two targets that share a creature type" (TargetsWithDefinedController, TargetsWithSameCreatureType)', () => {
+  let s = table([{ battlefield: ['Grenzo, Havoc Raiser'] }, { battlefield: ['Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'begincombat' });
+  const grenzo = find(s, 'Grenzo, Havoc Raiser');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: grenzo, target: 'p1' }]);
+  for (let i = 0; i < 40 && s.turn.step !== 'end'; i++) {
+    const q = s.decision?.ask;
+    assert.ok(!q?.target, 'one possible target: no question');
+    if (q?.kind === 'blockers') s = answer(s, []);
+    else if (q?.options?.some(o => o.label?.startsWith('Goad'))) s = answer(s, [q.options.find(o => o.label.startsWith('Goad')).i]);
+    else s = q ? answerDefault(s) : pass(s);
+  }
+  assert.ok(s.log.includes('Grizzly Bears wird aufgestachelt'), 'only the damaged player\'s creature');
+  s = table([{ battlefield: ['Secret Tunnel', 'Grizzly Bears', 'Hill Giant', 'Runeclaw Bear', ...lands('Island', 4)] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Secret Tunnel') && a.ab === 'A1'));
+  assert.throws(() => answer(s, [find(s, 'Grizzly Bears'), find(s, 'Hill Giant')]), /Kreaturtyp/);
+  s = answer(s, [find(s, 'Grizzly Bears'), find(s, 'Runeclaw Bear')]);
+  assert.equal(s.stack.length, 1);
+});
