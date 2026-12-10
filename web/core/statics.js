@@ -175,6 +175,7 @@ layers.apply = (s, o, c) => {
   const kwc = KEYWORD_COUNTERS.filter(k => o.counters?.[k] > 0);
   // shortcut: keyword counters get the object's timestamp, not each counter's own (613.7); upgrade if "loses flying" vs a later flying counter matters
   if (kwc.length) mods.push({ ts: o.ts ?? 0, mod: { AddKeyword: kwc } }); // 122.1b: a keyword counter gives the object that keyword
+  if (o.impending && o.counters?.TIME > 0) mods.push({ ts: o.ts ?? 0, mod: { RemoveType: ['Creature'] } }); // 702.176a: not a creature while it has a time counter
   if (o.copyMod) mods.push({ ts: -1, mod: o.copyMod }); // 707.9b: part of the copiable values, so before every other effect of its layer
   if (o.attachedTo != null && typeof o.attachedTo === 'number' && c.keywords.some(k => k.startsWith('Reconfigure:'))) mods.push({ ts: Infinity, mod: { RemoveType: ['Creature'] } }); // 702.151b
   const r = applyMods(c, mods, o.counters);

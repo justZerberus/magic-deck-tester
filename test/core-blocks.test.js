@@ -3432,3 +3432,17 @@ test('blocks: earthbend (701.66a): a 0/0 land creature with haste and counters t
   const back = all(s, 'Forest', 'battlefield').find(id => s.objs[id].tapped && !s.objs[id].counters?.P1P1);
   assert.ok(back != null && !ch(s, s.objs[back]).types.includes('Creature'), 'tapped, a land again');
 });
+
+test('blocks: impending (702.176a): time counters, not a creature, one counter off at your end step', () => {
+  let s = table([{ hand: ['Overlord of the Hauntwoods'], battlefield: lands('Forest', 3), library: lands('Forest', 5) }, { library: lands('Island', 5) }]);
+  const a = legalActions(s, 0).find(x => x.type === 'cast' && x.alt === 'Impending');
+  assert.ok(a, 'castable for its impending cost');
+  s = act(s, 0, a);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  const o = () => s.objs[find(s, 'Overlord of the Hauntwoods')];
+  assert.equal(o().counters.TIME, 4);
+  assert.ok(!ch(s, o()).types.includes('Creature') && ch(s, o()).types.includes('Enchantment'));
+  assert.equal(all(s, 'Everywhere', 'battlefield').length, 1, 'its enter trigger still works');
+  s = toStep(s, 1, 'upkeep');
+  assert.equal(o().counters.TIME, 3);
+});

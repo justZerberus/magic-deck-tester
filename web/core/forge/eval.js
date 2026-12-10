@@ -30,6 +30,7 @@ const PROPS = {
   IsSolved: (s, o) => !!o.solved, // 702.169
   harnessed: (s, o) => !!o.harnessed,
   escaped: (s, o) => !!o.escaped, // 702.138c
+  impending: (s, o) => !!o.impending, // 702.176a
   cmcEven: (s, o, c) => c.cmc % 2 === 0, cmcOdd: (s, o, c) => c.cmc % 2 === 1,
   hasManaAbility: (s, o) => (def(o.def)?.faces[o.face || 0]?.abilities || []).some(a => /^Mana/.test(a.AB || '')), // shortcut: printed mana abilities only, not granted ones
   foretold: (s, o) => o.foretold != null, // 702.143
