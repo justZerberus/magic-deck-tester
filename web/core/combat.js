@@ -89,7 +89,7 @@ export function declareAttackers(s) {
       s.pending.push({ src: sa.src, ctrl: a, def: sa.def, face: sa.faceIndex, key: 'immediate', exec: st.Trigger, svars: sa.svars, data: null, remembered: [] });
   for (const { id, target } of decl) s.combat.attackers[id] = { target: isPlayerRef(target) ? target : +target, blockers: [], blocked: false };
   const before = new Set((thisTurn(s).attacked || []).map(([id]) => id));
-  (thisTurn(s).attacked ||= []).push(...decl.map(d => [+d.id, a])); // Count$AttackersDeclared
+  (thisTurn(s).attacked ||= []).push(...decl.map(d => [+d.id, a, defenderOf(s, s.combat.attackers[d.id].target)])); // [attacker, attacking player, defending player]: Count$AttackersDeclared, OpponentsAttackedThisTurn
   const defenders = [...new Set(decl.map(({ id }) => defenderOf(s, s.combat.attackers[id].target)).filter(d => d != null))];
   for (const { id, target } of decl) s.events.push({ type: 'Attacks', defenders, attacker: +id, target: s.combat.attackers[id].target, defender: defenderOf(s, s.combat.attackers[id].target), count: decl.length, first: !before.has(+id), firstCombat: (thisTurn(s).combats || 1) === 1 }); // 508.1m
   if (decl.length) {

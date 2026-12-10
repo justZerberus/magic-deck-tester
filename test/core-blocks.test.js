@@ -4183,3 +4183,10 @@ test('blocks: TriggerRemembered$CardManaCost, defined:Discarded (Argentum Mastic
   assert.ok(find(s, 'Argentum Masticore', 'battlefield') && find(s, 'Grizzly Bears', 'graveyard'));
   assert.ok(find(s, 'Llanowar Elves', 'graveyard') && find(s, 'Serra Angel', 'battlefield'), 'only mana value 2 or less');
 });
+
+test('blocks: PlayerCountPropertyYou$OpponentsAttackedThisTurn (Fast Forward costs {1} less per opponent attacked)', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Llanowar Elves', 'Savannah Lions'] }, {}, {}], { step: 'begincombat' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }, { id: find(s, 'Llanowar Elves'), target: 'p2' }, { id: find(s, 'Savannah Lions'), target: 'p2' }]);
+  assert.equal(amount(s, { ctrl: 0, svars: {} }, 'PlayerCountPropertyYou$OpponentsAttackedThisTurn'), 2);
+});
