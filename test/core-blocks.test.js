@@ -4190,3 +4190,11 @@ test('blocks: PlayerCountPropertyYou$OpponentsAttackedThisTurn (Fast Forward cos
   s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }, { id: find(s, 'Llanowar Elves'), target: 'p2' }, { id: find(s, 'Savannah Lions'), target: 'p2' }]);
   assert.equal(amount(s, { ctrl: 0, svars: {} }, 'PlayerCountPropertyYou$OpponentsAttackedThisTurn'), 2);
 });
+
+test('blocks: ChoosePlayer Random (Indoraptor: an opponent chosen at random takes damage)', () => {
+  let s = table([{ battlefield: ['Indoraptor, the Perfect Hybrid', 'Prodigal Pyromancer'] }, {}, {}], { step: 'main1' });
+  s.objs[find(s, 'Indoraptor, the Perfect Hybrid')].counters = { P1P1: 2 };
+  dealDamage(s, find(s, 'Prodigal Pyromancer'), find(s, 'Indoraptor, the Perfect Hybrid'), 1);
+  s = drain(s);
+  assert.equal(s.players[1].life + s.players[2].life, 75, 'one opponent took 5, nobody was asked to pick');
+});

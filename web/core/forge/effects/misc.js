@@ -167,11 +167,11 @@ effect('NameCard', ['Defined', 'ValidCards', 'ValidDescription', 'AtRandom', 'Ch
   log(s, `${pl.name} nennt ${name}`);
 });
 
-effect('ChoosePlayer', ['Defined', 'Choices', 'RememberChosen', 'ChoiceTitle'], (s, sa, p) => {
+effect('ChoosePlayer', ['Defined', 'Choices', 'RememberChosen', 'ChoiceTitle', 'Random'], (s, sa, p) => {
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
   const opts = living(s).map(playerRef).filter(r => !p.Choices || valid(s, r, p.Choices, sa));
   if (!opts.length) return;
-  const [r] = ask(s, { seat, kind: 'choose', prompt: 'Spieler wählen', options: opts, min: 1, max: 1, default: opts.slice(0, 1) });
+  const [r] = p.Random ? [opts[int(s, opts.length)]] : ask(s, { seat, kind: 'choose', prompt: 'Spieler wählen', options: opts, min: 1, max: 1, default: opts.slice(0, 1) }); // "an opponent chosen at random"
   setChosen(s, sa, 'player', r);
   if (p.RememberChosen) sa.remembered.push(r);
   log(s, `${s.players[seat].name} wählt ${s.players[seatOf(r)].name}`);
