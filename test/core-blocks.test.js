@@ -4127,3 +4127,20 @@ test('blocks: Count$Presence_Dragon (Draconic Roar: revealed a Dragon or control
   assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
   assert.equal(s.players[1].life, 37);
 });
+
+test('blocks: Champion (702.72a: exile another Goblin or sacrifice it; it returns when the champion leaves; Boggart Mob)', () => {
+  let s = table([{ hand: ['Boggart Mob', 'Boggart Mob'], battlefield: [...lands('Swamp', 8), 'Goblin Guide'] }, {}], { step: 'main1' });
+  const mobs = zone => all(s, 'Boggart Mob').filter(id => s.objs[id].zone === zone);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = resolve(s);
+  assert.equal(mobs('battlefield').length, 1);
+  assert.ok(find(s, 'Goblin Guide', 'exile'), 'the Goblin is exiled');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = resolve(s);
+  assert.equal(mobs('exile').length, 1, 'the second Mob exiles the only other Goblin: the first Mob');
+  assert.ok(find(s, 'Goblin Guide', 'battlefield'), 'the first Mob left, so its Goblin returns');
+  destroy(s, mobs('battlefield')[0]);
+  s = drain(s);
+  assert.equal(mobs('battlefield').length, 1, 'the first Mob returns (a new object, 400.7) …');
+  assert.ok(find(s, 'Goblin Guide', 'exile'), '… and champions the Goblin Guide again');
+});
