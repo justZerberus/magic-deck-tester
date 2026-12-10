@@ -185,6 +185,7 @@ export function sacrifice(s, id) {
   if (!o || o.zone !== 'battlefield' || !canSacrifice(s, id)) return null;
   const n = move(s, id, 'graveyard');
   s.events.push({ type: 'Sacrificed', id: n?.id, old: id, player: o.ctrl });
+  (thisTurn(s).sacrificed ||= []).push([o.ctrl, id]);
   return n;
 }
 
@@ -200,7 +201,7 @@ export function becomeMonarch(s, seat) {
 export function discard(s, id) { // 701.9
   const o = s.objs[id];
   const n = move(s, id, o.zone === 'hand' && hasKw(ch(s, o), 'Madness') ? 'exile' : 'graveyard'); // 702.35a: discarded into exile; its trigger offers the cast
-  if (n) { n.discarded = s.turn.n; s.events.push({ type: 'Discarded', id: n.id, player: o.owner }); } // mayhem: "if you discarded it this turn"
+  if (n) { n.discarded = s.turn.n; s.players[o.owner].discards = (s.players[o.owner].discards || 0) + 1; s.events.push({ type: 'Discarded', id: n.id, player: o.owner }); } // mayhem: "if you discarded it this turn"
   return n;
 }
 

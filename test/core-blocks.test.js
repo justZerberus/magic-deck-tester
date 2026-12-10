@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
 import { ch, thisTurn } from '../web/core/state.js';
-import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill } from '../web/core/ops.js';
+import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill, sacrifice } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { valid, amount, defined } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
@@ -3919,4 +3919,15 @@ test('blocks: blight as a cost (701.68a, Boggart Mischief) and "deals N damage t
   while (s.decision || s.stack.length) s = s.decision?.seat === 1 && s.decision.ask.kind === 'yesno' ? answer(s, true) : s.decision ? answerDefault(s) : pass(s);
   assert.ok(find(s, 'Grizzly Bears', 'battlefield'), 'its controller took the damage instead');
   assert.equal(s.players[1].life, 35);
+});
+
+test('blocks: "for each artifact you sacrificed this turn", "cards you discarded this turn" (SacrificedThisTurn, CardsDiscardedThisTurn)', () => {
+  let s = table([{ hand: ['Island', 'Island'], battlefield: ['Ornithopter', 'Grizzly Bears', 'Sol Ring'] }, {}], { step: 'main1' });
+  const n = expr => amount(s, { ctrl: 0, src: find(s, 'Grizzly Bears'), svars: { X: expr }, remembered: [] }, 'X');
+  sacrifice(s, find(s, 'Ornithopter'));
+  sacrifice(s, find(s, 'Sol Ring'));
+  assert.equal(n('PlayerCountPropertyYou$SacrificedThisTurn Artifact'), 2);
+  assert.equal(n('PlayerCountPropertyYou$SacrificedThisTurn Creature'), 1, 'an artifact creature');
+  discard(s, s.players[0].hand[0]);
+  assert.equal(n('PlayerCountPropertyYou$CardsDiscardedThisTurn'), 1);
 });

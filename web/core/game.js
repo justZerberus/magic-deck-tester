@@ -255,7 +255,7 @@ function beginTurn(s) {
   t.lastSpells = s.players.map(p => p.spells || 0); // "spells cast last turn" (werewolves)
   if (t.n > 1 && s.dayNight === 'day' && !t.lastSpells[prev]) setDayTime(s, 'night'); // 732.2a
   else if (t.n > 1 && s.dayNight === 'night' && t.lastSpells[prev] >= 2) setDayTime(s, 'day'); // 732.2b
-  for (const p of s.players) { p.drawn = 0; p.gained = 0; p.lostLife = 0; p.spells = 0; }
+  for (const p of s.players) { p.drawn = 0; p.gained = 0; p.lostLife = 0; p.spells = 0; p.discards = 0; }
   s.lki = {};
   s.events.push({ type: 'NewTurn', player: t.active });
   s.combat = null;
