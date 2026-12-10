@@ -73,7 +73,7 @@ export const hooks = { moving: null, entering: null, damage: null, lifeLocked: n
 export function move(s, id, to, opts = {}) {
   const o = s.objs[id];
   if (!o) return null;
-  if (o.zone === 'stack' && (o.alt === 'Flashback' || o.alt === 'Harmonize' || o.aftermath) && to !== 'stack') to = 'exile'; // 702.34a, 702.127a
+  if (o.zone === 'stack' && (o.alt === 'Flashback' || o.alt === 'Harmonize' || o.alt === 'Jump-start' || o.aftermath) && to !== 'stack') to = 'exile'; // 702.34a, 702.127a, 702.133a
   if (o.zone === 'stack' && o.exileInstead && to === 'graveyard') to = 'exile'; // "if that spell would be put into your graveyard, exile it instead"; shortcut: only as it leaves the stack, not later that turn
   // 903.9b: a commander that would go to its owner's hand or library may go to the command zone instead
   if ((to === 'hand' || to === 'library') && isCommander(s, o) && o.zone !== 'command' &&

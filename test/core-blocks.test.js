@@ -3983,3 +3983,13 @@ test('blocks: For Mirrodin! (702.163a, Barbed Batterfist) and ravenous (702.156a
   assert.equal(s.objs[find(s, 'Aberrant', 'battlefield')].counters.P1P1, 5);
   assert.equal(s.players[0].hand.length, hand, 'drew a card (X ≥ 5)');
 });
+
+test('blocks: jump-start: cast from the graveyard by also discarding a card, then exiled (702.133a, Radical Idea)', () => {
+  let s = table([{ hand: ['Forest'], graveyard: ['Radical Idea'], battlefield: lands('Island', 2), library: lands('Island', 3) }, {}], { step: 'main1' });
+  const js = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Jump-start');
+  assert.ok(js);
+  s = resolve(act(s, 0, js));
+  assert.ok(find(s, 'Forest', 'graveyard'), 'discarded');
+  assert.ok(find(s, 'Radical Idea', 'exile'));
+  assert.equal(s.players[0].hand.length, 1, 'drew a card');
+});
