@@ -553,7 +553,8 @@ effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'C
 /** 707.10: put copies of a spell or ability on the stack; with MayChooseTarget the copy's controller may choose new targets (707.10c). */
 effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller', 'Optional', 'UnlessAI'], (s, sa, p) => { // UnlessAI$: a hint for Forge's AI
   const to = playerOf(s, sa, p.Controller), n = amount(s, sa, p.Amount ?? 1);
-  if (p.Optional === 'True' && !ask(s, { seat: to, kind: 'yesno', prompt: 'Kopieren?', default: true })) return;
+  // a copy that may copy itself again (Chain of Smog) defaults to no, so default answers end the chain
+  if (p.Optional === 'True' && !ask(s, { seat: to, kind: 'yesno', prompt: 'Kopieren?', default: !s.objs[sa.id]?.copy })) return;
   for (const id of affectedObjects(s, sa, p)) {
     const o = s.objs[id];
     if (o?.zone !== 'stack') continue;

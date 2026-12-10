@@ -1048,7 +1048,7 @@ function payable(s, seat, parts, src, spell) {
       case 'Crew': if (crewPower(s, seat, src, costChoices(s, seat, x, me)) < num(x.n)) return false; break; // 702.122a
       case 'ExileFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
-      case 'tapXType': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
+      case 'tapXType': if (costChoices(s, seat, x, me).filter(id => id !== src || !parts.some(c => c.kind === 'T')).length < num(x.n)) return false; break; // {T} taps the source already (Heap Gate)
       case 'ExileFromHand': case 'Reveal': if (x.self ? o?.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'Draw': break; // 119? drawing from an empty library is allowed (704.5b later)
       case 'Mill': if (p.library.length < num(x.n)) return false; break; // 701.17b: not with fewer cards in the library

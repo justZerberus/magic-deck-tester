@@ -3054,3 +3054,16 @@ test('blocks: monocolored hybrid {2/B} costs and a minimum number of modes from 
   assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === bq), 'three Swamps pay {2/B}{2/B}{2/B}');
   assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Inscription of Abundance')), 'MinCharmNum$ X');
 });
+
+test('blocks: tapping another Gate is not offered with only the source itself; a chain copy ends with default answers (Heap Gate, Chain of Smog)', () => {
+  const h = table([{ battlefield: ['Heap Gate', ...lands('Forest', 2)] }, {}]);
+  const gate = find(h, 'Heap Gate');
+  assert.ok(!legalActions(h, 0).some(a => a.type === 'activate' && a.id === gate && !a.mana), 'Heap Gate taps for {T}, no other Gate');
+
+  let s = table([{ hand: ['Chain of Smog', ...lands('Island', 3)], battlefield: lands('Swamp', 2) }, { hand: lands('Island', 4) }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Chain of Smog') });
+  let steps = 0;
+  while ((s.stack.length || s.decision) && steps++ < 50) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(steps < 50, 'the chain ends');
+  assert.ok(s.players[1].hand.length <= 2, 'the target discarded');
+});
