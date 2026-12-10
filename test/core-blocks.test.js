@@ -3715,3 +3715,21 @@ test('blocks: mayhem: cast from the graveyard if you discarded it this turn (702
   s.objs[id].discarded = 0; // discarded in an earlier turn
   assert.ok(!legalActions(s, 0).some(a => a.type === 'cast' && a.id === id));
 });
+
+test('blocks: sneak: in your declare blockers step, return an unblocked attacker and cast this; it enters tapped and attacking (702.190)', () => {
+  let s = table([{ hand: ['Foot Ninjas'], battlefield: ['Grizzly Bears', ...lands('Plains', 4)] }, {}], { step: 'begincombat' });
+  const bears = find(s, 'Grizzly Bears');
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'), 'not before blockers');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bears, target: 'p1' }]);
+  while (s.turn.step !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  const sneak = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Sneak');
+  assert.ok(sneak);
+  s = act(s, 0, sneak);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  const ninjas = find(s, 'Foot Ninjas', 'battlefield');
+  assert.ok(find(s, 'Grizzly Bears', 'hand'));
+  assert.ok(s.objs[ninjas].tapped && s.combat.attackers[ninjas]?.target === 'p1', 'tapped and attacking the same player');
+  while (s.turn.step !== 'main2') s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 35);
+});

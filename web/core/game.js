@@ -11,7 +11,7 @@ import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases } from 
 import { cantUntap, skipsStep, skipsExtraTurn } from './replace.js';
 import { activationLimit, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
-import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
+import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
 import { parseCost, manaOf, tapsSelf, COST_KINDS } from './costs.js';
 import { manual, editError, applyEdits } from './manual.js';
@@ -404,7 +404,7 @@ function castable(s, seat, o, opt, may) {
   if (opt.alt === 'Spectacle' && !opponents(s, seat).some(x => s.players[x].lostLife > 0)) return false; // 702.137a: an opponent lost life this turn
   if (cantBeCast(s, seat, o.id)) return false; // 101.2
   const face = def(o.def).faces[opt.face];
-  if (!timingOk(s, seat, o, face)) return false;
+  if (opt.alt === 'Sneak' ? !(s.turn.step === 'blockers' && s.turn.active === seat && !splitSecond(s)) : !timingOk(s, seat, o, face)) return false; // 702.190a: in your declare blockers step
   if (/^S\d+$/.test(opt.alt || '') && !altCostUsable(s, seat, o.id, face.statics[+opt.alt.slice(1)])) return false;
   let parts = spellParts(s, seat, o, face, opt, may);
   if (face.keywords.includes('Delve')) parts = reduceGeneric(parts, s.players[seat].graveyard.length); // 702.66a
@@ -972,6 +972,7 @@ function resolveTop(s) {
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
     if (n && so.alt === 'Dash') { s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null }); atEOT(s, sa, 'Hand', [n.id]); } // 702.109a
     if (n && so.alt === 'Warp') atEOT(s, sa, 'Warp', [n.id]); // 702.185a
+    if (n && so.alt === 'Sneak') { n.tapped = true; enterAttacking(s, n.id, so.ctrl, so.returned?.[0]?.target, true); } // 702.190b: tapped and attacking what the returned creature attacked
     if (n && so.alt === 'Blitz') { // 702.152a: haste, "when it dies, draw a card", sacrificed at the next end step
       const dies = svarParams(`Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ BlitzDraw | TriggerDescription$ Blitz: stirbt sie, ziehst du eine Karte.`);
       s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'], AddTrigger: [{ key: 'G:BlitzDies', params: dies, svars: { BlitzDraw: 'DB$ Draw | Defined$ You | NumCards$ 1' }, src: n.id }] }, until: null });
