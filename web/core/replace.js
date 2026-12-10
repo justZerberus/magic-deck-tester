@@ -141,7 +141,12 @@ hooks.entering = (s, n, from) => {
   }
   applyAll(s, n, entering().filter(c => !list.some(x => x.k === c.k)), apply); // made by an "as it enters" choice (Spark Double's extra counter, 614.12)
   if (n.def !== before) Object.assign(n.counters, entryCounters(s, n)); // entered as a copy of a planeswalker (707.9)
-  if (ch(s, n).subtypes.includes('Saga')) addCounters(s, n.id, 'LORE', 1); // 715.3a
+  if (ch(s, n).subtypes.includes('Saga')) { // 715.3a; 702.155b read ahead: enters with a chosen number of lore counters
+    const last = ch(s, n).keywords.includes('Read ahead') ? +(ch(s, n).keywords.find(k => k.startsWith('Chapter:'))?.split(':')[1] || 1) : 1;
+    const lore = last > 1 ? ask(s, { seat: n.ctrl, kind: 'number', prompt: `${ch(s, n).name}: mit welchem Kapitel beginnen? (Vorauslesen)`, min: 1, max: last, default: 1 }) : 1;
+    if (last > 1) n.readAhead = s.turn.n;
+    addCounters(s, n.id, 'LORE', lore);
+  }
   for (const k of ch(s, n).keywords) { // 702.54a bloodthirst N: enters with N +1/+1 counters if an opponent was dealt damage this turn
     const [name, num] = k.split(':');
     if (name === 'Graft') guard(s, n, () => addCounters(s, n.id, 'P1P1', +num || 1)); // 702.58a: enters with N +1/+1 counters

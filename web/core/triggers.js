@@ -164,7 +164,7 @@ mode('Countered', ['ValidCard', 'ValidCause', 'ValidSA'], 'Countered', (s, t, ev
 // CounterAmount$ EQ12: one of the counter totals passed on the way (Forge counts each counter added).
 const passes = (ev, spec) => { const cmp = CMP[spec.slice(0, 2)], n = +spec.slice(2); for (let k = ev.total - ev.amount + 1; k <= ev.total; k++) if (cmp(k, n)) return true; return false; };
 mode('CounterAdded', ['ValidCard', 'CounterType', 'CounterAmount'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind)
-  && (!t.Chapter || (ev.total - ev.amount < t.Chapter && t.Chapter <= ev.total)) && (!t.CounterAmount || passes(ev, t.CounterAmount)) ? { Card: [ev.card], Amount: ev.amount } : null)); // 715.2c: chapters passed
+  && (!t.Chapter || (ev.total - ev.amount < t.Chapter && t.Chapter <= ev.total && !(s.objs[ev.card]?.readAhead === s.turn.n && ev.total !== t.Chapter))) && (!t.CounterAmount || passes(ev, t.CounterAmount)) ? { Card: [ev.card], Amount: ev.amount } : null)); // 715.2c: chapters passed; 702.155a read ahead: only the chosen chapter the turn it entered
 mode('CounterAddedOnce', ['ValidCard', 'CounterType', 'ValidSource'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) && (!t.ValidSource || v(s, playerRef(ev.by), t.ValidSource, ctx))
   ? { Card: [ev.card], Amount: ev.amount, Source: [playerRef(ev.by)] } : null)); // "whenever you put one or more counters"
 mode('LandPlayed', ['ValidCard'], 'LandPlayed', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));

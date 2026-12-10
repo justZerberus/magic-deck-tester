@@ -4257,3 +4257,18 @@ test('blocks: cost XMin1 ("X can\'t be 0": Lair of the Hydra)', () => {
   s = act(s, 0, act2);
   assert.equal(s.decision.ask.min, 1);
 });
+
+test('blocks: Read ahead (702.155: enter with a chosen chapter, earlier chapters don\'t trigger; Founding the Third Path)', () => {
+  let s = table([{ hand: ['Founding the Third Path', 'Opt'], battlefield: lands('Island', 2), library: ['Island', 'Island', 'Island', 'Island', 'Island'] }, { library: ['Island', 'Island', 'Island', 'Island', 'Island'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Founding the Third Path')));
+  while (!s.decision) s = pass(s);
+  assert.equal(s.decision.ask.kind, 'number');
+  assert.equal(s.decision.ask.max, 3);
+  s = answer(s, 2);
+  const before = s.log.length;
+  s = resolve(s);
+  const saga = find(s, 'Founding the Third Path', 'battlefield');
+  assert.equal(s.objs[saga].counters.LORE, 2);
+  assert.ok(find(s, 'Opt', 'hand'), 'chapter I (cast an instant for free) did not trigger');
+  assert.equal(s.log.slice(before).filter(l => /Auslöser/.test(l)).length, 1, 'only chapter II');
+});
