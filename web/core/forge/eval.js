@@ -92,7 +92,7 @@ const PROPS = {
   blocking: (s, o) => !!s.combat?.blockers[o.id],
   Attached: (s, o, c, sa) => o.attachedTo != null && o.attachedTo === sa.src, // attached to the source (Forge CardProperty)
   equipped: (s, o) => s.battlefield.some(id => s.objs[id].attachedTo === o.id && ch(s, s.objs[id]).subtypes.includes('Equipment')),
-  EnchantedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
+  EnchantedBy: (s, o, c, sa, arg) => (arg ? (o.lki ? o.attachedBy || [] : Object.values(s.objs).filter(a => a.attachedTo === o.id && a.zone === 'battlefield').map(a => a.id)).some(a => valid(s, a, arg, sa)) : s.objs[sa.src]?.attachedTo === o.id), // "EnchantedBy Aura.YouCtrl": an Aura you control is (was) attached to it
   EquippedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
   AttachedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
   AttachedTo: (s, o, c, sa, arg) => o.attachedTo != null && (arg ? !isPlayerRef(o.attachedTo) && valid(s, o.attachedTo, arg, sa) : o.attachedTo === sa.src), // "AttachedTo Creature"

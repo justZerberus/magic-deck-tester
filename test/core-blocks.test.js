@@ -3950,3 +3950,12 @@ test('blocks: targets with total mana value 3 or less (MaxTotalTargetCMC, Patch 
   s = resolve(answer(s, [bears, gob]));
   assert.ok(find(s, 'Grizzly Bears', 'battlefield') && find(s, 'Raging Goblin', 'battlefield'));
 });
+
+test('blocks: "if an Aura you controlled was attached to it" (EnchantedBy Aura.YouCtrl via last known information, Dawn Evangel)', () => {
+  let s = table([{ battlefield: ['Dawn Evangel', 'Grizzly Bears', 'Rancor'], graveyard: ['Llanowar Elves'] }, {}], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  s.objs[find(s, 'Rancor')].attachedTo = bears;
+  destroy(s, bears);
+  s = drain(s);
+  assert.ok(find(s, 'Llanowar Elves', 'hand'), 'returned to hand');
+});
