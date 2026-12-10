@@ -154,10 +154,10 @@ function Blockers({ v, q, answer }) {
   const attackers = [...new Set(q.options.flatMap(o => o.attackers).map(String))].map(Number);
   const [cur, setCur] = useState(attackers[0]);
   const blocking = id => decl.find(x => same(x.id, id))?.attacker;
-  const flip = id => {
-    const o = q.options.find(x => same(x.id, id));
-    if (blocking(id) != null && same(blocking(id), cur)) setDecl(decl.filter(x => !same(x.id, id)));
-    else if (o.attackers.some(a => same(a, cur))) setDecl([...decl.filter(x => !same(x.id, id)), { id, attacker: cur }]);
+  const flip = id => { // a creature that can block more than one attacker keeps its other blocks
+    const o = q.options.find(x => same(x.id, id)), mine = decl.filter(x => same(x.id, id));
+    if (mine.some(x => same(x.attacker, cur))) setDecl(decl.filter(x => !(same(x.id, id) && same(x.attacker, cur))));
+    else if (o.attackers.some(a => same(a, cur))) setDecl([...(mine.length < (o.max || 1) ? decl : decl.filter(x => !same(x.id, id))), { id, attacker: cur }]);
   };
   const n = a => decl.filter(x => same(x.attacker, a)).length;
   return html`<p class="muted">Angreifer antippen, dann die Kreaturen, die ihn blocken.</p>

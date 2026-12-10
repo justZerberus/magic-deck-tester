@@ -2480,3 +2480,17 @@ test('blocks: splice onto Arcane (702.47, Desperate Ritual + Glacial Ray): the s
   assert.equal(s.objs[find(s, 'Glacial Ray')].zone, 'hand', 'stays in hand');
   assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 4, '{1}{R} + {1}{R}');
 });
+
+test('blocks: a creature that can block an additional creature (509.1a, Palace Guard: CanBlockAny) divides its damage (510.1d)', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Llanowar Elves', 'Runeclaw Bear'] }, { battlefield: ['Palace Guard'] }], { step: 'begincombat' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  const [bears, elves, rune] = ['Grizzly Bears', 'Llanowar Elves', 'Runeclaw Bear'].map(n => find(s, n)), guard = find(s, 'Palace Guard');
+  s = answer(s, [bears, elves, rune].map(id => ({ id, target: 'p1' })));
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [bears, elves, rune].map(attacker => ({ id: guard, attacker })));
+  while (s.decision?.ask.kind !== 'damage') s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision.ask.recipients.map(Number).sort(), [bears, elves, rune].sort());
+  s = answer(s, { [elves]: 1 });
+  assert.equal(s.players[1].life, 40, 'all three blocked');
+  assert.equal(s.objs[find(s, 'Llanowar Elves', 'graveyard')].zone, 'graveyard');
+});

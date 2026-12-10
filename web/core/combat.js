@@ -99,6 +99,9 @@ function payAttackTaxes(s, a, decl) {
   return false;
 }
 
+/** The attackers creature id blocks (509.1a: more than one if it can block additional creatures). */
+export const blocked = (s, id) => Object.entries(s.combat?.attackers || {}).filter(([, a]) => a.blockers.includes(+id)).map(([k]) => +k);
+
 /** Can blocker b block attacker a? (509.1a/b: flying 702.9b, reach, protection 702.16f, menace checked as a whole) */
 export function canBlock(s, b, a) {
   const bc = ch(s, b), ac = ch(s, a);
@@ -123,13 +126,14 @@ export function declareBlockers(s) {
     const mine = Object.entries(s.combat.attackers).filter(([, a]) => defenderOf(s, a.target) === d).map(([id]) => +id);
     if (!mine.length) continue;
     const opts = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === d)
-      .map(o => ({ id: o.id, attackers: mine.filter(a => canBlock(s, o, s.objs[a])) })).filter(o => o.attackers.length);
+      .map(o => ({ id: o.id, attackers: mine.filter(a => canBlock(s, o, s.objs[a])), max: Math.min(99, 1 + (ch(s, o).extraBlocks || 0)) })).filter(o => o.attackers.length); // max: how many it may block
     if (!opts.length) continue;
     const req = requirements(s, opts, mine);
     const decl = ask(s, { seat: d, kind: 'blockers', prompt: 'Blocker bestimmen', options: opts, default: req.forced,
       validate: v => {
         if (!Array.isArray(v)) return 'Liste erwartet';
-        if (new Set(v.map(x => String(x.id))).size !== v.length) return 'Jeder Blocker blockt nur eine Kreatur'; // 509.1a
+        if (new Set(v.map(x => `${x.id}:${x.attacker}`)).size !== v.length) return 'doppelt';
+        for (const id of new Set(v.map(x => String(x.id)))) if (v.filter(x => String(x.id) === id).length > 1 + (ch(s, s.objs[id]).extraBlocks || 0)) return 'Jeder Blocker blockt nur eine Kreatur'; // 509.1a, unless it can block more
         if (v.some(x => !opts.some(o => String(o.id) === String(x.id) && o.attackers.map(String).includes(String(x.attacker))))) return 'ungültiger Block';
         for (const a of mine) { // 702.111b menace
           const n = v.filter(x => String(x.attacker) === String(a)).length;
@@ -138,7 +142,7 @@ export function declareBlockers(s) {
         return req.error(v);
       } });
     for (const { id, attacker } of decl) {
-      s.combat.blockers[id] = +attacker;
+      s.combat.blockers[id] ??= +attacker; // the first one; all of them are in the attackers' lists (blocked())
       s.combat.attackers[attacker].blockers.push(+id);
       s.combat.attackers[attacker].blocked = true; // 509.1h
       s.events.push({ type: 'Blocks', blocker: +id, attacker: +attacker }); // 509.1i
@@ -217,10 +221,16 @@ export function combatDamage(s, first) {
       } });
     for (const [k, n] of Object.entries(split)) if (n > 0) deals.push([id, isPlayerRef(k) ? k : +k, n]);
   }
-  for (const [id, attacker] of Object.entries(c.blockers).map(([k, v]) => [+k, v])) {
-    if (!takesPart(id) || !s.objs[attacker]) continue;
-    const p = ch(s, s.objs[id]).p;
-    if (p > 0) deals.push([id, attacker, p]); // 510.1d
+  for (const id of Object.keys(c.blockers).map(Number)) {
+    const p = takesPart(id) ? ch(s, s.objs[id]).p : 0, them = blocked(s, id).filter(a => s.objs[a]);
+    if (p <= 0 || !them.length) continue;
+    if (them.length === 1) { deals.push([id, them[0], p]); continue; } // 510.1d
+    const dflt = { [them[0]]: p }; // 510.1d: a creature blocking several attackers divides its damage among them
+    const split = ask(s, { seat: s.objs[id].ctrl, kind: 'damage', prompt: `Schaden von ${ch(s, s.objs[id]).name} verteilen (${p})`, attacker: id, amount: p, recipients: them,
+      lethal: Object.fromEntries(them.map(a => [a, lethal(s, s.objs[a], s.objs[id])])), default: dflt,
+      validate: v => (Object.keys(v || {}).some(k => !them.map(String).includes(k)) ? 'ungültiger Empfänger'
+        : Object.values(v).some(n => !Number.isInteger(n) || n < 0) ? 'ungültige Zahl' : Object.values(v).reduce((x, y) => x + y, 0) !== p ? `genau ${p} Schaden verteilen` : null) });
+    for (const [k, n] of Object.entries(split)) if (n > 0) deals.push([id, +k, n]);
   }
   dealDamages(s, deals.map(([src, target, n]) => ({ src, target, n, combat: true }))); // 510.2: all at once
   if (first) c.dealtFirst = [...new Set(deals.map(d => d[0]))];
