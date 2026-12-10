@@ -253,7 +253,7 @@ function stateTriggers(s) {
     for (const { key, t, svars } of triggersOf(s, o)) {
       if (t.Mode !== 'Always' || !homeZones(t).includes('battlefield')) continue;
       live ??= new Set([...s.stack.map(x => s.objs[x]?.stateKey), ...s.pending.map(p => p.stateKey)]);
-      const stateKey = `${id}:${key}`, ctx = { src: id, ctrl: o.ctrl, svars, remembered: [] };
+      const stateKey = `${id}:${key}`, ctx = { src: id, ctrl: o.ctrl, svars, remembered: o.remembered || [] };
       if (live.has(stateKey)) continue;
       try { if (!conditionHolds(s, t, ctx)) continue; } catch (e) { if (e instanceof Illegal || e.q) throw e; continue; }
       s.pending.push({ src: id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: null, data: {}, optional: t.OptionalDecider || null, stateKey });
@@ -274,7 +274,7 @@ function collectNow(s) {
       const m = MODES[t.Mode];
       if (!m || (t.Static === 'True' && (t.Mode === 'TapsForMana' || t.Mode === 'ManaAdded'))) continue; // those resolve as the mana is made (tappedForMana)
       if (!o.effect && !homeZones(t).includes(zone)) continue;
-      const ctx = { src: o.id, ctrl: o.ctrl, svars, remembered: [] };
+      const ctx = { src: o.id, ctrl: o.ctrl, svars, remembered: o.remembered || [] };
       for (const ev of events) {
         if (ev.type !== m.event) continue;
         let data;
@@ -286,7 +286,7 @@ function collectNow(s) {
         }
         if (!data) continue;
         if (t.Static === 'True') { // Forge static trigger: bookkeeping that happens at once, without the stack ("note the spell was cast")
-          try { const sa = runtime(s, { src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, ab: t.Execute, data, extraSvars: /^[KG]:/.test(key) ? svars : null, ability: true }); execute(s, sa, nodes(sa.face, t.Execute)); }
+          try { const sa = runtime(s, { src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, ab: t.Execute, data, extraSvars: /^[KG]:/.test(key) ? svars : null, ability: true, remembered: o.remembered }); execute(s, sa, nodes(sa.face, t.Execute)); }
           catch (e) { if (e instanceof Illegal || e.q) throw e; log(s, `Nicht automatisch: Auslöser ${def(o.def)?.name}: ${e.message}`); }
           continue;
         }
@@ -295,7 +295,7 @@ function collectNow(s) {
         if (limitKey && (thisTurn(s).resolvedTriggers?.[limitKey] || 0) >= +t.ResolvedLimit) continue;
         if (t.ActivationLimit) { const n = (thisTurn(s).triggered ||= {}), tk = `${o.id}:${key}`; if ((n[tk] || 0) >= +t.ActivationLimit) continue; n[tk] = (n[tk] || 0) + 1; } // "triggers only once each turn"
         for (let k = 1 + extraTriggers(s, o, t, ev); k > 0; k--)
-          s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) ? svars : null, data, // keyword and granted triggers bring their svars
+          s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) ? svars : null, data, remembered: o.remembered && [...o.remembered], // keyword and granted triggers bring their svars; an effect its remembered objects
             optional: t.OptionalDecider || null, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null, ...(limitKey && { limitKey, limit: +t.ResolvedLimit }) });
       }
     }
@@ -332,7 +332,7 @@ export function tappedForMana(s, src, seat, produced, tapped = true) {
     if (!o) continue;
     for (const { key, t, svars } of triggersOf(s, o)) {
       if (t.Static !== 'True' || !((t.Mode === 'TapsForMana' && tapped) || t.Mode === 'ManaAdded')) continue;
-      const ctx = { src: id, ctrl: o.ctrl, svars, remembered: [] };
+      const ctx = { src: id, ctrl: o.ctrl, svars, remembered: o.remembered || [] };
       const data = MODES[t.Mode].match(s, t, t.Mode === 'ManaAdded' ? added : ev, ctx);
       if (!data || !conditionHolds(s, t, { ...ctx, trig: data })) continue;
       const sa = runtime(s, { src: id, ctrl: o.ctrl, def: o.def, face: o.face || 0, ab: t.Execute, data, extraSvars: /^[KG]:/.test(key) ? svars : null, ability: true });

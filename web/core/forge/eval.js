@@ -256,6 +256,7 @@ function playerMatch(s, seat, sa, head, props) {
     else if (pr === 'IsRemembered') { if (!(sa.remembered || []).includes(playerRef(seat))) return false; }
     else if (pr === 'Chosen') { if (chosenOf(s, sa).player !== playerRef(seat)) return false; }
     else if (pr === 'isMonarch') { if (!p.monarch) return false; } // 724
+    else if (/^OpponentOf /.test(pr)) { if (!defined(s, sa, pr.slice(11)).filter(isPlayerRef).map(seatOf).some(x => x !== seat)) return false; } // "Player.OpponentOf Remembered" (no teams: every other player)
     else if (pr === 'IsPoisoned') { if (!(p.poison > 0)) return false; } // 122.1f
     else if (/^life(EQ|NE|LT|LE|GT|GE)\w+$/.test(pr)) { if (!CMP[pr.slice(4, 6)](p.life, amount(s, sa, pr.slice(6)))) return false; } // "Player.lifeEQ13", "Opponent.lifeEQX"
     else if (pr === 'IsRememberedOrController') { if (!(sa.remembered || []).some(r => r === playerRef(seat) || (!isPlayerRef(r) && (obj(s, r)?.ctrl ?? obj(s, r)?.owner) === seat))) return false; } // Cut a Deal: drew a remembered card
@@ -694,5 +695,5 @@ export function conditionsHold(s, sa, p) {
   return true;
 }
 const CONDS = ['ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
-support('trig:*.LifeTotal', 'trig:*.LifeAmount', 'static:*.LifeTotal', 'static:*.LifeAmount', 'count:RememberedNumber', 'trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
+support('valid:OpponentOf', 'trig:*.LifeTotal', 'trig:*.LifeAmount', 'static:*.LifeTotal', 'static:*.LifeAmount', 'count:RememberedNumber', 'trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
   ...Object.keys(NAMED).map(n => `cond:${n}`), ...FLAGS.flatMap(f => [`trig:*.${f}`, `static:*.${f}`]));

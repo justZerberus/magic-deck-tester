@@ -37,15 +37,18 @@ effect('AnimateAll', ['ValidCards', ...ANIMATE], (s, sa, p) => animate(s, sa, p,
 
 // --- Effect: an object in the command zone that carries static abilities (Forge "Effect") ----------------------------
 // ForgetOnMoved$: an object that moves is a new object (400.7), so remembered ids are forgotten by themselves; Name$/Stackable$: display only
-effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable', 'ForgetOnCast', 'SetChosenNumber', 'ForgetCounter'], (s, sa, p) => {
+effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable', 'ForgetOnCast', 'SetChosenNumber', 'ForgetCounter', 'EffectOwner'], (s, sa, p) => {
   const list = k => (p[k] || '').split(',').map(x => svarParams(sa.svars[x.trim()])).filter(Boolean);
   const statics = list('StaticAbilities'), replacements = list('ReplacementEffects'), triggers = list('Triggers'); // statics.js, replace.js, triggers.js find these on the effect
   const remembered = p.RememberObjects ? defined(s, sa, p.RememberObjects) : [];
-  const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: sa.ctrl, ctrl: sa.ctrl, zone: 'command', effect: true, statics, replacements, triggers, remembered,
-    ...lasting(s, sa, p.Duration), host: sa.src, ...(p.Name && { effectName: p.Name }),
-    exileOnMoved: p.ExileOnMoved ? remembered : null, ...(p.ForgetOnCast && { forgetOnCast: p.ForgetOnCast }), ...(p.ForgetCounter && { forgetCounter: p.ForgetCounter }),
-    chosen: { ...chosenOf(s, sa), ...(p.SetChosenNumber && { number: amount(s, sa, p.SetChosenNumber) }) } }); // the host's choices ("creatures of that color"); "X is its power as this ability resolves"
-  s.command.push(o.id);
+  const owners = p.EffectOwner ? defined(s, sa, p.EffectOwner).filter(isPlayerRef).map(seatOf) : [sa.ctrl]; // "each opponent gets an emblem": one effect per player, who controls it
+  for (const seat of owners) {
+    const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: seat, ctrl: seat, zone: 'command', effect: true, statics, replacements, triggers, remembered,
+      ...lasting(s, sa, p.Duration), host: sa.src, ...(p.Name && { effectName: p.Name }),
+      exileOnMoved: p.ExileOnMoved ? remembered : null, ...(p.ForgetOnCast && { forgetOnCast: p.ForgetOnCast }), ...(p.ForgetCounter && { forgetCounter: p.ForgetCounter }),
+      chosen: { ...chosenOf(s, sa), ...(p.SetChosenNumber && { number: amount(s, sa, p.SetChosenNumber) }) } }); // the host's choices ("creatures of that color"); "X is its power as this ability resolves"
+    s.command.push(o.id);
+  }
 });
 
 // --- The Ring tempts you (701.54) -------------------------------------------------------------------------------

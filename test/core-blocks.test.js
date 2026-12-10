@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
 import { ch, thisTurn } from '../web/core/state.js';
-import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw } from '../web/core/ops.js';
+import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { valid, amount, defined } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
@@ -3445,4 +3445,21 @@ test('blocks: impending (702.176a): time counters, not a creature, one counter o
   assert.equal(all(s, 'Everywhere', 'battlefield').length, 1, 'its enter trigger still works');
   s = toStep(s, 1, 'upkeep');
   assert.equal(o().counters.TIME, 3);
+});
+
+test('blocks: an effect owned by another player (EffectOwner), "until an opponent becomes the monarch" (Palace Jailer)', () => {
+  let s = table([{ hand: ['Palace Jailer'], battlefield: lands('Plains', 4) }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Palace Jailer') });
+  while (s.stack.length || s.decision) {
+    if (s.decision?.ask.options?.includes(find(s, 'Hill Giant'))) s = answer(s, [find(s, 'Hill Giant')]);
+    else s = s.decision ? answerDefault(s) : pass(s);
+  }
+  assert.ok(s.players[0].monarch);
+  assert.equal(all(s, 'Hill Giant', 'exile').length, 1);
+  const eff = s.command.map(id => s.objs[id]).find(o => o.effect && o.triggers?.length);
+  assert.equal(eff.ctrl, 1, 'the exiled creature\'s owner gets the effect');
+  becomeMonarch(s, 2); // another opponent of the Jailer's controller takes it
+  s = pass(s);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(all(s, 'Hill Giant', 'battlefield').length, 1, 'returned');
 });
