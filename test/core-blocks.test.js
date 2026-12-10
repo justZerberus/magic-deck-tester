@@ -2642,3 +2642,30 @@ test('blocks: fuse (702.102, Wear // Tear): both halves from hand, both costs, b
   assert.equal(s.objs[find(s, 'Glorious Anthem', 'graveyard')].zone, 'graveyard');
   assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 3, '{1}{R} + {W}');
 });
+
+test('blocks: embalm (702.128a, Sacred Cat): exile it from the graveyard for a white Zombie token copy', () => {
+  let s = table([{ graveyard: ['Sacred Cat'], battlefield: lands('Plains', 1) }, {}]);
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === find(s, 'Sacred Cat'));
+  s = drain(act(s, 0, a));
+  const tok = s.battlefield.find(id => s.objs[id].token);
+  const c = ch(s, s.objs[tok]);
+  assert.equal(c.name, 'Sacred Cat');
+  assert.deepEqual(c.colors, ['W']);
+  assert.equal(c.subtypes.includes('Zombie') && c.subtypes.includes('Cat'), true);
+  assert.equal(s.objs[find(s, 'Sacred Cat', 'exile')].zone, 'exile');
+});
+
+test('blocks: reconfigure (702.151, Lizard Blades): attach as a sorcery, not a creature while attached, unattach again', () => {
+  let s = table([{ battlefield: ['Lizard Blades', 'Grizzly Bears', ...lands('Mountain', 4)] }, {}]);
+  const blades = find(s, 'Lizard Blades'), bears = find(s, 'Grizzly Bears');
+  const acts = () => legalActions(s, 0).filter(a => a.type === 'activate' && a.id === blades && !a.manual);
+  assert.equal(acts().length, 1, 'only "attach" while unattached');
+  s = drain(settle(act(s, 0, acts()[0])));
+  assert.equal(s.objs[blades].attachedTo, bears);
+  assert.equal(ch(s, s.objs[blades]).types.includes('Creature'), false, '702.151b');
+  assert.equal(ch(s, s.objs[bears]).keywords.includes('Double Strike'), true);
+  const un = acts().find(a => a.ab.endsWith('#unattach'));
+  s = drain(settle(act(s, 0, un)));
+  assert.equal(s.objs[blades].attachedTo, null);
+  assert.equal(ch(s, s.objs[blades]).types.includes('Creature'), true);
+});

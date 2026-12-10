@@ -8,6 +8,8 @@ const tail = args => args.slice(1).join(':');
 /** Forge params of the ability a keyword stands for, or null. */
 export function kwParams(kw) {
   const [name, ...args] = kw.split(':');
+  if (name === 'Reconfigure' && kw.endsWith('#unattach')) // 702.151a: the second ability, "unattach it"
+    return { AB: 'Unattach', Cost: args[0].replace('#unattach', ''), Defined: 'Self', SorcerySpeed: 'True', IsPresent: 'Card.Self+AttachedTo Creature', SpellDescription: `Umkonfigurieren ${args[0].replace('#unattach', '')}: lösen` };
   switch (name) {
     case 'Equip': // 702.6a
       return { AB: 'Attach', Cost: args[0], ValidTgts: args[1] || 'Creature.YouCtrl', SorcerySpeed: 'True', Equip: 'True', SpellDescription: `Ausrüsten ${args[0]}` };
@@ -28,6 +30,11 @@ export function kwParams(kw) {
     case 'Eternalize': // 702.129a: a token copy, a 4/4 black Zombie; shortcut: the token keeps the card's mana cost (no "no mana cost" exception yet)
       return { AB: 'CopyPermanent', Cost: `${args[0]} ExileFromGrave<1/CARDNAME>`, ActivationZone: 'Graveyard', SorcerySpeed: 'True', Defined: 'Self',
         SetColor: 'Black', SetCreatureTypes: 'Zombie', SetPower: '4', SetToughness: '4', SpellDescription: `Verewigen ${args[0]}` };
+    case 'Embalm': // 702.128a: a token copy that's a white Zombie in addition; shortcut: keeps the mana cost, like eternalize
+      return { AB: 'CopyPermanent', Cost: `${args[0]} ExileFromGrave<1/CARDNAME>`, ActivationZone: 'Graveyard', SorcerySpeed: 'True', Defined: 'Self',
+        SetColor: 'White', AddTypes: 'Zombie', SpellDescription: `Einbalsamieren ${args[0]}` };
+    case 'Reconfigure': // 702.151a: attach to target creature you control, as a sorcery
+      return { AB: 'Attach', Cost: args[0], ValidTgts: 'Creature.YouCtrl+Other', SorcerySpeed: 'True', SpellDescription: `Umkonfigurieren ${args[0]}: anlegen` };
     case 'Level up': // 702.87a: put a level counter on this, as a sorcery
       return { AB: 'PutCounter', Cost: args[0], Defined: 'Self', CounterType: 'LEVEL', CounterNum: '1', SorcerySpeed: 'True', SpellDescription: `Aufleveln ${args[0]}` };
     case 'Ninjutsu': // 702.49a: return an unblocked attacker you control to hand: put this onto the battlefield tapped and attacking
@@ -56,7 +63,7 @@ export const classStatics = face => (face.classStatics ??= face.keywords.filter(
   .map(k => { const [, n, , ...rest] = k.split(':'); return { Mode: 'Continuous', AffectedDefined: 'Self', ClassLevel: n, ...params(rest.join(':')) }; }));
 
 /** Keyword abilities that are activated abilities of a card in a zone: [{ab, params}]. */
-export const kwActivated = (keywords, zone) => keywords.map(k => ({ ab: `K:${k}`, params: kwParams(k), svars: KW_SVARS[k.split(':')[0]] }))
+export const kwActivated = (keywords, zone) => keywords.flatMap(k => (k.startsWith('Reconfigure:') ? [k, `${k}#unattach`] : [k])).map(k => ({ ab: `K:${k}`, params: kwParams(k), svars: KW_SVARS[k.split(':')[0]] }))
   .filter(x => x.params?.AB && (x.params.ActivationZone ? x.params.ActivationZone.toLowerCase() === zone : zone === 'battlefield'));
 
 /** Alternative costs from keywords (118.9): [{alt, cost, zone}]. Flashback is cast from the graveyard (702.34a). */
@@ -205,7 +212,7 @@ export const exileActionOf = keywords => keywords.map(k => k.split(':')).filter(
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
 support('kw:Ninjutsu', 'kw:Bestow', 'kw:Living Weapon', 'kw:Modular', 'kw:Vanishing', 'kw:Disturb', 'kw:Aftermath', 'valid:unblocked', 'kw:Class', 'trig:ClassLevelGained', 'trig:ClassLevelGained.ClassLevel', 'static:Continuous.ClassLevel', 'kw:Partner with', 'kw:Dash', 'kw:Warp', 'kw:AlternateAdditionalCost', 'kw:Entwine', 'kw:Station', 'kw:Level up', 'kw:Soulshift', 'kw:Bloodthirst', 'kw:Improvise', 'kw:Foretell', 'kw:Plot', 'trig:Foretell', 'trig:BecomesPlotted', 'valid:foretold');
-support('kw:Fuse', 'kw:Battle cry', 'kw:Afterlife', 'kw:Afflict', 'kw:Ingest', 'kw:Renown', 'valid:IsRenowned', 'trig:BecomeRenowned', 'trig:BecomeRenowned.ValidCard', 'kw:Dethrone', 'kw:Melee', 'kw:Training', 'kw:Job select', 'kw:Exploit', 'kw:Backup', 'kw:Unleash', 'kw:Devour', 'count:Devoured', 'valid:HasDevoured', 'trig:Exploited', 'trig:Exploited.ValidCard', 'trig:Exploited.ValidSource',
+support('kw:Reconfigure', 'kw:Embalm', 'kw:Fuse', 'kw:Battle cry', 'kw:Afterlife', 'kw:Afflict', 'kw:Ingest', 'kw:Renown', 'valid:IsRenowned', 'trig:BecomeRenowned', 'trig:BecomeRenowned.ValidCard', 'kw:Dethrone', 'kw:Melee', 'kw:Training', 'kw:Job select', 'kw:Exploit', 'kw:Backup', 'kw:Unleash', 'kw:Devour', 'count:Devoured', 'valid:HasDevoured', 'trig:Exploited', 'trig:Exploited.ValidCard', 'trig:Exploited.ValidSource',
   'kw:Casualty', 'valid:casualty', 'kw:Splice', 'kw:Spree', 'api:*.ModeCost', 'kw:Gift', 'valid:PromisedGift', 'count:PromisedGift', 'defined:Promised', 'api:Draw.GiftDescription', 'api:Token.GiftDescription', 'kw:Fading', 'kw:Sunburst', 'kw:Scavenge', 'kw:Squad', 'kw:Miracle', 'kw:Replicate', 'kw:Strive', 'count:Replicated', 'kw:Umbra armor', 'kw:Transmute', 'kw:Encore', 'kw:Escalate', 'kw:Offspring', 'valid:offspring', 'kw:Myriad', 'kw:Firebending', 'kw:Split second', 'kw:Eternalize', 'kw:Retrace', 'kw:Fabricate', 'kw:Mobilize', 'kw:Evolve', 'valid:evolves', 'kw:Multikicker', 'kw:Riot', 'kw:Madness', 'kw:Cumulative upkeep', 'kw:Morph', 'kw:Megamorph', 'kw:Disguise', 'kw:Unearth', 'kw:Escape', 'kw:Buyback', 'kw:Rebound', 'kw:Cascade', 'kw:Crew', 'kw:Equip', 'kw:Enchant', 'kw:Cycling', 'kw:Flashback', 'kw:Overload', 'kw:Evoke', 'kw:Kicker', 'kw:Echo', 'kw:etbCounter', 'kw:Devoid', 'kw:Delve', 'kw:Mentor', 'kw:Suspend',
   'kw:Exalted', 'kw:Extort', 'kw:Hideaway', 'kw:Bushido', 'kw:Annihilator', 'kw:Flanking', 'kw:Persist', 'kw:Undying', 'kw:Storm', 'kw:Toxic',
   'kw:Partner', 'kw:Choose a Background', "kw:Doctor's companion", 'kw:Friends forever', 'kw:TypeCycling', 'kw:Affinity', 'kw:Convoke', // only deck building (903.3c); the deck check knows them

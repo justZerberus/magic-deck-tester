@@ -164,6 +164,7 @@ layers.apply = (s, o, c) => {
   }
   for (const e of s.effects) if (e.ids.includes(o.id)) mods.push(e);
   if (o.copyMod) mods.push({ ts: -1, mod: o.copyMod }); // 707.9b: part of the copiable values, so before every other effect of its layer
+  if (o.attachedTo != null && typeof o.attachedTo === 'number' && c.keywords.some(k => k.startsWith('Reconfigure:'))) mods.push({ ts: Infinity, mod: { RemoveType: ['Creature'] } }); // 702.151b
   const r = applyMods(c, mods, o.counters);
   memo?.set(o, r);
   return r;
