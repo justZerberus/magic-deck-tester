@@ -8,7 +8,7 @@ import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages,
 import { ask, Illegal } from '../../ask.js';
 import { ch, log, newObj, opponents, living, apnap, nextSeat } from '../../state.js';
 import { leave } from '../../sba.js';
-import { phaseOut, removeFromCombat } from '../../zones.js';
+import { phaseOut, removeFromCombat, hooks as zoneHooks } from '../../zones.js';
 import { modOf } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
 import { int } from '../../rng.js';
@@ -334,11 +334,10 @@ effect('RemoveFromCombat', ['Defined', 'RememberRemovedFromCombat'], (s, sa, p) 
 
 effect('Poison', ['Defined', 'Num'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) s.players[seat].poison += amount(s, sa, p.Num ?? 1); }); // 122.1f
 
-effect('LosesGame', ['Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) leave(s, seat, 'verliert das Spiel'); }); // 104.3
-// 104.2a: a player who wins makes every other player lose.
-// shortcut: GameLoss/GameWin replacements (Platinum Angel) not modeled, add them with repl:GameLoss.
+effect('LosesGame', ['Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) if (!zoneHooks.cantLose?.(s, seat)) leave(s, seat, 'verliert das Spiel'); }); // 104.3
+// 104.2a: a player who wins makes every other player lose; "can't win" / "can't lose" (Platinum Angel) stop it
 effect('WinsGame', ['Defined'], (s, sa, p) => {
-  for (const seat of affectedPlayers(s, sa, p, 'You')) if (!s.players[seat].lost) for (const o of living(s)) if (o !== seat && !s.over) leave(s, o, `${s.players[seat].name} gewinnt das Spiel`);
+  for (const seat of affectedPlayers(s, sa, p, 'You')) if (!s.players[seat].lost && !zoneHooks.cantWin?.(s, seat)) for (const o of living(s)) if (o !== seat && !s.over && !zoneHooks.cantLose?.(s, o)) leave(s, o, `${s.players[seat].name} gewinnt das Spiel`);
 });
 
 effect('RevealHand', ['Defined', 'Look', 'RememberRevealed'], (s, sa, p) => {

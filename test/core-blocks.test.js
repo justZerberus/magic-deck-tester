@@ -3463,3 +3463,17 @@ test('blocks: an effect owned by another player (EffectOwner), "until an opponen
   while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(all(s, 'Hill Giant', 'battlefield').length, 1, 'returned');
 });
+
+test('blocks: "you can\'t lose the game and your opponents can\'t win the game" (Platinum Angel)', () => {
+  let s = table([{ battlefield: ['Platinum Angel'] }, { hand: ['Lightning Bolt', 'Doom Blade'], battlefield: [...lands('Mountain', 1), ...lands('Swamp', 2)] }], { active: 1 });
+  s.players[0].life = 2;
+  s = act(s, 1, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  while (s.decision?.ask.options?.includes('p0')) s = answer(s, ['p0']);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].life, -1);
+  assert.ok(!s.players[0].lost, 'still in the game');
+  s = act(s, 1, { type: 'cast', id: find(s, 'Doom Blade') });
+  while (s.decision?.ask.options?.includes(find(s, 'Platinum Angel'))) s = answer(s, [find(s, 'Platinum Angel')]);
+  while (!s.over && (s.stack.length || s.decision)) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.players[0].lost, 'loses once the Angel is gone (704.5a)');
+});

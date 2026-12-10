@@ -292,6 +292,12 @@ export const skipsExtraTurn = (s, seat) => candidates(s, null, 'BeginTurn').some
 support('repl:BeginTurn', ...['ActiveZones', 'ValidPlayer', 'ExtraTurn', 'Skip'].map(p => `repl:BeginTurn.${p}`));
 support('repl:BeginPhase', ...['ActiveZones', 'ValidPlayer', 'Phase', 'Skip'].map(p => `repl:BeginPhase.${p}`));
 
+/** 104.3, 104.2: "you can't lose the game", "your opponents can't win the game" (Event$ GameLoss/GameWin | Layer$ CantHappen). Conceding still works (104.3a). */
+const cantHappen = (s, seat, ev) => candidates(s, null, ev).some(c => c.r.Layer === 'CantHappen' && v(s, playerRef(seat), c.r.ValidPlayer, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
+hooks.cantLose = (s, seat) => cantHappen(s, seat, 'GameLoss');
+hooks.cantWin = (s, seat) => cantHappen(s, seat, 'GameWin');
+for (const e of ['GameLoss', 'GameWin']) support(`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'Layer', 'Secondary'].map(p => `repl:${e}.${p}`));
+
 /** "This spell can't be countered" (Event$ Counter | Layer$ CantHappen). */
 hooks.uncounterable = (s, o) => candidates(s, o, 'Counter').some(c => c.r.Layer === 'CantHappen' && v(s, o.id, c.r.ValidCard, sourceSa(s, c)) &&
   v(s, o.id, c.r.ValidSA, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));

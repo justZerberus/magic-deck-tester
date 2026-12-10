@@ -1,6 +1,6 @@
 // State-based actions (704) and leaving the game (800.4a, 104.3).
 import { ch, is, hasKw, living, log, nextSeat } from './state.js';
-import { move, vanish } from './zones.js';
+import { move, vanish, hooks } from './zones.js';
 import { destroy, sacrifice, becomeMonarch } from './ops.js';
 import { ask } from './ask.js';
 import { def } from './db.js';
@@ -55,7 +55,8 @@ export function sba(s) {
   }
   const cmdBack = Object.values(s.objs).filter(o => o.cmdReturn);
   for (const id of s.battlefield) delete s.objs[id].deathtouched; // 704.5h looks only since the last check
-  const any = lose.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length || toSac.length || unbestow.length;
+  const losing = lose.filter(([seat]) => !hooks.cantLose?.(s, seat)); // "you can't lose the game" (Platinum Angel)
+  const any = losing.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length || toSac.length || unbestow.length;
   if (!any) return false;
   for (const id of unbestow) { const o = s.objs[id]; delete o.bestowed; if (o.attachedTo != null) s.events.push({ type: 'Unattached', attachment: id, object: o.attachedTo }); o.attachedTo = null; }
   for (const id of vanishIds) vanish(s, id);
@@ -68,7 +69,7 @@ export function sba(s) {
     const back = s.delayed.some(d => d.remembered?.includes(o.id)); // flickered: a delayed trigger returns it (Flickerwisp, Conjurer's Closet)
     if (ask(s, { seat: o.owner, kind: 'yesno', prompt: `${def(o.def).name} in die Kommandozone zurücklegen?${back ? ' (kommt sonst später zurück)' : ''}`, default: !back })) move(s, o.id, 'command');
   }
-  for (const [seat, why] of lose) leave(s, seat, why);
+  for (const [seat, why] of losing) leave(s, seat, why);
   return true;
 }
 
