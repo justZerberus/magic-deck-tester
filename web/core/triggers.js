@@ -95,8 +95,8 @@ for (const m of ['SpellCast', 'SpellCastOrCopy']) {
     && (!t.ActivatorThisTurnCast || CMP[t.ActivatorThisTurnCast.slice(0, 2)](ev.nth, +t.ActivatorThisTurnCast.slice(2))) // "your second spell each turn"
       ? { Card: [ev.card], SpellAbility: [ev.card], Activator: [playerRef(ev.player)], Player: [playerRef(ev.player)] } : null);
 }
-mode('AbilityCast', ['ValidCard', 'ValidActivatingPlayer', 'TargetsValid'], 'AbilityCast', (s, t, ev, ctx) =>
-  v(s, ev.source, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.ability, t.TargetsValid, ctx)
+mode('AbilityCast', ['ValidCard', 'ValidActivatingPlayer', 'TargetsValid', 'ValidSA'], 'AbilityCast', (s, t, ev, ctx) =>
+  v(s, ev.source, t.ValidCard, ctx) && (!t.ValidSA || t.ValidSA.split(',').some(a => !/^Spell\b/.test(a) && v(s, ev.ability, a.replace(/^(SpellAbility|Activated)/, 'Card'), ctx))) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.ability, t.TargetsValid, ctx)
     ? { Card: [ev.source], SpellAbility: [ev.ability], Activator: [playerRef(ev.player)] } : null);
 mode('DamageDone', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageDone', (s, t, ev, ctx) => {
   if (t.CombatDamage === 'True' && !ev.combat) return null;

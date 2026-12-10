@@ -36,7 +36,7 @@ export function kwParams(kw) {
     case 'Reconfigure': // 702.151a: attach to target creature you control, as a sorcery
       return { AB: 'Attach', Cost: args[0], ValidTgts: 'Creature.YouCtrl+Other', SorcerySpeed: 'True', SpellDescription: `Umkonfigurieren ${args[0]}: anlegen` };
     case 'Outlast': // 702.107a: [cost], {T}: put a +1/+1 counter on this, as a sorcery
-      return { AB: 'PutCounter', Cost: `${args[0]} T`, Defined: 'Self', CounterType: 'P1P1', CounterNum: '1', SorcerySpeed: 'True', SpellDescription: `Ausdauer ${args[0]}` };
+      return { AB: 'PutCounter', Cost: `${args[0]} T`, Defined: 'Self', CounterType: 'P1P1', CounterNum: '1', SorcerySpeed: 'True', Outlast: 'True', SpellDescription: `Ausdauer ${args[0]}` };
     case 'Level up': // 702.87a: put a level counter on this, as a sorcery
       return { AB: 'PutCounter', Cost: args[0], Defined: 'Self', CounterType: 'LEVEL', CounterNum: '1', SorcerySpeed: 'True', SpellDescription: `Aufleveln ${args[0]}` };
     case 'Ninjutsu': // 702.49a: return an unblocked attacker you control to hand: put this onto the battlefield tapped and attacking

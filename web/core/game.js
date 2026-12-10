@@ -788,7 +788,8 @@ function activate(s, seat, a) {
   const c = ch(s, o);
   const ab = { ability: true, src: o.id, def: o.def, face: o.face, ab: x.ab, ctrl: seat, owner: seat, zone: 'stack', targets: {}, x: 0, name: c.name, card: null,
     ...(x.svars && { extraSvars: x.svars }) };
-  const so = { id: s.nextId++, ts: s.ts++, ...ab };
+  const props = [['Loyalty', x.params.Planeswalker], ...['Exhaust', 'PowerUp', 'Ninjutsu', 'Outlast'].map(k => [k, x.params[k]]), ['hasTapCost', x.cost.some(c => c.kind === 'T')]].filter(([, on]) => on).map(([k]) => k);
+  const so = { id: s.nextId++, ts: s.ts++, ...ab, ...(props.length && { props }) }; // props: "Activated.Loyalty", "…hasTapCost" (valid() in eval.js)
   s.objs[so.id] = so;
   s.stack.push(so.id); // 602.2a
   o.activated = (o.activated || 0) + 1;

@@ -3234,3 +3234,15 @@ test('blocks: the same mode more than once, each with its own targets (Fiery Con
   while (m.stack.length || m.decision) m = m.decision ? answerDefault(m) : pass(m);
   assert.equal(m.players[1].hand.length, 2, 'both creatures returned');
 });
+
+test('blocks: "whenever you activate an ability that isn\'t a mana ability" copies it (Rings of Brighthearth); ability properties', () => {
+  let s = table([{ battlefield: ['Rings of Brighthearth', 'Prodigal Pyromancer', ...lands('Mountain', 2)] }, {}]);
+  const pyro = find(s, 'Prodigal Pyromancer');
+  s.objs[pyro].since = -1;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === pyro));
+  while (s.decision?.ask.target) s = answer(s, ['p1']);
+  const ab = s.stack[0];
+  assert.ok(valid(s, ab, 'Card.hasTapCost', { ctrl: 0, svars: {} }) && !valid(s, ab, 'Card.Loyalty', { ctrl: 0, svars: {} }));
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 38, 'the ability and its copy');
+});
