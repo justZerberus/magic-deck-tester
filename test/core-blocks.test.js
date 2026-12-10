@@ -4236,3 +4236,13 @@ test('blocks: Count$CountersAddedThisTurn (Fairgrounds Trumpeter grows if a +1/+
   s = toStep(s, 1, 'upkeep');
   assert.equal(s.objs[tr].counters?.P1P1, 1, 'end step trigger');
 });
+
+test('blocks: descended (700.11: a permanent card went to your graveyard this turn; Canonized in Blood)', () => {
+  let s = table([{ battlefield: ['Canonized in Blood', 'Grizzly Bears'], hand: ['Lightning Bolt'] }, {}], { step: 'main2' });
+  assert.equal(amount(s, { ctrl: 0, svars: {} }, 'Count$YouDescendedThisTurn'), 0);
+  discard(s, find(s, 'Lightning Bolt'));
+  assert.equal(amount(s, { ctrl: 0, svars: {} }, 'Count$YouDescendedThisTurn'), 0, 'an instant is no permanent card');
+  destroy(s, find(s, 'Grizzly Bears'));
+  assert.equal(amount(s, { ctrl: 0, svars: {} }, 'Count$YouDescendedThisTurn'), 1);
+  assert.ok(valid(s, 'p0', 'You.descended', { ctrl: 0, svars: {} }) && !valid(s, 'p1', 'Player.descended', { ctrl: 0, svars: {} }));
+});
