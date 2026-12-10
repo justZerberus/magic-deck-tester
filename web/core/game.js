@@ -1149,7 +1149,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   if (spent && spell != null && s.objs[spell]) { const so = s.objs[spell]; so.spent ||= {}; for (const [c, n] of Object.entries(spent)) so.spent[c] = (so.spent[c] || 0) + n; } // "mana spent to cast it"
   const o = src != null ? s.objs[src] : null;
   for (const part of parts) {
-    const n = typeof part.n === 'number' ? part.n : part.n === 'All' ? costChoices(s, seat, part, src).length : amount(s, sa, part.n); // "sacrifice all creatures you control" (Soulblast)
+    const n = typeof part.n === 'number' ? part.n : part.n === 'All' ? costChoices(s, seat, part, src ?? spell).length : amount(s, sa, part.n); // "sacrifice all creatures you control" (Soulblast)
     switch (part.kind) {
       case 'T': tap(s, o.id); break;
       case 'Q': untap(s, o.id); break;
@@ -1181,7 +1181,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         if (part.self) ids = [o.id];
         else if (part.valid === 'Hand') ids = [...s.players[seat].hand];
         else {
-          const opts = costChoices(s, seat, part, src);
+          const opts = costChoices(s, seat, part, src ?? spell);
           ids = ask(s, { seat, kind: 'choose', prompt: `${label}: ${COST_WORD[part.kind]} (${part.desc || part.valid})`, options: opts, min: n, max: n, default: cheapest(s, opts, n) });
         }
         for (const id of ids) {

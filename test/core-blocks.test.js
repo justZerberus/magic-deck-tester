@@ -3824,3 +3824,15 @@ test('blocks: "sacrifice all creatures you control" as a cost (Sac<All/…>, Sou
   assert.equal(s.players[0].graveyard.filter(id => ch(s, s.objs[id]).name === 'Grizzly Bears').length, 2);
   assert.equal(s.players[1].life, 36, 'total power of the sacrificed creatures');
 });
+
+test('blocks: conspire: tap two creatures sharing a color, copy the spell (702.78a, Burn Trail)', () => {
+  let s = table([{ hand: ['Burn Trail'], battlefield: ['Raging Goblin', 'Raging Goblin', 'Grizzly Bears', ...lands('Mountain', 4)] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.kind === 'yesno' && /Verschwörung/.test(q.prompt) ? answer(s, true) : q.target ? answer(s, ['p1']) : answerDefault(s);
+  }
+  assert.equal(s.players[1].life, 34, 'the spell and its copy');
+  assert.ok(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Raging Goblin').every(id => s.objs[id].tapped));
+  assert.ok(!s.objs[find(s, 'Grizzly Bears')].tapped, 'a green creature does not share a color');
+});
