@@ -20,7 +20,7 @@ effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount', 'ETB'], (s, sa, 
 effect('TapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) tap(s, id); });
 effect('UntapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) untap(s, id); });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['CounterType', 'CounterNum', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes'], (s, sa, p) => {
+effect('PutCounter', ['CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes'], (s, sa, p) => {
   if (p.CounterType === 'EachFromSource') { // 122.8: the same number of each kind the other object had (as it last existed)
     const from = defined(s, sa, p.EachFromSource).map(r => obj(s, r)).find(Boolean)?.counters || {};
     for (const r of affectedObjects(s, sa, p)) for (const [k, n] of Object.entries(from)) if (n > 0) addCounters(s, r, k, n);

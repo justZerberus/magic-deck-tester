@@ -3751,3 +3751,23 @@ test('blocks: "when it dies, you may exile it; if you do, …" (cost ExileAnyGra
   assert.ok(find(s, 'Academy Rector', 'exile'), 'exiled as the cost');
   assert.ok(find(s, 'Glorious Anthem', 'battlefield'));
 });
+
+test('blocks: rampage (702.23a) and support (701.41a)', () => {
+  let s = table([{ battlefield: ['Gorilla Berserkers'] }, { battlefield: ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves'] }], { step: 'begincombat' });
+  const gorilla = find(s, 'Gorilla Berserkers'), blockers = ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves'].map(n => find(s, n));
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: gorilla, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, blockers.map(id => ({ id, attacker: gorilla })));
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(ch(s, s.objs[gorilla]).p, 6, '2 + 2 × (3 − 1)');
+
+  s = table([{ hand: ['Aerie Auxiliary'], battlefield: ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves', ...lands('Plains', 4)] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Aerie Auxiliary') });
+  while (s.stack.length || s.decision) {
+    const q = s.decision?.ask;
+    if (q?.target) s = answer(s, [find(s, 'Grizzly Bears'), find(s, 'Hill Giant')]);
+    else s = q ? answerDefault(s) : pass(s);
+  }
+  assert.deepEqual(['Grizzly Bears', 'Hill Giant', 'Llanowar Elves', 'Aerie Auxiliary'].map(n => s.objs[find(s, n)].counters?.P1P1 || 0), [1, 1, 0, 0]);
+});
