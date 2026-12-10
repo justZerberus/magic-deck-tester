@@ -258,7 +258,8 @@ effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'Defin
 });
 
 // Forge ChooseGenericEffect: each defined player chooses; choices with an unless cost they can't pay drop out, then the fallback
-effect('GenericChoice', ['Defined', 'Choices', 'TempRemember', 'FallbackAbility'], (s, sa, p) => {
+effect('Nothing', [], () => {}); // a choice that only names something (GenericChoice SetChosenMode$)
+effect('GenericChoice', ['Defined', 'Choices', 'TempRemember', 'FallbackAbility', 'SetChosenMode', 'ShowChoice'], (s, sa, p) => {
   const choices = p.Choices.split(',').map(c => c.trim());
   for (const seat of affectedPlayers(s, sa, p)) {
     const opts = choices.map((c, i) => ({ i, q: paramsOf(sa.face, c) })).filter(({ q }) => !q?.UnlessCost || hooks.canPayUnless(s, seat, q.UnlessCost, sa))
@@ -266,7 +267,11 @@ effect('GenericChoice', ['Defined', 'Choices', 'TempRemember', 'FallbackAbility'
     const old = sa.remembered;
     if (p.TempRemember === 'Chooser') sa.remembered = [...old.filter(r => !isPlayerRef(r)), playerRef(seat)];
     try {
-      if (opts.length) execute(s, sa, nodes(sa.face, choices[ask(s, { seat, kind: 'mode', prompt: 'Wähle eins', options: opts, min: 1, max: 1, default: [opts[0].i] })[0]]));
+      if (opts.length) {
+        const c = choices[ask(s, { seat, kind: 'mode', prompt: 'Wähle eins', options: opts, min: 1, max: 1, default: [opts[0].i] })[0]];
+        if (p.SetChosenMode === 'True') { setChosen(s, sa, 'mode', c); log(s, `${s.players[seat].name} wählt ${c}`); } // "As this enters, choose Mardu or Jeskai" (ChosenModeMardu)
+        execute(s, sa, nodes(sa.face, c));
+      }
       else if (p.FallbackAbility) execute(s, sa, nodes(sa.face, p.FallbackAbility));
     } finally { if (p.TempRemember === 'Chooser') sa.remembered = old; }
   }
@@ -689,8 +694,8 @@ support('kw:Daybound', 'kw:Nightbound');
 effect('TargetOnly', [], () => {}); // only chooses targets; its sub-abilities use them (ParentTarget)
 
 /** 702.26: phase out (phaseOut in zones.js); they phase in during their controller's next untap step (502.1). */
-effect('Phases', ['Defined', 'AnyNumber'], (s, sa, p) => {
-  let ids = affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield');
+effect('Phases', ['Defined', 'AnyNumber', 'AllValid'], (s, sa, p) => {
+  let ids = p.AllValid ? s.battlefield.filter(id => valid(s, id, p.AllValid, sa)) : affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield'); // AllValid$: "each creature target player controls"
   if (p.AnyNumber === 'True') ids = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Beliebig viele ausphasen', options: ids, min: 0, max: ids.length, default: ids });
   if (ids.length) log(s, `Phasen aus: ${ids.map(id => ch(s, s.objs[id]).name).join(', ')}`);
   for (const id of ids.filter(id => !ids.includes(s.objs[id].attachedTo))) phaseOut(s, id); // 702.26h: with what it's attached to, only indirectly

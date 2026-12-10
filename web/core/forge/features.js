@@ -26,6 +26,7 @@ function prop(p, types) {
   const m = n.match(CMP);
   if (m) return `${m[1]}#cmp`;
   if (/^(not)?named/.test(n)) return n.startsWith('not') ? 'notnamed' : 'named'; // a card name follows
+  if (/^ChosenMode[A-Z]/.test(n)) return 'ChosenMode#'; // "ChosenModeMardu"
   if (/^controls[A-Z]/.test(n)) return 'controls'; // player: "controlsElf_EQ0", the type is checked like any Valid
   return n.replace(/_.*$/, '').replace(/\d.*$/, '');
 }

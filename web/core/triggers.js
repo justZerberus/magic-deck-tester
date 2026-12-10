@@ -189,7 +189,7 @@ function keywordTriggers(kws) {
   }
   return out;
 }
-support('kw:Ward', 'kw:Prowess', 'kw:Chapter', 'static:Panharmonicon', ...['ValidMode', 'ValidCard', 'ValidCause', 'ValidActivator', 'Origin', 'Destination'].map(p => `static:Panharmonicon.${p}`));
+support('kw:Ward', 'kw:Prowess', 'kw:Chapter', 'static:Panharmonicon', ...['ValidMode', 'ValidCard', 'ValidCause', 'ValidActivator', 'Origin', 'Destination', 'ValidZone'].map(p => `static:Panharmonicon.${p}`));
 
 /** Triggers of an object (printed + keyword); each {key, t, svars}. */
 export function triggersOf(s, o) {
@@ -224,15 +224,18 @@ function candidates(s) {
 
 /** 603.2d Panharmonicon-like statics: "… causes a triggered ability of a permanent you control to trigger, it triggers an additional time". */
 function extraTriggers(s, o, t, ev) {
-  const spell = ['SpellCast', 'SpellCopy', 'SpellCastOrCopy'].includes(t.Mode); // Veyran: casting or copying a spell
-  if (o.lki || (!spell && !['ChangesZone', 'ChangesZoneAll'].includes(t.Mode))) return 0;
+  if (o.lki) return 0;
+  const spell = ['SpellCast', 'SpellCopy', 'SpellCastOrCopy'].includes(t.Mode), moved = ['ChangesZone', 'ChangesZoneAll'].includes(t.Mode); // Veyran: casting or copying a spell
+  const moves = moved ? ev.moves || [ev] : [];
+  const causes = spell ? [ev.card] : moved ? moves.map(m => (m.origin === 'battlefield' ? m.old : m.id ?? m.old)) : t.Mode === 'Attacks' ? [ev.attacker] : /^AttackersDeclared/.test(t.Mode) ? ev.attackers || [] : [];
   let n = 0;
   for (const { st, sa } of activeStatics(s, 'Panharmonicon')) {
-    if (st.ValidMode && !st.ValidMode.split(',').includes(t.Mode)) continue;
-    if (!spell && (!inZones(st.Origin, ev.origin) || !inZones(st.Destination, ev.destination))) continue;
+    if (st.ValidMode && !st.ValidMode.split(',').includes(t.Mode)) continue; // none: any triggered ability of those permanents
+    if (!zonesOf(st.ValidZone || 'Battlefield').includes(o.zone)) continue; // "a colorless spell you control or another colorless permanent"
+    if (moved && !moves.some(m => inZones(st.Origin, m.origin) && inZones(st.Destination, m.destination))) continue;
     try {
       if (st.ValidCard && !valid(s, o.id, st.ValidCard, sa)) continue;
-      if (st.ValidCause && !valid(s, spell ? ev.card : ev.origin === 'battlefield' ? ev.old : ev.id, st.ValidCause, sa)) continue;
+      if (st.ValidCause && !causes.some(c => c != null && valid(s, c, st.ValidCause, sa))) continue; // "a creature attacking", "a permanent entering"
       if (st.ValidActivator && !(spell && valid(s, playerRef(ev.player), st.ValidActivator, sa))) continue;
     } catch { continue; }
     n++;

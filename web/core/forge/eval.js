@@ -198,6 +198,7 @@ function cardProp(s, o, c, sa, p) {
   if (PROPS[name] && (arg == null || PROPS[name].length > 4)) r = PROPS[name](s, o, c, sa, arg);
   else if (/^non/.test(p) && isTypeWord(p.slice(3))) r = !typeMatch(c, p.slice(3));
   else if (/^cmc(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.cmc, p.slice(3));
+  else if (/^ChosenMode/.test(p)) r = o.chosen?.mode === p.slice(10); // GenericChoice SetChosenMode$
   else if (/^power(EQ|NE|LT|LE|GT|GE)toughness$/.test(p)) r = CMP[p.slice(5, 7)](c.p ?? 0, c.t ?? 0); // "powerLTtoughness"
   else if (/^power(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.p ?? 0, p.slice(5));
   else if (/^toughness(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.t ?? 0, p.slice(9));
@@ -623,6 +624,10 @@ function countBase(s, sa, e) {
     }
   }
   if (kind === 'Remembered' && what === 'Valid') return (sa.remembered || []).filter(r => valid(s, r, arg.trim(), sa)).length; // "Remembered$Valid Creature"
+  if (kind === 'TriggerObjectsCurrentCastSpells' && what === 'Valid') { // the spells cast this turn up to the one that triggered (Thousand-Year Storm)
+    const list = thisTurn(s).cast || [], k = list.indexOf(sa.trig?.Card?.[0]);
+    return list.slice(0, k < 0 ? list.length : k + 1).filter(r => valid(s, r, arg.trim(), sa)).length;
+  }
   if (kind === 'Remembered' || kind === 'RememberedLKI') return what === 'Amount' ? (sa.remembered || []).filter(r => !isPlayerRef(r)).length : cardStat(s, sa, sa.remembered || [], what); // Forge: Amount counts cards
   throw new Error(`${kind}$ nicht unterstützt`);
 }
@@ -695,5 +700,5 @@ export function conditionsHold(s, sa, p) {
   return true;
 }
 const CONDS = ['ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
-support('valid:OpponentOf', 'trig:*.LifeTotal', 'trig:*.LifeAmount', 'static:*.LifeTotal', 'static:*.LifeAmount', 'count:RememberedNumber', 'trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
+support('valid:ChosenMode#', 'count:TriggerObjectsCurrentCastSpells.Valid', 'valid:OpponentOf', 'trig:*.LifeTotal', 'trig:*.LifeAmount', 'static:*.LifeTotal', 'static:*.LifeAmount', 'count:RememberedNumber', 'trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
   ...Object.keys(NAMED).map(n => `cond:${n}`), ...FLAGS.flatMap(f => [`trig:*.${f}`, `static:*.${f}`]));

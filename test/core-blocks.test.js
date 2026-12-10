@@ -3540,3 +3540,18 @@ test('blocks: exile from hand face down, you may look (ChangeZone WithMayLook, S
   assert.deepEqual(s.players[0].hand.map(id => s.objs[id].name ?? ch(s, s.objs[id]).name).sort(), ['Grizzly Bears', 'Hill Giant']);
   assert.deepEqual(s.players[0].library.slice(0, 2).map(id => ch(s, s.objs[id]).name).sort(), ['Lightning Bolt', 'Shock'], 'the exiled cards on top');
 });
+
+test('blocks: "choose Mardu or Jeskai" (SetChosenMode), attack triggers twice (Panharmonicon ValidCause)', () => {
+  let s = table([{ hand: ['Windcrag Siege'], battlefield: ['Hero of Bladehold', ...lands('Mountain', 2), ...lands('Plains', 1)] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Windcrag Siege') });
+  while (s.stack.length || s.decision) {
+    const q = s.decision?.ask;
+    if (q?.options?.some(o => o.label === 'Mardu')) s = answer(s, [q.options.find(o => o.label === 'Mardu').i]);
+    else s = q ? answerDefault(s) : pass(s);
+  }
+  assert.equal(s.objs[find(s, 'Windcrag Siege')].chosen?.mode, 'Mardu');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Hero of Bladehold'), target: 'p1' }]);
+  while (s.turn.step !== 'damage' && (s.stack.length || s.decision || s.turn.step === 'attackers')) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(all(s, 'Soldier', 'battlefield').length, 4, 'battle cry trigger and two tokens, twice');
+});
