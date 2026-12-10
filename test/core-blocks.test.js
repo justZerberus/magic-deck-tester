@@ -3875,3 +3875,15 @@ test('blocks: "untap a tapped creature you control" as a cost (untapYType, Halo 
   assert.ok(!s.objs[bears].tapped);
   assert.equal(all(s, 'Citizen', 'battlefield').length, 1);
 });
+
+test('blocks: "target creature blocks this creature this turn if able" (MustBlock, Burning-Tree Bloodscale)', () => {
+  let s = table([{ battlefield: ['Burning-Tree Bloodscale', ...lands('Forest', 3)] }, { battlefield: ['Grizzly Bears', 'Llanowar Elves'] }], { step: 'main1' });
+  const bs = find(s, 'Burning-Tree Bloodscale'), bears = find(s, 'Grizzly Bears');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === bs && a.ab === 'A1'));
+  s = resolve(answer(s, [bears]));
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bs, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision.ask.default, [{ id: bears, attacker: bs }]);
+  assert.throws(() => answer(s, []), /Grizzly Bears muss/);
+});

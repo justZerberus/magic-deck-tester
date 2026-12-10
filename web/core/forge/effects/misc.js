@@ -474,6 +474,11 @@ effect('Amass', ['Type', 'Num', 'RememberAmass', 'Defined'], (s, sa, p) => {
 });
 
 /** 701.15a goad: until your next turn the creature attacks each combat if able and attacks a player other than you if able (see combat.js). */
+effect('MustBlock', ['Defined', 'DefinedAttacker', 'Duration', 'BlockAllDefined'], (s, sa, p) => { // "target creature blocks this creature this turn if able" (509.1c)
+  const att = defined(s, sa, p.DefinedAttacker || 'Self').filter(id => s.objs[id]?.zone === 'battlefield');
+  const by = (p.Defined ? defined(s, sa, p.Defined) : sa.targets[sa.cur] || []).filter(id => s.objs[id]?.zone === 'battlefield');
+  for (const id of by) s.objs[id].mustBlock = { attackers: att, turn: s.turn.n }; // shortcut: "until end of combat" is kept for the turn, and BlockAllDefined$ asks for one of them, not all
+});
 effect('Goad', ['Defined', 'Duration', 'RememberGoaded'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p)) {
     if (s.objs[id]?.zone !== 'battlefield') continue;

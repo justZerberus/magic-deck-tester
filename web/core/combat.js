@@ -187,7 +187,8 @@ export function declareBlockers(s) {
 function requirements(s, opts, mine) {
   const kw = (a, k) => hasKw(ch(s, s.objs[a]), k) && !hasKw(ch(s, s.objs[a]), 'Menace');
   const name = id => ch(s, s.objs[id]).name, same = (a, b) => String(a) === String(b);
-  const lures = o => o.attackers.filter(a => kw(a, LURE));
+  const bound = o => (m => (m?.turn === s.turn.n ? m.attackers : []))(s.objs[o.id].mustBlock); // "blocks this creature this turn if able" (MustBlock)
+  const lures = o => o.attackers.filter(a => kw(a, LURE) || bound(o).some(b => same(b, a)));
   const forced = opts.filter(o => lures(o).length).map(o => ({ id: o.id, attacker: lures(o)[0] }));
   const free = opts.filter(o => !lures(o).length);
   for (const a of mine.filter(a => kw(a, MUST) && !forced.some(x => same(x.attacker, a)))) {
