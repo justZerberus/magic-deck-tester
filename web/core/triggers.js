@@ -240,6 +240,22 @@ function extraTriggers(s, o, t, ev) {
   return n;
 }
 
+/**
+ * "Creatures entering don't cause abilities to trigger" (Torpor Orb, Elesh Norn; Forge DisableTriggers): the event without the moves that
+ * can't cause this trigger, or null when none is left.
+ */
+function unblocked(s, o, t, ev, dis) {
+  if (!dis.length || !['ChangesZone', 'ChangesZoneAll'].includes(ev.type)) return ev;
+  const moves = ev.type === 'ChangesZoneAll' ? ev.moves : [ev];
+  const left = moves.filter(m => !dis.some(({ st, sa }) => {
+    if (st.ValidTrigger || (st.ValidMode && !st.ValidMode.split(',').includes(t.Mode))) return false; // shortcut: ValidTrigger (ward) is not done
+    if (!inZones(st.Origin, m.origin) || !inZones(st.Destination, m.destination)) return false;
+    try { return (!st.ValidCard || valid(s, o.id, st.ValidCard, sa)) && valid(s, m.origin === 'battlefield' ? m.old : m.id ?? m.old, st.ValidCause, sa); } catch { return false; }
+  }));
+  return !left.length ? null : ev.type === 'ChangesZoneAll' ? { ...ev, moves: left } : ev;
+}
+support('static:DisableTriggers', ...['ValidCause', 'ValidMode', 'Origin', 'Destination', 'ValidCard'].map(p => `static:DisableTriggers.${p}`));
+
 /** Match recorded events against all triggers; triggered abilities wait in s.pending (603.2). */
 export const collect = s => readOnly(s, () => collectNow(s));
 
@@ -269,14 +285,17 @@ function collectNow(s) {
   const moved = events.filter(e => e.type === 'ChangesZone');
   // "one or more … enter/die" (Forge ChangesZoneAll). shortcut: all zone changes since the last check are one batch (Forge: per action), split when it matters
   if (moved.length) events.push({ type: 'ChangesZoneAll', moves: moved });
+  const dis = activeStatics(s, 'DisableTriggers');
   for (const { o, zone } of candidates(s)) {
     for (const { key, t, svars } of triggersOf(s, o)) {
       const m = MODES[t.Mode];
       if (!m || (t.Static === 'True' && (t.Mode === 'TapsForMana' || t.Mode === 'ManaAdded'))) continue; // those resolve as the mana is made (tappedForMana)
       if (!o.effect && !homeZones(t).includes(zone)) continue;
       const ctx = { src: o.id, ctrl: o.ctrl, svars, remembered: o.remembered || [] };
-      for (const ev of events) {
-        if (ev.type !== m.event) continue;
+      for (const ev0 of events) {
+        if (ev0.type !== m.event) continue;
+        const ev = unblocked(s, o, t, ev0, dis);
+        if (!ev) continue;
         let data;
         try { data = m.match(s, t, ev, ctx); if (data && !conditionHolds(s, t, { ...ctx, trig: data })) data = null; }
         catch (e) { // shortcut: a trigger whose condition uses unsupported Forge parts does not trigger (logged), until the part is built (M9)

@@ -3489,3 +3489,11 @@ test('blocks: "has all activated abilities of creatures you control" (613.1f, Ma
   assert.equal(s.players[1].life, 39);
   assert.ok(s.objs[marvin].tapped);
 });
+
+test('blocks: entering permanents don\'t cause opponents\' abilities to trigger, but yours twice (Elesh Norn, Mother of Machines)', () => {
+  let s = table([{ hand: ['Grizzly Bears'], battlefield: ['Elesh Norn, Mother of Machines', 'Soul Warden', ...lands('Forest', 2)] }, { battlefield: ['Soul Warden'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') });
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].life, 42, 'your Soul Warden triggers twice');
+  assert.equal(s.players[1].life, 40, 'theirs does not trigger');
+});
