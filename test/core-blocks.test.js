@@ -3864,3 +3864,14 @@ test('blocks: "when you cast your next spell this turn" triggers once (OneOff, R
   for (let i = 0; i < 2; i++) { s = cast('Grizzly Bears'); while (s.decision || s.stack.length) s = s.decision?.ask.target ? answer(s, [gob]) : s.decision ? answerDefault(s) : pass(s); }
   assert.equal(s.objs[gob].counters.P1P1, 2, 'only the first spell');
 });
+
+test('blocks: "untap a tapped creature you control" as a cost (untapYType, Halo Fountain)', () => {
+  let s = table([{ battlefield: ['Halo Fountain', 'Grizzly Bears', ...lands('Plains', 2)] }, {}], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears'), hf = find(s, 'Halo Fountain');
+  const token = () => legalActions(s, 0).find(a => a.type === 'activate' && a.id === hf && a.ab === 'A0');
+  assert.ok(!token(), 'no tapped creature');
+  s.objs[bears].tapped = true;
+  s = resolve(act(s, 0, token()));
+  assert.ok(!s.objs[bears].tapped);
+  assert.equal(all(s, 'Citizen', 'battlefield').length, 1);
+});
