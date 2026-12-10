@@ -4,9 +4,9 @@ import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTu
 import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, hooks as zoneHooks } from './zones.js';
-import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
+import { draw, mill, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
 import { int } from './rng.js';
-import { sba, leave } from './sba.js';
+import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases } from './triggers.js';
 import { cantUntap, skipsStep, skipsExtraTurn } from './replace.js';
 import { activationLimit, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
@@ -390,10 +390,11 @@ function castable(s, seat, o, opt, may) {
   if (opt.alt === 'Foretell' && !(o.foretold < s.turn.n)) return false; // 702.143a: a later turn
   if (o.zone === 'exile' && o.warped != null && !(o.warped < s.turn.n)) return false; // 702.185a: after the current turn
   if (opt.alt === 'Plot' && !(o.plotted < s.turn.n && sorceryTime(s, seat))) return false; // 702.170d: a later turn, main phase, empty stack
+  if (opt.alt === 'Spectacle' && !opponents(s, seat).some(x => s.players[x].lostLife > 0)) return false; // 702.137a: an opponent lost life this turn
   if (cantBeCast(s, seat, o.id)) return false; // 101.2
   const face = def(o.def).faces[opt.face];
   if (!timingOk(s, seat, o, face)) return false;
-  if (opt.alt?.startsWith('S') && !altCostUsable(s, seat, o.id, face.statics[+opt.alt.slice(1)])) return false;
+  if (/^S\d+$/.test(opt.alt || '') && !altCostUsable(s, seat, o.id, face.statics[+opt.alt.slice(1)])) return false;
   let parts = spellParts(s, seat, o, face, opt, may);
   if (face.keywords.includes('Delve')) parts = reduceGeneric(parts, s.players[seat].graveyard.length); // 702.66a
   // shortcut: convoke counts every untapped creature as {1} here, even one that is also needed for mana; paying then fails and the cast is refused
@@ -910,6 +911,7 @@ function resolveTop(s) {
     if (so.ability) removeAbility(); else move(s, id, 'graveyard');
     return;
   }
+  if (!so.ability && !isPermanentFace(face) && face.keywords.includes('Ascend')) getBlessing(s, so.ctrl); // 702.131b: as it resolves
   if (!so.ability && isPermanentFace(face)) { // 608.3
     const carry = { x: so.x || 0 };
     if (!so.copy && so.from) carry.cast = { by: so.ctrl, from: so.from }; // "if it was cast" (wasCast…)
@@ -1035,6 +1037,7 @@ function payable(s, seat, parts, src, spell) {
       case 'tapXType': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'ExileFromHand': case 'Reveal': if (x.self ? o?.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'Draw': break; // 119? drawing from an empty library is allowed (704.5b later)
+      case 'Mill': if (p.library.length < num(x.n)) return false; break; // 701.17b: not with fewer cards in the library
       case 'SubCounter': if (!o || (o.counters?.[x.counter] || 0) < num(x.n)) return false; break;
       case 'RemoveAnyCounter': if (counterHolders(s, seat, x, src).reduce((a, id) => a + counterKinds(s, id, x.counter).reduce((b, k) => b + s.objs[id].counters[k], 0), 0) < num(x.n)) return false; break;
       case 'AddCounter': case 'Exert': if (!o) return false; break;
@@ -1091,6 +1094,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
       } break;
       case 'AddCounter': addCounters(s, o.id, part.counter, n, { cost: true }); break;
       case 'Draw': draw(s, seat, n); break;
+      case 'Mill': mill(s, seat, n); break;
       case 'Exert': exert(s, o.id); break;
       case 'Crew': {
         const opts = costChoices(s, seat, part, src);
@@ -1127,7 +1131,7 @@ const crewDefault = (s, seat, src, opts, n) => {
   for (const id of [...opts].sort((a, b) => crewPower(s, seat, src, [a]) - crewPower(s, seat, src, [b])).reverse()) { if (crewPower(s, seat, src, pick) >= n) break; pick.push(id); }
   return pick;
 };
-const COST_WORD = { ExileFromGrave: 'aus dem Friedhof ins Exil', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken' };
+const COST_WORD = { ExileFromGrave: 'aus dem Friedhof ins Exil', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken', Mill: 'millen' };
 
 /** Tap sources (automatic plan, or the player's choice in the payment dialog) and pay `cost` from the pool. */
 function payMana(s, seat, cost, except, label, ctx) {

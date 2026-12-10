@@ -24,10 +24,11 @@ export function sba(s) {
     if (o.token && o.zone !== 'battlefield' && o.zone !== 'phased') vanishIds.push(o.id); // 704.5d; 702.26d: phased-out tokens still exist
     if (o.copy && o.zone !== 'stack' && !(o.prepareOf != null && s.objs[o.prepareOf]?.prepared === o.id)) vanishIds.push(o.id); // 704.5e; 723.3c: a prepare copy stays while prepared
   }
-  const legends = new Map();
+  const legends = new Map(), ascend = new Set();
   let annihilated = false;
   readOnly(s, () => { for (const id of s.battlefield) {
     const o = s.objs[id], c = ch(s, o);
+    if (c.keywords.includes('Ascend')) ascend.add(o.ctrl); // 702.131c
     if (is(c, 'Creature')) {
       if (c.t <= 0) { toGrave.push(id); continue; } // 704.5f
       if (!hasKw(c, 'Indestructible') && o.damage > 0 && (o.damage >= c.t || o.deathtouched)) { toDestroy.push(id); continue; } // 704.5g, 704.5h (702.12b)
@@ -43,6 +44,7 @@ export function sba(s) {
     const pc = o.counters?.P1P1 || 0, mc = o.counters?.M1M1 || 0; // 704.5q
     if (pc && mc) { const n = Math.min(pc, mc); o.counters.P1P1 -= n; o.counters.M1M1 -= n; annihilated = true; }
   } });
+  for (const seat of ascend) getBlessing(s, seat);
   for (const ids of legends.values()) {
     if (ids.length < 2) continue;
     const seat = s.objs[ids[0]].ctrl; // 704.5j legend rule: the controller keeps one
@@ -66,6 +68,14 @@ export function sba(s) {
   }
   for (const [seat, why] of lose) leave(s, seat, why);
   return true;
+}
+
+/** 702.131: "if you control ten or more permanents, you get the city's blessing" (for the rest of the game, 702.131a). */
+export function getBlessing(s, seat) {
+  const p = s.players[seat];
+  if (p.blessing || s.battlefield.filter(id => s.objs[id].ctrl === seat).length < 10) return;
+  p.blessing = true;
+  log(s, `${p.name} erhält den Segen der Stadt`);
 }
 
 /** 715.4: a chapter ability of this Saga has triggered (event not yet matched, waiting, or on the stack). */

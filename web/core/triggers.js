@@ -62,8 +62,8 @@ mode('Attacks', ['ValidCard', 'Attacked', 'Alone', 'FirstAttack', 'FirstCombat']
   return { Attacker: [ev.attacker], AttackerLKICopy: [ev.attacker], Card: [ev.attacker], Defender: [ev.target], DefendingPlayer: [playerRef(ev.defender)], Attacked: [ev.target],
     PlayersDefenders: (ev.defenders || []).map(playerRef) }; // melee (702.121a): the players attacked this combat
 });
-mode('AttackersDeclared', ['AttackingPlayer', 'ValidAttackers', 'AttackedTarget', 'ValidAttackersAmount'], 'AttackersDeclared', (s, t, ev, ctx) => {
-  if (!v(s, playerRef(ev.player), t.AttackingPlayer, ctx)) return null;
+mode('AttackersDeclared', ['AttackingPlayer', 'ValidAttackers', 'AttackedTarget', 'ValidAttackersAmount', 'FirstCombat'], 'AttackersDeclared', (s, t, ev, ctx) => {
+  if (!v(s, playerRef(ev.player), t.AttackingPlayer, ctx) || (t.FirstCombat === 'True' && ev.firstCombat === false)) return null; // "if it's the first combat phase of the turn"
   const idx = ev.attackers.map((a, i) => i).filter(i => v(s, ev.attackers[i], t.ValidAttackers, ctx) && v(s, ev.targets?.[i], t.AttackedTarget, ctx)); // "whenever enchanted player is attacked"
   const att = idx.map(i => ev.attackers[i]);
   if (t.ValidAttackersAmount && !CMP[t.ValidAttackersAmount.slice(0, 2)](att.length, +t.ValidAttackersAmount.slice(2))) return null; // "attacks you with two or more creatures"

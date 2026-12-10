@@ -79,7 +79,7 @@ export function declareAttackers(s) {
   const defenders = [...new Set(decl.map(({ id }) => defenderOf(s, s.combat.attackers[id].target)).filter(d => d != null))];
   for (const { id, target } of decl) s.events.push({ type: 'Attacks', defenders, attacker: +id, target: s.combat.attackers[id].target, defender: defenderOf(s, s.combat.attackers[id].target), count: decl.length, first: !before.has(+id), firstCombat: (thisTurn(s).combats || 1) === 1 }); // 508.1m
   if (decl.length) {
-    s.events.push({ type: 'AttackersDeclared', attackers: decl.map(d => +d.id), targets: decl.map(d => s.combat.attackers[d.id].target), player: a });
+    s.events.push({ type: 'AttackersDeclared', attackers: decl.map(d => +d.id), targets: decl.map(d => s.combat.attackers[d.id].target), player: a, firstCombat: (thisTurn(s).combats || 1) === 1 });
     log(s, `${s.players[a].name} greift mit ${decl.length} Kreatur(en) an`);
   }
 }

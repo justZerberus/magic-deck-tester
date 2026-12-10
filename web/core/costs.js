@@ -28,5 +28,5 @@ export const manaOf = parts => parts.filter(p => p.kind === 'mana').flatMap(p =>
 export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q' || (p.self && !['Return', 'Discard', 'ExileFromGrave', 'ExileFromHand', 'Exert'].includes(p.kind)));
 
 // Cost parts the engine pays (game.js payCost).
-export const COST_KINDS = ['T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert'];
+export const COST_KINDS = ['T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert', 'Mill'];
 support('cost:Mana', 'cost:X', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost');

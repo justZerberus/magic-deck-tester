@@ -2908,3 +2908,25 @@ test('blocks: you control opponents while they search, the cards they find are e
   s = toStep(s, 1, 'main1');
   assert.ok(legalActions(s, 1).some(a => a.type === 'cast' && a.id === bears && !a.manual), 'P2 may cast it, with red mana');
 });
+
+test('blocks: city\'s blessing (702.131, Ascend), spectacle (702.137), mill as a cost (Millikin), "if it\'s the first combat" (Karlach)', () => {
+  let s = table([{ battlefield: ['Wayward Swordtooth', ...lands('Forest', 8)] }, {}]);
+  const tooth = find(s, 'Wayward Swordtooth');
+  assert.ok(cantAttack(s, tooth, 'p1'), 'no blessing: can\'t attack');
+  s = table([{ battlefield: ['Wayward Swordtooth', ...lands('Forest', 9)] }, { library: lands('Island', 3) }]);
+  s = settle(passRound(s));
+  assert.equal(s.players[0].blessing, true, 'ten permanents');
+  assert.ok(!cantAttack(s, find(s, 'Wayward Swordtooth'), 'p1'));
+  s = table([{ battlefield: lands('Mountain', 2), hand: ['Light Up the Stage'] }, {}]);
+  const spectacle = s => legalActions(s, 0).some(a => a.type === 'cast' && a.alt === 'Spectacle' && !a.manual);
+  assert.equal(spectacle(s), false, 'no opponent lost life this turn');
+  loseLife(s, 1, 1);
+  assert.equal(spectacle(s), true);
+
+  let m = table([{ battlefield: ['Millikin'], library: ['Island'] }, {}]);
+  const mill = legalActions(m, 0).find(a => a.type === 'activate' && a.id === find(m, 'Millikin') && !a.manual);
+  assert.ok(mill, 'Millikin: {T}, mill a card: add {C}');
+  m = settle(act(m, 0, mill));
+  assert.equal(m.players[0].graveyard.length, 1);
+  assert.equal(legalActions(m, 0).some(a => a.type === 'activate' && a.id === find(m, 'Millikin') && !a.manual), false, 'tapped (and the library is empty)');
+});
