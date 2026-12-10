@@ -15,7 +15,7 @@ import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from 
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
 import { parseCost, manaOf, tapsSelf, COST_KINDS } from './costs.js';
 import { manual, editError, applyEdits } from './manual.js';
-import { runtime, nodes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf, atEOT, usedModes, noteModes } from './forge/ability.js';
+import { runtime, nodes, modeNodes, repeatModes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf, atEOT, usedModes, noteModes } from './forge/ability.js';
 export { treeOf };
 import { defined, conditionsHold } from './forge/eval.js';
 import { valid, amount } from './forge/eval.js';
@@ -436,7 +436,7 @@ function targetsAvailable(s, sa, face, tree, xmax = null) {
   const root = tree[0]?.p;
   if (root && apiOf(root) === 'Charm') { // at least the minimum number of modes must be choosable
     const choices = root.Choices.split(','), n = amount(s, sa, root.MinCharmNum ?? root.CharmNum ?? 1);
-    return choices.filter(c => targetsAvailable(s, sa, face, nodes(face, c), xmax)).length >= n;
+    return choices.filter(c => targetsAvailable(s, sa, face, nodes(face, c), xmax)).length >= (root.CanRepeatModes === 'True' ? Math.min(1, n) : n);
   }
   for (const { p } of tree) {
     if (!p.ValidTgts) continue;
@@ -605,7 +605,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
     const n = amount(s, sa0, root.CharmNum ?? 1), min = root.MinCharmNum != null ? amount(s, sa0, root.MinCharmNum) : n;
     const used = usedModes(s, src ?? so.id, root);
     const opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c })).filter(o => !used.includes(choices[o.i]) && targetsAvailable(s, sa0, face, nodes(face, choices[o.i]))); // 601.2c
-    if (opts.length < min) throw new Illegal('Kein Modus hat gültige Ziele.');
+    if (opts.length < (root.CanRepeatModes === 'True' ? Math.min(1, min) : min)) throw new Illegal('Kein Modus hat gültige Ziele.');
     const entwine = face.keywords.find(k => k.startsWith('Entwine:'))?.slice(8); // 702.42a: all modes, for an additional cost
     if (entwine && !so.ability && opts.length === choices.length && canPay(s, seat, withCost(parts, entwine), src, so.id)
       && ask(s, { seat, kind: 'yesno', prompt: `Kombinieren (${costLabel(entwine)}): alle Modi wählen?`, default: false })) { so.modes = [...choices]; so.entwined = true; parts = withCost(parts, entwine); }
@@ -617,7 +617,8 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
       const fit = [];
       for (const o of opts) if (fit.length < max && (!costly || canPay(s, seat, total([...fit, o.i]), src, so.id))) fit.push(o.i); // as many modes as can be paid, in order
       if (costly && fit.length < min) throw new Illegal('Keine bezahlbare Kombination von Modi.');
-      so.modes = ask(s, { seat, kind: 'mode', prompt: 'Modus wählen', options: opts.map(o => (modeCost(o.i) ? { ...o, label: `+${costLabel(modeCost(o.i))}: ${o.label}` } : o)), min, max, default: fit,
+      if (root.CanRepeatModes === 'True' && !costly) so.modes = repeatModes(s, seat, 'Modus wählen', opts, n).map(i => choices[i]); // 700.2d
+      else so.modes = ask(s, { seat, kind: 'mode', prompt: 'Modus wählen', options: opts.map(o => (modeCost(o.i) ? { ...o, label: `+${costLabel(modeCost(o.i))}: ${o.label}` } : o)), min, max, default: fit,
         ...(costly && { validate: v => (canPay(s, seat, total(v), src, so.id) ? null : 'Diese Modi sind nicht bezahlbar') }) }).map(i => choices[i]);
       if (costly) parts = total(so.modes.map(c => choices.indexOf(c)));
     }
@@ -1030,7 +1031,7 @@ hooks.payOptional = (s, seat, costStr, src, what) => {
   return true;
 };
 
-support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
+support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum', 'api:Charm.CanRepeatModes',
   'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 
 // ---------------------------------------------------------------------------------------------------------------

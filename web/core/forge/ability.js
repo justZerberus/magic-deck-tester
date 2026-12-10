@@ -68,11 +68,17 @@ export function runtime(s, so) {
   return sa;
 }
 
+/** 700.2d: a mode chosen more than once runs once per choice, each time with its own targets (keys "Mode#2"). */
+export const modeNodes = (face, modes) => { const seen = {}; return modes.flatMap(m => { const n = seen[m] = (seen[m] || 0) + 1; return nodes(face, m).map(x => (n > 1 ? { ...x, key: `${x.key}#${n}` } : x)); }); };
+/** "You may choose the same mode more than once": n modes asked one at a time; returns option indices. */
+export const repeatModes = (s, seat, prompt, opts, n) => Array.from({ length: n }, (_, k) =>
+  ask(s, { seat, kind: 'mode', prompt: `${prompt} (${k + 1}/${n})`, options: opts, min: 1, max: 1, default: [opts[k % opts.length].i] })[0]);
+
 /** The nodes a stack object runs: its chosen modes (700.2) or its ability. */
 export function treeOf(so) {
   let face = def(so.def).faces[so.face || 0];
   if (so.extraSvars) face = { ...face, svars: { ...face.svars, ...so.extraSvars } }; // keyword abilities bring their own svars
-  if (so.modes) return so.modes.flatMap(m => nodes(face, m));
+  if (so.modes) return modeNodes(face, so.modes);
   return so.ab ? nodes(face, so.ab) : [];
 }
 

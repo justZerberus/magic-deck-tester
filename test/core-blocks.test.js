@@ -3217,3 +3217,20 @@ test('blocks: compleated: two fewer loyalty for each Phyrexian symbol paid with 
   while (s.stack.length || s.decision) s = s.decision ? answer(s, s.decision.ask.target ? ['p1'] : s.decision.ask.default) : pass(s);
   assert.equal(s.players[1].poison, 9);
 });
+
+test('blocks: the same mode more than once, each with its own targets (Fiery Confluence, Mystic Confluence, 700.2d)', () => {
+  let s = table([{ hand: ['Fiery Confluence'], battlefield: lands('Mountain', 4) }, {}, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Fiery Confluence') });
+  for (let k = 0; k < 3; k++) { assert.equal(s.decision.ask.kind, 'mode'); s = answer(s, [1]); }
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([s.players[1].life, s.players[2].life], [34, 34], 'two damage to each opponent, three times');
+
+  let m = table([{ hand: ['Mystic Confluence'], battlefield: lands('Island', 5) }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }]);
+  m = act(m, 0, { type: 'cast', id: find(m, 'Mystic Confluence') });
+  const bounce = m.decision.ask.options.find(o => /hand/i.test(o.label)).i, draw = m.decision.ask.options.find(o => /[Dd]raw/.test(o.label)).i;
+  m = answer(m, [bounce]); m = answer(m, [bounce]); m = answer(m, [draw]);
+  m = answer(m, [find(m, 'Grizzly Bears')]);
+  m = answer(m, [find(m, 'Hill Giant')]);
+  while (m.stack.length || m.decision) m = m.decision ? answerDefault(m) : pass(m);
+  assert.equal(m.players[1].hand.length, 2, 'both creatures returned');
+});
