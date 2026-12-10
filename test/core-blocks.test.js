@@ -3805,3 +3805,13 @@ test('blocks: cipher: encoded on a creature, a free copy on combat damage to a p
   assert.equal(s.players[0].hand.length, 2, 'the copy drew another card');
   assert.ok(find(s, 'Last Thoughts', 'exile'), 'still encoded');
 });
+
+test('blocks: graft: enters with counters, may move one onto another entering creature (702.58a, Simic Initiate)', () => {
+  let s = table([{ hand: ['Simic Initiate', 'Grizzly Bears'], battlefield: lands('Forest', 3) }, {}], { step: 'main1' });
+  s = resolve(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && s.objs[a.id] && ch(s, s.objs[a.id]).name === 'Simic Initiate')));
+  const si = find(s, 'Simic Initiate', 'battlefield');
+  assert.equal(s.objs[si].counters.P1P1, 1);
+  s = resolve(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')));
+  assert.ok(find(s, 'Simic Initiate', 'graveyard'), 'a 0/0 without its counter dies (704.5f)');
+  assert.equal(s.objs[find(s, 'Grizzly Bears', 'battlefield')].counters.P1P1, 1);
+});

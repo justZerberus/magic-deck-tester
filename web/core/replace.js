@@ -142,6 +142,7 @@ hooks.entering = (s, n, from) => {
   if (ch(s, n).subtypes.includes('Saga')) addCounters(s, n.id, 'LORE', 1); // 715.3a
   for (const k of ch(s, n).keywords) { // 702.54a bloodthirst N: enters with N +1/+1 counters if an opponent was dealt damage this turn
     const [name, num] = k.split(':');
+    if (name === 'Graft') guard(s, n, () => addCounters(s, n.id, 'P1P1', +num || 1)); // 702.58a: enters with N +1/+1 counters
     if (name === 'Bloodthirst' && (thisTurn(s).damage || []).some(d => isPlayerRef(d[1]) && seatOf(d[1]) !== n.ctrl)) guard(s, n, () => addCounters(s, n.id, 'P1P1', +num || 1));
   }
   for (const k of ch(s, n).keywords) { // 702.? etbCounter: "enters with N counters" (Forge K:etbCounter:<type>:<n>[:<condition>])
