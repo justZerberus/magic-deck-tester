@@ -4168,3 +4168,18 @@ test('blocks: Enlist (702.154a: tap a non-attacking creature, add its power; Arg
   assert.ok(s.objs[wurm].tapped);
   assert.equal(ch(s, s.objs[cav]).p, 8);
 });
+
+test('blocks: TriggerObjectsAttackers$Amount (Amazing Alliance: gain life per legendary attacker)', () => {
+  let s = table([{ battlefield: ['Amazing Alliance', 'Isamaru, Hound of Konda', 'Grizzly Bears'] }, {}], { step: 'begincombat' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [find(s, 'Isamaru, Hound of Konda'), find(s, 'Grizzly Bears')].map(id => ({ id, target: 'p1' })));
+  while (s.decision || s.stack.length) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].life, 41, 'one legendary attacker');
+});
+
+test('blocks: TriggerRemembered$CardManaCost, defined:Discarded (Argentum Masticore: destroy up to the discarded card\'s mana value)', () => {
+  let s = table([{ battlefield: ['Argentum Masticore'], hand: ['Grizzly Bears'], library: ['Island', 'Island'] }, { battlefield: ['Serra Angel', 'Llanowar Elves'] }], { step: 'untap' });
+  while (s.turn.step !== 'draw') s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Argentum Masticore', 'battlefield') && find(s, 'Grizzly Bears', 'graveyard'));
+  assert.ok(find(s, 'Llanowar Elves', 'graveyard') && find(s, 'Serra Angel', 'battlefield'), 'only mana value 2 or less');
+});
