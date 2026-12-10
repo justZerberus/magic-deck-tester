@@ -122,6 +122,9 @@ mode('Destroyed', ['ValidCards'], 'Destroyed', (s, t, ev, ctx) => (v(s, ev.old, 
 const producedOk = (s, t, ev, ctx) => !t.Produced || [].concat(ev.produced || []).some(c => String(c).includes(t.Produced === 'ChosenColor' ? chosenOf(s, ctx).color : t.Produced));
 mode('TapsForMana', ['ValidCard', 'Activator', 'Produced'], 'TapsForMana', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.Activator, ctx) && producedOk(s, t, ev, ctx)
   ? { Card: [ev.card], Activator: [playerRef(ev.player)], Player: [playerRef(ev.player)], Produced: ev.produced } : null));
+mode('ManaAdded', ['ValidSource', 'ValidSA', 'Produced', 'Player'], 'ManaAdded', (s, t, ev, ctx) => // "whenever a land's ability causes you to add mana"
+  v(s, ev.source, t.ValidSource, ctx) && (!t.ValidSA || /!ManaAbility/.test(t.ValidSA) !== ev.manaAbility) && producedOk(s, t, ev, ctx) && v(s, playerRef(ev.player), t.Player, ctx)
+    ? { Card: [ev.source], Player: [playerRef(ev.player)], Produced: ev.produced } : null);
 mode('Foretell', ['ValidCard', 'ValidPlayer'], 'Foretell', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('BecomesPlotted', ['ValidCard', 'ValidPlayer'], 'BecomesPlotted', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('BecomeMonstrous', ['ValidCard'], 'BecomeMonstrous', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card], Amount: ev.amount } : null)); // 701.37c
@@ -261,7 +264,7 @@ function collectNow(s) {
   for (const { o, zone } of candidates(s)) {
     for (const { key, t, svars } of triggersOf(s, o)) {
       const m = MODES[t.Mode];
-      if (!m || (t.Static === 'True' && t.Mode === 'TapsForMana')) continue; // that one resolves as the mana is made (tappedForMana)
+      if (!m || (t.Static === 'True' && (t.Mode === 'TapsForMana' || t.Mode === 'ManaAdded'))) continue; // those resolve as the mana is made (tappedForMana)
       if (!o.effect && !homeZones(t).includes(zone)) continue;
       const ctx = { src: o.id, ctrl: o.ctrl, svars, remembered: [] };
       for (const ev of events) {
@@ -314,21 +317,22 @@ function collectNow(s) {
  * A permanent was tapped for mana (106.12). "Whenever … is tapped for mana, add …" is a mana ability itself (605.1b) and
  * resolves at once (605.4a, Forge Static$ True); other such triggers ("Manabarbs deals 1 damage") use the stack (event).
  */
-export function tappedForMana(s, src, seat, produced) {
-  const ev = { type: 'TapsForMana', card: src, player: seat, produced };
+export function tappedForMana(s, src, seat, produced, tapped = true) {
+  const ev = { type: 'TapsForMana', card: src, player: seat, produced }, added = { type: 'ManaAdded', source: src, player: seat, produced, manaAbility: true }; // Caged Sun: any mana ability
   for (const id of [...s.battlefield]) {
     const o = s.objs[id];
     if (!o) continue;
     for (const { key, t, svars } of triggersOf(s, o)) {
-      if (t.Mode !== 'TapsForMana' || t.Static !== 'True') continue;
+      if (t.Static !== 'True' || !((t.Mode === 'TapsForMana' && tapped) || t.Mode === 'ManaAdded')) continue;
       const ctx = { src: id, ctrl: o.ctrl, svars, remembered: [] };
-      const data = MODES.TapsForMana.match(s, t, ev, ctx);
+      const data = MODES[t.Mode].match(s, t, t.Mode === 'ManaAdded' ? added : ev, ctx);
       if (!data || !conditionHolds(s, t, { ...ctx, trig: data })) continue;
       const sa = runtime(s, { src: id, ctrl: o.ctrl, def: o.def, face: o.face || 0, ab: t.Execute, data, extraSvars: /^[KG]:/.test(key) ? svars : null, ability: true });
       execute(s, sa, nodes(sa.face, t.Execute));
     }
   }
-  s.events.push(ev);
+  if (tapped) s.events.push(ev);
+  s.events.push(added);
 }
 
 /** 603.3b: put waiting triggered abilities on the stack, APNAP, each player choosing the order of their own. True if any. */

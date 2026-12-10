@@ -2738,3 +2738,12 @@ test('blocks: "exile it if it would leave the battlefield" (Whip of Erebos), opp
   s = drain(settle(act(s, 0, { type: 'cast', id: find(s, 'Cut a Deal') })));
   assert.deepEqual(s.players.map(p => p.hand.length), [2, 1, 1]);
 });
+
+test('blocks: "whenever a land\'s ability causes you to add mana of the chosen color, add one more" (Caged Sun, ManaAdded)', () => {
+  let s = table([{ hand: ['Caged Sun'], battlefield: [...lands('Forest', 6), 'Mountain'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Caged Sun') });
+  while (s.decision || s.stack.length) s = s.decision ? answer(s, s.decision.ask.prompt === 'Farbe wählen' ? [3] : s.decision.ask.default) : pass(s); // red
+  assert.equal(s.objs[find(s, 'Caged Sun')].zone, 'battlefield');
+  s = act(s, 0, { type: 'mana', id: find(s, 'Mountain') });
+  assert.equal(s.players[0].pool.R, 2, 'Mountain: {R} plus one more');
+});

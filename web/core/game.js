@@ -1167,7 +1167,7 @@ function runMana(s, seat, o, abKey, syms) {
   const sa = runtime(s, { src: o.id, ctrl: seat, def: o.def, face: o.face, ab: abKey, extraSvars: g?.svars });
   sa.manaSyms = syms;
   execute(s, sa, abKey === 'L' ? [{ key: 'L', p }] : nodes(face, abKey));
-  if (cost.some(x => x.kind === 'T')) tappedForMana(s, o.id, seat, syms); // 106.12: "tapped for mana"
+  tappedForMana(s, o.id, seat, syms, cost.some(x => x.kind === 'T')); // 106.12: "tapped for mana"
   if (cost.some(x => x.kind === 'Sac' && x.self)) sacrifice(s, o.id);
 }
 
@@ -1182,7 +1182,7 @@ function activateMana(s, seat, o, x) {
   payCost(s, seat, abilityCost(s, seat, o, x), { src: o.id, label: c.name, sa });
   sa.manaSyms = m.opts[i];
   execute(s, sa, nodes(abilityFace(c, x), x.ab));
-  if (x.cost.some(y => y.kind === 'T')) tappedForMana(s, o.id, seat, m.opts[i]); // 106.12
+  tappedForMana(s, o.id, seat, m.opts[i], x.cost.some(y => y.kind === 'T')); // 106.12
 }
 
 /** Tapping a mana source by hand while holding priority (117.1d). */
