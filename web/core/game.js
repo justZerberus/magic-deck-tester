@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases } from './triggers.js';
 import { cantUntap, skipsStep, skipsExtraTurn } from './replace.js';
-import { landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
+import { activationLimit, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -180,7 +180,8 @@ function pass(s, seat) {
 function nextStep(s) {
   const t = s.turn;
   const inCombat = ['begincombat', 'attackers', 'blockers', 'firststrike', 'damage'].includes(t.step);
-  for (const p of s.players) { p.pool = emptyPool(); p.restricted = inCombat ? (p.restricted || []).filter(r => r.combat) : []; } // 500.4; firebending: until end of combat
+  // 500.4; firebending: until end of combat; persistent mana: until end of turn
+  for (const p of s.players) { p.pool = emptyPool(); p.restricted = (p.restricted || []).filter(r => (r.eot && t.step !== 'cleanup') || (inCombat && r.combat)); }
   if (t.step === 'endcombat') { s.combat = null; endEffects(s, 'combat'); } // 511.3
   const noAttackers = () => !s.combat || !Object.keys(s.combat.attackers).length;
   const skip = n => ['blockers', 'firststrike', 'damage'].includes(n) && noAttackers() || (n === 'firststrike' && !anyFirstStrike(s)) || skipsStep(s, n); // 508.8, 510.4, 614.1b
@@ -236,7 +237,7 @@ function beginTurn(s) {
   s.players[t.active].turns = (s.players[t.active].turns || 0) + 1; // Count$YourTurns
   endEffects(s, `next:${t.active}`); // 611.2b "until your next turn"
   s.players[t.active].landsPlayed = 0;
-  for (const id of s.battlefield) delete s.objs[id].activated; // "only once each turn" (606.3, ActivationLimit$)
+  for (const id of s.battlefield) { delete s.objs[id].activated; delete s.objs[id].boasted; } // "only once each turn" (606.3, ActivationLimit$, 702.142a)
   t.record = { activated: [], resolved: {} };
   Object.assign(t, { added: [], queue: [], resume: null });
   t.lastSpells = s.players.map(p => p.spells || 0); // "spells cast last turn" (werewolves)
@@ -733,7 +734,8 @@ function activatable(s, seat, o, x) {
   if (p.ActivationGameTypes && !p.ActivationGameTypes.split(',').includes('Commander')) return false; // this app only plays Commander (903)
   if (p.ActivationPhases && !inPhases(s.turn.step, p.ActivationPhases)) return false; // "activate only during combat"
   if (p.ActivationFirstCombat && (thisTurn(s).combats || 0) > 1) return false; // "… before the first combat damage step": not in a later combat
-  if ((p.PowerUp || p.Exhaust) && o.once?.[x.ab]) return false; // 702.193a, 702.177a: only once
+  if ((p.PowerUp || p.Exhaust) && (o.once?.[x.ab] || 0) >= (p.PowerUp ? activationLimit(s, seat, o, 'PowerUp') : 1)) return false; // 702.193a, 702.177a: only once
+  if (p.Boast && (!(thisTurn(s).attacked || []).some(([id]) => id === o.id) || (o.boasted || 0) >= activationLimit(s, seat, o, 'Boast'))) return false; // 702.142a: attacked this turn, once each turn
   if (p.ClassLevelUp && (o.classLevel || 1) !== +p.ClassLevelUp - 1) return false; // 717.2a
   const sa = { ...runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }) };
   const cost = abilityCost(s, seat, o, x), face = abilityFace(ch(s, o), x);
@@ -775,7 +777,8 @@ function activate(s, seat, a) {
   s.objs[so.id] = so;
   s.stack.push(so.id); // 602.2a
   o.activated = (o.activated || 0) + 1;
-  if (x.params.PowerUp || x.params.Exhaust) (o.once ||= {})[x.ab] = true;
+  if (x.params.PowerUp || x.params.Exhaust) (o.once ||= {})[x.ab] = (o.once[x.ab] || 0) + 1;
+  if (x.params.Boast) o.boasted = (o.boasted || 0) + 1;
   thisTurn(s).activated.push({ seat, src: o.id, equip: !!x.params.Equip, cycling: !!x.params.Cycling, zone: o.zone });
   log(s, `${s.players[seat].name} aktiviert ${c.name}${a.manual ? ' (von Hand)' : ''}`);
   if (a.manual) { so.manual = true; announceManual(s, seat, so, x.cost, o.id); }
@@ -1009,7 +1012,7 @@ hooks.payOptional = (s, seat, costStr, src, what) => {
 };
 
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum',
-  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
+  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 
 // ---------------------------------------------------------------------------------------------------------------
 // Costs (118, 601.2g–h)

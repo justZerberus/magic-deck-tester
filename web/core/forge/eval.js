@@ -655,7 +655,7 @@ export function conditionsHold(s, sa, p) {
   if (p.Station != null && (obj(s, sa.src)?.counters?.CHARGE || 0) < +p.Station) return false; // 722.2a: "N+": N or more charge counters
   if (p.DayTime && (s.dayNight ?? 'neither') !== p.DayTime.toLowerCase()) return false; // 732.1: "if it's neither day nor night"
   if (p.ConditionPlayerTurn === 'True' && s.turn.active !== sa.ctrl) return false; // "if it's your turn"
-  if (p.PlayerTurn === 'True' && p.Mode && s.turn.active !== sa.ctrl) return false; // a trigger: "during your turn"
+  if ((p.PlayerTurn === 'True' || p.PlayerTurn === 'You') && p.Mode && s.turn.active !== sa.ctrl) return false; // a trigger or static: "during your turn"
   if (p.OpponentTurn === 'True' && s.turn.active === sa.ctrl) return false; // "during an opponent's turn"
   if (p.ConditionPhases && !inPhases(s.turn.step, p.ConditionPhases)) return false; // "if it's your main phase"
   if (p.Phase && p.Mode && p.Mode !== 'Phase' && !inPhases(s.turn.step, p.Phase)) return false; // a trigger only during these steps

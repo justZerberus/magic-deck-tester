@@ -104,6 +104,13 @@ export function readOnly(s, fn) {
   try { return fn(); } finally { frozen = null; }
 }
 
+/** How often a boast or power-up ability may be activated (each turn / at all): 1, or more by an Activations static (Birgi: MinLimit$ 2). */
+export const activationLimit = (s, seat, o, kind) => Math.max(1, ...activeStatics(s, 'Activations')
+  .filter(({ st, sa }) => (st.ValidSA || '').split(',').includes(`Activated.${kind}`) && (!st.ValidCard || valid(s, o.id, st.ValidCard, sa))
+    && (!st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa)))
+  .map(({ st }) => +st.MinLimit || 0));
+support('static:Activations', ...['ValidCard', 'ValidSA', 'ValidPlayer', 'MinLimit'].map(k => `static:Activations.${k}`), 'valid:Boast', 'valid:PowerUp');
+
 export function activeStatics(s, mode) {
   if (frozen?.s === s) {
     if (!frozen.m.has(mode)) frozen.m.set(mode, computeStatics(s, mode));

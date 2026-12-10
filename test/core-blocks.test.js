@@ -2826,3 +2826,25 @@ test('blocks: "change a target of target spell or ability to this" (115.7d, Spel
   assert.equal(s.objs[bears].damage || 0, 0, 'the bears were not hit');
   assert.equal(s.objs[skite].damage, 2, 'Spellskite took the shock');
 });
+
+test('blocks: mana kept until end of turn (Birgi), boast (702.142a) twice with Birgi', () => {
+  let s = table([{ hand: ['Shock'], battlefield: ['Birgi, God of Storytelling // Harnfel, Horn of Bounty', 'Axgard Braggart', ...lands('Plains', 4), 'Mountain'] }, { library: lands('Island', 5) }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Shock') });
+  while (s.decision) s = s.decision.ask.target ? answer(s, ['p1']) : answerDefault(s);
+  s = settle(passRound(s));
+  assert.equal(s.players[0].restricted.filter(r => r.c === 'R' && r.eot).length, 1, 'Birgi: {R}');
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  s = toStep(s, 0, 'main2');
+  assert.equal(s.players[0].restricted.filter(r => r.eot).length, 1, 'kept as steps and phases end');
+  const braggart = find(s, 'Axgard Braggart'), boast = s => legalActions(s, 0).find(a => a.type === 'activate' && a.id === braggart && !a.manual);
+  assert.ok(!boast(s), 'only if it attacked this turn');
+  thisTurn(s).attacked = [[braggart, 1]];
+  for (let i = 0; i < 2; i++) {
+    assert.ok(boast(s), `boast ${i + 1}`);
+    s = act(s, 0, boast(s));
+    while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  }
+  assert.ok(!boast(s), 'twice with Birgi, not a third time');
+  s = toStep(s, 1, 'upkeep');
+  assert.equal(s.players[0].restricted.length, 0, 'gone at end of turn');
+});
