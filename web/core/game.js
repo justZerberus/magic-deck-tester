@@ -506,6 +506,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   if (s.turn.active === seat && (s.turn.step === 'main1' || s.turn.step === 'main2')) sp.mainPhase = true; // "if you cast it during your main phase"
   Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });
   if (opt.alt) sp.alt = opt.alt; // 118.9
+  if (opt.alt === 'Warp') thisTurn(s).warped = true; // void: "or a spell was warped this turn"
   if (opt.alt === 'Bestow') sp.bestowed = true; // 702.103b
   if (from === 'graveyard' && face.keywords.includes('Aftermath')) sp.aftermath = true; // 702.127a: exiled when it leaves the stack
   for (const k of extra.manual ? [] : kickers(face.keywords)) { // 702.33, 702.27: an optional additional cost, chosen while announcing (601.2b)

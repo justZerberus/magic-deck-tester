@@ -2596,3 +2596,15 @@ test('blocks: "the topmost land card in your library" (TopLibrary_Land), "contro
   assert.equal(s.objs[find(s, 'Hill Giant')].zone, 'battlefield', 'Ornithopter was the artifact and the creature');
   assert.equal(s.players[0].graveyard.filter(id => s.objs[id].def !== s.objs[find(s, "Grenzo's Rebuttal")]?.def).length, 2, 'P2 chose a creature and a land from P1\'s (no artifact there)');
 });
+
+test('blocks: counts and properties: starting life (903.7), commander casts (903.8), highest poison/graveyard, void, X in the cost, owner', () => {
+  let s = table([{ hand: ['Fireball', 'Shock'], graveyard: ['Island', 'Island'], battlefield: ['Grizzly Bears'] }, { graveyard: ['Island', 'Island', 'Island'] }]);
+  s.players[1].poison = 3;
+  const sa = { ctrl: 0, src: null, svars: { A: 'PlayerCountOpponents$HighestCounters.Poison', B: 'PlayerCountPlayers$HighestCardsInGraveyard', C: 'Count$YourStartingLife/Plus.10', D: 'Count$Void.1.0' } };
+  assert.deepEqual(['A', 'B', 'C', 'D'].map(k => amount(s, sa, k)), [3, 3, 50, 0]);
+  assert.equal(valid(s, find(s, 'Fireball'), 'Card.hasXCost', sa), true);
+  assert.equal(valid(s, find(s, 'Shock'), 'Card.hasXCost', sa), false);
+  assert.equal(valid(s, find(s, 'Shock'), 'Card.YouDontOwn', { ...sa, ctrl: 1 }), true);
+  destroy(s, find(s, 'Grizzly Bears'));
+  assert.equal(amount(s, sa, 'D'), 1, 'void: a nonland permanent left the battlefield this turn');
+});
