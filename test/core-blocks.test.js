@@ -2632,3 +2632,13 @@ test('blocks: "can\'t have hexproof" (Arcane Lighthouse), "pay life equal to the
   s = passRound(settle(activate(s, 'War Room')));
   assert.equal(s.players[0].life, 38, 'Atarka: red and green');
 });
+
+test('blocks: fuse (702.102, Wear // Tear): both halves from hand, both costs, both effects', () => {
+  let s = table([{ hand: ['Wear // Tear'], battlefield: [...lands('Mountain', 2), 'Plains'] }, { battlefield: ['Ornithopter', 'Glorious Anthem'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Wear'), face: 0 });
+  while (s.decision) s = answer(s, s.decision.ask.kind === 'yesno' ? true : s.decision.ask.default);
+  s = drain(s);
+  assert.equal(s.objs[find(s, 'Ornithopter', 'graveyard')].zone, 'graveyard');
+  assert.equal(s.objs[find(s, 'Glorious Anthem', 'graveyard')].zone, 'graveyard');
+  assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 3, '{1}{R} + {W}');
+});

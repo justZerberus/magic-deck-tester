@@ -543,6 +543,15 @@ function cast(s, seat, o, opt, parts, extra = {}) {
     for (const id of pick) { const x = splice.find(y => y.id === id); parts.splice(0, parts.length, ...withCost(parts, x.cost)); (sp.spliced ||= []).push({ def: x.def, ab: x.ab, targets: {} }); }
     if (pick.length) log(s, `${s.players[seat].name} spleißt ${pick.map(id => ch(s, s.objs[id]).name).join(', ')}`); // 702.47c: the cards stay in hand
   }
+  // 702.102a: fuse: cast both halves of a split card from hand, paying both costs. shortcut: only offered while casting the left half
+  // (it resolves first, 702.102d), and the spell keeps the left half's characteristics (702.102c)
+  const right = !extra.manual && from === 'hand' && !opt.face && def(sp.def).mode === 'Split' && face.keywords.includes('Fuse') ? def(sp.def).faces[1] : null;
+  if (right && canPay(s, seat, withCost(parts, right.cost.join(' ') || '0'), null, sp.id)
+    && ask(s, { seat, kind: 'yesno', prompt: `Fusionieren: auch ${right.name} wirken (${right.cost.map(x => `{${x}}`).join('')})?`, default: false })) {
+    parts.splice(0, parts.length, ...withCost(parts, right.cost.join(' ') || '0'));
+    (sp.spliced ||= []).push({ def: sp.def, face: 1, ab: spellAbs(right)[0], targets: {} });
+    sp.fused = true;
+  }
   const aac = extra.manual ? null : altAdditional(face)?.filter(c => canPay(s, seat, withCost(parts, c), null, sp.id));
   if (aac?.length) { // 601.2b: choose which additional cost to pay
     const pick = aac.length > 1 ? aac[ask(s, { seat, kind: 'mode', prompt: 'Zusätzliche Kosten wählen', options: aac.map((c, i) => ({ i, label: costLabel(c) })), min: 1, max: 1, default: [0] })[0]] : aac[0];
@@ -601,7 +610,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   const striven = ts => { let c = parts; for (let i = 1; i < new Set(ts.map(String)).size; i++) c = withCost(c, strive); return c; };
   const fits = adjust ? (ts => canPay(s, seat, adjust(ts), src)) : strive ? (ts => canPay(s, seat, striven(ts), src, so.id)) : null;
   if (so.alt !== 'Overload') chooseTargets(s, sa, treeOf(so), seat, fits); // 601.2c; 702.96a: overload has no targets
-  for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: 0, ab: sc.ab, modes: undefined, targets: {} }, sa2 = runtime(s, one); chooseTargets(s, sa2, treeOf(one), seat); sc.targets = sa2.targets; } // 702.47b
+  for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: sc.face || 0, ab: sc.ab, modes: undefined, targets: {} }, sa2 = runtime(s, one); chooseTargets(s, sa2, treeOf(one), seat); sc.targets = sa2.targets; } // 702.47b
   if (strive) parts = striven(Object.values(sa.targets).flat());
   so.targets = sa.targets;
   so.divided = sa.divided;
@@ -917,7 +926,7 @@ function resolveTop(s) {
   s.actor = so.ctrl;
   try { execute(s, sa, tree); } finally { delete s.resolving; delete s.actor; }
   // 702.47b: then the spliced cards' effects, in order. shortcut: their targets don't count toward "all targets illegal" (608.2b); add if a deck needs it
-  for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: 0, ab: sc.ab, modes: undefined, targets: sc.targets }; execute(s, runtime(s, one), treeOf(one)); }
+  for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: sc.face || 0, ab: sc.ab, modes: undefined, targets: sc.targets }; execute(s, runtime(s, one), treeOf(one)); }
   if (so.ability) removeAbility();
   else if (s.objs[id]?.zone === 'stack') { // 608.2n
     const as = so.copy || !so.face ? null : d.mode; // a copy is an Adventure/Omen too, but ceases to exist (704.5e)
