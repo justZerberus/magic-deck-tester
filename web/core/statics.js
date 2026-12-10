@@ -302,7 +302,7 @@ export function costReduction(s, seat, id, { spell, params = {}, targets = null 
   if (spell) for (const k of ch(s, s.objs[id]).keywords.filter(x => x.startsWith('Affinity:'))) // 702.41a
     n += s.battlefield.filter(x => s.objs[x].ctrl === seat && valid(s, x, k.slice(9).split(':')[0], { ctrl: seat, src: id, svars: {} })).length;
   for (const [mode, sign] of [['ReduceCost', 1], ['RaiseCost', -1]]) for (const { st, sa } of statics(s, mode, spell ? id : null))
-    if (!st.Cost && costApplies(s, seat, id, st, sa, spell, params, targets)) {
+    if (!st.Cost && !(st.Color && mode === 'ReduceCost') && costApplies(s, seat, id, st, sa, spell, params, targets)) {
       let r = amount(s, sa, st.Amount ?? 1);
       if (st.MinMana && sign > 0) { // "can't reduce the mana in that cost to less than one mana" (Training Grounds)
         const total = parseCost(params.Cost || '').filter(x => x.kind === 'mana').flatMap(x => x.syms).reduce((a, x) => a + (/^\d+$/.test(x) ? +x : 1), 0);
@@ -312,6 +312,19 @@ export function costReduction(s, seat, id, { spell, params = {}, targets = null 
     }
   return n;
 }
+
+/**
+ * 601.2f: mana symbols a spell costs less ("{W}{U}{B}{R}{G} less", ReduceCost Color$, Amount$ times): [{c, spill}]; spill: a color the
+ * cost lacks reduces generic mana instead (not with IgnoreGeneric$: "reduces only the amount of colored mana you pay").
+ * shortcut: reductions that depend on the targets (ValidTarget$) are assumed to apply, add a target check when a card needs it.
+ */
+export function colorReduction(s, seat, id) {
+  const out = [];
+  for (const { st, sa } of statics(s, 'ReduceCost', id)) if (st.Color && costApplies(s, seat, id, st, sa, true, {}, null))
+    for (let i = amount(s, sa, st.Amount ?? 1); i > 0; i--) for (const c of st.Color.split(/\s+/)) out.push({ c, spill: st.IgnoreGeneric !== 'True' });
+  return out;
+}
+support('static:ReduceCost.Color', 'static:ReduceCost.IgnoreGeneric');
 
 /** 601.2f: additional costs other than generic mana from RaiseCost statics (Cost$ PayLife<3>, Cost$ B …), as cost strings; only once targets are known. */
 export const extraCosts = (s, seat, id, { spell, params = {}, targets }) =>

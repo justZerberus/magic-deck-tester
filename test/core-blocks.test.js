@@ -3634,3 +3634,21 @@ test('blocks: a creature with defender attacks and deals damage equal to its tou
   while (s.turn.step !== 'end' && !s.turn.step.startsWith('main2')) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[1].life, 36, '0/4: 4 damage');
 });
+
+test('blocks: each player gains control of the creatures they own (GainControlVariant, Homeward Path)', () => {
+  let s = table([{ battlefield: ['Homeward Path'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  s.objs[bears].owner = 0; // stolen earlier
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.ab === 'A1'));
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[bears].ctrl, 0);
+});
+
+test('blocks: spells cost colored mana less, generic untouched (ReduceCost Color, IgnoreGeneric: Morophon)', () => {
+  let s = table([{ hand: ['Grizzly Bears', 'Hill Giant'], battlefield: ['Morophon, the Boundless', ...lands('Island', 1)] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Morophon, the Boundless')].chosen = { type: 'Bear' };
+  assert.deepEqual(legalActions(s, 0).filter(a => a.type === 'cast').map(a => a.id), [find(s, 'Grizzly Bears')], '{1}{G} costs {1}; Hill Giant is no Bear');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Grizzly Bears', 'battlefield'));
+});

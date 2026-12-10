@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases } from './triggers.js';
 import { cantUntap, skipsStep, skipsExtraTurn } from './replace.js';
-import { activationLimit, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
+import { activationLimit, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -442,7 +442,13 @@ const permissionFor = (s, seat, o, opt, may) => (o.zone === 'command' || (o.owne
 /** 601.2f: the total cost of casting o with this option, after reductions and what a permission changes. */
 /** For legality checks: a spell's cost plus the extra costs that don't depend on targets (Alabaster Leech); announce adds them for real (601.2f). */
 const withExtraCosts = (s, seat, id, parts, params) => extraCosts(s, seat, id, { spell: true, params, targets: null }).reduce(withCost, parts);
-const spellParts = (s, seat, o, face, opt, may) => lifeFor(s, seat, permittedCost(reduceGeneric(spellCost(s, o, face, opt.ab, o.zone, opt.alt), costReduction(s, seat, o.id, { spell: true })), permissionFor(s, seat, o, opt, may), face.cmc));
+const spellParts = (s, seat, o, face, opt, may) => lifeFor(s, seat, permittedCost(spellReduction(s, seat, o.id, spellCost(s, o, face, opt.ab, o.zone, opt.alt)), permissionFor(s, seat, o, opt, may), face.cmc));
+/** 601.2f: a spell's cost with generic and colored reductions (and generic increases). */
+const spellReduction = (s, seat, id, parts) => colorReduction(s, seat, id).reduce((ps, { c, spill }) => {
+  if (/^\d+$/.test(c)) return reduceGeneric(ps, +c);
+  const m = ps.find(p => p.kind === 'mana'), i = m ? m.syms.findIndex(x => x.split('/').includes(c)) : -1;
+  return i >= 0 ? ps.map(p => (p === m ? { ...p, syms: m.syms.filter((_, j) => j !== i) } : p)) : spill ? reduceGeneric(ps, 1) : ps;
+}, reduceGeneric(parts, costReduction(s, seat, id, { spell: true })));
 
 /** 601.2c: can the targets be chosen? Targets that depend on X ("mana value X") need some X from 0 to xmax to have them. */
 function targetsAvailable(s, sa, face, tree, xmax = null) {
@@ -504,7 +510,7 @@ hooks.castNow = (s, seat, id, { free = false, check = false, extra = {}, alt = u
   for (const opt of spellOptions(s, o).filter(x => x.type === 'cast' && x.alt === alt)) {
     const face = def(o.def).faces[opt.face];
     let parts = spellCost(s, o, face, opt.ab, o.zone, alt);
-    parts = free ? parts.filter(x => x.kind !== 'mana') : reduceGeneric(parts, costReduction(s, seat, o.id, { spell: true }));
+    parts = free ? parts.filter(x => x.kind !== 'mana') : spellReduction(s, seat, o.id, parts);
     const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
     if (!safe(() => canPay(s, seat, withExtraCosts(s, seat, o.id, parts, opt.ab ? paramsOf(face, opt.ab) : {}), null, o.id) && targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : []))) continue;
     if (!check) cast(s, seat, o, opt, parts, extra);
@@ -841,7 +847,7 @@ function manualCast(s, seat, o, f) {
   if (!face || face.cost == null || face.types.includes('Land') || !(o.owner === seat && (o.zone === 'hand' || (o.zone === 'command' && s.cards[o.card]?.commander)))) return null;
   if (!gapsAt(o, f, null).length || !safe(() => timingOk(s, seat, o, face))) return null;
   const ab = spellOptions(s, o).find(x => x.type === 'cast' && x.face === f && !x.alt)?.ab ?? null;
-  const parts = reduceGeneric(spellCost(s, o, face, ab, o.zone, null), safe(() => costReduction(s, seat, o.id, { spell: true })) || 0);
+  const parts = safe(() => spellReduction(s, seat, o.id, spellCost(s, o, face, ab, o.zone, null))) || spellCost(s, o, face, ab, o.zone, null);
   return canPay(s, seat, splitCost(s, seat, parts, null).auto, null, o.id) ? { face: f, ab: null, parts } : null;
 }
 

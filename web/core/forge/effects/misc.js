@@ -70,9 +70,20 @@ effect('RingTemptsYou', [], (s, sa) => {
 // --- GainControl (layer 2; shortcut: applied by changing ctrl directly, undone by the recorded effect) -----------------
 effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddKWs', 'AllValid'], (s, sa, p) => {
   const to = p.NewController ? defined(s, sa, p.NewController).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl;
-  for (const id of p.AllValid ? s.battlefield.filter(x => valid(s, x, p.AllValid, sa)) : affectedObjects(s, sa, p)) {
+  for (const id of p.AllValid ? s.battlefield.filter(x => valid(s, x, p.AllValid, sa)) : affectedObjects(s, sa, p)) gainControl(s, sa, p, id, to);
+});
+
+// "Each player gains control of all creatures they own" (Homeward Path)
+effect('GainControlVariant', ['AllValid', 'ChangeController'], (s, sa, p) => {
+  if (p.ChangeController !== 'CardOwner') throw new Error(`ChangeController ${p.ChangeController} nicht unterstützt`);
+  for (const id of s.battlefield.filter(x => valid(s, x, p.AllValid || 'Card', sa))) gainControl(s, sa, {}, id, s.objs[id].owner);
+});
+support('changecontroller:CardOwner');
+
+function gainControl(s, sa, p, id, to) {
+  {
     const o = s.objs[id];
-    if (!o || o.zone !== 'battlefield' || (o.ctrl === to && (o.baseCtrl ?? to) === to)) continue;
+    if (!o || o.zone !== 'battlefield' || (o.ctrl === to && (o.baseCtrl ?? to) === to)) return;
     const prev = o.baseCtrl ?? o.ctrl;
     if (o.baseCtrl != null) o.baseCtrl = to;
     o.ctrlTs = s.ts++; // later than the statics in play (613.7, controlLayer)
@@ -85,7 +96,7 @@ effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddK
     if (p.AddKWs) s.effects.push({ ts: s.ts++, ids: [id], mod: { AddKeyword: p.AddKWs.split(/\s*&\s*/) }, until: lose.includes('EOT') ? 'eot' : null });
     log(s, `${s.players[to].name} übernimmt die Kontrolle über ${ch(s, o).name}`);
   }
-});
+}
 
 // --- choices ------------------------------------------------------------------------------------------------------
 
