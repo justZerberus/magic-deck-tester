@@ -3266,3 +3266,13 @@ test('blocks: targetedBy: the other creatures of that player get -2/-0 (Public E
   assert.ok(find(s, 'Hill Giant', 'graveyard'));
   assert.equal(ch(s, s.objs[find(s, 'Grizzly Bears', 'battlefield')]).p, 0);
 });
+
+test('blocks: a mandatory cost in a triggered ability: Dark Depths without ice counters becomes Marit Lage', () => {
+  let s = table([{ battlefield: ['Dark Depths', ...lands('Swamp', 3)] }, {}]);
+  const dd = find(s, 'Dark Depths');
+  s.objs[dd].counters = { ICE: 1 };
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === dd));
+  while (s.stack.length || s.decision) { assert.notEqual(s.decision?.ask.kind, 'yesno', 'not asked'); s = s.decision ? answerDefault(s) : pass(s); }
+  assert.ok(find(s, 'Dark Depths', 'graveyard'));
+  assert.equal(ch(s, s.objs[find(s, 'Marit Lage', 'battlefield')]).p, 20);
+});

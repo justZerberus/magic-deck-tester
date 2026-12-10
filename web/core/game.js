@@ -966,7 +966,7 @@ function resolveTop(s) {
   const root = so.trigger && paramsOf(sa.face, so.ab);
   if (root?.AB && root.Cost) { // a triggered ability with a cost: "you may pay …; if you do, …" (603.5 + 117.12)
     const parts = parseCost(root.Cost).map(x => ({ ...x, trig: sa.trig })); // "Sac<1/Card.TriggeredSources>"
-    if (!canPay(s, so.ctrl, parts, so.src) || !ask(s, { seat: so.ctrl, kind: 'yesno', prompt: `${so.name}: ${root.Cost} bezahlen? (${root.SpellDescription || apiOf(root)})`, default: true })) { removeAbility(); return; }
+    if (!canPay(s, so.ctrl, parts, so.src) || (!/^Mandatory\b/.test(root.Cost) && !ask(s, { seat: so.ctrl, kind: 'yesno', prompt: `${so.name}: ${root.Cost} bezahlen? (${root.SpellDescription || apiOf(root)})`, default: true }))) { removeAbility(); return; } // Mandatory: "sacrifice it. If you do, …" (Dark Depths)
     payCost(s, so.ctrl, parts, { src: so.src, x: 0, label: so.name, sa });
   }
   if (so.ability) { const r = thisTurn(s).resolved, k = `${so.src}:${so.ab}`; r[k] = (r[k] || 0) + 1; }

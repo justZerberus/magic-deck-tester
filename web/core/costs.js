@@ -6,7 +6,7 @@ import { support } from './forge/registry.js';
 export function parseCost(str) {
   const parts = [], mana = [];
   for (const tok of (str || '').trim().split(/\s+(?![^<]*>)/)) {
-    if (!tok) continue;
+    if (!tok || tok === 'Mandatory') continue; // "Mandatory": a triggered ability's cost paid if able, without asking (game.js)
     const m = tok.match(/^(\w+)<([^>]*)>$/);
     if (!m) {
       if (tok === 'T' || tok === 'Q') parts.push({ kind: tok });
@@ -29,4 +29,4 @@ export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q
 
 // Cost parts the engine pays (game.js payCost).
 export const COST_KINDS = ['T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert', 'Mill'];
-support('cost:Mana', 'cost:X', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost');
+support('cost:Mana', 'cost:X', 'cost:Mandatory', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost');
