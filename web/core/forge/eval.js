@@ -347,7 +347,7 @@ function definedOne(s, sa, d) {
     case 'ExiledWith': return s.exile.filter(id => s.objs[id].exiledWith === sa.src);
     case 'ChosenCard': return [...(chosenOf(s, sa).cards || [])].filter(id => obj(s, id));
     case 'ChosenPlayer': return chosenOf(s, sa).player ? [chosenOf(s, sa).player] : [];
-    case 'ReplacedCard': case 'ReplacedNewCard': return sa.replaced ? [sa.replaced] : []; // as it enters, the old and the new card are the same here
+    case 'ReplacedCard': case 'ReplacedNewCard': return sa.replaced ? [current(s, sa.replaced)] : []; // as it enters, the old and the new card are the same here; where the replacement put it
     case 'ReplacedSource': return sa.replacing ? [sa.replacing.src] : [];
     case 'ReplacedTarget': return sa.replacing ? [sa.replacing.target] : [];
     case 'ReplacedPlayer': return sa.replacingLife ? [playerRef(sa.replacingLife.seat)] : sa.replacingDraw ? [playerRef(sa.replacingDraw.seat)] : [];

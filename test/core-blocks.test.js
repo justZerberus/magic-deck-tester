@@ -2893,3 +2893,18 @@ test('blocks: a random number, exile until a nonland card with a different name,
   assert.deepEqual(names(p1.library).slice(1).sort(), [...Array(3 - milled).fill('Island'), 'Forest', 'Grizzly Bears'].sort());
   assert.equal(s.exile.length, 0);
 });
+
+test('blocks: you control opponents while they search, the cards they find are exiled and you may play them (Opposition Agent)', () => {
+  let s = table([{ hand: ['Demonic Tutor'], battlefield: lands('Swamp', 2), library: ['Grizzly Bears', 'Island', 'Island'] },
+    { battlefield: ['Opposition Agent', ...lands('Mountain', 2)], library: lands('Island', 5) }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Demonic Tutor') });
+  while (s.stack.length && !s.decision) s = pass(s);
+  assert.equal(s.decision?.seat, 1, 'the Agent\'s controller makes the search choices');
+  s = answer(s, [find(s, 'Grizzly Bears', 'library')]);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  const bears = find(s, 'Grizzly Bears', 'exile');
+  assert.ok(bears, 'exiled instead of put into the hand');
+  assert.equal(s.players[0].hand.length, 0);
+  s = toStep(s, 1, 'main1');
+  assert.ok(legalActions(s, 1).some(a => a.type === 'cast' && a.id === bears && !a.manual), 'P2 may cast it, with red mana');
+});

@@ -106,7 +106,7 @@ const movesItself = c => nodes(def(c.src.def)?.faces[c.src.face || 0], c.r.Repla
 hooks.moving = (s, o, to) => guard(s, o, () => moving(s, o, to));
 function moving(s, o, to) {
   const list = candidates(s, o, 'Moved').filter(c => !applied.has(c.k) && (to !== 'battlefield' || movesItself(c)) && zoneOk(c.r.Destination, to) && zoneOk(c.r.Origin, o.zone) &&
-    (!c.r.ValidCard || valid(s, o.id, c.r.ValidCard, sourceSa(s, c))) && (!c.r.ValidLKI || valid(s, o.id, c.r.ValidLKI, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)); // ValidLKI: as it last existed, i.e. now
+    (c.r.FoundSearchingLibrary !== 'True' || s.searching != null) && (!c.r.ValidCard || valid(s, o.id, c.r.ValidCard, sourceSa(s, c))) && (!c.r.ValidLKI || valid(s, o.id, c.r.ValidLKI, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)); // ValidLKI: as it last existed, i.e. now
   if (!list.length) return undefined;
   let replaced = false;
   applyAll(s, o, list, c => {

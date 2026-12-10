@@ -7,10 +7,11 @@ import { int } from '../../rng.js';
 import { shuffleLibrary, isPlayerRef, seatOf, attach, addCounters, playerRef } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch, log } from '../../state.js';
-import { modOf } from '../../statics.js';
+import { modOf, activeStatics } from '../../statics.js';
 import { svarParams } from '../parse.js';
 import { shuffle } from '../../rng.js';
 import { def } from '../../db.js';
+import { support } from '../registry.js';
 /** Forge LibraryPosition$: -1 the bottom, N > 0 that many cards from the top, else the top. */
 const libPos = v => (v === '-1' ? 'bottom' : +v > 0 ? +v : 'top');
 
@@ -102,8 +103,10 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
     if (p.Optional && p.DefinedPlayer && !ask(s, { seat, kind: 'yesno', prompt: 'Bibliothek durchsuchen?', default: true })) continue; // "each opponent may search"
     if (p.RememberSearcher) sa.remembered.push(playerRef(seat));
     // shortcut: "an opponent chooses" (Chooser$ Opponent): the first opponent in turn order, not one the caster picks
-    const chooser = p.Chooser ? defined(s, sa, p.Chooser).filter(isPlayerRef).map(seatOf)[0] ?? seat : seat;
+    let chooser = p.Chooser ? defined(s, sa, p.Chooser).filter(isPlayerRef).map(seatOf)[0] ?? seat : seat;
     if (origins.includes('library')) s.events.push({ type: 'SearchedLibrary', player: chooser, owner: seat }); // 701.23
+    const searching = origins.includes('library') ? chooser : null; // "while an opponent is searching their library" (Opposition Agent)
+    if (searching != null) chooser = searchController(s, chooser) ?? chooser;
     const each = p.ChangeType?.startsWith('EACH ') ? p.ChangeType.slice(5).split(' & ') : null; // "a Forest card and a Plains card": one of each, in order (Forge)
     const fits = (id, type) => valid(s, id, type, { ...sa, ctrl: seat });
     const cands = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
@@ -126,10 +129,16 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
       validate: v => (share && !share(v) ? 'Die Karten müssen einen Landtyp gemeinsam haben' : p.DifferentNames && !names(v) ? 'Die Karten müssen verschiedene Namen haben' : null) });
     const searched = origins.includes('library') && p.Shuffle !== 'False' && !p.NoShuffle; // 701.23a
     if (searched && Z[p.Destination] === 'library') shuffleLibrary(s, seat); // "then shuffle and put that card on top": shuffle first
-    moveAll(s, sa, p, pick);
+    s.searching = searching; // the cards found: FoundSearchingLibrary$ replacements
+    try { moveAll(s, sa, p, pick); } finally { delete s.searching; }
     if (searched && Z[p.Destination] !== 'library') shuffleLibrary(s, seat);
   }
 });
+
+/** 722.1 "you control your opponents while they're searching their libraries": that player makes the choices of the search. */
+const searchController = (s, seat) => activeStatics(s, 'Continuous').find(({ st, sa }) => st.ControlOpponentsSearchingLibrary && valid(s, playerRef(seat), st.Affected, sa))?.sa.ctrl;
+// shortcut: only the choices of the search itself are controlled, not other decisions during it, upgrade with a card that needs more
+support('static:Continuous.ControlOpponentsSearchingLibrary', 'repl:Moved.FoundSearchingLibrary');
 
 /** "Shuffle them into their owners' libraries" (Defined cards, Shuffle$ True). */
 function shuffleInto(s, sa, p, out) {
