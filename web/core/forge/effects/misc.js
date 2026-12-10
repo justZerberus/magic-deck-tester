@@ -317,6 +317,9 @@ effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'CounterType
 });
 
 effect('Proliferate', ['RememberPut'], (s, sa, p) => { // 701.34a
+  for (let i = zoneHooks.replacingNumber?.(s, 'Proliferate', sa.ctrl, 1) ?? 1; i > 0; i--) proliferate(s, sa, p); // 614.1: "proliferate twice instead" (Tekuthal)
+});
+function proliferate(s, sa, p) {
   const opts = [...s.battlefield.filter(id => Object.values(s.objs[id].counters || {}).some(n => n > 0)),
     ...s.players.filter(pl => !pl.lost && pl.poison > 0).map(pl => playerRef(pl.seat))];
   const mine = opts.filter(r => (isPlayerRef(r) ? seatOf(r) !== sa.ctrl : s.objs[r].ctrl === sa.ctrl && !s.objs[r].counters.M1M1));
@@ -326,7 +329,7 @@ effect('Proliferate', ['RememberPut'], (s, sa, p) => { // 701.34a
     for (const [kind, n] of Object.entries(s.objs[r].counters)) if (n > 0) addCounters(s, r, kind, 1);
     if (p.RememberPut) sa.remembered.push(r);
   }
-});
+}
 
 effect('Investigate', ['Num'], (s, sa, p) => { createTokens(s, [{ def: '@c_a_clue_draw', n: amount(s, sa, p.Num ?? 1) }], sa.ctrl); }); // 701.36a
 

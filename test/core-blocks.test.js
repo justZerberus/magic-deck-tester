@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
 import { ch, thisTurn } from '../web/core/state.js';
-import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch } from '../web/core/ops.js';
+import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { valid, amount, defined } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
@@ -3584,4 +3584,15 @@ test('blocks: tapping a permanent for mana makes three times as much, or {B} ins
   s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
   while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(find(s, 'Walking Corpse', 'battlefield'));
+});
+
+test('blocks: "mill that many plus four", "proliferate twice instead" (Event Mill, Proliferate, ReplaceEffect Number/Num)', () => {
+  let s = table([{ battlefield: ['The Water Crystal'] }, { library: lands('Island', 8) }]);
+  mill(s, 1, 1);
+  assert.equal(s.players[1].graveyard.length, 5, 'an opponent mills 1 + 4');
+  s = table([{ hand: ['Steady Progress'], battlefield: ['Tekuthal, Inquiry Dominus', ...lands('Island', 3)], library: lands('Island', 2) }, {}], { step: 'main1' });
+  addCounters(s, find(s, 'Tekuthal, Inquiry Dominus'), 'P1P1', 1);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Steady Progress') });
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Tekuthal, Inquiry Dominus')].counters.P1P1, 3, 'proliferated twice');
 });

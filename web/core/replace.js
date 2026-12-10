@@ -307,6 +307,24 @@ hooks.producingMana = (s, o, opts) => {
 support('repl:ProduceMana', ...['ActiveZones', 'ValidActivator', 'ValidCard', 'ManaAmount', 'ReplaceWith', 'Secondary'].map(p => `repl:ProduceMana.${p}`),
   'api:ReplaceMana', ...['ReplaceAmount', 'ReplaceType', 'ReplaceMana', 'ReplaceColor', 'ReplaceOnly'].map(p => `api:ReplaceMana.${p}`));
 
+/**
+ * 614.1: a number about to be used for seat's event ('Mill': cards milled, 'Proliferate': times): the new number ("mill twice that many",
+ * "proliferate twice instead"). Each applicable effect once, in the order the player chooses (616.1).
+ */
+hooks.replacingNumber = (s, event, seat, n) => guard(s, { def: null }, () => {
+  const d = { seat, n }, done = new Set(), ref = playerRef(seat);
+  const applies = c => { const sa = sourceSa(s, c); return (!c.r.ValidPlayer || valid(s, ref, c.r.ValidPlayer, sa)) && conditionsHold(s, sa, c.r); };
+  while (d.n > 0) {
+    const list = candidates(s, null, event).filter(c => !done.has(c.k) && !applied.has(c.k) && (guard(s, c.src, () => applies(c)) || (done.add(c.k), false)));
+    if (!list.length) break;
+    const c = pick(s, seat, list);
+    done.add(c.k);
+    runOnce(s, c, 'replacingNumber', d, seat);
+  }
+  return d.n;
+}) ?? n;
+support(...['Mill', 'Proliferate'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith'].map(p => `repl:${e}.${p}`)]), 'count:ReplaceCount.Number', 'count:ReplaceCount.Num');
+
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */
 export function cantUntap(s, o) {
   return candidates(s, o, 'Untap').some(c => c.r.Layer === 'CantHappen' && valid(s, o.id, c.r.ValidCard || 'Card.Self', sourceSa(s, c)) &&
