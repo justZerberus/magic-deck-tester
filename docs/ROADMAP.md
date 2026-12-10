@@ -4,7 +4,7 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 
 ## Übergabe (zuletzt 10.12.2026): hier weitermachen
 
-**Stand:** Abdeckung Forge 97,2 % Top 1000 · 81,4 % Top 5000 · 78,5 % alle (kombiniert mit dem Oracle-Parser 83,7 %). Branch `claude/commander-engine`, alles committet und gepusht, `npm test` grün (284 Tests). Nicht nach `main` mergen; der Nutzer testet den Branch über githack. Decklisten lädt der Nutzer erst hoch, wenn die Engine großflächig läuft.
+**Stand:** Abdeckung Forge 98,1 % Top 1000 · 82,9 % Top 5000 · 80,2 % alle (kombiniert mit dem Oracle-Parser 84,7 %). Branch `claude/commander-engine`, alles committet und gepusht, `npm test` grün (303 Tests), `npm run test:e2e` grün. Nicht nach `main` mergen; der Nutzer testet den Branch über githack. Decklisten lädt der Nutzer erst hoch, wenn die Engine großflächig läuft.
 
 **Arbeitsweise (M9, offener Punkt „alle Commander-legalen Karten“):** Bausteine in der Reihenfolge der Messung, je Baustein ein kleiner Commit.
 1. `node tools/coverage.mjs --cards 1000` zeigt die Top-1000-Karten, denen noch etwas fehlt, und die Bausteine, die allein die meisten Karten freischalten. `node tools/missing.mjs "Kartenname"` listet die Lücken einer Karte.
@@ -15,11 +15,11 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 
 **Zuerst:** offene Punkte unter „Vom Nutzer gemeldete Fehler“.
 
-**Als Nächstes (Top 1000, Stand dieser Übergabe):** Spark Double (`defined:ReplacedNewCard`), Arena of Glory und Combat Celebrant (`cost:Exert`, `OptionalAttackCost`), Birgi (`Mana.PersistentMana`, `static:Activations`), Thespian's Stage (`Clone.GainThisAbility`), Spellskite (`ChangeTargets.DefinedMagnet`), Archivist of Oghma (Auslöser `SearchedLibrary`), Whip of Erebos (`Animate.LeaveBattlefield`), Nature's Rhythm (`kw:Harmonize`), Beseech the Mirror (`kw:Bargain`), Throne of Eldraine (`Draw.ManaRestriction`), Desperate Ritual (`kw:Splice`), Cut a Deal, Moraug (`AddPhase`), Caged Sun (Auslöser `ManaAdded`), Restoration Magic (`kw:Tiered`), Nyxbloom Ancient (`repl:ProduceMana`).
-Danach die Bausteine mit den meisten Freischaltungen: Banding 31, Splice 25, Venture 21, `CanBlockAmount` 20, Sneak 19, Prototype 19, Backup 18, Casualty 18, Waterbend 18, `cost:Mandatory` 17, `PersistentMana` 17, Fuse 16, Devour 16.
+**Als Nächstes (Top 1000, Stand dieser Übergabe, 18 Karten fehlen noch):** Birgi (`Mana.PersistentMana`, `static:Activations`), Thespian's Stage (`Clone.GainThisAbility`), Tibalt's Trickery, Opposition Agent, Spellskite und Hydroelectric Specimen (`ChangeTargets.DefinedMagnet`), Trouble in Pairs (`repl:BeginTurn`), Torment of Hailfire (`GenericChoice.FallbackAbility`), Springheart Nantuko (`UnlessResolveSubs`), Whip of Erebos (`Animate.LeaveBattlefield`), The Soul Stone (harnessed), Beseech the Mirror (`kw:Bargain`), Boromir (`ManaSpent`), Promise of Loyalty, Throne of Eldraine (`Draw.ManaRestriction`), Cut a Deal, Moraug (`ExtraPhaseDelayedTrigger`), Caged Sun (Auslöser `ManaAdded`), Restoration Magic (`kw:Tiered`).
+Danach die Bausteine mit den meisten Freischaltungen (`node tools/coverage.mjs`, Abschnitt „Schalten allein …“): Banding 31, Venture 21, Sneak 20, Waterbend 18, `cost:Mandatory` 17, `PersistentMana` 17, `Dig.WithMayLook` 17, `cost:ExileAnyGrave` 16, Mayhem 15, `Charm.CanRepeatModes` 15, `PutCounter.Support` 15, ManifestDread 15, Awaken 15, Visit 15.
 
-**Fuzz:** letzter Lauf Seed 22 (30 Partien), beide Funde behoben (Katara: Erfahrungsmarken; Jolted Awake: {E}0 ohne Energie). Nächster Lauf, im Hintergrund (dauert ca. 10 Minuten):
-`FUZZ_TRACE=1 timeout 900 node tools/fuzz.mjs 30 23 > /tmp/fuzz23.txt 2> /tmp/fuzz23.trace`
+**Fuzz:** letzte Läufe Seed 24–26 (je 30 Partien); Funde behoben (zusätzliche Kampfphasen hatten keinen Beginn-des-Kampfes-Schritt und keine zusätzliche Hauptphase, `lifeEQX`, `TopLibrary_Land`, `ControlledByPlayer$ Left`), Seed 26 ohne Probleme. Nächster Lauf, im Hintergrund (dauert ca. 8 Minuten):
+`FUZZ_TRACE=1 timeout 900 node tools/fuzz.mjs 30 27 > /tmp/fuzz27.txt 2> /tmp/fuzz27.trace`
 Eine Partie mit `--only N` nachspielen geht nur auf demselben Commit: der Kartenpool wächst mit jedem Baustein, dann bekommt Partie N andere Decks. `FUZZ_STACK=1` druckt bei Ausnahmen den Stack.
 
 **Stolpersteine aus den letzten Sitzungen:**
@@ -27,7 +27,9 @@ Eine Partie mit `--only N` nachspielen geht nur auf demselben Commit: der Karten
 - Fragen mit nur einer Möglichkeit beantwortet die Engine selbst. Wer im Test darauf antwortet, bekommt einen Fehler mit leerem `decision`.
 - Die Standardwahl bei Zielen ist das Minimum (mindestens ein Ziel); `ask.validate` steht nicht in `s.decision`, eine ungültige Antwort wirft beim `answer`.
 - Während einer offenen Frage zeigt der Zustand den halb gewirkten Zauber (zum Beispiel `x: 0`, noch nichts bezahlt).
-- Ein Zonenwechsel gibt der Karte eine neue id (400.7). Forge-Skripte erwarten, dass „Imprinted“ der Karte folgt; `ChangeZone` zieht das Imprint mit.
+- Ein Zonenwechsel gibt der Karte eine neue id (400.7). Forge-Skripte erwarten, dass „Imprinted“ der Karte folgt; `ChangeZone` zieht das Imprint mit. `current(s, id)` in `zones.js` findet die neue id innerhalb des Zuges (Flicker).
+- Ein Schlüsselwort mit zwei Fähigkeiten (Reconfigure) bekommt einen zweiten Schlüssel `K:<kw>#unattach` (`kwActivated`/`kwParams` in `keywords.js`).
+- Auto-Bezahlen tappt Länder mit weiteren Fähigkeiten (War Room) zuletzt; Tests, die so ein Land aktivieren, brauchen genug andere Länder.
 
 **Danach:** M10 (Leistung) und erst ganz am Ende M11 (Bedienungswünsche des Nutzers).
 
@@ -99,8 +101,8 @@ Fehler, die beim Spielen auffallen, kommen hierher und gehen vor neuen Bausteine
 - [ ] Gegenprobe Flicker mit Rückkehr im Endsegment: Flickerwisp, Conjurer's Closet, Thassa, Charming Prince, Yorion liefen im Test schon vorher. Falls es beim Spielen wieder auftritt: Kartenname notieren, dann nachstellen.
 
 ## M9 ff. Abdeckung
-- [x] Top 1000 ≥ 90 % (8.12.2026: 90,2 %; 9.12.2026: 97,2 %)
-- [x] Top 5000 ≥ 80 % (9.12.2026: 80,7 %)
+- [x] Top 1000 ≥ 90 % (8.12.2026: 90,2 %; 9.12.2026: 97,2 %; 10.12.2026: 98,1 %)
+- [x] Top 5000 ≥ 80 % (9.12.2026: 80,7 %; 10.12.2026: 82,9 %)
 - [ ] alle Commander-legalen Karten
 
 ## M10 Leistung
@@ -114,7 +116,7 @@ Fehler, die beim Spielen auffallen, kommen hierher und gehen vor neuen Bausteine
 
 ## Bekannte Lücken im neuen Kern
 
-Stand 8.12.2026 nachts (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
+Stand 10.12.2026 (M9-Pakete). Welche Bausteine Karten noch brauchen, misst `node tools/coverage.mjs` (`--cards 50`: die meistgespielten Karten, die noch nicht voll laufen, mit dem, was fehlt). Das Werkzeug sieht aber nur Bausteine, die ganz fehlen. Hier steht zusätzlich, was es nicht sieht: fehlende Regeln und Vereinfachungen. Im Code sind Vereinfachungen mit `// shortcut:` markiert. Erledigtes hier streichen.
 
 **Regeln, die noch fehlen**
 
@@ -148,6 +150,12 @@ Stand 8.12.2026 nachts (M9-Pakete). Welche Bausteine Karten noch brauchen, misst
 | Myriad: die Kopien greifen nur Spieler an, keine Planeswalker | 702.116a | M9 |
 | Modi „nicht in deinem letzten Kampf gewählt“: zählt die letzte Wahl dieser Quelle, auch wenn danach ein Kampf ohne Wahl lag | – | M9 |
 | Umbra armor und Regeneration zugleich: Umbra armor wirkt zuerst, ohne Wahl | 616.1 | M9 |
+| Spleißen: die Ziele der gespleißten Karten zählen nicht bei „alle Ziele ungültig“ | 608.2b | M9 |
+| Fusion: nur beim Wirken der linken Hälfte angeboten; der Zauber hat die Eigenschaften der linken Hälfte | 702.102c | M9 |
+| Prototyp: Kopien eines Prototyps bekommen dessen Werte nicht mit | 718.3c | M9 |
+| Harmonisieren: bei X-Kosten senkt die getappte Kreatur nichts; Verluste X (Ob Nixilis) und Verschlingen X fehlen | 702.180a | M9 |
+| Flicker: `current()` findet eine Karte nach dem Zonenwechsel nur innerhalb des Zuges | 400.7 | M9 |
+| Einbalsamieren/Verewigen: der Spielstein behält die Manakosten | 702.128a | M9 |
 | Lernen: keine Lektionen von außerhalb des Spiels, nur „abwerfen, dann ziehen“ | 701.48a | bleibt |
 | „Käme der Zauber in den Friedhof, stattdessen ins Exil“ (`ReplaceGraveyard`) gilt nur beim Verlassen des Stapels, nicht später im Zug | 614.1a | M9 |
 | Sehr viele Auslöser auf einmal (Incoming!, Hunderte Objekte): jede Antwort spielt die Verrechnung von vorn ab (Wiederholung in `ask.js`), das wird quadratisch langsam | – | M10 |
@@ -194,3 +202,4 @@ Stand 8.12.2026 nachts (M9-Pakete). Welche Bausteine Karten noch brauchen, misst
 | 8.12.2026 | 75,4 % alle · 93,3 % Top 1000 · 77,1 % Top 5000 · 100 % Top 100 · 100 % Decks | unverändert | 81,7 % | Spiel gewinnen (Thassa's Oracle), Split second, Krawall, Multikicker, Ersetzung beim Ziehen und Ausbaggern (Laboratory Maniac, Life from the Loam), Verewigen, Nachzeichnen, Fabrizieren, Mobilisieren, Entwickeln, Mana mit Wirkung beim Ausgeben (Path of Ancestry, Opal Palace), Ziehlimit (Narset), aus dem Kampf entfernen, statische Forge-Auslöser sofort, Fuzz Seed 15 |
 | 8.12.2026 | 77,5 % alle · 95,1 % Top 1000 · 79,4 % Top 5000 · 100 % Top 100 · 100 % Decks | unverändert | 83,0 % | Zusatzkosten aus Statics (Terror of the Peaks), Schritte überspringen (Necropotence), Offspring, Myriad, Firebending, Encore, Transmute, Escalate, Umbra armor, Strive, Replicate, Miracle, Sunburst, Fading, Scavenge, Squad, Lernen, Kreaturenzauber mit eigenen Kosten, Modi einmal pro Spiel/Zug, „Zauber, der … als Ziel hat“, Wirken aus fremden Friedhöfen per Ziel, Fuzz Seed 16–18; Messung liest mehr Valid-Parameter |
 | 9.12.2026 | 78,5 % alle · 97,2 % Top 1000 · 81,4 % Top 5000 · 100 % Top 100 · 100 % Decks | unverändert | 83,7 % | Manafähigkeiten mit anderen Kosten (Altäre, Lion's Eye Diamond), Chrome Mox, Discover, Gift, Spree, ResolvedLimit, ChooseEach, ForgetOnCast, verschiedene Manawerte als Ziele, Tainted Pact, Breach the Multiverse, je eine Karte pro Typ suchen (Krosan Verge), Stärke/Widerstand vertauschen (613.4d), Fuzz Seed 19–21 |
+| 10.12.2026 | 80,2 % alle · 98,1 % Top 1000 · 82,9 % Top 5000 · 100 % Top 100 · 100 % Decks | unverändert | 84,7 % | Manifestieren/Verhüllen, Spark Double, Erschöpfen, Arena of Glory, Spleißen, mehrere Kreaturen blocken, Verluste, Kampfschrei, Nachleben, Plage, Aufnehmen, Ruhm, Entthronen, Nahkampf, Training, Jobwahl, Ausbeuten, Verstärkung, Entfesseln, Verschlingen, Fusion, Einbalsamieren, Umkonfigurieren, Prototyp, Harmonisieren, Flicker-Fix, Fuzz Seed 22–26 |
