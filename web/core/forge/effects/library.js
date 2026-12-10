@@ -6,7 +6,7 @@ import { move } from '../../zones.js';
 import { shuffleLibrary, addCounters } from '../../ops.js';
 import { shuffle } from '../../rng.js';
 import { ask } from '../../ask.js';
-import { ch, log } from '../../state.js';
+import { ch, is, log } from '../../state.js';
 
 const top = (s, seat, n) => s.players[seat].library.slice(0, Math.max(0, n));
 const names = (s, ids) => ids.map(id => ch(s, s.objs[id]).name).join(', ');
@@ -137,3 +137,15 @@ function manifest(s, sa, p, down) {
 const MANIFEST = ['Amount', 'Defined', 'DefinedPlayer', 'Choices', 'ChoiceZone', 'ChoiceTitle', 'Shuffle', 'Tapped'];
 effect('Manifest', [...MANIFEST, 'RememberManifested'], (s, sa, p) => manifest(s, sa, p, '@facedown'));
 effect('Cloak', [...MANIFEST, 'RememberCloaked'], (s, sa, p) => manifest(s, sa, p, '@facedown-ward'));
+// 701.62a: look at the top two cards, manifest one, put the other into the graveyard
+effect('ManifestDread', ['Amount', 'DefinedPlayer', 'RememberManifested'], (s, sa, p) => {
+  for (let i = amount(s, sa, p.Amount ?? 1); i > 0; i--) for (const seat of affectedPlayers(s, sa, { Defined: p.DefinedPlayer ?? 'You' })) {
+    const two = top(s, seat, 2);
+    if (!two.length) continue;
+    const [pick] = two.length > 1 ? ask(s, { seat, kind: 'choose', prompt: 'Grauen manifestieren: welche Karte verdeckt ins Spiel?', options: two, min: 1, max: 1, default: [two.find(id => is(ch(s, s.objs[id]), 'Creature')) ?? two[0]] }) : two;
+    const o = move(s, pick, 'battlefield', { faceDown: '@facedown', ctrl: seat, by: sa.src });
+    if (o) { o.manifested = true; if (p.RememberManifested) sa.remembered.push(o.id); }
+    for (const id of two.filter(id => id !== pick)) move(s, id, 'graveyard');
+    s.events.push({ type: 'ManifestDread', player: seat });
+  }
+});

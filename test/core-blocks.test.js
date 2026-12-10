@@ -3771,3 +3771,11 @@ test('blocks: rampage (702.23a) and support (701.41a)', () => {
   }
   assert.deepEqual(['Grizzly Bears', 'Hill Giant', 'Llanowar Elves', 'Aerie Auxiliary'].map(n => s.objs[find(s, n)].counters?.P1P1 || 0), [1, 1, 0, 0]);
 });
+
+test('blocks: manifest dread: one of the top two face down, the other into the graveyard (701.62a, Abhorrent Oculus)', () => {
+  let s = table([{ library: lands('Island', 5) }, { battlefield: ['Abhorrent Oculus'], library: ['Island', 'Grizzly Bears', 'Forest', 'Island'] }], { step: 'main1' });
+  for (let i = 0; i < 80 && !(s.turn.n === 3 && s.turn.step === 'draw'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const down = s.battlefield.filter(id => s.objs[id].ctrl === 1 && s.objs[id].hidden);
+  assert.equal(down.length, 1, 'a face-down 2/2');
+  assert.deepEqual(s.players[1].graveyard.map(id => ch(s, s.objs[id]).name), ['Forest']);
+});
