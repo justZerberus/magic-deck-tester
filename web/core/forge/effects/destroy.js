@@ -52,8 +52,8 @@ effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'Sac
   remember(sa, p, out);
 });
 
-effect('SacrificeAll', ['ValidCards', 'Defined', 'Controller'], (s, sa, p) => {
+effect('SacrificeAll', ['ValidCards', 'Defined', 'Controller', 'RememberSacrificed'], (s, sa, p) => {
   let ids = p.ValidCards ? s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)) : affectedObjects(s, sa, p);
   if (p.Controller) { const who = defined(s, sa, p.Controller); ids = ids.filter(id => s.objs[id]?.zone === 'battlefield' && who.includes(`p${s.objs[id].ctrl}`)); } // 701.21a: only your own
-  for (const id of ids) sacrifice(s, id);
+  remember(sa, p, ids.map(id => sacrifice(s, id)?.id).filter(id => id != null));
 });

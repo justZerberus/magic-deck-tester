@@ -77,9 +77,12 @@ effect('RingTemptsYou', [], (s, sa) => {
 });
 
 // --- GainControl (layer 2; shortcut: applied by changing ctrl directly, undone by the recorded effect) -----------------
-effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddKWs', 'AllValid'], (s, sa, p) => {
+effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddKWs', 'AllValid', 'RememberControlled'], (s, sa, p) => {
   const to = p.NewController ? defined(s, sa, p.NewController).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl;
-  for (const id of p.AllValid ? s.battlefield.filter(x => valid(s, x, p.AllValid, sa)) : affectedObjects(s, sa, p)) gainControl(s, sa, p, id, to);
+  for (const id of p.AllValid ? s.battlefield.filter(x => valid(s, x, p.AllValid, sa)) : affectedObjects(s, sa, p)) {
+    gainControl(s, sa, p, id, to);
+    if (p.RememberControlled && s.objs[id]?.ctrl === to) sa.remembered.push(id); // "those creatures" (control changes keep the object, 400.7 doesn't apply)
+  }
 });
 
 // "Each player gains control of all creatures they own" (Homeward Path)

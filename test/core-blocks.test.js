@@ -4207,3 +4207,11 @@ test('blocks: cast copies are not cards (108.2: Eye of the Storm does not trigge
   assert.ok(find(s, 'Lightning Bolt', 'exile'));
   assert.equal(s.players[1].life, 37, 'the copy was cast once');
 });
+
+test('blocks: SacrificeAll RememberSacrificed (Bringer of the Last Gift returns only creatures not sacrificed this way)', () => {
+  let s = table([{ hand: ['Bringer of the Last Gift'], battlefield: [...lands('Swamp', 8), 'Grizzly Bears'], graveyard: ['Craw Wurm'] }, { battlefield: ['Llanowar Elves'], graveyard: ['Serra Angel'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = resolve(s);
+  assert.ok(find(s, 'Craw Wurm', 'battlefield') && find(s, 'Serra Angel', 'battlefield'), 'returned from the graveyards');
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard') && find(s, 'Llanowar Elves', 'graveyard'), 'sacrificed this way: stay');
+});
