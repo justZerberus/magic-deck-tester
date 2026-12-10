@@ -39,6 +39,7 @@ const PROPS = {
   PromisedGift: (s, o) => o.promised != null, // 702.174k
   DrawnThisTurn: (s, o) => o.zone === 'hand' && o.drawnTurn === s.turn.n, // a new object once it leaves the hand (400.7)
   ExiledWithSourceLKI: (s, o, c, sa) => o.exiledWith != null && o.exiledWith === sa.src, // read on the card as it left exile
+  casualty: (s, o) => !!o.casualty, // 702.153a: its casualty cost was paid
   faceDown: (s, o) => !!o.hidden, faceUp: (s, o) => !o.hidden, // 708.2
   exertedThisTurn: (s, o) => o.exerted === s.turn.n, notExertedThisTurn: (s, o) => o.exerted !== s.turn.n, // 701.43
   manifested: (s, o) => !!o.hidden && !!o.manifested && o.def === '@facedown', cloaked: (s, o) => !!o.hidden && !!o.manifested && o.def === '@facedown-ward',

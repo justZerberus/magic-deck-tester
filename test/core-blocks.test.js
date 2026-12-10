@@ -2494,3 +2494,20 @@ test('blocks: a creature that can block an additional creature (509.1a, Palace G
   assert.equal(s.players[1].life, 40, 'all three blocked');
   assert.equal(s.objs[find(s, 'Llanowar Elves', 'graveyard')].zone, 'graveyard');
 });
+
+test('blocks: casualty (702.153a, Light \'Em Up): sacrificing a creature with enough power copies the spell', () => {
+  let s = table([{ hand: ["Light 'Em Up"], battlefield: [...lands('Mountain', 2), 'Grizzly Bears', 'Llanowar Elves'] }, { battlefield: ['Hill Giant', 'Serra Angel'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, "Light 'Em Up") });
+  const giant = find(s, 'Hill Giant'), angel = find(s, 'Serra Angel');
+  while (s.decision) {
+    const a = s.decision.ask;
+    if (a.kind === 'yesno') { assert.match(a.prompt, /Verluste 2/); assert.equal(a.default, false); s = answer(s, true); }
+    else s = answer(s, a.options?.includes(giant) ? [giant] : a.default);
+  }
+  assert.equal(s.objs[find(s, 'Grizzly Bears', 'graveyard')].zone, 'graveyard', 'the only creature with power 2 or more (no question)');
+  assert.equal(s.objs[find(s, 'Llanowar Elves')].zone, 'battlefield');
+  while (s.decision || s.stack.length > 1) s = s.decision ? answer(s, s.decision.ask.kind === 'yesno' ? true : [angel]) : pass(s); // new target for the copy
+  s = passRound(s);
+  assert.equal(s.objs[giant].damage, 2, 'the original hits the giant');
+  assert.equal(s.objs[find(s, 'Serra Angel')].damage, 2, 'the copy hits the angel');
+});

@@ -510,7 +510,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   if (from === 'graveyard' && face.keywords.includes('Aftermath')) sp.aftermath = true; // 702.127a: exiled when it leaves the stack
   for (const k of extra.manual ? [] : kickers(face.keywords)) { // 702.33, 702.27: an optional additional cost, chosen while announcing (601.2b)
     const kick = parseCost(k.cost);
-    if (canPay(s, seat, [...parts, ...kick], null, sp.id) && ask(s, { seat, kind: 'yesno', prompt: `${k.label} ${k.cost} bezahlen?`, default: true })) {
+    if (canPay(s, seat, [...parts, ...kick], null, sp.id) && ask(s, { seat, kind: 'yesno', prompt: k.prompt || `${k.label} ${k.cost} bezahlen?`, default: k.default ?? true })) {
       sp[k.flag] = k.n ? [...(sp[k.flag] || []), k.n] : true; // kicked: which kicker costs were paid (702.33d)
       for (const part of kick) { const m = parts.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms = [...m.syms, ...part.syms]; else parts.push(part); }
     }

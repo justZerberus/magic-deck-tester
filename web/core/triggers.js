@@ -198,7 +198,7 @@ function candidates(s) {
   for (const o of Object.values(s.objs)) {
     if (o.zone === 'battlefield' || o.ability || o.effect) continue; // effects were added above, with their own triggers
     const f = def(o.def)?.faces[o.face || 0];
-    if (f?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield')) || (o.zone === 'stack' && f?.keywords.some(k => k === 'Storm' || k === 'Cascade' || k.startsWith('Replicate:'))) || (o.zone === 'hand' && f?.keywords.some(k => k.startsWith('Miracle:'))) ||
+    if (f?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield')) || (o.zone === 'stack' && f?.keywords.some(k => k === 'Storm' || k === 'Cascade' || k.startsWith('Replicate:') || k.startsWith('Casualty:'))) || (o.zone === 'hand' && f?.keywords.some(k => k.startsWith('Miracle:'))) ||
       (o.zone === 'exile' && (hasKw(ch(s, o), 'Suspend') || hasKw(ch(s, o), 'Madness')))) out.push({ o, zone: o.zone });
   }
   return out;
