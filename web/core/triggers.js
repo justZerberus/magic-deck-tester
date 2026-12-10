@@ -286,8 +286,13 @@ function collectNow(s) {
       const ctx = { src: d.src, ctrl: d.ctrl, svars: d.svars, remembered: d.remembered };
       const data = m.match(s, d.t, ev, ctx);
       if (!data) continue;
-      s.pending.push({ src: d.src, ctrl: d.ctrl, def: d.def, face: d.face, key: 'delayed', exec: d.t.Execute, svars: d.svars, data, remembered: d.remembered, number: d.number });
       s.delayed.splice(s.delayed.indexOf(d), 1); // delayed triggers trigger only once (603.7c)
+      if (d.t.Static === 'True') { // at once, without the stack ("the next spell you cast this turn can't be countered")
+        try { const sa = runtime(s, { src: d.src, ctrl: d.ctrl, def: d.def, face: d.face, ab: d.t.Execute, data, extraSvars: d.svars, remembered: d.remembered, rememberedNumber: d.number, ability: true }); execute(s, sa, nodes(sa.face, d.t.Execute)); }
+        catch (e) { if (e instanceof Illegal || e.q) throw e; log(s, `Nicht automatisch: Auslöser ${def(d.def)?.name}: ${e.message}`); }
+        break;
+      }
+      s.pending.push({ src: d.src, ctrl: d.ctrl, def: d.def, face: d.face, key: 'delayed', exec: d.t.Execute, svars: d.svars, data, remembered: d.remembered, number: d.number });
       break;
     }
   }

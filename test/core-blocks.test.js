@@ -2381,3 +2381,13 @@ test('blocks: manifest (701.40, Reality Shift): a face-down 2/2, turned up for i
   s = act(s, 1, up);
   assert.equal(ch(s, s.objs[down]).name, 'Llanowar Elves');
 });
+
+test('blocks: a delayed trigger that happens at once (Mistrise Village: DelayedTrigger Static$): the next spell can\'t be countered', () => {
+  let s = table([{ hand: ['Grizzly Bears'], battlefield: ['Mistrise Village', 'Island', 'Forest', 'Forest'] }, {}]);
+  s = act(s, 0, { type: 'activate', id: find(s, 'Mistrise Village'), ab: 'A1' });
+  s = passRound(s);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') });
+  const bears = s.stack.at(-1);
+  assert.equal(counter(s, bears), null, 'can\'t be countered');
+  assert.equal(s.objs[bears].zone, 'stack');
+});

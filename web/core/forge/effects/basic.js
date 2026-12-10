@@ -107,7 +107,7 @@ effect('ImmediateTrigger', ['Execute', 'RememberObjects', 'TriggerAmount', 'Reme
     s.pending.push({ src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, key: 'immediate', exec: p.Execute, svars: sa.svars, data: sa.trig, remembered, number });
 });
 
-effect('DelayedTrigger', ['Mode', 'Phase', 'ValidPlayer', 'ValidActivatingPlayer', 'Execute', 'RememberObjects', 'ThisTurn', 'ValidCard', 'Origin', 'Destination', 'DelayedTriggerDefinedPlayer', 'NextTurn', 'RememberNumber'], (s, sa, p) => {
+effect('DelayedTrigger', ['Mode', 'Phase', 'ValidPlayer', 'ValidActivatingPlayer', 'Execute', 'RememberObjects', 'ThisTurn', 'ValidCard', 'Origin', 'Destination', 'DelayedTriggerDefinedPlayer', 'NextTurn', 'RememberNumber', 'Static'], (s, sa, p) => {
   const t = { ...p };
   delete t.DB; delete t.AB; delete t.SP;
   s.delayed.push({ t, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, svars: null, remembered: p.RememberObjects ? defined(s, sa, p.RememberObjects) : [...sa.remembered], thisTurn: p.ThisTurn === 'True', after: p.NextTurn === 'True' ? s.turn.n : null,
