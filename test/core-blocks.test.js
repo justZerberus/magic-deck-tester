@@ -3115,3 +3115,33 @@ test('blocks: Restoration Angel flickers, Giver of Runes protects from colorless
   c = answer(c, 2);
   assert.equal(c.objs[victim].counters.P1P1, 3);
 });
+
+test('blocks: outlast (702.107a), destroy what the source damaged (Steel Hellkite), a card with flash (Waterlogged Teachings)', () => {
+  let s = table([{ battlefield: ['Abzan Falconer', 'Plains'] }, {}]);
+  const falconer = find(s, 'Abzan Falconer');
+  s.objs[falconer].since = -1;
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === falconer && !a.mana)));
+  assert.equal(s.objs[falconer].counters.P1P1, 1);
+  assert.ok(s.objs[falconer].tapped);
+  assert.ok(ch(s, s.objs[falconer]).keywords.includes('Flying'), 'flying from its own static');
+
+  let h = table([{ battlefield: ['Steel Hellkite', ...lands('Plains', 4)] }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }, { battlefield: ['Grizzly Bears'] }], { step: 'begincombat' });
+  const kite = find(h, 'Steel Hellkite');
+  h.objs[kite].since = -1;
+  while (h.decision?.ask.kind !== 'attackers') h = h.decision ? answerDefault(h) : pass(h);
+  h = answer(h, [{ id: kite, target: 'p1' }]);
+  h = toStep(h, 0, 'main2'); // flying: no blockers
+  h = act(h, 0, legalActions(h, 0).find(a => a.type === 'activate' && a.id === kite && /Destroy|Zerstör/i.test(a.label)) ?? legalActions(h, 0).filter(a => a.type === 'activate' && a.id === kite)[1]);
+  h = answer(h, 2);
+  h = drain(h);
+  const bears = h.battlefield.filter(id => ch(h, h.objs[id]).name === 'Grizzly Bears').map(id => h.objs[id].ctrl);
+  assert.deepEqual(bears, [2], 'only the damaged player\'s two-drop');
+  assert.ok(h.battlefield.some(id => ch(h, h.objs[id]).name === 'Hill Giant'));
+
+  const w = table([{ hand: ['Waterlogged Teachings'] }, {}]);
+  const sa = { ctrl: 0, src: null, svars: {} };
+  assert.ok(valid(w, find(w, 'Waterlogged Teachings'), 'Instant,Card.hasKeywordFlash', sa));
+  const t = table([{ hand: ['Restoration Angel', 'Grizzly Bears'] }, {}]);
+  assert.ok(valid(t, find(t, 'Restoration Angel'), 'Card.hasKeywordFlash', sa));
+  assert.ok(!valid(t, find(t, 'Grizzly Bears'), 'Card.hasKeywordFlash', sa));
+});
