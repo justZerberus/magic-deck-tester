@@ -4198,3 +4198,12 @@ test('blocks: ChoosePlayer Random (Indoraptor: an opponent chosen at random take
   s = drain(s);
   assert.equal(s.players[1].life + s.players[2].life, 75, 'one opponent took 5, nobody was asked to pick');
 });
+
+test('blocks: cast copies are not cards (108.2: Eye of the Storm does not trigger on its own copies)', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Eye of the Storm', 'Mountain'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 40 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!s.stack.length && !s.decision, 'no endless loop');
+  assert.ok(find(s, 'Lightning Bolt', 'exile'));
+  assert.equal(s.players[1].life, 37, 'the copy was cast once');
+});

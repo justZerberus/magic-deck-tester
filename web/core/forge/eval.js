@@ -82,8 +82,8 @@ const PROPS = {
   ControlledBy: (s, o, c, sa, arg) => controllers(s, sa, arg).includes(o.ctrl),
   OwnedBy: (s, o, c, sa, arg) => valid(s, playerRef(o.owner), arg, sa), // "Card.OwnedBy Opponent.!Active"
   Self: (s, o, c, sa) => o.id === sa.src,
-  token: (s, o) => !!o.token,
-  nonToken: (s, o) => !o.token,
+  token: (s, o) => !!o.token || (!!o.copy && o.card == null), // 108.2: a copy isn't a card either (Forge: "Instant.!token" = an instant card; Eye of the Storm)
+  nonToken: (s, o) => !o.token && !(o.copy && o.card == null),
   tapped: (s, o) => !!o.tapped,
   untapped: (s, o) => !o.tapped,
   attacking: (s, o, c, sa, arg) => { const a = s.combat?.attackers[o.id]; return !!a && (!arg || (a.target != null && valid(s, a.target, arg, sa))); }, // "attacking Player.EnchantedBy"
