@@ -4,7 +4,7 @@ import { ch, is, hasKw, opponents, apnap, sick, log, thisTurn } from './state.js
 import { ask } from './ask.js';
 import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom, tap } from './ops.js';
 import { support } from './forge/registry.js';
-import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes, activeStatics, readOnly } from './statics.js';
+import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes, activeStatics, readOnly, blockerLimits } from './statics.js';
 import { hooks } from './forge/ability.js';
 import { valid } from './forge/eval.js';
 
@@ -145,7 +145,8 @@ export function declareBlockers(s) {
       .map(o => ({ id: o.id, attackers: mine.filter(a => canBlock(s, o, s.objs[a])), max: Math.min(99, 1 + (ch(s, o).extraBlocks || 0)) })).filter(o => o.attackers.length); // max: how many it may block
     if (!opts.length) continue;
     const req = requirements(s, opts, mine), max = most(s, 'BlockRestrict', 'MaxBlockers') - Object.keys(s.combat.blockers).length;
-    const decl = ask(s, { seat: d, kind: 'blockers', prompt: 'Blocker bestimmen', options: opts, default: req.forced, limit: max === Infinity ? null : Math.max(0, max),
+    const need = Object.fromEntries(mine.map(a => [a, blockerLimits(s, a).min ?? 99]).filter(([, n]) => n > 1)); // attackers that need several blockers (bots skip them)
+    const decl = ask(s, { seat: d, kind: 'blockers', prompt: 'Blocker bestimmen', options: opts, default: req.forced, limit: max === Infinity ? null : Math.max(0, max), need,
       validate: v => {
         if (!Array.isArray(v)) return 'Liste erwartet';
         if (new Set(v.map(x => `${x.id}:${x.attacker}`)).size !== v.length) return 'doppelt';
@@ -155,6 +156,10 @@ export function declareBlockers(s) {
         for (const a of mine) { // 702.111b menace
           const n = v.filter(x => String(x.attacker) === String(a)).length;
           if (n === 1 && hasKw(ch(s, s.objs[a]), 'Menace')) return `${ch(s, s.objs[a]).name} hat Bedrohlichkeit`;
+          if (!n) continue;
+          const { min, max } = blockerLimits(s, a), all = s.battlefield.filter(id => s.objs[id].ctrl === d && is(ch(s, s.objs[id]), 'Creature')).length;
+          if (n < (min ?? all)) return `${ch(s, s.objs[a]).name}: mindestens ${min ?? all} Blocker`;
+          if (n > max) return `${ch(s, s.objs[a]).name}: höchstens ${max} Blocker`;
         }
         return req.error(v);
       } });

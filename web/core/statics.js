@@ -171,6 +171,19 @@ function computeStatics(s, mode) {
   } finally { busy--; }
 }
 
+/** 509.1b: "can't be blocked by more than one creature", "… except by three or more", "… unless all creatures defending player controls block it" (MinMaxBlocker): {min, max} for attacker a; min null: all. */
+export function blockerLimits(s, a) {
+  let min = 1, max = Infinity;
+  for (const { st, sa } of activeStatics(s, 'MinMaxBlocker')) {
+    try { if (st.ValidCard && !valid(s, a, st.ValidCard, sa)) continue; } catch { continue; }
+    if (st.Min === 'All') min = null;
+    else if (st.Min && min != null) min = Math.max(min, amount(s, sa, st.Min));
+    if (st.Max) max = Math.min(max, amount(s, sa, st.Max));
+  }
+  return { min, max };
+}
+support('static:MinMaxBlocker', ...['ValidCard', 'Min', 'Max'].map(p => `static:MinMaxBlocker.${p}`));
+
 /** Does a Continuous static affect the battlefield object id? */
 function affects(s, { st, sa }, id) {
   // shortcut: AffectedZone$ All only reaches the battlefield (Maskwood Nexus: not the cards in hand or library), extend when a card needs it

@@ -3612,3 +3612,15 @@ test('blocks: choose a source, prevent its next damage and redirect it to its co
   assert.equal(s.players[1].life, 40, 'the bolt is prevented');
   assert.equal(s.players[0].life, 37, 'that much damage to its controller');
 });
+
+test('blocks: "can\'t be blocked by more than one creature", "except by three or more" (MinMaxBlocker)', () => {
+  let s = table([{ battlefield: ['Charging Rhino', 'Guile'] }, { battlefield: ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves'] }], { step: 'begincombat' });
+  const [rhino, guile] = [find(s, 'Charging Rhino'), find(s, 'Guile')], [b1, b2, b3] = ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves'].map(n => find(s, n));
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: rhino, target: 'p1' }, { id: guile, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.throws(() => answer(s, [{ id: b1, attacker: rhino }, { id: b2, attacker: rhino }]), /höchstens 1/);
+  assert.throws(() => answer(s, [{ id: b1, attacker: guile }, { id: b2, attacker: guile }]), /mindestens 3/);
+  s = answer(s, [{ id: b1, attacker: guile }, { id: b2, attacker: guile }, { id: b3, attacker: guile }]);
+  assert.equal(s.combat.attackers[guile].blockers.length, 3);
+});

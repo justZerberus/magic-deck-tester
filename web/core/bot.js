@@ -225,7 +225,7 @@ function bot(v, level) {
     const out = [], used = new Set();
     const cmdHit = a => commander(a) && (v.players[me].cmdDamage?.[O(a).card] || 0) + P(a) >= 21;
     for (const a of atk) {
-      if (kw(a, 'Menace')) continue;
+      if (kw(a, 'Menace') || q.need?.[a] > 1) continue;
       const cand = q.options.filter(o => !used.has(o.id) && o.attackers.includes(a)).map(o => o.id);
       const kills = b => P(b) >= T(a) || kw(b, 'Deathtouch'), lives = b => T(b) > P(a) && !kw(a, 'Deathtouch');
       const danger = v.players[me].life - incoming <= (easy ? 0 : 5) || (hard && cmdHit(a));
