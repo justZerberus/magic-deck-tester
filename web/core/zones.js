@@ -13,7 +13,8 @@ export function snapshot(s, o) {
 
 /** Object or its last known information. */
 export const obj = (s, id) => s.objs[id] || s.lki[id] || null;
-/** Where a card that changed zones this turn is now (Forge keeps a card's identity; 400.7: an effect finds the card it moved); the old id if it is gone. */
+/** Where a card that changed zones this turn is now (Forge keeps a card's identity; 400.7: an effect finds the card it moved); the old id if it is gone.
+ * shortcut: only within the turn (s.lki is cleared as a turn starts), enough for "exile it, then return it"; keep a longer map if a card needs it. */
 export function current(s, id) {
   let r = id;
   while (!s.objs[r] && s.lki[r]?.next != null) r = s.lki[r].next;

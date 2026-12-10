@@ -2,9 +2,9 @@
 
 Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten offenen Punkt weiter. Nach jedem Meilenstein: Haken setzen, Abdeckung eintragen, README und CLAUDE.md prüfen.
 
-## Übergabe (zuletzt 9.12.2026): hier weitermachen
+## Übergabe (zuletzt 10.12.2026): hier weitermachen
 
-**Stand:** Abdeckung Forge 97,2 % Top 1000 · 81,4 % Top 5000 · 78,5 % alle (kombiniert mit dem Oracle-Parser 83,7 %). Branch `claude/commander-engine`, alles committet und gepusht, `npm test` grün (280 Tests). Nicht nach `main` mergen; der Nutzer testet den Branch über githack. Decklisten lädt der Nutzer erst hoch, wenn die Engine großflächig läuft.
+**Stand:** Abdeckung Forge 97,2 % Top 1000 · 81,4 % Top 5000 · 78,5 % alle (kombiniert mit dem Oracle-Parser 83,7 %). Branch `claude/commander-engine`, alles committet und gepusht, `npm test` grün (284 Tests). Nicht nach `main` mergen; der Nutzer testet den Branch über githack. Decklisten lädt der Nutzer erst hoch, wenn die Engine großflächig läuft.
 
 **Arbeitsweise (M9, offener Punkt „alle Commander-legalen Karten“):** Bausteine in der Reihenfolge der Messung, je Baustein ein kleiner Commit.
 1. `node tools/coverage.mjs --cards 1000` zeigt die Top-1000-Karten, denen noch etwas fehlt, und die Bausteine, die allein die meisten Karten freischalten. `node tools/missing.mjs "Kartenname"` listet die Lücken einer Karte.
@@ -13,11 +13,13 @@ Abhakbare Meilensteine zu `docs/PLAN.md`. Eine neue Sitzung macht beim ersten of
 4. Test in `test/core-blocks.test.js` (eine Karte pro Baustein), `npm test`, commit, push.
 5. Alle paar Pakete ein Fuzz-Lauf (unten), Funde zuerst beheben.
 
-**Als Nächstes (Top 1000, Stand dieser Übergabe):** Reality Shift (`api:Manifest`), Mistrise Village (`DelayedTrigger.Static`), Spark Double (`defined:ReplacedNewCard`), Arena of Glory und Combat Celebrant (`cost:Exert`, `OptionalAttackCost`), Birgi (`Mana.PersistentMana`, `static:Activations`), Thespian's Stage (`Clone.GainThisAbility`), Spellskite (`ChangeTargets.DefinedMagnet`), Archivist of Oghma (Auslöser `SearchedLibrary`), Whip of Erebos (`Animate.LeaveBattlefield`), Nature's Rhythm (`kw:Harmonize`), Beseech the Mirror (`kw:Bargain`), Throne of Eldraine (`Draw.ManaRestriction`), Desperate Ritual (`kw:Splice`), Cut a Deal, Moraug (`AddPhase`), Caged Sun (Auslöser `ManaAdded`), Restoration Magic (`kw:Tiered`), Nyxbloom Ancient (`repl:ProduceMana`).
+**Zuerst:** offene Punkte unter „Vom Nutzer gemeldete Fehler“.
+
+**Als Nächstes (Top 1000, Stand dieser Übergabe):** Spark Double (`defined:ReplacedNewCard`), Arena of Glory und Combat Celebrant (`cost:Exert`, `OptionalAttackCost`), Birgi (`Mana.PersistentMana`, `static:Activations`), Thespian's Stage (`Clone.GainThisAbility`), Spellskite (`ChangeTargets.DefinedMagnet`), Archivist of Oghma (Auslöser `SearchedLibrary`), Whip of Erebos (`Animate.LeaveBattlefield`), Nature's Rhythm (`kw:Harmonize`), Beseech the Mirror (`kw:Bargain`), Throne of Eldraine (`Draw.ManaRestriction`), Desperate Ritual (`kw:Splice`), Cut a Deal, Moraug (`AddPhase`), Caged Sun (Auslöser `ManaAdded`), Restoration Magic (`kw:Tiered`), Nyxbloom Ancient (`repl:ProduceMana`).
 Danach die Bausteine mit den meisten Freischaltungen: Banding 31, Splice 25, Venture 21, `CanBlockAmount` 20, Sneak 19, Prototype 19, Backup 18, Casualty 18, Waterbend 18, `cost:Mandatory` 17, `PersistentMana` 17, Fuse 16, Devour 16.
 
-**Fuzz:** letzter Lauf Seed 21 (30 Partien), beide Funde behoben (Warlock Class, By Elspeth's Command). Nächster Lauf, im Hintergrund (dauert ca. 10 Minuten):
-`FUZZ_TRACE=1 timeout 900 node tools/fuzz.mjs 30 22 > /tmp/fuzz22.txt 2> /tmp/fuzz22.trace`
+**Fuzz:** letzter Lauf Seed 22 (30 Partien), beide Funde behoben (Katara: Erfahrungsmarken; Jolted Awake: {E}0 ohne Energie). Nächster Lauf, im Hintergrund (dauert ca. 10 Minuten):
+`FUZZ_TRACE=1 timeout 900 node tools/fuzz.mjs 30 23 > /tmp/fuzz23.txt 2> /tmp/fuzz23.trace`
 Eine Partie mit `--only N` nachspielen geht nur auf demselben Commit: der Kartenpool wächst mit jedem Baustein, dann bekommt Partie N andere Decks. `FUZZ_STACK=1` druckt bei Ausnahmen den Stack.
 
 **Stolpersteine aus den letzten Sitzungen:**
@@ -89,6 +91,12 @@ Eine Partie mit `--only N` nachspielen geht nur auf demselben Commit: der Karten
 - [x] Karten mit unbekannten Zielen oder Kosten und Karten ohne Forge-Skript „von Hand wirken“, Fähigkeiten mit Lücken „von Hand aktivieren“: Mana, Tappen, Leben usw. zahlt die Engine, den Rest der Spieler; Auren von Hand fragen, was sie verzaubern
 - [x] Spielfeld: Dialog, Werkzeuge in der Kartenansicht, ☰ → „Von Hand“, Mana vorab erzeugen (`view.mana`), Lücken pro Karte in der Ansicht und im Protokoll beim Betreten des Spielfelds; Bots ignorieren Aktionen „von Hand“
 - Oracle-Adapter verworfen: Sein „versteht die Karte“ zählt auch Schritte, die im Goldfish nichts taten, und er wäre ein zweites Regelmodell neben Forge (Stapel, Ersetzung, Layer). `engine/cards.js`/`effects.js` bleiben nur für den Vergleich in `tools/coverage.mjs`.
+
+## Vom Nutzer gemeldete Fehler (aus echten Partien)
+
+Fehler, die beim Spielen auffallen, kommen hierher und gehen vor neuen Bausteinen. Erledigte bleiben mit Commit stehen.
+- [x] Flicker-Effekte schicken die Karte ins Exil und holen sie nie zurück (gemeldet 10.12.2026). Ursache: Karten mit `RememberTargets$` (Ephemerate, Cloudshift, Restoration Angel, Momentary Blink, Felidar Guardian …) merkten sich die id vor dem Exil, nach dem Zonenwechsel (400.7) fand die Rückholung die Karte nicht mehr. Behoben: `current()` in `zones.js`, `Remembered`/`Targeted`/`DelayTriggerRemembered` folgen der Karte innerhalb des Zuges. Bei einem geflickerten Commander ist „in die Kommandozone?“ jetzt mit Nein vorbelegt, wenn ein verzögerter Auslöser ihn zurückholt (sonst blieb er dort). Test: „flicker returns the card“ in `test/core-blocks.test.js`.
+- [ ] Gegenprobe Flicker mit Rückkehr im Endsegment: Flickerwisp, Conjurer's Closet, Thassa, Charming Prince, Yorion liefen im Test schon vorher. Falls es beim Spielen wieder auftritt: Kartenname notieren, dann nachstellen.
 
 ## M9 ff. Abdeckung
 - [x] Top 1000 ≥ 90 % (8.12.2026: 90,2 %; 9.12.2026: 97,2 %)
