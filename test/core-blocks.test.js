@@ -4152,3 +4152,19 @@ test('blocks: Count$OppGreatestLifeTotal in a Valid comparison (Galactus must at
   assert.ok(valid(s, 'p2', 'Opponent.lifeEQX', { ctrl: 0, src: find(s, 'Galactus, Devourer of Worlds'), svars: { X: 'Count$OppGreatestLifeTotal' } }));
   assert.ok(!valid(s, 'p1', 'Opponent.lifeEQX', { ctrl: 0, src: find(s, 'Galactus, Devourer of Worlds'), svars: { X: 'Count$OppGreatestLifeTotal' } }));
 });
+
+test('blocks: Enlist (702.154a: tap a non-attacking creature, add its power; Argivian Cavalier)', () => {
+  let s = table([{ battlefield: ['Argivian Cavalier', 'Craw Wurm', 'Grizzly Bears'] }, {}], { step: 'begincombat' });
+  const cav = find(s, 'Argivian Cavalier'), wurm = find(s, 'Craw Wurm');
+  s.objs[find(s, 'Grizzly Bears')].since = s.players[0].lastTurn; // summoning sick: not enlistable
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: cav, target: 'p1' }]);
+  while (s.decision && s.decision.ask.kind !== 'choose') s = answerDefault(s);
+  if (!s.decision) while (!s.decision && s.stack.length) s = pass(s);
+  assert.equal(s.decision?.ask.kind, 'choose');
+  assert.deepEqual(s.decision.ask.default, [wurm], 'the strongest creature that could attack');
+  assert.deepEqual(s.decision.ask.options, [wurm], 'not the summoning-sick Bears');
+  s = answerDefault(s);
+  assert.ok(s.objs[wurm].tapped);
+  assert.equal(ch(s, s.objs[cav]).p, 8);
+});

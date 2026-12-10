@@ -4,12 +4,12 @@
 import { effect, affectedObjects, affectedPlayers, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf, targetOptions } from '../ability.js';
 import { amount, valid, defined, CMP, hasSubtype, chosenOf } from '../eval.js';
 import { svarParams } from '../parse.js';
-import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap } from '../../ops.js';
+import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
 import { ch, is, log, newObj, opponents, living, apnap, nextSeat } from '../../state.js';
 import { leave } from '../../sba.js';
 import { phaseOut, removeFromCombat, hooks as zoneHooks } from '../../zones.js';
-import { modOf } from '../../statics.js';
+import { modOf, tapSick } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
 import { int } from '../../rng.js';
 import { support } from '../registry.js';
@@ -759,4 +759,16 @@ effect('Renown', ['Num'], (s, sa, p) => {
 effect('Backup', ['Abilities'], (s, sa, p) => {
   const q = svarParams(sa.face.svars[p.Abilities] || '');
   if (q) execute(s, sa, [{ key: p.Abilities, p: { ...q, Defined: 'Targeted' } }]);
+});
+
+// 702.154a enlist: tap up to one untapped creature you control that isn't attacking and could attack (haste or since your turn began); remembered for "add its power"
+// shortcut: done by the attack trigger, not while attackers are declared; opponents may respond before the creature is tapped
+effect('Enlist', [], (s, sa) => {
+  const opts = s.battlefield.filter(id => { const o = s.objs[id]; return id !== sa.src && o.ctrl === sa.ctrl && !o.tapped && is(ch(s, o), 'Creature') && !s.combat?.attackers?.[id] && !tapSick(s, o); });
+  if (!opts.length) return;
+  const best = opts.reduce((a, b) => ((ch(s, s.objs[b]).p || 0) > (ch(s, s.objs[a]).p || 0) ? b : a));
+  const [id] = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Einberufen: eine nicht angreifende Kreatur tappen und ihre Stärke dazuzählen?', options: opts, min: 0, max: 1, default: (ch(s, s.objs[best]).p || 0) > 0 ? [best] : [] });
+  if (id == null) return;
+  tap(s, id);
+  sa.remembered.push(id);
 });
