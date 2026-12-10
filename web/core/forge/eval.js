@@ -211,6 +211,7 @@ function cardProp(s, o, c, sa, p) {
     const ref = p.split(' ').slice(1).join(' '), others = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean);
     r = others.some(x => { const a = creatureTypesOf(view(s, x)), b = creatureTypesOf(c); return a.some(t => t === '*' ? b.length : b.includes(t) || b.includes('*')); });
   }
+  else if (/^sameName( .+)?$/.test(p)) { const ref = p.slice(9); r = !!c.name && (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).name === c.name); } // 201.2: the same name as that card (the source by default)
   else if (/^[sS]haresColorWith( .+)?$/.test(p)) { // 105.4: shares a color
     const ref = p.split(' ').slice(1).join(' ');
     if (ref === 'MostProminentColor') { // "the most common color among all permanents or a color tied for most common"
@@ -305,6 +306,13 @@ export function valid(s, ref, expr, sa) {
       continue;
     }
     if (['Player', 'Opponent', 'You', 'OppNonTriggeredTarget'].includes(head)) continue;
+    if (DEFINED_HEADS[head]) { // "Remembered.sameName": a card with the same name as that one; "Targeted.Equipment": that object, if it is one
+      const [lki, now] = DEFINED_HEADS[head], rest = props.filter(p => p !== 'sameName' && p !== '');
+      const ok = props.includes('sameName') ? valid(s, ref, `Card.${[`sameName ${lki}`, ...rest].join('+')}`, sa)
+        : defined(s, sa, now).map(String).includes(String(ref)) && valid(s, ref, rest.length ? `Card.${rest.join('+')}` : 'Card', sa);
+      if (ok) return true;
+      continue;
+    }
     o ??= obj(s, ref);
     if (!o) continue;
     c ??= view(s, o);
@@ -315,6 +323,7 @@ export function valid(s, ref, expr, sa) {
   return false;
 }
 
+const DEFINED_HEADS = { Remembered: ['RememberedLKI', 'Remembered'], Targeted: ['Targeted', 'Targeted'], TargetedCard: ['TargetedCard', 'TargetedCard'], Triggered: ['TriggeredCard', 'TriggeredCard'] }; // Valid heads naming objects: [for names, for membership]
 /** Defined$ -> list of references (player refs "p<seat>" and object ids). */
 export function defined(s, sa, d) {
   if (!d) return [];
@@ -666,7 +675,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered', 'count:Morbid', 'count:Party', 'valid:DamagedBy', ...PLAYER_DAMAGE.map(p => `valid:${p}`), 'valid:OppNonTriggeredTarget');
 support(...['greatestPower', 'leastPower', 'leastToughness'].flatMap(x => ['', 'You', 'Remembered', 'Targeted', 'Opponent', 'TriggeredPlayer', 'TriggeredDefendingPlayer'].map(d => `valid:${x}${d && `ControlledBy${d}`}`)));
-support(...['Targeted', 'TriggeredAttacker', 'TriggeredCard', 'Remembered', 'Imprinted', 'ParentTarget'].map(d => `valid:NotDefined${d}`), 'valid:sharesCreatureTypeWith', 'valid:sharesCardTypeWith', 'valid:sharesColorWith', 'valid:SharesColorWith', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget', 'TriggeredDefender'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
+support(...['Targeted', 'TriggeredAttacker', 'TriggeredCard', 'Remembered', 'Imprinted', 'ParentTarget'].map(d => `valid:NotDefined${d}`), 'valid:sharesCreatureTypeWith', 'valid:sharesCardTypeWith', 'valid:sharesColorWith', 'valid:SharesColorWith', 'valid:sameName', 'valid:TargetedCard', 'valid:Targeted', 'valid:Remembered', 'valid:Triggered', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget', 'TriggeredDefender'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
   ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`), 'valid:ThisTurnEntered', 'valid:ThisTurnEnteredFrom', 'defined:Imprinted', 'defined:ExiledWith', 'defined:AttachedBy',
   ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`), ...Array.from({ length: 21 }, (_, n) => `count:Number.${n}`), ...['Active', 'IsRemembered', 'Chosen', 'EnchantedBy', 'isMonarch', 'IsPoisoned', 'TargetedPlayerOwn'].map(p => `valid:${p}`), 'count:Monarch');
 

@@ -3896,3 +3896,13 @@ test('blocks: "shares a color with the most common color among all permanents" (
   cast(find(s, 'Grizzly Bears'));
   assert.ok(find(s, 'Grizzly Bears', 'hand'));
 });
+
+test('blocks: "all other creatures with the same name" and "that card, if it is …" (Remembered.sameName, Targeted.Equipment: Bile Blight)', () => {
+  let s = table([{ hand: ['Bile Blight'], battlefield: lands('Swamp', 2) }, { battlefield: ['Grizzly Bears', 'Grizzly Bears', 'Llanowar Elves'] }], { step: 'main1' });
+  const [b1, b2] = all(s, 'Grizzly Bears');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = resolve(answer(s, [b1]));
+  assert.ok(!s.objs[b1] && !s.objs[b2], 'both Bears die');
+  assert.ok(find(s, 'Llanowar Elves', 'battlefield'));
+  assert.ok(valid(s, find(s, 'Llanowar Elves'), 'Creature.sameName', { src: find(s, 'Llanowar Elves'), ctrl: 1, remembered: [] }));
+});
