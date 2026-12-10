@@ -4018,3 +4018,13 @@ test('blocks: tribute: an opponent may put counters on it, else its "if tribute 
   assert.equal(ch(s, s.objs[f]).p, 4, '+1/+1 until end of turn');
   assert.ok(ch(s, s.objs[f]).keywords.includes('Haste'));
 });
+
+test('blocks: freerunning: only after an Assassin or your commander dealt combat damage to a player this turn (702.173a, Brotherhood Ambushers)', () => {
+  let s = table([{ hand: ['Brotherhood Ambushers'], battlefield: ['Brotherhood Ambushers', ...lands('Swamp', 4)] }, {}], { step: 'main2' });
+  const fr = () => legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Freerunning');
+  assert.ok(!fr());
+  (thisTurn(s).damage ||= []).push([find(s, 'Brotherhood Ambushers', 'battlefield'), 'p1', false, 3]);
+  assert.ok(!fr(), 'not combat damage');
+  thisTurn(s).damage.push([find(s, 'Brotherhood Ambushers', 'battlefield'), 'p1', true, 3]);
+  assert.ok(fr());
+});

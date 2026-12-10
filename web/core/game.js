@@ -404,6 +404,10 @@ function castable(s, seat, o, opt, may) {
   if (o.zone === 'exile' && o.warped != null && !(o.warped < s.turn.n)) return false; // 702.185a: after the current turn
   if (opt.alt === 'Plot' && !(o.plotted < s.turn.n && sorceryTime(s, seat))) return false; // 702.170d: a later turn, main phase, empty stack
   if (opt.alt === 'Spectacle' && !opponents(s, seat).some(x => s.players[x].lostLife > 0)) return false; // 702.137a: an opponent lost life this turn
+  if (opt.alt === 'Freerunning' && !(thisTurn(s).damage || []).some(([src, tg, combat]) => { // 702.173a: combat damage to a player this turn by an Assassin or a commander you controlled
+    const o = combat && typeof tg === 'string' && (s.objs[src] || s.lki[src]);
+    return o && o.ctrl === seat && ((o.lki ? o : ch(s, o)).subtypes.includes('Assassin') || s.cards[o.card]?.commander);
+  })) return false;
   if (cantBeCast(s, seat, o.id)) return false; // 101.2
   const face = def(o.def).faces[opt.face];
   if (opt.alt === 'Sneak' ? !(s.turn.step === 'blockers' && s.turn.active === seat && !splitSecond(s)) : !timingOk(s, seat, o, face)) return false; // 702.190a: in your declare blockers step
