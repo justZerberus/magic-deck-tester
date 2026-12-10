@@ -303,7 +303,7 @@ export function costReduction(s, seat, id, { spell, params = {}, targets = null 
     n += s.battlefield.filter(x => s.objs[x].ctrl === seat && valid(s, x, k.slice(9).split(':')[0], { ctrl: seat, src: id, svars: {} })).length;
   for (const [mode, sign] of [['ReduceCost', 1], ['RaiseCost', -1]]) for (const { st, sa } of statics(s, mode, spell ? id : null))
     if (!st.Cost && !(st.Color && mode === 'ReduceCost') && costApplies(s, seat, id, st, sa, spell, params, targets)) {
-      let r = amount(s, sa, st.Amount ?? 1);
+      let r = amount(s, st.Relative === 'True' ? { ...sa, ctrl: seat } : sa, st.Amount ?? 1); // Relative$: "for each other spell that player has cast" (Damping Sphere)
       if (st.MinMana && sign > 0) { // "can't reduce the mana in that cost to less than one mana" (Training Grounds)
         const total = parseCost(params.Cost || '').filter(x => x.kind === 'mana').flatMap(x => x.syms).reduce((a, x) => a + (/^\d+$/.test(x) ? +x : 1), 0);
         r = Math.min(r, Math.max(0, total - n - +st.MinMana));
@@ -343,7 +343,7 @@ function costApplies(s, seat, id, st, sa, spell, params, targets) {
     return true;
   } catch { return false; } // unsupported part: no change
 }
-support('static:RaiseCost.Cost', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone');
+support('static:RaiseCost.Cost', 'static:RaiseCost.Relative', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone');
 
 /** 601.3e, 702.8: "you may cast … as though it had flash". */
 export const castWithFlash = (s, seat, id) => statics(s, 'CastWithFlash', id).some(({ st, sa }) => who(s, seat, sa, st.Caster) && (!st.ValidCard || valid(s, id, st.ValidCard, sa)));

@@ -216,6 +216,7 @@ function cardProp(s, o, c, sa, p) {
   else if (/^NotDefined(Targeted|TriggeredAttacker|TriggeredCard|Remembered|Imprinted|ParentTarget)$/.test(p)) r = !(defined(s, sa, p.slice(10)) || []).map(String).includes(String(o.id)); // "Permanent.NotDefinedTriggeredAttacker"
   else if (/^ManaCost\w+$/.test(p)) r = Array.isArray(c.cost) && c.cost.join('') === p.slice(8); // "ManaCost0", "ManaCost1": exactly that mana cost (a card without one has none, 202.1b)
   else if (/^blockedBy[A-Z]\w*$/.test(p)) { const by = p.slice(9) === 'Source' ? [sa.src] : defined(s, sa, p.slice(9)); r = (s.combat?.attackers[o.id]?.blockers || []).some(b => by.map(String).includes(String(b))); } // "blockedBySource"
+  else if (/^blockingValid /.test(p)) r = Object.entries(s.combat?.attackers || {}).some(([k, a]) => a.blockers.includes(o.id) && valid(s, +k, p.slice(14), sa)); // "blockingValid Goblin": blocking such a creature (Sting)
   else if (/^blocking[A-Z]\w*$/.test(p)) { const by = p.slice(8) === 'Source' ? [sa.src] : defined(s, sa, p.slice(8)); r = Object.entries(s.combat?.attackers || {}).some(([k, a]) => a.blockers.includes(o.id) && by.map(String).includes(k)); } // any attacker it blocks // "blockingTriggeredAttacker", "blockingSource"
   else if (/^(greatest|least)(Power|Toughness)(ControlledBy\w+)?$/.test(p)) r = extreme(s, o, sa, p); // "greatestPowerControlledByYou"
   else if (/^greatestCMC_/.test(p)) r = s.battlefield.filter(id => valid(s, id, p.slice(12), sa)).every(id => ch(s, s.objs[id]).cmc <= c.cmc); // "greatestCMC_Artifact": none of those has a greater mana value
@@ -392,6 +393,7 @@ function definedOne(s, sa, d) {
       throw new Error(`Defined nicht unterstützt: ${d}`);
   }
 }
+support('valid:blockingValid');
 support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedPlayer', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount', 'count:ReplaceCount.CounterNum', 'count:ReplaceCount.LifeGained', 'count:ReplaceCount.Amount');
 support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'ReplacedNewCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',

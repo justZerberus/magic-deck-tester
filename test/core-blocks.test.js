@@ -3652,3 +3652,22 @@ test('blocks: spells cost colored mana less, generic untouched (ReduceCost Color
   while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(find(s, 'Grizzly Bears', 'battlefield'));
 });
+
+test('blocks: each spell costs {1} more for each other spell its caster cast this turn (RaiseCost Relative, Damping Sphere)', () => {
+  let s = table([{ hand: ['Shock', 'Lightning Bolt'], battlefield: lands('Mountain', 2) }, { battlefield: ['Damping Sphere'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Shock') });
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'), 'the second spell costs {1}{R}: one Mountain left');
+});
+
+test('blocks: "as long as it\'s blocking a Goblin" (valid blockingValid, Sting)', () => {
+  let s = table([{ battlefield: ['Goblin Piker'] }, { battlefield: ['Grizzly Bears', 'Sting, the Glinting Dagger'] }], { step: 'begincombat' });
+  const [goblin, bears] = [find(s, 'Goblin Piker'), find(s, 'Grizzly Bears')];
+  s.objs[find(s, 'Sting, the Glinting Dagger')].attachedTo = bears;
+  assert.ok(!ch(s, s.objs[bears]).keywords.includes('First Strike'));
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: goblin, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bears, attacker: goblin }]);
+  assert.ok(ch(s, s.objs[bears]).keywords.includes('First Strike'));
+});
