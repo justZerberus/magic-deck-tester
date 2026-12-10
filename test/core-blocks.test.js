@@ -2453,3 +2453,17 @@ test('blocks: exert as it attacks (701.43, Ahn-Crop Champion): when you do, unta
   while (s.turn.n < 5) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(!s.objs[champ].tapped, 'only that one');
 });
+
+test('blocks: exert a land for mana that gives a creature spell haste (Arena of Glory: Mana.AddsKeywords)', () => {
+  let s = table([{ hand: ['Gray Ogre'], battlefield: ['Arena of Glory', 'Mountain', 'Mountain'] }, {}]);
+  const arena = find(s, 'Arena of Glory');
+  s = act(s, 0, legalActions(s, 0).find(x => x.type === 'activate' && x.id === arena));
+  s = act(s, 0, { type: 'cast', id: find(s, 'Gray Ogre') });
+  s = passRound(s);
+  const ogre = find(s, 'Gray Ogre', 'battlefield');
+  assert.deepEqual(ch(s, s.objs[ogre]).keywords, ['Haste']);
+  assert.ok(valid(s, arena, 'Land.exertedThisTurn', { ctrl: 0 }));
+  while (s.turn.n < 3) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!ch(s, s.objs[ogre]).keywords.includes('Haste'), 'until end of turn');
+  assert.ok(s.objs[arena].tapped, 'exerted');
+});

@@ -877,6 +877,7 @@ function resolveTop(s) {
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
     if (n && so.alt === 'Dash') { s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null }); atEOT(s, sa, 'Hand', [n.id]); } // 702.109a
     if (n && so.alt === 'Warp') atEOT(s, sa, 'Warp', [n.id]); // 702.185a
+    for (const m of n ? so.manaKeywords || [] : []) s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: m.kw }, until: m.eot ? 'eot' : null });
     const passive = (d.gaps || []).filter(g => g.face === (so.face || 0) && !/^(\d+:)?A\d+$/.test(g.part)); // abilities ask when used; statics and triggers can't
     if (n && passive.length) log(s, `⚠ ${face.name}: von Hand – ${passive.map(g => g.text).join(' · ')}`);
     const root = so.ab && paramsOf(face, so.ab);
@@ -1093,6 +1094,7 @@ function payMana(s, seat, cost, except, label, ctx) {
     const [who, kind, num] = (m.addsCounters || '').split('_');
     if (num && valid(s, so.id, who, sa)) (so.manaCounters ||= []).push({ kind, num, src: m.src, def: d }); // counted as it enters
   }
+  for (const m of so ? spentR.filter(m => m.addsKeywords && valid(s, so.id, m.addsKeywords.valid.replace(/^Spell\b/, 'Card'), { ctrl: seat, src: m.src, svars: {} })) : []) if (!(so.manaKeywords ||= []).some(x => x.src === m.src)) so.manaKeywords.push({ ...m.addsKeywords, src: m.src }); // "it gains haste": as it enters, once per source
   if (r.life) loseLife(s, seat, r.life); // 107.4f Phyrexian mana
   return Object.fromEntries(Object.keys(before).map(c => [c, before[c] - r.pool[c]]).filter(([, n]) => n > 0)); // what was spent, per color
 }
