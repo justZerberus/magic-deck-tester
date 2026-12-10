@@ -25,7 +25,7 @@ export function effect(api, paramNames, fn) {
 }
 
 // Parameters every effect understands (handled here).
-support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsForEachPlayer', 'TargetValidTargeting', 'Cost', 'RememberObjects', 'RememberTargets', 'StackDescription', 'SpellDescription']
+support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsForEachPlayer', 'TargetValidTargeting', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || null;
@@ -231,6 +231,7 @@ export function execute(s, sa, tree) {
         last = !rest;
       }
       if (p.OptionalDecider && !optionalYes(s, sa, p)) continue; // "you may"
+      if (p.ForgetOtherTargets === 'True') sa.remembered.length = 0; // only these targets are remembered
       if (p.RememberTargets === 'True') sa.remembered.push(...(sa.targets[key] || [])); // before fn: the old ids stay readable as LKI
       fn(s, sa, p);
       if (p.RememberObjects) sa.remembered.push(...defined(s, sa, p.RememberObjects));

@@ -57,7 +57,7 @@ function chosen(s, sa, p) {
   return ask(s, { seat, kind: 'choose', prompt: `${max === 1 ? 'Eine Karte' : `${max} Karten`} für die Marken wählen`, options: opts, min, max, default: opts.slice(0, max) });
 }
 
-effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined', 'RememberRemoved'], (s, sa, p) => {
+effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined', 'RememberRemoved', 'UpTo'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p)) {
     if (!s.objs[id]) continue;
     for (const [k, n] of counterChoice(s, sa, p, id, 'entfernen')) {
@@ -77,6 +77,7 @@ function counterChoice(s, sa, p, a, verb, to = '') {
   for (const k of kinds) {
     const max = o.counters?.[k] || 0;
     const n = p.CounterNum === 'All' ? max : p.CounterNum === 'Any' ? (max ? ask(s, { seat: sa.ctrl, kind: 'number', prompt: `Wie viele ${k}-Marken ${verb} (${ch(s, o).name}${to})?`, min: 0, max, default: max }) : 0)
+      : p.UpTo ? (max ? ask(s, { seat: sa.ctrl, kind: 'number', prompt: `Wie viele ${k}-Marken ${verb} (${ch(s, o).name}${to})?`, min: 0, max: Math.min(max, amount(s, sa, p.CounterNum ?? 1)), default: Math.min(max, amount(s, sa, p.CounterNum ?? 1)) }) : 0) // "up to three"
       : Math.min(max, amount(s, sa, p.CounterNum ?? 1));
     if (n > 0) out.push([k, n]);
   }

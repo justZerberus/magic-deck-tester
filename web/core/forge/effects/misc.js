@@ -473,7 +473,7 @@ effect('Protection', ['Gains', 'Choices', 'Defined', 'Duration'], (s, sa, p) => 
     const opts = p.Choices.split(',').flatMap(c => (c.trim() === 'AnyColor' ? Object.keys(COLOR) : [c.trim()]));
     if (opts.includes('CardType')) throw new Error('Protection Choices$ CardType nicht unterstützt');
     const ids = affectedObjects(s, sa, p), foe = ids.length ? prominentFoe(s, sa.ctrl) : null;
-    const [i] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Schutz vor …', options: opts.map((q, i) => ({ i, label: COLOR[q] ? COLOR_NAME[COLOR[q]] : q })), min: 1, max: 1,
+    const [i] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Schutz vor …', options: opts.map((q, i) => ({ i, label: COLOR[q] ? COLOR_NAME[COLOR[q]] : q === 'colorless' ? 'farblos' : q })), min: 1, max: 1,
       default: [Math.max(0, opts.findIndex(q => COLOR[q] === foe))] });
     qs = [opts[i]];
   }
@@ -536,7 +536,7 @@ function cardCopy(s, id, seat) {
   (['hand', 'graveyard', 'library'].includes(o.zone) ? s.players[o.owner][o.zone] : s[o.zone]).push(c.id);
   return c.id;
 }
-effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'CopyCard'], (s, sa, p) => {
+effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'CopyCard', 'ShowCardToActivator'], (s, sa, p) => { // ShowCardToActivator$: the exiled card is visible anyway
   const seat = playerOf(s, sa, p.Controller), free = p.WithoutManaCost === 'True', zone = (p.ValidZone || 'Hand').toLowerCase();
   const pool = p.Defined ? defined(s, sa, p.Defined).filter(r => typeof r === 'number') : p.ValidTgts ? sa.targets[sa.cur] || [] : zone === 'exile' ? s.exile : s.players.flatMap(pl => pl[zone] || []);
   const ok = pool.filter(id => s.objs[id] && (!p.Valid || valid(s, id, p.Valid, sa)) && (!p.ValidSA || valid(s, id, p.ValidSA.replace(/\bSpell\b/g, 'Card'), sa))

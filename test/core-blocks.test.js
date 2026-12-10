@@ -3081,3 +3081,37 @@ test('blocks: creatures that convoked a spell (Venerated Loxodon, Ancient Imperi
   while (d.stack.length || d.decision) d = d.decision ? answerDefault(d) : pass(d);
   assert.equal(d.objs[find(d, 'Ancient Imperiosaur', 'battlefield')].counters?.P1P1, 4, 'two +1/+1 counters for each');
 });
+
+test('blocks: Restoration Angel flickers, Giver of Runes protects from colorless, Glissa removes up to three counters', () => {
+  let s = table([{ hand: ['Restoration Angel'], battlefield: [...lands('Plains', 4), 'Grizzly Bears'] }, {}]);
+  const bears = find(s, 'Grizzly Bears');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Restoration Angel') });
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  const back = find(s, 'Grizzly Bears', 'battlefield');
+  assert.notEqual(back, bears, 'a new object (400.7)');
+  assert.equal(s.objs[back].ctrl, 0);
+
+  let g = table([{ battlefield: ['Giver of Runes', 'Grizzly Bears'] }, {}]);
+  g = act(g, 0, legalActions(g, 0).find(a => a.type === 'activate' && a.id === find(g, 'Giver of Runes')));
+  while (!g.decision) g = pass(g);
+  const opts = g.decision.ask.options;
+  g = answer(g, [opts.find(o => o.label === 'farblos').i]);
+  assert.ok(ch(g, g.objs[find(g, 'Grizzly Bears')]).keywords.includes('Protection from colorless'));
+
+  let c = table([{ battlefield: ['Glissa Sunslayer'] }, { battlefield: ['Grizzly Bears'] }], { step: 'begincombat' });
+  const victim = find(c, 'Grizzly Bears');
+  c.objs[victim].counters = { P1P1: 5 };
+  c.objs[find(c, 'Glissa Sunslayer')].since = -1;
+  while (c.decision?.ask.kind !== 'attackers') c = c.decision ? answerDefault(c) : pass(c);
+  c = answer(c, [{ id: find(c, 'Glissa Sunslayer'), target: 'p1' }]);
+  while (c.decision?.ask.kind !== 'blockers') c = c.decision ? answerDefault(c) : pass(c);
+  c = answer(c, []);
+  while (c.decision?.ask.kind !== 'mode') c = c.decision ? answerDefault(c) : pass(c);
+  c = answer(c, [2]);
+  while (!c.decision?.ask.target) c = pass(c);
+  c = answer(c, [victim]);
+  while (c.decision?.ask.kind !== 'number') c = c.decision ? answerDefault(c) : pass(c);
+  assert.equal(c.decision.ask.max, 3, 'up to three');
+  c = answer(c, 2);
+  assert.equal(c.objs[victim].counters.P1P1, 3);
+});
