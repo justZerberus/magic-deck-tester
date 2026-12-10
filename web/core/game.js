@@ -558,6 +558,12 @@ function cast(s, seat, o, opt, parts, extra = {}) {
       m.syms = [...(left ? [String(left)] : []), ...m.syms.filter(x => !/^\d+$/.test(x))];
     }
   }
+  if (opt.alt === 'Awaken') { // 702.113a: also N +1/+1 counters on target land you control, which becomes a 0/0 Elemental creature with haste (still a land)
+    const n = face.keywords.find(k => k.startsWith('Awaken:')).split(':')[1];
+    sp.awaken = true;
+    sp.extraSvars = { AwakenPut: `DB$ PutCounter | ValidTgts$ Land.YouCtrl | TgtPrompt$ Erwecken: Zielland, das du kontrollierst | CounterType$ P1P1 | CounterNum$ ${n} | SubAbility$ AwakenAnimate`,
+      AwakenAnimate: 'DB$ Animate | Defined$ ParentTarget | Power$ 0 | Toughness$ 0 | Types$ Creature,Elemental | Keywords$ Haste | Duration$ Permanent' };
+  }
   if (opt.alt === 'Emerge') { // 702.119a: sacrifice a creature; the emerge cost is reduced by its mana value
     const opts = emergeFodder(s, seat, face), m = parts.find(x => x.kind === 'mana');
     const [id] = ask(s, { seat, kind: 'choose', prompt: 'Auftauchen: welche Kreatur opfern?', options: opts, min: 1, max: 1, default: [opts.reduce((a, b) => (ch(s, s.objs[b]).cmc > ch(s, s.objs[a]).cmc ? b : a))] });

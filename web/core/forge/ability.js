@@ -78,8 +78,8 @@ export const repeatModes = (s, seat, prompt, opts, n) => Array.from({ length: n 
 export function treeOf(so) {
   let face = def(so.def).faces[so.face || 0];
   if (so.extraSvars) face = { ...face, svars: { ...face.svars, ...so.extraSvars } }; // keyword abilities bring their own svars
-  if (so.modes) return modeNodes(face, so.modes);
-  return so.ab ? nodes(face, so.ab) : [];
+  const tree = so.modes ? modeNodes(face, so.modes) : so.ab ? nodes(face, so.ab) : [];
+  return so.awaken ? [...tree, ...nodes(face, 'AwakenPut')] : tree; // 702.113a: the awaken part comes last
 }
 
 /** Characteristics of the source for protection/hexproof checks: the spell itself or the ability's source (LKI). */

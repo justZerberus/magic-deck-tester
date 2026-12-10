@@ -4082,3 +4082,16 @@ test('blocks: Emerge (702.119a: sacrifice a creature, cost reduced by its mana v
   assert.ok(find(s, 'Grizzly Bears', 'graveyard') && find(s, 'Adipose Offspring', 'battlefield'));
   assert.equal(all(s, 'Alien').length + all(s, 'Alien Token').length, 2, 'X = the sacrificed creature\'s toughness');
 });
+
+test('blocks: Awaken (702.113a: target land becomes a 0/0 Elemental with haste and N +1/+1 counters; Coastal Discovery)', () => {
+  let s = table([{ hand: ['Coastal Discovery'], battlefield: lands('Island', 6), library: ['Island', 'Island', 'Island'] }, {}], { step: 'main1' });
+  const aw = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Awaken');
+  assert.ok(aw);
+  s = act(s, 0, aw);
+  s = resolve(s);
+  const land = s.battlefield.find(id => s.objs[id].counters?.P1P1);
+  const c = ch(s, s.objs[land]);
+  assert.ok(c.types.includes('Creature') && c.types.includes('Land') && c.subtypes.includes('Elemental') && c.keywords.includes('Haste'));
+  assert.equal(c.p, 4); assert.equal(c.t, 4);
+  assert.equal(s.players[0].hand.length, 2, 'the spell itself still draws two');
+});
