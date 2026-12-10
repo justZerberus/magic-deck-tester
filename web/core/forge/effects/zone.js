@@ -126,7 +126,7 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
       }
     } else if (p.AtRandom) { const left = [...cands]; pick = Array.from({ length: n }, () => left.splice(int(s, left.length), 1)[0]); }
     else pick = ask(s, { seat: chooser, kind: 'choose', prompt: `${p.ChangeTypeDesc || p.ChangeType || 'Karte'}: ${n} wählen`, options: cands, min, max: n,
-      default: share ? sameName(s, cands, n) : pickDefault(s, cands, n),
+      default: share ? sameName(s, cands, n) : pickDefault(s, cands, p.DifferentNames ? Math.min(n, new Set(cands.map(id => ch(s, s.objs[id]).name)).size) : n), // distinct names come first
       validate: v => (share && !share(v) ? 'Die Karten müssen einen Landtyp gemeinsam haben' : p.DifferentNames && !names(v) ? 'Die Karten müssen verschiedene Namen haben' : null) });
     const searched = origins.includes('library') && p.Shuffle !== 'False' && !p.NoShuffle; // 701.23a
     if (searched && Z[p.Destination] === 'library') shuffleLibrary(s, seat); // "then shuffle and put that card on top": shuffle first

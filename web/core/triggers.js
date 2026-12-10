@@ -372,7 +372,7 @@ function stackTrigger(s, p) {
     if (apiOf(root) === 'Charm') {
       const choices = root.Choices.split(','), used = usedModes(s, sa.src, root), opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c })).filter(o => !used.includes(choices[o.i]));
       const n = Math.min(amount(s, sa, root.CharmNum ?? 1), opts.length);
-      so.modes = ask(s, { seat: p.ctrl, kind: 'mode', prompt: `${name}: Modus wählen`, options: opts, min: Math.min(root.MinCharmNum != null ? +root.MinCharmNum : n, n), max: n, default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
+      so.modes = ask(s, { seat: p.ctrl, kind: 'mode', prompt: `${name}: Modus wählen`, options: opts, min: Math.min(root.MinCharmNum != null ? amount(s, sa, root.MinCharmNum) : n, n), max: n, default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
       noteModes(s, sa.src, root, so.modes);
     }
     const tree = so.modes ? so.modes.flatMap(m => nodes(face, m)) : nodes(face, so.ab);

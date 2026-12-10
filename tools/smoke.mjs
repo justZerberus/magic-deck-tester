@@ -25,7 +25,7 @@ const names = only ? [only] : ranked.slice(from, from + n);
 
 const LANDS = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].flatMap(l => Array(6).fill(l));
 const situation = name => table([
-  { hand: [name, 'Lightning Bolt'], battlefield: [...LANDS, 'Grizzly Bears', 'Ornithopter'], graveyard: ['Grizzly Bears', 'Hill Giant', 'Shock', 'Forest'], library: Array(10).fill(['Island', 'Grizzly Bears', 'Shock']).flat() },
+  { hand: [name, 'Lightning Bolt', 'Island'], battlefield: [...LANDS, 'Sol Ring', 'Grizzly Bears', 'Ornithopter'], graveyard: ['Grizzly Bears', 'Hill Giant', 'Shock', 'Forest'], library: Array(10).fill(['Island', 'Grizzly Bears', 'Shock']).flat() },
   { hand: ['Shock', 'Island'], battlefield: ['Hill Giant', 'Ornithopter', 'Glorious Anthem', 'Plains'], graveyard: ['Hill Giant', 'Lightning Bolt'], library: Array(20).fill('Island') },
   { battlefield: ['Grizzly Bears', 'Swamp'], graveyard: ['Llanowar Elves'], library: Array(20).fill('Forest') },
 ]);

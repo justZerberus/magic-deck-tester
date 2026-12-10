@@ -251,7 +251,7 @@ const who = (s, seat, sa, v) => !v || valid(s, playerRef(seat), v, sa);
 export function costReduction(s, seat, id, { spell, params = {}, targets = null }) {
   let n = 0;
   if (spell) for (const k of ch(s, s.objs[id]).keywords.filter(x => x.startsWith('Affinity:'))) // 702.41a
-    n += s.battlefield.filter(x => s.objs[x].ctrl === seat && valid(s, x, k.slice(9), { ctrl: seat, src: id, svars: {} })).length;
+    n += s.battlefield.filter(x => s.objs[x].ctrl === seat && valid(s, x, k.slice(9).split(':')[0], { ctrl: seat, src: id, svars: {} })).length;
   for (const [mode, sign] of [['ReduceCost', 1], ['RaiseCost', -1]]) for (const { st, sa } of statics(s, mode, spell ? id : null))
     if (!st.Cost && costApplies(s, seat, id, st, sa, spell, params, targets)) {
       let r = amount(s, sa, st.Amount ?? 1);

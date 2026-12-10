@@ -64,6 +64,7 @@ export function forgeCost(str) {
     if (/^\d+$|^[WUBRGCSX]$/.test(p)) return p;
     if (p.includes('/')) return p;
     if (/^[WUBRG]P$/.test(p)) return `${p[0]}/P`;
+    if (/^2[WUBRG]$/.test(p)) return `2/${p[1]}`; // monocolored hybrid {2/B}
     if (/^[WUBRGC]{2}$/.test(p)) return `${p[0]}/${p[1]}`;
     return p;
   }).flatMap(p => (p === 'XX' ? ['X', 'X'] : [p]));

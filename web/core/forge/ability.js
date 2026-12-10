@@ -139,8 +139,12 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null) {
     const together = v => (p.TargetsWithSameController && new Set(ctrls(v)).size > 1 ? 'Die Ziele müssen denselben Beherrscher haben'
       : (p.TargetsWithDifferentControllers || p.TargetsForEachPlayer) && new Set(ctrls(v)).size < v.length ? 'Die Ziele müssen verschiedene Beherrscher haben'
         : p.TargetsWithDifferentCMC && new Set(cmcs(v)).size < v.length ? 'Die Ziele brauchen verschiedene Manawerte' : null);
-    const fit = v => (!together(v) ? v : v.filter((r, i) => (p.TargetsWithSameController ? ctrls([r])[0] === ctrls(v)[0] // a valid default
-      : p.TargetsWithDifferentCMC ? !cmcs(v.slice(0, i)).includes(cmcs([r])[0]) : !ctrls(v.slice(0, i)).includes(ctrls([r])[0]))));
+    const fit = v => { // a valid default: as many targets as v, filled up from the other options
+      if (!together(v)) return v;
+      const out = [];
+      for (const r of [...v, ...free]) if (out.length < v.length && !out.includes(r) && !together([...out, r])) out.push(r);
+      return out;
+    };
     sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`, options: free, min, max: Math.min(max, free.length), target: true, harmful: harmful(p),
       default: fit(old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min)),
       validate: v => together(v) || (payable && !payable(v) ? 'Mit diesem Ziel sind die Kosten nicht bezahlbar' : null) });

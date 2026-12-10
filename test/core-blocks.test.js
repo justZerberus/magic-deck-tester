@@ -3026,3 +3026,31 @@ test('blocks: X target creatures: X is offered only up to the number of legal ta
   assert.equal(all(s, 'Boar', 'battlefield').length, 2);
   assert.ok(!all(s, 'Hill Giant', 'battlefield').length);
 });
+
+test('blocks: valid defaults and offers: multikicker up to the targets, affinity with a description, different controllers, different names', () => {
+  let s = table([{ hand: ['Comet Storm'], battlefield: lands('Mountain', 12) }, { battlefield: ['Hill Giant'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Comet Storm') });
+  assert.equal(s.decision.ask.max, 2, 'three targets: kicked at most twice (Comet Storm)');
+
+  const j = table([{ hand: ['Junk Winder'], battlefield: lands('Island', 7) }, {}]);
+  assert.ok(legalActions(j, 0).some(a => a.type === 'cast' && a.id === find(j, 'Junk Winder')), 'Affinity:Permanent.token:token');
+
+  let r = table([{ hand: ['Run Away Together'], battlefield: [...lands('Island', 2), 'Grizzly Bears', 'Ornithopter'] }, { battlefield: ['Hill Giant'] }]);
+  r = act(r, 0, { type: 'cast', id: find(r, 'Run Away Together') });
+  const d = r.decision.ask.default;
+  assert.equal(d.length, 2);
+  assert.notEqual(r.objs[d[0]].ctrl, r.objs[d[1]].ctrl, 'creatures of different players');
+
+  let g = table([{ hand: ['Gifts Ungiven'], battlefield: lands('Island', 4), library: ['Island', 'Island', 'Shock', 'Grizzly Bears', 'Shock'] }, {}]);
+  g = act(g, 0, { type: 'cast', id: find(g, 'Gifts Ungiven') });
+  while (!g.decision) g = pass(g);
+  assert.equal(new Set(g.decision.ask.default.map(id => ch(g, g.objs[id]).name)).size, 3, 'three different names');
+});
+
+test('blocks: monocolored hybrid {2/B} costs and a minimum number of modes from a count (Beseech the Queen, Inscription of Abundance)', () => {
+  const s = table([{ hand: ['Beseech the Queen', 'Inscription of Abundance'], battlefield: [...lands('Swamp', 3), ...lands('Forest', 2)] }, { battlefield: ['Hill Giant'] }]);
+  const bq = find(s, 'Beseech the Queen');
+  assert.equal(ch(s, s.objs[bq]).cmc, 6);
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === bq), 'three Swamps pay {2/B}{2/B}{2/B}');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Inscription of Abundance')), 'MinCharmNum$ X');
+});

@@ -435,7 +435,7 @@ const spellParts = (s, seat, o, face, opt, may) => lifeFor(s, seat, permittedCos
 function targetsAvailable(s, sa, face, tree, xmax = null) {
   const root = tree[0]?.p;
   if (root && apiOf(root) === 'Charm') { // at least the minimum number of modes must be choosable
-    const choices = root.Choices.split(','), n = root.MinCharmNum != null ? +root.MinCharmNum : amount(s, sa, root.CharmNum ?? 1);
+    const choices = root.Choices.split(','), n = amount(s, sa, root.MinCharmNum ?? root.CharmNum ?? 1);
     return choices.filter(c => targetsAvailable(s, sa, face, nodes(face, c), xmax)).length >= n;
   }
   for (const { p } of tree) {
@@ -545,6 +545,8 @@ function cast(s, seat, o, opt, parts, extra = {}) {
     const kick = parseCost(multi), times = n => Array(n).fill(kick).flat().reduce((acc, part) => withPart(acc, part), parts);
     let max = 0;
     while (max < 20 && canPay(s, seat, times(max + 1), null, sp.id)) max++;
+    const kicked = n => { const was = sp.kicked; sp.kicked = Array(n).fill(1); try { return targetsAvailable(s, runtime(s, sp), face, treeOf(sp)); } finally { sp.kicked = was; } };
+    while (kw === 'Multikicker' && max && !kicked(max)) max--; // 601.2c: "another target for each time it was kicked" (Comet Storm)
     const n = max ? ask(s, { seat, kind: 'number', prompt: `${label} ${multi}: wie oft bezahlen?`, min: 0, max, default: max }) : 0;
     if (!n) continue;
     if (kw === 'Replicate') sp.replicated = n; else if (kw === 'Squad') sp.squad = n; else sp.kicked = Array(n).fill(1);
@@ -600,7 +602,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   const root = so.ab ? paramsOf(face, so.ab) : null;
   if (root && apiOf(root) === 'Charm') { // 700.2
     const choices = root.Choices.split(','), sa0 = runtime(s, so);
-    const n = amount(s, sa0, root.CharmNum ?? 1), min = root.MinCharmNum != null ? +root.MinCharmNum : n;
+    const n = amount(s, sa0, root.CharmNum ?? 1), min = root.MinCharmNum != null ? amount(s, sa0, root.MinCharmNum) : n;
     const used = usedModes(s, src ?? so.id, root);
     const opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c })).filter(o => !used.includes(choices[o.i]) && targetsAvailable(s, sa0, face, nodes(face, choices[o.i]))); // 601.2c
     if (opts.length < min) throw new Illegal('Kein Modus hat gültige Ziele.');
