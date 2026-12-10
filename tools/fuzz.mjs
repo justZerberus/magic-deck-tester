@@ -54,12 +54,15 @@ for (let g = 0; g < games; g++) {
       const seat = s.decision ? s.decision.seat : s.turn.priority, v = view(s, seat), prev = s;
       const a = botAction(v, 'hard', memos[seat]);
       if (process.env.FUZZ_TRACE) console.error(i, seat, s.turn.n, s.turn.step, JSON.stringify(a).slice(0, 200));
+      const t1 = Date.now();
       try { s = act(s, seat, a); } catch (e) {
         if (!(e instanceof Illegal)) throw e;
         if (a.type !== 'answer' && a.type !== 'pass') note(`angeboten, aber abgelehnt: ${e.message}`, def(s.objs[a.id]?.def)?.name, g);
         s = botStep(s, seat, 'hard', memos[seat], v);
       }
       last = s;
+      const ms = Date.now() - t1;
+      if (ms > 3000) note(`langsam (${(ms / 1000).toFixed(0)} s, ${s.battlefield.length} Permanents): ${a.label || a.type}`, null, g); // a hot spot, or a loop that ended
       const from = s.log.lastIndexOf(prev.log.at(-1));
       for (const line of s.log.slice(from + 1)) {
         if (/^Nicht automatisch|nicht unterstützt/.test(line)) note(line.replace(/^Nicht automatisch: /, ''), cardOf(line), g);
