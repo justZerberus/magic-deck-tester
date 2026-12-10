@@ -252,6 +252,7 @@ export function addCounters(s, id, kind, n, opts = {}) {
   o.counters ||= {};
   o.counters[kind] = (o.counters[kind] || 0) + n;
   s.events.push({ type: 'CounterAdded', card: id, kind, amount: n, total: o.counters[kind], by: s.actor ?? o.ctrl }); // by: the player putting them (the resolving object's controller)
+  (thisTurn(s).counters ||= []).push([id, kind, n, s.actor ?? o.ctrl]); // Count$CountersAddedThisTurn
 }
 
 /** 701.6: counter a spell or ability on the stack. */

@@ -4225,3 +4225,14 @@ test('blocks: ReduceCost OnlyFirstSpell (Conduit of Ruin: only the first creatur
   assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 1, 'Grizzly Bears cost only {G}');
   assert.ok(!castOf('Craw Wurm'), 'the second creature spell pays full');
 });
+
+test('blocks: Count$CountersAddedThisTurn (Fairgrounds Trumpeter grows if a +1/+1 counter was put on your permanent)', () => {
+  let s = table([{ battlefield: ['Fairgrounds Trumpeter', 'Grizzly Bears'] }, {}], { step: 'main2' });
+  const tr = find(s, 'Fairgrounds Trumpeter');
+  assert.equal(amount(s, { ctrl: 0, src: tr, svars: {} }, 'Count$CountersAddedThisTurn P1P1 Player Permanent.YouCtrl'), 0);
+  addCounters(s, find(s, 'Grizzly Bears'), 'P1P1', 2);
+  assert.equal(amount(s, { ctrl: 0, src: tr, svars: {} }, 'Count$CountersAddedThisTurn P1P1 Player Permanent.YouCtrl'), 2);
+  assert.equal(amount(s, { ctrl: 0, src: tr, svars: {} }, 'Count$CountersAddedThisTurn P1P1 You Card.Self'), 0);
+  s = toStep(s, 1, 'upkeep');
+  assert.equal(s.objs[tr].counters?.P1P1, 1, 'end step trigger');
+});
