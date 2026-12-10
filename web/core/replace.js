@@ -278,6 +278,35 @@ hooks.lifeChanging = (s, seat, n, event, opts = {}) => guard(s, { def: null }, (
   return d.n;
 });
 
+const WUBRG = ['W', 'U', 'B', 'R', 'G'], LETTER = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Colorless: 'C' };
+const letter = (x, src) => (x === 'Chosen' ? src.chosen?.color : LETTER[x] || x);
+
+/**
+ * 106.12, 614.1: "if you tap a permanent for mana, it produces three times as much / {C} instead / B instead" (Event$ ProduceMana,
+ * ReplaceMana): the mana options of o's ability with {T} in its cost, as they are after replacement. A pure function of the state,
+ * so the payment plan (mana.js manaAbilities) and the mana added agree.
+ * shortcut: several replacements apply in the order of the permanents, not in an order the player chooses (616.1).
+ */
+hooks.producingMana = (s, o, opts) => {
+  for (const c of candidates(s, o, 'ProduceMana')) {
+    const r = c.r, sa = sourceSa(s, c), rm = paramsOf(def(c.src.def)?.faces[c.src.face || 0], r.ReplaceWith) || {};
+    if (apiOf(rm) !== 'ReplaceMana' || r.ValidSA || !guard(s, c.src, () => (!r.ValidCard || valid(s, o.id, r.ValidCard, sa)) && (!r.ValidActivator || valid(s, playerRef(o.ctrl), r.ValidActivator, sa)) && conditionsHold(s, sa, r))) continue;
+    const ok = opt => !r.ManaAmount || CMP[r.ManaAmount.slice(0, 2)](opt.length, +r.ManaAmount.slice(2));
+    opts = opts.flatMap(opt => {
+      if (!ok(opt)) return [opt];
+      if (rm.ReplaceMana) return rm.ReplaceMana === 'Any' ? WUBRG.map(x => [x]) : [rm.ReplaceMana.split(/\s+/).map(x => letter(x, c.src))]; // all of it becomes this
+      if (rm.ReplaceType === 'Any') return WUBRG.map(x => opt.map(() => x)); // shortcut: all of it one color, not each mana its own
+      if (rm.ReplaceType) return [opt.map(() => letter(rm.ReplaceType, c.src))];
+      if (rm.ReplaceColor) { const to = letter(rm.ReplaceColor, c.src), only = rm.ReplaceOnly?.split(/\s+/) || WUBRG; return to ? [opt.map(x => (only.includes(x) ? to : x))] : [opt]; }
+      if (rm.ReplaceAmount) return [opt.flatMap(x => Array(+rm.ReplaceAmount).fill(x))];
+      return [opt];
+    });
+  }
+  return opts.map(o => o.join()).filter((k, i, all) => all.indexOf(k) === i).map(k => k.split(','));
+};
+support('repl:ProduceMana', ...['ActiveZones', 'ValidActivator', 'ValidCard', 'ManaAmount', 'ReplaceWith', 'Secondary'].map(p => `repl:ProduceMana.${p}`),
+  'api:ReplaceMana', ...['ReplaceAmount', 'ReplaceType', 'ReplaceMana', 'ReplaceColor', 'ReplaceOnly'].map(p => `api:ReplaceMana.${p}`));
+
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */
 export function cantUntap(s, o) {
   return candidates(s, o, 'Untap').some(c => c.r.Layer === 'CantHappen' && valid(s, o.id, c.r.ValidCard || 'Card.Self', sourceSa(s, c)) &&

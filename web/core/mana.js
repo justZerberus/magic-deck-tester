@@ -6,6 +6,7 @@ import { parseCost } from './costs.js';
 import { readOnly, cantActivate, tapSick } from './statics.js';
 import { valid, defined, amount } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
+import { hooks as zoneHooks } from './zones.js';
 
 const BASIC = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
 
@@ -63,6 +64,7 @@ export function manaAbilities(s, o, noReflect = false) {
     const pen = (p.SubAbility ? 2 : 0) + (cost.some(x => x.kind === 'Sac') ? 5 : 0) + (cost.some(x => x.kind === 'mana') ? 1 : 0);
     out.push({ key, params: p, cost, opts, pen });
   }
+  for (const a of out) if (a.cost.some(x => x.kind === 'T') && a.opts) a.opts = zoneHooks.producingMana?.(s, o, a.opts) ?? a.opts; // 106.12: tapped for mana (Nyxbloom Ancient)
   return out;
 }
 

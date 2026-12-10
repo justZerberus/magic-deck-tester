@@ -3573,3 +3573,15 @@ test('blocks: an extra mana cost from a static counts when offering the spell (A
   while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(find(s, 'Clever Lumimancer', 'battlefield'));
 });
+
+test('blocks: tapping a permanent for mana makes three times as much, or {B} instead (Event ProduceMana, ReplaceMana)', () => {
+  let s = table([{ hand: ['Centaur Courser'], battlefield: ['Nyxbloom Ancient', ...lands('Forest', 1)] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Centaur Courser', 'battlefield'), 'one Forest pays {2}{G}');
+  s = table([{ hand: ['Grizzly Bears', 'Walking Corpse'], battlefield: ['Contamination', ...lands('Forest', 2)] }, {}], { step: 'main1' });
+  assert.deepEqual(legalActions(s, 0).filter(a => a.type === 'cast').map(a => a.id), [find(s, 'Walking Corpse')], 'the Forests make {B}');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Walking Corpse', 'battlefield'));
+});
