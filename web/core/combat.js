@@ -161,6 +161,8 @@ export function declareBlockers(s) {
   for (const [id, a] of Object.entries(s.combat.attackers)) {
     s.events.push(a.blocked ? { type: 'AttackerBlocked', attacker: +id, blockers: [...a.blockers], defender: defenderOf(s, a.target) } : { type: 'AttackerUnblocked', attacker: +id, target: a.target });
   }
+  const free = Object.entries(s.combat.attackers).filter(([, a]) => !a.blocked); // "whenever one or more creatures … aren't blocked": once per combat
+  if (free.length) s.events.push({ type: 'AttackerUnblockedOnce', attackers: free.map(([id]) => +id), targets: [...new Set(free.map(([, a]) => a.target))], player: s.turn.active });
 }
 
 /**

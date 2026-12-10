@@ -84,6 +84,8 @@ mode('RolledDieOnce', ['ValidPlayer'], 'RolledDieOnce', (s, t, ev, ctx) => (v(s,
 mode('FlippedCoin', ['ValidPlayer', 'ValidResult'], 'FlippedCoin', (s, t, ev, ctx) =>
   v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.ValidResult || t.ValidResult === ev.result) ? { Player: [playerRef(ev.player)] } : null);
 mode('FlippedCoinOnce', ['ValidPlayer'], 'FlippedCoinOnce', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
+mode('AttackerUnblockedOnce', ['ValidAttackingPlayer', 'ValidDefenders'], 'AttackerUnblockedOnce', (s, t, ev, ctx) =>
+  v(s, playerRef(ev.player), t.ValidAttackingPlayer, ctx) && ev.targets.some(x => v(s, x, t.ValidDefenders, ctx)) ? { AttackingPlayer: [playerRef(ev.player)], Attackers: ev.attackers } : null);
 mode('AttackerUnblocked', ['ValidCard'], 'AttackerUnblocked', (s, t, ev, ctx) => (v(s, ev.attacker, t.ValidCard, ctx) ? { Attacker: [ev.attacker], Card: [ev.attacker], Defender: [ev.target] } : null));
 /** "that targets …": one of the stack object's targets matches. */
 const targetsOk = (s, id, tv, ctx) => !tv || Object.values(s.objs[id]?.targets || {}).flat().some(x => v(s, x, tv, ctx));

@@ -3145,3 +3145,17 @@ test('blocks: outlast (702.107a), destroy what the source damaged (Steel Hellkit
   assert.ok(valid(t, find(t, 'Restoration Angel'), 'Card.hasKeywordFlash', sa));
   assert.ok(!valid(t, find(t, 'Grizzly Bears'), 'Card.hasKeywordFlash', sa));
 });
+
+test('blocks: one or more unblocked attackers trigger once: the attacker draws three and takes Coveted Jewel', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant'], library: lands('Island', 5) }, { battlefield: ['Coveted Jewel'], library: lands('Island', 5) }], { step: 'begincombat' });
+  for (const n of ['Grizzly Bears', 'Hill Giant']) s.objs[find(s, n)].since = -1;
+  const jewel = find(s, 'Coveted Jewel');
+  s.objs[jewel].tapped = true;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, ['Grizzly Bears', 'Hill Giant'].map(n => ({ id: find(s, n), target: 'p1' })));
+  s = toStep(s, 0, 'main2');
+  assert.equal(s.players[0].hand.length, 3, 'drew three once');
+  const j = find(s, 'Coveted Jewel', 'battlefield');
+  assert.equal(s.objs[j].ctrl, 0);
+  assert.ok(!s.objs[j].tapped, 'untapped');
+});
