@@ -2669,3 +2669,15 @@ test('blocks: reconfigure (702.151, Lizard Blades): attach as a sorcery, not a c
   assert.equal(s.objs[blades].attachedTo, null);
   assert.equal(ch(s, s.objs[blades]).types.includes('Creature'), true);
 });
+
+test('blocks: prototype (718.3, Blitz Automaton): cast for the smaller cost with other color and size; normal again in another zone', () => {
+  let s = table([{ hand: ['Blitz Automaton'], battlefield: lands('Mountain', 3) }, {}]);
+  const a = legalActions(s, 0).find(x => x.type === 'cast' && x.alt === 'Prototype');
+  assert.ok(a, 'offered as prototype');
+  s = drain(settle(act(s, 0, a)));
+  const o = s.objs[find(s, 'Blitz Automaton')], c = ch(s, o);
+  assert.deepEqual([c.p, c.t, c.cmc, c.colors.join('')], [3, 2, 3, 'R']);
+  assert.equal(c.keywords.includes('Haste'), true);
+  const h = move(s, o.id, 'hand');
+  assert.deepEqual([ch(s, h).p, ch(s, h).cmc], [6, 7], 'back to its normal characteristics');
+});

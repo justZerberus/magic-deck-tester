@@ -69,8 +69,8 @@ export function forgeCost(str) {
   }).flatMap(p => (p === 'XX' ? ['X', 'X'] : [p]));
 }
 
-const cmcOf = cost => cost.reduce((n, c) => n + (/^\d+$/.test(c) ? +c : c === 'X' ? 0 : /^\d\//.test(c) ? +c[0] : 1), 0);
-const colorsOf = cost => ['W', 'U', 'B', 'R', 'G'].filter(c => cost.some(s => s.split('/').includes(c)));
+export const cmcOf = cost => cost.reduce((n, c) => n + (/^\d+$/.test(c) ? +c : c === 'X' ? 0 : /^\d\//.test(c) ? +c[0] : 1), 0);
+export const colorsOf = cost => ['W', 'U', 'B', 'R', 'G'].filter(c => cost.some(s => s.split('/').includes(c)));
 const num = v => (v == null || v === '' ? null : /^-?\d+$/.test(v) ? +v : v); // "*" and "1+*" stay strings
 
 function faceDef(f, scryFace) {

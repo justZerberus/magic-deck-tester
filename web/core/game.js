@@ -1,7 +1,7 @@
 // The rules engine: actions, priority (117), turn structure (500–514), casting (601), activating (602),
 // resolving (608). act() is the only way to change a game: (state, seat, action) -> new state.
 import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTurn, opponents } from './state.js';
-import { def } from './db.js';
+import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, hooks as zoneHooks } from './zones.js';
 import { draw, shuffleLibrary, loseLife, sacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
@@ -506,7 +506,11 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   if (s.turn.active === seat && (s.turn.step === 'main1' || s.turn.step === 'main2')) sp.mainPhase = true; // "if you cast it during your main phase"
   Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });
   if (opt.alt) sp.alt = opt.alt; // 118.9
-  if (opt.alt === 'Warp') thisTurn(s).warped = true; // void: "or a spell was warped this turn"
+  if (opt.alt === 'Warp') thisTurn(s).warped = true;
+  if (opt.alt === 'Prototype') { // 718.3b: its mana cost, color and power/toughness are the prototype's while on the stack and the battlefield
+    const [, c, p, t] = face.keywords.find(k => k.startsWith('Prototype:')).split(':'), cost = forgeCost(c);
+    sp.prototype = { cost, cmc: cmcOf(cost), colors: colorsOf(cost), p: +p, t: +t };
+  } // void: "or a spell was warped this turn"
   if (opt.alt === 'Bestow') sp.bestowed = true; // 702.103b
   if (from === 'graveyard' && face.keywords.includes('Aftermath')) sp.aftermath = true; // 702.127a: exiled when it leaves the stack
   for (const k of extra.manual ? [] : kickers(face.keywords)) { // 702.33, 702.27: an optional additional cost, chosen while announcing (601.2b)
@@ -888,6 +892,7 @@ function resolveTop(s) {
     const carry = { x: so.x || 0 };
     if (!so.copy && so.from) carry.cast = { by: so.ctrl, from: so.from }; // "if it was cast" (wasCast…)
     if (so.kicked) carry.kicked = so.kicked;
+    if (so.prototype) carry.prototype = so.prototype;
     if (so.offspring) carry.offspring = true;
     if (so.squad) carry.squad = so.squad;
     if (so.promised != null) carry.promised = so.promised; // 702.174b: its enter trigger gives the gift
