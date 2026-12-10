@@ -4,7 +4,7 @@ import { ch, is, hasKw, opponents, apnap, sick, log, thisTurn } from './state.js
 import { ask } from './ask.js';
 import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom, tap } from './ops.js';
 import { support } from './forge/registry.js';
-import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes, activeStatics, readOnly, blockerLimits } from './statics.js';
+import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes, activeStatics, readOnly, blockerLimits, attacksDespiteDefender, combatPower } from './statics.js';
 import { hooks } from './forge/ability.js';
 import { valid } from './forge/eval.js';
 
@@ -19,7 +19,7 @@ const defenderOf = (s, t) => (t == null ? null : isPlayerRef(t) ? seatOf(t) : s.
 
 export function canAttack(s, o) {
   const c = ch(s, o);
-  return is(c, 'Creature') && !o.tapped && (!sick(s, o) || hasKw(c, 'Haste')) && !hasKw(c, 'Defender') && !hasKw(c, "CARDNAME can't attack.") && !hasKw(c, "CARDNAME can't attack or block."); // 508.1a, 302.6
+  return is(c, 'Creature') && !o.tapped && (!sick(s, o) || hasKw(c, 'Haste')) && (!hasKw(c, 'Defender') || attacksDespiteDefender(s, o.id)) && !hasKw(c, "CARDNAME can't attack.") && !hasKw(c, "CARDNAME can't attack or block."); // 508.1a, 302.6
 }
 
 /** What the active player's creatures can attack: opponents and their planeswalkers and battles (802.1). */
@@ -222,7 +222,7 @@ export function combatDamage(s, first) {
   };
   for (const [id, a] of Object.entries(c.attackers).map(([k, v]) => [+k, v])) {
     if (!takesPart(id)) continue;
-    const o = s.objs[id], oc = ch(s, o), power = oc.p;
+    const o = s.objs[id], oc = ch(s, o), power = combatPower(s, id);
     if (power <= 0) continue;
     const blockers = a.blockers.filter(b => s.objs[b]);
     const trample = hasKw(oc, 'Trample');
@@ -246,7 +246,7 @@ export function combatDamage(s, first) {
     for (const [k, n] of Object.entries(split)) if (n > 0) deals.push([id, isPlayerRef(k) ? k : +k, n]);
   }
   for (const id of Object.keys(c.blockers).map(Number)) {
-    const p = takesPart(id) ? ch(s, s.objs[id]).p : 0, them = blocked(s, id).filter(a => s.objs[a]);
+    const p = takesPart(id) ? combatPower(s, id) : 0, them = blocked(s, id).filter(a => s.objs[a]);
     if (p <= 0 || !them.length) continue;
     if (them.length === 1) { deals.push([id, them[0], p]); continue; } // 510.1d
     const dflt = { [them[0]]: p }; // 510.1d: a creature blocking several attackers divides its damage among them

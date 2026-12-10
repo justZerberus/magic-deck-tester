@@ -3624,3 +3624,13 @@ test('blocks: "can\'t be blocked by more than one creature", "except by three or
   s = answer(s, [{ id: b1, attacker: guile }, { id: b2, attacker: guile }, { id: b3, attacker: guile }]);
   assert.equal(s.combat.attackers[guile].blockers.length, 3);
 });
+
+test('blocks: a creature with defender attacks and deals damage equal to its toughness (CanAttackDefender, CombatDamageToughness)', () => {
+  let s = table([{ battlefield: ['Arcades, the Strategist', 'Wall of Omens'] }, {}], { step: 'begincombat' });
+  const wall = find(s, 'Wall of Omens');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.decision.ask.options.some(o => (o.id ?? o) === wall), 'the wall may attack');
+  s = answer(s, [{ id: wall, target: 'p1' }]);
+  while (s.turn.step !== 'end' && !s.turn.step.startsWith('main2')) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 36, '0/4: 4 damage');
+});
