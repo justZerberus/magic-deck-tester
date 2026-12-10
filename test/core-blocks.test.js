@@ -3497,3 +3497,20 @@ test('blocks: entering permanents don\'t cause opponents\' abilities to trigger,
   assert.equal(s.players[0].life, 42, 'your Soul Warden triggers twice');
   assert.equal(s.players[1].life, 40, 'theirs does not trigger');
 });
+
+test('blocks: exiled face down, but you may look at it (WithMayLook) and play it (Siphon Insight)', () => {
+  let s = table([{ hand: ['Siphon Insight'], battlefield: [...lands('Island', 2), ...lands('Swamp', 2)] }, { library: ['Grizzly Bears', 'Island', 'Island'] }]);
+  const bears = s.players[1].library[0];
+  s = act(s, 0, { type: 'cast', id: find(s, 'Siphon Insight') });
+  while (s.stack.length || s.decision) {
+    const q = s.decision?.ask;
+    if (q?.options?.includes('p1')) s = answer(s, ['p1']);
+    else if (q?.options?.includes(bears)) s = answer(s, [bears]);
+    else s = q ? answerDefault(s) : pass(s);
+  }
+  const ex = s.exile.find(id => s.objs[id].hidden);
+  assert.ok(ex != null, 'one card exiled face down');
+  assert.equal(view(s, 0).objs[ex].real?.name, 'Grizzly Bears', 'you may look at it');
+  assert.equal(view(s).objs[ex].real, undefined, 'others may not');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === ex), 'and play it');
+});

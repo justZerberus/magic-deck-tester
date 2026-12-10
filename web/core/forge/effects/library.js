@@ -42,7 +42,7 @@ effect('Surveil', ['Amount', 'Defined'], (s, sa, p) => { // 701.25a
 });
 
 effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
-  'Defined', 'Optional', 'AnyNumber', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint'], (s, sa, p) => {
+  'Defined', 'Optional', 'AnyNumber', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook'], (s, sa, p) => {
   const n = amount(s, sa, p.DigNum ?? 1);
   for (const seat of affectedPlayers(s, sa, p)) {
     const cards = top(s, seat, n);
@@ -56,6 +56,7 @@ effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'Destina
     for (const id of pick) {
       if (dest === 'library') { place(s, seat, [id], (p.LibraryPosition ?? '-1') === '-1' ? 'bottom' : 'top'); continue; } // Forge: bottom unless given
       const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src, faceDown: p.ExileFaceDown === 'True' && dest === 'exile' ? '@facedown' : undefined }); // 406.3
+      if (o && p.WithMayLook === 'True' && o.hidden) o.lookers = [sa.ctrl]; // "you may look at them for as long as they remain exiled"
       if (o) moved.push(o.id);
     }
     if (p.RememberChanged) sa.remembered.push(...moved);

@@ -27,7 +27,7 @@ function viewOf(s, seat) {
   for (const id of ids) {
     const o = s.objs[id];
     if (!o) continue;
-    if (o.hidden && o.ctrl !== seat && !peek.has(id)) { const { hidden, card, ...rest } = o; objs[id] = { ...rest, card: null, ch: chars(s, o) }; continue; } // 708.5: only its controller may look at it
+    if (o.hidden && o.ctrl !== seat && !peek.has(id) && !o.lookers?.includes(seat)) { const { hidden, card, ...rest } = o; objs[id] = { ...rest, card: null, ch: chars(s, o) }; continue; } // 708.5: only its controller may look at it
     objs[id] = { ...o, ch: chars(s, o), ...(o.hidden && { real: chars(s, { ...o, ...o.hidden }) }) };
     if (o.card) cards[o.card] = s.cards[o.card];
   }
