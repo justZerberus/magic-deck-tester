@@ -69,7 +69,7 @@ Die Karteneffekte kommen aus den Kartenskripten von [Forge](https://github.com/C
 
 ### Grenzen
 
-Eine vollständige Engine für alle über 32.000 Commander-legalen Karten gibt es noch nicht. Mit Forge-Skripten laufen 100 % der mitgelieferten Decks, alle 1000 meistgespielten Commander-Karten und 83 % aller Commander-Karten vollständig (`node tools/coverage.mjs` misst das nach). Bei den anderen gilt:
+Eine vollständige Engine für alle über 32.000 Commander-legalen Karten gibt es noch nicht. Mit Forge-Skripten laufen 100 % der mitgelieferten Decks, alle 1000 meistgespielten Commander-Karten und 84 % aller Commander-Karten vollständig (`node tools/coverage.mjs` misst das nach). Bei den anderen gilt:
 
 - Teile einer Fähigkeit, die die Engine nicht kennt, führst du von Hand aus (siehe oben). Bots lassen die Engine versuchen, was sie kann, und überspringen den Rest.
 - Karten, deren Ziele oder Kosten die Engine nicht kennt, und Karten ohne Forge-Skript wirkst du „von Hand“: Die App bezahlt Mana und Tappen, Ziele, restliche Kosten und Effekt erledigst du. Bots wirken solche Karten nicht.
