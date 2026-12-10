@@ -359,6 +359,7 @@ function definedOne(s, sa, d) {
     case 'Promised': { const o = obj(s, sa.src); return o?.promised != null ? [playerRef(o.promised)] : []; } // the opponent chosen for the gift
     case 'ExiledWith': return s.exile.filter(id => s.objs[id].exiledWith === sa.src);
     case 'ChosenCard': return [...(chosenOf(s, sa).cards || [])].filter(id => obj(s, id));
+    case 'ChosenCardController': return [...new Set((chosenOf(s, sa).cards || []).map(id => obj(s, id) || s.lki[id]).filter(Boolean).map(o => playerRef(o.ctrl ?? o.owner)))];
     case 'ChosenPlayer': return chosenOf(s, sa).player ? [chosenOf(s, sa).player] : [];
     case 'ReplacedCard': case 'ReplacedNewCard': return sa.replaced ? [current(s, sa.replaced)] : []; // as it enters, the old and the new card are the same here; where the replacement put it
     case 'ReplacedSource': return sa.replacing ? [sa.replacing.src] : [];
@@ -396,7 +397,7 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSpellAbilityController',
-  'ChosenCard', 'ChosenPlayer', 'NonRememberedController', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'ThisTargetedController', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'DirectRemembered', 'ParentTargetedController', 'TopOfLibrary', 'Commander', 'Sacrificed', 'Convoked', 'Enchanted', 'Equipped', 'Player', 'Opponent'].map(d => `defined:${d}`));
+  'ChosenCard', 'ChosenCardController', 'ChosenPlayer', 'NonRememberedController', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'ThisTargetedController', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'DirectRemembered', 'ParentTargetedController', 'TopOfLibrary', 'Commander', 'Sacrificed', 'Convoked', 'Enchanted', 'Equipped', 'Player', 'Opponent'].map(d => `defined:${d}`));
 
 /** "Count$Valid Creature.YouCtrl[$Fn]": how many match, or Fn over them (sum of power, greatest power, different names). */
 /** Attacking you or a planeswalker you control (506.2). */

@@ -6,7 +6,7 @@ import { amount, valid, defined, CMP, hasSubtype, chosenOf } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
-import { ch, log, newObj, opponents, living, apnap, nextSeat } from '../../state.js';
+import { ch, is, log, newObj, opponents, living, apnap, nextSeat } from '../../state.js';
 import { leave } from '../../sba.js';
 import { phaseOut, removeFromCombat, hooks as zoneHooks } from '../../zones.js';
 import { modOf } from '../../statics.js';
@@ -189,6 +189,21 @@ effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount',
   if (p.RememberChosen) sa.remembered.push(...chosen);
   if (p.ImprintChosen && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...chosen);
 });
+/**
+ * 609.7a: "choose a source": a permanent, a spell, or the source of an ability on the stack, matching Choices$. The source is kept
+ * as the chosen card (Card.ChosenCardStrict in the prevention effect that follows).
+ * shortcut: emblems and cards referred to by objects on the stack (609.7a) are not offered; add them when a card needs them.
+ */
+effect('ChooseSource', ['Choices', 'RememberChosen', 'ChoiceTitle'], (s, sa, p) => {
+  const ids = [...s.battlefield, ...s.stack.map(id => (s.objs[id].ability ? s.objs[id].src : id))].filter((id, i, all) => s.objs[id] && all.indexOf(id) === i);
+  const opts = ids.filter(id => { try { return valid(s, id, p.Choices || 'Card', sa); } catch { return false; } });
+  if (!opts.length) return;
+  const theirs = opts.filter(id => s.objs[id].ctrl !== sa.ctrl), best = theirs.find(id => s.objs[id].zone === 'stack') ?? theirs.find(id => is(ch(s, s.objs[id]), 'Creature')) ?? opts[0]; // default: an opponent's spell, else creature
+  const pick = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: p.ChoiceTitle || 'Eine Quelle wählen', options: opts, min: 1, max: 1, default: [best] });
+  setChosen(s, sa, 'cards', pick);
+  if (p.RememberChosen) sa.remembered.push(...pick);
+});
+
 /** "For each player/card, …": the sub-ability runs once per player or card, which is Remembered meanwhile (Forge RepeatEachEffect). */
 /** "Note the number …" (Forge StoreSVar): the source keeps the value for its later abilities. */
 effect('StoreSVar', ['SVar', 'Type', 'Expression'], (s, sa, p) => {

@@ -3596,3 +3596,19 @@ test('blocks: "mill that many plus four", "proliferate twice instead" (Event Mil
   while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.objs[find(s, 'Tekuthal, Inquiry Dominus')].counters.P1P1, 3, 'proliferated twice');
 });
+
+test('blocks: choose a source, prevent its next damage and redirect it to its controller (ChooseSource, Deflecting Palm)', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: lands('Mountain', 1) }, { hand: ['Deflecting Palm'], battlefield: [...lands('Mountain', 1), ...lands('Plains', 1)] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  while (s.decision?.ask.target) s = answer(s, ['p1']);
+  const bolt = s.stack[0]; // a new object on the stack (400.7)
+  s = pass(s);
+  s = act(s, 1, { type: 'cast', id: find(s, 'Deflecting Palm') });
+  while (s.stack.length || s.decision) {
+    const q = s.decision?.ask;
+    if (q?.options?.includes(bolt)) s = answer(s, [bolt]);
+    else s = q ? answerDefault(s) : pass(s);
+  }
+  assert.equal(s.players[1].life, 40, 'the bolt is prevented');
+  assert.equal(s.players[0].life, 37, 'that much damage to its controller');
+});
