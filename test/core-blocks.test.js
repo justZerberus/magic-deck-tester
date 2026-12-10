@@ -3836,3 +3836,12 @@ test('blocks: conspire: tap two creatures sharing a color, copy the spell (702.7
   assert.ok(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Raging Goblin').every(id => s.objs[id].tapped));
   assert.ok(!s.objs[find(s, 'Grizzly Bears')].tapped, 'a green creature does not share a color');
 });
+
+test('blocks: "whenever you attack a player": once for each player attacked (AttackersDeclaredOneTarget, Horizon Explorer)', () => {
+  let s = table([{ battlefield: ['Horizon Explorer', 'Grizzly Bears', 'Grizzly Bears'] }, {}, {}], { step: 'begincombat' });
+  const [b1, b2] = all(s, 'Grizzly Bears');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: b1, target: 'p1' }, { id: b2, target: 'p2' }]);
+  s = resolve(s);
+  assert.equal(all(s, 'Lander', 'battlefield').length, 2);
+});

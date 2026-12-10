@@ -75,6 +75,11 @@ mode('AttackersDeclared', ['AttackingPlayer', 'ValidAttackers', 'AttackedTarget'
   if (t.ValidAttackersAmount && !CMP[t.ValidAttackersAmount.slice(0, 2)](att.length, +t.ValidAttackersAmount.slice(2))) return null; // "attacks you with two or more creatures"
   return att.length ? { Attackers: att, AttackingPlayer: [playerRef(ev.player)], AttackedTarget: [...new Set(idx.map(i => ev.targets[i]))], Amount: att.length } : null;
 });
+mode('AttackersDeclaredOneTarget', ['AttackingPlayer', 'ValidAttackers', 'AttackedTarget'], 'AttackersDeclaredOneTarget', (s, t, ev, ctx) => { // "whenever you attack a player": once for each player, planeswalker or battle attacked
+  if (!v(s, playerRef(ev.player), t.AttackingPlayer, ctx) || !v(s, ev.target, t.AttackedTarget, ctx)) return null;
+  const att = ev.attackers.filter(a => v(s, a, t.ValidAttackers, ctx));
+  return att.length ? { Attackers: att, AttackingPlayer: [playerRef(ev.player)], AttackedTarget: [ev.target], Amount: att.length } : null;
+});
 mode('Blocks', ['ValidCard', 'ValidBlocked'], 'Blocks', (s, t, ev, ctx) =>
   v(s, ev.blocker, t.ValidCard, ctx) && v(s, ev.attacker, t.ValidBlocked, ctx) ? { Blocker: [ev.blocker], BlockerLKICopy: [ev.blocker], Attacker: [ev.attacker], Card: [ev.blocker] } : null);
 mode('AttackerBlocked', ['ValidCard', 'ValidBlocker'], 'AttackerBlocked', (s, t, ev, ctx) =>
