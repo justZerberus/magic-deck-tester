@@ -3743,3 +3743,11 @@ test('blocks: waterbend: tap artifacts and creatures for generic mana of that co
   assert.ok(find(s, 'Benevolent River Spirit', 'battlefield'));
   assert.ok(s.objs[find(s, 'Grizzly Bears')].tapped && s.objs[find(s, 'Ornithopter')].tapped);
 });
+
+test('blocks: "when it dies, you may exile it; if you do, …" (cost ExileAnyGrave, Academy Rector)', () => {
+  let s = table([{ battlefield: ['Academy Rector'], library: ['Glorious Anthem', 'Island'] }, {}], { step: 'main1' });
+  destroy(s, find(s, 'Academy Rector'));
+  s = drain(s);
+  assert.ok(find(s, 'Academy Rector', 'exile'), 'exiled as the cost');
+  assert.ok(find(s, 'Glorious Anthem', 'battlefield'));
+});

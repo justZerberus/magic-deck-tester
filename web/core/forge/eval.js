@@ -318,7 +318,7 @@ const toPlayer = (s, r, k) => (isPlayerRef(r) ? r : obj(s, r) ? playerRef(obj(s,
 function triggered(s, sa, d) {
   const m = d.match(/^Triggered(\w+?)(Controller|Owner)?$/);
   if (!m || !sa.trig) return null;
-  let refs = sa.trig[m[1]] ?? sa.trig[m[1].replace(/LKI(Copy)?$/, '')];
+  let refs = sa.trig[m[1]] ?? sa.trig[m[1].replace(/LKI(Copy)?$/, '')] ?? sa.trig[`${m[1]}LKICopy`]; // "TriggeredNewCard": the card where it went
   if (refs == null) return [];
   refs = Array.isArray(refs) ? refs : [refs];
   if (m[1] === 'SpellAbility' || m[1] === 'SourceSA') refs = refs.filter(r => r != null);
