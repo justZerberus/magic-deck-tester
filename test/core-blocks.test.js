@@ -2762,3 +2762,16 @@ test('blocks: "if no mana was spent to cast it" (Boromir: SpellCast ValidSA Mana
   s = drain(s);
   assert.equal(s.objs[find(s, 'Hill Giant')].zone, 'battlefield', 'its ∞ ability');
 });
+
+test('blocks: landfall "if it\'s your main phase" adds a combat whose beginning untaps (Moraug), +1/+0 per attack this turn', () => {
+  let s = table([{ hand: ['Mountain'], battlefield: ['Moraug, Fury of Akoum', 'Grizzly Bears'] }, {}]);
+  const bears = find(s, 'Grizzly Bears');
+  s = settle(act(s, 0, { type: 'play', id: find(s, 'Mountain') }));
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.turn.added?.length, 1, 'an additional combat after this main phase');
+  s.objs[bears].tapped = true;
+  s = toStep(s, 0, 'attackers');
+  assert.equal(s.objs[bears].tapped, false, 'untapped at the beginning of that combat');
+  thisTurn(s).attacked = [[bears, 1], [bears, 1]];
+  assert.equal(ch(s, s.objs[bears]).p, 4, 'attacked twice this turn: +2/+0');
+});

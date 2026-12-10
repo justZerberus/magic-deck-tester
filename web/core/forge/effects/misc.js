@@ -592,7 +592,7 @@ const PHASE_OF = { untap: 'Beginning', upkeep: 'Beginning', draw: 'Beginning', m
 const LAST_STEP = { Beginning: 'draw', Combat: 'endcombat', EndCombat: 'endcombat', End: 'cleanup', Upkeep: 'upkeep' };
 
 /** 500.8: "after this phase, there is an additional combat phase (followed by an additional main phase)". */
-effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases'], (s, sa, p) => {
+effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExecute'], (s, sa, p) => {
   if (p.ConditionPhases && !p.ConditionPhases.split(',').some(ph => ph === PHASE_OF[s.turn.step] || ph.toLowerCase() === s.turn.step)) return;
   const steps = [...(PHASE_STEPS[p.ExtraPhase] || []), ...(p.FollowedBy ? PHASE_STEPS[p.FollowedBy] || [] : [])];
   if (!steps.length) throw new Error(`Zusätzliche Phase ${p.ExtraPhase} nicht unterstützt`);
@@ -600,6 +600,10 @@ effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases']
   const after = p.AfterPhase ? (p.AfterPhase === 'Main' ? s.turn.step : LAST_STEP[p.AfterPhase]) : p.ExtraPhase === 'Upkeep' ? s.turn.step
     : PHASE_OF[s.turn.step] === 'Main' ? s.turn.step : LAST_STEP[PHASE_OF[s.turn.step]];
   (s.turn.added ||= []).push({ after, steps });
+  // "at the beginning of that combat": the next such step this turn is the added one, as it follows the current phase
+  // shortcut: a second added phase queued before it would take the trigger, upgrade when a card needs both
+  if (p.ExtraPhaseDelayedTrigger) s.delayed.push({ t: { ...paramsOf(sa.face, p.ExtraPhaseDelayedTrigger), Execute: p.ExtraPhaseDelayedTriggerExecute }, src: sa.src, ctrl: sa.ctrl,
+    def: sa.def, face: sa.faceIndex, svars: null, remembered: [...sa.remembered], thisTurn: true, after: null, number: null });
 });
 
 /** 701.27a transform: a double-faced permanent turns to its other face; it stays the same object (701.27c). */
