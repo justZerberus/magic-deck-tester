@@ -25,7 +25,7 @@ export function effect(api, paramNames, fn) {
 }
 
 // Parameters every effect understands (handled here).
-support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription']
+support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'MaxTotalTargetCMC', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || null;
@@ -156,7 +156,8 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null) {
     const together = v => (p.TargetsWithSameController && new Set(ctrls(v)).size > 1 ? 'Die Ziele müssen denselben Beherrscher haben'
       : (p.TargetsWithDifferentControllers || p.TargetsForEachPlayer) && new Set(ctrls(v)).size < v.length ? 'Die Ziele müssen verschiedene Beherrscher haben'
         : p.TargetsWithDifferentCMC && new Set(cmcs(v)).size < v.length ? 'Die Ziele brauchen verschiedene Manawerte'
-          : p.TargetsWithSameCreatureType && !shareCreatureType(s, v) ? 'Die Ziele müssen einen Kreaturtyp gemeinsam haben' : null);
+          : p.TargetsWithSameCreatureType && !shareCreatureType(s, v) ? 'Die Ziele müssen einen Kreaturtyp gemeinsam haben'
+            : p.MaxTotalTargetCMC != null && cmcs(v).reduce((n, k) => n + (k || 0), 0) > amount(s, sa, p.MaxTotalTargetCMC) ? `Zusammen höchstens Manawert ${amount(s, sa, p.MaxTotalTargetCMC)}` : null); // "with total mana value X or less"
     const fit = v => { // a valid default: as many targets as v, filled up from the other options
       if (!together(v)) return v;
       const out = [];

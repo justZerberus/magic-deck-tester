@@ -3941,3 +3941,12 @@ test('blocks: different mana values among cards, suspended cards (DifferentCardM
   (rb.counters ||= {}).TIME = 1;
   assert.ok(valid(s, rb.id, 'Card.suspended', sa));
 });
+
+test('blocks: targets with total mana value 3 or less (MaxTotalTargetCMC, Patch Up)', () => {
+  let s = table([{ hand: ['Patch Up'], graveyard: ['Grizzly Bears', 'Llanowar Elves', 'Raging Goblin'], battlefield: lands('Plains', 3) }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  const [bears, elves, gob] = ['Grizzly Bears', 'Llanowar Elves', 'Raging Goblin'].map(n => find(s, n));
+  assert.throws(() => answer(s, [bears, elves, gob]), /Manawert 3/);
+  s = resolve(answer(s, [bears, gob]));
+  assert.ok(find(s, 'Grizzly Bears', 'battlefield') && find(s, 'Raging Goblin', 'battlefield'));
+});
