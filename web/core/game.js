@@ -398,6 +398,7 @@ function castable(s, seat, o, opt, may) {
   else if (!(o.owner === seat && o.zone === opt.zone) && !(opt.zone === 'hand' && !opt.alt && mayPlay(s, seat, o.id, may))) return false; // 601.3b
   if (opt.adventure && !o.onAdventure) return false;
   if (opt.alt === 'Foretell' && !(o.foretold < s.turn.n)) return false; // 702.143a: a later turn
+  if (opt.alt === 'Mayhem' && o.discarded !== s.turn.n) return false; // 702.187b: if you discarded it this turn
   if (o.zone === 'exile' && o.warped != null && !(o.warped < s.turn.n)) return false; // 702.185a: after the current turn
   if (opt.alt === 'Plot' && !(o.plotted < s.turn.n && sorceryTime(s, seat))) return false; // 702.170d: a later turn, main phase, empty stack
   if (opt.alt === 'Spectacle' && !opponents(s, seat).some(x => s.players[x].lostLife > 0)) return false; // 702.137a: an opponent lost life this turn
@@ -915,13 +916,16 @@ function turnUp(s, seat, a) {
   s.turn.passes = 0;
 }
 
+/** A land its owner may play without a permission: from the hand, or discarded this turn with mayhem (702.187c). */
+const ownLand = (s, seat, o) => o.owner === seat && (o.zone === 'hand' || (o.zone === 'graveyard' && o.discarded === s.turn.n && hasKw(ch(s, o), 'Mayhem')));
+
 /** 305: playing a land is a special action (116.2a). */
 function playLand(s, seat, a) {
   const o = faceUp(s.objs[a.id]);
   const opt = o && spellOptions(s, o).find(x => x.type === 'play' && x.face === (a.face ?? 0));
-  if (!opt || !(o.zone === 'hand' && o.owner === seat || o.zone !== 'hand' && mayPlay(s, seat, o.id)) || !sorceryTime(s, seat)) throw new Illegal('Land kann jetzt nicht gespielt werden.');
+  if (!opt || !(ownLand(s, seat, o) || o.zone !== 'hand' && mayPlay(s, seat, o.id)) || !sorceryTime(s, seat)) throw new Illegal('Land kann jetzt nicht gespielt werden.');
   if (s.players[seat].landsPlayed >= landLimit(s, seat)) throw new Illegal('Du hast in diesem Zug schon ein Land gespielt.'); // 305.2
-  if (!(o.zone === 'hand' && o.owner === seat)) usePermission(s, playPermission(s, seat, o.id));
+  if (!ownLand(s, seat, o)) usePermission(s, playPermission(s, seat, o.id));
   s.players[seat].landsPlayed++;
   const land = move(s, o.id, 'battlefield', { face: opt.face });
   if (land) s.events.push({ type: 'LandPlayed', card: land.id, player: seat });
@@ -1274,7 +1278,7 @@ function actionsOf(s, seat) {
     for (const opt of spellOptions(s, o)) {
       const name = def(o.def).faces[opt.face].name;
       if (opt.type === 'play') {
-        if ((o.zone === 'hand' && o.owner === seat || o.zone !== 'hand' && mayPlay(s, seat, id, may)) && sorceryTime(s, seat) && p.landsPlayed < landLimit(s, seat)) out.push({ type: 'play', id, face: opt.face, label: `${name} spielen` });
+        if ((ownLand(s, seat, o) || o.zone !== 'hand' && mayPlay(s, seat, id, may)) && sorceryTime(s, seat) && p.landsPlayed < landLimit(s, seat)) out.push({ type: 'play', id, face: opt.face, label: `${name} spielen` });
       } else if (safe(() => castable(s, seat, o, opt, may))) {
         const f = def(o.def).faces[opt.face], alt = opt.alt ? [...def(o.def).faces.flatMap(x => kwAltCosts(x.keywords)), ...ownAltCosts(f)].find(a => a.alt === opt.alt) : null; // disturb: the front face's keyword
         out.push({ type: 'cast', id, face: opt.face, ab: opt.ab, ...(alt && { alt: opt.alt }), label: `${name} wirken${alt ? ` (${alt.label || 'alternative Kosten'})` : ''}` });

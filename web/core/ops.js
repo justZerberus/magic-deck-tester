@@ -200,7 +200,7 @@ export function becomeMonarch(s, seat) {
 export function discard(s, id) { // 701.9
   const o = s.objs[id];
   const n = move(s, id, o.zone === 'hand' && hasKw(ch(s, o), 'Madness') ? 'exile' : 'graveyard'); // 702.35a: discarded into exile; its trigger offers the cast
-  if (n) s.events.push({ type: 'Discarded', id: n.id, player: o.owner });
+  if (n) { n.discarded = s.turn.n; s.events.push({ type: 'Discarded', id: n.id, player: o.owner }); } // mayhem: "if you discarded it this turn"
   return n;
 }
 

@@ -3705,3 +3705,13 @@ test('blocks: blitz: haste, sacrificed at the next end step, then draw a card (7
   assert.ok(s.players[0].graveyard.some(id => ch(s, s.objs[id]).name === 'Mayhem Patrol'), 'sacrificed');
   assert.equal(s.players[0].hand.length, hand + 1, 'drew a card');
 });
+
+test('blocks: mayhem: cast from the graveyard if you discarded it this turn (702.187b)', () => {
+  let s = table([{ hand: ['Spider-Islanders'], battlefield: lands('Mountain', 2) }, {}], { step: 'main1' });
+  const card = find(s, 'Spider-Islanders');
+  discard(s, card);
+  const id = find(s, 'Spider-Islanders', 'graveyard');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === id && a.alt === 'Mayhem'));
+  s.objs[id].discarded = 0; // discarded in an earlier turn
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast' && a.id === id));
+});
