@@ -2,6 +2,7 @@
 import { sba } from './sba.js';
 import { withAnswers } from './ask.js';
 import { mayLookAt } from './statics.js';
+import { hooks } from './zones.js';
 
 /** Invariants of a game state. */
 export function invariants(s) {
@@ -23,7 +24,7 @@ export function invariants(s) {
     if ((perCard[card] || 0) !== want) out.push(`Karte ${card} gibt es ${perCard[card] || 0}-mal statt ${want}-mal`);
   }
   for (const p of s.players) {
-    if (!p.lost && p.life <= 0 && !s.decision) out.push(`${p.name} lebt mit ${p.life} Leben`); // 704.5a
+    if (!p.lost && p.life <= 0 && !s.decision && !hooks.cantLose?.(s, p.seat)) out.push(`${p.name} lebt mit ${p.life} Leben`); // 704.5a
     if (!p.lost) continue;
     if ([...p.library, ...p.hand, ...p.graveyard].length) out.push(`${p.name} ist ausgeschieden, hat aber noch Karten`); // 800.4a
     if (Object.values(s.objs).some(o => o.owner === p.seat || (o.ctrl === p.seat && o.zone === 'battlefield'))) out.push(`${p.name} ist ausgeschieden, hat aber noch Objekte`);
