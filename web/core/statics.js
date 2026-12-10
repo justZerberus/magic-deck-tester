@@ -2,7 +2,7 @@
 // ch() in state.js calls applyLayers for objects on the battlefield.
 import { layers, ch, thisTurn, is, sick, hasKw } from './state.js';
 import { def, isLandType, creatureTypes } from './db.js';
-import { amount, valid, defined, conditionsHold, chosenOf } from './forge/eval.js';
+import { amount, valid, defined, conditionsHold, chosenOf, ZONES } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
 import { svarParams } from './forge/parse.js';
 import { move, obj, hooks as zoneHooks } from './zones.js';
@@ -29,6 +29,7 @@ export function modOf(s, sa, p) {
   for (const [k, prefix] of [['AddAbility', ''], ['AddTrigger', 'G:']]) if (p[k]) {
     m[k] = p[k].split(/\s*&\s*/).map(n => ({ key: prefix + n, params: svarParams(sa.svars?.[n] || ''), svars: sa.svars, src: sa.src })).filter(g => g.params);
   }
+  if (p.GainsAbilitiesOf || p.GainsAbilitiesOfDefined) m.AddAbility = [...(m.AddAbility || []), ...gainedAbilities(s, sa, p)];
   if (p.RemoveType) m.RemoveType = words(p.RemoveType); // "RemoveType$ Creature": no longer that type (205.1b)
   if (p.CanBlockAmount != null) m.CanBlockAmount = amount(s, sa, p.CanBlockAmount); // "can block an additional creature each combat" (509.1a)
   if (p.CanBlockAny === 'True') m.CanBlockAny = true;
@@ -37,6 +38,25 @@ export function modOf(s, sa, p) {
     if (p[k] === 'True') m[k] = true;
   return m;
 }
+
+/**
+ * 613.1f "has all activated abilities of …" (GainsAbilitiesOf$ in GainsAbilitiesOfZones$, GainsAbilitiesOfDefined$): the printed activated
+ * abilities of those cards, each under its own key with that card's svars. shortcut: printed abilities only, not ones they gained themselves
+ */
+function gainedAbilities(s, sa, p) {
+  const zones = (p.GainsAbilitiesOfZones || 'Battlefield').split(',').map(z => ZONES[z.trim()]);
+  const ids = p.GainsAbilitiesOfDefined ? defined(s, sa, p.GainsAbilitiesOfDefined).filter(r => !isPlayerRef(r))
+    : zones.flatMap(z => (z === 'battlefield' || z === 'exile' ? s[z] : s.players.flatMap(pl => pl[z]))).filter(id => id !== sa.src && valid(s, id, p.GainsAbilitiesOf, sa));
+  return ids.flatMap(id => {
+    const o = obj(s, id), f = o && def(o.def)?.faces[o.face || 0];
+    return (f?.abilities || []).flatMap((q, i) => {
+      if (!q.AB) return [];
+      const key = `Gained${id}A${i}`;
+      return [{ key, params: q, svars: { ...f.svars, [key]: Object.entries(q).map(([k, v]) => `${k}$ ${v}`).join(' | ') }, src: sa.src }];
+    });
+  });
+}
+support(...['GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsAbilitiesOfDefined'].map(k => `static:Continuous.${k}`));
 
 /** 613.1: apply modifications (each {ts, mod}) layer by layer, in timestamp order within a layer (613.7). */
 // shortcut: no dependencies (613.8) and no copy (1) or control (2) layers here, add them with Clone/GainControl statics

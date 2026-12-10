@@ -3477,3 +3477,15 @@ test('blocks: "you can\'t lose the game and your opponents can\'t win the game" 
   while (!s.over && (s.stack.length || s.decision)) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(s.players[0].lost, 'loses once the Angel is gone (704.5a)');
 });
+
+test('blocks: "has all activated abilities of creatures you control" (613.1f, Marvin)', () => {
+  let s = table([{ battlefield: ['Marvin, Murderous Mimic', 'Prodigal Pyromancer'] }, {}]);
+  const marvin = find(s, 'Marvin, Murderous Mimic');
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === marvin);
+  assert.ok(a && a.ab.startsWith('Gained'), 'Marvin can tap to deal damage');
+  s = act(s, 0, a);
+  while (s.decision?.ask.options?.includes('p1')) s = answer(s, ['p1']);
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 39);
+  assert.ok(s.objs[marvin].tapped);
+});
