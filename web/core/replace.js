@@ -169,6 +169,7 @@ hooks.entering = (s, n, from) => {
   for (const k of ch(s, n).keywords) { // 702.43a modular N, 702.63a vanishing N, 702.32a fading N: enters with N counters
     const [name, num] = k.split(':'), type = { Modular: 'P1P1', Vanishing: 'TIME', Fading: 'FADE' }[name];
     if (type && +num > 0) guard(s, n, () => addCounters(s, n.id, type, +num));
+    if (name === 'Ravenous' && n.x > 0) guard(s, n, () => addCounters(s, n.id, 'P1P1', n.x)); // 702.156a: enters with X +1/+1 counters
     const sun = name === 'Sunburst' && Object.keys(n.spent || {}).filter(c => c !== 'C').length; // 702.44a: a counter for each color of mana spent to cast it
     if (sun) guard(s, n, () => addCounters(s, n.id, ch(s, n).types.includes('Creature') ? 'P1P1' : 'CHARGE', sun));
   }

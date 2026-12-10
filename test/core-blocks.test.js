@@ -3968,3 +3968,18 @@ test('blocks: a second target that must differ from the first is checked before 
   s = table([{ battlefield: ['Shuri, Wakandan Inventor', 'Sol Ring', 'Ornithopter', 'Forest', 'Forest'] }, {}], { step: 'main1' });
   assert.ok(copy());
 });
+
+test('blocks: For Mirrodin! (702.163a, Barbed Batterfist) and ravenous (702.156a, Aberrant)', () => {
+  let s = table([{ hand: ['Barbed Batterfist'], battlefield: lands('Mountain', 2) }, {}], { step: 'main1' });
+  s = resolve(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')));
+  const rebel = find(s, 'Rebel', 'battlefield');
+  assert.equal(s.objs[find(s, 'Barbed Batterfist', 'battlefield')].attachedTo, rebel);
+
+  s = table([{ hand: ['Aberrant'], battlefield: lands('Forest', 7) }, {}], { step: 'main1' });
+  const hand = s.players[0].hand.length;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  while (s.decision?.ask.kind === 'number') s = answer(s, 5);
+  s = resolve(s);
+  assert.equal(s.objs[find(s, 'Aberrant', 'battlefield')].counters.P1P1, 5);
+  assert.equal(s.players[0].hand.length, hand, 'drew a card (X ≥ 5)');
+});
