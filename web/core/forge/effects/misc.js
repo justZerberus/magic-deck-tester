@@ -526,7 +526,7 @@ function cardCopy(s, id, seat) {
   (['hand', 'graveyard', 'library'].includes(o.zone) ? s.players[o.owner][o.zone] : s[o.zone]).push(c.id);
   return c.id;
 }
-effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ReplaceGraveyard', 'CopyCard'], (s, sa, p) => {
+effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'CopyCard'], (s, sa, p) => {
   const seat = playerOf(s, sa, p.Controller), free = p.WithoutManaCost === 'True', zone = (p.ValidZone || 'Hand').toLowerCase();
   const pool = p.Defined ? defined(s, sa, p.Defined).filter(r => typeof r === 'number') : p.ValidTgts ? sa.targets[sa.cur] || [] : zone === 'exile' ? s.exile : s.players.flatMap(pl => pl[zone] || []);
   const ok = pool.filter(id => s.objs[id] && (!p.Valid || valid(s, id, p.Valid, sa)) && (!p.ValidSA || valid(s, id, p.ValidSA.replace(/\bSpell\b/g, 'Card'), sa))
@@ -534,7 +534,10 @@ effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'C
   const n = p.Amount === 'All' ? ok.length : Math.min(amount(s, sa, p.Amount ?? 1), ok.length);
   if (!n) return;
   const pick = ask(s, { seat, kind: 'choose', prompt: `Karte wirken${free ? ' (ohne Manakosten)' : ''}`, options: ok, min: p.Optional === 'True' ? 0 : n, max: n, default: ok.slice(0, n) });
-  for (const orig of pick) if (s.objs[orig] && hooks.castNow(s, seat, p.CopyCard === 'True' ? cardCopy(s, orig, seat) : orig, { free, extra: { ...(p.Suspended === 'True' && { suspended: true }), ...(p.ReplaceGraveyard === 'Exile' && { exileInstead: true }) } }) && p.RememberPlayed) sa.remembered.push(s.stack.at(-1)); // the spell just cast
+  for (const orig of pick) if (s.objs[orig] && hooks.castNow(s, seat, p.CopyCard === 'True' ? cardCopy(s, orig, seat) : orig, { free, extra: { ...(p.Suspended === 'True' && { suspended: true }), ...(p.ReplaceGraveyard === 'Exile' && { exileInstead: true }) } })) { // the spell just cast
+    if (p.RememberPlayed) sa.remembered.push(s.stack.at(-1));
+    if (p.ImprintPlayed && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(s.stack.at(-1));
+  }
 });
 
 /** 707.10: put copies of a spell or ability on the stack; with MayChooseTarget the copy's controller may choose new targets (707.10c). */

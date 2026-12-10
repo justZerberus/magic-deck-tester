@@ -492,9 +492,9 @@ function countBase(s, sa, e) {
       case 'YourStartingLife': return 40; // 903.7
       case 'ColorsColorIdentity': return identity(s, sa.ctrl).length; // 903.4: your commanders' color identity
       case 'TotalCommanderCastFromCommandZone': return Object.values(s.cards).filter(c => c.commander && c.owner === sa.ctrl).reduce((n, c) => n + (c.tax || 0), 0); // 903.8: what the tax counts
-      case 'Threshold': case 'Metalcraft': case 'Delirium': case 'Hellbent': case 'Revolt': case 'Void': { // "Count$Threshold.5.3": 5 with threshold, else 3
+      case 'Threshold': case 'Metalcraft': case 'Delirium': case 'Hellbent': case 'Revolt': case 'Void': case 'Bargain': case 'Bargained': { // "Count$Threshold.5.3": 5 with threshold, else 3
         const [yes, no] = arg.replace(/^\./, '').split('.');
-        return amount(s, sa, NAMED[what](s, sa) ? yes : no);
+        return amount(s, sa, NAMED[what === 'Bargained' ? 'Bargain' : what](s, sa) ? yes : no);
       }
       case 'UrzaLands': { // "Count$UrzaLands.3.1": 3 if you control an Urza's Mine, Power-Plant and Tower, else 1
         const [yes, no] = arg.replace(/^\./, '').split('.');
@@ -634,6 +634,7 @@ const NAMED = { // Forge Condition$ words (ability words)
   Threshold: (s, sa) => s.players[sa.ctrl].graveyard.length >= 7,
   Hellbent: (s, sa) => s.players[sa.ctrl].hand.length === 0,
   Kicked: (s, sa) => !!obj(s, sa.src)?.kicked, // 702.33d
+  Bargain: (s, sa) => !!obj(s, sa.src)?.bargained, // 702.166b
   Delirium: (s, sa) => new Set(s.players[sa.ctrl].graveyard.flatMap(id => ch(s, s.objs[id]).types)).size >= 4,
   Revolt: (s, sa) => (thisTurn(s).leftCtrl || []).includes(sa.ctrl), // a permanent you controlled left the battlefield this turn
   Void: s => !!(thisTurn(s).leftNonland || thisTurn(s).warped), // a nonland permanent left the battlefield or a spell was warped this turn

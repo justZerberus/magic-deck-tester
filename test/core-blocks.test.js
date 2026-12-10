@@ -2693,3 +2693,17 @@ test('blocks: harmonize (702.180, Roamer\'s Routine): from the graveyard, a tapp
   assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Forest').length, 3, 'searched a Forest');
   assert.equal(s.objs[find(s, "Roamer's Routine", 'exile')].zone, 'exile');
 });
+
+test('blocks: bargain (702.166, Beseech the Mirror) and tiered (Restoration Magic)', () => {
+  let s = table([{ hand: ['Beseech the Mirror', 'Restoration Magic'], battlefield: [...lands('Swamp', 4), 'Plains', 'Ornithopter'], library: ['Lightning Bolt', 'Island'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Beseech the Mirror') });
+  assert.match(s.decision.ask.prompt, /Verhandeln/);
+  s = answer(s, true);
+  while (s.decision) s = answer(s, s.decision.ask.options?.includes(find(s, 'Lightning Bolt')) ? [find(s, 'Lightning Bolt')] : s.decision.ask.options?.includes('p1') ? ['p1'] : s.decision.ask.default);
+  assert.equal(s.objs[find(s, 'Ornithopter', 'graveyard')].zone, 'graveyard', 'sacrificed');
+  s = drain(s);
+  assert.equal(s.players[1].life, 37, 'bargained: cast the found Lightning Bolt for free');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Restoration Magic') });
+  assert.equal(s.decision.ask.kind, 'mode');
+  assert.equal(s.decision.ask.max, 1, 'tiered: one mode');
+});

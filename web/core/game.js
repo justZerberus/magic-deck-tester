@@ -904,6 +904,7 @@ function resolveTop(s) {
     if (!so.copy && so.from) carry.cast = { by: so.ctrl, from: so.from }; // "if it was cast" (wasCast…)
     if (so.kicked) carry.kicked = so.kicked;
     if (so.prototype) carry.prototype = so.prototype;
+    if (so.bargained) carry.bargained = true; // "if it was bargained"
     if (so.offspring) carry.offspring = true;
     if (so.squad) carry.squad = so.squad;
     if (so.promised != null) carry.promised = so.promised; // 702.174b: its enter trigger gives the gift
