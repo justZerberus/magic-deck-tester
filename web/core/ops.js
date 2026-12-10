@@ -140,6 +140,20 @@ export function protectedFrom(s, tc, sc) {
   return false;
 }
 
+/** 702.11: hexproof, or "hexproof from [quality]" (702.11d), against a source with characteristics sc. */
+export function hexproofFrom(s, tc, sc) {
+  for (let k of tc.keywords) {
+    if (k.startsWith('HIDDEN ')) k = k.slice(7);
+    if (k === 'Hexproof') return true;
+    const q = k.match(/^Hexproof:([^:]+)/)?.[1];
+    if (!q) continue;
+    if (/^(?:White|Blue|Black|Red|Green)$/.test(q) ? protectedFrom(s, { keywords: [`Protection:Card.${q}`] }, sc)
+      : /^(?:Artifact|Enchantment|Planeswalker|Instant|Sorcery|Creature|Card\..+)$/.test(q) ? protectedFrom(s, { keywords: [`Protection:${q}`] }, sc)
+      : true) return true; // shortcut: other qualities (triggered/activated abilities, its own colors) count as full hexproof, until a card needs them
+  }
+  return false;
+}
+
 /** 701.26a: tap / untap a permanent; only a change counts ("becomes tapped" triggers). */
 export function tap(s, id) { const o = s.objs[id]; if (!o || o.tapped) return; o.tapped = true; s.events.push({ type: 'Taps', card: id }); }
 export function untap(s, id) { const o = s.objs[id]; if (!o || !o.tapped) return; o.tapped = false; s.events.push({ type: 'Untaps', card: id }); }

@@ -5,7 +5,7 @@ import { support } from './registry.js';
 import { valid, amount, defined, conditionsHold, CMP } from './eval.js';
 import { ch, hasKw, log, living } from '../state.js';
 import { obj } from '../zones.js';
-import { isPlayerRef, seatOf, playerRef, protectedFrom } from '../ops.js';
+import { isPlayerRef, seatOf, playerRef, protectedFrom, hexproofFrom } from '../ops.js';
 import { ask, Ask, Illegal } from '../ask.js';
 import { def, TYPE_WORDS } from '../db.js';
 import { manual } from '../manual.js';
@@ -99,7 +99,7 @@ export function canTarget(s, ref, sa) {
   if (o.zone !== 'battlefield') return true;
   const c = ch(s, o);
   if (hasKw(c, 'Shroud')) return false;
-  if (hasKw(c, 'Hexproof') && o.ctrl !== sa.ctrl) return false;
+  if (o.ctrl !== sa.ctrl && hexproofFrom(s, c, sourceChars(s, sa))) return false; // 702.11b
   if (protectedFrom(s, c, sourceChars(s, sa))) return false;
   return true;
 }

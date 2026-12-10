@@ -1,8 +1,13 @@
 // Pump / PumpAll: +N/+N and keywords until end of turn (layer 6 and 7c, 613; 611.2c locks the affected set).
 import { effect, affectedObjects, affectedPlayers, atEOT, lasting } from '../ability.js';
-import { amount, valid } from '../eval.js';
+import { amount, valid, chosenOf } from '../eval.js';
 import { ask } from '../../ask.js';
 import { ch } from '../../state.js';
+
+const COLOR_WORD = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
+/** KW$ with DefinedKW$ ChosenColor/ChosenType: "hexproof from that color", "landwalk of the chosen type". */
+const keywordsOf = (s, sa, p) => p.KW.split(/\s*&\s*/).map(k => (p.DefinedKW === 'ChosenColor' ? k.replace(/ChosenColor/g, COLOR_WORD[chosenOf(s, sa).color] ?? 'ChosenColor')
+  : p.DefinedKW === 'ChosenType' ? k.replace(/ChosenType/g, chosenOf(s, sa).type ?? 'ChosenType') : k));
 
 function pump(s, sa, p, ids) {
   const zone = (p.PumpZone || 'Battlefield').toLowerCase();
@@ -10,7 +15,7 @@ function pump(s, sa, p, ids) {
   if (!ids.length) return;
   const n = (v, id, stat) => (v === 'Double' ? ch(s, s.objs[id])[stat] ?? 0 : amount(s, sa, v ?? 0)); // "double its power": +X where X is its power (701.10)
   const mod = { AddPower: n(p.NumAtt, ids[0], 'p'), AddToughness: n(p.NumDef, ids[0], 't') };
-  if (p.KW) mod.AddKeyword = p.KW.split(/\s*&\s*/);
+  if (p.KW) mod.AddKeyword = keywordsOf(s, sa, p);
   if (p.KWChoice) { const ks = p.KWChoice.split(','); mod.AddKeyword = [...(mod.AddKeyword || []), ks[ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Fähigkeit wählen', options: ks.map((k, i) => ({ i, label: k })), min: 1, max: 1, default: [0] })[0]]]; }
   const last = lasting(s, sa, p.Duration);
   if (p.NumAtt === 'Double' || p.NumDef === 'Double') for (const id of ids) s.effects.push({ ts: s.ts++, ids: [id], mod: { ...mod, AddPower: n(p.NumAtt, id, 'p'), AddToughness: n(p.NumDef, id, 't') }, ...last });
@@ -18,9 +23,9 @@ function pump(s, sa, p, ids) {
   atEOT(s, sa, p.AtEOT, ids);
 }
 
-effect('Pump', ['NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT'], (s, sa, p) => {
+effect('Pump', ['NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW'], (s, sa, p) => {
   const players = affectedPlayers(s, sa, p, 'Self'); // "you gain protection from everything": keywords of players (statics.js playerKeywords)
-  if (players.length && p.KW) s.effects.push({ ts: s.ts++, ids: [], players, mod: { AddKeyword: p.KW.split(/\s*&\s*/) }, ...lasting(s, sa, p.Duration) });
+  if (players.length && p.KW) s.effects.push({ ts: s.ts++, ids: [], players, mod: { AddKeyword: keywordsOf(s, sa, p) }, ...lasting(s, sa, p.Duration) });
   pump(s, sa, p, affectedObjects(s, sa, p));
 });
 effect('PumpAll', ['NumAtt', 'NumDef', 'KW', 'ValidCards', 'Duration', 'AtEOT'], (s, sa, p) => pump(s, sa, p, s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))));

@@ -3351,3 +3351,28 @@ test('blocks: a permission with an added cost: Exploration Broodship casts a per
   assert.equal(all(s, 'Forest', 'battlefield').length, 2, 'a land sacrificed');
   assert.equal(all(s, 'Forest', 'graveyard').length, 1);
 });
+
+test('blocks: "hexproof from that color" (702.11d, DefinedKW, Skrelv), an effect keeps the chosen color', () => {
+  let s = table([{ battlefield: ['Skrelv, Defector Mite', 'Grizzly Bears', 'Hill Giant', ...lands('Plains', 2)] }, { hand: ['Doom Blade', 'Lightning Bolt'], battlefield: ['Drudge Skeletons', 'Ornithopter', ...lands('Swamp', 2), ...lands('Mountain', 1)] }]);
+  const bears = find(s, 'Grizzly Bears');
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === find(s, 'Skrelv, Defector Mite'));
+  s = act(s, 0, a);
+  while (s.stack.length || s.decision) {
+    const q = s.decision?.ask;
+    if (!q) s = pass(s);
+    else if (q.prompt === 'Farbe wählen') s = answer(s, [q.options.find(o => o.label === 'Schwarz').i]);
+    else if (q.options?.includes(bears)) s = answer(s, [bears]);
+    else s = answerDefault(s);
+  }
+  assert.ok(ch(s, s.objs[bears]).keywords.includes('Hexproof:Black'));
+  assert.ok(ch(s, s.objs[bears]).keywords.includes('Toxic:1'));
+  assert.equal(canBlock(s, s.objs[find(s, 'Drudge Skeletons')], s.objs[bears]), false, "can't be blocked by black creatures");
+  assert.equal(canBlock(s, s.objs[find(s, 'Ornithopter')], s.objs[bears]), true);
+  s = pass(s);
+  assert.equal(s.turn.priority, 1);
+  const targets = name => { const t = act(s, 1, { type: 'cast', id: find(t0, name) }); return t.decision?.ask.options; };
+  const t0 = s;
+  assert.ok(!targets('Doom Blade').includes(bears), 'black spells cannot target it');
+  assert.ok(targets('Doom Blade').includes(find(s, 'Hill Giant')));
+  assert.ok(targets('Lightning Bolt').includes(bears), 'red ones can');
+});

@@ -8,7 +8,7 @@ import { supported } from './registry.js';
 const IGNORE = /^(?:AddSVar|AddSVars|SpellDescription|TriggerDescription|StackDescription|Description|TgtPrompt|IsCurse|Secondary|Image|SacMessage|ListTitle|Separator|ShowChoice|ChoiceTitle|AITgts|AILogic|AIPreference|Activation|PumpZone|sVars)$|Desc(?:ription)?$|Prompt$|Title$|^AI/;
 const VALID = /^Valid(?!Mode$|Zone$|CounterType$|AttackersAmount$)|^Affected$|Present$|^ChangeType$|^SacValid$|^Choices$|^ChangeValid$|^RestrictValid$|^DiscardValid$|^TargetsValid$|^RevealValid$|^AllValid$|^(AttackedTarget|RevealAllValid|TargetValidTargeting|RepeatCards|Activator|Caster|Attacked|AttackingPlayer|TargetingPlayer|CardChoices|RememberAll|CopyForEachCanTarget)$/;
 // Parameters whose value the engine reads with defined() (eval.js): players or objects named like "TargetedController".
-const DEFINED = /Defined|^(?:RememberObjects|UnlessPayer|TokenOwner|OptionalDecider|Chooser|RepeatPlayers|Controller|DamageSource|NewController|Object|AlternativeDecider|CloneTarget|StartingWith|ImprintCards|ForgetObjects)$/;
+const DEFINED = /Defined(?!KW$)|^(?:RememberObjects|UnlessPayer|TokenOwner|OptionalDecider|Chooser|RepeatPlayers|Controller|DamageSource|NewController|Object|AlternativeDecider|CloneTarget|StartingWith|ImprintCards|ForgetObjects)$/;
 const COST = /^(?:Cost|UnlessCost|MayPlayAltManaCost)$/;
 const HEADS = { SP: 'api', AB: 'api', DB: 'api', ST: 'api', Mode: 'trig', Event: 'repl' };
 const CMP = /^([A-Za-z]+?)(EQ|NE|LT|LE|GT|GE)/;
@@ -120,6 +120,7 @@ function walk(p, kind, face, types, out, seen) {
     else if (pk === 'Type' && ids.includes('api:ChooseType')) out.add(`typelist:${v.trim()}`);
     else if (pk === 'Mode' && ids.includes('api:SetState')) out.add(`setstate:${v.trim()}`); // Flip, Unspecialize … are not done
     else if (pk === 'TargetType') { for (const x of v.split(',')) if (x.includes('.')) validFeats(x.trim(), types, out); } // "Spell.singleTarget"
+    else if (pk === 'DefinedKW') out.add(`definedkw:${v.trim()}`); // Pump: what ChosenColor/ChosenType in KW$ stand for
     else if (pk === 'Condition' || pk === 'Activation') out.add(`cond:${v.trim()}`);
     else if (pk === 'Duration' || pk === 'PumpDuration') out.add(`duration:${v.trim()}`); // when the effect ends (lasting() in ability.js)
     else if (pk === 'AddHiddenKeyword') for (const k of v.split(/\s*&\s*/)) out.add(`kw:HIDDEN ${k.trim()}`);

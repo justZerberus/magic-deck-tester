@@ -44,7 +44,7 @@ effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration
   const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: sa.ctrl, ctrl: sa.ctrl, zone: 'command', effect: true, statics, replacements, triggers, remembered,
     ...lasting(s, sa, p.Duration), host: sa.src, ...(p.Name && { effectName: p.Name }),
     exileOnMoved: p.ExileOnMoved ? remembered : null, ...(p.ForgetOnCast && { forgetOnCast: p.ForgetOnCast }), ...(p.ForgetCounter && { forgetCounter: p.ForgetCounter }),
-    ...(p.SetChosenNumber && { chosen: { number: amount(s, sa, p.SetChosenNumber) } }) }); // "X is its power as this ability resolves"
+    chosen: { ...chosenOf(s, sa), ...(p.SetChosenNumber && { number: amount(s, sa, p.SetChosenNumber) }) } }); // the host's choices ("creatures of that color"); "X is its power as this ability resolves"
   s.command.push(o.id);
 });
 
@@ -527,7 +527,7 @@ function prepare(s, o, on) {
   log(s, `${ch(s, o).name} ist vorbereitet`);
 }
 support('attr:Prepared', 'attr:Suspected', 'attr:Solved', 'attr:Harnessed');
-support('trig:Phase.ThisTurn'); // the delayed trigger of an extra turn (AddTurn) watches that turn only
+support('trig:Phase.ThisTurn', 'definedkw:ChosenColor', 'definedkw:ChosenType'); // the delayed trigger of an extra turn (AddTurn) watches that turn only
 
 effect('TapOrUntap', ['Defined'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p)) {
