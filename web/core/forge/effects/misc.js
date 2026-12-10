@@ -6,7 +6,7 @@ import { amount, valid, defined, CMP, hasSubtype, chosenOf } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
-import { ch, log, newObj, opponents, living, apnap } from '../../state.js';
+import { ch, log, newObj, opponents, living, apnap, nextSeat } from '../../state.js';
 import { leave } from '../../sba.js';
 import { phaseOut, removeFromCombat } from '../../zones.js';
 import { modOf } from '../../statics.js';
@@ -159,7 +159,7 @@ effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount',
   const all = zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z])).filter(id => !p.Choices || valid(s, id, p.Choices, sa));
   const n = amount(s, sa, p.Amount ?? 1), chosen = [];
   for (const seat of affectedPlayers(s, sa, p)) {
-    const ctl = p.ControlledByPlayer === 'Chooser' ? [seat] : p.ControlledByPlayer ? defined(s, sa, p.ControlledByPlayer).filter(isPlayerRef).map(seatOf) : null;
+    const ctl = p.ControlledByPlayer === 'Chooser' ? [seat] : p.ControlledByPlayer === 'Left' ? [nextSeat(s, seat)] : p.ControlledByPlayer ? defined(s, sa, p.ControlledByPlayer).filter(isPlayerRef).map(seatOf) : null;
     const opts = all.filter(id => !ctl || ctl.includes(s.objs[id].ctrl ?? s.objs[id].owner)), max = Math.min(n, opts.length);
     if (!max) continue;
     let pick;

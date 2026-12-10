@@ -2584,3 +2584,15 @@ test('blocks: an additional combat phase (500.8, Relentless Assault) has a begin
   s = toStep(s, 0, 'end');
   assert.equal(goblins(), 2, 'the additional combat');
 });
+
+test('blocks: "the topmost land card in your library" (TopLibrary_Land), "controlled by the player to their left" (Grenzo\'s Rebuttal)', () => {
+  let s = table([{ hand: ["Grenzo's Rebuttal"], battlefield: [...lands('Mountain', 6), 'Grizzly Bears'], library: ['Shock', 'Forest', 'Island'] }, { battlefield: ['Island', 'Ornithopter', 'Hill Giant'] }]);
+  const forest = find(s, 'Forest');
+  assert.equal(valid(s, forest, 'Land.TopLibrary_Land+YouCtrl', { ctrl: 0, src: forest, svars: {} }), true);
+  assert.equal(valid(s, find(s, 'Island', 'library'), 'Land.TopLibrary_Land', { ctrl: 0, src: forest, svars: {} }), false);
+  s = act(s, 0, { type: 'cast', id: find(s, "Grenzo's Rebuttal") });
+  s = drain(s);
+  for (const n of ['Ornithopter', 'Island']) assert.equal(s.objs[find(s, n, 'graveyard')].owner, 1, `${n}: chosen by P1 from P2's permanents`);
+  assert.equal(s.objs[find(s, 'Hill Giant')].zone, 'battlefield', 'Ornithopter was the artifact and the creature');
+  assert.equal(s.players[0].graveyard.filter(id => s.objs[id].def !== s.objs[find(s, "Grenzo's Rebuttal")]?.def).length, 2, 'P2 chose a creature and a land from P1\'s (no artifact there)');
+});

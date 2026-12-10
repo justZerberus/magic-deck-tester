@@ -190,6 +190,7 @@ function cardProp(s, o, c, sa, p) {
   else if (/^power(EQ|NE|LT|LE|GT|GE)toughness$/.test(p)) r = CMP[p.slice(5, 7)](c.p ?? 0, c.t ?? 0); // "powerLTtoughness"
   else if (/^power(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.p ?? 0, p.slice(5));
   else if (/^toughness(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.t ?? 0, p.slice(9));
+  else if (/^TopLibrary_\w+$/.test(p)) r = o.zone === 'library' && s.players[o.owner].library.find(id => valid(s, id, p.slice(11), sa)) === o.id; // "the topmost land card in your library"
   else if (/^counters_(EQ|NE|LT|LE|GT|GE)\w+_\w+$/.test(p)) { const [, cmp, kind] = p.split('_'); r = compare(s, sa, o.counters?.[kind] || 0, cmp); } // "counters_GE1_TIME"
   else if (isTypeWord(p)) r = typeMatch(c, p);
   else if (/^sharesCreatureTypeWith( .+)?$/.test(p)) { // shortcut: all subtypes count, fine for creatures (205.3m), not for kindred cards
