@@ -4064,3 +4064,11 @@ test('blocks: valid RememberedPlayerOwn (owned by a remembered player)', () => {
   assert.ok(valid(s, find(s, 'Llanowar Elves'), 'Permanent.RememberedPlayerOwn', sa));
   assert.ok(!valid(s, find(s, 'Grizzly Bears'), 'Permanent.RememberedPlayerOwn', sa));
 });
+
+test('blocks: "return this and another target creature" (ChangeZone ThisDefinedAndTgts, Coastal Wizard)', () => {
+  let s = table([{ battlefield: ['Coastal Wizard'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const cw = find(s, 'Coastal Wizard');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === cw));
+  s = resolve(s);
+  assert.ok(find(s, 'Coastal Wizard', 'hand') && find(s, 'Grizzly Bears', 'hand'));
+});
