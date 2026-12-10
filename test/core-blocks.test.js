@@ -3993,3 +3993,12 @@ test('blocks: jump-start: cast from the graveyard by also discarding a card, the
   assert.ok(find(s, 'Radical Idea', 'exile'));
   assert.equal(s.players[0].hand.length, 1, 'drew a card');
 });
+
+test('blocks: reinforce: discard it to put +1/+1 counters on target creature (702.77a, Break Ties)', () => {
+  let s = table([{ hand: ["Break Ties"], battlefield: ['Grizzly Bears', 'Plains'] }, {}], { step: 'main1' });
+  const r = legalActions(s, 0).find(a => a.type === 'activate' && /Verstärken/.test(a.label));
+  assert.ok(r);
+  s = resolve(act(s, 0, r));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.P1P1, 1);
+  assert.ok(find(s, "Break Ties", 'graveyard'));
+});
