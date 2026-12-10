@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
 import { cantUntap, skipsStep, skipsExtraTurn } from './replace.js';
-import { activationLimit, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
+import { activationLimit, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -423,6 +423,10 @@ function castable(s, seat, o, opt, may) {
   parts = withExtraCosts(s, seat, o.id, parts, root);
   const aac = altAdditional(face)?.filter(c => canPay(s, seat, withCost(parts, c), null, o.id));
   if (aac) { if (!aac.length) return false; parts = withCost(parts, aac[0]); }
+  for (const st of optionalCosts(s, seat, o, face).filter(st => st.ReduceColor)) { // the Defilers: paying life instead of the colored symbol
+    const cheaper = withCost(parts, st.Cost), m = cheaper.find(x => x.kind === 'mana'), i = m ? m.syms.indexOf(st.ReduceColor) : -1;
+    if (i >= 0) { m.syms.splice(i, 1); if (!canPay(s, seat, parts, null, o.id) && canPay(s, seat, cheaper, null, o.id)) parts = cheaper; }
+  }
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
   if (root?.Choices && root.Choices.split(',').every(c => paramsOf(face, c)?.ModeCost && !canPay(s, seat, withCost(parts, paramsOf(face, c).ModeCost), null, o.id))) return false; // 702.172a spree: no mode affordable
   if (root?.ActivationPhases && !inPhases(s.turn.step, root.ActivationPhases)) return false; // "cast this spell only during combat"
@@ -584,6 +588,13 @@ function cast(s, seat, o, opt, parts, extra = {}) {
       for (const part of kick) { const m = parts.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms = [...m.syms, ...part.syms]; else parts.push(part); }
     }
   }
+  for (const st of extra.manual ? [] : optionalCosts(s, seat, sp, face)) { // 601.2b: "as an additional cost to cast this spell, you may …" (also the Defilers' "white permanent spells")
+    const more = withCost(parts, st.Cost), m = more.find(x => x.kind === 'mana'), i = m && st.ReduceColor ? m.syms.indexOf(st.ReduceColor) : -1;
+    if (i >= 0) m.syms.splice(i, 1); // "costs {W} less if you paid life this way"
+    if (!canPay(s, seat, more, null, sp.id) || !ask(s, { seat, kind: 'yesno', prompt: `${face.name}: ${st.Description || `zusätzlich ${st.Cost} bezahlen?`}`, default: true })) continue;
+    sp.optionalPaid = true;
+    parts.splice(0, parts.length, ...more);
+  }
   for (const [kw, label] of extra.manual ? [] : [['Multikicker', 'Multikicker'], ['Replicate', 'Replizieren'], ['Squad', 'Trupp']]) { // 702.33c, 702.56a, 702.157a: paid any number of times
     const multi = face.keywords.find(k => k.startsWith(`${kw}:`))?.slice(kw.length + 1);
     if (!multi) continue;
@@ -693,6 +704,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   if (sa.discarded) so.discarded = sa.discarded;
   if (sa.tapped) so.tapped = sa.tapped;
   if (sa.returned) so.returned = sa.returned;
+  if (sa.collected) so.collected = sa.collected;
 }
 
 /** 601.2f: the cost minus n generic mana (never below zero). */
@@ -726,6 +738,10 @@ function delve(s, seat, parts) {
 }
 
 /** 702.51a convoke: untapped creatures you control, each tapped pays {1} or one mana of its color. 702.126a improvise: untapped artifacts, each pays {1}. */
+/** Optional additional costs from statics (Mode$ OptionalCost): the spell's own, and those of permanents for spells like it. */
+const optionalCosts = (s, seat, sp, face) => [...face.statics.filter(st => st.Mode === 'OptionalCost' && st.ValidCard === 'Card.Self'),
+  ...readOnly(s, () => activeStatics(s, 'OptionalCost').filter(({ st, sa }) => st.ValidCard !== 'Card.Self' && sa.ctrl === seat && valid(s, sp.id, st.ValidCard, sa)).map(x => x.st))];
+support(...['', '.ValidCard', '.ValidSA', '.Cost', '.Activator', '.ReduceColor'].map(k => `static:OptionalCost${k}`));
 /** 702.119a: what an emerge spell may sacrifice (a creature; "Emerge:cost:Artifact" for the artifact variant). */
 const emergeFodder = (s, seat, face) => { const type = face.keywords.find(k => k.startsWith('Emerge:'))?.split(':')[2] || 'Creature'; return s.battlefield.filter(id => s.objs[id].ctrl === seat && is(ch(s, s.objs[id]), type) && canSacrifice(s, id)); };
 const convokers = (s, seat, type = 'Creature') => s.battlefield.filter(id => { const o = s.objs[id]; return o.ctrl === seat && !o.tapped && is(ch(s, o), type); });
@@ -993,6 +1009,7 @@ function resolveTop(s) {
     for (const m of so.manaCounters || []) (carry.extraCounters ||= {})[m.kind] = (carry.extraCounters[m.kind] || 0) + amount(s, { ctrl: so.ctrl, src: m.src, svars: def(m.def)?.faces[0]?.svars || {} }, m.num);
     if (so.alt === 'Evoke') carry.evoked = true;
     if (so.emerged) carry.emerged = so.emerged;
+    if (so.optionalPaid) carry.optionalPaid = true;
     if (so.alt === 'Escape') carry.escaped = true; // 702.138c "escaped"
     if (so.alt === 'Impending') { carry.impending = true; (carry.extraCounters ||= {}).TIME = (carry.extraCounters.TIME || 0) + +face.keywords.find(k => k.startsWith('Impending:')).split(':')[1]; } // 702.176a: enters with N time counters
     if (so.bestowed) carry.bestowed = true; // 702.103b
@@ -1131,6 +1148,8 @@ function payable(s, seat, parts, src, spell) {
       case 'ExileAnyGrave': case 'ExiledMoveToGrave': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
       case 'Blight': if (!costChoices(s, seat, x, me).length) return false; break;
+      case 'CollectEvidence': if (costChoices(s, seat, x, me).reduce((n, id) => n + ch(s, s.objs[id]).cmc, 0) < num(x.n)) return false; break; // 701.59a
+      case 'Behold': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'DamageYou': break;
       case 'untapYType': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'tapXType': if (costChoices(s, seat, x, me).filter(id => id !== src || !parts.some(c => c.kind === 'T')).length < num(x.n)) return false; break; // {T} taps the source already (Heap Gate)
@@ -1159,6 +1178,8 @@ function costChoices(s, seat, x, src) {
   const v = x.valid.replace(/;/g, ',');
   if (x.kind === 'Discard') return s.players[seat].hand.filter(id => x.valid === 'Hand' || x.valid === 'Random' || valid(s, id, v, sa));
   if (x.kind === 'ExileFromHand' || x.kind === 'Reveal') return s.players[seat].hand.filter(id => valid(s, id, v, sa));
+  if (x.kind === 'CollectEvidence') return s.players[seat].graveyard.filter(id => id !== src);
+  if (x.kind === 'Behold') return [...s.battlefield.filter(id => s.objs[id].ctrl === seat), ...s.players[seat].hand].filter(id => id !== src && valid(s, id, v, sa)); // 701.4a: choose a permanent you control or reveal a card from your hand
   if (x.kind === 'Blight') return s.battlefield.filter(id => s.objs[id].ctrl === seat && is(ch(s, s.objs[id]), 'Creature'));
   if (x.kind === 'untapYType') return s.battlefield.filter(id => id !== src && s.objs[id].tapped && valid(s, id, v, sa)); // "untap a tapped creature you control" (Halo Fountain)
   if (x.kind === 'tapXType') return s.battlefield.filter(id => s.objs[id].ctrl === seat && !s.objs[id].tapped && valid(s, id, v, sa));
@@ -1191,6 +1212,19 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         const opts = costChoices(s, seat, part, src ?? spell);
         const [id] = ask(s, { seat, kind: 'choose', prompt: `${label}: Fäulnis ${n} – auf welche deiner Kreaturen ${n} -1/-1-Marke(n)?`, options: opts, min: 1, max: 1, default: [opts.reduce((a, b) => (ch(s, s.objs[b]).t > ch(s, s.objs[a]).t ? b : a))] });
         addCounters(s, id, 'M1M1', n);
+        break;
+      }
+      case 'CollectEvidence': { // 701.59a: exile cards with total mana value N or greater from your graveyard
+        const opts = costChoices(s, seat, part, src ?? spell), mv = ids => ids.reduce((a, id) => a + ch(s, s.objs[id]).cmc, 0);
+        const greedy = [...opts].sort((a, b) => ch(s, s.objs[b]).cmc - ch(s, s.objs[a]).cmc).reduce((acc, id) => (mv(acc) >= n ? acc : [...acc, id]), []);
+        const ids = ask(s, { seat, kind: 'choose', prompt: `${label}: Beweise sammeln ${n} – Karten mit zusammen Manawert ${n} oder mehr ins Exil`, options: opts, min: 1, max: opts.length, default: greedy,
+          validate: v => (mv(v) >= n ? null : `Zusammen mindestens Manawert ${n}`) });
+        for (const id of ids) { if (sa) (sa.collected ||= []).push(move(s, id, 'exile')?.id ?? id); }
+        break;
+      }
+      case 'Behold': { // 701.4a
+        const opts = costChoices(s, seat, part, src ?? spell).filter(id => id !== spell);
+        for (const id of ask(s, { seat, kind: 'choose', prompt: `${label}: vorzeigen (${part.desc || part.valid})`, options: opts, min: n, max: n, default: opts.slice(0, n) })) log(s, `${s.players[seat].name} zeigt ${ch(s, s.objs[id]).name} vor`);
         break;
       }
       case 'PayEnergy': { const c = (s.players[seat].counters ||= {}); c.ENERGY = (c.ENERGY || 0) - n; break; } // paying {E}0 without any energy

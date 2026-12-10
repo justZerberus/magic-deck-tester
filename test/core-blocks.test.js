@@ -4095,3 +4095,35 @@ test('blocks: Awaken (702.113a: target land becomes a 0/0 Elemental with haste a
   assert.equal(c.p, 4); assert.equal(c.t, 4);
   assert.equal(s.players[0].hand.length, 2, 'the spell itself still draws two');
 });
+
+test('blocks: optional additional cost (OptionalCost), collect evidence (701.59a): Analyze the Pollen', () => {
+  let s = table([{ hand: ['Analyze the Pollen'], battlefield: ['Forest'], graveyard: ['Craterhoof Behemoth', 'Grizzly Bears'], library: ['Forest', 'Grizzly Bears', 'Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  assert.match(s.decision.ask.prompt, /collect evidence 8/);
+  s = answer(s, true);
+  assert.deepEqual(s.decision.ask.default, [find(s, 'Craterhoof Behemoth', 'graveyard')], 'greedy: the biggest card covers 8');
+  s = answerDefault(s);
+  while (!s.decision && s.stack.length) s = pass(s);
+  assert.ok(find(s, 'Craterhoof Behemoth', 'exile'));
+  assert.ok(s.decision && s.decision.ask.options.includes(find(s, 'Grizzly Bears', 'library')), 'evidence collected: a creature or land card');
+});
+
+test('blocks: Defiler (OptionalCost of a permanent: pay 2 life, the white permanent spell costs {W} less)', () => {
+  let s = table([{ hand: ['Savannah Lions'], battlefield: ['Defiler of Faith'] }, {}], { step: 'main1' });
+  const cast = legalActions(s, 0).find(a => a.type === 'cast');
+  assert.ok(cast, 'castable without any land: {W} paid with 2 life');
+  s = act(s, 0, cast);
+  if (s.decision?.ask.kind === 'yesno') s = answer(s, true);
+  s = resolve(s);
+  assert.ok(find(s, 'Savannah Lions', 'battlefield'));
+  assert.equal(s.players[0].life, 38);
+});
+
+test('blocks: Count$Presence_Dragon (Draconic Roar: revealed a Dragon or controlled one)', () => {
+  let s = table([{ hand: ['Draconic Roar', 'Shivan Dragon'], battlefield: lands('Mountain', 2) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Draconic Roar')));
+  s = answer(s, true);
+  s = resolve(s);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
+  assert.equal(s.players[1].life, 37);
+});
