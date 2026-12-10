@@ -342,13 +342,14 @@ function costApplies(s, seat, id, st, sa, spell, params, targets) {
   try {
     if (!who(s, seat, sa, st.Activator)) return false;
     if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) return false;
+    if (st.OnlyFirstSpell === 'True' && (thisTurn(s).cast || []).some(c => c !== id && obj(s, c)?.ctrl === seat && (!st.ValidCard || valid(s, c, st.ValidCard, sa)))) return false; // "the first creature spell you cast each turn"
     if (st.AffectedZone && s.objs[id]?.zone !== st.AffectedZone.toLowerCase()) return false; // "activated abilities of creatures you control" (on the battlefield)
     if (st.ValidTarget && (targets || st.Cost) && !(targets || []).some(t => valid(s, t, st.ValidTarget, sa))) return false; // extra costs need a matching target
     if (st.Cost && /X|Y/.test(st.Cost)) return false; // shortcut: variable extra costs (PayLife<X>, Discard<X/…>) are skipped, add them with cards that need them
     return true;
   } catch { return false; } // unsupported part: no change
 }
-support('static:RaiseCost.Cost', 'static:RaiseCost.Relative', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone');
+support('static:ReduceCost.OnlyFirstSpell', 'static:RaiseCost.Cost', 'static:RaiseCost.Relative', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone');
 
 /** 601.3e, 702.8: "you may cast … as though it had flash". */
 export const castWithFlash = (s, seat, id) => statics(s, 'CastWithFlash', id).some(({ st, sa }) => who(s, seat, sa, st.Caster) && (!st.ValidCard || valid(s, id, st.ValidCard, sa)));

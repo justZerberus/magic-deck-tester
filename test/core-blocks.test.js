@@ -4215,3 +4215,13 @@ test('blocks: SacrificeAll RememberSacrificed (Bringer of the Last Gift returns 
   assert.ok(find(s, 'Craw Wurm', 'battlefield') && find(s, 'Serra Angel', 'battlefield'), 'returned from the graveyards');
   assert.ok(find(s, 'Grizzly Bears', 'graveyard') && find(s, 'Llanowar Elves', 'graveyard'), 'sacrificed this way: stay');
 });
+
+test('blocks: ReduceCost OnlyFirstSpell (Conduit of Ruin: only the first creature spell each turn costs {2} less)', () => {
+  let s = table([{ hand: ['Craw Wurm', 'Grizzly Bears'], battlefield: [...lands('Forest', 5), 'Conduit of Ruin'] }, {}], { step: 'main1' });
+  const castOf = name => legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, name));
+  assert.ok(castOf('Craw Wurm'), '6 mana minus 2 fits in five Forests');
+  s = act(s, 0, castOf('Grizzly Bears'));
+  s = resolve(s);
+  assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 1, 'Grizzly Bears cost only {G}');
+  assert.ok(!castOf('Craw Wurm'), 'the second creature spell pays full');
+});
