@@ -413,10 +413,11 @@ function castable(s, seat, o, opt, may) {
   if (opt.alt === 'Sneak' ? !(s.turn.step === 'blockers' && s.turn.active === seat && !splitSecond(s)) : !timingOk(s, seat, o, face)) return false; // 702.190a: in your declare blockers step
   if (/^S\d+$/.test(opt.alt || '') && !altCostUsable(s, seat, o.id, face.statics[+opt.alt.slice(1)])) return false;
   let parts = spellParts(s, seat, o, face, opt, may);
-  if (face.keywords.includes('Delve')) parts = reduceGeneric(parts, s.players[seat].graveyard.length); // 702.66a
+  const kws = opt.face === (o.face || 0) ? ch(s, { ...o, zone: 'stack', from: o.zone, ctrl: seat }).keywords : face.keywords; // as the spell it would be: "artifact spells you cast have convoke" (Chief Engineer)
+  if (kws.includes('Delve')) parts = reduceGeneric(parts, s.players[seat].graveyard.length); // 702.66a
   // shortcut: convoke counts every untapped creature as {1} here, even one that is also needed for mana; paying then fails and the cast is refused
-  if (face.keywords.includes('Convoke')) parts = reduceGeneric(parts, convokers(s, seat).length);
-  if (face.keywords.includes('Improvise')) parts = reduceGeneric(parts, convokers(s, seat, 'Artifact').length); // 702.126a
+  if (kws.includes('Convoke')) parts = reduceGeneric(parts, convokers(s, seat).length);
+  if (kws.includes('Improvise')) parts = reduceGeneric(parts, convokers(s, seat, 'Artifact').length); // 702.126a
   if (opt.alt === 'Harmonize') parts = reduceGeneric(parts, Math.max(0, ...convokers(s, seat).map(id => ch(s, s.objs[id]).p || 0))); // 702.180a: the strongest untapped creature
   if (opt.alt === 'Emerge') { const opts = emergeFodder(s, seat, face); if (!opts.length) return false; parts = reduceGeneric(parts, Math.max(...opts.map(id => ch(s, s.objs[id]).cmc))); } // 702.119a
   const root = opt.ab ? paramsOf(face, opt.ab) : {};
@@ -638,9 +639,10 @@ function cast(s, seat, o, opt, parts, extra = {}) {
     const pick = aac.length > 1 ? aac[ask(s, { seat, kind: 'mode', prompt: 'Zusätzliche Kosten wählen', options: aac.map((c, i) => ({ i, label: costLabel(c) })), min: 1, max: 1, default: [0] })[0]] : aac[0];
     parts.splice(0, parts.length, ...withCost(parts, pick));
   }
-  if (face.keywords.includes('Delve')) delve(s, seat, parts);
-  if (face.keywords.includes('Convoke')) convoke(s, seat, parts, sp.id);
-  if (face.keywords.includes('Improvise')) convoke(s, seat, parts, sp.id, 'Artifact');
+  const kws = ch(s, sp).keywords; // granted to the spell too (Chief Engineer)
+  if (kws.includes('Delve')) delve(s, seat, parts);
+  if (kws.includes('Convoke')) convoke(s, seat, parts, sp.id);
+  if (kws.includes('Improvise')) convoke(s, seat, parts, sp.id, 'Artifact');
   log(s, `${s.players[seat].name} wirkt ${face.name || 'eine verdeckte Kreatur'}${sp.manual ? ' (von Hand)' : ''}`);
   if (sp.manual) announceManual(s, seat, sp, parts, null);
   else announce(s, seat, sp, face, parts); // 601.2b–h
@@ -1061,7 +1063,7 @@ function resolveTop(s) {
     if (as === 'Adventure') { const n = move(s, id, 'exile'); if (n?.zone === 'exile') n.onAdventure = true; } // 716.3d
     else if (as === 'Omen') { move(s, id, 'library'); shuffleLibrary(s, so.owner); } // 721.3d
     else if (so.buyback) move(s, id, 'hand'); // 702.27a
-    else if (so.from === 'hand' && !so.copy && face.keywords.includes('Rebound')) { // 702.88a: exile it; at your next upkeep you may cast it from exile for free
+    else if (so.from === 'hand' && !so.copy && ch(s, so).keywords.includes('Rebound')) { // also granted (Cast Through Time) // 702.88a: exile it; at your next upkeep you may cast it from exile for free
       const n = move(s, id, 'exile');
       if (n?.zone === 'exile') s.delayed.push({ t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', Execute: 'ReboundCast' }, src: n.id, ctrl: so.ctrl, def: so.def, face: so.face || 0,
         svars: { ReboundCast: 'DB$ Play | Defined$ DelayTriggerRemembered | WithoutManaCost$ True | Optional$ True' }, remembered: [n.id], after: s.turn.n });

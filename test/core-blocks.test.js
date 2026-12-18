@@ -4357,3 +4357,14 @@ test('blocks: granted alternative costs (Underworld Breach: escape = mana cost +
   assert.equal(s.players[1].life, 37);
   assert.ok(find(s, 'Lightning Bolt', 'exile'), '702.34a: exiled afterwards');
 });
+
+test('blocks: keywords granted to spells count while casting (Chief Engineer: convoke) and on resolution (Cast Through Time: rebound)', () => {
+  let s = table([{ hand: ['Solemn Simulacrum'], battlefield: ['Chief Engineer', 'Grizzly Bears', 'Llanowar Elves', 'Forest', 'Forest'] }, {}], { step: 'main1' });
+  const c = legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Solemn Simulacrum'));
+  assert.ok(c, 'four mana from two lands and two convoking creatures');
+  s = resolve(act(s, 0, c));
+  assert.ok(find(s, 'Solemn Simulacrum', 'battlefield'));
+  s = table([{ hand: ['Lightning Bolt'], battlefield: ['Cast Through Time', 'Mountain'] }, {}], { step: 'main1' });
+  s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') }));
+  assert.ok(find(s, 'Lightning Bolt', 'exile'), '702.88a: exiled instead of the graveyard');
+});
