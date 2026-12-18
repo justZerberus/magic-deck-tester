@@ -4340,3 +4340,20 @@ test('blocks: "Activated"/"Triggered" name abilities on the stack (Summary Dismi
   s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Summary Dismissal') }));
   assert.ok(!s.log.some(l => /Hellsicht/.test(l)), 'the scry ability was countered');
 });
+
+test('blocks: granted alternative costs (Underworld Breach: escape = mana cost + exile three others; Snapcaster Mage: flashback = mana cost)', () => {
+  let s = table([{ graveyard: ['Lightning Bolt', 'Island', 'Island', 'Island'], battlefield: ['Underworld Breach', 'Mountain'] }, {}], { step: 'main1' });
+  const esc = legalActions(s, 0).find(a => a.id === find(s, 'Lightning Bolt', 'graveyard') && a.alt === 'Escape');
+  assert.ok(esc, 'escape offered from the graveyard');
+  s = resolve(act(s, 0, esc));
+  assert.equal(s.players[1].life, 37);
+  assert.equal(s.exile.length, 3, 'the three other cards paid the escape cost');
+
+  s = table([{ hand: ['Snapcaster Mage'], graveyard: ['Lightning Bolt'], battlefield: [...lands('Mountain', 2), ...lands('Island', 2)] }, {}], { step: 'main1' });
+  s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Snapcaster Mage') }));
+  const fb = legalActions(s, 0).find(a => a.id === find(s, 'Lightning Bolt', 'graveyard') && a.alt === 'Flashback');
+  assert.ok(fb, 'flashback offered');
+  s = resolve(act(s, 0, fb));
+  assert.equal(s.players[1].life, 37);
+  assert.ok(find(s, 'Lightning Bolt', 'exile'), '702.34a: exiled afterwards');
+});

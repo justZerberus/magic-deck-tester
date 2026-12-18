@@ -358,7 +358,7 @@ export function spellOptions(s, o) {
     for (const ab of abs) {
       const home = face.keywords.includes('Aftermath') ? 'graveyard' : o.prepareOf != null || o.warped != null ? 'exile' : 'hand'; // 702.127a: that half only from a graveyard
       out.push({ type: 'cast', face: f, ab, zone: home });
-      for (const a of [...kwAltCosts(face.keywords), ...ownAltCosts(face)]) out.push({ type: 'cast', face: a.face ?? f, ab: a.ab || (a.face != null ? spellAbs(d.faces[a.face])[0] : ab), zone: a.zone || 'hand', alt: a.alt });
+      for (const a of [...kwAltCosts(f === (o.face || 0) ? ch(s, o).keywords : face.keywords), ...ownAltCosts(face)]) out.push({ type: 'cast', face: a.face ?? f, ab: a.ab || (a.face != null ? spellAbs(d.faces[a.face])[0] : ab), zone: a.zone || 'hand', alt: a.alt });
       if (d.mode === 'Adventure' && f === 0) out.push({ type: 'cast', face: 0, ab, zone: 'exile', adventure: true }); // 716.3d: not as an Adventure again
     }
   }
@@ -388,7 +388,7 @@ function timingOk(s, seat, o, face) {
 /** Full cost of casting: Forge Cost$ of the spell ability (includes the mana cost) or the face's mana cost, + commander tax. */
 function spellCost(s, o, face, ab, from, alt) {
   const p = ab ? paramsOf(face, ab) : null;
-  const altOf = alt && [...def(o.def).faces.flatMap(f => kwAltCosts(f.keywords)), ...ownAltCosts(face)].find(a => a.alt === alt), altCost = altOf?.cost; // disturb: the front face's keyword
+  const altOf = alt && [...kwAltCosts(ch(s, o).keywords), ...def(o.def).faces.flatMap(f => kwAltCosts(f.keywords)), ...ownAltCosts(face)].find(a => a.alt === alt), altCost = altOf?.cost; // disturb: the front face's keyword
   const parts = altCost ? [...(altOf.withManaCost ? [{ kind: 'mana', syms: [...face.cost] }] : []), ...parseCost(altCost)] : p?.Cost ? parseCost(p.Cost) : [{ kind: 'mana', syms: [...face.cost] }];
   const tax = from === 'command' ? 2 * s.cards[o.card].tax : 0; // 903.8
   if (tax) { const m = parts.find(x => x.kind === 'mana'); if (m) m.syms = [...m.syms, String(tax)]; else parts.unshift({ kind: 'mana', syms: [String(tax)] }); }
@@ -1391,7 +1391,7 @@ function actionsOf(s, seat) {
       if (opt.type === 'play') {
         if ((ownLand(s, seat, o) || o.zone !== 'hand' && mayPlay(s, seat, id, may)) && sorceryTime(s, seat) && p.landsPlayed < landLimit(s, seat)) out.push({ type: 'play', id, face: opt.face, label: `${name} spielen` });
       } else if (safe(() => castable(s, seat, o, opt, may))) {
-        const f = def(o.def).faces[opt.face], alt = opt.alt ? [...def(o.def).faces.flatMap(x => kwAltCosts(x.keywords)), ...ownAltCosts(f)].find(a => a.alt === opt.alt) : null; // disturb: the front face's keyword
+        const f = def(o.def).faces[opt.face], alt = opt.alt ? [...kwAltCosts(ch(s, o).keywords), ...def(o.def).faces.flatMap(x => kwAltCosts(x.keywords)), ...ownAltCosts(f)].find(a => a.alt === opt.alt) : null; // disturb: the front face's keyword
         out.push({ type: 'cast', id, face: opt.face, ab: opt.ab, ...(alt && { alt: opt.alt }), label: `${name} wirken${alt ? ` (${alt.label || 'alternative Kosten'})` : ''}` });
       }
     }

@@ -74,12 +74,12 @@ export const kwActivated = (keywords, zone) => keywords.flatMap(k => (k.startsWi
 export function kwAltCosts(keywords) {
   const out = [];
   for (const k of keywords) {
-    const [name, cost] = k.split(':');
-    if (name === 'Flashback') out.push({ alt: 'Flashback', cost, zone: 'graveyard', label: 'Rückblende' });
+    const [name, raw] = k.split(':'), cost = raw?.replace(/\bCardManaCost\b/, '').trim(), withManaCost = !raw || /\bCardManaCost\b/.test(raw); // granted: "flashback cost equal to its mana cost" (Snapcaster), "mana cost plus …" (Underworld Breach)
+    if (name === 'Flashback') out.push({ alt: 'Flashback', cost, zone: 'graveyard', label: 'Rückblende', withManaCost });
     if (name === 'Overload') out.push({ alt: 'Overload', cost, zone: 'hand', label: 'Überladen' }); // 702.96a
     if (name === 'Evoke') out.push({ alt: 'Evoke', cost, zone: 'hand', label: 'Herbeirufen' }); // 702.74a
     if (['Morph', 'Megamorph', 'Disguise'].includes(name)) out.push({ alt: name, cost: '3', zone: 'hand', label: 'verdeckt', faceDown: true }); // 702.37c, 702.168a
-    if (name === 'Escape') out.push({ alt: 'Escape', cost, zone: 'graveyard', label: 'Entkommen' }); // 702.138a
+    if (name === 'Escape') out.push({ alt: 'Escape', cost, zone: 'graveyard', label: 'Entkommen', withManaCost }); // 702.138a
     if (name === 'Dash') out.push({ alt: 'Dash', cost, label: 'Sprint' }); // 702.109a
     if (name === 'Mayhem' && cost) out.push({ alt: 'Mayhem', cost, zone: 'graveyard', label: 'Chaos' }); // 702.187b: only if discarded this turn (game.js castable)
     if (name === 'Sneak') out.push({ alt: 'Sneak', cost: `${k.slice(6)} Return<1/Creature.attacking+unblocked+YouCtrl/ungeblockter Angreifer>`, label: 'Schleichen' }); // 702.190a
