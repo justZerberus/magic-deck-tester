@@ -406,6 +406,9 @@ export function putOnStack(s) {
 const label = (s, p) => `${def(p.def)?.faces[p.face]?.name ?? '?'}: ${(paramsOf(faceOf(p), p.exec) || {}).SpellDescription || p.exec}`;
 const faceOf = p => (p.svars ? { ...def(p.def).faces[p.face], svars: { ...def(p.def).faces[p.face].svars, ...p.svars } } : def(p.def).faces[p.face]);
 
+/** The keyword a keyword trigger comes from ("K:Cascade" -> Cascade), else null. */
+export const kwName = key => /^K:([^:#]+)/.exec(key || '')?.[1] ?? null;
+
 /** 603.3: the ability goes on the stack; its controller chooses modes and targets now (603.3c–d). */
 function stackTrigger(s, p) {
   const name = def(p.def)?.faces[p.face]?.name ?? '?';
@@ -430,7 +433,7 @@ function stackTrigger(s, p) {
     so.targets = sa.targets;
     so.divided = sa.divided;
     crime(s, p.ctrl, Object.values(so.targets).flat());
-    log(s, `Auslöser: ${name}`);
+    log(s, `Auslöser: ${name}${kwName(p.key) ? ` (${kwName(p.key)})` : ''}`);
   } catch (e) {
     if (!(e instanceof Illegal)) throw e;
     s.stack.splice(s.stack.indexOf(so.id), 1); // 603.3d: no legal targets -> removed from the stack

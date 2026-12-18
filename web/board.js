@@ -3,6 +3,7 @@
 import { html, useState, useEffect, useRef } from './vendor/preact-htm.js';
 import { Sym, Text, Cost, useTokenImage } from './ui.js';
 import { TOKENS } from './core/manual.js';
+import { kwName } from './core/triggers.js';
 
 export const STEP_NAMES = {
   mulligan: 'Mulligan', untap: 'Enttappen', upkeep: 'Versorgung', draw: 'Ziehen', main1: 'Hauptphase 1', begincombat: 'Kampfbeginn',
@@ -398,7 +399,7 @@ export function Board({ v, send, onExit, onRestart, bots }) {
       </section>`)}
       ${v.stack.length > 0 && html`<section class="stack"><h3>Stapel (oben zuerst)</h3>
         ${[...v.stack].reverse().map(id => { const o = v.objs[id]; return html`<button class="stack-item" onClick=${() => setSheet(id)}>
-          <b>${o.ch.name}</b>${o.ability ? ' (Fähigkeit)' : ''} <span class="muted small">· ${v.players[o.ctrl]?.name}${targets(o)}</span></button>`; })}</section>`}
+          <b>${o.ch.name}</b>${o.ability ? ` (${kwName(o.tkey) || 'Fähigkeit'})` : ''} <span class="muted small">· ${v.players[o.ctrl]?.name}${targets(o)}</span></button>`; })}</section>`}
       ${me && html`<section class=${cls('seat', 'mine', t.active === me.seat && 'active')}>
         <div class="seat-head">
           <b>${t.priority === me.seat && !v.decision ? '◆ ' : ''}${me.name}</b>

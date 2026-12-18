@@ -4306,7 +4306,10 @@ test('blocks: Planetarium of Wan Shi Tong (after a scry, may cast the top card f
 test('blocks: statics off the battlefield (AffectedZone$ Stack: Abaddon grants cascade to spells; All: Leyline of Transformation types library cards for Leaf-Crowned Elder)', () => {
   let s = table([{ hand: ['Grizzly Bears', 'Hill Giant'], battlefield: ['Abaddon the Despoiler', 'Forest', 'Forest', ...lands('Mountain', 4)], library: ['Island', 'Shock', 'Island', 'Island'] }, {}], { step: 'main1' });
   loseLife(s, 1, 3);
-  s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') }));
+  s = act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') });
+  s = pass(s);
+  assert.ok(s.log.includes('Auslöser: Grizzly Bears (Cascade)'), 'the keyword trigger is named in the log (and on the stack)');
+  s = resolve(s);
   assert.ok(find(s, 'Shock', 'graveyard'), 'cascade into Shock (mana value 2 <= 3 life lost)');
   s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Hill Giant') }));
   assert.equal(s.exile.length, 0, 'Hill Giant (mana value 4) has no cascade');
