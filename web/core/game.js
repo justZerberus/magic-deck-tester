@@ -852,7 +852,7 @@ function activate(s, seat, a) {
   if (x.mana) return activateMana(s, seat, o, x);
   const c = ch(s, o);
   const ab = { ability: true, src: o.id, def: o.def, face: o.face, ab: x.ab, ctrl: seat, owner: seat, zone: 'stack', targets: {}, x: 0, name: c.name, card: null,
-    ...(x.svars && { extraSvars: x.svars }) };
+    ...(x.svars && { extraSvars: x.svars }), ...(o.remembered && { remembered: [...o.remembered] }) };
   const props = [['Loyalty', x.params.Planeswalker], ...['Exhaust', 'PowerUp', 'Ninjutsu', 'Outlast'].map(k => [k, x.params[k]]), ['hasTapCost', x.cost.some(c => c.kind === 'T')]].filter(([, on]) => on).map(([k]) => k);
   const so = { id: s.nextId++, ts: s.ts++, ...ab, ...(props.length && { props }) }; // props: "Activated.Loyalty", "…hasTapCost" (valid() in eval.js)
   s.objs[so.id] = so;
@@ -1052,6 +1052,7 @@ function resolveTop(s) {
   if (so.trigger) s.resolving = `${so.src}:${so.ab}`; // permanents it puts onto the battlefield remember it (NotThisAbility$)
   s.actor = so.ctrl;
   try { execute(s, sa, tree); } finally { delete s.resolving; delete s.actor; }
+  if (so.ability && s.objs[so.src]?.zone === 'battlefield') s.objs[so.src].remembered = sa.remembered; // Forge: a permanent's abilities share what it remembers (Planetarium: once each turn)
   // 702.47b: then the spliced cards' effects, in order. shortcut: their targets don't count toward "all targets illegal" (608.2b); add if a deck needs it
   for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: sc.face || 0, ab: sc.ab, modes: undefined, targets: sc.targets }; execute(s, runtime(s, one), treeOf(one)); }
   if (so.ability) removeAbility();

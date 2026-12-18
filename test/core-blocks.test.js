@@ -4272,3 +4272,33 @@ test('blocks: Read ahead (702.155: enter with a chosen chapter, earlier chapters
   assert.ok(find(s, 'Opt', 'hand'), 'chapter I (cast an instant for free) did not trigger');
   assert.equal(s.log.slice(before).filter(l => /Auslöser/.test(l)).length, 1, 'only chapter II');
 });
+
+const untilAsk = s => { while (!s.decision) s = pass(s); return s; };
+
+test('blocks: scry replacement (Kenessos: scry N+1) and "whenever you scry or surveil" (Matoya draws)', () => {
+  const lib = ['Forest', 'Mountain', 'Plains', 'Swamp', 'Wastes', 'Island'];
+  let s = table([{ hand: ['Opt', 'Consider'], battlefield: ['Kenessos, Priest of Thassa', 'Matoya, Archon Elder', ...lands('Island', 2)], library: lib }, {}], { step: 'main1' });
+  s = untilAsk(act(s, 0, { type: 'cast', id: find(s, 'Opt') }));
+  assert.equal(s.decision.ask.options.length, 2, 'Opt scries 1, Kenessos makes it 2');
+  s = resolve(s);
+  assert.equal(s.players[0].hand.length, 3, 'Consider + Opt draw + Matoya draw');
+  s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Consider') }));
+  assert.equal(s.players[0].hand.length, 4, 'Consider draw + Matoya draw on surveil');
+});
+
+test('blocks: "whenever you put cards on the bottom while scrying" (The Temporal Anchor exiles that many; you may play them on your turn)', () => {
+  let s = table([{ battlefield: ['The Temporal Anchor', 'Planetarium of Wan Shi Tong', ...lands('Island', 1)], library: ['Grizzly Bears', 'Forest', 'Island', 'Island', 'Island'] }, {}], { step: 'main1' });
+  s = untilAsk(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Planetarium of Wan Shi Tong'))));
+  s = answer(s, s.decision.ask.options); // scry 2: both to the bottom
+  s = resolve(s);
+  assert.ok(find(s, 'Grizzly Bears', 'exile') && find(s, 'Forest', 'exile'), 'the two cards put on the bottom are exiled');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'play' && a.id === find(s, 'Forest', 'exile')), 'may play the exiled land on your turn');
+});
+
+test('blocks: Planetarium of Wan Shi Tong (after a scry, may cast the top card for free, once each turn)', () => {
+  let s = table([{ hand: ['Opt'], battlefield: ['Planetarium of Wan Shi Tong', ...lands('Island', 2)], library: ['Grizzly Bears', 'Island', 'Hill Giant', 'Island', 'Island'] }, {}], { step: 'main1' }); // Opt draws the Island, the trigger then sees Hill Giant
+  s = resolve(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Planetarium of Wan Shi Tong'))));
+  assert.ok(find(s, 'Grizzly Bears', 'battlefield'), 'cast for free off the top');
+  s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Opt') }));
+  assert.ok(find(s, 'Hill Giant', 'library'), 'only once each turn');
+});

@@ -341,7 +341,7 @@ hooks.replacingNumber = (s, event, seat, n) => guard(s, { def: null }, () => {
   }
   return d.n;
 }) ?? n;
-support(...['Mill', 'Proliferate'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith'].map(p => `repl:${e}.${p}`)]), 'count:ReplaceCount.Number', 'count:ReplaceCount.Num');
+support(...['Mill', 'Proliferate', 'Scry'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith'].map(p => `repl:${e}.${p}`)]), 'count:ReplaceCount.Number', 'count:ReplaceCount.Num');
 
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */
 export function cantUntap(s, o) {

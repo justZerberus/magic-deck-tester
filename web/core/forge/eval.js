@@ -82,6 +82,7 @@ const PROPS = {
   ControlledBy: (s, o, c, sa, arg) => controllers(s, sa, arg).includes(o.ctrl),
   OwnedBy: (s, o, c, sa, arg) => valid(s, playerRef(o.owner), arg, sa), // "Card.OwnedBy Opponent.!Active"
   Self: (s, o, c, sa) => o.id === sa.src,
+  ThisTurnCast: (s, o) => (thisTurn(s).cast || []).some(id => id === o.id || current(s, id) === o.id), // "cast this turn": the spell or the permanent it became (Planetarium: once each turn)
   token: (s, o) => !!o.token || (!!o.copy && o.card == null), // 108.2: a copy isn't a card either (Forge: "Instant.!token" = an instant card; Eye of the Storm)
   nonToken: (s, o) => !o.token && !(o.copy && o.card == null),
   tapped: (s, o) => !!o.tapped,
@@ -703,7 +704,7 @@ function playerNum(s, seat, what) {
   if (!PLAYER_NUMS[what]) throw new Error(`Spielerzahl ${what} nicht unterstützt`);
   return PLAYER_NUMS[what](s.players[seat]);
 }
-support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower', 'count:Sacrificed.CardToughness', 'count:Sacrificed.CardManaCost', 'count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount', 'Result'].map(w => `count:TriggerCount.${w}`),
+support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower', 'count:Sacrificed.CardToughness', 'count:Sacrificed.CardManaCost', 'count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount', 'Result', 'ScryBottom', 'ScryNum'].map(w => `count:TriggerCount.${w}`),
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
   'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:YourCountersExperience', 'count:YourCountersRAD', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
   ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal', 'HighestCardsInHand', 'LowestCardsInHand', 'HasPropertyisMonarch', ...PLAYER_DAMAGE.map(p => `HasProperty${p}`)].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',

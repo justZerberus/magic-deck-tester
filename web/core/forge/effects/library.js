@@ -2,7 +2,7 @@
 // RearrangeTopOfLibrary, PeekAndReveal. Reordering inside the library is not a zone change (ids stay).
 import { effect, affectedPlayers, affectedObjects } from '../ability.js';
 import { amount, valid, ZONES } from '../eval.js';
-import { move } from '../../zones.js';
+import { move, hooks as zoneHooks } from '../../zones.js';
 import { shuffleLibrary, addCounters } from '../../ops.js';
 import { shuffle } from '../../rng.js';
 import { ask } from '../../ask.js';
@@ -18,8 +18,8 @@ function place(s, seat, ids, where) {
 const order = (s, seat, ids, prompt) => (ids.length < 2 ? ids : ask(s, { seat, kind: 'order', prompt, options: ids, default: ids }));
 
 effect('Scry', ['ScryNum', 'Defined'], (s, sa, p) => { // 701.22a
-  const n = amount(s, sa, p.ScryNum ?? 1);
   for (const seat of affectedPlayers(s, sa, p)) {
+    const n = zoneHooks.replacingNumber?.(s, 'Scry', seat, amount(s, sa, p.ScryNum ?? 1)) ?? amount(s, sa, p.ScryNum ?? 1); // 614.1: "scry that many plus one" (Kenessos)
     const cards = top(s, seat, n);
     if (!cards.length) continue;
     const down = ask(s, { seat, kind: 'choose', prompt: `Hellsicht ${n}: welche unter die Bibliothek?`, options: cards, min: 0, max: cards.length, default: [] });
@@ -27,6 +27,7 @@ effect('Scry', ['ScryNum', 'Defined'], (s, sa, p) => { // 701.22a
     place(s, seat, order(s, seat, down, 'Reihenfolge unten (erste zuerst darunter)'), 'bottom');
     place(s, seat, order(s, seat, up, 'Reihenfolge oben (erste = oberste)'), 'top');
     log(s, `${s.players[seat].name}: Hellsicht ${n} (${up.length} oben, ${down.length} unten)`);
+    s.events.push({ type: 'Scry', player: seat, amount: cards.length, bottom: down.length }); // "whenever you scry" (Matoya, The Temporal Anchor)
   }
 });
 
@@ -38,14 +39,15 @@ effect('Surveil', ['Amount', 'Defined'], (s, sa, p) => { // 701.25a
     const gy = ask(s, { seat, kind: 'choose', prompt: `Überwachen ${n}: welche in den Friedhof?`, options: cards, min: 0, max: cards.length, default: [] });
     place(s, seat, order(s, seat, cards.filter(id => !gy.includes(id)), 'Reihenfolge oben (erste = oberste)'), 'top');
     for (const id of gy) move(s, id, 'graveyard');
+    s.events.push({ type: 'Surveil', player: seat, amount: cards.length, graveyard: gy.length });
   }
 });
 
 effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
-  'Defined', 'Optional', 'AnyNumber', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook'], (s, sa, p) => {
+  'Defined', 'Optional', 'AnyNumber', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone'], (s, sa, p) => {
   const n = amount(s, sa, p.DigNum ?? 1);
   for (const seat of affectedPlayers(s, sa, p)) {
-    const cards = top(s, seat, n);
+    const cards = p.FromBottom === 'True' ? s.players[seat].library.slice(-Math.max(0, n) || Infinity) : top(s, seat, n);
     if (!cards.length) continue;
     if (p.Reveal === 'True') log(s, `Aufgedeckt: ${names(s, cards)}`);
     const ok = p.ChangeValid ? cards.filter(id => valid(s, id, p.ChangeValid, sa)) : cards;
@@ -58,10 +60,11 @@ effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'Destina
       const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src, faceDown: p.ExileFaceDown === 'True' && dest === 'exile' ? '@facedown' : undefined, lookers: p.WithMayLook === 'True' ? [sa.ctrl] : undefined }); // 406.3
       if (o) moved.push(o.id);
     }
-    if (p.RememberChanged) sa.remembered.push(...moved);
+    if (p.RememberChanged || p.RememberMovedToZone === '1') sa.remembered.push(...moved);
     if (p.Imprint && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...moved);
     const rest = cards.filter(id => !pick.includes(id)), dest2 = ZONES[p.DestinationZone2 || 'Library'];
-    if (dest2 !== 'library') { for (const id of rest) move(s, id, dest2, { by: sa.src }); continue; }
+    if (dest2 !== 'library') { for (const id of rest) { const o = move(s, id, dest2, { by: sa.src }); if (o && p.RememberMovedToZone === '2') sa.remembered.push(o.id); } continue; }
+    if (p.RememberMovedToZone === '2') sa.remembered.push(...rest); // Kenessos: the card left on top may go to the bottom
     const where = (p.LibraryPosition2 ?? '-1') === '-1' ? 'bottom' : 'top';
     if (p.RestRandomOrder === 'True') shuffle(s, rest);
     place(s, seat, p.RestRandomOrder === 'True' || p.SkipReorder ? rest : order(s, sa.ctrl, rest, where === 'top' ? 'Reihenfolge oben' : 'Reihenfolge unten'), where);
