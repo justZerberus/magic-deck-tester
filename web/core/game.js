@@ -344,7 +344,7 @@ export const isPermanentFace = f => f.types.some(t => PERMANENT.includes(t)); //
  * Ways to cast or play a card: [{type: 'cast'|'play', face, ab, alt?, zone}] (ab: spell ability key, null for a permanent spell;
  * alt: alternative cost from a keyword, e.g. Flashback; zone: where the card must be).
  */
-export function spellOptions(s, o) {
+export function spellOptions(s, o, free = false) {
   const d = def(o.def);
   if (!d) return [];
   const faces = o.prepareOf != null ? [1] : ['Split', 'Modal', 'Adventure', 'Omen'].includes(d.mode) ? [0, 1] : [0]; // 716.3, 721.3: normally or as Adventure/Omen; 723.3c the prepare spell
@@ -353,7 +353,7 @@ export function spellOptions(s, o) {
     const face = d.faces[f];
     if (!face) continue;
     if (face.types.includes('Land')) { out.push({ type: 'play', face: f }); continue; }
-    if (face.cost == null) continue; // no mana cost: can't be cast normally (202.1b)
+    if (face.cost == null && !free) continue; // 118.6: no mana cost is unpayable, unless cast without paying it (118.6a: suspend, cascade)
     const abs = spellAbs(face);
     for (const ab of abs) {
       const home = face.keywords.includes('Aftermath') ? 'graveyard' : o.prepareOf != null || o.warped != null ? 'exile' : 'hand'; // 702.127a: that half only from a graveyard
@@ -389,7 +389,7 @@ function timingOk(s, seat, o, face) {
 function spellCost(s, o, face, ab, from, alt) {
   const p = ab ? paramsOf(face, ab) : null;
   const altOf = alt && [...kwAltCosts(ch(s, o).keywords), ...def(o.def).faces.flatMap(f => kwAltCosts(f.keywords)), ...ownAltCosts(face)].find(a => a.alt === alt), altCost = altOf?.cost; // disturb: the front face's keyword
-  const parts = altCost ? [...(altOf.withManaCost ? [{ kind: 'mana', syms: [...face.cost] }] : []), ...parseCost(altCost)] : p?.Cost ? parseCost(p.Cost) : [{ kind: 'mana', syms: [...face.cost] }];
+  const parts = altCost ? [...(altOf.withManaCost ? [{ kind: 'mana', syms: [...face.cost || []] }] : []), ...parseCost(altCost)] : p?.Cost ? parseCost(p.Cost) : [{ kind: 'mana', syms: [...face.cost || []] }]; // no mana cost: only reached when cast for free
   const tax = from === 'command' ? 2 * s.cards[o.card].tax : 0; // 903.8
   if (tax) { const m = parts.find(x => x.kind === 'mana'); if (m) m.syms = [...m.syms, String(tax)]; else parts.unshift({ kind: 'mana', syms: [String(tax)] }); }
   return parts;
@@ -525,7 +525,7 @@ function castSpell(s, seat, a) {
 /** Cast a spell while another resolves (Forge Play$, 608.2g): timing doesn't matter; free: without paying its mana cost (118.9). */
 hooks.castNow = (s, seat, id, { free = false, check = false, extra = {}, alt = undefined } = {}) => {
   const o = faceUp(s.objs[id]);
-  for (const opt of spellOptions(s, o).filter(x => x.type === 'cast' && x.alt === alt)) {
+  for (const opt of spellOptions(s, o, free).filter(x => x.type === 'cast' && x.alt === alt)) {
     const face = def(o.def).faces[opt.face];
     let parts = spellCost(s, o, face, opt.ab, o.zone, alt);
     parts = free ? parts.filter(x => x.kind !== 'mana') : spellReduction(s, seat, o.id, parts);

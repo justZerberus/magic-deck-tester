@@ -97,6 +97,19 @@ test('cards: a card with suspend can be suspended from hand (special action, 116
   assert.equal(s.objs[find(s, 'Ancestral Vision', 'exile')].counters.TIME, 4);
 });
 
+test('cards: a suspended card without mana cost is cast when the last time counter is removed (118.6a: Ancestral Vision, Wheel of Fate)', () => {
+  for (const [card, hand] of [['Ancestral Vision', 3], ['Wheel of Fate', 7]]) {
+    let s = table([{ hand: [card], battlefield: ['Island', 'Mountain'], library: lands('Island', 12) }, { library: lands('Island', 12) }]);
+    s = act(s, 0, legalActions(s, 0).find(x => x.type === 'suspend'));
+    s.objs[find(s, card, 'exile')].counters.TIME = 1;
+    s = untilStep(s, 'upkeep', 1);
+    s = untilStep(s, 'upkeep', 0);
+    s = resolveAll(s);
+    assert.ok(find(s, card, 'graveyard'), `${card} was cast and resolved`);
+    assert.equal(s.players[0].hand.length, hand);
+  }
+});
+
 test('cards: Bruenor: +2/+0 per Equipment on each creature, first equip each turn for {0}', () => {
   let s = table([{ battlefield: ['Bruenor Battlehammer', 'Grizzly Bears', 'Short Sword', 'Short Sword', 'Wastes'] }, {}]);
   const eq = legalActions(s, 0).filter(a => a.type === 'activate' && a.alt === '0');
