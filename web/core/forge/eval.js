@@ -473,7 +473,7 @@ export function amount(s, sa, v) {
 
 const OPS = {
   Plus: (n, a) => n + a, Minus: (n, a) => n - a, NMinus: (n, a) => a - n, Times: (n, a) => n * a, Twice: n => 2 * n, Thrice: n => 3 * n,
-  HalfUp: n => Math.ceil(n / 2), HalfDown: n => Math.floor(n / 2), Negative: n => -n, LimitMax: (n, a) => Math.min(n, a), LimitMin: (n, a) => Math.max(n, a),
+  HalfUp: n => Math.ceil(n / 2), HalfDown: n => Math.floor(n / 2), ThirdUp: n => Math.ceil(n / 3), Abs: n => Math.abs(n), Mod: (n, a) => n % a, Pow: (n, a) => n ** a, DivideEvenlyDown: (n, a) => Math.floor(n / a), DivideEvenlyUp: (n, a) => Math.ceil(n / a), Negative: n => -n, LimitMax: (n, a) => Math.min(n, a), LimitMin: (n, a) => Math.max(n, a),
 };
 support(...Object.keys(OPS).map(o => `countop:${o}`));
 

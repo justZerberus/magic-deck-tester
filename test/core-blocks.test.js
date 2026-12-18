@@ -4377,3 +4377,9 @@ test('blocks: UnspentMana (500.4 exception: Omnath keeps green mana as steps end
   assert.equal(s.players[0].pool.R, 0);
   assert.equal(ch(s, s.objs[find(s, 'Omnath, Locus of Mana')]).p, 4, '1/1 + green mana in your pool (Count$ManaPool)');
 });
+
+test('blocks: "whenever another creature enters, deal 2 damage to it" hits the permanent (TriggeredCardLKICopy on entering: Marauding Raptor)', () => {
+  let s = table([{ hand: ['Hill Giant'], battlefield: ['Marauding Raptor', ...lands('Mountain', 3)] }, {}], { step: 'main1' });
+  s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Hill Giant') }));
+  assert.equal(s.objs[find(s, 'Hill Giant', 'battlefield')].damage, 2);
+});

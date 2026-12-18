@@ -63,6 +63,7 @@ export function dealDamages(s, list) {
   for (const d of ds) {
     if (!(d.n > 0) || !obj(s, d.src)) { d.n = 0; continue; }
     const t = isPlayerRef(d.target) ? null : s.objs[d.target];
+    if (!t && !isPlayerRef(d.target)) { d.n = 0; continue; } // the object is gone: no damage (and not a player)
     const prevents = !cantPrevent(s, d); // 615.12: "damage can't be prevented"
     if (prevents && t?.zone === 'battlefield' && protectedFrom(s, ch(s, t), sourceChars(s, d.src))) { d.n = 0; continue; } // 702.16e: damage is prevented
     if (prevents && t?.zone === 'battlefield' && (hasKw(ch(s, t), 'Prevent all damage that would be dealt to CARDNAME.') || (d.combat && hasKw(ch(s, t), 'Prevent all combat damage that would be dealt to CARDNAME.')))) { d.n = 0; continue; } // 615

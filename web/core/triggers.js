@@ -54,7 +54,7 @@ mode('ChangesZone', ['ValidCard', 'Origin', 'Destination'], 'ChangesZone', (s, t
   if (!inZones(t.Origin, ev.origin) || !inZones(t.Destination, ev.destination)) return null;
   const ref = ev.origin === 'battlefield' || ev.id == null ? ev.old : ev.id; // 603.10a: leaving objects as they last existed
   if (!v(s, ref, t.ValidCard, ctx)) return null;
-  return { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old ?? ev.id], NewCardLKICopy: [ev.id ?? ev.old], CardController: [playerRef(obj(s, ref)?.ctrl ?? 0)] };
+  return { Card: [ev.id ?? ev.old], CardLKICopy: [ev.destination === 'battlefield' ? ref : ev.old ?? ev.id], NewCardLKICopy: [ev.id ?? ev.old], CardController: [playerRef(obj(s, ref)?.ctrl ?? 0)] };
 });
 mode('Exiled', ['ValidCard', 'Origin'], 'ChangesZone', (s, t, ev, ctx) => { // "whenever a creature is exiled from the battlefield"
   if (ev.destination !== 'exile' || !inZones(t.Origin, ev.origin)) return null;
