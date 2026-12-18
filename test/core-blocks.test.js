@@ -4459,3 +4459,19 @@ test('blocks: TopLibrary_ with a dotted property (Improvising Aerialist: the top
   const ok = n => valid(s, find(s, n, 'library'), 'Creature.YouOwn+TopLibrary_Creature.withoutFlying', { ctrl: 0, src: find(s, 'Improvising Aerialist') });
   assert.deepEqual(['Serra Angel', 'Grizzly Bears', 'Hill Giant'].map(ok), [false, true, false]);
 });
+
+test('blocks: MayPlayDontGrantZonePermissions (Darksteel Monolith: {0} once each turn from hand; Dracogenesis: Dragons free, commander tax stays, not from the graveyard)', () => {
+  let s = table([{ hand: ['Sol Ring', 'Mind Stone'], battlefield: ['Darksteel Monolith'] }, {}], { step: 'main1' });
+  const free = s => legalActions(s, 0).filter(a => a.alt === 'MayPlay').map(a => a.label);
+  assert.deepEqual(free(s).sort(), ['Mind Stone wirken (alternative Kosten)', 'Sol Ring wirken (alternative Kosten)']);
+  s = resolve(act(s, 0, legalActions(s, 0).find(a => a.alt === 'MayPlay' && a.id === find(s, 'Sol Ring'))));
+  assert.ok(find(s, 'Sol Ring', 'battlefield'));
+  assert.deepEqual(free(s), [], 'once each turn');
+
+  let d = table([{ commander: 'Shivan Dragon', graveyard: ['Thundermaw Hellkite'], battlefield: ['Dracogenesis', ...lands('Mountain', 2)] }, {}], { step: 'main1' });
+  d.cards[d.objs[find(d, 'Shivan Dragon', 'command')].card].tax = 1;
+  assert.ok(!legalActions(d, 0).some(a => a.id === find(d, 'Thundermaw Hellkite', 'graveyard')), 'no permission to cast from the graveyard');
+  d = resolve(act(d, 0, legalActions(d, 0).find(a => a.alt === 'MayPlay' && a.id === find(d, 'Shivan Dragon', 'command'))));
+  assert.ok(find(d, 'Shivan Dragon', 'battlefield'));
+  assert.equal(d.battlefield.filter(id => d.objs[id].tapped).length, 2, 'paid only the tax {2}');
+});

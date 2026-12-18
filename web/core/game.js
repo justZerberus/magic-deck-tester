@@ -359,6 +359,7 @@ export function spellOptions(s, o, free = false) {
       const home = face.keywords.includes('Aftermath') ? 'graveyard' : o.prepareOf != null || o.warped != null ? 'exile' : 'hand'; // 702.127a: that half only from a graveyard
       out.push({ type: 'cast', face: f, ab, zone: home });
       for (const a of [...kwAltCosts(f === (o.face || 0) ? ch(s, o).keywords : face.keywords), ...ownAltCosts(face)]) out.push({ type: 'cast', face: a.face ?? f, ab: a.ab || (a.face != null ? spellAbs(d.faces[a.face])[0] : ab), zone: a.zone || 'hand', alt: a.alt });
+      if (mayPlayStatics(s).some(x => x.st.MayPlayDontGrantZonePermissions === 'True')) out.push({ type: 'cast', face: f, ab, zone: home, alt: 'MayPlay' }); // castable checks the permission
       if (d.mode === 'Adventure' && f === 0) out.push({ type: 'cast', face: 0, ab, zone: 'exile', adventure: true }); // 716.3d: not as an Adventure again
     }
   }
@@ -396,8 +397,9 @@ function spellCost(s, o, face, ab, from, alt) {
 }
 
 function castable(s, seat, o, opt, may) {
-  if (o.zone === 'command') { if (o.owner !== seat || !s.cards[o.card]?.commander || opt.alt) return false; } // 903.8
-  else if (!(o.owner === seat && o.zone === opt.zone) && !(opt.zone === 'hand' && !opt.alt && mayPlay(s, seat, o.id, may))) return false; // 601.3b
+  if (opt.alt === 'MayPlay' && !playPermission(s, seat, o.id, may, true)) return false;
+  if (o.zone === 'command') { if (o.owner !== seat || !s.cards[o.card]?.commander || (opt.alt && opt.alt !== 'MayPlay')) return false; } // 903.8
+  else if (!(o.owner === seat && o.zone === opt.zone) && !(opt.zone === 'hand' && (!opt.alt || opt.alt === 'MayPlay') && mayPlay(s, seat, o.id, may))) return false; // 601.3b
   if (opt.adventure && !o.onAdventure) return false;
   if (opt.alt === 'Foretell' && !(o.foretold < s.turn.n)) return false; // 702.143a: a later turn
   if (opt.alt === 'Mayhem' && o.discarded !== s.turn.n) return false; // 702.187b: if you discarded it this turn
@@ -451,11 +453,11 @@ function withCost(parts, extra) {
 }
 const costLabel = cost => parseCost(cost).map(p => (p.kind === 'mana' ? p.syms.map(x => `{${x}}`).join('') : `${p.n} ${p.desc || p.valid} ${COST_WORD[p.kind] || p.kind}`)).join(', ');
 /** Cast from elsewhere only by a permission (601.3b): not the card's own zone for this option. */
-const permissionFor = (s, seat, o, opt, may) => (o.zone === 'command' || (o.owner === seat && o.zone === opt.zone) ? null : playPermission(s, seat, o.id, may));
+const permissionFor = (s, seat, o, opt, may) => (opt.alt === 'MayPlay' ? playPermission(s, seat, o.id, may, true) : o.zone === 'command' || (o.owner === seat && o.zone === opt.zone) ? null : playPermission(s, seat, o.id, may));
 /** 601.2f: the total cost of casting o with this option, after reductions and what a permission changes. */
 /** For legality checks: a spell's cost plus the extra costs that don't depend on targets (Alabaster Leech); announce adds them for real (601.2f). */
 const withExtraCosts = (s, seat, id, parts, params) => extraCosts(s, seat, id, { spell: true, params, targets: null }).reduce(withCost, parts);
-const spellParts = (s, seat, o, face, opt, may) => lifeFor(s, seat, permittedCost(spellReduction(s, seat, o.id, spellCost(s, o, face, opt.ab, o.zone, opt.alt)), permissionFor(s, seat, o, opt, may), face.cmc));
+const spellParts = (s, seat, o, face, opt, may) => lifeFor(s, seat, permittedCost(spellReduction(s, seat, o.id, spellCost(s, o, face, opt.ab, o.zone, opt.alt)), permissionFor(s, seat, o, opt, may), face.cmc, o.zone === 'command' && opt.alt === 'MayPlay' ? 2 * s.cards[o.card].tax : 0));
 /** 601.2f: a spell's cost with generic and colored reductions (and generic increases). */
 const spellReduction = (s, seat, id, parts) => colorReduction(s, seat, id).reduce((ps, { c, spill }) => {
   if (/^\d+$/.test(c)) return reduceGeneric(ps, +c);
@@ -1394,7 +1396,8 @@ function actionsOf(s, seat) {
         if ((ownLand(s, seat, o) || o.zone !== 'hand' && mayPlay(s, seat, id, may)) && sorceryTime(s, seat) && p.landsPlayed < landLimit(s, seat)) out.push({ type: 'play', id, face: opt.face, label: `${name} spielen` });
       } else if (safe(() => castable(s, seat, o, opt, may))) {
         const f = def(o.def).faces[opt.face], alt = opt.alt ? [...kwAltCosts(ch(s, o).keywords), ...def(o.def).faces.flatMap(x => kwAltCosts(x.keywords)), ...ownAltCosts(f)].find(a => a.alt === opt.alt) : null; // disturb: the front face's keyword
-        out.push({ type: 'cast', id, face: opt.face, ab: opt.ab, ...(alt && { alt: opt.alt }), label: `${name} wirken${alt ? ` (${alt.label || 'alternative Kosten'})` : ''}` });
+        const free = opt.alt === 'MayPlay' && (playPermission(s, seat, id, may, true).st.MayPlayWithoutManaCost === 'True' ? 'ohne Manakosten' : 'alternative Kosten');
+        out.push({ type: 'cast', id, face: opt.face, ab: opt.ab, ...((alt || free) && { alt: opt.alt }), label: `${name} wirken${alt || free ? ` (${alt?.label || free || 'alternative Kosten'})` : ''}` });
       }
     }
   }
