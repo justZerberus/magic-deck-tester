@@ -616,7 +616,7 @@ effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'C
     && hooks.castNow(s, seat, id, { free, check: true }));
   const n = p.Amount === 'All' ? ok.length : Math.min(amount(s, sa, p.Amount ?? 1), ok.length);
   if (!n) return;
-  const pick = ask(s, { seat, kind: 'choose', prompt: `Karte wirken${free ? ' (ohne Manakosten)' : ''}`, options: ok, min: p.Optional === 'True' ? 0 : n, max: n, default: ok.slice(0, n) });
+  const pick = ask(s, { seat, kind: 'choose', prompt: `Karte wirken${free ? ' (ohne Manakosten)' : ''}`, options: ok, min: p.Optional === 'True' ? 0 : n, max: n, default: ok.slice(0, n), none: 'Nicht wirken' });
   for (const orig of pick) if (s.objs[orig] && hooks.castNow(s, seat, p.CopyCard === 'True' ? cardCopy(s, orig, seat) : orig, { free, extra: { ...(p.Suspended === 'True' && { suspended: true }), ...(p.ReplaceGraveyard === 'Exile' && { exileInstead: true }) } })) { // the spell just cast
     if (p.RememberPlayed) sa.remembered.push(s.stack.at(-1));
     if (p.ForgetPlayed) sa.remembered = sa.remembered.filter(r => r !== orig); // Commander Spock: a cast card isn't drawn or put onto the battlefield too

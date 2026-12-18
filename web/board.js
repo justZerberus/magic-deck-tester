@@ -77,7 +77,8 @@ function Choose({ v, q, answer }) {
       ${nameOf(v, r)} (❤ ${v.players[+r.slice(1)].life})</button>`)}</div>`}
     <div class="grid">${objs.map(r => html`<${CardView} key=${r} v=${v} id=${r} sel=${on(r)} onClick=${() => setSel(toggle(sel, r, q.max))} />`)}</div>
     ${reveal.length > 0 && html`<h3>Aufgedeckt</h3><div class="grid">${reveal.map(r => html`<${CardView} key=${r} v=${v} id=${r} />`)}</div>`}
-    <${Confirm} ok=${sel.length >= q.min && sel.length <= q.max} onClick=${() => answer(sel)}>Bestätigen (${sel.length}${q.max > 1 ? ` von ${q.min < q.max ? `${q.min}–` : ''}${q.max}` : ''})</${Confirm}>`;
+    <${Confirm} ok=${sel.length >= q.min && sel.length <= q.max} onClick=${() => answer(sel)}>Bestätigen (${sel.length}${q.max > 1 ? ` von ${q.min < q.max ? `${q.min}–` : ''}${q.max}` : ''})</${Confirm}>
+    ${q.min === 0 && sel.length > 0 && html`<button class="wide" onClick=${() => answer([])}>${q.none || 'Keine wählen'}</button>`}`; // "you may": declining is one click
 }
 
 function Modes({ q, answer }) {
