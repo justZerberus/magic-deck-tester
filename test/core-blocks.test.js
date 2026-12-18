@@ -4475,3 +4475,14 @@ test('blocks: MayPlayDontGrantZonePermissions (Darksteel Monolith: {0} once each
   assert.ok(find(d, 'Shivan Dragon', 'battlefield'));
   assert.equal(d.battlefield.filter(id => d.objs[id].tapped).length, 2, 'paid only the tax {2}');
 });
+
+test('blocks: PutCounter RememberPut (Fangs of Kalonia: then double) and CounterNumPerDefined (Canopy Gargantuan: counters equal to each creature\'s toughness)', () => {
+  let s = table([{ hand: ['Fangs of Kalonia'], battlefield: ['Grizzly Bears', ...lands('Forest', 2)] }, {}], { step: 'main1' });
+  addCounters(s, find(s, 'Grizzly Bears'), 'P1P1', 2);
+  s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Fangs of Kalonia') }));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.P1P1, 6, '2 + 1, doubled');
+
+  let g = table([{ battlefield: ['Canopy Gargantuan', 'Grizzly Bears', 'Hill Giant'] }, {}], { step: 'main1' });
+  g = toStep(g, 0, 'upkeep');
+  assert.deepEqual(['Grizzly Bears', 'Hill Giant', 'Canopy Gargantuan'].map(n => g.objs[find(g, n)].counters?.P1P1 || 0), [2, 3, 0]);
+});

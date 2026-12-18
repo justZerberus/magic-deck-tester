@@ -247,13 +247,14 @@ export function attach(s, id, to) {
 /** 122.6: put counters on an object; replacement effects (614.1, replace.js) may change how many. opts.cost: as a cost (not an "effect"). */
 export function addCounters(s, id, kind, n, opts = {}) {
   const o = s.objs[id];
-  if (!o || n <= 0) return;
+  if (!o || n <= 0) return 0;
   n = zoneHooks.addingCounters?.(s, id, kind, n, opts) ?? n;
-  if (n <= 0) return;
+  if (n <= 0) return 0;
   o.counters ||= {};
   o.counters[kind] = (o.counters[kind] || 0) + n;
   s.events.push({ type: 'CounterAdded', card: id, kind, amount: n, total: o.counters[kind], by: s.actor ?? o.ctrl }); // by: the player putting them (the resolving object's controller)
   (thisTurn(s).counters ||= []).push([id, kind, n, s.actor ?? o.ctrl]); // Count$CountersAddedThisTurn
+  return n;
 }
 
 /** 701.6: counter a spell or ability on the stack. */

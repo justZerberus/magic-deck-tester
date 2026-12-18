@@ -20,7 +20,7 @@ effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount', 'ETB'], (s, sa, 
 effect('TapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) tap(s, id); });
 effect('UntapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) untap(s, id); });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes'], (s, sa, p) => {
+effect('PutCounter', ['CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional'], (s, sa, p) => {
   if (p.CounterType === 'EachFromSource') { // 122.8: the same number of each kind the other object had (as it last existed)
     const from = defined(s, sa, p.EachFromSource).map(r => obj(s, r)).find(Boolean)?.counters || {};
     for (const r of affectedObjects(s, sa, p)) for (const [k, n] of Object.entries(from)) if (n > 0) addCounters(s, r, k, n);
@@ -28,6 +28,8 @@ effect('PutCounter', ['CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt'
   }
   const n = p.Station ? (sa.tapped || []).reduce((a, id) => a + Math.max(0, ch(s, obj(s, id) || {}).p ?? 0), 0) // 702.184a: the tapped creature's power
     : amount(s, sa, p.Adapt ?? p.Monstrosity ?? p.Bolster ?? p.CounterNum ?? 1), type = p.Adapt || p.Monstrosity || p.Bolster ? 'P1P1' : p.CounterType;
+  if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${type}-Marke legen?`, default: true })) return;
+  let placed = 0;
   for (const r of p.Choices || p.Bolster ? chosen(s, sa, p) : affected(s, sa, p, 'Self')) {
     if (isPlayerRef(r)) { // 122.1; replacement effects may change how many (614.1)
       const pl = s.players[seatOf(r)], k = hooks.addingCounters?.(s, r, type, n, {}) ?? n;
@@ -39,8 +41,12 @@ effect('PutCounter', ['CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt'
     const actor = s.actor; // "each player puts a counter": that player puts it (Placer$)
     if (p.Placer) s.actor = defined(s, sa, p.Placer).filter(isPlayerRef).map(seatOf)[0] ?? actor;
     // CounterTypes$: one counter of each kind
-    try { for (const k of p.CounterTypes?.split(',').map(x => x.trim()) ?? [type]) addCounters(s, r, k, share(sa, p, r, n)); } finally { s.actor = actor; if (s.actor === undefined) delete s.actor; }
-    if (p.RememberCards) sa.remembered.push(r);
+    const each = p.CounterNumPerDefined ? amount(s, { ...sa, src: r }, p.CounterNumPerDefined) : n; // "equal to that creature's toughness": X of each object
+    let put = 0;
+    try { for (const k of p.CounterTypes?.split(',').map(x => x.trim()) ?? [type]) put += addCounters(s, r, k, share(sa, p, r, each)); } finally { s.actor = actor; if (s.actor === undefined) delete s.actor; }
+    placed += put;
+    if (p.RememberCards || (p.RememberPut && put > 0)) sa.remembered.push(r); // RememberPut: "each creature that had a counter put on it this way"
+    if (p.RememberAmount) sa.rememberedNumber = placed;
     if (p.Monstrosity) { s.objs[r].monstrous = n; s.events.push({ type: 'BecomeMonstrous', card: r, amount: n }); } // 701.37b, c
   }
 });
