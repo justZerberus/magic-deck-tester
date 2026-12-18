@@ -224,3 +224,10 @@ effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedD
     if (p.Shuffle === 'True') shuffleLibrary(s, seat);
   }
 });
+
+/** 701.65a airbend: exile the objects; while each card stays exiled, its owner may cast it for {2} (game.js spellOptions). */
+effect('Airbend', ['Defined'], (s, sa, p) => {
+  const moved = affectedObjects(s, sa, p).map(id => move(s, id, 'exile', { by: sa.src })).filter(Boolean);
+  for (const n of moved) n.airbent = s.turn.n;
+  if (moved.length) s.events.push({ type: 'Airbend', player: sa.ctrl, cards: moved.map(n => n.id) }); // 701.65b
+});

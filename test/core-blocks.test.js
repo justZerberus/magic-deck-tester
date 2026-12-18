@@ -4513,3 +4513,14 @@ test('blocks: ChangeZone ChooseFromDefined (Colossal Grave-Reaver), DestAltSVar 
   assert.ok(find(d, 'Hill Giant', 'exile'));
   assert.deepEqual([dup(d).p, dup(d).t], [3, 3]);
 });
+
+test('blocks: airbend (701.65a: exile, its owner may cast it for {2}; Airbending Lesson)', () => {
+  let s = table([{ hand: ['Airbending Lesson'], battlefield: ['Hill Giant', ...lands('Plains', 5)], library: lands('Island', 3) }, {}], { step: 'main1' });
+  s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Airbending Lesson') })); // the only target
+  const giant = find(s, 'Hill Giant', 'exile');
+  const a = legalActions(s, 0).find(x => x.id === giant);
+  assert.equal(a?.label, 'Hill Giant wirken (für {2})');
+  s = resolve(act(s, 0, a));
+  assert.ok(find(s, 'Hill Giant', 'battlefield'));
+  assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 5, '{2}{W} + {2}');
+});

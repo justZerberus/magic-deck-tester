@@ -359,6 +359,7 @@ export function spellOptions(s, o, free = false) {
       const home = face.keywords.includes('Aftermath') ? 'graveyard' : o.prepareOf != null || o.warped != null ? 'exile' : 'hand'; // 702.127a: that half only from a graveyard
       out.push({ type: 'cast', face: f, ab, zone: home });
       for (const a of [...kwAltCosts(f === (o.face || 0) ? ch(s, o).keywords : face.keywords), ...ownAltCosts(face)]) out.push({ type: 'cast', face: a.face ?? f, ab: a.ab || (a.face != null ? spellAbs(d.faces[a.face])[0] : ab), zone: a.zone || 'hand', alt: a.alt });
+      if (o.airbent != null && o.zone === 'exile') out.push({ type: 'cast', face: f, ab, zone: 'exile', alt: 'Airbend' }); // 701.65a
       if (mayPlayStatics(s).some(x => x.st.MayPlayDontGrantZonePermissions === 'True')) out.push({ type: 'cast', face: f, ab, zone: home, alt: 'MayPlay' }); // castable checks the permission
       if (d.mode === 'Adventure' && f === 0) out.push({ type: 'cast', face: 0, ab, zone: 'exile', adventure: true }); // 716.3d: not as an Adventure again
     }
@@ -390,7 +391,7 @@ function timingOk(s, seat, o, face) {
 function spellCost(s, o, face, ab, from, alt) {
   const p = ab ? paramsOf(face, ab) : null;
   const altOf = alt && [...kwAltCosts(ch(s, o).keywords), ...def(o.def).faces.flatMap(f => kwAltCosts(f.keywords)), ...ownAltCosts(face)].find(a => a.alt === alt), altCost = altOf?.cost; // disturb: the front face's keyword
-  const parts = altCost ? [...(altOf.withManaCost ? [{ kind: 'mana', syms: [...face.cost || []] }] : []), ...parseCost(altCost)] : p?.Cost ? parseCost(p.Cost) : [{ kind: 'mana', syms: [...face.cost || []] }]; // no mana cost: only reached when cast for free
+  const parts = alt === 'Airbend' ? [{ kind: 'mana', syms: ['2'] }] : altCost ? [...(altOf.withManaCost ? [{ kind: 'mana', syms: [...face.cost || []] }] : []), ...parseCost(altCost)] : p?.Cost ? parseCost(p.Cost) : [{ kind: 'mana', syms: [...face.cost || []] }]; // no mana cost: only reached when cast for free
   const tax = from === 'command' ? 2 * s.cards[o.card].tax : 0; // 903.8
   if (tax) { const m = parts.find(x => x.kind === 'mana'); if (m) m.syms = [...m.syms, String(tax)]; else parts.unshift({ kind: 'mana', syms: [String(tax)] }); }
   return parts;
@@ -1387,7 +1388,7 @@ function actionsOf(s, seat) {
   const p = s.players[seat];
   const may = mayPlayStatics(s);
   const others = may.length ? [...s.exile, ...s.players.filter(x => x !== p).flatMap(x => x.graveyard), ...s.players.map(x => x.library[0]).filter(id => id != null)] : []; // 601.3b: cards you may play from elsewhere (top of a library: Courser of Kruphix)
-  const adventures = s.exile.filter(id => (s.objs[id].onAdventure || s.objs[id].prepareOf != null || s.objs[id].foretold != null || s.objs[id].plotted != null || s.objs[id].warped != null) && s.objs[id].owner === seat && !others.includes(id)); // 716.3d, 723.3c, 702.143a, 702.170d
+  const adventures = s.exile.filter(id => (s.objs[id].onAdventure || s.objs[id].prepareOf != null || s.objs[id].foretold != null || s.objs[id].plotted != null || s.objs[id].warped != null || s.objs[id].airbent != null) && s.objs[id].owner === seat && !others.includes(id)); // 716.3d, 723.3c, 702.143a, 702.170d
   for (const id of [...p.hand, ...p.graveyard, ...s.command.filter(id => s.objs[id].owner === seat), ...others, ...adventures]) {
     const o = faceUp(s.objs[id]);
     for (const opt of spellOptions(s, o)) {
@@ -1396,7 +1397,7 @@ function actionsOf(s, seat) {
         if ((ownLand(s, seat, o) || o.zone !== 'hand' && mayPlay(s, seat, id, may)) && sorceryTime(s, seat) && p.landsPlayed < landLimit(s, seat)) out.push({ type: 'play', id, face: opt.face, label: `${name} spielen` });
       } else if (safe(() => castable(s, seat, o, opt, may))) {
         const f = def(o.def).faces[opt.face], alt = opt.alt ? [...kwAltCosts(ch(s, o).keywords), ...def(o.def).faces.flatMap(x => kwAltCosts(x.keywords)), ...ownAltCosts(f)].find(a => a.alt === opt.alt) : null; // disturb: the front face's keyword
-        const free = opt.alt === 'MayPlay' && (playPermission(s, seat, id, may, true).st.MayPlayWithoutManaCost === 'True' ? 'ohne Manakosten' : 'alternative Kosten');
+        const free = opt.alt === 'Airbend' ? 'für {2}' : opt.alt === 'MayPlay' && (playPermission(s, seat, id, may, true).st.MayPlayWithoutManaCost === 'True' ? 'ohne Manakosten' : 'alternative Kosten');
         out.push({ type: 'cast', id, face: opt.face, ab: opt.ab, ...((alt || free) && { alt: opt.alt }), label: `${name} wirken${alt || free ? ` (${alt?.label || free || 'alternative Kosten'})` : ''}` });
       }
     }
