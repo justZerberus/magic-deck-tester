@@ -1,6 +1,6 @@
 // ChangeZone / ChangeZoneAll: search, tutor, bounce, exile, reanimate (400, 701.23 search).
 import { effect, affectedObjects, affectedPlayers, atEOT, lasting, hooks } from '../ability.js';
-import { amount, valid, defined } from '../eval.js';
+import { amount, valid, defined, compare } from '../eval.js';
 import { move, ZONE } from '../../zones.js';
 import { enterAttacking } from '../../combat.js';
 import { int } from '../../rng.js';
@@ -28,6 +28,11 @@ function destination(s, sa, p, ids) {
   const main = { dest: Z[p.Destination], pos: libPos(p.LibraryPosition) };
   if (!p.DestinationAlternative || !ids.length) return main;
   const alt = { dest: Z[p.DestinationAlternative], pos: libPos(p.LibraryPositionAlternative) };
+  if (p.DestAltSVar) { // "if that land is a Plains, you may … instead": the alternative only when the count holds (MANDATORY: no choice)
+    const sv = p.DestAltSVar.replace(/^MANDATORY /, '');
+    if (!compare(s, sa, amount(s, sa, sv), p.DestAltSVarCompare || 'GE1')) return main;
+    if (sv !== p.DestAltSVar) return alt;
+  }
   const seat = p.AlternativeDecider ? defined(s, sa, p.AlternativeDecider).filter(isPlayerRef).map(seatOf)[0] : s.objs[ids[0]]?.owner ?? sa.ctrl;
   if (seat == null) return main;
   const label = d => (d.dest === 'library' ? `Bibliothek ${d.pos === 'bottom' ? 'unten' : 'oben'}` : ZONE[d.dest]);
@@ -36,6 +41,7 @@ function destination(s, sa, p, ids) {
 }
 
 function moveAll(s, sa, p, ids) {
+  if (p.Unimprint && s.objs[sa.src]) s.objs[sa.src].imprinted = []; // Duplicant: only the newest card stays imprinted
   const { dest, pos } = destination(s, sa, p, ids), out = [], from = [];
   if (p.ForgetOtherRemembered) sa.remembered.length = 0;
   if (p.Duration === 'UntilHostLeavesPlay' && s.objs[sa.src]?.zone !== 'battlefield') return out; // 610.3a/b: it already left
@@ -86,7 +92,8 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames',
-  'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'TargetsWithDefinedController', 'NoShuffle', 'WithMayLook', 'ThisDefinedAndTgts', 'WithTotalCMC'], (s, sa, p) => {
+  'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'TargetsWithDefinedController', 'NoShuffle', 'WithMayLook', 'ThisDefinedAndTgts', 'WithTotalCMC', 'DestAltSVar', 'DestAltSVarCompare', 'Unimprint', 'ImprintLast', 'ChooseFromDefined',
+  'NumCards', 'ChoiceZone', 'Amount'], (s, sa, p) => { // ImprintLast (merged cards), NumCards, ChoiceZone, Amount: Forge ignores them here
   // shortcut: OriginAlternative zones are always searched together with Origin (Forge asks first), fine for "library and/or graveyard"
   const origins = [...zones(p.Origin), ...zones(p.OriginAlternative)];
   const targetsPlayers = p.ValidTgts && (sa.targets[sa.cur] || []).some(isPlayerRef);
@@ -111,7 +118,8 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
     const each = p.ChangeType?.startsWith('EACH ') ? p.ChangeType.slice(5).split(' & ') : null; // "a Forest card and a Plains card": one of each, in order (Forge)
     const fits = (id, type) => valid(s, id, type, { ...sa, ctrl: seat });
     const top4 = searching != null && playerKeywords(s, searching).includes('LimitSearchLibrary'); // Aven Mindcensor: "searches the top four cards of that library instead"
-    const cands = origins.flatMap(z => (z === 'library' && top4 ? s.players[seat].library.slice(0, 4) : ['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
+    const cands = p.ChooseFromDefined ? defined(s, sa, p.ChooseFromDefined).filter(id => origins.includes(s.objs[id]?.zone)) // "put one of them onto the battlefield"
+      : origins.flatMap(z => (z === 'library' && top4 ? s.players[seat].library.slice(0, 4) : ['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
       .filter(id => !p.ChangeType || (each ? each.some(type => fits(id, type)) : fits(id, p.ChangeType)));
     const n = Math.min(p.ChangeNum === 'All' || p.ChangeNum === 'Any' ? cands.length : amount(s, sa, p.ChangeNum ?? 1), cands.length);
     const hidden = origins.includes('library') || origins.includes('hand');

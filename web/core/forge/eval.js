@@ -181,7 +181,7 @@ function party(s, seat) {
   return go(0);
 }
 
-function compare(s, sa, v, rhs) {
+export function compare(s, sa, v, rhs) {
   const m = rhs.match(/^(EQ|NE|LT|LE|GT|GE)(.+)$/);
   return m ? CMP[m[1]](v, amount(s, sa, m[2])) : false;
 }

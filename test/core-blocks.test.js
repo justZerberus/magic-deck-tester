@@ -4486,3 +4486,30 @@ test('blocks: PutCounter RememberPut (Fangs of Kalonia: then double) and Counter
   g = toStep(g, 0, 'upkeep');
   assert.deepEqual(['Grizzly Bears', 'Hill Giant', 'Canopy Gargantuan'].map(n => g.objs[find(g, n)].counters?.P1P1 || 0), [2, 3, 0]);
 });
+
+test('blocks: ChangeZone ChooseFromDefined (Colossal Grave-Reaver), DestAltSVar (Emeria Shepherd: battlefield only off a Plains), Unimprint (Duplicant)', () => {
+  let s = table([{ hand: ['Colossal Grave-Reaver'], library: ['Grizzly Bears', 'Forest', 'Hill Giant', 'Island'] }, {}], { step: 'main1' });
+  move(s, find(s, 'Colossal Grave-Reaver'), 'battlefield');
+  s = untilAsk(s);
+  assert.equal(s.decision.ask.options.length, 2, 'one of the milled creature cards');
+  s = resolve(answer(s, [find(s, 'Hill Giant', 'graveyard')]));
+  assert.ok(find(s, 'Hill Giant', 'battlefield'));
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
+
+  const shepherd = land => {
+    let e = table([{ hand: [land], battlefield: ['Emeria Shepherd'], graveyard: ['Grizzly Bears'] }, {}], { step: 'main1' });
+    e = act(e, 0, legalActions(e, 0).find(a => a.type === 'play'));
+    const prompts = [];
+    while (e.decision || e.stack.length) { if (e.decision) prompts.push(e.decision.ask.kind); e = e.decision ? answer(e, e.decision.ask.kind === 'mode' ? [1] : e.decision.ask.default) : pass(e); }
+    return [e.battlefield.some(id => ch(e, e.objs[id]).name === 'Grizzly Bears') ? 'battlefield' : 'hand', prompts.includes('mode')];
+  };
+  assert.deepEqual(shepherd('Plains'), ['battlefield', true]);
+  assert.deepEqual(shepherd('Forest'), ['hand', false]);
+
+  let d = table([{ hand: ['Duplicant'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  move(d, find(d, 'Duplicant'), 'battlefield');
+  d = resolve(untilAsk(d));
+  const dup = s => ch(s, s.objs[find(s, 'Duplicant', 'battlefield')]);
+  assert.ok(find(d, 'Hill Giant', 'exile'));
+  assert.deepEqual([dup(d).p, dup(d).t], [3, 3]);
+});
