@@ -35,7 +35,7 @@ export function Toasts() {
 }
 
 // Token art: tokens made from card text carry no image, so look one up on Scryfall once per kind (kept in localStorage).
-const tokenArt = load('mdt.tokenArt', {}), waiters = {};
+const tokenArt = load('mdt.tokenArt2', {}), waiters = {}; // 2: entries from before the face fix showed the wrong face
 let lookups = Promise.resolve();
 async function findToken(f, colors) {
   const name = `t:token !"${f.name.replace(/"/g, '')}"`, pt = f.power != null ? ` pow=${f.power} tou=${f.toughness}` : '';
@@ -43,7 +43,8 @@ async function findToken(f, colors) {
   for (const q of [...new Set([name + pt + col, name + pt, name])]) {
     const res = await fetch(`https://api.scryfall.com/cards/search?unique=art&order=released&q=${encodeURIComponent(q)}`);
     if (res.ok) {
-      const c = (await res.json()).data[0], img = (c.image_uris || c.card_faces?.[0]?.image_uris)?.normal;
+      const c = (await res.json()).data[0], face = c.card_faces?.find(x => x.name === f.name && x.image_uris); // "Fish // Kraken": the Kraken face
+      const img = (face?.image_uris || c.image_uris || c.card_faces?.[0]?.image_uris)?.normal;
       if (img) return img;
     } else if (res.status !== 404) throw new Error(`Scryfall ${res.status}`);
     await new Promise(r => setTimeout(r, 100));
@@ -59,7 +60,7 @@ export function useTokenImage(f, colors) {
     const w = (waiters[k] ||= new Set()), me = () => rerender(n => n + 1);
     w.add(me);
     if (w.size === 1) {
-      lookups = lookups.then(() => findToken(f, colors)).then(url => { tokenArt[k] = url; save('mdt.tokenArt', tokenArt); }, () => {}) // offline: try next time
+      lookups = lookups.then(() => findToken(f, colors)).then(url => { tokenArt[k] = url; save('mdt.tokenArt2', tokenArt); }, () => {}) // offline: try next time
         .then(() => { waiters[k]?.forEach(fn => fn()); delete waiters[k]; });
     }
     return () => w.delete(me);

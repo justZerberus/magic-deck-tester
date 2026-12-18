@@ -106,7 +106,7 @@ function Order({ v, q, answer }) {
   const [list, setList] = useState(q.default || q.options.map(o => o.i ?? o));
   const label = r => { const o = q.options.find(x => same(x.i ?? x, r)); return o?.label ?? nameOf(v, r); };
   const up = i => { const l = [...list]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; setList(l); };
-  return html`<ol class="order">${list.map((r, i) => html`<li key=${r}><span class="grow"><${Text} t=${label(r)} /></span>
+  return html`<ol class="order">${list.map((r, i) => html`<li key=${r}>${v.objs[r] ? html`<${CardView} v=${v} id=${r} />` : ''}<span class="grow"><${Text} t=${label(r)} /></span>
     <button class="small" disabled=${i === 0} onClick=${() => up(i)}>▲</button></li>`)}</ol>
     <${Confirm} onClick=${() => answer(list)}>Bestätigen</${Confirm}>`;
 }
