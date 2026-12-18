@@ -4302,3 +4302,18 @@ test('blocks: Planetarium of Wan Shi Tong (after a scry, may cast the top card f
   s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Opt') }));
   assert.ok(find(s, 'Hill Giant', 'library'), 'only once each turn');
 });
+
+test('blocks: statics off the battlefield (AffectedZone$ Stack: Abaddon grants cascade to spells; All: Leyline of Transformation types library cards for Leaf-Crowned Elder)', () => {
+  let s = table([{ hand: ['Grizzly Bears', 'Hill Giant'], battlefield: ['Abaddon the Despoiler', 'Forest', 'Forest', ...lands('Mountain', 4)], library: ['Island', 'Shock', 'Island', 'Island'] }, {}], { step: 'main1' });
+  loseLife(s, 1, 3);
+  s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') }));
+  assert.ok(find(s, 'Shock', 'graveyard'), 'cascade into Shock (mana value 2 <= 3 life lost)');
+  s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Hill Giant') }));
+  assert.equal(s.exile.length, 0, 'Hill Giant (mana value 4) has no cascade');
+
+  s = table([{ battlefield: ['Leyline of Transformation', 'Leaf-Crowned Elder'], library: ['Thassa, God of the Sea', 'Island', 'Island'] }, { library: lands('Island', 3) }], { step: 'main1' });
+  s.objs[find(s, 'Leyline of Transformation')].chosen = { type: 'Treefolk' };
+  assert.ok(ch(s, s.objs[find(s, 'Thassa, God of the Sea', 'library')]).subtypes.includes('Treefolk'), 'a creature card in the library has the chosen type');
+  s = toStep(s, 0, 'draw');
+  assert.ok(find(s, 'Thassa, God of the Sea', 'battlefield'), 'kinship: shares Treefolk only through the Leyline');
+});

@@ -200,10 +200,10 @@ export function combatPower(s, id) {
 }
 support('static:CombatDamageToughness', 'static:CombatDamageToughness.ValidCard');
 
-/** Does a Continuous static affect the battlefield object id? */
+/** Does a Continuous static affect object id? AffectedZone$ (default Battlefield; All = every zone): "spells you cast have cascade" (Abaddon), "creature cards you own that aren't on the battlefield" (Leyline of Transformation). */
 function affects(s, { st, sa }, id) {
-  // shortcut: AffectedZone$ All only reaches the battlefield (Maskwood Nexus: not the cards in hand or library), extend when a card needs it
-  if (st.AffectedDefined ? !defined(s, sa, st.AffectedDefined).includes(id) : !st.Affected || (st.AffectedZone && !['Battlefield', 'All'].includes(st.AffectedZone))) return false;
+  const zone = s.objs[id]?.zone;
+  if (st.AffectedDefined ? !defined(s, sa, st.AffectedDefined).includes(id) : !st.Affected || !(st.AffectedZone || 'Battlefield').split(',').some(z => z === 'All' || z.toLowerCase() === zone)) return false;
   return !st.Affected || valid(s, id, st.Affected, sa);
 }
 const affectedBy = (s, x) => s.battlefield.filter(id => affects(s, x, id));
@@ -213,8 +213,9 @@ layers.apply = (s, o, c) => {
   const memo = !busy && frozen?.s === s ? frozen.ch : null;
   if (memo?.has(o)) return memo.get(o);
   const mods = [];
-  if (!busy && o.zone === 'battlefield') {
+  if (!busy) {
     for (const x of activeStatics(s, 'Continuous')) {
+      if (o.zone !== 'battlefield' && !x.st.AffectedZone) continue; // cheap: most statics only reach the battlefield
       busy++;
       // AffectedX: an amount counted from the affected object ("+2/+0 for each Equipment attached to it")
       try { if (affects(s, x, o.id)) mods.push({ ts: x.src.ts, mod: modOf(s, Object.values(x.st).includes('AffectedX') ? { ...x.sa, src: o.id } : x.sa, x.st) }); } catch { /* unsupported part: skipped */ } finally { busy--; }
