@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
 import { cantUntap, skipsStep, skipsExtraTurn } from './replace.js';
-import { activationLimit, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
+import { activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -181,7 +181,7 @@ function nextStep(s) {
   const t = s.turn;
   const inCombat = ['begincombat', 'attackers', 'blockers', 'firststrike', 'damage'].includes(t.step);
   // 500.4; firebending: until end of combat; persistent mana: until end of turn
-  for (const p of s.players) { p.pool = emptyPool(); p.restricted = (p.restricted || []).filter(r => (r.eot && t.step !== 'cleanup') || (inCombat && r.combat)); }
+  for (const [i, p] of s.players.entries()) { const keep = keptMana(s, i), pool = emptyPool(); for (const c of keep) pool[c] = p.pool[c] || 0; p.pool = pool; p.restricted = (p.restricted || []).filter(r => (r.eot && t.step !== 'cleanup') || (inCombat && r.combat)); }
   if (t.step === 'endcombat') { s.combat = null; endEffects(s, 'combat'); } // 511.3
   const noAttackers = () => !s.combat || !Object.keys(s.combat.attackers).length;
   const skip = n => ['blockers', 'firststrike', 'damage'].includes(n) && noAttackers() || (n === 'firststrike' && !anyFirstStrike(s)) || skipsStep(s, n); // 508.8, 510.4, 614.1b

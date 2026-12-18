@@ -4368,3 +4368,12 @@ test('blocks: keywords granted to spells count while casting (Chief Engineer: co
   s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') }));
   assert.ok(find(s, 'Lightning Bolt', 'exile'), '702.88a: exiled instead of the graveyard');
 });
+
+test('blocks: UnspentMana (500.4 exception: Omnath keeps green mana as steps end, other colors empty)', () => {
+  let s = table([{ battlefield: ['Omnath, Locus of Mana'] }, {}], { step: 'main1' });
+  s.players[0].pool = { ...s.players[0].pool, G: 3, R: 2 };
+  s = toStep(s, 0, 'main2');
+  assert.equal(s.players[0].pool.G, 3);
+  assert.equal(s.players[0].pool.R, 0);
+  assert.equal(ch(s, s.objs[find(s, 'Omnath, Locus of Mana')]).p, 4, '1/1 + green mana in your pool (Count$ManaPool)');
+});

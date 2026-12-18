@@ -132,6 +132,12 @@ export const activationLimit = (s, seat, o, kind) => Math.max(1, ...activeStatic
   .map(({ st }) => +st.MinLimit || 0));
 support('static:Activations', ...['ValidCard', 'ValidSA', 'ValidPlayer', 'MinLimit'].map(k => `static:Activations.${k}`), 'valid:Boast', 'valid:PowerUp');
 
+/** 500.4: the mana symbols seat doesn't lose as steps and phases end (UnspentMana: Omnath, Electro; no ManaType$: all, Upwelling). */
+const MANA_TYPES = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Colorless: 'C' };
+export const keptMana = (s, seat) => new Set(activeStatics(s, 'UnspentMana').filter(({ st, sa }) => !st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa))
+  .flatMap(({ st }) => (st.ManaType ? st.ManaType.split(',').map(t => MANA_TYPES[t.trim()]) : Object.values(MANA_TYPES))));
+support('static:UnspentMana', 'static:UnspentMana.ValidPlayer', 'static:UnspentMana.ManaType');
+
 /** "Damage can't be prevented" (Forge CantPreventDamage): for this damage event {src, target, combat}? (615.12) */
 export const cantPrevent = (s, d) => !!d.noPrevent || activeStatics(s, 'CantPreventDamage').some(({ st, sa }) => (!st.IsCombat || (st.IsCombat === 'True') === !!d.combat)
   && (!st.ValidSource || valid(s, d.src, st.ValidSource, sa)) && (!(st.Affected || st.ValidTarget) || valid(s, d.target, st.Affected || st.ValidTarget, sa)));
