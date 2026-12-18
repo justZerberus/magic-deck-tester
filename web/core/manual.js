@@ -75,6 +75,15 @@ export function applyEdits(s, seat, edits) {
   }
 }
 
+const NUM = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+/** Library cards the text lets the player see: all for "search your library", the top N for "top card"/"top N cards", else none (Commander Spock). */
+export function libraryShown(s, seat, text) {
+  const lib = s.players[seat].library;
+  if (/search/i.test(text)) return [...lib];
+  const m = text.match(/top (\w+ )?cards? of (?:your|their|his or her) library/i);
+  return m ? lib.slice(0, m[1] ? NUM[m[1].trim().toLowerCase()] ?? (+m[1] || 0) : 1) : []; // shortcut: "top X cards" shows none, the player counts by hand
+}
+
 /**
  * Ask the controller to do part of an effect by hand. p: the ability node (its description is shown), why: what the
  * engine is missing, auto: the engine can try it itself (best effort; bots and dummies take that).
@@ -85,7 +94,7 @@ export function manual(s, sa, p, why = [], auto = false) {
   const text = String(p?.SpellDescription || p?.StackDescription || face?.text || '').replace(/CARDNAME|NICKNAME/g, d?.name ?? '');
   for (let i = 0; i < 100; i++) { // each answer is one batch of edits; 100 batches end it
     const v = ask(s, { seat, kind: 'manual', prompt: `${d?.name ?? '?'}: von Hand ausführen`, text, why, auto, src: sa.src ?? null,
-      reveal: /librar/i.test(text) ? [...s.players[seat].library] : [], default: auto ? 'auto' : true, // for "search your library" by hand
+      reveal: libraryShown(s, seat, text), default: auto ? 'auto' : true,
       validate: v => (v === true || (auto && v === 'auto') ? null : editError(s, seat, v)) });
     if (v === 'auto') return true;
     if (v === true) return false;

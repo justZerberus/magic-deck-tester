@@ -4317,3 +4317,17 @@ test('blocks: statics off the battlefield (AffectedZone$ Stack: Abaddon grants c
   s = toStep(s, 0, 'draw');
   assert.ok(find(s, 'Thassa, God of the Sea', 'battlefield'), 'kinship: shares Treefolk only through the Leyline');
 });
+
+test('blocks: Play ForgetPlayed (Commander Spock: a card cast off the top is not drawn too); by hand, only what the text shows of the library', async () => {
+  const { libraryShown } = await import('../web/core/manual.js');
+  for (const [top, where] of [['Grizzly Bears', 'battlefield'], ['Hill Giant', 'hand']]) {
+    let s = table([{ hand: ['Commander Spock'], battlefield: ['Forest', 'Plains'], library: [top, 'Island', 'Island'] }, {}], { step: 'main1' });
+    move(s, find(s, 'Commander Spock'), 'battlefield');
+    s = drain(s);
+    assert.ok(find(s, top, where), `${top}: ${where}`);
+    assert.equal(s.players[0].hand.length, where === 'hand' ? 1 : 0, 'drawn only if it stayed on top');
+  }
+  const s = table([{ library: ['Island', 'Island', 'Island', 'Island', 'Island'] }, {}]);
+  assert.deepEqual(['Search your library for a card.', 'Reveal the top card of your library.', 'Look at the top three cards of your library.', 'Look at the top X cards of your library.', 'Draw a card.']
+    .map(t => libraryShown(s, 0, t).length), [5, 1, 3, 0, 0]);
+});
