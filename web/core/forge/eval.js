@@ -9,7 +9,8 @@ import { isTypeWord, isCreatureType, def } from '../db.js';
 import { identity } from '../mana.js';
 
 const COLORS = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
-const OBJECT_WORDS = { Card: () => true, Object: () => true, Any: () => true, Permanent: (o, c) => o.zone === 'battlefield' || ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker'].some(t => c.types.includes(t)), Spell: o => o.zone === 'stack' && !o.ability, Effect: o => !!o.effect }; // Permanent elsewhere: a permanent card (110.4)
+const OBJECT_WORDS = { Card: () => true, Object: () => true, Any: () => true, Permanent: (o, c) => o.zone === 'battlefield' || ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker'].some(t => c.types.includes(t)), Spell: o => o.zone === 'stack' && !o.ability, Effect: o => !!o.effect,
+  Activated: o => !!o.ability && !o.trigger, Triggered: o => !!o.trigger }; // abilities on the stack (Summary Dismissal: "counter all abilities") // Permanent elsewhere: a permanent card (110.4)
 export const CMP = { EQ: (a, b) => a === b, NE: (a, b) => a !== b, LT: (a, b) => a < b, LE: (a, b) => a <= b, GT: (a, b) => a > b, GE: (a, b) => a >= b };
 
 /** What the source chose ("choose a creature type/color/player/card"): kept on the object, or on the running ability if it is gone. */
@@ -311,7 +312,7 @@ export function valid(s, ref, expr, sa) {
       continue;
     }
     if (['Player', 'Opponent', 'You', 'OppNonTriggeredTarget'].includes(head)) continue;
-    if (DEFINED_HEADS[head]) { // "Remembered.sameName": a card with the same name as that one; "Targeted.Equipment": that object, if it is one
+    if (DEFINED_HEADS[head] && !(head === 'Triggered' && s.objs[ref]?.ability)) { // "Remembered.sameName": a card with the same name as that one; "Targeted.Equipment": that object, if it is one
       const [lki, now] = DEFINED_HEADS[head], rest = props.filter(p => p !== 'sameName' && p !== '');
       const ok = props.includes('sameName') ? valid(s, ref, `Card.${[`sameName ${lki}`, ...rest].join('+')}`, sa)
         : defined(s, sa, now).map(String).includes(String(ref)) && valid(s, ref, rest.length ? `Card.${rest.join('+')}` : 'Card', sa);

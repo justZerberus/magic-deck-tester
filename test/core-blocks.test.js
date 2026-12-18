@@ -4331,3 +4331,12 @@ test('blocks: Play ForgetPlayed (Commander Spock: a card cast off the top is not
   assert.deepEqual(['Search your library for a card.', 'Reveal the top card of your library.', 'Look at the top three cards of your library.', 'Look at the top X cards of your library.', 'Draw a card.']
     .map(t => libraryShown(s, 0, t).length), [5, 1, 3, 0, 0]);
 });
+
+test('blocks: "Activated"/"Triggered" name abilities on the stack (Summary Dismissal counters all abilities)', () => {
+  let s = table([{ hand: ['Summary Dismissal'], battlefield: ['Planetarium of Wan Shi Tong', ...lands('Island', 5)], library: lands('Island', 5) }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Planetarium of Wan Shi Tong')));
+  const ab = s.stack.at(-1);
+  assert.ok(valid(s, ab, 'Activated', { ctrl: 0, svars: {} }) && !valid(s, ab, 'Triggered', { ctrl: 0, svars: {} }));
+  s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Summary Dismissal') }));
+  assert.ok(!s.log.some(l => /Hellsicht/.test(l)), 'the scry ability was countered');
+});
