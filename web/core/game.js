@@ -683,7 +683,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
     noteModes(s, src ?? so.id, root, so.modes);
   }
   if (hasX(parts)) {
-    const max = xMax(s, seat, parts, src, so.ability ? null : so.id), tree = treeOf(so);
+    const tree = treeOf(so), cap = tree[0]?.p?.XMax, max = Math.min(xMax(s, seat, parts, src, so.ability ? null : so.id), cap ? amount(s, runtime(s, so), cap) : Infinity); // "X can't be greater than …"
     const fits = x => !tree.some(n => xTargets(n.p)) || targetsAvailable(s, runtime(s, { ...so, x }), face, tree);
     const min = parts.some(x => x.kind === 'XMin1') ? 1 : 0, xs = Array.from({ length: max + 1 }, (_, i) => i).filter(x => x >= min && fits(x));
     if (!xs.length) throw new Illegal('Für kein X gibt es ein gültiges Ziel.');

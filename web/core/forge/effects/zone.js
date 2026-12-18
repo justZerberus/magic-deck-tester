@@ -86,7 +86,7 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames',
-  'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'TargetsWithDefinedController', 'NoShuffle', 'WithMayLook', 'ThisDefinedAndTgts'], (s, sa, p) => {
+  'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'TargetsWithDefinedController', 'NoShuffle', 'WithMayLook', 'ThisDefinedAndTgts', 'WithTotalCMC'], (s, sa, p) => {
   // shortcut: OriginAlternative zones are always searched together with Origin (Forge asks first), fine for "library and/or graveyard"
   const origins = [...zones(p.Origin), ...zones(p.OriginAlternative)];
   const targetsPlayers = p.ValidTgts && (sa.targets[sa.cur] || []).some(isPlayerRef);
@@ -118,6 +118,8 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
     const min = p.AnyNumber || p.ChangeNum === 'Any' ? 0 : p.Mandatory || !hidden ? n : 0;
     const share = p.ShareLandType === 'True' ? ids => ids.length < 2 || ch(s, s.objs[ids[0]]).subtypes.some(t => ids.every(id => ch(s, s.objs[id]).subtypes.includes(t))) : null;
     const names = v => new Set(v.map(id => ch(s, s.objs[id]).name)).size === v.length;
+    const cap = p.WithTotalCMC ? amount(s, sa, p.WithTotalCMC) : false, mv = v => v.reduce((a, id) => a + ch(s, s.objs[id]).cmc, 0); // "with total mana value 4 or less": up to n
+    const capped = v => v.reduce((a, id) => (mv([...a, id]) <= cap ? [...a, id] : a), []);
     let pick;
     if (each) {
       pick = [];
@@ -126,9 +128,10 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
         if (opts.length) pick.push(...ask(s, { seat: chooser, kind: 'choose', prompt: `${type}: 1 wählen`, options: opts, min: p.Mandatory || !hidden ? 1 : 0, max: 1, default: pickDefault(s, opts, 1) }));
       }
     } else if (p.AtRandom) { const left = [...cands]; pick = Array.from({ length: n }, () => left.splice(int(s, left.length), 1)[0]); }
-    else pick = ask(s, { seat: chooser, kind: 'choose', prompt: `${p.ChangeTypeDesc || p.ChangeType || 'Karte'}: ${n} wählen`, options: cands, min, max: n,
-      default: share ? sameName(s, cands, n) : pickDefault(s, cands, p.DifferentNames ? Math.min(n, new Set(cands.map(id => ch(s, s.objs[id]).name)).size) : n), // distinct names come first
-      validate: v => (share && !share(v) ? 'Die Karten müssen einen Landtyp gemeinsam haben' : p.DifferentNames && !names(v) ? 'Die Karten müssen verschiedene Namen haben' : null) });
+    else pick = ask(s, { seat: chooser, kind: 'choose', prompt: `${p.ChangeTypeDesc || p.ChangeType || 'Karte'}: ${n} wählen`, options: cands, min: cap === false ? min : 0, max: n,
+      default: share ? sameName(s, cands, n) : cap !== false ? capped(pickDefault(s, cands, cands.length)).slice(0, n) : pickDefault(s, cands, p.DifferentNames ? Math.min(n, new Set(cands.map(id => ch(s, s.objs[id]).name)).size) : n), // distinct names come first
+      validate: v => (share && !share(v) ? 'Die Karten müssen einen Landtyp gemeinsam haben' : p.DifferentNames && !names(v) ? 'Die Karten müssen verschiedene Namen haben'
+        : cap !== false && mv(v) > cap ? `Zusammen höchstens Manawert ${cap}` : null) });
     const searched = origins.includes('library') && p.Shuffle !== 'False' && !p.NoShuffle; // 701.23a
     if (searched && Z[p.Destination] === 'library') shuffleLibrary(s, seat); // "then shuffle and put that card on top": shuffle first
     s.searching = searching; // the cards found: FoundSearchingLibrary$ replacements
@@ -195,7 +198,7 @@ effect('Discover', ['Num', 'Defined', 'RememberDiscovered'], (s, sa, p) => {
 });
 
 effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
-  'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed'], (s, sa, p) => {
+  'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed', 'Tapped'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     const want = amount(s, sa, p.Amount ?? 1), found = [], rest = [];
     for (const id of [...s.players[seat].library]) { if (found.length >= want) break; (valid(s, id, p.Valid, sa) ? found : rest).push(id); }
@@ -204,7 +207,7 @@ effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedD
     if (p.RememberRevealed) sa.remembered.push(...rest, ...found);
     const imprint = n => { if (n && p.ImprintRevealed === 'True' && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(n.id); }; // "then put the exiled cards …"
     for (const id of found) { // without FoundDestination the card stays on top for the next part (Forge)
-      const n = p.FoundDestination ? move(s, id, Z[p.FoundDestination], { by: sa.src }) : s.objs[id];
+      const n = p.FoundDestination ? move(s, id, Z[p.FoundDestination], { by: sa.src, tapped: p.Tapped === 'True' }) : s.objs[id];
       if (n && p.RememberFound) sa.remembered.push(n.id);
       imprint(n);
     }

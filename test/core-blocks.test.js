@@ -4386,3 +4386,76 @@ test('blocks: "whenever another creature enters, deal 2 damage to it" hits the p
   s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Hill Giant') }));
   assert.equal(s.objs[find(s, 'Hill Giant', 'battlefield')].damage, 2);
 });
+
+test('blocks: RememberPeeked (Planar Genesis: a land from the top four onto the battlefield tapped, the rest to the bottom)', () => {
+  let s = table([{ hand: ['Planar Genesis'], battlefield: [...lands('Forest', 1), ...lands('Island', 1)], library: ['Grizzly Bears', 'Forest', 'Shock', 'Hill Giant', 'Swamp'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Planar Genesis') });
+  s = untilAsk(s);
+  assert.equal(s.decision.ask.options.length, 4, 'chooses among the four peeked cards');
+  const forest = s.players[0].library[1];
+  s = resolve(answer(s, [forest]));
+  const forests = s.battlefield.map(id => s.objs[id]).filter(o => ch(s, o).name === 'Forest');
+  assert.ok(forests.length === 2 && forests.every(o => o.tapped), 'the chosen land entered tapped');
+  assert.equal(s.players[0].library[0], find(s, 'Swamp', 'library'), 'the rest went to the bottom');
+  assert.equal(s.players[0].library.length, 4);
+});
+
+test('blocks: RememberedLKI$Valid (Winds of Abandon: the controller of the exiled creature fetches a basic land tapped)', () => {
+  let s = table([{ hand: ['Winds of Abandon'], battlefield: lands('Plains', 2) }, { battlefield: ['Grizzly Bears'], library: ['Forest', 'Shock'] }], { step: 'main1' });
+  s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Winds of Abandon') })); // the only target is chosen for you
+  assert.ok(find(s, 'Grizzly Bears', 'exile'));
+  const forest = s.objs[find(s, 'Forest', 'battlefield')];
+  assert.equal(forest.ctrl, 1);
+  assert.ok(forest.tapped);
+});
+
+test('blocks: ChooseType as a land enters (Multiversal Passage: chosen basic type, pay 2 life or it enters tapped)', () => {
+  let s = table([{ hand: ['Multiversal Passage'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'play'));
+  assert.equal(s.decision.ask.kind, 'mode');
+  s = answer(s, [s.decision.ask.options.findIndex(o => o.label === 'Island')]);
+  while (s.decision && s.decision.ask.kind !== 'yesno') s = answerDefault(s);
+  s = settle(answer(s, true));
+  const o = s.objs[find(s, 'Multiversal Passage', 'battlefield')];
+  assert.ok(ch(s, o).subtypes.includes('Island'));
+  assert.equal(s.players[0].life, 38);
+  assert.ok(!o.tapped);
+});
+
+test('blocks: DigUntil Tapped and XMax (Open the Way: X at most the number of players, lands enter tapped)', () => {
+  let s = table([{ hand: ['Open the Way'], battlefield: lands('Forest', 6), library: ['Grizzly Bears', 'Mountain', 'Shock', 'Island', 'Swamp'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Open the Way') });
+  assert.equal(s.decision.ask.max, 2, 'two players');
+  s = resolve(answer(s, 2));
+  for (const n of ['Mountain', 'Island']) assert.ok(s.objs[find(s, n, 'battlefield')].tapped);
+  assert.ok(find(s, 'Swamp', 'library'));
+  assert.deepEqual(s.players[0].library.slice(1).map(id => ch(s, s.objs[id]).name).sort(), ['Grizzly Bears', 'Shock']);
+});
+
+test('blocks: Count$NonCombatDamageThisTurn (Temple of Power: red sources you control, any target)', () => {
+  let s = table([{ hand: ['Lightning Bolt', 'Shock'], battlefield: ['Ojer Axonil, Deepest Might', ...lands('Mountain', 2)] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const count = s => amount(s, { src: find(s, 'Ojer Axonil, Deepest Might'), ctrl: 0 }, 'Count$NonCombatDamageThisTurn Card.Red+YouCtrl Any');
+  s = resolve(answer(act(s, 0, { type: 'cast', id: find(s, 'Shock') }), [find(s, 'Grizzly Bears')]));
+  assert.equal(count(s), 2);
+  s = resolve(answer(act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') }), ['p1']));
+  assert.equal(count(s), 6, 'Ojer turns 3 into its power 4 against an opponent');
+  assert.equal(s.players[1].life, 36);
+});
+
+test('blocks: WithTotalCMC (Lively Dirge: up to two creatures with total mana value 4 or less)', () => {
+  let s = table([{ hand: ['Lively Dirge'], battlefield: lands('Swamp', 4), graveyard: ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lively Dirge') });
+  s = answer(s, [s.decision.ask.options.findIndex(o => /graveyard to the battlefield/.test(o.label))]);
+  s = untilAsk(s);
+  assert.equal(s.decision.ask.kind, 'choose');
+  assert.throws(() => answer(s, [find(s, 'Grizzly Bears'), find(s, 'Hill Giant')]), /Manawert 4/);
+  s = resolve(answer(s, [find(s, 'Grizzly Bears'), find(s, 'Llanowar Elves')]));
+  for (const n of ['Grizzly Bears', 'Llanowar Elves']) assert.ok(find(s, n, 'battlefield'));
+  assert.ok(find(s, 'Hill Giant', 'graveyard'));
+});
+
+test('blocks: TopLibrary_ with a dotted property (Improvising Aerialist: the top creature card without flying)', () => {
+  const s = table([{ battlefield: ['Improvising Aerialist'], library: ['Forest', 'Serra Angel', 'Grizzly Bears', 'Hill Giant'] }, {}]);
+  const ok = n => valid(s, find(s, n, 'library'), 'Creature.YouOwn+TopLibrary_Creature.withoutFlying', { ctrl: 0, src: find(s, 'Improvising Aerialist') });
+  assert.deepEqual(['Serra Angel', 'Grizzly Bears', 'Hill Giant'].map(ok), [false, true, false]);
+});

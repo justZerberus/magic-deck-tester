@@ -130,7 +130,7 @@ function prominent(s, seat, opts, of) {
 }
 
 support(...Object.keys(TYPE_LISTS).map(t => `typelist:${t}`));
-effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes'], (s, sa, p) => {
+effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes', 'ETB'], (s, sa, p) => {
   let opts = p.ValidTypes ? p.ValidTypes.split(',').map(x => x.trim()) : TYPE_LISTS[p.Type.trim()]?.();
   if (!opts) throw new Error(`Typ-Auswahl nicht unterstützt: ${p.Type}`);
   if (p.InvalidTypes) opts = opts.filter(t => !p.InvalidTypes.split(',').includes(t));
