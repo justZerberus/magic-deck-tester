@@ -6,6 +6,7 @@ import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
 import { ch, thisTurn } from '../web/core/state.js';
 import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill, sacrifice } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
+import { sba } from '../web/core/sba.js';
 import { valid, amount, defined } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
 import { cantAttack, goadedBy, maxHandSize, convertMana } from '../web/core/statics.js';
@@ -4768,4 +4769,20 @@ test('blocks: speed (702.179: start your engines gives speed 1, +1 once each of 
   s.players[0].speed = 4;
   assert.ok(ch(s, s.objs[find(s, 'Burnout Bashtronaut')]).keywords.includes('Double Strike'), 'max speed');
   assert.equal(amount(s, { ctrl: 0, src: null, svars: {} }, 'Count$YourSpeed'), 4);
+});
+
+test('blocks: soulbond pairs on entering and unpairs once one leaves (702.95a, 702.95e, Wolfir Silverheart)', () => {
+  let s = table([{ hand: ['Wolfir Silverheart', 'Grizzly Bears'], battlefield: ['Llanowar Elves', ...lands('Forest', 7)] }, {}], { step: 'main1' });
+  s = untilAsk(act(s, 0, { type: 'cast', id: find(s, 'Wolfir Silverheart') }));
+  assert.match(s.decision.ask.prompt, /Seelenbund/);
+  s = resolve(answer(s, [find(s, 'Llanowar Elves')]));
+  const pt = name => { const c = ch(s, s.objs[find(s, name)]); return `${c.p}/${c.t}`; };
+  assert.equal(pt('Llanowar Elves'), '5/5', 'paired: +4/+4');
+  assert.equal(pt('Wolfir Silverheart'), '8/8');
+  destroy(s, find(s, 'Llanowar Elves'));
+  sba(s);
+  assert.equal(pt('Wolfir Silverheart'), '4/4', 'unpaired once its partner left');
+  s = untilAsk(act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') }));
+  s = resolve(answer(s, [find(s, 'Wolfir Silverheart')]));
+  assert.equal(pt('Grizzly Bears'), '6/6', 'another creature entering pairs with the unpaired Silverheart');
 });

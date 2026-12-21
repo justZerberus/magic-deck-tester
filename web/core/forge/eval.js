@@ -103,6 +103,8 @@ const PROPS = {
   AttachedTo: (s, o, c, sa, arg) => o.attachedTo != null && (arg ? !isPlayerRef(o.attachedTo) && valid(s, o.attachedTo, arg, sa) : o.attachedTo === sa.src), // "AttachedTo Creature"
   AdventureCard: (s, o) => def(o.def)?.mode === 'Adventure', // 715
   Equipped: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Equipment')),
+  Paired: (s, o) => o.pairedWith != null, // 702.95
+  PairedWith: (s, o, c, sa) => o.pairedWith != null && o.pairedWith === sa.src,
   Enchanted: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Aura')),
   IsTriggerRemembered: (s, o, c, sa) => (sa.remembered || []).some(r => String(r) === String(o.id)), // a delayed trigger's remembered objects (its ctx)
   sharesNameWith: (s, o, c, sa, arg) => sharesName(s, o, c, sa, arg),

@@ -35,7 +35,7 @@ const syms = cost => (cost || []).map(String);
 /** Auras and equipment attached to id (303.4, 301.5), and a hover text: what is attached, what it says, the keywords it has now. */
 const attachmentsOf = (v, id) => Object.values(v.objs).filter(x => x.zone === 'battlefield' && x.attachedTo != null && same(x.attachedTo, id));
 const hoverText = (v, o, atts) => [o.copy ? `${o.ch.name} (${o.copy.is}, Kopie von ${o.copy.of})` : o.ch.name, ...atts.map(a => `⚙ ${a.ch.name}: ${a.ch.text}`),
-  o.protector != null ? `Beschützer: ${v.players[o.protector]?.name}` : null, o.ch.keywords.length ? `Schlüsselwörter: ${o.ch.keywords.join(', ')}` : null].filter(Boolean).join('\n');
+  o.protector != null ? `Beschützer: ${v.players[o.protector]?.name}` : null, o.pairedWith != null ? `Gekoppelt mit: ${nameOf(v, o.pairedWith)}` : null, o.ch.keywords.length ? `Schlüsselwörter: ${o.ch.keywords.join(', ')}` : null].filter(Boolean).join('\n');
 
 export function CardView({ v, id, onClick, sel, tag, big, count = 1 }) {
   const o = v.objs[id], c = o?.ch;

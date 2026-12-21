@@ -404,6 +404,17 @@ function proliferate(s, sa, p) {
   }
 }
 
+// 702.95a Soulbond: pair Defined with one creature of ValidCards you control ("you may"); 702.95c: nothing if either isn't valid any more
+effect('Bond', ['Defined', 'ValidCards'], (s, sa, p) => {
+  const ok = id => { const o = s.objs[id]; return o?.zone === 'battlefield' && o.pairedWith == null && o.ctrl === sa.ctrl && is(ch(s, o), 'Creature'); };
+  for (const id of defined(s, sa, p.Defined).filter(ok)) {
+    const with_ = s.battlefield.filter(x => x !== id && ok(x) && valid(s, x, p.ValidCards, sa));
+    const [m] = with_.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `Seelenbund: ${ch(s, s.objs[id]).name} koppeln mit?`, options: with_, min: 0, max: 1, default: [with_[0]] }) : [];
+    if (m == null) continue;
+    s.objs[id].pairedWith = m; s.objs[m].pairedWith = id;
+    log(s, `${ch(s, s.objs[id]).name} und ${ch(s, s.objs[m]).name} sind gekoppelt`);
+  }
+});
 effect('Investigate', ['Num', 'Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p, 'You')) createTokens(s, [{ def: '@c_a_clue_draw', n: amount(s, sa, p.Num ?? 1) }], seat); }); // 701.36a
 
 effect('RemoveFromCombat', ['Defined', 'RememberRemovedFromCombat'], (s, sa, p) => { // 506.4

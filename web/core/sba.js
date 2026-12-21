@@ -26,6 +26,7 @@ export function sba(s) {
     if (o.token && o.zone !== 'battlefield' && o.zone !== 'phased') vanishIds.push(o.id); // 704.5d; 702.26d: phased-out tokens still exist
     if (o.copy && o.zone !== 'stack' && !(o.prepareOf != null && s.objs[o.prepareOf]?.prepared === o.id)) vanishIds.push(o.id); // 704.5e; 723.3c: a prepare copy stays while prepared
   }
+  const unpair = [];
   const legends = new Map(), ascend = new Set();
   let annihilated = false;
   readOnly(s, () => { const noLegend = activeStatics(s, 'IgnoreLegendRule'); for (const id of s.battlefield) {
@@ -45,11 +46,14 @@ export function sba(s) {
     if (c.subtypes.includes('Aura') && (gone(o.attachedTo) || !enchantable(s, o, c))) { (o.bestowed ? unbestow : toGrave).push(id); continue; } // 704.5m; 702.103f: a bestowed Aura stays as a creature
     if ((c.subtypes.includes('Equipment')) && o.attachedTo != null && (!s.objs[o.attachedTo] || !is(ch(s, s.objs[o.attachedTo]), 'Creature'))) o.attachedTo = null; // 704.5n
     if (c.supertypes.includes('Legendary') && !noLegend.some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa))) { const k = `${o.ctrl}|${c.name}`; legends.set(k, [...(legends.get(k) || []), id]); }
+    const pw = o.pairedWith != null && s.objs[o.pairedWith]; // 702.95e: unpaired once either leaves, stops being a creature or changes controller
+    if (o.pairedWith != null && (pw?.zone !== 'battlefield' || pw.ctrl !== o.ctrl || !is(c, 'Creature') || !is(ch(s, pw), 'Creature'))) unpair.push(id);
     const chapters = c.subtypes.includes('Saga') && +(c.keywords.find(k => k.startsWith('Chapter:'))?.split(':')[1] || 0);
     if (chapters && (o.counters?.LORE || 0) >= chapters && !chapterPending(s, id)) toSac.push(id); // 715.4
     const pc = o.counters?.P1P1 || 0, mc = o.counters?.M1M1 || 0; // 704.5q
     if (pc && mc) { const n = Math.min(pc, mc); o.counters.P1P1 -= n; o.counters.M1M1 -= n; annihilated = true; }
   } });
+  for (const id of unpair) { const o = s.objs[id], pw = s.objs[o.pairedWith]; if (pw?.pairedWith === id) delete pw.pairedWith; delete o.pairedWith; }
   for (const seat of ascend) getBlessing(s, seat);
   for (const ids of legends.values()) {
     if (ids.length < 2) continue;
