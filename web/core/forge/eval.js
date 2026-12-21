@@ -82,6 +82,7 @@ const PROPS = {
   Historic: (s, o, c) => c.supertypes.includes('Legendary') || c.types.includes('Artifact') || c.subtypes.includes('Saga'), // 700.6
   ControlledBy: (s, o, c, sa, arg) => controllers(s, sa, arg).includes(o.ctrl),
   OwnedBy: (s, o, c, sa, arg) => valid(s, playerRef(o.owner), arg, sa), // "Card.OwnedBy Opponent.!Active"
+  ProtectedBy: (s, o, c, sa, arg) => o.protector != null && valid(s, playerRef(o.protector), arg, sa), // 310.9e "Battle.ProtectedBy You"
   Self: (s, o, c, sa) => o.id === sa.src,
   ThisTurnCast: (s, o) => (thisTurn(s).cast || []).some(id => id === o.id || current(s, id) === o.id), // "cast this turn": the spell or the permanent it became (Planetarium: once each turn)
   token: (s, o) => !!o.token || (!!o.copy && o.card == null), // 108.2: a copy isn't a card either (Forge: "Instant.!token" = an instant card; Eye of the Storm)
@@ -248,7 +249,7 @@ function cardProp(s, o, c, sa, p) {
 function defenders(s, src) {
   if (!s.combat) return [];
   const at = s.objs[src]?.attachedTo, mine = s.combat.attackers[src] ?? (at != null && !isPlayerRef(at) ? s.combat.attackers[at] : null);
-  return (mine ? [mine.target] : Object.values(s.combat.attackers).map(a => a.target)).filter(t => t != null).map(t => (isPlayerRef(t) ? seatOf(t) : s.objs[t]?.ctrl));
+  return (mine ? [mine.target] : Object.values(s.combat.attackers).map(a => a.target)).filter(t => t != null).map(t => (isPlayerRef(t) ? seatOf(t) : s.objs[t]?.protector ?? s.objs[t]?.ctrl));
 }
 
 const PLAYER_DAMAGE = ['wasDealtDamageThisTurn', 'wasDealtCombatDamageThisTurn', 'wasDealtNonCombatDamageThisTurn', 'wasDealtCombatDamageThisTurnBySource'];

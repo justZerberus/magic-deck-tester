@@ -1,5 +1,5 @@
 // State-based actions (704) and leaving the game (800.4a, 104.3).
-import { ch, is, hasKw, living, log, nextSeat } from './state.js';
+import { ch, is, hasKw, living, log, nextSeat, opponents } from './state.js';
 import { move, vanish, hooks } from './zones.js';
 import { destroy, sacrifice, becomeMonarch } from './ops.js';
 import { ask } from './ask.js';
@@ -14,7 +14,7 @@ const enchantable = (s, o, c) => { const k = c.keywords.find(x => x.startsWith('
 
 /** Perform all applicable state-based actions once, simultaneously (704.3). Returns true if any was performed. */
 export function sba(s) {
-  const lose = [], toGrave = [], toDestroy = [], vanishIds = [], toSac = [], unbestow = [];
+  const lose = [], toGrave = [], toDestroy = [], vanishIds = [], toSac = [], unbestow = [], protect = [];
   for (const p of s.players) {
     if (p.lost) continue;
     if (p.life <= 0) lose.push([p.seat, 'hat 0 oder weniger Leben']); // 704.5a
@@ -37,6 +37,10 @@ export function sba(s) {
     }
     if (is(c, 'Planeswalker') && (o.counters?.LOYALTY || 0) <= 0) { toGrave.push(id); continue; } // 704.5i
     if (is(c, 'Battle') && (o.counters?.DEFENSE || 0) <= 0 && o.counters?.DEFENSE != null) { toGrave.push(id); continue; } // 704.5w
+    if (is(c, 'Battle') && !Object.values(s.combat?.attackers || {}).some(a => a.target === id)) { // 310.11: a protector it may have (310.12a: a Siege's is an opponent)
+      const ok = c.subtypes.includes('Siege') ? opponents(s, o.ctrl) : [o.ctrl];
+      if (!ok.includes(o.protector)) { if (ok.length) protect.push([id, ok]); else { toGrave.push(id); continue; } }
+    }
     const gone = t => t == null || (typeof t === 'string' ? s.players[+t.slice(1)]?.lost !== false : !s.objs[t]);
     if (c.subtypes.includes('Aura') && (gone(o.attachedTo) || !enchantable(s, o, c))) { (o.bestowed ? unbestow : toGrave).push(id); continue; } // 704.5m; 702.103f: a bestowed Aura stays as a creature
     if ((c.subtypes.includes('Equipment')) && o.attachedTo != null && (!s.objs[o.attachedTo] || !is(ch(s, s.objs[o.attachedTo]), 'Creature'))) o.attachedTo = null; // 704.5n
@@ -56,8 +60,13 @@ export function sba(s) {
   const cmdBack = Object.values(s.objs).filter(o => o.cmdReturn);
   for (const id of s.battlefield) delete s.objs[id].deathtouched; // 704.5h looks only since the last check
   const losing = lose.filter(([seat]) => !hooks.cantLose?.(s, seat)); // "you can't lose the game" (Platinum Angel)
-  const any = losing.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length || toSac.length || unbestow.length;
+  const any = losing.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length || toSac.length || unbestow.length || protect.length;
   if (!any) return false;
+  for (const [id, ok] of protect) { // shortcut: chosen right after it enters, not as it enters (310.9a); the same for an ETB trigger that looks at it
+    const o = s.objs[id], [p] = ok.length === 1 ? ok : ask(s, { seat: o.ctrl, kind: 'choose', prompt: `${ch(s, o).name}: Beschützer wählen`, options: ok.map(x => `p${x}`), min: 1, max: 1, default: [`p${ok[0]}`] }).map(r => +String(r).slice(1));
+    o.protector = p;
+    log(s, `${ch(s, o).name}: Beschützer ist ${s.players[p].name}`);
+  }
   for (const id of unbestow) { const o = s.objs[id]; delete o.bestowed; if (o.attachedTo != null) s.events.push({ type: 'Unattached', attachment: id, object: o.attachedTo }); o.attachedTo = null; }
   for (const id of vanishIds) vanish(s, id);
   for (const id of toGrave) if (s.objs[id]) move(s, id, 'graveyard');

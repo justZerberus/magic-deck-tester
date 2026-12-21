@@ -431,7 +431,7 @@ export const cantAttack = (s, id, target) => activeStatics(s, 'CantAttack').some
   try {
     if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) return false;
     if (st.Target && !valid(s, target, st.Target, sa)) return false;
-    return !(st.UnlessDefender && defenderHas(s, isPlayerRef(target) ? seatOf(target) : s.objs[target].ctrl, st.UnlessDefender, sa));
+    return !(st.UnlessDefender && defenderHas(s, isPlayerRef(target) ? seatOf(target) : s.objs[target].protector ?? s.objs[target].ctrl, st.UnlessDefender, sa));
   } catch { return false; } // unsupported part: no restriction
 });
 /** 508.1g: costs to attack with creature id at target ("can't attack you unless its controller pays {2}"): [{cost, sa}], amounts resolved. */

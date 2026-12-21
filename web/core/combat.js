@@ -15,7 +15,7 @@ support(...['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deat
   "HIDDEN CARDNAME can't block.", "HIDDEN CARDNAME can't attack or block.", ...[LURE, MUST].flatMap(k => [k, `HIDDEN ${k}`]), "HIDDEN CARDNAME can't attack.", "HIDDEN This card doesn't untap during your next untap step.", 'You may choose not to untap CARDNAME during your untap step.'].map(k => `kw:${k}`));
 
 /** Who a target ref belongs to (attacked player, or controller of an attacked planeswalker/battle). */
-const defenderOf = (s, t) => (t == null ? null : isPlayerRef(t) ? seatOf(t) : s.objs[t]?.ctrl ?? null);
+const defenderOf = (s, t) => (t == null ? null : isPlayerRef(t) ? seatOf(t) : s.objs[t]?.protector ?? s.objs[t]?.ctrl ?? null); // 310.9d: a battle's protector
 
 export function canAttack(s, o) {
   const c = ch(s, o);
@@ -24,7 +24,7 @@ export function canAttack(s, o) {
 
 /** What the active player's creatures can attack: opponents and their planeswalkers and battles (802.1). */
 const attackTargets = (s, a) => [...opponents(s, a).map(playerRef),
-  ...s.battlefield.filter(id => { const o = s.objs[id], c = ch(s, o); return o.ctrl !== a && (is(c, 'Planeswalker') || is(c, 'Battle')); })];
+  ...s.battlefield.filter(id => { const o = s.objs[id], c = ch(s, o); return is(c, 'Battle') ? (o.protector ?? o.ctrl) !== a : o.ctrl !== a && is(c, 'Planeswalker'); })]; // 310.9b: not by its protector; a Siege by its controller
 
 /** 508.4: a creature put onto the battlefield attacking; its controller chooses what it attacks. It was never declared (no "attacks" triggers). */
 export function enterAttacking(s, id, seat, prefer, same = false) {

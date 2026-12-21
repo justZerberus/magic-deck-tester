@@ -4739,3 +4739,19 @@ test('blocks: ExchangeLife (701.12c, Soul Conduit) and ExchangeLifeVariant (Tree
   c = resolve(settle(c));
   assert.deepEqual(c.players.map(p => p.life), [7, 40, 40]);
 });
+
+test('blocks: battle protector (310.9, 310.11–12: a Siege\'s protector is an opponent; its controller may attack it, the protector may not; ProtectedBy)', () => {
+  let s = table([{ hand: ['Invasion of Zendikar'], battlefield: ['Grizzly Bears', ...lands('Forest', 4)] }, { battlefield: ['Hill Giant'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Invasion of Zendikar') });
+  while (!(s.decision?.ask.prompt || '').includes('Beschützer')) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision.ask.options, ['p1', 'p2']);
+  s = settle(answer(s, ['p1']));
+  const inv = find(s, 'Invasion of Zendikar');
+  assert.equal(s.objs[inv].protector, 1);
+  assert.deepEqual([1, 2].map(seat => valid(s, inv, 'Battle.ProtectedBy You', { ctrl: seat, src: inv, svars: {} })), [true, false]);
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.decision.ask.options.find(o => o.id === find(s, 'Grizzly Bears')).targets.includes(inv), 'its controller attacks it');
+  s = toStep(s, 1, 'main1');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!s.decision.ask.options.find(o => o.id === find(s, 'Hill Giant')).targets.includes(inv), 'not its protector');
+});
