@@ -4566,3 +4566,74 @@ test('blocks: DiscardedAll (Magmakin Artillerist: one trigger for two discarded 
   const c = ch(b, tok);
   assert.deepEqual([c.p, c.t, c.colors.includes('R'), c.colors.includes('G'), c.keywords.includes('Flying')], [1, 1, true, true, true]);
 });
+
+test('blocks: SetLife (Beacon of Immortality doubles a life total, 119.5), Radiation (Nuclear Fallout: rad counters mill at the precombat main phase, 729.1)', () => {
+  let s = table([{ hand: ['Beacon of Immortality'], battlefield: lands('Plains', 6) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Beacon of Immortality') });
+  if (s.decision?.ask.kind === 'target') s = answer(s, ['p0']);
+  s = resolve(settle(s));
+  assert.equal(s.players[0].life, 80);
+  assert.ok(s.players[0].library.some(id => s.objs[id].name === 'Beacon of Immortality' || ch(s, s.objs[id]).name === 'Beacon of Immortality'));
+
+  let r = table([{ hand: ['Nuclear Fallout'], battlefield: [...lands('Swamp', 4), 'Hill Giant'] }, { library: ['Forest', 'Hill Giant', 'Forest', 'Forest'] }], { step: 'main1' });
+  r = resolve(settle(act(r, 0, { type: 'cast', id: find(r, 'Nuclear Fallout') })));
+  assert.equal(r.players[1].counters.RAD, 2, 'X = 2');
+  assert.ok(!r.battlefield.some(id => ch(r, r.objs[id]).name === 'Hill Giant'), '-4/-4');
+  r = toStep(r, 1, 'main1');
+  assert.equal(r.players[1].life, 39, 'one nonland card milled');
+  assert.equal(r.players[1].counters.RAD, 1);
+  assert.match(view(r, 0).players[1].counters.RAD + '', /1/);
+});
+
+test('blocks: Vote (701.38a): Council\'s Judgment exiles the most-voted permanent, Expropriate resolves each vote with its voter remembered', () => {
+  let s = table([{ hand: ["Council's Judgment"], battlefield: lands('Plains', 3) }, { battlefield: ['Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, "Council's Judgment") });
+  s = untilAsk(s);
+  assert.equal(s.decision.seat, 0, 'starting with you');
+  s = answer(s, [find(s, 'Grizzly Bears')]);
+  assert.equal(s.decision.seat, 1);
+  s = answer(s, [find(s, 'Hill Giant')]);
+  s = answer(s, [find(s, 'Hill Giant')]);
+  s = resolve(s);
+  assert.deepEqual([s.battlefield.some(id => s.objs[id].name === 'Grizzly Bears' || ch(s, s.objs[id]).name === 'Grizzly Bears'), s.exile.some(id => ch(s, s.objs[id]).name === 'Hill Giant')], [true, true]);
+
+  let e = table([{ hand: ['Expropriate'], battlefield: lands('Island', 9) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  e = untilAsk(act(e, 0, { type: 'cast', id: find(e, 'Expropriate') }));
+  e = answer(e, [0]); // time
+  e = answer(e, [1]); // money
+  e = resolve(settle(e));
+  assert.deepEqual(e.extraTurns, [0]);
+  assert.equal(e.objs[find(e, 'Grizzly Bears')].ctrl, 0, 'a permanent the money voter owns');
+  assert.ok(e.exile.some(id => ch(e, e.objs[id]).name === 'Expropriate'));
+});
+
+test('blocks: DamageAll trigger (Malcolm: one trigger for two Pirates hitting two opponents, a Treasure per opponent dealt damage)', () => {
+  let s = table([{ battlefield: ['Malcolm, Keen-Eyed Navigator', 'Dire Fleet Hoarder'] }, {}, {}], { step: 'begincombat' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Malcolm, Keen-Eyed Navigator'), target: 'p1' }, { id: find(s, 'Dire Fleet Hoarder'), target: 'p2' }]);
+  s = toStep(s, 0, 'main2');
+  assert.deepEqual([s.players[1].life, s.players[2].life], [38, 38]);
+  assert.equal(s.battlefield.filter(id => s.objs[id].token && ch(s, s.objs[id]).name === 'Treasure').length, 2);
+});
+
+test('blocks: MilledAll trigger (The Wise Mothman: radiation mills two nonland cards, up to two +1/+1 counters)', () => {
+  let s = table([{ battlefield: ['The Wise Mothman', 'Grizzly Bears', 'Llanowar Elves'] }, { library: ['Forest', 'Hill Giant', 'Hill Giant', 'Forest'] }], { step: 'main2' });
+  s.players[1].counters = { RAD: 2 };
+  while (!(s.decision?.seat === 0)) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.decision.ask.max, 2, 'X = two nonland cards milled');
+  const moth = find(s, 'The Wise Mothman');
+  s = drain(answer(s, [moth]));
+  assert.deepEqual([s.players[1].life, s.players[1].counters.RAD, s.objs[moth].counters.P1P1], [38, 0, 1]);
+});
+
+test('blocks: a delayed trigger for a remembered player (Phytotitan returns at its owner\'s next upkeep, Player.IsTriggerRemembered)', () => {
+  let s = table([{ battlefield: ['Phytotitan'] }, {}], { step: 'main1' });
+  destroy(s, find(s, 'Phytotitan'));
+  s = drain(s);
+  assert.ok(s.players[0].graveyard.some(id => ch(s, s.objs[id]).name === 'Phytotitan'));
+  s = toStep(s, 1, 'main1');
+  assert.ok(!s.battlefield.some(id => ch(s, s.objs[id]).name === 'Phytotitan'), 'not at the opponent\'s upkeep');
+  s = toStep(s, 0, 'main1');
+  const o = s.battlefield.map(id => s.objs[id]).find(x => ch(s, x).name === 'Phytotitan');
+  assert.ok(o?.tapped, 'back, tapped');
+});

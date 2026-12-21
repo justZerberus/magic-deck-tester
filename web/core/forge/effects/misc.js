@@ -9,7 +9,7 @@ import { ask, Illegal } from '../../ask.js';
 import { ch, is, log, newObj, opponents, living, apnap, nextSeat } from '../../state.js';
 import { leave } from '../../sba.js';
 import { phaseOut, removeFromCombat, hooks as zoneHooks } from '../../zones.js';
-import { modOf, tapSick } from '../../statics.js';
+import { modOf, tapSick, playerStatics } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
 import { int } from '../../rng.js';
 import { support } from '../registry.js';
@@ -315,6 +315,38 @@ effect('GenericChoice', ['Defined', 'Choices', 'TempRemember', 'FallbackAbility'
   }
 });
 
+/** How many times a player votes: "you get an additional vote", "you may vote an additional time" (Brago's Representative, Tivit). */
+function votesOf(s, seat) {
+  const st = playerStatics(s, seat), sum = k => st.reduce((n, x) => n + (+x.st[k] || 0), 0), may = sum('AdditionalOptionalVote');
+  return 1 + sum('AdditionalVote') + (may ? ask(s, { seat, kind: 'number', prompt: 'Wie viele zusätzliche Stimmen?', min: 0, max: may, default: may }) : 0);
+}
+support('static:Continuous.AdditionalVote', 'static:Continuous.AdditionalOptionalVote');
+
+// 701.38a: each player votes, starting with you and proceeding in turn order (Will of the Council, Council's dilemma)
+effect('Vote', ['Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility'], (s, sa, p) => {
+  const choices = p.Choices?.split(',').map(c => c.trim()), name = v => (choices ? paramsOf(sa.face, v)?.SpellDescription || v : ch(s, s.objs[v]).name);
+  const opts = choices ? choices.map((c, i) => ({ i, label: name(c) })) : s.battlefield.filter(id => valid(s, id, p.VoteCard, sa));
+  if (!opts.length) return;
+  const seats = affectedPlayers(s, sa, p), at = Math.max(0, seats.indexOf(sa.ctrl)), votes = [];
+  for (const seat of [...seats.slice(at), ...seats.slice(0, at)]) for (let k = votesOf(s, seat); k > 0; k--) {
+    const v = choices ? choices[ask(s, { seat, kind: 'mode', prompt: 'Abstimmung: wofür stimmst du?', options: opts, min: 1, max: 1, default: [0] })[0]]
+      : ask(s, { seat, kind: 'choose', prompt: 'Abstimmung: für welche bleibende Karte stimmst du?', options: opts, min: 1, max: 1, default: opts.slice(0, 1) })[0];
+    votes.push([seat, v]);
+    log(s, `${s.players[seat].name} stimmt für ${name(v)}`);
+  }
+  const count = v => votes.filter(x => x[1] === v).length, voted = [...new Set(votes.map(x => x[1]))];
+  const withRemembered = (refs, ab) => { sa.remembered.push(...refs); try { execute(s, sa, nodes(sa.face, ab)); } finally { for (const r of refs) sa.remembered.splice(sa.remembered.lastIndexOf(r), 1); } };
+  if (p.EachVote === 'True') { for (const v of voted) for (const [seat] of votes.filter(x => x[1] === v)) withRemembered([playerRef(seat)], v); return; } // "for each money vote, … owned by the voter"
+  if (p.StoreVoteNum === 'True') { // "for each wild vote": every choice resolves with its number of votes
+    for (const c of choices) { const old = sa.svars; sa.svars = { ...old, VoteNum: `Number$${count(c)}` }; try { execute(s, sa, nodes(sa.face, c)); } finally { sa.svars = old; } }
+    return;
+  }
+  const most = voted.filter(v => count(v) === Math.max(...voted.map(count))); // the most votes or tied for most
+  if (p.VoteTiedAbility && most.length > 1) execute(s, sa, nodes(sa.face, p.VoteTiedAbility));
+  else if (p.VoteSubAbility) withRemembered(most, p.VoteSubAbility);
+  else if (choices) for (const c of most) execute(s, sa, nodes(sa.face, c));
+});
+
 effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random'], (s, sa, p) => {
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
   const min = amount(s, sa, p.Min ?? 0), max = p.Max != null ? Math.max(min, amount(s, sa, p.Max)) : min + 20; // no Max$: "a number greater than 0"
@@ -372,7 +404,7 @@ function proliferate(s, sa, p) {
   }
 }
 
-effect('Investigate', ['Num'], (s, sa, p) => { createTokens(s, [{ def: '@c_a_clue_draw', n: amount(s, sa, p.Num ?? 1) }], sa.ctrl); }); // 701.36a
+effect('Investigate', ['Num', 'Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p, 'You')) createTokens(s, [{ def: '@c_a_clue_draw', n: amount(s, sa, p.Num ?? 1) }], seat); }); // 701.36a
 
 effect('RemoveFromCombat', ['Defined', 'RememberRemovedFromCombat'], (s, sa, p) => { // 506.4
   for (const id of affectedObjects(s, sa, p, 'Targeted')) if (s.combat && (s.combat.attackers[id] || s.combat.blockers[id])) {

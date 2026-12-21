@@ -134,6 +134,15 @@ mode('DamageDealtOnce', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageD
   const ds = batch(s, t, ev, ctx);
   return ds.length ? { Source: [ds[0].source], SourceLKICopy: [ds[0].source], Card: [ds[0].source], Targets: ds.map(d => d.target), Target: ds.map(d => d.target), DamageAmount: sum(ds), Amount: sum(ds) } : null;
 });
+mode('DamageAll', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageAll', (s, t, ev, ctx) => { // once per damage event, however many sources and recipients
+  const ds = batch(s, t, ev, ctx), targets = [...new Set(ds.map(d => d.target))];
+  return ds.length ? { Sources: [...new Set(ds.map(d => d.source))], Targets: targets, PlayersTargets: targets.filter(isPlayerRef), DamageAmount: sum(ds), Amount: sum(ds) } : null;
+});
+support('count:TriggeredPlayersTargets.Amount');
+mode('MilledAll', ['ValidPlayer', 'ValidCard'], 'MilledAll', (s, t, ev, ctx) => {
+  const ms = ev.mills.filter(m => v(s, playerRef(m.player), t.ValidPlayer, ctx) && v(s, m.card, t.ValidCard, ctx));
+  return ms.length ? { Cards: ms.map(m => m.card), Player: [...new Set(ms.map(m => playerRef(m.player)))], Amount: ms.length } : null;
+});
 mode('BecomeMonarch', ['ValidPlayer'], 'BecomeMonarch', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
 mode('Drawn', ['ValidCard', 'ValidPlayer', 'Number', 'FirstCardInDrawStep'], 'Drawn', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.Number || +t.Number === ev.number)
   && (!t.FirstCardInDrawStep || (t.FirstCardInDrawStep === 'True') === !!ev.firstInStep) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
@@ -313,6 +322,8 @@ function collectNow(s) {
   if (moved.length) events.push({ type: 'ChangesZoneAll', moves: moved });
   for (const player of new Set(events.filter(e => e.type === 'Discarded').map(e => e.player))) // "whenever you discard one or more cards" (same batch shortcut)
     events.push({ type: 'DiscardedAll', player, cards: events.filter(e => e.type === 'Discarded' && e.player === player).map(e => e.id) });
+  const milled = events.filter(e => e.type === 'Milled'); // "whenever one or more cards are milled" (same batch shortcut)
+  if (milled.length) events.push({ type: 'MilledAll', mills: milled.flatMap(e => e.cards.map(card => ({ card, player: e.player }))) });
   const dis = activeStatics(s, 'DisableTriggers');
   for (const { o, zone } of candidates(s)) {
     for (const { key, t, svars } of triggersOf(s, o)) {

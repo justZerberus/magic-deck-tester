@@ -5,7 +5,7 @@ import { draw, gainLife, loseLife, mill, addCounters, sacrifice, isPlayerRef, se
 import { produced, reflected } from '../../mana.js';
 import { ask } from '../../ask.js';
 import { ch } from '../../state.js';
-import { move } from '../../zones.js';
+import { move, hooks as zoneHooks } from '../../zones.js';
 
 effect('Draw', ['NumCards', 'Defined', 'Upto', 'RememberDrawn'], (s, sa, p) => {
   const n = amount(s, sa, p.NumCards ?? 1);
@@ -25,6 +25,19 @@ effect('LoseLife', ['LifeAmount', 'Defined'], (s, sa, p) => {
   let total = 0;
   for (const seat of affectedPlayers(s, sa, p)) total += loseLife(s, seat, n);
   sa.lastAmount = total;
+});
+
+effect('SetLife', ['LifeAmount', 'Defined'], (s, sa, p) => { // 119.5: gains or loses the difference
+  const n = amount(s, sa, p.LifeAmount);
+  for (const seat of affectedPlayers(s, sa, p)) { const d = n - s.players[seat].life; if (d > 0) gainLife(s, seat, d); else loseLife(s, seat, -d); }
+});
+
+effect('Radiation', ['Num', 'Defined'], (s, sa, p) => { // 122.1i, 729: rad counters (a negative Num removes them)
+  const n = amount(s, sa, p.Num ?? 0);
+  for (const seat of affectedPlayers(s, sa, p)) {
+    const c = (s.players[seat].counters ||= {}), k = n > 0 ? zoneHooks.addingCounters?.(s, `p${seat}`, 'RAD', n, {}) ?? n : n;
+    c.RAD = Math.max(0, (c.RAD || 0) + k);
+  }
 });
 
 effect('Mill', ['NumCards', 'Defined', 'RememberMilled', 'Optional'], (s, sa, p) => {

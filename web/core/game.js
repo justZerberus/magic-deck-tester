@@ -4,7 +4,7 @@ import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTu
 import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, hooks as zoneHooks } from './zones.js';
-import { draw, mill, shuffleLibrary, loseLife, dealDamage, playerRef, sacrifice, canSacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
+import { draw, mill, radiation, shuffleLibrary, loseLife, dealDamage, playerRef, sacrifice, canSacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
@@ -210,7 +210,7 @@ function nextStep(s) {
       break;
     }
     case 'draw': draw(s, a, 1, true); break; // 504.1, 103.8c
-    case 'main1': for (const id of s.battlefield) if (s.objs[id].ctrl === a && ch(s, s.objs[id]).subtypes.includes('Saga')) addCounters(s, id, 'LORE', 1); break; // 715.3c
+    case 'main1': for (const id of s.battlefield) if (s.objs[id].ctrl === a && ch(s, s.objs[id]).subtypes.includes('Saga')) addCounters(s, id, 'LORE', 1); radiation(s, a); break; // 715.3c
     case 'begincombat': thisTurn(s).combats = (thisTurn(s).combats || 0) + 1; break; // "the first combat phase of the turn"
     case 'attackers': declareAttackers(s); break;
     case 'blockers': declareBlockers(s); break;

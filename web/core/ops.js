@@ -80,6 +80,7 @@ export function dealDamages(s, list) {
   if (s.turn) (thisTurn(s).damage ||= []).push(...done.map(d => [d.source, d.target, d.combat, d.amount])); // "was dealt damage this turn", "damaged by"
   for (const t of new Set(done.map(d => d.target))) s.events.push({ type: 'DamageBatch', deals: done.filter(d => d.target === t) }); // "is dealt damage by one or more sources"
   for (const src of new Set(done.map(d => d.source))) s.events.push({ type: 'DamageDealtBatch', deals: done.filter(d => d.source === src) }); // "deals damage to one or more …"
+  if (done.length) s.events.push({ type: 'DamageAll', deals: done }); // "whenever one or more … deal damage to one or more …"
   return ds.map(d => d.dealt);
 }
 
@@ -211,7 +212,17 @@ export function mill(s, seat, n) {
   const out = [];
   if (n > 0) n = zoneHooks.replacingNumber?.(s, 'Mill', seat, n) ?? n; // 614.1 (The Water Crystal)
   for (let i = 0; i < n && s.players[seat].library.length; i++) out.push(move(s, s.players[seat].library[0], 'graveyard'));
+  if (out.some(Boolean)) s.events.push({ type: 'Milled', player: seat, cards: out.filter(Boolean).map(o => o.id) }); // 701.17
   return out;
+}
+
+/** 729.1: the rad counter trigger. shortcut: done as the precombat main phase begins, not on the stack (no responses), until source-less triggers exist */
+export function radiation(s, seat) {
+  const c = s.players[seat].counters;
+  if (!(c?.RAD > 0) || s.players[seat].lost) return;
+  const n = mill(s, seat, c.RAD).filter(o => o && !ch(s, o).types.includes('Land')).length;
+  loseLife(s, seat, n);
+  c.RAD -= n;
 }
 
 /** 111: create a token from a definition key ("@w_1_1_soldier") under `ctrl`. */
