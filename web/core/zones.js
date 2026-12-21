@@ -1,6 +1,6 @@
 // Moving objects between zones (400). Every zone change makes a new object with a new id (400.7); the old id keeps
 // its last known information in s.lki (608.2h, 113.7a) until the cleanup step.
-import { ch, zoneOf, isCommander, log, thisTurn } from './state.js';
+import { ch, zoneOf, isCommander, log, thisTurn, newObj } from './state.js';
 import { ask } from './ask.js';
 import { def } from './db.js';
 
@@ -112,6 +112,11 @@ export function move(s, id, to, opts = {}) {
   if (to === 'library' && typeof opts.pos === 'number') list.splice(opts.pos, 0, n.id); // "seventh from the top": LibraryPosition$ 6
   else if (to === 'library' && opts.pos !== 'bottom') list.unshift(n.id); // index 0 is the top
   else list.push(n.id); // stack: last is the top
+  if (o.melded && o.zone === 'battlefield') { // 713.8: two cards go there; shortcut: the other one from exile, so "dies" triggers once and "a card is put into a graveyard" twice
+    const c = s.cards[o.melded], b = newObj(s, { card: o.melded, def: c.def, owner: c.owner, ctrl: c.owner, zone: 'exile', face: 0 });
+    s.exile.push(b.id);
+    move(s, b.id, to, { pos: opts.pos });
+  }
   if (!HIDDEN.includes(o.zone) || !HIDDEN.includes(to)) log(s, `${n.hidden ? 'Verdeckte Karte' : s.lki[id].name || def(n.def)?.name}: ${ZONE[o.zone]} → ${ZONE[to]}`); // hidden moves stay out of the public log
   return n;
 }

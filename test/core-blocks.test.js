@@ -4886,3 +4886,17 @@ test('blocks: "each player may draw a card" (OptionalDecider$ True: each player 
   assert.equal(s.players[0].life, 41, 'only who drew gains 1 life');
   assert.equal(s.players[1].life, 40);
 });
+
+test('blocks: meld (701.42a: two cards become one permanent, 713.5c mana value, 713.8 both cards leave)', () => {
+  let s = table([{ battlefield: ['Urza, Lord Protector', 'The Mightstone and Weakstone', ...lands('Island', 7)] }, {}], { step: 'main1' });
+  const a = legalActions(s, 0).find(x => x.id === find(s, 'Urza, Lord Protector') && x.type === 'activate');
+  s = resolve(act(s, 0, a));
+  const u = find(s, 'Urza, Planeswalker');
+  assert.equal(s.battlefield.filter(id => !/Island/.test(ch(s, s.objs[id]).name)).length, 1, 'one permanent');
+  assert.equal(ch(s, s.objs[u]).cmc, 8, '3 + 5');
+  assert.equal(s.objs[u].counters.LOYALTY, 7);
+  assert.deepEqual(invariants(s), []);
+  destroy(s, u);
+  assert.deepEqual(s.players[0].graveyard.map(id => ch(s, s.objs[id]).name).sort(), ['The Mightstone and Weakstone', 'Urza, Lord Protector']);
+  assert.deepEqual(invariants(s), []);
+});

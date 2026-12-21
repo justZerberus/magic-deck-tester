@@ -8,7 +8,8 @@ import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages,
 import { ask, Illegal } from '../../ask.js';
 import { ch, is, log, newObj, opponents, living, apnap, nextSeat } from '../../state.js';
 import { leave } from '../../sba.js';
-import { phaseOut, removeFromCombat, hooks as zoneHooks } from '../../zones.js';
+import { phaseOut, removeFromCombat, move, vanish, hooks as zoneHooks } from '../../zones.js';
+import { enterAttacking } from '../../combat.js';
 import { modOf, tapSick, playerStatics } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
 import { int } from '../../rng.js';
@@ -754,6 +755,23 @@ effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases',
 });
 
 /** 701.27a transform: a double-faced permanent turns to its other face; it stays the same object (701.27c). */
+// 701.42a, 713.1a: exile this and a permanent you own and control named Secondary$, then they enter as one object (the back face of this card)
+effect('Meld', ['Name', 'Primary', 'Secondary', 'SecondaryType', 'Tapped', 'Attacking'], (s, sa, p) => {
+  const seat = sa.ctrl, host = s.objs[sa.src], target = s.combat?.attackers[sa.src]?.target; // Attacking$: what this attacked (Mishra)
+  const named = s.battlefield.filter(id => { const o = s.objs[id], c = ch(s, o); return o.ctrl === seat && o.owner === seat && c.name === p.Secondary && is(c, p.SecondaryType || 'Creature'); });
+  if (host?.zone !== 'battlefield' || !named.length) return;
+  const [sec] = named.length > 1 ? ask(s, { seat, kind: 'choose', prompt: `Verschmelzen: welche ${p.Secondary}?`, options: named, min: 1, max: 1, default: [named[0]] }) : named;
+  const a = move(s, host.id, 'exile'), b = move(s, sec, 'exile');
+  if (a?.zone !== 'exile' || b?.zone !== 'exile' || ch(s, a).name !== p.Primary || ch(s, b).name !== p.Secondary) return; // 701.42c: they stay where they are
+  const n = move(s, a.id, 'battlefield', { ctrl: seat, face: 1, tapped: p.Tapped === 'True' });
+  if (!n) return;
+  vanish(s, b.id);
+  n.melded = b.card; // two cards, one permanent; zones.js puts both where it goes (713.8)
+  if (p.Attacking === 'True' && target != null) enterAttacking(s, n.id, seat, target);
+  log(s, `${p.Primary} und ${p.Secondary} verschmelzen zu ${ch(s, n).name}`);
+});
+support('mode:Meld');
+
 effect('SetState', ['Defined', 'Mode'], (s, sa, p) => {
   if (!['Transform', 'TurnFaceDown', 'TurnFaceUp'].includes(p.Mode)) throw new Error(`SetState ${p.Mode} nicht unterstützt`);
   for (const id of affectedObjects(s, sa, p)) {
