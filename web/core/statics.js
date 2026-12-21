@@ -309,6 +309,23 @@ const who = (s, seat, sa, v) => !v || valid(s, playerRef(seat), v, sa);
  * 601.2f: generic mana a spell (card id) or an activated ability (source id, its params) costs less (negative: more).
  * targets: the chosen targets, or null before they are chosen (reductions that depend on them are assumed to apply).
  */
+const MANA_WORD = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', C: 'C' };
+/**
+ * 609.4b ManaConvert: "you may spend mana as though it were mana of any color" rewrites the cost: colored symbols become generic
+ * ("X->AnyColor": a hybrid with X; "nonX<-C": other mana only as colorless, so colored symbols need X; "AnyType->AnyType": {C} too).
+ * ctx: what is paid for ({spell} or {src}, as payCtx). shortcut: plain colored and {C} symbols only, hybrid and Phyrexian ones stay
+ */
+export function convertMana(s, seat, ctx, mana) {
+  const what = ctx?.spell ?? ctx?.src, kind = ctx?.spell != null ? 'Spell' : 'Activated';
+  const conv = activeStatics(s, 'ManaConvert').filter(({ st, sa }) => (!st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa))
+    && (!st.ValidCard || (what != null && valid(s, what, st.ValidCard, sa))) && (!st.ValidSA || st.ValidSA.split(',').includes(kind))).flatMap(x => x.st.ManaConversion.split(' '));
+  if (!conv.length) return mana;
+  const from = conv.map(c => c.match(/^(\w+)->(AnyColor|AnyType)$/)).filter(Boolean), only = conv.map(c => c.match(/^non(\w+)<-C$/)?.[1]).find(Boolean);
+  const any = from.some(m => m[1] === 'AnyType'), anyType = from.some(m => m[1] === 'AnyType' && m[2] === 'AnyType'), extra = from.map(m => MANA_WORD[m[1]]).filter(Boolean);
+  return mana.map(c => (c === 'C' ? (anyType ? '1' : c) : !'WUBRG'.includes(c) || c.length !== 1 ? c : only ? MANA_WORD[only] ?? c : any ? '1' : extra.length ? [c, ...extra.filter(x => x !== c)].join('/') : c));
+}
+support('static:ManaConvert', ...['ValidPlayer', 'ValidCard', 'ValidSA', 'ManaConversion'].map(p => `static:ManaConvert.${p}`));
+
 export function costReduction(s, seat, id, { spell, params = {}, targets = null }) {
   let n = 0;
   if (spell) for (const k of ch(s, s.objs[id]).keywords.filter(x => x.startsWith('Affinity:'))) // 702.41a
@@ -419,8 +436,13 @@ export const cantAttack = (s, id, target) => activeStatics(s, 'CantAttack').some
 /** 508.1g: costs to attack with creature id at target ("can't attack you unless its controller pays {2}"): [{cost, sa}], amounts resolved. */
 export const attackTaxes = (s, id, target) => activeStatics(s, 'CantAttackUnless').filter(({ st, sa }) => {
   try { return (!st.ValidCard || valid(s, id, st.ValidCard, sa)) && (!st.Target || valid(s, target, st.Target, sa)); } catch { return false; } // unsupported part: no cost
-}).map(({ st, sa }) => ({ cost: /^[A-Z]\w*$/.test(st.Cost) && sa.svars?.[st.Cost] ? String(amount(s, sa, st.Cost)) : st.Cost, sa }));
-support('static:CantAttackUnless', ...['ValidCard', 'Target', 'Cost'].map(p => `static:CantAttackUnless.${p}`));
+}).map(tax(s));
+const tax = s => ({ st, sa }) => ({ cost: /^[A-Z]\w*$/.test(st.Cost) && sa.svars?.[st.Cost] ? String(amount(s, sa, st.Cost)) : st.Cost, sa });
+/** 509.1d: costs to block with creature id ("creatures can't block unless their controller pays {1} for each"). */
+export const blockTaxes = (s, id) => activeStatics(s, 'CantBlockUnless').filter(({ st, sa }) => {
+  try { return !st.ValidCard || valid(s, id, st.ValidCard, sa); } catch { return false; } // unsupported part: no cost
+}).map(tax(s));
+support('static:CantAttackUnless', ...['ValidCard', 'Target', 'Cost'].map(p => `static:CantAttackUnless.${p}`), 'static:CantBlockUnless', ...['ValidCard', 'Cost'].map(p => `static:CantBlockUnless.${p}`));
 
 /** "Untap … during each other player's untap step" (Seedborn Muse): non-active players' permanents that untap in this untap step (502.3). */
 /** 302.6: a creature can't use {T}/{Q} abilities unless it was under its controller's control since their latest turn began (or has haste,

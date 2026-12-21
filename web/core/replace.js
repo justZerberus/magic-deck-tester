@@ -369,6 +369,8 @@ hooks.uncounterable = (s, o) => candidates(s, o, 'Counter').some(c => c.r.Layer 
   v(s, o.id, c.r.ValidSA, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
 const v = (s, id, expr, sa) => !expr || valid(s, id, expr, sa);
 
+// shortcut: ExecuteMode$ PerTarget/PerSource (Forge groups simultaneous damage by recipient or source) runs once per damage event here: same totals, more events; group if a trigger counts them
+support('repl:DamageDone.ExecuteMode');
 support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Counter.${p}`));
 support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime'].map(p => `repl:Moved.${p}`), 'repl:Moved',
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget'].map(p => `repl:DamageDone.${p}`),

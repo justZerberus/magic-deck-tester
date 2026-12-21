@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
 import { cantUntap, skipsStep, skipsExtraTurn } from './replace.js';
-import { activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick } from './statics.js';
+import { activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -498,7 +498,7 @@ const xTargets = p => p.ValidTgts && (X_TARGET.test(p.ValidTgts) || (p.TargetMin
 /** 107.3, 601.2b: the largest X the player can pay for (mana and X in other costs: sacrifice X, remove X counters …). */
 function xMax(s, seat, parts, src, spell = null) {
   const mana = manaOf(parts), xParts = parts.filter(x => x.kind !== 'mana' && x.n === 'X'), ctx = payCtx(src, spell);
-  let max = mana.includes('X') ? maxX(poolFor(s, seat, ctx), mana, manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx)) : Infinity;
+  let max = mana.includes('X') ? maxX(poolFor(s, seat, ctx), convertMana(s, seat, ctx, mana), manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx)) : Infinity;
   for (const x of xParts) max = Math.min(max, x.kind === 'PayLife' ? s.players[seat].life : x.kind === 'SubCounter' ? s.objs[src]?.counters?.[x.counter] || 0
     : x.kind === 'PayEnergy' ? s.players[seat].counters?.ENERGY || 0 : COST_WORD[x.kind] ? costChoices(s, seat, x, src).length : 0);
   return max === Infinity ? 0 : max;
@@ -1191,7 +1191,7 @@ function payable(s, seat, parts, src, spell) {
   const mana = [...manaOf(parts).filter(c => c !== 'X'), ...(wb ? [String(wb)] : [])];
   if (!mana.length) return true;
   const ctx = payCtx(src, spell);
-  return !!plan(poolFor(s, seat, ctx), mana, manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx));
+  return !!plan(poolFor(s, seat, ctx), convertMana(s, seat, ctx, mana), manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx));
 }
 /** What a payment is for (106.6 restricted mana): a spell (card or stack object) or an ability of src. */
 const payCtx = (src, spell) => (spell != null ? { spell } : { src });
@@ -1223,7 +1223,7 @@ const counterHolders = (s, seat, x, src) => (x.self ? [src].filter(id => s.objs[
 function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   if (!canPay(s, seat, parts, src, spell)) throw new Illegal(`${label}: Kosten können nicht bezahlt werden.`);
   const mana = [...withX(manaOf(parts), x), ...waterbend(s, seat, parts, { src, x, label, sa })];
-  const spent = mana.length ? payMana(s, seat, mana, tapsSelf(parts) && src != null ? [src] : [], label, payCtx(src, spell)) : null;
+  const spent = mana.length ? payMana(s, seat, convertMana(s, seat, payCtx(src, spell), mana), tapsSelf(parts) && src != null ? [src] : [], label, payCtx(src, spell)) : null;
   if (spent && spell != null && s.objs[spell]) { const so = s.objs[spell]; so.spent ||= {}; for (const [c, n] of Object.entries(spent)) so.spent[c] = (so.spent[c] || 0) + n; } // "mana spent to cast it"
   const o = src != null ? s.objs[src] : null;
   for (const part of parts) {

@@ -4,7 +4,7 @@ import { ch, is, hasKw, opponents, apnap, sick, log, thisTurn } from './state.js
 import { ask } from './ask.js';
 import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom, tap } from './ops.js';
 import { support } from './forge/registry.js';
-import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes, activeStatics, readOnly, blockerLimits, attacksDespiteDefender, combatPower } from './statics.js';
+import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes, blockTaxes, activeStatics, readOnly, blockerLimits, attacksDespiteDefender, combatPower } from './statics.js';
 import { hooks } from './forge/ability.js';
 import { valid } from './forge/eval.js';
 
@@ -104,14 +104,16 @@ export function declareAttackers(s) {
  * tapped (508.1f), so they can't pay. false: not paid, the taxed creatures were taken out of decl.
  * shortcut: if they aren't paid, the taxed creatures just don't attack (instead of declaring again, 508.1h); upgrade if players need to re-pick
  */
-function payAttackTaxes(s, a, decl) {
-  const taxed = decl.map(d => ({ d, taxes: attackTaxes(s, +d.id, isPlayerRef(d.target) ? d.target : +d.target) })).filter(x => x.taxes.length);
+const payAttackTaxes = (s, a, decl) => payTaxes(s, a, decl, d => attackTaxes(s, +d.id, isPlayerRef(d.target) ? d.target : +d.target), 'greifen an', 'Angriffskosten');
+// 509.1d: the same for blocks (a creature blocking several attackers pays once). shortcut: unpaid, those creatures just don't block
+function payTaxes(s, a, decl, taxesOf, doing, what) {
+  const seen = new Set(), taxed = decl.filter(d => !seen.has(String(d.id)) && seen.add(String(d.id))).map(d => ({ d, taxes: taxesOf(d) })).filter(x => x.taxes.length);
   if (!taxed.length) return true;
   const all = taxed.flatMap(x => x.taxes), generic = all.filter(t => /^\d+$/.test(t.cost)).reduce((n, t) => n + +t.cost, 0);
   const cost = [generic ? String(generic) : '', ...all.filter(t => !/^\d+$/.test(t.cost)).map(t => t.cost)].filter(Boolean).join(' ');
-  if (!cost || hooks.payUnless(s, a, cost, all[0].sa, { UnlessSwitched: 'True', SpellDescription: `${taxed.length} Kreatur(en) greifen an` })) return true;
-  log(s, `${s.players[a].name} bezahlt die Angriffskosten nicht`);
-  for (const x of taxed) decl.splice(decl.indexOf(x.d), 1);
+  if (!cost || hooks.payUnless(s, a, cost, all[0].sa, { UnlessSwitched: 'True', SpellDescription: `${taxed.length} Kreatur(en) ${doing}` })) return true;
+  log(s, `${s.players[a].name} bezahlt die ${what} nicht`);
+  for (const x of taxed) for (let i = decl.length - 1; i >= 0; i--) if (String(decl[i].id) === String(x.d.id)) decl.splice(i, 1);
   return false;
 }
 
@@ -147,7 +149,7 @@ export function declareBlockers(s) {
     if (!opts.length) continue;
     const req = requirements(s, opts, mine), max = most(s, 'BlockRestrict', 'MaxBlockers') - Object.keys(s.combat.blockers).length;
     const need = Object.fromEntries(mine.map(a => [a, blockerLimits(s, a).min ?? 99]).filter(([, n]) => n > 1)); // attackers that need several blockers (bots skip them)
-    const decl = ask(s, { seat: d, kind: 'blockers', prompt: 'Blocker bestimmen', options: opts, default: req.forced, limit: max === Infinity ? null : Math.max(0, max), need,
+    const decl = [...ask(s, { seat: d, kind: 'blockers', prompt: 'Blocker bestimmen', options: opts, default: req.forced, limit: max === Infinity ? null : Math.max(0, max), need,
       validate: v => {
         if (!Array.isArray(v)) return 'Liste erwartet';
         if (new Set(v.map(x => `${x.id}:${x.attacker}`)).size !== v.length) return 'doppelt';
@@ -163,7 +165,8 @@ export function declareBlockers(s) {
           if (n > max) return `${ch(s, s.objs[a]).name}: höchstens ${max} Blocker`;
         }
         return req.error(v);
-      } });
+      } })]; // a copy: payTaxes may take blockers out, the journal keeps the answer
+    payTaxes(s, d, decl, x => blockTaxes(s, +x.id), 'blocken', 'Blockkosten');
     for (const { id, attacker } of decl) {
       s.combat.blockers[id] ??= +attacker; // the first one; all of them are in the attackers' lists (blocked())
       s.combat.attackers[attacker].blockers.push(+id);

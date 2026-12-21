@@ -8,7 +8,7 @@ import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDama
 import { canBlock } from '../web/core/combat.js';
 import { valid, amount, defined } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
-import { cantAttack, goadedBy, maxHandSize } from '../web/core/statics.js';
+import { cantAttack, goadedBy, maxHandSize, convertMana } from '../web/core/statics.js';
 import { leaks, invariants } from '../web/core/invariants.js';
 import { move } from '../web/core/zones.js';
 import { manaSources } from '../web/core/mana.js';
@@ -4658,4 +4658,37 @@ test('blocks: odd/even mana value (cmcM21: Obosh doubles the damage of an odd so
   assert.equal(s.players[1].life, 36, 'Shock (1) is odd: 4 damage');
   const sa = { src: find(s, 'Obosh, the Preypiercer'), ctrl: 0 };
   assert.deepEqual(['Grizzly Bears', 'Obosh, the Preypiercer'].map(n => valid(s, find(s, n), 'Card.cmcM20', sa)), [true, false]);
+});
+
+test('blocks: ManaConvert (609.4b: Chromatic Orrery pays {R} with colorless mana; Celestial Dawn needs white for every colored symbol)', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Chromatic Orrery'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  if (s.decision?.ask.kind === 'choose') s = answer(s, ['p1']);
+  s = resolve(settle(s));
+  assert.equal(s.players[1].life, 37);
+  const d = table([{ hand: ['Lightning Bolt'], battlefield: ['Celestial Dawn'] }, {}]);
+  assert.deepEqual(convertMana(d, 0, { spell: find(d, 'Lightning Bolt') }, ['1', 'U', 'R', 'C']), ['1', 'W', 'W', 'C']);
+  assert.deepEqual(convertMana(d, 1, { spell: find(d, 'Lightning Bolt') }, ['R']), ['R'], 'only you');
+});
+
+test('blocks: damage replacement with ExecuteMode (Vigor: damage to another creature you control becomes +1/+1 counters)', () => {
+  let s = table([{ battlefield: ['Vigor', 'Grizzly Bears'] }, { hand: ['Shock'], battlefield: ['Mountain'] }], { step: 'main1', active: 1 });
+  s = act(s, 1, { type: 'cast', id: find(s, 'Shock') });
+  if (s.decision?.ask.kind === 'choose') s = answer(s, [find(s, 'Grizzly Bears')]);
+  s = resolve(settle(s));
+  const b = s.objs[find(s, 'Grizzly Bears')];
+  assert.deepEqual([b.damage || 0, b.counters.P1P1], [0, 2]);
+});
+
+test('blocks: costs to block (509.1d: Archangel of Tithes attacking, a blocker costs {1}; unpaid it does not block)', () => {
+  for (const [lands1, blocks] of [[['Mountain'], true], [[], false]]) {
+    let s = table([{ battlefield: ['Archangel of Tithes'] }, { battlefield: ['Giant Spider', ...lands1] }], { step: 'begincombat' });
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, 'Archangel of Tithes'), target: 'p1' }]);
+    while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, 'Giant Spider'), attacker: find(s, 'Archangel of Tithes') }]);
+    s = settle(s);
+    assert.equal(!!s.combat?.blockers[find(s, 'Giant Spider')], blocks, lands1.join() || 'no mana');
+    if (blocks) assert.ok(s.objs[find(s, 'Mountain')].tapped);
+  }
 });
