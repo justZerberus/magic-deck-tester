@@ -173,7 +173,7 @@ function pickDefault(s, ids, n) {
   return [...first, ...rest].slice(0, n);
 }
 
-effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint', 'Transformed', 'RandomOrder', 'UseAllOriginZones', 'AtEOT', 'GainControl'], (s, sa, p) => {
+effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint', 'Transformed', 'RandomOrder', 'UseAllOriginZones', 'AtEOT', 'GainControl', 'ForgetChanged'], (s, sa, p) => {
   const origins = zones(p.Origin), whose = (p.Defined || p.ValidTgts) && !p.UseAllOriginZones ? affectedPlayers(s, sa, p) : null; // "target player's graveyard"
   let ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.filter(pl => !whose || whose.includes(pl.seat)).flatMap(pl => pl[z])
     : s[z].filter(id => !whose || whose.includes(s.objs[id].ctrl))))
@@ -206,10 +206,14 @@ effect('Discover', ['Num', 'Defined', 'RememberDiscovered'], (s, sa, p) => {
 });
 
 effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
-  'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed', 'Tapped'], (s, sa, p) => {
+  'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed', 'Tapped', 'MinTotalCMC', 'ImprintFound'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
-    const want = amount(s, sa, p.Amount ?? 1), found = [], rest = [];
-    for (const id of [...s.players[seat].library]) { if (found.length >= want) break; (valid(s, id, p.Valid, sa) ? found : rest).push(id); }
+    const want = amount(s, sa, p.Amount ?? 1), found = [], rest = [], min = p.MinTotalCMC != null ? amount(s, sa, p.MinTotalCMC) : null;
+    let total = 0; // MinTotalCMC$: "until they've exiled cards with total mana value 20 or more" (the last one counts as found)
+    for (const id of [...s.players[seat].library]) {
+      if (found.length >= want) break;
+      if (min != null) { total += ch(s, s.objs[id]).cmc; (total >= min ? found : rest).push(id); } else (valid(s, id, p.Valid, sa) ? found : rest).push(id);
+    }
     log(s, `${s.players[seat].name} deckt auf: ${[...rest, ...found].map(id => ch(s, s.objs[id]).name).join(', ') || '(nichts)'}`);
     if (p.ForgetOtherRemembered === 'True') sa.remembered = [];
     if (p.RememberRevealed) sa.remembered.push(...rest, ...found);
@@ -217,6 +221,7 @@ effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedD
     for (const id of found) { // without FoundDestination the card stays on top for the next part (Forge)
       const n = p.FoundDestination ? move(s, id, Z[p.FoundDestination], { by: sa.src, tapped: p.Tapped === 'True' }) : s.objs[id];
       if (n && p.RememberFound) sa.remembered.push(n.id);
+      if (n && p.ImprintFound === 'True' && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(n.id); // Jodah: "you may cast it" (Defined$ Imprinted)
       imprint(n);
     }
     if (p.RevealRandomOrder === 'True') shuffle(s, rest);

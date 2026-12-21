@@ -162,6 +162,10 @@ mode('Connives', ['ValidCard'], 'Connives', (s, t, ev, ctx) => (v(s, ev.card, t.
 mode('Explores', ['ValidCard', 'ValidExplored'], 'Explores', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.ValidExplored || (ev.explored != null && v(s, ev.explored, t.ValidExplored, ctx)))
   ? { Card: [ev.card], Explored: ev.explored != null ? [ev.explored] : [], Player: [playerRef(ev.player)] } : null));
 mode('Discarded', ['ValidCard', 'ValidPlayer'], 'Discarded', (s, t, ev, ctx) => (v(s, ev.id, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id], Player: [playerRef(ev.player)] } : null));
+mode('DiscardedAll', ['ValidPlayer', 'ValidCard'], 'DiscardedAll', (s, t, ev, ctx) => {
+  const ids = v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? ev.cards.filter(id => v(s, id, t.ValidCard, ctx)) : [];
+  return ids.length ? { Cards: ids, Amount: ids.length, Player: [playerRef(ev.player)] } : null;
+});
 mode('TurnFaceUp', ['ValidCard'], 'TurnFaceUp', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null)); // 708.8
 mode('Countered', ['ValidCard', 'ValidCause', 'ValidSA'], 'Countered', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && v(s, ev.old, t.ValidSA, ctx) && (!t.ValidCause || (ev.cause != null && v(s, ev.cause, t.ValidCause.replace(/^SpellAbility/, 'Card'), ctx))) ? { Card: [ev.id ?? ev.old] } : null));
 // CounterAmount$ EQ12: one of the counter totals passed on the way (Forge counts each counter added).
@@ -307,6 +311,8 @@ function collectNow(s) {
   const moved = events.filter(e => e.type === 'ChangesZone');
   // "one or more … enter/die" (Forge ChangesZoneAll). shortcut: all zone changes since the last check are one batch (Forge: per action), split when it matters
   if (moved.length) events.push({ type: 'ChangesZoneAll', moves: moved });
+  for (const player of new Set(events.filter(e => e.type === 'Discarded').map(e => e.player))) // "whenever you discard one or more cards" (same batch shortcut)
+    events.push({ type: 'DiscardedAll', player, cards: events.filter(e => e.type === 'Discarded' && e.player === player).map(e => e.id) });
   const dis = activeStatics(s, 'DisableTriggers');
   for (const { o, zone } of candidates(s)) {
     for (const { key, t, svars } of triggersOf(s, o)) {

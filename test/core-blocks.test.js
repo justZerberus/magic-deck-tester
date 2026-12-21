@@ -4548,3 +4548,21 @@ test('blocks: Spark Double copies Loki with a +1/+1 counter, its helper effect l
   assert.deepEqual(v.objs[copy].copy, { is: 'Spark Double', of: 'Loki, the Deceiver' });
   assert.equal(v.objs[find(s, 'Loki, the Deceiver')].copy, undefined, 'the original has no mark');
 });
+
+test('blocks: DiscardedAll (Magmakin Artillerist: one trigger for two discarded cards, that much damage), DigUntil MinTotalCMC (Tasha\'s Hideous Laughter), CopyPermanent AddColors (The Jolly Balloon Man)', () => {
+  let s = table([{ hand: ['Forest', 'Island', 'Shock'], battlefield: ['Magmakin Artillerist'] }, {}], { step: 'main1' });
+  for (const n of ['Forest', 'Island']) discard(s, find(s, n, 'hand'));
+  s = drain(s);
+  assert.equal(s.players[1].life, 38, 'one trigger, 2 damage');
+
+  let t = table([{ hand: ["Tasha's Hideous Laughter"], battlefield: lands('Island', 3), library: lands('Island', 2) }, { library: [...Array(6).fill('Hill Giant'), 'Forest'] }], { step: 'main1' });
+  t = resolve(act(t, 0, { type: 'cast', id: find(t, "Tasha's Hideous Laughter") }));
+  assert.equal(t.exile.length, 5, '4 × 5 = 20');
+  assert.equal(t.players[1].library.length, 2);
+
+  let b = table([{ battlefield: ['The Jolly Balloon Man', 'Grizzly Bears', ...lands('Plains', 2)] }, {}], { step: 'main1' });
+  b = resolve(act(b, 0, legalActions(b, 0).find(a => a.id === find(b, 'The Jolly Balloon Man') && a.type === 'activate')));
+  const tok = b.battlefield.map(id => b.objs[id]).find(o => o.token);
+  const c = ch(b, tok);
+  assert.deepEqual([c.p, c.t, c.colors.includes('R'), c.colors.includes('G'), c.keywords.includes('Flying')], [1, 1, true, true, true]);
+});

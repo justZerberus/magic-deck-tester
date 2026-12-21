@@ -346,11 +346,14 @@ effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'ChosenPile', 'Uncho
 });
 
 // --- counters, tokens, players ------------------------------------------------------------------------------------
-effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2'], (s, sa, p) => {
+effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'Placer', 'RememberPut'], (s, sa, p) => {
   const n = amount(s, sa, p.CounterNum ?? 1), n2 = p.CounterType2 ? amount(s, sa, p.CounterNum2 ?? 1) : 0;
   for (const id of s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))) {
-    addCounters(s, id, p.CounterType, n);
-    if (n2) addCounters(s, id, p.CounterType2, n2); // "two +1/+1 counters and a flying counter" (Guide of Souls)
+    const actor = s.actor; // Placer$ Controller/Owner: each permanent's controller (owner) puts them ("put on it by a player")
+    if (p.Placer) s.actor = p.Placer === 'Owner' ? s.objs[id].owner : p.Placer === 'Controller' ? s.objs[id].ctrl : defined(s, sa, p.Placer).filter(isPlayerRef).map(seatOf)[0] ?? actor;
+    let put;
+    try { put = addCounters(s, id, p.CounterType, n); if (n2) addCounters(s, id, p.CounterType2, n2); } finally { s.actor = actor; if (s.actor === undefined) delete s.actor; } // "two +1/+1 counters and a flying counter" (Guide of Souls)
+    if (p.RememberPut && put > 0) sa.remembered.push(id);
   }
 });
 
@@ -609,7 +612,7 @@ function cardCopy(s, id, seat) {
   (['hand', 'graveyard', 'library'].includes(o.zone) ? s.players[o.owner][o.zone] : s[o.zone]).push(c.id);
   return c.id;
 }
-effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ForgetPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'CopyCard', 'ShowCardToActivator'], (s, sa, p) => { // ShowCardToActivator$: the exiled card is visible anyway
+effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ForgetPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'CopyCard', 'ShowCardToActivator', 'ForgetRemembered', 'ShowCards'], (s, sa, p) => { // ShowCards$: the choice shows the options already // ShowCardToActivator$: the exiled card is visible anyway
   const seat = playerOf(s, sa, p.Controller), free = p.WithoutManaCost === 'True', zone = (p.ValidZone || 'Hand').toLowerCase();
   const pool = p.Defined ? defined(s, sa, p.Defined).filter(r => typeof r === 'number') : p.ValidTgts ? sa.targets[sa.cur] || [] : zone === 'exile' ? s.exile : s.players.flatMap(pl => pl[zone] || []);
   const ok = pool.filter(id => s.objs[id] && (!p.Valid || valid(s, id, p.Valid, sa)) && (!p.ValidSA || valid(s, id, p.ValidSA.replace(/\bSpell\b/g, 'Card'), sa))
@@ -619,6 +622,7 @@ effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'C
   const pick = ask(s, { seat, kind: 'choose', prompt: `Karte wirken${free ? ' (ohne Manakosten)' : ''}`, options: ok, min: p.Optional === 'True' ? 0 : n, max: n, default: ok.slice(0, n), none: 'Nicht wirken' });
   for (const orig of pick) if (s.objs[orig] && hooks.castNow(s, seat, p.CopyCard === 'True' ? cardCopy(s, orig, seat) : orig, { free, extra: { ...(p.Suspended === 'True' && { suspended: true }), ...(p.ReplaceGraveyard === 'Exile' && { exileInstead: true }) } })) { // the spell just cast
     if (p.RememberPlayed) sa.remembered.push(s.stack.at(-1));
+    if (p.ForgetRemembered) sa.remembered = []; // only once a card was played (Forge)
     if (p.ForgetPlayed) sa.remembered = sa.remembered.filter(r => r !== orig); // Commander Spock: a cast card isn't drawn or put onto the battlefield too
     if (p.ImprintPlayed && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(s.stack.at(-1));
   }

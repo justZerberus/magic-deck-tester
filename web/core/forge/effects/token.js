@@ -33,11 +33,11 @@ function created(s, sa, p, made) {
 }
 
 // --- copies (707) -------------------------------------------------------------------------------------------------
-const EXCEPTIONS = ['AddStaticAbilities', 'AddTriggers', 'AddAbilities', 'AddTypes', 'AddKeywords', 'SetPower', 'SetToughness', 'SetColor', 'SetCreatureTypes', 'NewName', 'NonLegendary', 'RemoveCardTypes', 'RemoveSubTypes'];
+const EXCEPTIONS = ['AddStaticAbilities', 'AddTriggers', 'AddAbilities', 'AddColors', 'AddTypes', 'AddKeywords', 'SetPower', 'SetToughness', 'SetColor', 'SetCreatureTypes', 'NewName', 'NonLegendary', 'RemoveCardTypes', 'RemoveSubTypes'];
 /** 707.9: "except it's …": the exceptions become part of the copy's copiable values. */
 function exceptions(s, sa, p) {
   const m = modOf(s, sa, { AddType: [p.AddTypes, p.SetCreatureTypes].filter(Boolean).join(' & ') || undefined, AddKeyword: p.AddKeywords, SetPower: p.SetPower, SetToughness: p.SetToughness,
-    AddTrigger: p.AddTriggers?.replace(/\s*,\s*/g, ' & '), AddAbility: p.AddAbilities?.replace(/\s*,\s*/g, ' & '), SetColor: p.SetColor, RemoveCardTypes: p.RemoveCardTypes, RemoveCreatureTypes: p.SetCreatureTypes ? 'True' : undefined, RemoveSubTypes: p.RemoveSubTypes });
+    AddTrigger: p.AddTriggers?.replace(/\s*,\s*/g, ' & '), AddAbility: p.AddAbilities?.replace(/\s*,\s*/g, ' & '), SetColor: p.SetColor, AddColor: p.AddColors, RemoveCardTypes: p.RemoveCardTypes, RemoveCreatureTypes: p.SetCreatureTypes ? 'True' : undefined, RemoveSubTypes: p.RemoveSubTypes });
   if (p.NewName) m.SetName = p.NewName;
   if (p.NonLegendary === 'True') m.NonLegendary = true;
   if (p.AddStaticAbilities) m.AddStatic = p.AddStaticAbilities.split(/\s*[&,]\s*/).map(n => sa.svars[n]).filter(Boolean); // "except it has …" (Sakashima); read in computeStatics
@@ -69,7 +69,8 @@ const inZone = (s, zone) => (['graveyard', 'hand'].includes(zone) ? s.players.fl
 const pick = (s, sa, ids, prompt, optional = false) => (ids.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt, options: ids, min: optional ? 0 : 1, max: 1, default: ids.slice(0, 1) })[0] : undefined);
 
 /** 111.10, 707.2: "create a token that's a copy of …"; Populate: of a creature token you control (701.36). */
-effect('CopyPermanent', ['Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', ...EXCEPTIONS], (s, sa, p) => {
+effect('CopyPermanent', ['Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', 'Optional', ...EXCEPTIONS], (s, sa, p) => {
+  if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Kopie als Spielstein erschaffen?', default: true })) return;
   let from;
   if (p.Populate) from = [pick(s, sa, s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === sa.ctrl && ch(s, s.objs[id]).types.includes('Creature')), 'Spielstein zum Bevölkern')];
   else if (p.Choices) from = [pick(s, sa, s.battlefield.filter(id => valid(s, id, p.Choices, sa)), p.ChoiceTitle || 'Bleibende Karte zum Kopieren')];

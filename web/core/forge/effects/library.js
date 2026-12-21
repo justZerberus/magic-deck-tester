@@ -44,12 +44,13 @@ effect('Surveil', ['Amount', 'Defined'], (s, sa, p) => { // 701.25a
 });
 
 effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
-  'Defined', 'Optional', 'AnyNumber', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone'], (s, sa, p) => {
+  'Defined', 'Optional', 'AnyNumber', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed'], (s, sa, p) => {
   const n = amount(s, sa, p.DigNum ?? 1);
   for (const seat of affectedPlayers(s, sa, p)) {
     const cards = p.FromBottom === 'True' ? s.players[seat].library.slice(-Math.max(0, n) || Infinity) : top(s, seat, n);
     if (!cards.length) continue;
     if (p.Reveal === 'True') log(s, `Aufgedeckt: ${names(s, cards)}`);
+    if (p.RememberRevealed) sa.remembered.push(...cards);
     const ok = p.ChangeValid ? cards.filter(id => valid(s, id, p.ChangeValid, sa)) : cards;
     const any = p.ChangeNum === 'Any', k = p.ChangeNum === 'All' || any ? ok.length : Math.min(amount(s, sa, p.ChangeNum ?? 1), ok.length); // "Any": any number of them
     const pick = p.ChangeNum === 'All' ? ok : ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `${k} Karte(n) wählen`, options: ok,
