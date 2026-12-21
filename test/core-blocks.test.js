@@ -4692,3 +4692,50 @@ test('blocks: costs to block (509.1d: Archangel of Tithes attacking, a blocker c
     if (blocks) assert.ok(s.objs[find(s, 'Mountain')].tapped);
   }
 });
+
+test('blocks: Discard RememberDiscardingPlayers (Will of the Jeskai), Bookkeeping RememberZone (Patriarch\'s Bidding), ChangeZoneAll ForgetOtherRemembered (Teferi\'s Puzzle Box)', () => {
+  let s = table([{ hand: ['Will of the Jeskai', 'Forest'], battlefield: lands('Mountain', 4), library: lands('Island', 6) }, { hand: ['Forest', 'Forest'], library: lands('Island', 6) }], { step: 'main1' });
+  s = untilAsk(act(s, 0, { type: 'cast', id: find(s, 'Will of the Jeskai') }));
+  if (s.decision.ask.kind === 'mode') s = untilAsk(answer(s, [0]));
+  s = answer(s, true); // you discard and draw five
+  s = answer(s, false); // the opponent keeps their hand
+  s = resolve(s);
+  assert.deepEqual([s.players[0].hand.length, s.players[1].hand.length], [5, 2]);
+
+  let b = table([{ hand: ["Patriarch's Bidding"], battlefield: lands('Swamp', 5), graveyard: ['Llanowar Elves', 'Grizzly Bears'] }, { graveyard: ['Hill Giant'] }], { step: 'main1' });
+  b = untilAsk(act(b, 0, { type: 'cast', id: find(b, "Patriarch's Bidding") }));
+  b = answer(b, [b.decision.ask.options.find(o => o.label === 'Elf').i]);
+  b = resolve(settle(b));
+  assert.ok(b.battlefield.some(id => ch(b, b.objs[id]).name === 'Llanowar Elves'));
+  assert.ok(!b.battlefield.some(id => ch(b, b.objs[id]).name === 'Grizzly Bears'));
+
+  let t = table([{ battlefield: ["Teferi's Puzzle Box"], hand: ['Forest', 'Forest'], library: [...lands('Island', 5)] }, { library: lands('Island', 5) }], { step: 'main2', active: 1 });
+  t = toStep(t, 0, 'main1');
+  assert.deepEqual([t.players[0].hand.length, t.players[0].hand.every(id => ch(t, t.objs[id]).name === 'Island')], [3, true], 'drew one, then put three on the bottom and drew three');
+});
+
+test('blocks: Continuous SetName (Witness Protection: a 1/1 Legitimate Businessperson without abilities)', () => {
+  let s = table([{ hand: ['Witness Protection'], battlefield: ['Island'] }, { battlefield: ['Serra Angel'] }], { step: 'main1' });
+  const angel = find(s, 'Serra Angel');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Witness Protection') });
+  if (s.decision?.ask.kind === 'choose') s = answer(s, [angel]);
+  s = resolve(settle(s));
+  const c = ch(s, s.objs[angel]);
+  assert.deepEqual([c.name, c.p, c.t, c.subtypes, c.keywords.includes('Flying')], ['Legitimate Businessperson', 1, 1, ['Citizen'], false]);
+});
+
+test('blocks: ExchangeLife (701.12c, Soul Conduit) and ExchangeLifeVariant (Tree of Perdition swaps toughness and life)', () => {
+  let s = table([{ battlefield: ['Tree of Perdition'] }, {}], { step: 'main1' });
+  s.players[1].life = 25;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Tree of Perdition')));
+  if (s.decision?.ask.kind === 'choose') s = answer(s, ['p1']);
+  s = resolve(settle(s));
+  assert.deepEqual([s.players[1].life, ch(s, s.objs[find(s, 'Tree of Perdition')]).t], [13, 25]);
+
+  let c = table([{ battlefield: ['Soul Conduit', ...lands('Wastes', 6)] }, {}, {}], { step: 'main1' });
+  c.players[1].life = 7;
+  c = act(c, 0, legalActions(c, 0).find(a => a.type === 'activate' && a.id === find(c, 'Soul Conduit')));
+  if (c.decision?.ask.kind === 'choose') c = answer(c, ['p0', 'p1']);
+  c = resolve(settle(c));
+  assert.deepEqual(c.players.map(p => p.life), [7, 40, 40]);
+});

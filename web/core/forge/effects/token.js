@@ -9,11 +9,15 @@ import { ask } from '../../ask.js';
 import { ch, living } from '../../state.js';
 
 effect('Token', ['TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
-  'TokenAttacking', 'AtEOT', 'AttachedTo'], (s, sa, p) => {
+  'TokenAttacking', 'AtEOT', 'AttachedTo', 'RememberOriginalTokens'], (s, sa, p) => {
   const n = amount(s, sa, p.TokenAmount ?? 1);
   const owners = p.TokenOwner ? defined(s, sa, p.TokenOwner).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
   const made = [];
-  for (const seat of owners) made.push(...createTokens(s, p.TokenScript.split(',').map(sc => ({ def: `@${sc.trim()}`, n })), seat, { tapped: p.TokenTapped === 'True' }));
+  for (const seat of owners) {
+    const scripts = p.TokenScript.split(','), mine = createTokens(s, scripts.map(sc => ({ def: `@${sc.trim()}`, n })), seat, { tapped: p.TokenTapped === 'True' });
+    made.push(...mine);
+    if (p.RememberOriginalTokens) sa.remembered.push(...mine.slice(0, n * scripts.length)); // not those a replacement added. shortcut: the first ones made count as the originals
+  }
   if (!made.length) return;
   if (p.AttachedTo) { const [to] = defined(s, sa, p.AttachedTo); if (to != null) for (const id of made) attach(s, id, to); } // an Aura/Equipment token created attached (303.4f)
   // "create an X/X token": the X is fixed as the token is created

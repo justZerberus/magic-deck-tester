@@ -538,9 +538,9 @@ effect('Goad', ['Defined', 'Duration', 'RememberGoaded'], (s, sa, p) => {
 effect('BecomeMonarch', ['Defined'], (s, sa, p) => becomeMonarch(s, affectedPlayers(s, sa, p, 'You')[0])); // 724.1
 
 /** Remembering and imprinting without another effect (Forge BookkeepingEffect; RememberObjects$ is handled for every node). */
-effect('Bookkeeping', ['Defined', 'ImprintCards', 'ForgetObjects', 'ForgetImprinted', 'RememberAll'], (s, sa, p) => {
-  const host = s.objs[sa.src], refs = v => defined(s, sa, v);
-  if (p.RememberAll) sa.remembered.push(...s.battlefield.filter(id => valid(s, id, p.RememberAll, sa)));
+effect('Bookkeeping', ['Defined', 'ImprintCards', 'ForgetObjects', 'ForgetImprinted', 'RememberAll', 'RememberZone'], (s, sa, p) => {
+  const host = s.objs[sa.src], refs = v => defined(s, sa, v), z = ZONE[p.RememberZone || 'Battlefield'];
+  if (p.RememberAll) sa.remembered.push(...(['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z]).filter(id => valid(s, id, p.RememberAll, sa)));
   if (p.ImprintCards && host) (host.imprinted ||= []).push(...refs(p.ImprintCards).filter(r => !isPlayerRef(r)));
   if (p.ForgetImprinted && host?.imprinted) { const gone = refs(p.ForgetImprinted); host.imprinted = host.imprinted.filter(r => !gone.includes(r)); }
   if (p.ForgetObjects) { const gone = refs(p.ForgetObjects); sa.remembered = sa.remembered.filter(r => !gone.includes(r)); }

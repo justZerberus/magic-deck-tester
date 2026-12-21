@@ -43,7 +43,7 @@ function destination(s, sa, p, ids) {
 function moveAll(s, sa, p, ids) {
   if (p.Unimprint && s.objs[sa.src]) s.objs[sa.src].imprinted = []; // Duplicant: only the newest card stays imprinted
   const { dest, pos } = destination(s, sa, p, ids), out = [], from = [];
-  if (p.ForgetOtherRemembered) sa.remembered.length = 0;
+  if (p.ForgetOtherRemembered) sa.remembered = [];
   if (p.Duration === 'UntilHostLeavesPlay' && s.objs[sa.src]?.zone !== 'battlefield') return out; // 610.3a/b: it already left
   if (dest === 'library' && p.Reorder === 'True' && ids.length > 1) // "in any order": the first chosen ends on top
     ids = [...ask(s, { seat: sa.ctrl, kind: 'order', prompt: 'Reihenfolge (erste = oberste)', options: ids, default: ids })].reverse();
@@ -173,7 +173,9 @@ function pickDefault(s, ids, n) {
   return [...first, ...rest].slice(0, n);
 }
 
-effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint', 'Transformed', 'RandomOrder', 'UseAllOriginZones', 'AtEOT', 'GainControl', 'ForgetChanged'], (s, sa, p) => {
+// DefinedPlayer$: who orders the cards put into a library. shortcut: they keep their order, no question
+effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint', 'Transformed', 'RandomOrder', 'UseAllOriginZones', 'AtEOT', 'GainControl', 'ForgetChanged', 'DefinedPlayer', 'ForgetOtherRemembered'], (s, sa, p) => {
+  if (p.ForgetOtherRemembered) sa.remembered = [];
   const origins = zones(p.Origin), whose = (p.Defined || p.ValidTgts) && !p.UseAllOriginZones ? affectedPlayers(s, sa, p) : null; // "target player's graveyard"
   let ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.filter(pl => !whose || whose.includes(pl.seat)).flatMap(pl => pl[z])
     : s[z].filter(id => !whose || whose.includes(s.objs[id].ctrl))))

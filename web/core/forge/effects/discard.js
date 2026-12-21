@@ -1,20 +1,21 @@
 // Discard (701.9).
 import { effect, affectedPlayers, affectedObjects } from '../ability.js';
 import { amount, valid } from '../eval.js';
-import { discard, draw, addCounters } from '../../ops.js';
+import { discard, draw, addCounters, playerRef } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { int } from '../../rng.js';
 import { ch } from '../../state.js';
 
 const cheapest = (s, ids, n) => [...ids].sort((a, b) => ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc).slice(0, n);
 
-effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDiscarded', 'AnyNumber', 'Optional', 'UnlessType'], (s, sa, p) => {
+effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDiscarded', 'AnyNumber', 'Optional', 'UnlessType', 'RememberDiscardingPlayers'], (s, sa, p) => {
   const mode = p.Mode || 'TgtChoose';
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     const hand = s.players[seat].hand;
     let ids = hand.filter(id => !p.DiscardValid || valid(s, id, p.DiscardValid, { ...sa, ctrl: seat }));
     const n = mode === 'Hand' ? ids.length : Math.min(amount(s, sa, p.NumCards ?? 1), ids.length);
-    if (p.Optional && (!n || !ask(s, { seat, kind: 'yesno', prompt: `${n} Karte(n) abwerfen?`, default: true }))) continue;
+    if (p.Optional && ((!n && mode !== 'Hand') || !ask(s, { seat, kind: 'yesno', prompt: mode === 'Hand' ? 'Hand abwerfen?' : `${n} Karte(n) abwerfen?`, default: true }))) continue; // an empty hand may be "discarded" too (Forge)
+    if (p.RememberDiscardingPlayers) sa.remembered.push(playerRef(seat)); // "each player who discarded their hand this way draws five"
     let pick;
     if (mode === 'Hand') pick = [...ids];
     else if (mode === 'Random') { pick = []; for (let i = 0; i < n; i++) pick.push(ids.splice(int(s, ids.length), 1)[0]); }

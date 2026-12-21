@@ -27,9 +27,26 @@ effect('LoseLife', ['LifeAmount', 'Defined'], (s, sa, p) => {
   sa.lastAmount = total;
 });
 
-effect('SetLife', ['LifeAmount', 'Defined'], (s, sa, p) => { // 119.5: gains or loses the difference
+const setLife = (s, seat, n) => { const d = n - s.players[seat].life; if (d > 0) gainLife(s, seat, d); else loseLife(s, seat, -d); }; // 119.5: gains or loses the difference
+effect('SetLife', ['LifeAmount', 'Defined'], (s, sa, p) => {
   const n = amount(s, sa, p.LifeAmount);
-  for (const seat of affectedPlayers(s, sa, p)) { const d = n - s.players[seat].life; if (d > 0) gainLife(s, seat, d); else loseLife(s, seat, -d); }
+  for (const seat of affectedPlayers(s, sa, p)) setLife(s, seat, n);
+});
+
+// 701.12c: each gains or loses the life to equal the other's previous total; one target: with you
+effect('ExchangeLife', ['Defined'], (s, sa, p) => {
+  const ps = affectedPlayers(s, sa, p), [a, b] = ps.length > 1 ? ps : [sa.ctrl, ...ps];
+  if (b == null || a === b || s.players[a].lost) return; // 701.12a: the whole exchange or nothing
+  const la = s.players[a].life, lb = s.players[b].life;
+  setLife(s, a, lb); setLife(s, b, la);
+});
+// "exchange your life total with this creature's toughness": the creature's base value is set (613.4b)
+effect('ExchangeLifeVariant', ['Mode', 'Defined'], (s, sa, p) => {
+  const o = s.objs[sa.src], [seat] = affectedPlayers(s, sa, p, 'You');
+  if (!o || o.zone !== 'battlefield' || seat == null) return; // 701.12a
+  const k = p.Mode === 'Power' ? 'p' : 't', stat = ch(s, o)[k] ?? 0, life = s.players[seat].life;
+  setLife(s, seat, stat);
+  s.effects.push({ ts: s.ts++, ids: [o.id], mod: { [k === 'p' ? 'SetPower' : 'SetToughness']: life }, until: null });
 });
 
 effect('Radiation', ['Num', 'Defined'], (s, sa, p) => { // 122.1i, 729: rad counters (a negative Num removes them)
