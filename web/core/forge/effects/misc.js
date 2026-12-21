@@ -27,7 +27,7 @@ function animateMod(s, sa, p) {
   });
 }
 function animate(s, sa, p, ids) {
-  ids = ids.filter(id => s.objs[id]?.zone === 'battlefield');
+  ids = ids.filter(id => s.objs[id]?.zone === 'battlefield' || (p.Duration === 'Permanent' && s.objs[id]?.zone === 'stack')); // a permanent spell: lasts on the permanent (game.js resolveTop)
   if (ids.length) s.effects.push({ ts: s.ts++, ids, mod: animateMod(s, sa, p), ...lasting(s, sa, p.Duration) }); // 611.2c: the set is locked in
   if (p.LeaveBattlefield === 'Exile') for (const id of ids) s.objs[id].exileOnLeave = true; // "exile it if it would leave the battlefield" (Whip of Erebos)
   atEOT(s, sa, p.AtEOT, ids);

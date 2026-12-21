@@ -4786,3 +4786,24 @@ test('blocks: soulbond pairs on entering and unpairs once one leaves (702.95a, 7
   s = resolve(answer(s, [find(s, 'Wolfir Silverheart')]));
   assert.equal(pt('Grizzly Bears'), '6/6', 'another creature entering pairs with the unpaired Silverheart');
 });
+
+test('blocks: a play permission that checks the spell on the stack (ValidAfterStack: Lurrus counts X, 202.3e)', () => {
+  let s = table([{ graveyard: ['Hangarback Walker'], battlefield: ['Lurrus of the Dream-Den', ...lands('Plains', 4)] }, {}], { step: 'main1' });
+  const hw = find(s, 'Hangarback Walker');
+  s = act(s, 0, { type: 'cast', id: hw });
+  assert.equal(s.decision.ask.prompt, 'X wählen');
+  assert.throws(() => answer(s, 2), /darf so nicht gewirkt werden/, 'X=2: mana value 4 on the stack');
+  s = answer(s, 1);
+  assert.equal(ch(s, s.objs[s.stack.at(-1)]).cmc, 2);
+});
+
+test('blocks: "if you do" for spells and lands played with a permission (MayPlaySource: Serra Paragon)', () => {
+  let s = table([{ graveyard: ['Grizzly Bears', 'Forest'], battlefield: ['Serra Paragon', ...lands('Forest', 2)] }, {}], { step: 'main1' });
+  s = resolve(act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') }));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'battlefield');
+  assert.throws(() => act(s, 0, { type: 'play', id: find(s, 'Forest', 'graveyard') }), /Land kann jetzt nicht gespielt werden/, 'once each turn');
+  destroy(s, find(s, 'Grizzly Bears'));
+  s = resolve(settle(pass(s)));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'exile', 'it gained "when it dies, exile it"');
+  assert.equal(s.players[0].life, 42);
+});

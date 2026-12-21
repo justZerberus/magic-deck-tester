@@ -183,7 +183,7 @@ mode('CounterAdded', ['ValidCard', 'CounterType', 'CounterAmount'], 'CounterAdde
   && (!t.Chapter || (ev.total - ev.amount < t.Chapter && t.Chapter <= ev.total && !(s.objs[ev.card]?.readAhead === s.turn.n && ev.total !== t.Chapter))) && (!t.CounterAmount || passes(ev, t.CounterAmount)) ? { Card: [ev.card], Amount: ev.amount } : null)); // 715.2c: chapters passed; 702.155a read ahead: only the chosen chapter the turn it entered
 mode('CounterAddedOnce', ['ValidCard', 'CounterType', 'ValidSource'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) && (!t.ValidSource || v(s, playerRef(ev.by), t.ValidSource, ctx))
   ? { Card: [ev.card], Amount: ev.amount, Source: [playerRef(ev.by)] } : null)); // "whenever you put one or more counters"
-mode('LandPlayed', ['ValidCard'], 'LandPlayed', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
+mode('LandPlayed', ['ValidCard', 'ValidSA'], 'LandPlayed', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, ev.card, t.ValidSA?.replace(/^SpellAbility\b/, 'Card'), ctx) ? { Card: [ev.card] } : null));
 mode('TokenCreated', ['ValidToken', 'ValidPlayer'], 'TokenCreated', (s, t, ev, ctx) => (v(s, ev.card, t.ValidToken, ctx) && (!t.ValidPlayer || (s.objs[ev.card] && v(s, playerRef(s.objs[ev.card].ctrl), t.ValidPlayer, ctx))) ? { Card: [ev.card] } : null));
 mode('Exerted', ['ValidCard', 'ValidPlayer'], 'Exerted', (s, t, ev, ctx) => // 701.43
   (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));

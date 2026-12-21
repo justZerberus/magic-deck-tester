@@ -104,6 +104,7 @@ const PROPS = {
   AdventureCard: (s, o) => def(o.def)?.mode === 'Adventure', // 715
   Equipped: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Equipment')),
   Paired: (s, o) => o.pairedWith != null, // 702.95
+  MayPlaySource: (s, o, c, sa) => o.mayPlayVia != null && o.mayPlayVia === sa.src, // cast (or played) with a play permission of the source
   PairedWith: (s, o, c, sa) => o.pairedWith != null && o.pairedWith === sa.src,
   Enchanted: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Aura')),
   IsTriggerRemembered: (s, o, c, sa) => (sa.remembered || []).some(r => String(r) === String(o.id)), // a delayed trigger's remembered objects (its ctx)

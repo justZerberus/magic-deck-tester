@@ -521,8 +521,12 @@ function castSpell(s, seat, a) {
     .find(x => castable(s, seat, o, x)); // e.g. from hand or from exile after an Adventure
   if (!opt) throw new Illegal(`${ch(s, o).name} kann jetzt nicht gewirkt werden.`);
   const face = def(o.def).faces[opt.face], parts = spellParts(s, seat, o, face, opt); // 601.2f
-  usePermission(s, permissionFor(s, seat, o, opt));
+  const perm = permissionFor(s, seat, o, opt);
+  usePermission(s, perm);
   cast(s, seat, o, opt, parts);
+  if (perm) s.objs[s.stack.at(-1)].mayPlayVia = perm.src.id; // MayPlaySource: cast with this permission
+  const after = perm?.st.ValidAfterStack; // the spell on the stack has to fit as well (X counts, 202.3e); otherwise the cast is undone (601.2e)
+  if (after && !valid(s, s.stack.at(-1), after, perm.sa)) throw new Illegal(`${ch(s, o).name} darf so nicht gewirkt werden: ${perm.st.Description || after}`);
 }
 
 /** Cast a spell while another resolves (Forge Play$, 608.2g): timing doesn't matter; free: without paying its mana cost (118.9). */
@@ -974,9 +978,11 @@ function playLand(s, seat, a) {
   const opt = o && spellOptions(s, o).find(x => x.type === 'play' && x.face === (a.face ?? 0));
   if (!opt || !(ownLand(s, seat, o) || o.zone !== 'hand' && mayPlay(s, seat, o.id)) || !sorceryTime(s, seat)) throw new Illegal('Land kann jetzt nicht gespielt werden.');
   if (s.players[seat].landsPlayed >= landLimit(s, seat)) throw new Illegal('Du hast in diesem Zug schon ein Land gespielt.'); // 305.2
-  if (!ownLand(s, seat, o)) usePermission(s, playPermission(s, seat, o.id));
+  const perm = ownLand(s, seat, o) ? null : playPermission(s, seat, o.id);
+  usePermission(s, perm);
   s.players[seat].landsPlayed++;
   const land = move(s, o.id, 'battlefield', { face: opt.face });
+  if (land && perm) land.mayPlayVia = perm.src.id; // MayPlaySource
   if (land) s.events.push({ type: 'LandPlayed', card: land.id, player: seat });
   s.turn.passes = 0;
 }
@@ -1021,6 +1027,7 @@ function resolveTop(s) {
     if (so.spent) carry.spent = so.spent; // converge, "mana spent to cast it"
     if (face.keywords.some(k => k.startsWith('Echo:'))) carry.echoDue = true; // 702.30a
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
+    if (n) for (const e of s.effects) if (e.until == null && e.ids?.includes(id)) e.ids.push(n.id); // "it gains …" given to the spell (Serra Paragon)
     if (n && so.alt === 'Dash') { s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null }); atEOT(s, sa, 'Hand', [n.id]); } // 702.109a
     if (n && so.alt === 'Warp') atEOT(s, sa, 'Warp', [n.id]); // 702.185a
     if (n && so.alt === 'Sneak') { n.tapped = true; enterAttacking(s, n.id, so.ctrl, so.returned?.[0]?.target, true); } // 702.190b: tapped and attacking what the returned creature attacked

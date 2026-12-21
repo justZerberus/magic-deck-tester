@@ -88,6 +88,7 @@ export function ch(s, o) {
   if (typeof c.p === 'string') c.p = 0;
   if (typeof c.t === 'string') c.t = 0;
   if (o.face > 0 && d.mode === 'DoubleFaced') c.cmc = d.faces[0].cmc; // 712.6d
+  if (o.zone === 'stack' && o.x) c.cmc += o.x * (c.cost || []).filter(y => y === 'X').length; // 202.3e: X on the stack
   if (o.bestowed) Object.assign(c, { types: [...c.types.filter(x => x !== 'Creature' && x !== 'Enchantment'), 'Enchantment'], subtypes: ['Aura'], keywords: [...c.keywords, 'Enchant:Creature'], p: null, t: null }); // 702.103b
   if (o.zone === 'battlefield' && o.counters?.LOYALTY != null) c.loyalty = o.counters.LOYALTY;
   return layers.apply ? layers.apply(s, o, c) : c; // also off the battlefield: statics with AffectedZone$, effects on cards in other zones
