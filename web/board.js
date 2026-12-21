@@ -113,11 +113,16 @@ function NameEntry({ q, answer }) {
 }
 
 function Order({ v, q, answer }) {
-  const [list, setList] = useState(q.default || q.options.map(o => o.i ?? o));
-  const label = r => { const o = q.options.find(x => same(x.i ?? x, r)); return o?.label ?? nameOf(v, r); };
-  const up = i => { const l = [...list]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; setList(l); };
-  return html`<ol class="order">${list.map((r, i) => html`<li key=${r}>${v.objs[r] ? html`<${CardView} v=${v} id=${r} />` : ''}<span class="grow"><${Text} t=${label(r)} /></span>
-    <button class="small" disabled=${i === 0} onClick=${() => up(i)}>▲</button></li>`)}</ol>
+  // tap in the wanted order (Arena/Forge make you move items step by step); untapped ones keep the suggested order
+  const opts = q.options.map(o => ({ r: o?.i ?? o, label: o?.label, id: o?.i != null ? o.id : o }));
+  const [picked, setPicked] = useState([]);
+  const on = r => picked.some(p => same(p, r));
+  const list = [...picked, ...(q.default || opts.map(o => o.r)).filter(r => !on(r))];
+  return html`<p class="muted small">Antippen vergibt die nächste Nummer, nochmal antippen nimmt sie zurück. Graue Nummern: Vorschlag für den Rest.</p>
+    <ol class="order">${opts.map(o => html`<li key=${String(o.r)} class=${on(o.r) ? 'on' : ''} onClick=${() => setPicked(on(o.r) ? picked.filter(p => !same(p, o.r)) : [...picked, o.r])}>
+      <button class=${cls('num', on(o.r) && 'sel')} aria-pressed=${on(o.r)}>${list.findIndex(r => same(r, o.r)) + 1}</button>
+      ${o.id != null && v.objs[o.id] ? html`<${CardView} v=${v} id=${o.id} />` : ''}<span class="grow"><${Text} t=${o.label ?? nameOf(v, o.r)} /></span></li>`)}</ol>
+    <div class="row"><button disabled=${!picked.length} onClick=${() => setPicked([])}>Zurücksetzen</button></div>
     <${Confirm} onClick=${() => answer(list)}>Bestätigen</${Confirm}>`;
 }
 
@@ -391,7 +396,7 @@ export function Board({ v, send, onExit, onRestart, bots }) {
   return html`<div class="board">
     <header class="top">
       <button class="icon" onClick=${() => setMenu(true)} aria-label="Menü">☰</button>
-      <div class="turn"><b>Zug ${t.n}</b> · ${STEP_NAMES[t.step] || t.step} · ▶ ${v.players[t.active]?.name}${v.dayNight ? (v.dayNight === 'day' ? ' · ☀ Tag' : ' · ☾ Nacht') : ''}</div>
+      <div class="turn"><b title=${`Zug ${t.n} insgesamt`}>Runde ${t.round || t.n}</b> · ${STEP_NAMES[t.step] || t.step} · ▶ ${v.players[t.active]?.name}${v.dayNight ? (v.dayNight === 'day' ? ' · ☀ Tag' : ' · ☾ Nacht') : ''}</div>
       ${me && html`<span class="life">❤ ${me.life}${me.poison ? ` ☠${me.poison}` : ''}${playerCounters(me)}${me.monarch ? html` <span title="Monarch">👑</span>` : ''}${me.ring ? html` <span title="Der Ring hat dich ${me.ring}× in Versuchung geführt">💍${me.ring}</span>` : ''}</span>`}
     </header>
     ${last && html`<button class="ticker muted small" onClick=${() => setLog(true)}>${last}</button>`}

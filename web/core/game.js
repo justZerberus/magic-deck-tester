@@ -244,7 +244,12 @@ function beginTurn(s) {
     if (!s.players[seat].lost) log(s, `${s.players[seat].name} überspringt den zusätzlichen Zug`);
   }
   if (t.n > 0 && s.extraTurns?.length) { t.base ??= t.active; t.active = s.extraTurns.pop(); armExtra(s, true); } // 500.7: the most recently created extra turn first
-  else if (t.n > 0) { t.active = t.base ?? t.active; delete t.base; do t.active = nextSeat(s, t.active); while (s.players[t.active].dummy); } // 800.4k: players who left get no turn; dummies get none
+  else if (t.n > 0) {
+    t.active = t.base ?? t.active; delete t.base;
+    const was = t.active, rel = x => (x - t.first + s.players.length) % s.players.length;
+    do t.active = nextSeat(s, t.active); while (s.players[t.active].dummy); // 800.4k: players who left get no turn; dummies get none
+    if (rel(t.active) <= rel(was)) t.round++; // a round (display only) ends when turn order wraps past the first player; extra turns don't count
+  } else { t.first = t.active; t.round = 1; }
   t.n++;
   s.players[t.active].lastTurn = t.n;
   s.players[t.active].turns = (s.players[t.active].turns || 0) + 1; // Count$YourTurns

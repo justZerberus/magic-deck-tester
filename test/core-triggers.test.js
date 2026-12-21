@@ -56,9 +56,12 @@ test('triggers: a player orders their own simultaneous triggers (603.3b)', () =>
   assert.equal(s.decision.ask.kind, 'order');
   const opts = s.decision.ask.options;
   assert.equal(opts.length, 4, 'two creatures died: Blood Artist twice, Cutthroat twice (it sees itself and the Artist)');
-  s = answer(s, [...opts.map(o => o.i)].reverse());
+  assert.equal(opts[0].label.split(':')[0], 'Zulaport Cutthroat');
+  s = answer(s, opts.map(o => o.i)); // resolution order: the Cutthroat triggers first
   while (s.decision) s = answerDefault(s);
   assert.equal(s.stack.length, 4);
+  assert.equal(s.objs[s.stack.at(-1)].def, 'zulaport cutthroat', 'the first answered trigger is on top');
+  assert.equal(s.objs[s.stack[0]].def, 'blood artist');
 });
 
 test('triggers: "you may" is asked on resolution; dies trigger of the card itself (Solemn Simulacrum)', () => {

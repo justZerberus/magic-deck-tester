@@ -35,7 +35,7 @@ export function table(spec, { active = 0, step = 'main1', fullControl = true, se
     if (p.commander) add(p.commander, 'command');
     pl.lastTurn = seat === active ? 1 : 0;
   });
-  s.turn = { n: 1, active, step, priority: active, passes: 0 };
+  s.turn = { n: 1, round: 1, first: active, active, step, priority: active, passes: 0 };
   return s;
 }
 

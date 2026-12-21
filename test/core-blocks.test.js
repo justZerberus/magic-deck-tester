@@ -4910,3 +4910,15 @@ test('blocks: loyalty abilities twice each turn (NumLoyaltyAct Twice$: Urza, Pla
   s = resolve(act(s, 0, zero()));
   assert.equal(zero(), undefined, 'not a third');
 });
+
+test('blocks: the round counter (display) ticks once every player had a turn; extra turns don\'t count', () => {
+  let s = table([{}, {}, {}]);
+  const seen = [];
+  for (let i = 0; i < 4; i++) { seen.push([s.turn.n, s.turn.active, s.turn.round]); s = toStep(s, (s.turn.active + 1) % 3, 'main1'); }
+  assert.deepEqual(seen, [[1, 0, 1], [2, 1, 1], [3, 2, 1], [4, 0, 2]]);
+  s.extraTurns = [0];
+  s = toStep(s, 0, 'main1');
+  assert.deepEqual([s.turn.n, s.turn.round], [6, 2], 'P1\'s extra turn after P2');
+  s = toStep(s, 2, 'main1');
+  assert.deepEqual([s.turn.n, s.turn.round], [7, 2]);
+});

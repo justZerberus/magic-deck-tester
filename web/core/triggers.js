@@ -413,9 +413,10 @@ export function putOnStack(s) {
   for (const seat of apnap(s)) {
     let mine = pend.filter(p => p.ctrl === seat);
     if (mine.length > 1 && new Set(mine.map(p => `${p.src}|${p.key}`)).size > 1) {
-      const order = ask(s, { seat, kind: 'order', prompt: 'Reihenfolge der Auslöser (zuerst gewählte kommt zuerst auf den Stapel, verrechnet also zuletzt)',
-        options: mine.map((p, i) => ({ i, label: label(s, p) })), default: mine.map((p, i) => i) });
-      mine = order.map(i => mine[i]);
+      // asked in resolution order (what players think in); the stack gets them reversed
+      const order = ask(s, { seat, kind: 'order', prompt: 'Auslöser: in welcher Reihenfolge verrechnen? (1 = verrechnet zuerst)',
+        options: mine.map((p, i) => ({ i, label: label(s, p), id: ['battlefield', 'graveyard', 'stack', 'command'].includes(s.objs[p.src]?.zone) ? p.src : undefined })), default: mine.map((p, i) => i).reverse() });
+      mine = order.map(i => mine[i]).reverse();
     }
     for (const p of mine) stackTrigger(s, p);
   }

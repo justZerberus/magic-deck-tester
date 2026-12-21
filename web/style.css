@@ -139,7 +139,8 @@ details { margin: 8px 0; } summary { cursor: pointer; color: var(--muted); paddi
 .tablesetup input { min-height: 32px; padding: 0 8px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; }
 .tablesetup input.code { width: 7em; text-transform: uppercase; letter-spacing: 3px; }
 .tablesetup h3 { margin: 14px 0 4px; font-size: 14px; }
-.order { padding-left: 20px; } .order li { display: flex; align-items: center; gap: 6px; margin: 4px 0; } .order .grow { flex: 1; }
+.order { list-style: none; padding: 0; } .order li { display: flex; align-items: center; gap: 8px; margin: 4px 0; padding: 4px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
+.order li.on { border-color: var(--accent); } .order .num { min-width: 40px; height: 40px; border-radius: 50%; font-weight: 700; } .order .grow { flex: 1; }
 .stops { width: 100%; border-collapse: collapse; font-size: 14px; } .stops td, .stops th { padding: 4px; text-align: center; } .stops td:first-child { text-align: left; }
 .stops input, label.check input { width: auto; margin: 0; }
 label.check { display: flex; gap: 8px; align-items: center; color: var(--text); }

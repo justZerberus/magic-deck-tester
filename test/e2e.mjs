@@ -83,7 +83,7 @@ try {
   await page.click('button:has-text("Zur Deckliste")');
   await page.locator('.decks li', { hasText: 'Krenko' }).locator('button:has-text("Spielen")').click();
   await page.waitForSelector('.board');
-  await playUntil(async () => /Zug [5-9]|Zug \d\d/.test(await page.locator('.top .turn').innerText()));
+  await playUntil(async () => /Runde [5-9]|Runde \d\d/.test(await page.locator('.top .turn').innerText()));
   if ((await page.locator('.seat-head', { hasText: 'Gegner' }).count()) !== 3) throw new Error('Solo: drei Platzhalter-Gegner erwartet');
   if (errors.length) throw new Error(errors.join('\n'));
   console.log(`ok: Solo bis ${await page.locator('.top .turn').innerText()}`);
