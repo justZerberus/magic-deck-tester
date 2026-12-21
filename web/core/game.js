@@ -806,12 +806,17 @@ support('api:*.ManaRestriction');
 /** The face an ability's tree is read from: a granted ability's svars come along. */
 const abilityFace = (c, x) => (x.svars ? { ...c.face, svars: { ...c.face.svars, ...x.svars } } : c.face);
 
+/** 606.3: loyalty abilities of a permanent once each turn; NumLoyaltyAct statics: "twice" (Twice$) or Additional$ more times. */
+function loyaltyLimit(s, o) {
+  const sts = activeStatics(s, 'NumLoyaltyAct').filter(({ st, sa }) => valid(s, o.id, st.ValidCard || 'Card.Self', sa));
+  return (sts.some(({ st }) => st.Twice === 'True') ? 2 : 1) + sts.reduce((n, { st }) => n + (+st.Additional || 0), 0);
+}
 function activatable(s, seat, o, x) {
   if (o.zone === 'battlefield' ? o.ctrl !== seat : o.owner !== seat) return false;
   const p = x.params;
   if (cantActivate(s, seat, o.id, p) || splitSecond(s)) return false; // 602.5, 702.61a
   if ((p.SorcerySpeed || p.Planeswalker) && !sorceryTime(s, seat)) return false; // 602.5d, 606.3
-  if (p.Planeswalker && (o.activated || 0) >= 1) return false; // 606.3
+  if (p.Planeswalker && (o.activated || 0) >= loyaltyLimit(s, o)) return false; // 606.3
   if (p.ActivationLimit && (o.activated || 0) >= +p.ActivationLimit) return false;
   if (p.PlayerTurn && s.turn.active !== seat) return false;
   if (p.ActivationGameTypes && !p.ActivationGameTypes.split(',').includes('Commander')) return false; // this app only plays Commander (903)
@@ -909,7 +914,7 @@ function manualCast(s, seat, o, f) {
 function manualActivatable(s, seat, o, x) {
   if ((o.zone === 'battlefield' ? o.ctrl !== seat : o.owner !== seat) || splitSecond(s)) return false;
   if ((x.params.SorcerySpeed || x.params.Planeswalker) && !sorceryTime(s, seat)) return false; // 602.5d, 606.3
-  if (x.params.Planeswalker && (o.activated || 0) >= 1) return false;
+  if (x.params.Planeswalker && (o.activated || 0) >= loyaltyLimit(s, o)) return false;
   return canPay(s, seat, splitCost(s, seat, x.cost, o.id).auto, o.id);
 }
 
@@ -1175,6 +1180,7 @@ hooks.payOptional = (s, seat, costStr, src, what) => {
   return true;
 };
 
+support('static:NumLoyaltyAct', 'static:NumLoyaltyAct.ValidCard', 'static:NumLoyaltyAct.Twice', 'static:NumLoyaltyAct.Additional');
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum', 'api:Charm.CanRepeatModes',
   'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 

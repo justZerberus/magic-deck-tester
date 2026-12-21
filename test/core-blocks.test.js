@@ -4900,3 +4900,13 @@ test('blocks: meld (701.42a: two cards become one permanent, 713.5c mana value, 
   assert.deepEqual(s.players[0].graveyard.map(id => ch(s, s.objs[id]).name).sort(), ['The Mightstone and Weakstone', 'Urza, Lord Protector']);
   assert.deepEqual(invariants(s), []);
 });
+
+test('blocks: loyalty abilities twice each turn (NumLoyaltyAct Twice$: Urza, Planeswalker)', () => {
+  let s = table([{ battlefield: ['Urza, Lord Protector', 'The Mightstone and Weakstone', ...lands('Island', 7)] }, {}], { step: 'main1' });
+  s = resolve(act(s, 0, legalActions(s, 0).find(x => x.id === find(s, 'Urza, Lord Protector') && x.type === 'activate')));
+  const u = find(s, 'Urza, Planeswalker'), zero = () => legalActions(s, 0).find(x => x.id === u && /Soldier/.test(x.label));
+  s = resolve(act(s, 0, zero()));
+  assert.ok(zero(), 'a second loyalty ability this turn');
+  s = resolve(act(s, 0, zero()));
+  assert.equal(zero(), undefined, 'not a third');
+});
