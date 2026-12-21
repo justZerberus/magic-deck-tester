@@ -412,6 +412,7 @@ function definedOne(s, sa, d) {
     case 'Parent': return [sa.src]; // Forge: the root ability, i.e. this spell ("shuffle it into its owner's library", "copy this spell")
     case 'Enchanted': case 'Equipped': { const a = s.objs[sa.src]?.attachedTo; return a != null ? [a] : []; }
     case 'Player': return living(s).map(playerRef);
+    case 'TriggeredCardOpponent': return [...new Set(defined(s, sa, 'TriggeredCardController').flatMap(r => opponents(s, seatOf(r)).map(playerRef)))]; // "each of that player's opponents"
     case 'Opponent': case 'Player.Opponent': return opponents(s, sa.ctrl).map(playerRef);
     case 'Player.Other': case 'Player.NonYou': return opponents(s, sa.ctrl).map(playerRef);
     default: {
@@ -437,7 +438,8 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSpellAbilityController',
-  'ChosenCard', 'ChosenCardController', 'ChosenPlayer', 'NonRememberedController', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'ThisTargetedController', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'DirectRemembered', 'ParentTargetedController', 'TopOfLibrary', 'Commander', 'Sacrificed', 'Collected', 'Discarded', 'Convoked', 'Enchanted', 'Equipped', 'Player', 'Opponent'].map(d => `defined:${d}`));
+  'ChosenCard', 'ChosenCardController', 'ChosenPlayer', 'NonRememberedController', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'ThisTargetedController', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'DirectRemembered', 'ParentTargetedController', 'TopOfLibrary', 'Commander', 'Sacrificed', 'Collected', 'Discarded', 'Convoked', 'Enchanted', 'Equipped', 'Player', 'Opponent', 'TriggeredCardOpponent'].map(d => `defined:${d}`));
+support('defined:True'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
 
 /** "Count$Valid Creature.YouCtrl[$Fn]": how many match, or Fn over them (sum of power, greatest power, different names). */
 /** Attacking you or a planeswalker you control (506.2). */

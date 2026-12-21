@@ -256,7 +256,7 @@ export function execute(s, sa, tree) {
         if (paid !== (p.UnlessSwitched === 'True')) { if (rest) continue; break; } // switched: only if paid
         last = !rest;
       }
-      if (p.OptionalDecider && !optionalYes(s, sa, p)) continue; // "you may"
+      if (p.OptionalDecider && p.OptionalDecider !== 'True' && !optionalYes(s, sa, p)) continue; // "you may"; True: the effect asks each player
       if (p.ForgetOtherTargets === 'True') sa.remembered.length = 0; // only these targets are remembered
       if (p.RememberTargets === 'True') sa.remembered.push(...(sa.targets[key] || [])); // before fn: the old ids stay readable as LKI
       fn(s, sa, p);

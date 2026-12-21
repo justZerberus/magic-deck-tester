@@ -4873,3 +4873,16 @@ test('blocks: demonstrate (702.144a: you may copy it, then the opponent you choo
   assert.equal(s.players[0].graveyard.length, 11, 'you: the spell and your copy mill 5 each');
   assert.equal(s.players[1].graveyard.length, 5, 'the opponent\'s copy mills them');
 });
+
+test('blocks: "each player may draw a card" (OptionalDecider$ True: each player decides, Kwain)', () => {
+  let s = table([{ battlefield: ['Kwain, Itinerant Meddler'] }, {}], { step: 'main1' });
+  s = untilAsk(act(s, 0, { type: 'activate', id: find(s, 'Kwain, Itinerant Meddler'), ab: 'A0' }));
+  assert.equal(s.decision.seat, 0);
+  s = answer(s, true);
+  assert.equal(s.decision.seat, 1, 'the opponent decides for themselves');
+  s = resolve(answer(s, false));
+  assert.equal(s.players[0].hand.length, 1);
+  assert.equal(s.players[1].hand.length, 0);
+  assert.equal(s.players[0].life, 41, 'only who drew gains 1 life');
+  assert.equal(s.players[1].life, 40);
+});
