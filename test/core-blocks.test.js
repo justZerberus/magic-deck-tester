@@ -4755,3 +4755,17 @@ test('blocks: battle protector (310.9, 310.11–12: a Siege\'s protector is an o
   while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(!s.decision.ask.options.find(o => o.id === find(s, 'Hill Giant')).targets.includes(inv), 'not its protector');
 });
+
+test('blocks: speed (702.179: start your engines gives speed 1, +1 once each of your turns when an opponent loses life; max speed at 4)', () => {
+  let s = table([{ hand: ['Shock', 'Shock'], battlefield: ['Burnout Bashtronaut', ...lands('Mountain', 2)] }, {}], { step: 'main1' });
+  for (let i = 0; i < 2; i++) {
+    s = act(s, 0, { type: 'cast', id: s.players[0].hand[0] });
+    if (s.decision?.ask.kind === 'choose') s = answer(s, ['p1']);
+    if (!i) assert.equal(s.players[0].speed, 1, 'speed 1 (704.5aa)');
+    s = resolve(settle(s));
+  }
+  assert.equal(s.players[0].speed, 2, 'only once each turn');
+  s.players[0].speed = 4;
+  assert.ok(ch(s, s.objs[find(s, 'Burnout Bashtronaut')]).keywords.includes('Double Strike'), 'max speed');
+  assert.equal(amount(s, { ctrl: 0, src: null, svars: {} }, 'Count$YourSpeed'), 4);
+});

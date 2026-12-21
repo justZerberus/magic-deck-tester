@@ -13,7 +13,7 @@ export const STEP_NAMES = {
 const STOP_STEPS = ['upkeep', 'draw', 'main1', 'begincombat', 'attackers', 'blockers', 'damage', 'endcombat', 'main2', 'end']; // steps with priority
 const COUNTER_NAMES = { P1P1: '+1/+1', M1M1: '−1/−1', LOYALTY: '◆' };
 const PLAYER_COUNTERS = { ENERGY: '⚡', RAD: '☢', EXPERIENCE: '✦', TICKET: '🎟' };
-const playerCounters = p => Object.entries(p.counters || {}).filter(([, n]) => n > 0).map(([k, n]) => ` ${PLAYER_COUNTERS[k] || k}${n}`).join('');
+const playerCounters = p => Object.entries(p.counters || {}).filter(([, n]) => n > 0).map(([k, n]) => ` ${PLAYER_COUNTERS[k] || k}${n}`).join('') + (p.speed ? ` 🏁${p.speed}` : ''); // 702.179: speed
 const POOL = ['W', 'U', 'B', 'R', 'G', 'C'];
 
 /** Desktop: hovering a card shows it large at the side (readable without opening it). */

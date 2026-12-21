@@ -60,7 +60,9 @@ export function sba(s) {
   const cmdBack = Object.values(s.objs).filter(o => o.cmdReturn);
   for (const id of s.battlefield) delete s.objs[id].deathtouched; // 704.5h looks only since the last check
   const losing = lose.filter(([seat]) => !hooks.cantLose?.(s, seat)); // "you can't lose the game" (Platinum Angel)
-  const any = losing.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length || toSac.length || unbestow.length || protect.length;
+  const engines = living(s).filter(seat => s.players[seat].speed == null && s.battlefield.some(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).keywords.includes('Start your engines'))); // 704.5aa
+  for (const seat of engines) { s.players[seat].speed = 1; log(s, `${s.players[seat].name}: Geschwindigkeit 1`); }
+  const any = engines.length || losing.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length || toSac.length || unbestow.length || protect.length;
   if (!any) return false;
   for (const [id, ok] of protect) { // shortcut: chosen right after it enters, not as it enters (310.9a); the same for an ETB trigger that looks at it
     const o = s.objs[id], [p] = ok.length === 1 ? ok : ask(s, { seat: o.ctrl, kind: 'choose', prompt: `${ch(s, o).name}: Beschützer wählen`, options: ok.map(x => `p${x}`), min: 1, max: 1, default: [`p${ok[0]}`] }).map(r => +String(r).slice(1));

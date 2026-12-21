@@ -47,6 +47,7 @@ export function loseLife(s, seat, n) {
   s.players[seat].lostLife = (s.players[seat].lostLife || 0) + n;
   s.events.push({ type: 'LifeLost', player: seat, amount: n });
   log(s, `${s.players[seat].name} verliert ${n} Leben`);
+  speedUp(s, seat);
   return n;
 }
 
@@ -86,6 +87,12 @@ export function dealDamages(s, list) {
 
 const sourceChars = (s, id) => (s.objs[id] ? ch(s, s.objs[id]) : obj(s, id));
 
+/** 702.179d: an opponent of the active player lost life; once each turn their speed goes up (to 4). shortcut: at once, not as a triggered ability */
+function speedUp(s, seat) {
+  const ap = s.turn && s.players[s.turn.active];
+  if (ap && seat !== ap.seat && ap.speed >= 1 && ap.speed < 4 && !thisTurn(s).speedUp) { ap.speed++; thisTurn(s).speedUp = true; log(s, `${ap.name}: Geschwindigkeit ${ap.speed}`); }
+}
+
 function dealOne(s, d) {
   const { src: srcId, target, n, combat } = d, src = obj(s, srcId), sc = sourceChars(s, srcId);
   if (isPlayerRef(target)) {
@@ -94,7 +101,7 @@ function dealOne(s, d) {
     if (hasKw(sc, 'Infect')) p.poison += n; // 120.3b, 702.90b
     else if (!lifeLocked(s, p.seat, 'lose')) { // 120.3a; dealt, but no life lost (119.7)
       const lost = zoneHooks.lifeChanging?.(s, p.seat, n, 'LifeReduced', { damage: true, src: srcId }) ?? n;
-      if (lost > 0) { p.life -= lost; p.lostLife = (p.lostLife || 0) + lost; s.events.push({ type: 'LifeLost', player: p.seat, amount: lost }); }
+      if (lost > 0) { p.life -= lost; p.lostLife = (p.lostLife || 0) + lost; s.events.push({ type: 'LifeLost', player: p.seat, amount: lost }); speedUp(s, p.seat); }
     }
     if (combat) p.poison += sc.keywords.filter(k => k.startsWith('Toxic:')).reduce((a, k) => a + +k.slice(6), 0); // 702.164c
     if (combat && src.card && s.cards[src.card]?.commander) p.cmdDamage[src.card] = (p.cmdDamage[src.card] || 0) + n; // 903.10a
