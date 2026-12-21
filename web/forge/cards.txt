@@ -15146,7 +15146,7 @@ ManaCost:6 G
 Types:Creature Giant Druid
 PT:7/7
 K:Trample
-T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDigUntil | TriggerDescription$ Vivid — When this creature enters, reveal cards from the top of your library until you reveal X permanent cards, where X is the number of colors among permanents you control. Put any number of those permanents onto the battlefield, then put the rest of the revealed cards on the bottom of your libray in a random order.
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDigUntil | TriggerDescription$ Vivid — When this creature enters, reveal cards from the top of your library until you reveal X permanent cards, where X is the number of colors among permanents you control. Put any number of those permanents onto the battlefield, then put the rest of the revealed cards on the bottom of your library in a random order.
 SVar:TrigDigUntil:DB$ DigUntil | Amount$ X | Valid$ Permanent | ValidDescription$ permanent | RevealedDestination$ Library | OptionalFoundMove$ True | RevealedLibraryPosition$ -1 | FoundDestination$ Battlefield | RevealRandomOrder$ True
 SVar:X:Count$Valid Permanent.YouCtrl$Colors
 
@@ -18423,7 +18423,7 @@ ManaCost:G W U
 Types:Instant
 A:SP$ Charm | Choices$ DBDestroy,DBChangeZone,DBCounter
 SVar:DBDestroy:DB$ Destroy | ValidTgts$ Artifact | SpellDescription$ Destroy target artifact.
-SVar:DBChangeZone:DB$ ChangeZone | ValidTgts$ Creature | Origin$ Battlefield | Destination$ Library | LibraryPosition$ -1 | SpellDescription$ Put target creature on the bottom of it's owner's library.
+SVar:DBChangeZone:DB$ ChangeZone | ValidTgts$ Creature | Origin$ Battlefield | Destination$ Library | LibraryPosition$ -1 | SpellDescription$ Put target creature on the bottom of its owner's library.
 SVar:DBCounter:DB$ Counter | TargetType$ Spell | ValidTgts$ Instant | SpellDescription$ Counter target instant spell.
 
 Name:Bant Panorama
@@ -22109,7 +22109,7 @@ Types:Creature Kraken
 PT:4/5
 T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigScry | TriggerDescription$ When CARDNAME enters, scry 3.
 SVar:TrigScry:DB$ Scry | ScryNum$ 3
-T:Mode$ Attacks | ValidCard$ Card.Self | TriggerZones$ Battlefield | Execute$ TrigUnblockable | TriggerDescription$ Whenever CARDNAME attacks, you may return another creature you control to it's owner's hand. If you do, CARDNAME can't be blocked this turn.
+T:Mode$ Attacks | ValidCard$ Card.Self | TriggerZones$ Battlefield | Execute$ TrigUnblockable | TriggerDescription$ Whenever CARDNAME attacks, you may return another creature you control to its owner's hand. If you do, CARDNAME can't be blocked this turn.
 SVar:TrigUnblockable:AB$ Effect | Cost$ Return<1/Creature.Other> | RememberObjects$ TriggeredAttacker | ExileOnMoved$ Battlefield | StaticAbilities$ Unblockable
 SVar:Unblockable:Mode$ CantBlockBy | ValidAttacker$ Card.IsRemembered | Description$ EFFECTSOURCE can't be blocked this turn.
 SVar:HasAttackEffect:TRUE
@@ -29335,7 +29335,7 @@ ManaCost:1 B B
 Types:Legendary Creature Nightmare
 PT:3/3
 T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigSac | TriggerDescription$ At the beginning of your end step, you may sacrifice an artifact, creature, enchantment, land, or planeswalker. If you do, each opponent may sacrifice a permanent that shares a card type with it. For each opponent who doesn't, that player loses 2 life and you draw a card.
-SVar:TrigSac:DB$ Sacrifice | Optional$ True | SacValid$ Artifact,Creature,Enchantment,Land,Planeswalker | Amount$ 1 | RememberSacrificed$ True | SubAbility$ DBRepeatEach
+SVar:TrigSac:DB$ Sacrifice | Optional$ True | SacValid$ Artifact,Creature,Enchantment,Land,Planeswalker | Amount$ 1 | RememberSacrificed$ True | AILogic$ ExceptSelf | AIPermanentSacPreference$ MatchingSacrificePayoff | SubAbility$ DBRepeatEach
 SVar:DBRepeatEach:DB$ RepeatEach | ConditionDefined$ Remembered | ConditionPresent$ Card | RepeatSubAbility$ DBMaySac | RepeatPlayers$ Player.Opponent | SubAbility$ DBCleanup
 SVar:DBMaySac:DB$ Sacrifice | Defined$ Player.IsRemembered | SacValid$ Permanent.sharesCardTypeWith RememberedCard | RememberSacrificed$ True | Optional$ True | SubAbility$ DBLoseLife
 SVar:DBLoseLife:DB$ LoseLife | ConditionCheckSVar$ X | ConditionSVarCompare$ EQ0 | Defined$ Player.IsRemembered | LifeAmount$ 2 | SubAbility$ DBDraw
@@ -51805,7 +51805,7 @@ Name:Crystal Seer
 ManaCost:4 U
 Types:Creature Vedalken Wizard
 PT:2/2
-A:AB$ ChangeZone | Cost$ 4 U | Origin$ Battlefield | Destination$ Hand | Defined$ Self | SpellDescription$ Return CARDNAME to it's owner's hand.
+A:AB$ ChangeZone | Cost$ 4 U | Origin$ Battlefield | Destination$ Hand | Defined$ Self | SpellDescription$ Return CARDNAME to its owner's hand.
 T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigRearrange | TriggerDescription$ When CARDNAME enters, look at the top four cards of your library, then put them back in any order.
 SVar:TrigRearrange:DB$ RearrangeTopOfLibrary | Defined$ You | NumCards$ 4
 
@@ -63240,9 +63240,10 @@ Name:Divine Intervention
 ManaCost:6 W W
 Types:Enchantment
 K:etbCounter:INTERVENTION:2
-T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigRemoveCtr | TriggerDescription$ At the beginning of your upkeep, remove an intervention counter from CARDNAME. When you remove the last intervention counter from CARDNAME, the game is a draw.
-SVar:TrigRemoveCtr:DB$ RemoveCounter | Defined$ Self | CounterType$ INTERVENTION | CounterNum$ 1 | SubAbility$ GameIsADraw
-SVar:GameIsADraw:DB$ GameDrawn | ConditionPresent$ Card.Self+counters_EQ0_INTERVENTION
+T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigRemoveCtr | TriggerDescription$ At the beginning of your upkeep, remove an intervention counter from CARDNAME.
+SVar:TrigRemoveCtr:DB$ RemoveCounter | Defined$ Self | CounterType$ INTERVENTION | CounterNum$ 1
+T:Mode$ CounterRemoved | ValidCard$ Card.Self | ValidPlayer$ You | TriggerZones$ Battlefield | CounterType$ INTERVENTION | NewCounterAmount$ 0 | Execute$ GameIsADraw | TriggerDescription$ When you remove the last intervention counter from CARDNAME, the game is a draw.
+SVar:GameIsADraw:DB$ GameDrawn
 AI:RemoveDeck:Random
 AI:RemoveDeck:All
 
@@ -64272,7 +64273,7 @@ PT:3/3
 T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigCharm | TriggerDescription$ When NICKNAME enter, ABILITY
 SVar:TrigCharm:DB$ Charm | MinCharmNum$ 1 | CharmNum$ 2 | Choices$ DBDraw,DBChangeZone | AdditionalDescription$ . Each mode must target a different player.
 SVar:DBDraw:DB$ Draw | NumCards$ 2 | ValidTgts$ Player | TargetUnique$ True | SpellDescription$ Target player draws two cards.
-SVar:DBChangeZone:DB$ ChangeZone | ValidTgts$ Player | TargetUnique$ True | Hidden$ True | Mandatory$ True | ChangeType$ Artifact.TargetedPlayerOwn,Instant.TargetedPlayerOwn,Sorcery.TargetedPlayerOwn | ChangeTypeDesc$ artifact, instant or sorcery | ChangeNum$ 1 | Origin$ Graveyard | Destination$ Hand | SpellDescription$ Target player returns an artifact, instant, or sorcery card from their graveyard to their hand.
+SVar:DBChangeZone:DB$ ChangeZone | ValidTgts$ Player | TargetUnique$ True | Hidden$ True | Mandatory$ True | ChangeType$ Artifact.OwnedBy ThisTargetedPlayer,Instant.OwnedBy ThisTargetedPlayer,Sorcery.OwnedBy ThisTargetedPlayer | ChangeTypeDesc$ artifact, instant or sorcery | ChangeNum$ 1 | Origin$ Graveyard | Destination$ Hand | SpellDescription$ Target player returns an artifact, instant, or sorcery card from their graveyard to their hand.
 
 Name:Doom Blade
 ManaCost:1 B
@@ -69502,6 +69503,7 @@ Loyalty:4
 A:AB$ Token | Cost$ AddCounter<1/LOYALTY> | TokenScript$ c_a_powerstone | TokenTapped$ True | TokenOwner$ You | TokenAmount$ 2 | Planeswalker$ True | SpellDescription$ Create two tapped Powerstone tokens. (They're artifacts with "{T}: Add {C}. This mana can't be spent to cast a nonartifact spell.")
 A:AB$ Untap | Cost$ SubCounter<X/LOYALTY> | Planeswalker$ True | ValidTgts$ Artifact | TargetMin$ X | TargetMax$ X | SpellDescription$ Untap X target artifacts.
 A:AB$ ChangeZone | Cost$ SubCounter<6/LOYALTY> | Planeswalker$ True | Ultimate$ True | Origin$ Library | Destination$ Battlefield | ChangeType$ Artifact | SpellDescription$ Search your library for an artifact card, put it onto the battlefield, then shuffle.
+SVar:X:Count$xPaid
 
 Name:Dying to Serve
 ManaCost:2 B
@@ -70636,7 +70638,7 @@ PT:2/5
 K:Ward:2
 T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | Execute$ TrigGainControl | TriggerZones$ Battlefield | TriggerDescription$ At the beginning of combat on your turn, gain control of target creature an opponent controls until end of turn. Untap that creature. It gains haste until end of turn.
 SVar:TrigGainControl:DB$ GainControl | ValidTgts$ Creature.OppCtrl | TgtPrompt$ Select target creature an opponent controls | LoseControl$ EOT | Untap$ True | AddKWs$ Haste
-T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | TriggerZones$ Battlefield | ValidCard$ Creature.YouDontOwn+YouCtrl | Execute$ TrigReturn | TriggerDescription$ Whenever a creature you control but don't own dies, return it to the battlefield under it's owner's control and you draw a card.
+T:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | TriggerZones$ Battlefield | ValidCard$ Creature.YouDontOwn+YouCtrl | Execute$ TrigReturn | TriggerDescription$ Whenever a creature you control but don't own dies, return it to the battlefield under its owner's control and you draw a card.
 SVar:TrigReturn:DB$ ChangeZone | Defined$ TriggeredNewCardLKICopy | Origin$ All | Destination$ Battlefield | SubAbility$ TrigDraw
 SVar:TrigDraw:DB$ Draw
 
@@ -77235,7 +77237,7 @@ ManaCost:2 U
 Types:Enchantment
 K:ETBReplacement:Copy:DBCopy:Optional
 SVar:DBCopy:DB$ Clone | Choices$ Enchantment.Other+YouCtrl | AILogic$ AtLeast1 | AddTriggers$ InvocationExileUpkeep | AddSVars$ InvocationDBReturn,InvocationTrigExile,InvocationExileUpkeep | SpellDescription$ You may have CARDNAME enter as a copy of an enchantment you control, except it has "At the beginning of your upkeep, you may exile this enchantment. If you do, return it to the battlefield under its owner's control."
-SVar:InvocationExileUpkeep:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ InvocationTrigExile | OptionalDecider$ You | IsPresent$ Card.Self | TriggerDescription$ At the beginning of your upkeep you may exile this enchantment. If you do, return it to the battlefield under it's owner's control.
+SVar:InvocationExileUpkeep:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ InvocationTrigExile | OptionalDecider$ You | IsPresent$ Card.Self | TriggerDescription$ At the beginning of your upkeep you may exile this enchantment. If you do, return it to the battlefield under its owner's control.
 SVar:InvocationTrigExile:DB$ ChangeZone | Defined$ Self | Origin$ Battlefield | Destination$ Exile | SubAbility$ InvocationDBReturn
 SVar:InvocationDBReturn:DB$ ChangeZone | Defined$ CorrectedSelf | Origin$ All | Destination$ Battlefield | GainControl$ True
 
@@ -99935,6 +99937,16 @@ SVar:DBTarget:DB$ TargetOnly | AILogic$ Fight | ValidTgts$ Creature.YouCtrl | Va
 SVar:DBFight:DB$ Fight | Defined$ ParentTarget | ValidTgts$ Creature.OppCtrl | ValidTgtsDesc$ creature an opponent controls
 SVar:X:Count$Teamwork.2.1
 
+Name:GO TO JAIL
+ManaCost:W
+Types:Enchantment
+T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExile | TriggerDescription$ When this enchantment enters, exile target creature an opponent controls until this enchantment leaves the battlefield.
+SVar:TrigExile:DB$ ChangeZone | Origin$ Battlefield | Destination$ Exile | ValidTgts$ Creature.OppCtrl | TgtPrompt$ Select target creature an opponent controls | Duration$ UntilHostLeavesPlay
+T:Mode$ Phase | Phase$ Upkeep | TriggerZones$ Battlefield | IsPresent$ Card.ExiledWithSource+ActivePlayerCtrl | PresentZone$ Exile | Execute$ TrigRoll | TriggerDescription$ At the beginning of the upkeep of the exiled card's owner, that player rolls two six-sided dice. If they roll doubles, sacrifice this enchantment.
+SVar:TrigRoll:DB$ RollDice | Defined$ TriggeredPlayer | Amount$ 2 | Sides$ 6 | UseDifferenceBetweenRolls$ True | ResultSVar$ Difference | SubAbility$ DBSacrifice
+SVar:DBSacrifice:DB$ Sacrifice | Defined$ Self | ConditionCheckSVar$ Difference | ConditionSVarCompare$ EQ0
+SVar:PlayMain1:TRUE
+
 Name:Go-Shintai of Ancient Wars
 ManaCost:2 R
 Types:Legendary Enchantment Creature Shrine
@@ -121132,7 +121144,7 @@ Types:Legendary Creature Dinosaur Mutant
 PT:6/6
 R:Event$ Moved | ValidCard$ Card.Self | Destination$ Battlefield | ReplaceWith$ Discard | ReplacementResult$ Updated | Description$ As CARDNAME enters, discard any number of creature cards. It enters with a flying counter on it if a card discarded this way has flying. The same is true for first strike, double strike, deathtouch, hexproof, haste, indestructible, lifelink, menace, reach, trample, and vigilance.
 SVar:Discard:DB$ Discard | DiscardValid$ Creature | AnyNumber$ True | Optional$ True | Mode$ TgtChoose | RememberDiscarded$ True | SubAbility$ DBPutCounters
-SVar:DBPutCounters:DB$ PutCounter | SharedKeywords$ Flying & First Strike & Double Strike & Deathtouch & Hexproof & Haste & Indestructible & Lifelink & Menace & Reach & Trample & Vigilance | SharedKeywordsDefined$ Remembered | CounterNum$ 1 | SubAbility$ DBCleanup
+SVar:DBPutCounters:DB$ PutCounter | ETB$ True | SharedKeywords$ Flying & First Strike & Double Strike & Deathtouch & Hexproof & Haste & Indestructible & Lifelink & Menace & Reach & Trample & Vigilance | SharedKeywordsDefined$ Remembered | CounterNum$ 1 | SubAbility$ DBCleanup
 SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
 T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDraw | TriggerDescription$ When NICKNAME enters, draw a card for each counter on it.
 SVar:TrigDraw:DB$ Draw | NumCards$ X
@@ -134803,7 +134815,7 @@ ManaCost:G U
 Types:Creature Bird Scout
 PT:2/2
 K:Flying
-T:Mode$ ChangesZone | Origin$ Graveyard | Destination$ Any | TriggerZones$ Battlefield | ValidCard$ Card | Execute$ TrigDraw | PlayerTurn$ True | ActivationLimit$ 1 | TriggerDescription$ Whenever a card leaves your graveyard during your turn, draw a card. This ability triggers only once each turn.
+T:Mode$ ChangesZone | Origin$ Graveyard | Destination$ Any | TriggerZones$ Battlefield | ValidCard$ Card.YouOwn | Execute$ TrigDraw | PlayerTurn$ True | ActivationLimit$ 1 | TriggerDescription$ Whenever a card leaves your graveyard during your turn, draw a card. This ability triggers only once each turn.
 SVar:TrigDraw:DB$ Draw
 
 Name:Kishla Trawlers
@@ -136951,7 +136963,7 @@ Name:Kozilek's Command
 ManaCost:X C C
 Types:Kindred Instant Eldrazi
 A:SP$ Charm | Choices$ DBToken,DBScry,DBExile,DBExileGraveyard | CharmNum$ 2 | Announce$ X
-SVar:DBToken:DB$ Token | ValidTgts$ Player | TokenAmount$ X | TokenScript$ c_0_1_eldrazi_spawn_sac | TokenOwner$ TargetedPlayer | StackDescription$ SpellDescription | SpellDescription$ Target player creates X 0/1 colorless Eldrazi Spawn creature tokens with "Sacrifice this creature: Add {C}."
+SVar:DBToken:DB$ Token | ValidTgts$ Player | TokenAmount$ X | TokenScript$ c_0_1_eldrazi_spawn_sac | TokenOwner$ ThisTargetedPlayer | StackDescription$ SpellDescription | SpellDescription$ Target player creates X 0/1 colorless Eldrazi Spawn creature tokens with "Sacrifice this creature: Add {C}."
 SVar:DBScry:DB$ Scry | ScryNum$ X | ValidTgts$ Player | SubAbility$ DBDraw | SpellDescription$ Target player scries X, then draws a card.
 SVar:DBDraw:DB$ Draw | Defined$ ParentTarget
 SVar:DBExile:DB$ ChangeZone | ValidTgts$ Creature.cmcLEX | TgtPrompt$ Choose target creature with mana value X or less | Origin$ Battlefield | Destination$ Exile | SpellDescription$ Exile target creature with mana value X or less.
@@ -138650,8 +138662,8 @@ SVar:DBDamageAll:DB$ DamageAll | ValidPlayers$ Opponent | NumDmg$ X | SubAbility
 SVar:DBPlay:DB$ Play | Defined$ Remembered | WithoutManaCost$ True | ValidSA$ Spell | Optional$ True | SubAbility$ DBCleanup
 SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
 SVar:X:SVar$Y/Abs
-SVar:Y:TriggeredCard$CardManaCost/Minus.Z
-SVar:Z:Remembered$CardManaCost
+SVar:Y:Remembered$CardManaCost/Minus.Z
+SVar:Z:TriggeredCard$CardManaCost
 
 Name:Lady Octopus, Inspired Inventor
 ManaCost:U
@@ -140493,7 +140505,7 @@ K:Trample
 K:etbCounter:Hexproof:1
 T:Mode$ DamageDone | ValidSource$ Card.Self | ValidTarget$ Player | CombatDamage$ True | Execute$ TrigImmediateTrig | TriggerDescription$ Whenever NICKNAME deals combat damage to a player, you may remove a counter from her. When you do, destroy target artifact or enchantment that player controls.
 SVar:TrigImmediateTrig:AB$ ImmediateTrigger | Cost$ RemoveAnyCounter<1/Any/NICKNAME> | Execute$ TrigDestroy | TriggerDescription$ When you do, destroy target artifact or enchantment that player controls.
-SVar:TrigDestroy:DB$ Destroy | ValidTgts$ Artifact.ControlledBy Spawner>TriggeredTarget,Enchantment.ControlledBy Spawner>TriggeredTarget | TgtPrompt$ Select target nartifact or enchantment that player controls
+SVar:TrigDestroy:DB$ Destroy | ValidTgts$ Artifact.ControlledBy Spawner>TriggeredTarget,Enchantment.ControlledBy Spawner>TriggeredTarget | TgtPrompt$ Select target artifact or enchantment that player controls
 
 Name:Leave
 ManaCost:1 W
@@ -161758,7 +161770,7 @@ K:Flying
 T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigToken | TriggerDescription$ When NICKNAME enters, create a 1/1 black and green Pest creature token with "Whenever this token attacks, you gain 1 life."
 SVar:TrigToken:DB$ Token | TokenScript$ bg_1_1_pest_attack_lifegain | TokenOwner$ You
 T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | CheckSVar$ X | Execute$ TrigChangeZone | TriggerDescription$ Infusion — At the beginning of your end step, if you gained life this turn, return up to one target creature card with mana value X or less from your graveyard to the battlefield, where X is the amount of life you gained this turn.
-SVar:TrigChangeZone:DB$ ChangeZone | ValidTgts$ Creature.cmcLEX+YouOwn | TargetMin$ 0 | TargetMax$ 1 | ValidTgtsDesc$ creature card in your graveyard with mana value lessr than or equal to the amount of life you gained this turn | Origin$ Graveyard | Destination$ Battlefield
+SVar:TrigChangeZone:DB$ ChangeZone | ValidTgts$ Creature.cmcLEX+YouOwn | TargetMin$ 0 | TargetMax$ 1 | ValidTgtsDesc$ creature card in your graveyard with mana value less than or equal to the amount of life you gained this turn | Origin$ Graveyard | Destination$ Battlefield
 SVar:X:Count$LifeYouGainedThisTurn
 
 Name:Mosquito Guard
@@ -170218,8 +170230,9 @@ ManaCost:B
 Types:Instant
 A:SP$ Animate | Triggers$ TrigChangeZone | ValidTgts$ Creature.YouCtrl | TgtPrompt$ Select target creature you control | SpellDescription$ Until end of turn, target creature you control gains "When this creature dies, return it to the battlefield tapped under its owner's control, then create a Wicked Role token attached to it." (Enchanted creature gets +1/+1. When this Aura is put into a graveyard, each opponent loses 1 life.)
 SVar:TrigChangeZone:Mode$ ChangesZone | Origin$ Battlefield | Destination$ Graveyard | ValidCard$ Card.Self | Execute$ TrigChangeZone2 | TriggerController$ TriggeredCardController | TriggerDescription$ When this creature dies, return it to the battlefield tapped under its owner's control, then create a Wicked Role token attached to it. (Enchanted creature gets +1/+1. When this Aura is put into a graveyard, each opponent loses 1 life.)
-SVar:TrigChangeZone2:DB$ ChangeZone | Origin$ Graveyard | Destination$ Battlefield | Defined$ TriggeredNewCardLKICopy | Tapped$ True | SubAbility$ DBToken
-SVar:DBToken:DB$ Token | TokenScript$ role_wicked | TokenOwner$ You | AttachedTo$ TriggeredNewCardLKICopy
+SVar:TrigChangeZone2:DB$ ChangeZone | Origin$ Graveyard | Destination$ Battlefield | Defined$ TriggeredNewCardLKICopy | Tapped$ True | SubAbility$ DBRepeat
+SVar:DBRepeat:DB$ RepeatEach | DefinedCards$ TriggeredNewCardLKICopy | RepeatSubAbility$ DBToken | ChangeZoneTable$ True
+SVar:DBToken:DB$ Token | TokenScript$ role_wicked | TokenOwner$ You | AttachedTo$ RememberedLast
 
 Name:Not Forgotten
 ManaCost:1 W
@@ -171852,7 +171865,7 @@ Types:Instant
 A:SP$ Charm | Choices$ Animate,Connive,Return | CharmNum$ 3 | CanRepeatModes$ True
 SVar:Animate:DB$ Animate | ValidTgts$ Creature | RemoveAllAbilities$ True | Power$ 1 | Toughness$ 1 | SpellDescription$ Until end of turn, target creature loses all abilities and has base power and toughness 1/1.
 SVar:Connive:DB$ Connive | ValidTgts$ Creature | SpellDescription$ Target creature connives. (Draw a card, then discard a card. If you discarded a nonland card, put a +1/+1 counter on that creature.)
-SVar:Return:DB$ ChangeZone | ValidTgts$ Player | Hidden$ True | Mandatory$ True | ChangeType$ Creature.TargetedPlayerOwn | ChangeTypeDesc$ creature | Chooser$ Targeted | ChangeNum$ 1 | Origin$ Graveyard | Destination$ Hand | SpellDescription$ Target player returns a creature card from their graveyard to their hand.
+SVar:Return:DB$ ChangeZone | ValidTgts$ Player | Hidden$ True | Mandatory$ True | ChangeType$ Creature.OwnedBy ThisTargetedPlayer | ChangeTypeDesc$ creature | Chooser$ ThisTargetedPlayer | ChangeNum$ 1 | Origin$ Graveyard | Destination$ Hand | SpellDescription$ Target player returns a creature card from their graveyard to their hand.
 
 Name:Obscura Initiate
 ManaCost:2 U
@@ -172108,7 +172121,7 @@ PT:5/5
 T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigDrain | TriggerDescription$ When CARDNAME enters, target opponent loses 2 life and you gain 2 life.
 SVar:TrigDrain:DB$ LoseLife | ValidTgts$ Opponent | LifeAmount$ 2 | SubAbility$ DBGainLife
 SVar:DBGainLife:DB$ GainLife | Defined$ You | LifeAmount$ 2
-T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigExile | OptionalDecider$ You | TriggerDescription$ At the beginning of your end step you may exile NICKNAME. If you do, return it to the battlefield under it's owner's control at the beginning of your next upkeep. It gains haste.
+T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigExile | OptionalDecider$ You | TriggerDescription$ At the beginning of your end step you may exile NICKNAME. If you do, return it to the battlefield under its owner's control at the beginning of your next upkeep. It gains haste.
 SVar:TrigExile:DB$ ChangeZone | Defined$ Self | Origin$ Battlefield | Destination$ Exile | RememberChanged$ True | SubAbility$ DelTrig
 SVar:DelTrig:DB$ DelayedTrigger | Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | Execute$ ObzedatReturn | ConditionDefined$ Remembered | ConditionPresent$ Card | RememberObjects$ Remembered | TriggerDescription$ Return CARDNAME to the battlefield under its owner's control at the beginning of your next upkeep. It gains haste.
 SVar:ObzedatReturn:DB$ ChangeZone | Defined$ DelayTriggerRememberedLKI | Origin$ Exile,Command | Destination$ Battlefield | SubAbility$ ObzedatPump
@@ -179595,7 +179608,7 @@ Name:Peace in Our Time
 ManaCost:3 W
 Types:Enchantment
 T:Mode$ Phase | Phase$ BeginCombat | Execute$ TrigDraw | TriggerZones$ Battlefield | OptionalDecider$ TriggeredPlayer | TriggerDescription$ At the beginning of combat on each player's turn, that player may draw a card. If they do, they can't attack this turn and you put a peace counter on this enchantment.
-SVar:TrigDraw:DB$ Draw | Defined$ TriggeredPlayer | SubAbility$ DBEffect
+SVar:TrigDraw:DB$ Draw | Defined$ TriggeredPlayer | AILogic$ PeaceInOurTime | SubAbility$ DBEffect
 SVar:DBEffect:DB$ Effect | StaticAbilities$ CantAttack | RememberObjects$ TriggeredPlayer | SubAbility$ DBPutCounter
 SVar:CantAttack:Mode$ CantAttack | ValidCard$ Creature.RememberedPlayerCtrl | Description$ That player can't attack this turn.
 SVar:DBPutCounter:DB$ PutCounter | Defined$ Self | CounterType$ PEACE | CounterNum$ 1
@@ -181343,7 +181356,7 @@ Types:Creature Illusion Dog
 PT:2/2
 T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ DelTrig | TriggerDescription$ Whenever CARDNAME attacks or blocks, return it to its owner's hand at end of combat. (Return it only if it's on the battlefield.)
 T:Mode$ Blocks | ValidCard$ Card.Self | Execute$ DelTrig | Secondary$ True | TriggerDescription$ Whenever CARDNAME attacks or blocks, return it to its owner's hand at end of combat. (Return it only if it's on the battlefield.)
-SVar:DelTrig:DB$ DelayedTrigger | Mode$ Phase | Phase$ EndCombat | ValidPlayer$ Player | Execute$ TrigBounce | TriggerDescription$ Return CARDNAME to it's owner's hand.
+SVar:DelTrig:DB$ DelayedTrigger | Mode$ Phase | Phase$ EndCombat | ValidPlayer$ Player | Execute$ TrigBounce | TriggerDescription$ Return CARDNAME to its owner's hand.
 SVar:TrigBounce:DB$ ChangeZone | Origin$ Battlefield | Destination$ Hand | Defined$ Self
 
 Name:Phantom Wings
@@ -184090,7 +184103,7 @@ Name:Plargg and Nassari
 ManaCost:3 R R
 Types:Legendary Creature Orc Efreet
 PT:5/4
-T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigDigUntil | TriggerDescription$ At the beginning of your upkeep, each player exiles cards from the top of their library until they exile a nonland card. An opponent choses a nonland card exiled this way. You may cast up to two spells from among the other cards exiled this way without paying their mana costs.
+T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigDigUntil | TriggerDescription$ At the beginning of your upkeep, each player exiles cards from the top of their library until they exile a nonland card. An opponent chooses a nonland card exiled this way. You may cast up to two spells from among the other cards exiled this way without paying their mana costs.
 SVar:TrigDigUntil:DB$ DigUntil | Defined$ Player | Valid$ Card.nonLand | FoundDestination$ Exile | RevealedDestination$ Exile | RememberFound$ True | SubAbility$ DBChoosePlayer | StackDescription$ SpellDescription
 SVar:DBChoosePlayer:DB$ ChoosePlayer | Defined$ You | Choices$ Opponent | ChoiceTitle$ Choose an opponent | SubAbility$ OppPickOne
 SVar:OppPickOne:DB$ ChooseCard | Defined$ ChosenPlayer | Amount$ 1 | Mandatory$ True | ChoiceTitle$ Choose a nonland card among the cards exiled (that can't be played) | Choices$ Card.IsRemembered+nonLand | ChoiceZone$ Exile | SubAbility$ DBPlay
@@ -187445,7 +187458,7 @@ PT:1/3
 K:Defender
 K:Kicker:1 W
 R:Event$ Moved | ValidCard$ Card.Self+kicked | Destination$ Battlefield | ReplaceWith$ BarricadePumped | ReplacementResult$ Updated | Description$ If CARDNAME was kicked, it enters with a +1/+1 counter on it and with "CARDNAME can attack as though it didn't have defender."
-SVar:BarricadePumped:DB$ PutCounter | CounterType$ P1P1 | SubAbility$ DBAnimate
+SVar:BarricadePumped:DB$ PutCounter | ETB$ True | CounterType$ P1P1 | SubAbility$ DBAnimate
 SVar:DBAnimate:DB$ Animate | Defined$ Self | staticAbilities$ CanAttack | Duration$ Permanent
 SVar:CanAttack:Mode$ CanAttackDefender | ValidCard$ Card.Self | Description$ CARDNAME can attack as though it didn't have defender.
 
@@ -190101,8 +190114,8 @@ ALTERNATE
 Name:Molten Tide
 ManaCost:R
 Types:Instant
-A:SP$ Effect | Triggers$ IslandTrigger | SpellDescription$ Until end of turn, whenever you tap a Mountain for mana, add an additonal {R}.
-SVar:IslandTrigger:Mode$ TapsForMana | ValidCard$ Mountain | Activator$ You | Execute$ TrigMana | Static$ True | TriggerDescription$ Whenever you tap a Mountain for mana, add an additonal {R}.
+A:SP$ Effect | Triggers$ IslandTrigger | SpellDescription$ Until end of turn, whenever you tap a Mountain for mana, add an additional {R}.
+SVar:IslandTrigger:Mode$ TapsForMana | ValidCard$ Mountain | Activator$ You | Execute$ TrigMana | Static$ True | TriggerDescription$ Whenever you tap a Mountain for mana, add an additional {R}.
 SVar:TrigMana:DB$ Mana | Produced$ R
 
 Name:Pyre Spawn
@@ -192167,7 +192180,7 @@ Types:Creature Spider
 PT:1/1
 K:Reach
 K:Deathtouch
-A:AB$ ChangeZone | Cost$ 2 Sac<1/CARDNAME> | Origin$ Library | Destination$ Hand | ChangeType$ Spider.Hero | ChangeTypeDesc$ Spider Hero | SorcerySpeed$ True | SpellDescription$ Search your libary for a Spider Hero card, reveal it, put it into your hand, then shuffle. Activate only as a sorcery.
+A:AB$ ChangeZone | Cost$ 2 Sac<1/CARDNAME> | Origin$ Library | Destination$ Hand | ChangeType$ Spider.Hero | ChangeTypeDesc$ Spider Hero | SorcerySpeed$ True | SpellDescription$ Search your library for a Spider Hero card, reveal it, put it into your hand, then shuffle. Activate only as a sorcery.
 
 Name:Radjan Spirit
 ManaCost:3 G
@@ -200523,7 +200536,7 @@ ManaCost:1 W B G
 Types:Enchantment Saga
 K:Chapter:3:TrigToken,TrigPutCounter,TrigPumpAll
 SVar:TrigToken:DB$ Token | TokenScript$ w_1_1_spirit | TokenAmount$ 3 | TokenOwner$ You | SpellDescription$ Create three 1/1 white Spirit creature tokens.
-SVar:TrigPutCounter:DB$ PutCounter | ValidTgts$ Creature.YouCtrl | TgtPrompt$ Select one, two, or three target creatures you contro | CounterType$ P1P1 | CounterNum$ 3 | TargetMin$ 1 | TargetMax$ 3 | DividedAsYouChoose$ 3 | SpellDescription$ Distribute three +1/+1 counters among one, two, or three target creatures you control.
+SVar:TrigPutCounter:DB$ PutCounter | ValidTgts$ Creature.YouCtrl | TgtPrompt$ Select one, two, or three target creatures you control | CounterType$ P1P1 | CounterNum$ 3 | TargetMin$ 1 | TargetMax$ 3 | DividedAsYouChoose$ 3 | SpellDescription$ Distribute three +1/+1 counters among one, two, or three target creatures you control.
 SVar:TrigPumpAll:DB$ PumpAll | ValidCards$ Creature.YouCtrl | KW$ Trample & Lifelink | SpellDescription$ Creatures you control gain trample and lifelink until end of turn.
 
 Name:Revive
@@ -209853,7 +209866,7 @@ ManaCost:1 G W U
 Types:Legendary Creature Vulcan Advisor
 PT:0/5
 T:Mode$ Phase | Phase$ BeginCombat | ValidPlayer$ You | TriggerZones$ Battlefield | Execute$ TrigDraw | TriggerDescription$ Federation — At the beginning of combat on your turn, draw a card for every five creature types among non-Borg creatures you control. If you draw three or more cards this way, put two +1/+1 counters on each creature you control.
-SVar:TrigDraw:DB$ Draw | NumCards$ Y | RememberDrawn$ True | SubAbility$ DBCounters
+SVar:TrigDraw:DB$ Draw | NumCards$ Y | RememberDrawn$ AllReplaced | SubAbility$ DBCounters
 SVar:DBCounters:DB$ PutCounterAll | ValidCards$ Creature.YouCtrl | CounterType$ P1P1 | CounterNum$ 2 | ConditionCheckSVar$ Z | ConditionSVarCompare$ GE3 | SubAbility$ DBCleanup
 SVar:X:Count$Valid Creature.nonBorg+YouCtrl$CreatureType
 SVar:Y:SVar$X/DivideEvenlyDown.5
@@ -217590,7 +217603,7 @@ SVar:TrigCharm:DB$ Charm | CharmNum$ 2 | Optional$ True | Choices$ Token,Card,Co
 SVar:Token:DB$ Token | ValidTgts$ Player | TargetUnique$ True | TgtPrompt$ Select target player to create a 2/1 white and black inkling creature token with flying | TokenScript$ wb_2_1_inkling_flying | TokenOwner$ ThisTargetedPlayer | SpellDescription$ Target player creates a 2/1 white and black Inkling creature token with flying.
 SVar:Card:DB$ Draw | ValidTgts$ Player | TargetUnique$ True | TgtPrompt$ Select target player to draw a card and lose 1 life | SubAbility$ DBLoseLife | SpellDescription$ Target player draws a card and loses 1 life.
 SVar:DBLoseLife:DB$ LoseLife | Defined$ ParentTarget | LifeAmount$ 1
-SVar:Counters:DB$ PutCounterAll | ValidTgts$ Player | Placer$ TargetedPlayer | TargetUnique$ True | TgtPrompt$ Select target player to put a +1/+1 counter on each creature they control | ValidCards$ Creature.TargetedPlayerCtrl | CounterType$ P1P1 | CounterNum$ 1 | SpellDescription$ Target player puts a +1/+1 counter on each creature they control.
+SVar:Counters:DB$ PutCounterAll | ValidTgts$ Player | Placer$ ThisTargetedPlayer | TargetUnique$ True | TgtPrompt$ Select target player to put a +1/+1 counter on each creature they control | ValidCards$ Creature.TargetedPlayerCtrl | CounterType$ P1P1 | CounterNum$ 1 | SpellDescription$ Target player puts a +1/+1 counter on each creature they control.
 
 Name:Shady Informant
 ManaCost:3 B R
@@ -218259,6 +218272,13 @@ SVar:ChooseCT:DB$ ChooseType | Defined$ You | Type$ Creature | SpellDescription$
 S:Mode$ Continuous | Affected$ Creature.ChosenType | AddPower$ 1 | AddToughness$ 1 | Description$ Creatures of the chosen type get +1/+1.
 AI:RemoveDeck:Random
 SVar:PlayMain1:TRUE
+
+Name:Shark Pup
+ManaCost:R
+Types:Creature Shark Pirate
+PT:1/1
+K:Menace
+A:AB$ CopySpellAbility | Cost$ T | TargetType$ Triggered | ValidTgts$ Card.Shark | TgtPrompt$ Choose target triggered ability from a Shark source | SpellDescription$ Copy target triggered ability from a Shark source.
 
 Name:Shark Shredder, Killer Clone
 ManaCost:2 B B
@@ -237080,7 +237100,7 @@ ManaCost:3 G
 Types:Creature Human Druid
 PT:3/3
 T:Mode$ ChangesZone | Origin$ Any | Destination$ Battlefield | ValidCard$ Card.Self | Execute$ TrigExile | TriggerDescription$ When this creature enters, exile up to three target land cards from your graveyard.
-SVar:TrigExile:DB$ ChangeZone | TargetMin$ 0 | TargetMax$ 3 | ValidTgts$ Land.YouOwn | TgtPrompt$ Select up to three target land cards from your graveyad | Origin$ Graveyard | Destination$ Exile
+SVar:TrigExile:DB$ ChangeZone | TargetMin$ 0 | TargetMax$ 3 | ValidTgts$ Land.YouOwn | TgtPrompt$ Select up to three target land cards from your graveyard | Origin$ Graveyard | Destination$ Exile
 S:Mode$ Continuous | Affected$ Creature.YouCtrl | EffectZone$ Battlefield | GainsAbilitiesOf$ Land.ExiledWithSource | GainsAbilitiesOfZones$ Exile | Description$ Creatures you control have all activated abilities of all land cards exiled with this creature.
 
 Name:Steward of Valeron
@@ -259745,7 +259765,7 @@ AI:RemoveDeck:All
 Name:Titan's Revenge
 ManaCost:X R R
 Types:Sorcery
-A:SP$ DealDamage | NumDmg$ X | ValidTgts$ Any | SubAbility$ DBClash | SpellDescription$ CARDNAME deals X damage to any target. Clash with an opponent. If you win, return CARDNAME to it's owner's hand.
+A:SP$ DealDamage | NumDmg$ X | ValidTgts$ Any | SubAbility$ DBClash | SpellDescription$ CARDNAME deals X damage to any target. Clash with an opponent. If you win, return CARDNAME to its owner's hand.
 SVar:DBClash:DB$ Clash | WinSubAbility$ DBReturn
 SVar:DBReturn:DB$ ChangeZone | Defined$ Parent | Origin$ Stack | Destination$ Hand
 SVar:X:Count$xPaid
@@ -268004,6 +268024,12 @@ A:AB$ TargetOnly | Cost$ 5 T Exile<1/CARDNAME> | ValidTgts$ Artifact,Creature,Pl
 SVar:DBRollDice:DB$ RollDice | Sides$ 10 | ResultSVar$ X | SubAbility$ DBReturn
 SVar:DBReturn:DB$ ChangeZone | Defined$ Targeted | Destination$ Library | LibraryPosition$ X | StackDescription$ Put {c:Targeted} into its owner's library just beneath the top X cards of that library, where X is the result.
 
+Name:Underdome
+ManaCost:no cost
+Types:Land
+A:AB$ Mana | Cost$ T | Produced$ C | SpellDescription$ Add {C}.
+A:AB$ Mana | Cost$ T | Produced$ Any | RestrictValid$ Spell.BorderColorSilver,Activated.BorderColorSilver,Triggered.BorderColorSilver | SpellDescription$ Add one mana of any color. Spend this mana only to pay Un-costs.
+
 Name:Underfoot Underdogs
 ManaCost:2 R
 Types:Creature Goblin Warrior
@@ -268407,7 +268433,7 @@ SVar:DBCleanup:DB$ Cleanup | ClearRemembered$ True
 Name:Unexpected Results
 ManaCost:2 G U
 Types:Sorcery
-A:SP$ Shuffle | Defined$ You | SubAbility$ RevealCard | SpellDescription$ Shuffle your libary, then reveal the top card. If it's a nonland card, you may cast it without paying its mana cost. If it's a land card, you may put it onto the battlefield and return CARDNAME to its owner's hand.
+A:SP$ Shuffle | Defined$ You | SubAbility$ RevealCard | SpellDescription$ Shuffle your library, then reveal the top card. If it's a nonland card, you may cast it without paying its mana cost. If it's a land card, you may put it onto the battlefield and return CARDNAME to its owner's hand.
 SVar:RevealCard:DB$ PeekAndReveal | NoPeek$ True | RememberRevealed$ True | SubAbility$ CastCard
 SVar:CastCard:DB$ Play | Defined$ Remembered | WithoutManaCost$ True | ValidSA$ Spell | Optional$ True | ConditionDefined$ Remembered | ConditionPresent$ Card.nonLand | ConditionCompare$ EQ1 | SubAbility$ MoveLand
 SVar:MoveLand:DB$ ChangeZone | Defined$ Remembered | Origin$ Library | Destination$ Battlefield | ConditionDefined$ Remembered | Optional$ True | Imprint$ True | ConditionPresent$ Card.Land | ConditionCompare$ EQ1 | SubAbility$ MoveSelf
@@ -271800,7 +271826,7 @@ AI:RemoveDeck:All
 Name:Vanishing Verse
 ManaCost:W B
 Types:Instant
-A:SP$ ChangeZone | ValidTgts$ Permanent.MonoColor | TgtPrompt$ Select target monocolored permament. | Origin$ Battlefield | Destination$ Exile | SpellDescription$ Exile target monocolored permanent.
+A:SP$ ChangeZone | ValidTgts$ Permanent.MonoColor | TgtPrompt$ Select target monocolored permanent. | Origin$ Battlefield | Destination$ Exile | SpellDescription$ Exile target monocolored permanent.
 
 Name:Vanishment
 ManaCost:4 U
@@ -279088,7 +279114,7 @@ Types:Artifact Creature Wall
 PT:0/7
 K:Defender
 T:Mode$ Blocks | ValidCard$ Card.Self | Execute$ DelTrig | TriggerDescription$ When CARDNAME blocks, return it to its owner's hand at end of combat. (Return it only if it's on the battlefield.)
-SVar:DelTrig:DB$ DelayedTrigger | Mode$ Phase | Phase$ EndCombat | ValidPlayer$ Opponent | Execute$ TrigBounce | TriggerDescription$ Return CARDNAME to it's owner's hand.
+SVar:DelTrig:DB$ DelayedTrigger | Mode$ Phase | Phase$ EndCombat | ValidPlayer$ Opponent | Execute$ TrigBounce | TriggerDescription$ Return CARDNAME to its owner's hand.
 SVar:TrigBounce:DB$ ChangeZone | Origin$ Battlefield | Destination$ Hand | Defined$ Self
 
 Name:Wall of Kelp
@@ -285081,7 +285107,7 @@ PT:3/3
 K:Flying
 T:Mode$ Attacks | ValidCard$ Card.Self | Execute$ DelTrig | TriggerDescription$ When CARDNAME attacks or blocks, return it to its owner's hand at end of combat. (Return it only if it's on the battlefield.)
 T:Mode$ Blocks | ValidCard$ Card.Self | Execute$ DelTrig | Secondary$ True | TriggerDescription$ When CARDNAME attacks or blocks, return it to its owner's hand at end of combat. (Return it only if it's on the battlefield.)
-SVar:DelTrig:DB$ DelayedTrigger | Mode$ Phase | Phase$ EndCombat | ValidPlayer$ Player | Execute$ TrigBounce | TriggerDescription$ Return CARDNAME to it's owner's hand.
+SVar:DelTrig:DB$ DelayedTrigger | Mode$ Phase | Phase$ EndCombat | ValidPlayer$ Player | Execute$ TrigBounce | TriggerDescription$ Return CARDNAME to its owner's hand.
 SVar:TrigBounce:DB$ ChangeZone | Origin$ Battlefield | Destination$ Hand | Defined$ Self
 
 Name:Windseeker Centaur
@@ -287707,7 +287733,7 @@ Types:Legendary Planeswalker Worzel
 Loyalty:4
 A:AB$ Token | Cost$ SubCounter<0/LOYALTY> | Planeswalker$ True | TokenScript$ w_1_1_cat_loyalty | TokenOwner$ You | RememberTokens$ True | SpellDescription$ Create a 1/1 white Cat creature token with "{T}: Put a loyalty counter on each planeswalker you control."
 A:AB$ Dig | Cost$ SubCounter<1/LOYALTY> | Planeswalker$ True | DigNum$ 6 | ChangeNum$ 1 | Optional$ True | ChangeValid$ Planeswalker,Plains.Basic | RememberChanged$ True | RestRandomOrder$ True | SpellDescription$ Look at the top six cards of your library. You may reveal a planeswalker or basic Plains card from among them and put it into your hand. Put the rest on the bottom of your library in a random order.
-A:AB$ CopyPermanent | Cost$ SubCounter<8/LOYALTY> | Planeswalker$ True | Ultimate$ True | DefinedName$ Scryb Sprites | NumCopies$ 10 | SpellDescription$ Create ten Scryb Sprites tokens. (They're {G} 1/1 Faerie ceratures with flying.)
+A:AB$ CopyPermanent | Cost$ SubCounter<8/LOYALTY> | Planeswalker$ True | Ultimate$ True | DefinedName$ Scryb Sprites | NumCopies$ 10 | SpellDescription$ Create ten Scryb Sprites tokens. (They're {G} 1/1 Faerie creatures with flying.)
 
 Name:Wose Pathfinder
 ManaCost:1 G

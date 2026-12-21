@@ -1,7 +1,7 @@
 // Draw, life, mana, mill, cleanup.
 import { effect, affectedPlayers, hooks } from '../ability.js';
 import { amount, defined, chosenOf } from '../eval.js';
-import { draw, gainLife, loseLife, mill, addCounters, sacrifice } from '../../ops.js';
+import { draw, gainLife, loseLife, mill, addCounters, sacrifice, isPlayerRef, seatOf } from '../../ops.js';
 import { produced, reflected } from '../../mana.js';
 import { ask } from '../../ask.js';
 import { ch } from '../../state.js';
@@ -38,7 +38,8 @@ effect('Mill', ['NumCards', 'Defined', 'RememberMilled', 'Optional'], (s, sa, p)
 
 // Mana abilities resolve immediately (605.3); sa.manaSyms is the option picked by the payment plan.
 effect('Mana', ['Produced', 'Amount', 'RestrictValid', 'Defined', 'AddsNoCounter', 'TriggersWhenSpent', 'AddsCounters', 'CombatMana', 'InstantSpeed', 'AddsKeywords', 'AddsKeywordsValid', 'AddsKeywordsUntil', 'PersistentMana'], (s, sa, p) => {
-  const seat = p.Defined ? affectedPlayers(s, sa, p)[0] ?? sa.ctrl : sa.ctrl; // "its controller adds an additional {G}"
+  // "its controller adds an additional {G}"; Defined$ before targets (Forge getDefinedPlayersOrTargeted: Jeska's Will targets an opponent, you add the mana)
+  const seat = p.Defined ? defined(s, sa, p.Defined).filter(isPlayerRef).map(seatOf).find(x => !s.players[x].lost) ?? sa.ctrl : sa.ctrl;
   // 106.6; AddsNoCounter$, TriggersWhenSpent$, AddsCounters$: what happens when it is spent travels with the mana (game.js payMana)
   const tags = { ...(p.AddsNoCounter && { noCounter: p.AddsNoCounter }), ...(p.TriggersWhenSpent && { whenSpent: p.TriggersWhenSpent }), ...(p.AddsCounters && { addsCounters: p.AddsCounters }), ...(p.CombatMana && { combat: true }), ...(p.PersistentMana && { eot: true }),
     ...(p.AddsKeywords && { addsKeywords: { kw: p.AddsKeywords.split(/\s*&\s*/), valid: p.AddsKeywordsValid || 'Card', eot: p.AddsKeywordsUntil === 'UntilEOT' } }) }; // Arena of Glory // combat: kept until end of combat

@@ -249,3 +249,11 @@ test('cards: Shared Animosity counts other attackers that share a creature type'
   s = resolveAll(s);
   assert.deepEqual(['Llanowar Elves', 'Fyndhorn Elves', 'Grizzly Bears'].map(n => c(s, n).p), [2, 2, 2]);
 });
+
+test('cards: Jeska\'s Will adds {R} for each card in the target opponent\'s hand (user report 18.12.2026: no mana)', () => {
+  let s = table([{ hand: ['Jeska\'s Will'], battlefield: lands('Mountain', 3) }, { hand: ['Forest', 'Forest', 'Island', 'Shock'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Jeska\'s Will') });
+  while (s.decision) s = s.decision.ask.kind === 'mode' && /Add/.test(s.decision.ask.options[0]?.label) ? answer(s, [0]) : answerDefault(s);
+  while (s.stack.length) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].pool.R, 4);
+});
