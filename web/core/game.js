@@ -1114,12 +1114,13 @@ hooks.canPayUnless = (s, seat, costStr, sa) => !s.players[seat].lost && canPay(s
 hooks.payUnless = (s, seat, costStr, sa, p) => {
   if (s.players[seat].lost) return false;
   const str = unlessStr(s, sa, costStr);
-  const parts = parseCost(str);
+  const parts = parseCost(str).map(x => ({ ...x, trig: sa.trig })); // "tapXType<1/Card.TriggeredCard/that card>" (Charismatic Conqueror)
   if (!canPay(s, seat, parts, null)) return false;
   const what = p.SpellDescription || p.StackDescription || (p.ETB ? 'kommt getappt ins Spiel' : apiOf(p));
-  if (!ask(s, { seat, kind: 'yesno', prompt: `${str} bezahlen? (${p.UnlessSwitched === 'True' ? 'dann' : 'sonst'}: ${what})`, default: true })) return false;
+  const shown = costLabel(str);
+  if (!ask(s, { seat, kind: 'yesno', prompt: `${shown} bezahlen? (${p.UnlessSwitched === 'True' ? 'dann' : 'sonst'}: ${what})`, default: true })) return false;
   payCost(s, seat, parts, { src: null, x: 0, label: `${def(sa.def).name}`, sa });
-  log(s, `${s.players[seat].name} bezahlt ${str}`);
+  log(s, `${s.players[seat].name} bezahlt ${shown}`);
   return true;
 };
 

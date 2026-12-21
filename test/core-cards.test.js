@@ -194,7 +194,7 @@ test('cards: Thassa\'s Intervention counters unless its controller pays twice X'
   s = settle(s);
   s = passRound(s);
   assert.equal(s.decision.seat, 1);
-  assert.match(s.decision.ask.prompt, /^2 bezahlen/);
+  assert.match(s.decision.ask.prompt, /^\{2\} bezahlen/);
   s = answer(s, false);
   s = resolveAll(s);
   assert.ok(find(s, 'Grizzly Bears', 'graveyard'));

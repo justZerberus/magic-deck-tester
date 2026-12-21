@@ -4524,3 +4524,15 @@ test('blocks: airbend (701.65a: exile, its owner may cast it for {2}; Airbending
   assert.ok(find(s, 'Hill Giant', 'battlefield'));
   assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 5, '{2}{W} + {2}');
 });
+
+test('blocks: unless cost that names the trigger\'s card (Charismatic Conqueror: the opponent may tap that permanent, else you get a Vampire)', () => {
+  const play = tapIt => {
+    let s = table([{ battlefield: ['Charismatic Conqueror'] }, { hand: ['Grizzly Bears'], battlefield: lands('Forest', 2) }], { step: 'main1' });
+    s.turn.active = s.turn.priority = 1;
+    s = act(s, 1, { type: 'cast', id: find(s, 'Grizzly Bears') });
+    while (s.decision || s.stack.length) s = s.decision ? answer(s, s.decision.ask.kind === 'yesno' ? tapIt : s.decision.ask.default) : pass(s);
+    return [s.objs[find(s, 'Grizzly Bears', 'battlefield')].tapped, s.battlefield.some(id => s.objs[id].token)];
+  };
+  assert.deepEqual(play(true), [true, false]);
+  assert.deepEqual(play(false), [false, true]);
+});
