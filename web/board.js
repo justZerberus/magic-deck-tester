@@ -30,6 +30,10 @@ const has = (c, k) => c.keywords.some(x => x === k || x.startsWith(k + ':'));
 const isCreature = o => o.ch.types.includes('Creature');
 const sickOf = (v, o) => isCreature(o) && o.since >= v.players[o.ctrl].lastTurn && !has(o.ch, 'Haste'); // 302.6
 const syms = cost => (cost || []).map(String);
+/** Auras and equipment attached to id (303.4, 301.5), and a hover text: what is attached, what it says, the keywords it has now. */
+const attachmentsOf = (v, id) => Object.values(v.objs).filter(x => x.zone === 'battlefield' && x.attachedTo != null && same(x.attachedTo, id));
+const hoverText = (v, o, atts) => [o.copy ? `${o.ch.name} (${o.copy.is}, Kopie von ${o.copy.of})` : o.ch.name, ...atts.map(a => `⚙ ${a.ch.name}: ${a.ch.text}`),
+  o.ch.keywords.length ? `Schlüsselwörter: ${o.ch.keywords.join(', ')}` : null].filter(Boolean).join('\n');
 
 export function CardView({ v, id, onClick, sel, tag, big, count = 1 }) {
   const o = v.objs[id], c = o?.ch;
@@ -37,10 +41,10 @@ export function CardView({ v, id, onClick, sel, tag, big, count = 1 }) {
   if (!o) return null;
   const src = img || c.image, onBf = o.zone === 'battlefield';
   const counters = Object.entries(o.counters || {}).filter(([, n]) => n);
-  const att = onBf ? v.combat?.attackers?.[id] : null, blk = onBf ? v.combat?.blockers?.[id] : null;
+  const att = onBf ? v.combat?.attackers?.[id] : null, blk = onBf ? v.combat?.blockers?.[id] : null, atts = onBf ? attachmentsOf(v, id) : [];
   const label = tag || (att ? `⚔ ${nameOf(v, att.target)}` : blk != null ? `🛡 ${nameOf(v, blk)}` : null);
   return html`<div class=${cls('card', big && 'big', onBf && o.tapped && 'tapped', sel && 'sel', att && 'attacking', count > 1 && 'stack')}
-      onClick=${() => { peek(null); onClick?.(id); }} onMouseEnter=${() => peek(src)} onMouseLeave=${() => peek(null)} title=${o.copy ? `${c.name} (${o.copy.is}, Kopie von ${o.copy.of})` : c.name}>
+      onClick=${() => { peek(null); onClick?.(id); }} onMouseEnter=${() => peek(src)} onMouseLeave=${() => peek(null)} title=${hoverText(v, o, atts)}>
     ${src ? html`<img src=${src} alt=${c.name} loading="lazy" draggable="false" />`
       : html`<div class="textcard"><b>${c.name}</b><small>${[...c.supertypes, ...c.types].join(' ')}</small><small>${c.text}</small></div>`}
     ${o.card && v.cards[o.card]?.commander && html`<span class="badge cmdr">♛</span>`}
@@ -49,7 +53,8 @@ export function CardView({ v, id, onClick, sel, tag, big, count = 1 }) {
     ${onBf && isCreature(o) && html`<span class="badge pt">${c.p}/${c.t}${o.damage ? ` ✹${o.damage}` : ''}</span>`}
     ${onBf && sickOf(v, o) && html`<span class="badge sick">💤</span>`}
     ${o.copy && html`<span class="badge copy" title=${`${o.copy.is}, Kopie von ${o.copy.of}`}>🪞 ${c.name === o.copy.is ? `Kopie von ${o.copy.of}` : o.copy.is}</span>`}
-    ${onBf && o.attached != null && html`<span class="badge att">⚙ ${nameOf(v, o.attached)}</span>`}
+    ${onBf && o.attachedTo != null && html`<span class="badge att">⚙ an ${nameOf(v, o.attachedTo)}</span>`}
+    ${atts.length > 0 && html`<span class="badge atts">⚙ ${atts.map(a => a.ch.name).join(', ')}</span>`}
     ${label && html`<span class="badge tag">${label}</span>`}
   </div>`;
 }
@@ -265,6 +270,9 @@ function Sheet({ v, id, send, close, edit }) {
         ${c.loyalty != null && html`<p>Loyalität ${c.loyalty}</p>`}
         ${counters.length > 0 && html`<p>Marken: ${counters.map(([k, n]) => `${n}× ${COUNTER_NAMES[k] || k}`).join(', ')}</p>`}
         ${c.keywords.length > 0 && html`<p class="muted small">${c.keywords.join(', ')}</p>`}
+        ${o.copy && html`<p class="muted small">🪞 ${o.copy.is}, Kopie von ${o.copy.of}</p>`}
+        ${o.attachedTo != null && html`<p class="muted small">⚙ Angelegt an ${nameOf(v, o.attachedTo)}</p>`}
+        ${attachmentsOf(v, id).map(a => html`<p class="small">⚙ <b>${a.ch.name}</b>: ${a.ch.text}</p>`)}
         ${c.gaps && html`<p class="muted small">Von Hand: ${c.gaps.join(' · ')}</p>`}
         <div class="muted small">${ZONES[o.zone] || o.zone} · ${v.players[o.ctrl ?? o.owner]?.name}${o.token ? ' · Spielstein' : ''}</div>
       </div>
@@ -327,7 +335,7 @@ function stacks(v, ids) {
   for (const id of ids) {
     const o = v.objs[id], c = o.ch;
     const k = o.token ? JSON.stringify([c.name, c.p, c.t, o.tapped, o.counters, o.damage || 0, sickOf(v, o), v.combat?.attackers?.[id]?.target ?? null,
-      v.combat?.blockers?.[id] ?? null, ids.some(x => same(v.objs[x].attached, id))]) : id;
+      v.combat?.blockers?.[id] ?? null, ids.some(x => same(v.objs[x].attachedTo, id))]) : id;
     m.set(k, [...(m.get(k) || []), id]);
   }
   return [...m.values()];
