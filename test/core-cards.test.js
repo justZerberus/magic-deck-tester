@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault } from '../web/core/game.js';
 import { ch } from '../web/core/state.js';
+import { move } from '../web/core/zones.js';
 
 const lands = (name, n) => Array(n).fill(name);
 const c = (s, name, zone = 'battlefield') => ch(s, s.objs[find(s, name, zone)]);
@@ -256,4 +257,16 @@ test('cards: Jeska\'s Will adds {R} for each card in the target opponent\'s hand
   while (s.decision) s = s.decision.ask.kind === 'mode' && /Add/.test(s.decision.ask.options[0]?.label) ? answer(s, [0]) : answerDefault(s);
   while (s.stack.length) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[0].pool.R, 4);
+});
+
+test('cards: Chaos Warp on a commander that goes to the command zone (903.9b) still reveals the top card and puts a permanent onto the battlefield (user report 18.12.2026)', () => {
+  let s = table([{ commander: 'Grizzly Bears', library: ['Forest', 'Forest', 'Forest'] }, {}, { hand: ['Chaos Warp'], battlefield: lands('Mountain', 3) }, {}], { step: 'main1' });
+  s.turn.active = s.turn.priority = 2;
+  const bears = move(s, find(s, 'Grizzly Bears', 'command'), 'battlefield').id;
+  s = act(s, 2, { type: 'cast', id: find(s, 'Chaos Warp') });
+  s = answer(s, [bears]);
+  while (s.decision || s.stack.length) s = s.decision ? answer(s, s.decision.ask.kind === 'yesno' ? true : s.decision.ask.default) : pass(s);
+  assert.ok(find(s, 'Grizzly Bears', 'command'));
+  assert.ok(find(s, 'Forest', 'battlefield'));
+  assert.ok(s.log.some(l => /^Aufgedeckt: Forest/.test(l)));
 });
