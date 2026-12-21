@@ -403,7 +403,8 @@ export function putOnStack(s) {
   return true;
 }
 
-const label = (s, p) => `${def(p.def)?.faces[p.face]?.name ?? '?'}: ${(paramsOf(faceOf(p), p.exec) || {}).SpellDescription || p.exec}`;
+const srcName = (s, p) => { const o = p.src != null && obj(s, p.src); return o ? (o.lki ? o : ch(s, o)).name : def(p.def)?.faces[p.face]?.name ?? '?'; }; // a copy's own name (Sakashima)
+const label = (s, p) => `${srcName(s, p)}: ${(paramsOf(faceOf(p), p.exec) || {}).SpellDescription || p.exec}`;
 const faceOf = p => (p.svars ? { ...def(p.def).faces[p.face], svars: { ...def(p.def).faces[p.face].svars, ...p.svars } } : def(p.def).faces[p.face]);
 
 /** The keyword a keyword trigger comes from ("K:Cascade" -> Cascade), else null. */

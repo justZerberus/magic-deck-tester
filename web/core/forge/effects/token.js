@@ -33,11 +33,11 @@ function created(s, sa, p, made) {
 }
 
 // --- copies (707) -------------------------------------------------------------------------------------------------
-const EXCEPTIONS = ['AddStaticAbilities', 'AddTriggers', 'AddTypes', 'AddKeywords', 'SetPower', 'SetToughness', 'SetColor', 'SetCreatureTypes', 'NewName', 'NonLegendary', 'RemoveCardTypes', 'RemoveSubTypes'];
+const EXCEPTIONS = ['AddStaticAbilities', 'AddTriggers', 'AddAbilities', 'AddTypes', 'AddKeywords', 'SetPower', 'SetToughness', 'SetColor', 'SetCreatureTypes', 'NewName', 'NonLegendary', 'RemoveCardTypes', 'RemoveSubTypes'];
 /** 707.9: "except it's …": the exceptions become part of the copy's copiable values. */
 function exceptions(s, sa, p) {
   const m = modOf(s, sa, { AddType: [p.AddTypes, p.SetCreatureTypes].filter(Boolean).join(' & ') || undefined, AddKeyword: p.AddKeywords, SetPower: p.SetPower, SetToughness: p.SetToughness,
-    AddTrigger: p.AddTriggers?.replace(/\s*,\s*/g, ' & '), SetColor: p.SetColor, RemoveCardTypes: p.RemoveCardTypes, RemoveCreatureTypes: p.SetCreatureTypes ? 'True' : undefined, RemoveSubTypes: p.RemoveSubTypes });
+    AddTrigger: p.AddTriggers?.replace(/\s*,\s*/g, ' & '), AddAbility: p.AddAbilities?.replace(/\s*,\s*/g, ' & '), SetColor: p.SetColor, RemoveCardTypes: p.RemoveCardTypes, RemoveCreatureTypes: p.SetCreatureTypes ? 'True' : undefined, RemoveSubTypes: p.RemoveSubTypes });
   if (p.NewName) m.SetName = p.NewName;
   if (p.NonLegendary === 'True') m.NonLegendary = true;
   if (p.AddStaticAbilities) m.AddStatic = p.AddStaticAbilities.split(/\s*[&,]\s*/).map(n => sa.svars[n]).filter(Boolean); // "except it has …" (Sakashima); read in computeStatics

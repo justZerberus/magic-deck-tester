@@ -32,7 +32,7 @@ export function enterAttacking(s, id, seat, prefer, same = false) {
   const targets = attackTargets(s, seat);
   if (!targets.length) return;
   if (same && targets.includes(prefer)) { s.combat.attackers[id] = { target: prefer, blockers: [], blocked: false }; return; } // 702.49c: the same one
-  const [t] = ask(s, { seat, kind: 'choose', prompt: 'Was greift die Kreatur an?', options: targets, min: 1, max: 1, default: [targets.includes(prefer) ? prefer : targets[0]] });
+  const [t] = ask(s, { seat, kind: 'choose', prompt: `Was greift ${ch(s, s.objs[id]).name}${s.objs[id].token ? ' (Spielstein)' : ''} an?`, options: targets, min: 1, max: 1, default: [targets.includes(prefer) ? prefer : targets[0]] });
   s.combat.attackers[id] = { target: t, blockers: [], blocked: false };
 }
 

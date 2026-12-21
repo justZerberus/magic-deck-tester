@@ -164,7 +164,7 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null) {
       for (const r of [...v, ...free]) if (out.length < v.length && !out.includes(r) && !together([...out, r])) out.push(r);
       return out;
     };
-    sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`, options: free, min, max: Math.min(max, free.length), target: true, harmful: harmful(p),
+    sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: `${srcName(s, sa)}${p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`}`, options: free, min, max: Math.min(max, free.length), target: true, harmful: harmful(p),
       default: fit(old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min)),
       validate: v => together(v) || (payable && !payable(v) ? 'Mit diesem Ziel sind die Kosten nicht bezahlbar' : null) });
     if (total !== Infinity && sa.targets[key].length > 1) (sa.divided ||= {})[key] = divide(s, sa.targets[key], total, seat);
@@ -330,5 +330,7 @@ export function affected(s, sa, p, dflt = 'You') {
   if (p.ValidTgts) return sa.targets[sa.cur] || [];
   return defined(s, sa, p.Defined || dflt);
 }
+/** "Loki, the Deceiver: " before a target question, so two instances of one trigger are told apart (603.3d: each chooses its own). */
+const srcName = (s, sa) => { const o = obj(s, sa.src); return o ? `${(o.lki ? o : ch(s, o)).name}: ` : ''; };
 export const affectedPlayers = (s, sa, p, dflt) => affected(s, sa, p, dflt).filter(isPlayerRef).map(seatOf).filter(x => !s.players[x].lost);
 export const affectedObjects = (s, sa, p, dflt = 'Self') => affected(s, sa, p, dflt).filter(r => !isPlayerRef(r));

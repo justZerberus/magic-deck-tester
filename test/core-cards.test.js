@@ -270,3 +270,25 @@ test('cards: Chaos Warp on a commander that goes to the command zone (903.9b) st
   assert.ok(find(s, 'Forest', 'battlefield'));
   assert.ok(s.log.some(l => /^Aufgedeckt: Forest/.test(l)));
 });
+
+test('cards: Loki, the Deceiver with Sakashima the Impostor as a copy: each attack trigger chooses its own Villain (603.3d; user report 18.12.2026)', () => {
+  const attack = extra => {
+    let s = table([{ hand: ['Sakashima the Impostor'], battlefield: ['Loki, the Deceiver', ...extra, ...lands('Island', 4)], library: lands('Island', 3) }, { library: lands('Island', 3) }], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Sakashima the Impostor') });
+    while (s.decision || s.stack.length) s = s.decision ? answer(s, s.decision.ask.kind === 'choose' ? [find(s, 'Loki, the Deceiver')] : s.decision.ask.default) : pass(s);
+    for (const id of s.battlefield) s.objs[id].since = -1;
+    while (!(s.turn.step === 'attackers' && s.decision)) s = s.decision ? answerDefault(s) : pass(s);
+    const atk = s.battlefield.filter(id => /Loki|Sakashima/.test(ch(s, s.objs[id]).name));
+    s = answer(s, atk.map(id => ({ id, target: 'p1' })));
+    const prompts = [];
+    while (s.decision || s.stack.length) {
+      if (s.decision?.ask.target) prompts.push(s.decision.ask.prompt);
+      s = s.decision ? answer(s, s.decision.ask.target ? [s.decision.ask.options.at(-1)] : s.decision.ask.default) : pass(s);
+    }
+    return [prompts.map(p => p.split(':')[0]), s.battlefield.filter(id => s.objs[id].token).map(id => ch(s, s.objs[id]).name).sort()];
+  };
+  assert.deepEqual(attack([]), [[], ['Loki, the Deceiver', 'Sakashima the Impostor']], 'one token each: Loki copies Sakashima, Sakashima copies Loki');
+  const [prompts, tokens] = attack(['Common Crook']);
+  assert.deepEqual(prompts.sort(), ['Loki, the Deceiver', 'Sakashima the Impostor'], 'two separate target questions, each naming its source');
+  assert.equal(tokens.length, 2);
+});
