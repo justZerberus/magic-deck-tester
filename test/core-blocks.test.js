@@ -4832,3 +4832,44 @@ test('blocks: Rooms: casting a door unlocks it as it enters (709.5h), put onto t
   assert.equal(ch(s, n).name, '', 'no name, mana cost or text while both doors are locked');
   assert.equal(ch(s, n).cmc, 0);
 });
+
+test('blocks: excess damage dealt this way (120.10, ExcessSVar: Hell to Pay)', () => {
+  let s = table([{ hand: ['Hell to Pay'], battlefield: lands('Mountain', 6) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Hell to Pay') });
+  s = settle(answer(s, 5)); // X = 5, the Bears are the only target
+  s = resolve(s);
+  assert.equal(all(s, 'Treasure Token').length + all(s, 'Treasure').length, 3, '5 damage to a 2/2: 3 excess');
+});
+
+test('blocks: counters on two groups (PutCounterAll ValidCards2: Ajani Steadfast -2)', () => {
+  let s = table([{ battlefield: ['Ajani Steadfast', 'Liliana of the Veil', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const aj = find(s, 'Ajani Steadfast');
+  s.objs[aj].counters.LOYALTY = 4;
+  s.objs[find(s, 'Liliana of the Veil')].counters.LOYALTY = 3;
+  const a = legalActions(s, 0).find(x => x.id === aj && /each creature you control/.test(x.label));
+  s = resolve(act(s, 0, a));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.P1P1, 1);
+  assert.equal(s.objs[find(s, 'Liliana of the Veil')].counters.LOYALTY, 4, 'one more loyalty on the other planeswalker');
+  assert.equal(s.objs[aj].counters.LOYALTY, 2, 'not on Ajani himself');
+});
+
+test('blocks: "pay any amount of mana" (ChooseNumber ChooseAnyNumber: Minds Aglow, join forces)', () => {
+  let s = table([{ hand: ['Minds Aglow'], battlefield: lands('Island', 3) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Minds Aglow') });
+  s = untilAsk(s);
+  assert.equal(s.decision.ask.kind, 'number');
+  s = answer(s, 2);
+  s = resolve(s); // the opponent pays 0
+  assert.equal(s.players[0].hand.length, 2, 'each player draws the total paid');
+  assert.equal(s.players[1].hand.length, 2);
+});
+
+test('blocks: demonstrate (702.144a: you may copy it, then the opponent you choose may copy it too)', () => {
+  let s = table([{ hand: ['Incarnation Technique'], battlefield: lands('Swamp', 5) }, {}], { step: 'main1' });
+  s = untilAsk(act(s, 0, { type: 'cast', id: find(s, 'Incarnation Technique') }));
+  const asked = [];
+  while (s.decision || s.stack.length) { if (s.decision) asked.push(`${s.decision.seat}:${s.decision.ask.kind}`); s = s.decision ? answerDefault(s) : pass(s); }
+  assert.ok(asked.includes('1:yesno'), 'the opponent decides about their copy');
+  assert.equal(s.players[0].graveyard.length, 11, 'you: the spell and your copy mill 5 each');
+  assert.equal(s.players[1].graveyard.length, 5, 'the opponent\'s copy mills them');
+});

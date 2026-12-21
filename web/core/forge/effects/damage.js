@@ -5,13 +5,15 @@ import { dealDamages, playerRef, isPlayerRef } from '../../ops.js';
 import { living, ch, is, hasKw } from '../../state.js';
 import { obj } from '../../zones.js';
 
-effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition', 'RememberAmount', 'NoPrevention'], (s, sa, p) => {
+effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition', 'RememberAmount', 'NoPrevention', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => {
   const n = amount(s, sa, p.NumDmg);
   const src = p.DamageSource ? defined(s, sa, p.DamageSource)[0] : sa.src;
   const list = excess(s, sa, p, affected(s, sa, p).map(target => ({ src, target, n: share(sa, p, target, n), ...(p.NoPrevention === 'True' && { noPrevent: true }) }))); // "this damage can't be prevented"
   if (p.DamageMap) sa.damageMap ||= []; // dealt together by DamageResolve (120.3)
   if (sa.damageMap) { sa.damageMap.push(...list); return; } // RepeatEach DamageMap$: dealt together afterwards
+  const lethal = p.ExcessSVar && list.map(d => lethalOf(s, d));
   const dealt = dealDamages(s, list); // 120.3: at once
+  if (p.ExcessSVar) sa.svars = { ...sa.svars, [p.ExcessSVar]: String(list.reduce((n, d, i) => n + (lethal[i] != null && (!p.ExcessSVarCondition || valid(s, d.target, p.ExcessSVarCondition, sa)) ? Math.max(0, dealt[i] - lethal[i]) : 0), 0)) }; // 120.10: "excess damage dealt this way"
   sa.lastAmount = dealt.reduce((a, b) => a + b, 0);
   if (p.RememberAmount === 'True') sa.rememberedNumber = (sa.rememberedNumber ?? 0) + sa.lastAmount; // "you gain life equal to the damage dealt this way"
   afterDamage(s, sa, p, list, dealt);
@@ -22,11 +24,16 @@ function excess(s, sa, p, list) {
   const src = obj(s, list[0]?.src), to = p.ExcessDamage && defined(s, sa, p.ExcessDamage)[0];
   if (to == null || !src || (p.ExcessDamageCondition && !valid(s, src.id, p.ExcessDamageCondition, sa))) return list;
   return list.flatMap(d => {
-    const o = !isPlayerRef(d.target) && s.objs[d.target], c = o && ch(s, o);
-    if (!c || !is(c, 'Creature')) return [d];
-    const left = Math.max(0, c.t - (o.damage || 0)), lethal = left && hasKw(ch(s, src), 'Deathtouch') ? 1 : left; // 702.2c
-    return d.n > lethal ? [{ ...d, n: lethal }, { src: d.src, target: to, n: d.n - lethal }] : [d];
+    const lethal = lethalOf(s, d);
+    return lethal != null && d.n > lethal ? [{ ...d, n: lethal }, { src: d.src, target: to, n: d.n - lethal }] : [d];
   });
+}
+/** 120.4a, 702.2c: lethal damage for a creature, null for anything else. */
+function lethalOf(s, d) {
+  const o = !isPlayerRef(d.target) && s.objs[d.target], c = o && ch(s, o), src = obj(s, d.src);
+  if (!c || !is(c, 'Creature')) return null;
+  const left = Math.max(0, c.t - (o.damage || 0));
+  return left && src && hasKw(ch(s, src), 'Deathtouch') ? 1 : left;
 }
 
 function afterDamage(s, sa, p, list, dealt) {

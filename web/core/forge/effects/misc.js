@@ -347,7 +347,7 @@ effect('Vote', ['Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'VoteCard', 'V
   else if (choices) for (const c of most) execute(s, sa, nodes(sa.face, c));
 });
 
-effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random'], (s, sa, p) => {
+effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random', 'ChooseAnyNumber'], (s, sa, p) => { // ChooseAnyNumber$: 0 or more, like no Max$
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
   const min = amount(s, sa, p.Min ?? 0), max = p.Max != null ? Math.max(min, amount(s, sa, p.Max)) : min + 20; // no Max$: "a number greater than 0"
   const n = p.Random === 'True' ? min + int(s, max - min + 1) : ask(s, { seat, kind: 'number', prompt: 'Zahl wählen', min, max, default: p.Max != null ? max : min });
@@ -378,15 +378,17 @@ effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'ChosenPile', 'Uncho
 });
 
 // --- counters, tokens, players ------------------------------------------------------------------------------------
-effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'Placer', 'RememberPut'], (s, sa, p) => {
-  const n = amount(s, sa, p.CounterNum ?? 1), n2 = p.CounterType2 ? amount(s, sa, p.CounterNum2 ?? 1) : 0;
+effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'ValidCards2', 'Placer', 'RememberPut'], (s, sa, p) => {
+  const n = amount(s, sa, p.CounterNum ?? 1), n2 = p.CounterType2 || p.ValidCards2 ? amount(s, sa, p.CounterNum2 ?? p.CounterNum ?? 1) : 0;
+  const second = p.ValidCards2 && s.battlefield.filter(id => valid(s, id, p.ValidCards2, sa)); // the second counters go on these instead (Ajani: "a loyalty counter on each other planeswalker")
   for (const id of s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))) {
     const actor = s.actor; // Placer$ Controller/Owner: each permanent's controller (owner) puts them ("put on it by a player")
     if (p.Placer) s.actor = p.Placer === 'Owner' ? s.objs[id].owner : p.Placer === 'Controller' ? s.objs[id].ctrl : defined(s, sa, p.Placer).filter(isPlayerRef).map(seatOf)[0] ?? actor;
     let put;
-    try { put = addCounters(s, id, p.CounterType, n); if (n2) addCounters(s, id, p.CounterType2, n2); } finally { s.actor = actor; if (s.actor === undefined) delete s.actor; } // "two +1/+1 counters and a flying counter" (Guide of Souls)
+    try { put = addCounters(s, id, p.CounterType, n); if (n2 && !second) addCounters(s, id, p.CounterType2, n2); } finally { s.actor = actor; if (s.actor === undefined) delete s.actor; } // "two +1/+1 counters and a flying counter" (Guide of Souls)
     if (p.RememberPut && put > 0) sa.remembered.push(id);
   }
+  for (const id of second || []) addCounters(s, id, p.CounterType2 ?? p.CounterType, n2);
 });
 
 effect('Proliferate', ['RememberPut', 'Amount'], (s, sa, p) => { // 701.34a; Amount$: "proliferate twice"
@@ -672,7 +674,7 @@ effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'C
 });
 
 /** 707.10: put copies of a spell or ability on the stack; with MayChooseTarget the copy's controller may choose new targets (707.10c). */
-effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller', 'Optional', 'UnlessAI'], (s, sa, p) => { // UnlessAI$: a hint for Forge's AI
+effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller', 'Optional', 'UnlessAI', 'RememberCopies'], (s, sa, p) => { // UnlessAI$: a hint for Forge's AI
   const to = playerOf(s, sa, p.Controller), n = amount(s, sa, p.Amount ?? 1);
   // a copy that may copy itself again (Chain of Smog) defaults to no, so default answers end the chain
   if (p.Optional === 'True' && !ask(s, { seat: to, kind: 'yesno', prompt: 'Kopieren?', default: !s.objs[sa.id]?.copy })) return;
@@ -683,6 +685,7 @@ effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'
       const { id: _, ts: __, ...rest } = structuredClone(o);
       const c = newObj(s, { ...rest, card: null, ctrl: to, owner: to, copy: !o.ability, ts: s.ts++ });
       s.stack.push(c.id);
+      if (p.RememberCopies === 'True') sa.remembered.push(c.id);
       log(s, `${s.players[to].name} kopiert ${o.ability ? o.name : ch(s, o).name}`);
       if (p.MayChooseTarget !== 'True' || !Object.keys(c.targets || {}).length) continue;
       if (!ask(s, { seat: to, kind: 'yesno', prompt: 'Neue Ziele für die Kopie wählen?', default: false })) continue;
