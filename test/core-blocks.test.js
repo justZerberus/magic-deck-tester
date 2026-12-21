@@ -4807,3 +4807,28 @@ test('blocks: "if you do" for spells and lands played with a permission (MayPlay
   assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'exile', 'it gained "when it dies, exile it"');
   assert.equal(s.players[0].life, 42);
 });
+
+test('blocks: Rooms (709.5: the cast door is unlocked, unlock the other as a special action, "when you unlock this door")', () => {
+  let s = table([{ hand: ['Unholy Annex // Ritual Chamber'], battlefield: lands('Swamp', 8), library: ['Swamp', 'Swamp'] }, {}], { step: 'main1' });
+  s = resolve(act(s, 0, { type: 'cast', id: s.players[0].hand[0], face: 0 }));
+  const room = () => s.objs[s.battlefield.find(id => ch(s, s.objs[id]).subtypes.includes('Room'))];
+  assert.equal(ch(s, room()).name, 'Unholy Annex', 'only the cast door is unlocked');
+  const acts = legalActions(s, 0).filter(a => a.type === 'unlock');
+  assert.deepEqual(acts.map(a => a.door), [1]);
+  assert.match(acts[0].label, /Ritual Chamber aufschließen/);
+  s = resolve(act(s, 0, acts[0]));
+  assert.equal(ch(s, room()).name, 'Unholy Annex // Ritual Chamber', 'fully unlocked');
+  assert.equal(ch(s, room()).cmc, 8);
+  assert.equal(all(s, 'Demon Token').length + all(s, 'Demon').length, 1, 'when you unlock this door: a 6/6 Demon');
+  assert.equal(legalActions(s, 0).filter(a => a.type === 'unlock').length, 0);
+});
+
+test('blocks: Rooms: casting a door unlocks it as it enters (709.5h), put onto the battlefield both stay locked (709.5d)', () => {
+  let s = table([{ hand: ['Unholy Annex // Ritual Chamber', 'Unholy Annex // Ritual Chamber'], battlefield: lands('Swamp', 5) }, {}], { step: 'main1' });
+  const [a, b] = s.players[0].hand;
+  s = resolve(act(s, 0, { type: 'cast', id: a, face: 1 }));
+  assert.equal(all(s, 'Demon Token').length + all(s, 'Demon').length, 1, 'the cast door counts as unlocked');
+  const n = move(s, b, 'battlefield');
+  assert.equal(ch(s, n).name, '', 'no name, mana cost or text while both doors are locked');
+  assert.equal(ch(s, n).cmc, 0);
+});

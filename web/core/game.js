@@ -112,6 +112,7 @@ function doAction(s, seat, a) {
     case 'suspend': return suspend(s, seat, a);
     case 'foretell': case 'plot': return exileAction(s, seat, a);
     case 'turnUp': return turnUp(s, seat, a);
+    case 'unlock': return unlock(s, seat, a);
     default: throw new Illegal(`Unbekannte Aktion ${a.type}`);
   }
 }
@@ -935,6 +936,24 @@ function suspend(s, seat, a) {
   s.turn.passes = 0;
 }
 
+/** 709.5e: the locked doors of a Room you control that you can unlock now (a special action at sorcery timing, paying that door's mana cost). */
+const doorCost = (o, door) => parseCost(def(o.def).faces[door].cost?.join(' ') || '0');
+function unlockable(s, seat, o) {
+  if (!def(o.def)?.room || o.zone !== 'battlefield' || o.ctrl !== seat || o.face === 2 || !sorceryTime(s, seat)) return [];
+  return [0, 1].filter(door => door !== o.face && canPay(s, seat, doorCost(o, door), null, o.id));
+}
+function unlock(s, seat, a) {
+  const o = s.objs[a.id];
+  if (!o || !unlockable(s, seat, o).includes(a.door)) throw new Illegal('Diese Tür kann jetzt nicht aufgeschlossen werden.');
+  payCost(s, seat, doorCost(o, a.door), { src: null, x: 0, label: def(o.def).faces[a.door].name, sa: null });
+  const full = o.face !== 3;
+  o.face = full ? 2 : a.door;
+  log(s, `${s.players[seat].name} schließt ${def(o.def).faces[a.door].name} auf`);
+  s.events.push({ type: 'UnlockDoor', card: o.id, player: seat, door: a.door }); // 709.5h
+  if (full) s.events.push({ type: 'FullyUnlock', card: o.id, player: seat }); // 709.5i
+  s.turn.passes = 0;
+}
+
 /** 116.2h, 702.143a foretell: during your turn, pay {2}, exile it face down. 116.2k, 702.170a plot: at sorcery speed, pay its plot cost, exile it face up. Cast on a later turn. */
 function exileActionFor(s, seat, o) {
   const x = o?.zone === 'hand' && o.owner === seat && exileActionOf(def(o.def).faces[0].keywords);
@@ -1437,6 +1456,7 @@ function actionsOf(s, seat) {
   }
   for (const id of p.hand) if (safe(() => suspendable(s, seat, s.objs[id]))) out.push({ type: 'suspend', id, label: `${def(s.objs[id].def).name} aussetzen` });
   for (const id of p.hand) { const x = safe(() => exileActionFor(s, seat, s.objs[id])); if (x) out.push({ type: x.kind, id, label: `${def(s.objs[id].def).name} ${x.label}` }); }
+  for (const id of s.battlefield) for (const door of safe(() => unlockable(s, seat, s.objs[id])) || []) out.push({ type: 'unlock', id, door, label: `${def(s.objs[id].def).faces[door].name} aufschließen ({${def(s.objs[id].def).faces[door].cost.join('}{')}})` });
   for (const id of s.battlefield) { const up = s.objs[id].hidden && safe(() => unmorphable(s, seat, s.objs[id])); if (up) out.push({ type: 'turnUp', id, label: `${def(s.objs[id].hidden.def).name} aufdecken (${up.cost})` }); }
   for (const id of [...s.battlefield, ...p.hand, ...p.graveyard]) { // abilities of cards in hand/graveyard: ActivationZone$
     const o = s.objs[id];

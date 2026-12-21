@@ -86,7 +86,7 @@ function bot(v, level) {
   /** What a spell or ability is for: land, permanent, removal, wipe, counter, trick, spell, equip, walker, ability. */
   const role = a => {
     if (a.type === 'play') return 'land';
-    if (a.type === 'suspend') return 'permanent';
+    if (a.type === 'suspend' || a.type === 'unlock') return 'permanent';
     const p = paramsFor(a), f = faceOf(a);
     if (a.type === 'activate' && a.mana) return 'mana'; // shortcut: bots don't float mana by hand (altars, Spirit Guides); they pay with what auto-pay taps
     if (a.type === 'activate') return !p ? 'other' : p.Equip ? 'equip' : p.Planeswalker ? 'walker' : 'ability';
@@ -121,7 +121,7 @@ function bot(v, level) {
       if (land) return land;
       const counters = hard ? v.players[me].hand.filter(id => (def(O(id).def)?.faces[0]?.abilities || []).some(p => p.SP === 'Counter')) : [];
       const keep = Math.min(Infinity, ...counters.map(id => C(id).cmc)), open = manaOpen(); // hard: mana for the cheapest counterspell in hand
-      const spells = acts.filter(a => a.type === 'cast' || a.type === 'suspend').filter(a => {
+      const spells = acts.filter(a => a.type === 'cast' || a.type === 'suspend' || a.type === 'unlock').filter(a => {
         const r = role(a);
         if (r === 'wipe') return wipeGood();
         if (r === 'counter') return false;

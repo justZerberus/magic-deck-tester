@@ -94,6 +94,17 @@ function faceDef(f, scryFace) {
   };
 }
 
+/** 709.5: a Room on the battlefield has the name, mana cost and rules text of its unlocked doors only. Face 0/1: that door,
+ * 2: both, 3: neither (709.5d). A trigger knows its door (Door), for "when you unlock this door" (709.5h). */
+function roomFaces([a, b]) {
+  for (const [i, f] of [a, b].entries()) for (const t of f.triggers) t.Door = i;
+  const both = { ...a, name: `${a.name} // ${b.name}`, cost: [...a.cost || [], ...b.cost || []], cmc: a.cmc + b.cmc, colors: [...new Set([...a.colors, ...b.colors])],
+    keywords: [...a.keywords, ...b.keywords], abilities: [...a.abilities, ...b.abilities], triggers: [...a.triggers, ...b.triggers], statics: [...a.statics, ...b.statics],
+    replacements: [...a.replacements, ...b.replacements], svars: { ...a.svars, ...b.svars }, text: `${a.text}\n//\n${b.text}` };
+  const none = { ...a, name: '', cost: null, cmc: 0, colors: [], keywords: [], abilities: [], triggers: [], statics: [], replacements: [], svars: {}, text: '(beide Türen verschlossen)' };
+  return [both, none];
+}
+
 /** 701.54c: the emblem a player gets the first time the Ring tempts them; its abilities grow with the number of temptations (N). */
 const THE_RING = `Name:Der Ring
 Types:Emblem
@@ -129,6 +140,7 @@ export function def(k) {
       const faces = sc.faces.map((f, i) => faceDef(f, scry?.faces[i] || scry?.faces.find(sf => key(sf.name) === key(f.name))));
       d = { key: k, name: scry?.name || sc.name, mode: sc.mode, faces, scripted: true, gaps: gapsOf(block, sc),
         colorIdentity: scry?.colorIdentity || [...new Set(faces.flatMap(f => f.colors))], layout: scry?.layout };
+      if (sc.mode === 'Split' && faces[0].subtypes.includes('Room')) { d.room = true; faces.push(...roomFaces(faces)); }
     } else if (scry) {
       // no Forge script: characteristics from Scryfall, every ability is done by hand (M8)
       d = { key: k, name: scry.name, mode: null, scripted: false, colorIdentity: scry.colorIdentity, layout: scry.layout,
