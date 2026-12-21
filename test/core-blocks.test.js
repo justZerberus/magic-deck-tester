@@ -4536,3 +4536,15 @@ test('blocks: unless cost that names the trigger\'s card (Charismatic Conqueror:
   assert.deepEqual(play(true), [true, false]);
   assert.deepEqual(play(false), [false, true]);
 });
+
+test('blocks: Spark Double copies Loki with a +1/+1 counter, its helper effect leaves no card in exile, the view tells the clone apart', () => {
+  let s = table([{ hand: ['Spark Double'], battlefield: ['Loki, the Deceiver', ...lands('Island', 4)] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Spark Double') });
+  while (s.decision || s.stack.length) s = s.decision ? answer(s, s.decision.ask.kind === 'choose' ? [find(s, 'Loki, the Deceiver')] : s.decision.ask.default) : pass(s);
+  const copy = s.battlefield.find(id => s.objs[id].counters?.P1P1 === 1);
+  assert.equal(ch(s, s.objs[copy]).name, 'Loki, the Deceiver');
+  assert.deepEqual(s.exile, []);
+  const v = view(s, 0);
+  assert.deepEqual(v.objs[copy].copy, { is: 'Spark Double', of: 'Loki, the Deceiver' });
+  assert.equal(v.objs[find(s, 'Loki, the Deceiver')].copy, undefined, 'the original has no mark');
+});

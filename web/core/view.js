@@ -28,7 +28,9 @@ function viewOf(s, seat) {
     const o = s.objs[id];
     if (!o) continue;
     if (o.hidden && o.ctrl !== seat && !peek.has(id) && !o.lookers?.includes(seat)) { const { hidden, card, ...rest } = o; objs[id] = { ...rest, card: null, ch: chars(s, o) }; continue; } // 708.5: only its controller may look at it
-    objs[id] = { ...o, ch: chars(s, o), ...(o.hidden && { real: chars(s, { ...o, ...o.hidden }) }) };
+    const printed = o.card != null && s.cards[o.card]?.def; // a clone (707.2) is still its own card: show which card copies what
+    const copy = printed && printed !== o.def && o.zone === 'battlefield' ? { is: def(printed)?.name, of: def(o.def)?.name } : null;
+    objs[id] = { ...o, ch: chars(s, o), ...(o.hidden && { real: chars(s, { ...o, ...o.hidden }) }), ...(copy && { copy }) };
     if (o.card) cards[o.card] = s.cards[o.card];
   }
   for (const p of s.players) for (const c of p.commanders) cards[c] = s.cards[c]; // commanders are public (903.6); the rest of a deck is not

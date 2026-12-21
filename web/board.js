@@ -40,7 +40,7 @@ export function CardView({ v, id, onClick, sel, tag, big, count = 1 }) {
   const att = onBf ? v.combat?.attackers?.[id] : null, blk = onBf ? v.combat?.blockers?.[id] : null;
   const label = tag || (att ? `⚔ ${nameOf(v, att.target)}` : blk != null ? `🛡 ${nameOf(v, blk)}` : null);
   return html`<div class=${cls('card', big && 'big', onBf && o.tapped && 'tapped', sel && 'sel', att && 'attacking', count > 1 && 'stack')}
-      onClick=${() => { peek(null); onClick?.(id); }} onMouseEnter=${() => peek(src)} onMouseLeave=${() => peek(null)} title=${c.name}>
+      onClick=${() => { peek(null); onClick?.(id); }} onMouseEnter=${() => peek(src)} onMouseLeave=${() => peek(null)} title=${o.copy ? `${c.name} (${o.copy.is}, Kopie von ${o.copy.of})` : c.name}>
     ${src ? html`<img src=${src} alt=${c.name} loading="lazy" draggable="false" />`
       : html`<div class="textcard"><b>${c.name}</b><small>${[...c.supertypes, ...c.types].join(' ')}</small><small>${c.text}</small></div>`}
     ${o.card && v.cards[o.card]?.commander && html`<span class="badge cmdr">♛</span>`}
@@ -48,6 +48,7 @@ export function CardView({ v, id, onClick, sel, tag, big, count = 1 }) {
     ${counters.length > 0 || o.classLevel ? html`<span class="badge counters">${[...(o.classLevel ? [`Stufe ${o.classLevel}`] : []), ...counters.map(([k, n]) => `${n}×${COUNTER_NAMES[k] || k}`)].join(' ')}</span>` : null}
     ${onBf && isCreature(o) && html`<span class="badge pt">${c.p}/${c.t}${o.damage ? ` ✹${o.damage}` : ''}</span>`}
     ${onBf && sickOf(v, o) && html`<span class="badge sick">💤</span>`}
+    ${o.copy && html`<span class="badge copy" title=${`${o.copy.is}, Kopie von ${o.copy.of}`}>🪞 ${c.name === o.copy.is ? `Kopie von ${o.copy.of}` : o.copy.is}</span>`}
     ${onBf && o.attached != null && html`<span class="badge att">⚙ ${nameOf(v, o.attached)}</span>`}
     ${label && html`<span class="badge tag">${label}</span>`}
   </div>`;

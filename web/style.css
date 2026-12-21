@@ -84,6 +84,7 @@ footer.small { margin-top: 30px; }
 .badge.count { left: 50%; top: 2px; transform: translateX(-50%); font-size: 12px; font-weight: 700; background: var(--accent); color: #000; }
 .card.stack { box-shadow: 3px 3px 0 #555, 6px 6px 0 #333; }
 .badge.att { left: 0; top: 40%; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.badge.copy { left: 0; top: 24%; max-width: 100%; overflow: hidden; white-space: nowrap; background: #3a3f7a; }
 
 /* dialogs */
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
