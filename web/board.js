@@ -373,7 +373,8 @@ export function Board({ v, send, onExit, onRestart, bots }) {
   /** Hidden cards this player may look at (top of library, revealed hands): MayLookAt. */
   const seen = p => (p.seen || []).map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${setSheet} sel=${v.actions.some(a => same(a.id, id))} />`);
   const waitingFor = v.decision && !ask ? v.decision.seat : null;
-  const last = v.log.at(-1);
+  const reveal = v.log.slice(-5, -1).findLast(l => /^Aufgedeckt|deckt auf:/.test(l)); // 701.16a: what was just revealed stays in view a moment
+  const last = v.log.length ? [reveal, v.log.at(-1)].filter(Boolean).join(' · ') : null;
   const targets = o => { const t = Object.values(o.targets || {}).flat(); return t.length ? ` → ${t.map(r => nameOf(v, r)).join(', ')}` : ''; };
 
   return html`<div class="board">
