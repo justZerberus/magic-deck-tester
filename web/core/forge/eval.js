@@ -204,6 +204,7 @@ function cardProp(s, o, c, sa, p) {
   if (PROPS[name] && (arg == null || PROPS[name].length > 4)) r = PROPS[name](s, o, c, sa, arg);
   else if (/^non/.test(p) && isTypeWord(p.slice(3))) r = !typeMatch(c, p.slice(3));
   else if (/^cmc(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.cmc, p.slice(3));
+  else if (/^cmcM2[01]$/.test(p)) r = (c.cmc || 0) % 2 === +p.at(-1); // "even/odd mana value" (Forge M2: modulo 2)
   else if (/^ChosenMode/.test(p)) r = o.chosen?.mode === p.slice(10); // GenericChoice SetChosenMode$
   else if (/^power(EQ|NE|LT|LE|GT|GE)toughness$/.test(p)) r = CMP[p.slice(5, 7)](c.p ?? 0, c.t ?? 0); // "powerLTtoughness"
   else if (/^power(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.p ?? 0, p.slice(5));
@@ -427,6 +428,7 @@ function definedOne(s, sa, d) {
 }
 support('valid:blockingValid');
 support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedPlayer', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount', 'count:ReplaceCount.CounterNum', 'count:ReplaceCount.LifeGained', 'count:ReplaceCount.Amount');
+support('valid:cmcM');
 support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'ReplacedNewCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',

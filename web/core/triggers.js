@@ -228,7 +228,7 @@ export function triggersOf(s, o) {
   const c = o.lki ? o : ch(s, o);
   const face = def(o.def)?.faces[o.face || 0];
   if (!face) return [];
-  const printed = o.effect ? (o.triggers || []).map((t, i) => ({ key: `E${i}`, t, svars: face.svars })) // an effect's own (Forge Effect$ Triggers$)
+  const printed = o.effect ? (o.triggers || []).map((t, i) => ({ key: `E${i}`, t, svars: o.svars ? { ...face.svars, ...o.svars } : face.svars })) // an effect's own (Forge Effect$ Triggers$); a rules effect brings its svars (Paradigm)
     : (c.noAbilities ? [] : face.triggers).map((t, i) => ({ key: `T${i}`, t, svars: face.svars }));
   return [...printed, ...(c.grantedTriggers || []), ...keywordTriggers(c.keywords || [])];
 }
@@ -354,7 +354,7 @@ function collectNow(s) {
         if (limitKey && (thisTurn(s).resolvedTriggers?.[limitKey] || 0) >= +t.ResolvedLimit) continue;
         if (t.ActivationLimit) { const n = (thisTurn(s).triggered ||= {}), tk = `${o.id}:${key}`; if ((n[tk] || 0) >= +t.ActivationLimit) continue; n[tk] = (n[tk] || 0) + 1; } // "triggers only once each turn"
         for (let k = 1 + extraTriggers(s, o, t, ev); k > 0; k--)
-          s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) ? svars : null, data, remembered: o.remembered && [...o.remembered], // keyword and granted triggers bring their svars; an effect its remembered objects
+          s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) || o.svars ? svars : null, data, remembered: o.remembered && [...o.remembered], // keyword and granted triggers bring their svars; an effect its remembered objects
             optional: t.OptionalDecider || null, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null, ...(limitKey && { limitKey, limit: +t.ResolvedLimit }) });
       }
     }

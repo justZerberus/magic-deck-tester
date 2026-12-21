@@ -1,6 +1,6 @@
 // The rules engine: actions, priority (117), turn structure (500–514), casting (601), activating (602),
 // resolving (608). act() is the only way to change a game: (state, seat, action) -> new state.
-import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTurn, opponents } from './state.js';
+import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTurn, opponents, newObj } from './state.js';
 import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, hooks as zoneHooks } from './zones.js';
@@ -1071,10 +1071,27 @@ function resolveTop(s) {
       if (n?.zone === 'exile') s.delayed.push({ t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', Execute: 'ReboundCast' }, src: n.id, ctrl: so.ctrl, def: so.def, face: so.face || 0,
         svars: { ReboundCast: 'DB$ Play | Defined$ DelayTriggerRemembered | WithoutManaCost$ True | Optional$ True' }, remembered: [n.id], after: s.turn.n });
     }
+    else if (ch(s, so).keywords.includes('Paradigm')) paradigm(s, so, id);
     else if (!so.copy && face.keywords.includes('Cipher') && cipher(s, so, id)) { /* encoded */ }
     else move(s, id, 'graveyard');
   }
 }
+/**
+ * 702.192a: exile this spell; the first time a spell you control with this name resolves, at the beginning of each of your precombat
+ * main phases you may cast a copy of it for free (an effect with that trigger, as in Forge).
+ * shortcut: the copy is made from the exiled card; once that card leaves exile there are no more copies, until a deck needs it
+ */
+function paradigm(s, so, id) {
+  const name = ch(s, so).name, n = move(s, id, 'exile'), key = `${so.ctrl}|${name}`;
+  if ((s.paradigms ||= []).includes(key)) return;
+  s.paradigms.push(key);
+  const o = newObj(s, { card: null, def: so.def, face: so.face || 0, owner: so.ctrl, ctrl: so.ctrl, zone: 'command', effect: true, until: null, statics: [], replacements: [], remembered: [],
+    triggers: [{ Mode: 'Phase', Phase: 'Main1', ValidPlayer: 'You', Execute: 'ParadigmCopy' }], svars: { ParadigmCopy: 'DB$ Play | Defined$ EffectSource | WithoutManaCost$ True | Optional$ True | CopyCard$ True' },
+    host: n?.id ?? null, effectName: `${name}: Paradigm` });
+  s.command.push(o.id);
+}
+support('kw:Paradigm');
+
 /** 702.99a: you may exile the cipher card encoded on a creature you control; whenever that creature deals combat damage to a player, its controller may cast a copy for free (702.99b). */
 function cipher(s, so, id) {
   const cr = s.battlefield.filter(c => s.objs[c].ctrl === so.ctrl && is(ch(s, s.objs[c]), 'Creature'));

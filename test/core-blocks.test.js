@@ -4637,3 +4637,25 @@ test('blocks: a delayed trigger for a remembered player (Phytotitan returns at i
   const o = s.battlefield.map(id => s.objs[id]).find(x => ch(s, x).name === 'Phytotitan');
   assert.ok(o?.tapped, 'back, tapped');
 });
+
+test('blocks: Paradigm (702.192a: exiled; at each of your precombat main phases a free copy, the copy makes no second effect)', () => {
+  let s = table([{ hand: ['Germination Practicum'], battlefield: ['Grizzly Bears', ...lands('Forest', 5)] }, {}], { step: 'main1' });
+  s = resolve(settle(act(s, 0, { type: 'cast', id: find(s, 'Germination Practicum') })));
+  const bears = find(s, 'Grizzly Bears');
+  assert.equal(s.objs[bears].counters.P1P1, 2);
+  assert.ok(s.exile.some(id => ch(s, s.objs[id]).name === 'Germination Practicum'));
+  s = toStep(toStep(s, 1, 'main1'), 0, 'main1');
+  assert.equal(s.objs[bears].counters.P1P1, 4, 'the copy resolved');
+  assert.equal(s.command.filter(id => s.objs[id].effectName?.includes('Paradigm')).length, 1);
+  assert.equal(s.exile.length, 1, 'the copy ceased to exist');
+});
+
+test('blocks: odd/even mana value (cmcM21: Obosh doubles the damage of an odd source), Companion in the deck is just the creature', () => {
+  let s = table([{ hand: ['Shock'], battlefield: ['Obosh, the Preypiercer', 'Grizzly Bears', 'Mountain'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Shock') });
+  if (s.decision?.ask.kind === 'choose') s = answer(s, ['p1']);
+  s = resolve(settle(s));
+  assert.equal(s.players[1].life, 36, 'Shock (1) is odd: 4 damage');
+  const sa = { src: find(s, 'Obosh, the Preypiercer'), ctrl: 0 };
+  assert.deepEqual(['Grizzly Bears', 'Obosh, the Preypiercer'].map(n => valid(s, find(s, n), 'Card.cmcM20', sa)), [true, false]);
+});
