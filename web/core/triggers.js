@@ -271,7 +271,7 @@ export function triggersOf(s, o) {
   const face = def(o.def)?.faces[o.face || 0];
   if (!face) return [];
   const printed = o.effect ? (o.triggers || []).map((t, i) => ({ key: `E${i}`, t, svars: o.svars ? { ...face.svars, ...o.svars } : face.svars })) // an effect's own (Forge Effect$ Triggers$); a rules effect brings its svars (Paradigm)
-    : (c.noAbilities ? [] : face.triggers).map((t, i) => ({ key: `T${i}`, t, svars: face.svars }));
+    : (c.noAbilities ? [] : face.triggers).map((t, i) => ({ key: `T${i}`, t, svars: o.stored ? { ...face.svars, ...o.stored } : face.svars })); // StoreSVar values in its conditions (Desert Were-Worm)
   return [...printed, ...(c.grantedTriggers || []), ...keywordTriggers(c.keywords || [])];
 }
 

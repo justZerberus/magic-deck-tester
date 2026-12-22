@@ -6806,3 +6806,16 @@ test('blocks: *All with a target player only touches that player\'s permanents (
   assert.ok(all(s, 'Plains').some(id => !s.objs[id].tapped), 'not mine');
   assert.equal(s.players[1].pool.G, 0, 'their unspent mana is lost');
 });
+
+test('blocks: trigger conditions read StoreSVar values (Desert Were-Worm: one extra combat per turn)', () => {
+  let s = table([{ hand: ['Desert Were-Worm'], battlefield: [...lands('Mountain', 6), 'Craw Wurm', 'Hill Giant', 'Hill Giant'] }, {}], { step: 'main1' });
+  for (const id of s.battlefield) s.objs[id].since = 0;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Desert Were-Worm') });
+  s = resolve(s);
+  let combats = 0;
+  for (let i = 0; i < 200 && s.turn.active === 0; i++) {
+    if (s.decision?.ask.kind === 'attackers') { combats++; s = answer(s, s.decision.ask.options.filter(o => ch(s, s.objs[o.id]).name !== 'Desert Were-Worm').map(o => ({ id: o.id, target: 'p1' }))); continue; }
+    s = s.decision ? answerDefault(s) : pass(s);
+  }
+  assert.equal(combats, 2, 'power 12 attacks once more, but only once');
+});
