@@ -475,7 +475,8 @@ function castable(s, seat, o, opt, may) {
     if (i >= 0) { m.syms.splice(i, 1); if (!canPay(s, seat, parts, null, o.id) && canPay(s, seat, cheaper, null, o.id)) parts = cheaper; }
   }
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
-  if (root?.Choices && root.Choices.split(',').every(c => paramsOf(face, c)?.ModeCost && !canPay(s, seat, withCost(parts, paramsOf(face, c).ModeCost), null, o.id))) return false; // 702.172a spree: no mode affordable
+  const costed = root?.Choices?.split(',').filter(c => paramsOf(face, c)?.ModeCost);
+  if (costed?.length && costed.length === root.Choices.split(',').length && !costed.some(c => canPay(s, seat, withCost(parts, paramsOf(face, c).ModeCost), null, o.id) && targetsAvailable(s, sa, face, nodes(face, c)))) return false; // 702.172a spree, tiered: no mode affordable with its targets (Fuzz 69: Cloud's Limit Break)
   if (root?.ActivationPhases && !inPhases(s.turn.step, root.ActivationPhases)) return false; // "cast this spell only during combat"
   return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null, o.id) : null))
     && conditionsHold(s, sa, restriction(root || {})); // "cast only if …"

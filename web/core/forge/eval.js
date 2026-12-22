@@ -471,7 +471,7 @@ function definedOne(s, sa, d) {
     }
       if (/^Player[.+]/.test(d)) return living(s).filter(seat => playerMatch(s, seat, sa, 'Player', playerProps(d))).map(playerRef); // "Player.IsRemembered"
       const narrowed = d.match(/^([A-Z]\w+)\.(.+)$/); // "Imprinted.ExiledWithSource", "Targeted.powerLEN": those that also are …
-      if (narrowed) return definedOne(s, sa, narrowed[1]).filter(r => valid(s, r, `${isPlayerRef(r) ? 'Player' : 'Card'}.${narrowed[2]}`, sa));
+      if (narrowed) { const typed = isTypeWord(narrowed[2].split(/[.+]/)[0]); return definedOne(s, sa, narrowed[1]).filter(r => (isPlayerRef(r) ? !typed && valid(s, r, `Player.${narrowed[2]}`, sa) : valid(s, r, `Card.${narrowed[2]}`, sa))); } // "Remembered.Creature": players are no creatures (Flamebreak)
       throw new Error(`Defined nicht unterstützt: ${d}`);
   }
 }

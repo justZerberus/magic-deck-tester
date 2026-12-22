@@ -6508,3 +6508,19 @@ test('blocks: VillainousChoice (701.55: the owner of the target chooses; The Val
   assert.deepEqual(asked, [1, 1], 'the opponent, twice');
   assert.equal(s.players[1].life, 30);
 });
+
+test('blocks: Fuzz 69: Remembered.Creature skips the remembered players (Flamebreak: the creatures dealt damage can\'t be regenerated)', () => {
+  let s = table([{ hand: ['Flamebreak'], battlefield: lands('Mountain', 3) }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  s.objs[find(s, 'Craw Wurm')].regen = 1;
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Flamebreak') }));
+  assert.equal(s.players[1].life, 37);
+  assert.ok(!s.log.some(l => /Nicht automatisch/.test(l)), s.log.filter(l => /Nicht automatisch/.test(l)).join());
+  assert.ok(s.command.some(id => s.objs[id].statics?.length || s.objs[id].remembered?.length), 'the no-regeneration effect exists');
+});
+
+test("blocks: Fuzz 69: a tiered spell isn't offered when no affordable mode has targets (Cloud's Limit Break)", () => {
+  const s = table([{ hand: ["Cloud's Limit Break"], battlefield: lands('Plains', 2) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'), 'no tapped creature for the free mode, the others cost more');
+  s.objs[find(s, 'Grizzly Bears')].tapped = true;
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast'));
+});
