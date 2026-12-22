@@ -6441,3 +6441,19 @@ test("blocks: static CantPlayLand (Aggressive Mining: you can't play lands)", ()
   assert.ok(!legalActions(s, 0).some(a => a.type === 'play'));
   assert.throws(() => act(s, 0, { type: 'play', id: find(s, 'Forest', 'hand') }), /nicht spielen/);
 });
+
+test('blocks: SkipPhase (Fatigue: target player skips their next draw step; Moment of Silence: the combat phase this turn)', () => {
+  let s = table([{ hand: ['Fatigue', 'Moment of Silence'], battlefield: [...lands('Island', 2), 'Plains'] }, { library: lands('Forest', 5) }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Moment of Silence') });
+  if (s.decision) s = answer(s, ['p0']);
+  s = drain(s);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Fatigue') });
+  if (s.decision) s = answer(s, ['p1']);
+  s = drain(s);
+  const steps = [];
+  for (let i = 0; i < 60 && !(s.turn.active === 1 && s.turn.step === 'main1'); i++) { s = s.decision ? answerDefault(s) : pass(s); steps.push(`${s.turn.active}:${s.turn.step}`); }
+  assert.ok(!steps.includes('0:begincombat') && steps.includes('0:main2'), 'no combat phase');
+  assert.ok(!steps.includes('1:draw'), 'no draw step');
+  assert.equal(s.players[1].hand.length, 0);
+  assert.equal(s.players[1].skips.length, 0, 'used up');
+});

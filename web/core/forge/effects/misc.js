@@ -666,6 +666,15 @@ function prominentFoe(s, seat) {
   return Object.keys(n).sort((a, b) => n[b] - n[a])[0] ?? 'W';
 }
 
+/** 614.10: "target player skips their next untap step", "… their next combat phase" (Phase$); Duration$: only this turn, EndOfTurn: every one this turn (game.js skip). */
+const SKIP_STEPS = { Untap: ['untap'], Upkeep: ['upkeep'], Draw: ['draw'], Main: ['main1', 'main2'], BeginCombat: ['begincombat', 'attackers', 'blockers', 'firststrike', 'damage', 'endcombat'], End: ['end'] };
+support('duration:NextThisTurn'); // only SkipPhase uses it (Moment of Silence)
+effect('SkipPhase', ['Step', 'Phase', 'Defined', 'Duration'], (s, sa, p) => {
+  const steps = SKIP_STEPS[p.Step || p.Phase];
+  if (!steps || (p.Duration && !['EndOfTurn', 'NextThisTurn'].includes(p.Duration))) throw new Error(`SkipPhase ${p.Step || p.Phase} ${p.Duration || ''} nicht unterstützt`);
+  for (const seat of affectedPlayers(s, sa, p)) (s.players[seat].skips ||= []).push({ steps, ...(p.Duration && { turn: s.turn.n }), ...(p.Duration === 'EndOfTurn' && { all: true }) });
+});
+
 /** Designations (Forge AlterAttribute): prepared (723.3), suspected (701.60), solved (702.169). Activate$ False removes one. */
 effect('AlterAttribute', ['Attributes', 'Defined', 'Activate'], (s, sa, p) => {
   const on = p.Activate !== 'False';

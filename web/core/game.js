@@ -187,7 +187,7 @@ function nextStep(s) {
   if (t.step === 'endcombat') { s.combat = null; endEffects(s, 'combat'); } // 511.3
   if (t.step === 'end') thisTurn(s).endsDone = (thisTurn(s).endsDone || 0) + 1; // "if it's the first end step of the turn" (Y'shtola Rhul)
   const noAttackers = () => !s.combat || !Object.keys(s.combat.attackers).length;
-  const skip = n => ['blockers', 'firststrike', 'damage'].includes(n) && noAttackers() || (n === 'firststrike' && !anyFirstStrike(s)) || readOnly(s, () => skipsStep(s, n)); // 508.8, 510.4, 614.1b
+  const skip = n => ['blockers', 'firststrike', 'damage'].includes(n) && noAttackers() || (n === 'firststrike' && !anyFirstStrike(s)) || readOnly(s, () => skipsStep(s, n)) || skipsNext(s, n); // 508.8, 510.4, 614.1b
   const added = (t.added || []).filter(x => x.after === t.step && !t.again); // 500.8: added phases come directly after the specified one
   if (added.length) { t.added = t.added.filter(x => !added.includes(x)); t.queue = [...added.flatMap(x => x.steps), ...(t.queue || [])]; t.resume ??= STEPS.indexOf(t.step) + 1; }
   while (t.queue?.length && skip(t.queue[0])) t.queue.shift();
@@ -244,6 +244,16 @@ function armExtra(s, take) {
     delete d.extraSlot;
     d.thisTurn = d.t.ThisTurn === 'True';
   }
+}
+
+/** 614.10a: a skip from SkipPhase ("their next untap step") is used up by the first such step or phase of that player's turns. */
+function skipsNext(s, n) {
+  const p = s.players[s.turn.active];
+  p.skips = p.skips?.filter(e => e.turn == null || e.turn === s.turn.n);
+  const e = p.skips?.find(x => x.steps.includes(n));
+  if (!e) return false;
+  if (!e.all && (e.steps.length < 6 || n === 'endcombat')) p.skips.splice(p.skips.indexOf(e), 1); // a whole combat phase: all of its steps
+  return true;
 }
 
 function beginTurn(s) {
