@@ -1,7 +1,7 @@
 // ChangeZone / ChangeZoneAll: search, tutor, bounce, exile, reanimate (400, 701.23 search).
 import { effect, affectedObjects, affectedPlayers, atEOT, lasting, hooks } from '../ability.js';
 import { amount, valid, defined, compare } from '../eval.js';
-import { move, ZONE } from '../../zones.js';
+import { move, ZONE, current } from '../../zones.js';
 import { enterAttacking } from '../../combat.js';
 import { int } from '../../rng.js';
 import { shuffleLibrary, isPlayerRef, seatOf, attach, addCounters, playerRef } from '../../ops.js';
@@ -54,6 +54,7 @@ function moveAll(s, sa, p, ids) {
     if (tf && def(s.objs[id]?.def)?.mode !== 'DoubleFaced') continue; // 712.11a: a card that isn't double-faced stays where it is
     const old = s.objs[id]?.zone, n = move(s, id, dest, { ...moveOpts(s, sa, p), pos, face: tf ? 1 : undefined });
     if (n) { out.push(n.id); from.push(old); if (p.RememberLKI) sa.remembered.push(id); } // the card as it last was (LKI)
+    if (n && p.Craft) for (const e of sa.exiled || []) { const m = s.objs[current(s, e)]; if (m && m.zone === 'exile' && m.id !== n.id) m.exiledWith = n.id; } // 702.167c: the materials it was crafted with
     const imp = s.objs[sa.src]?.imprinted; if (n && imp?.includes(id)) imp[imp.indexOf(id)] = n.id; // Forge keeps a card's identity across zones: the imprint follows it
     // shortcut: the counters are put on right after the move, not as it enters (122.6); same events, but an "enters" replacement can't see them yet
     if (n && p.WithCountersType) for (const type of p.WithCountersType.split(',')) addCounters(s, n.id, type.trim(), amount(s, sa, p.WithCountersAmount ?? 1));
@@ -92,7 +93,7 @@ function moveAll(s, sa, p, ids) {
 
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'NoReveal', 'Reveal', 'Imprint',
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
-  'ShareLandType', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
+  'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames',
   'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'TargetsWithDefinedController', 'NoShuffle', 'WithMayLook', 'ThisDefinedAndTgts', 'WithTotalCMC', 'DestAltSVar', 'DestAltSVarCompare', 'Unimprint', 'ImprintLast', 'ChooseFromDefined',
   'NumCards', 'ChoiceZone', 'Amount'], (s, sa, p) => { // ImprintLast (merged cards), NumCards, ChoiceZone, Amount: Forge ignores them here

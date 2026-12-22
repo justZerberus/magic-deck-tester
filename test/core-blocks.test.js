@@ -5830,3 +5830,25 @@ test('fuzz 60: ThisTurnActivated loyalty abilities (The Chain Veil); domain land
   s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Jace Beleren'))));
   assert.equal(amount(s, sa, 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl'), 1);
 });
+
+test('blocks: increment (702.191a): a +1/+1 counter when the spell cost more than its power or toughness', () => {
+  let s = table([{ battlefield: ['Ambitious Augmenter', ...lands('Forest', 3)], hand: ['Llanowar Elves', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const aug = find(s, 'Ambitious Augmenter');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Llanowar Elves') }));
+  assert.equal(s.objs[aug].counters?.P1P1 || 0, 0, '1 mana is not more than 1');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') }));
+  assert.equal(s.objs[aug].counters?.P1P1, 1, '2 > 1');
+});
+
+test('blocks: craft (702.167): exile it and an artifact you control, return it transformed; the material counts as exiled with it', () => {
+  let s = table([{ battlefield: ['Clay-Fired Bricks', 'Ornithopter', ...lands('Plains', 7)] }, {}], { step: 'main1' });
+  const a = legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Clay-Fired Bricks') && /Fertigen/.test(a.label));
+  assert.ok(a, 'craft offered');
+  s = drain(act(s, 0, a));
+  const kiln = s.battlefield.find(id => ch(s, s.objs[id]).name === 'Cosmium Kiln');
+  assert.ok(kiln, 'back on the battlefield transformed');
+  const orn = find(s, 'Ornithopter', 'exile');
+  assert.equal(s.objs[orn].exiledWith, kiln, '702.167c');
+  assert.equal(amount(s, { ctrl: 0, src: kiln, svars: {} }, 'ExiledWith$Amount'), 1);
+  assert.equal(amount(s, { ctrl: 0, src: kiln, svars: {} }, 'ExiledWith$Colors'), 0, 'a colorless material (Sunbird Effigy counts colors)');
+});

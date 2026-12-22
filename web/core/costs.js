@@ -15,7 +15,7 @@ export function parseCost(str) {
     }
     const [n, valid = '', desc = ''] = m[2].split('/');
     const part = { kind: m[1], n: /^\d+$/.test(n) ? +n : n, valid, desc };
-    if (['Sac', 'Exile', 'Return', 'Discard', 'ExileFromGrave', 'ExileFromHand', 'Exert'].includes(m[1])) part.self = valid === 'CARDNAME' || valid === 'NICKNAME';
+    if (['Sac', 'Exile', 'Return', 'Discard', 'ExileFromGrave', 'ExileFromHand', 'Exert', 'ExileCtrlOrGrave'].includes(m[1])) part.self = valid === 'CARDNAME' || valid === 'NICKNAME';
     if (m[1] === 'AddCounter' || m[1] === 'SubCounter') part.counter = valid;
     if (m[1] === 'RemoveAnyCounter') { const [, type, v = 'CARDNAME', d = ''] = m[2].split('/'); Object.assign(part, { counter: type, valid: v, desc: d, self: v === 'CARDNAME' || v === 'NICKNAME' }); } // <n/type|Any/Valid/desc>
     parts.push(part);
@@ -28,5 +28,5 @@ export const manaOf = parts => parts.filter(p => p.kind === 'mana').flatMap(p =>
 export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q' || (p.self && !['Return', 'Discard', 'ExileFromGrave', 'ExileFromHand', 'Exert'].includes(p.kind)));
 
 // Cost parts the engine pays (game.js payCost).
-export const COST_KINDS = ['Forage', 'GainLife', 'Unattach', 'Waterbend', 'ExileAnyGrave', 'ExiledMoveToGrave', 'T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'untapYType', 'Blight', 'DamageYou', 'CollectEvidence', 'Behold', 'XMin1', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert', 'Mill'];
+export const COST_KINDS = ['ExileCtrlOrGrave', 'Forage', 'GainLife', 'Unattach', 'Waterbend', 'ExileAnyGrave', 'ExiledMoveToGrave', 'T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'untapYType', 'Blight', 'DamageYou', 'CollectEvidence', 'Behold', 'XMin1', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert', 'Mill'];
 support('cost:Mana', 'cost:X', 'cost:Mandatory', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost');
