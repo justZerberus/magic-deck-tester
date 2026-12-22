@@ -5272,3 +5272,31 @@ test('blocks: "room abilities of dungeons you own trigger an additional time" (P
   s = settle(passRound(settle(s)));
   assert.equal(s.stack.length, 2, 'Cave Entrance twice');
 });
+
+test('blocks: "target player reveals N cards from their hand and you choose one" (Discard.RevealNumber; Blackmail)', () => {
+  let s = table([{ hand: ['Blackmail'], battlefield: lands('Swamp', 1) }, { hand: ['Lightning Bolt', 'Forest', 'Island', 'Grizzly Bears'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Blackmail') });
+  s = answer(s, ['p1']);
+  s = passRound(s);
+  assert.equal(s.decision.seat, 1, 'the target player chooses what to reveal');
+  const shown = [find(s, 'Lightning Bolt', 'hand'), find(s, 'Forest', 'hand'), find(s, 'Island', 'hand')];
+  s = answer(s, shown);
+  assert.equal(s.decision.seat, 0);
+  assert.deepEqual([...s.decision.ask.options].sort(), [...shown].sort(), 'only the revealed cards');
+  s = answer(s, [shown[0]]);
+  assert.ok(s.players[1].graveyard.some(id => ch(s, s.objs[id]).name === 'Lightning Bolt') && s.players[1].hand.length === 3);
+});
+
+test('blocks: "cast as though it had flash if you pay {2} more" (kw:MayFlashCost; Rout)', () => {
+  let s = table([{ hand: ['Rout'], battlefield: lands('Plains', 6) }, { battlefield: ['Grizzly Bears'] }]);
+  const offer = s => legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Rout'));
+  assert.ok(offer(s), 'at sorcery speed for its mana cost');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Rout') }); // {3}{W}{W}
+  s = drain(s);
+  assert.equal(s.battlefield.filter(id => !s.objs[id].tapped && ch(s, s.objs[id]).name === 'Plains').length, 1, 'five lands paid');
+  s = table([{ hand: ['Rout'], battlefield: lands('Plains', 6) }, { battlefield: ['Grizzly Bears'] }], { step: 'upkeep' });
+  assert.ok(!offer(s), 'at instant speed it costs {5}{W}{W}: six lands are not enough');
+  s = table([{ hand: ['Rout'], battlefield: lands('Plains', 7) }, { battlefield: ['Grizzly Bears'] }], { step: 'upkeep' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Rout') }));
+  assert.ok(s.battlefield.every(id => ch(s, s.objs[id]).name === 'Plains' && s.objs[id].tapped), 'seven lands paid, the Bears destroyed');
+});

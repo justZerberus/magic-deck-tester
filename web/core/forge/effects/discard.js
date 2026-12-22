@@ -8,10 +8,11 @@ import { ch } from '../../state.js';
 
 const cheapest = (s, ids, n) => [...ids].sort((a, b) => ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc).slice(0, n);
 
-effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDiscarded', 'AnyNumber', 'Optional', 'UnlessType', 'RememberDiscardingPlayers'], (s, sa, p) => {
+effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDiscarded', 'AnyNumber', 'Optional', 'UnlessType', 'RememberDiscardingPlayers', 'RevealNumber'], (s, sa, p) => {
   const mode = p.Mode || 'TgtChoose';
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
-    const hand = s.players[seat].hand;
+    let hand = s.players[seat].hand;
+    if (p.RevealNumber) { const k = Math.min(amount(s, sa, p.RevealNumber), hand.length); hand = ask(s, { seat, kind: 'choose', prompt: `${k} Karte(n) aus der Hand offenlegen`, options: hand, min: k, max: k, default: cheapest(s, hand, k) }); } // "reveals three cards from their hand and you choose one of them"
     let ids = hand.filter(id => !p.DiscardValid || valid(s, id, p.DiscardValid, { ...sa, ctrl: seat }));
     const n = mode === 'Hand' ? ids.length : Math.min(amount(s, sa, p.NumCards ?? 1), ids.length);
     if (p.Optional && ((!n && mode !== 'Hand') || !ask(s, { seat, kind: 'yesno', prompt: mode === 'Hand' ? 'Hand abwerfen?' : `${n} Karte(n) abwerfen?`, default: true }))) continue; // an empty hand may be "discarded" too (Forge)

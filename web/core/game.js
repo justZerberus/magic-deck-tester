@@ -399,9 +399,12 @@ const splitSecond = s => s.stack.some(id => !s.objs[id].ability && hasKw(ch(s, s
 /** 117.1a, 702.8 flash */
 function timingOk(s, seat, o, face) {
   if (splitSecond(s)) return false;
-  if (face.types.includes('Instant') || hasKw({ keywords: face.keywords }, 'Flash') || face.keywords.includes('MayFlashSac') || castWithFlash(s, seat, o.id)) return true;
-  return sorceryTime(s, seat);
+  return instantSpeed(s, seat, o, face) || !!flashCost(face) || sorceryTime(s, seat);
 }
+const instantSpeed = (s, seat, o, face) => face.types.includes('Instant') || hasKw({ keywords: face.keywords }, 'Flash') || face.keywords.includes('MayFlashSac') || castWithFlash(s, seat, o.id);
+/** "You may cast this spell as though it had flash if you pay {2} more" (Forge MayFlashCost): the extra cost only when nothing else allows it now. */
+const flashCost = face => face.keywords.find(k => k.startsWith('MayFlashCost:'))?.slice(13);
+const flashTax = (s, seat, o, face, parts) => (flashCost(face) && !sorceryTime(s, seat) && !instantSpeed(s, seat, o, face) ? withCost(parts, flashCost(face)) : parts);
 
 /** The tree of a stack object or ability: Charm modes, else the ability's SubAbility chain. */
 /** Full cost of casting: Forge Cost$ of the spell ability (includes the mana cost) or the face's mana cost, + commander tax. */
@@ -475,7 +478,7 @@ const permissionFor = (s, seat, o, opt, may) => (opt.alt === 'MayPlay' ? playPer
 /** 601.2f: the total cost of casting o with this option, after reductions and what a permission changes. */
 /** For legality checks: a spell's cost plus the extra costs that don't depend on targets (Alabaster Leech); announce adds them for real (601.2f). */
 const withExtraCosts = (s, seat, id, parts, params) => extraCosts(s, seat, id, { spell: true, params, targets: null }).reduce(withCost, parts);
-const spellParts = (s, seat, o, face, opt, may) => lifeFor(s, seat, permittedCost(spellReduction(s, seat, o.id, spellCost(s, o, face, opt.ab, o.zone, opt.alt)), permissionFor(s, seat, o, opt, may), face.cmc, o.zone === 'command' && opt.alt === 'MayPlay' ? 2 * s.cards[o.card].tax : 0));
+const spellParts = (s, seat, o, face, opt, may) => lifeFor(s, seat, permittedCost(spellReduction(s, seat, o.id, flashTax(s, seat, o, face, spellCost(s, o, face, opt.ab, o.zone, opt.alt))), permissionFor(s, seat, o, opt, may), face.cmc, o.zone === 'command' && opt.alt === 'MayPlay' ? 2 * s.cards[o.card].tax : 0));
 /** 601.2f: a spell's cost with generic and colored reductions (and generic increases). */
 const spellReduction = (s, seat, id, parts) => colorReduction(s, seat, id).reduce((ps, { c, spill }) => {
   if (/^\d+$/.test(c)) return reduceGeneric(ps, +c);
@@ -863,7 +866,7 @@ function lifeFor(s, seat, parts) {
   const colors = playerKeywords(s, seat).filter(k => k.startsWith('PayLifeInsteadOf:')).map(k => k.split(':')[1]);
   return colors.length ? parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(x => (colors.includes(x) ? `${x}/P` : x)) } : p)) : parts;
 }
-support('kw:PayLifeInsteadOf', 'kw:MayFlashSac');
+support('kw:PayLifeInsteadOf', 'kw:MayFlashSac', 'kw:MayFlashCost');
 
 /** 702.193a, b: a power-up ability costs less by the permanent's mana cost the turn it entered: each colored symbol pays the same symbol, the rest generic mana (118.7). */
 function powerUp(s, o, x, parts) {
