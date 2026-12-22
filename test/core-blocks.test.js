@@ -7768,3 +7768,18 @@ test('silent bug: Targeted$CardCounters.P1P1 read the counter type (Study the Cl
   assert.equal(s.objs[find(s, 'Grizzly Bears')].counters?.P1P1, 2);
   assert.equal(s.players[0].life, 42);
 });
+
+test('ChooseNumber Secretly with Highest and NotLowest: Wheel of Misfortune', () => {
+  const lib = lands('Island', 10);
+  let s = table([{ hand: ['Wheel of Misfortune', 'Forest'], battlefield: lands('Mountain', 3), library: lib }, { hand: ['Forest'], library: lib }, { hand: ['Forest'], library: lib }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Wheel of Misfortune') });
+  const pick = [3, 1, 0], asked = [];
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q?.kind === 'number') { asked.push(s.decision.seat); assert.ok(!s.log.some(l => /Aufgedeckt/.test(l)), 'nothing revealed yet'); s = answer(s, pick[s.decision.seat]); continue; }
+    s = q ? answerDefault(s) : pass(s);
+  }
+  assert.deepEqual(asked, [0, 1, 2]);
+  assert.deepEqual(s.players.map(p => p.life), [37, 40, 40], 'the highest number deals that much damage to its chooser');
+  assert.deepEqual(s.players.map(p => p.hand.length), [7, 7, 1], 'all but the lowest wheel');
+});
