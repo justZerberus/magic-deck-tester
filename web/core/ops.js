@@ -36,8 +36,9 @@ export function gainLife(s, seat, n) {
   n = zoneHooks.lifeChanging?.(s, seat, n, 'GainLife') ?? n; // 614.1: "you gain twice that much life instead"
   if (n <= 0) return 0;
   s.players[seat].life += n;
+  const first = !s.players[seat].gained; // "for the first time each turn"
   s.players[seat].gained = (s.players[seat].gained || 0) + n;
-  s.events.push({ type: 'LifeGained', player: seat, amount: n });
+  s.events.push({ type: 'LifeGained', player: seat, amount: n, first });
   log(s, `${s.players[seat].name} erhält ${n} Leben`);
   return n;
 }

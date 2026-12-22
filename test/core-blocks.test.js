@@ -6093,3 +6093,13 @@ test('blocks: PresentPlayer$ You (Barren Glory: only your own permanents and han
   const t = def(s.objs[sa.src].def).faces[0].triggers[0];
   assert.ok(conditionsHold(s, sa, t), "the opponent's cards don't stop it");
 });
+
+test('blocks: LifeGained FirstTime$ True and Count$LeftGraveyardThisTurn', () => {
+  let s = table([{ battlefield: ['Grizzly Bears'], graveyard: ['Hill Giant', 'Forest'] }, {}], { step: 'main1' });
+  gainLife(s, 0, 2); gainLife(s, 0, 3);
+  assert.deepEqual(s.events.filter(e => e.type === 'LifeGained').map(e => e.first), [true, false]);
+  const sa = { ctrl: 0, src: find(s, 'Grizzly Bears'), svars: {} };
+  move(s, find(s, 'Hill Giant', 'graveyard'), 'exile');
+  assert.equal(amount(s, sa, 'Count$LeftGraveyardThisTurn Card.YouOwn'), 1);
+  assert.equal(amount(s, sa, 'Count$LeftGraveyardThisTurn Card.Land+YouOwn'), 0);
+});

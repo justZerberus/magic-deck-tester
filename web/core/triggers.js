@@ -153,7 +153,7 @@ mode('Drawn', ['ValidCard', 'ValidPlayer', 'Number', 'FirstCardInDrawStep'], 'Dr
 mode('Scry', ['ValidPlayer', 'ToBottom'], 'Scry', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (t.ToBottom !== 'True' || ev.bottom > 0) // 701.22b: scry 0 is no scry
   ? { Player: [playerRef(ev.player)], ScryNum: ev.amount, ScryBottom: ev.bottom, Amount: ev.amount } : null));
 mode('Surveil', ['ValidPlayer'], 'Surveil', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], Amount: ev.amount } : null));
-mode('LifeGained', ['ValidPlayer'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
+mode('LifeGained', ['ValidPlayer', 'FirstTime'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.FirstTime || ev.first) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('LifeLost', ['ValidPlayer', 'FirstTime'], 'LifeLost', (s, t, ev, ctx) => ((!t.FirstTime || ev.first) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('DungeonCompleted', ['ValidPlayer'], 'DungeonCompleted', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null)); // 309.7
 mode('Sacrificed', ['ValidCard', 'ValidPlayer'], 'Sacrificed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
