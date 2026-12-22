@@ -5362,3 +5362,30 @@ test('blocks: "if you would lose unspent mana, that mana becomes colorless inste
   s = toStep(s, 0, 'begincombat');
   assert.equal(s.players[0].pool.C + s.players[0].pool.G, 0, 'without it: lost (500.4)');
 });
+
+test('blocks: tokens imprinted on the source (Token.ImprintTokens; Ugin, the Ineffable): when the Spirit leaves, the exiled card goes to hand', () => {
+  let s = table([{ battlefield: ['Ugin, the Ineffable'], library: ['Lightning Bolt', 'Island'] }, {}]);
+  const ugin = find(s, 'Ugin, the Ineffable');
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.id === ugin && a.type === 'activate')));
+  const spirit = s.battlefield.find(id => s.objs[id].token);
+  assert.ok(spirit != null && s.exile.length === 1, 'a Spirit and a face-down exiled card');
+  assert.ok(!s.players[0].hand.length);
+  move(s, spirit, 'graveyard');
+  s = drain(s);
+  assert.ok(s.players[0].hand.some(id => ch(s, s.objs[id]).name === 'Lightning Bolt'), 'the exiled card is put into your hand');
+});
+
+test('blocks: "remove a lore counter from each of any number of Sagas you control" (RemoveCounter.Choices, RememberAmount; Garnet)', () => {
+  let s = table([{ battlefield: ['Garnet, Princess of Alexandria', 'The Eldest Reborn', 'History of Benalia'] }, {}], { step: 'begincombat' });
+  const garnet = find(s, 'Garnet, Princess of Alexandria'), sagas = [find(s, 'The Eldest Reborn'), find(s, 'History of Benalia')];
+  for (const id of sagas) s.objs[id].counters = { LORE: 1 };
+  s = answer(passRound(s), [{ id: garnet, target: 'p1' }]);
+  s = passRound(s);
+  assert.match(s.decision.ask.prompt, /Marken entfernen/);
+  assert.deepEqual([...s.decision.ask.options].sort(), [...sagas].sort());
+  s = answer(s, [sagas[0]]);
+  s = settle(s);
+  assert.equal(s.objs[sagas[0]].counters.LORE, 0);
+  assert.equal(s.objs[sagas[1]].counters.LORE, 1, 'the other one not chosen');
+  assert.equal(s.objs[garnet].counters.P1P1, 1, 'one +1/+1 counter per lore counter removed');
+});

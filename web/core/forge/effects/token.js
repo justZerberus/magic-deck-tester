@@ -8,7 +8,7 @@ import { obj } from '../../zones.js';
 import { ask } from '../../ask.js';
 import { ch, living } from '../../state.js';
 
-effect('Token', ['TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
+effect('Token', ['TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'ImprintTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
   'TokenAttacking', 'AtEOT', 'AttachedTo', 'RememberOriginalTokens'], (s, sa, p) => {
   const n = amount(s, sa, p.TokenAmount ?? 1);
   const owners = p.TokenOwner ? defined(s, sa, p.TokenOwner).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
@@ -29,6 +29,7 @@ effect('Token', ['TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 
 function created(s, sa, p, made) {
   for (const id of made) {
     if (p.RememberTokens) sa.remembered.push(id);
+    if (p.ImprintTokens && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(id); // "when that token leaves the battlefield" (Ugin, the Ineffable)
     if (p.TokenAttacking && p.TokenAttacking !== 'False') // 508.4: attacking the given player, else what the source attacks
       enterAttacking(s, id, s.objs[id].ctrl, p.TokenAttacking === 'True' ? s.combat?.attackers[sa.src]?.target : defined(s, sa, p.TokenAttacking)[0]);
   }
