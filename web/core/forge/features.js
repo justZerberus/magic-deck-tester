@@ -34,7 +34,13 @@ function prop(p, types) {
 
 export function validFeats(v, types, out) {
   for (const alt of v.split(/[,&]/)) {
-    const parts = alt.trim().split(/[.+]/);
+    const parts = alt.trim().split(/[.+]/), head = parts[0];
+    if (head === 'Player' || head === 'Opponent' || head === 'You') { // players: split once after the type, then by '+' (eval.js splitValid); "controlsLegendary.Creature_EQ0" checks its own Valid
+      for (const p of alt.trim().slice(head.length + 1).split('+').filter(Boolean)) {
+        if (/^controls[A-Z]/.test(p)) { out.add('valid:controls'); validFeats(p.slice(8).replace(/_(EQ|NE|LT|LE|GT|GE)\w+$/, ''), types, out); } else out.add(`valid:${prop(p, types)}`);
+      }
+      continue;
+    }
     for (const p of parts.slice(1)) {
       const n = prop(p, types), ref = p.match(/^!?shares\w+With (\w+)/)?.[1]; // "sharesCreatureTypeWith Convoked": the reference must be known
       if (n) out.add(`valid:${n}`);

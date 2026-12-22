@@ -7351,3 +7351,13 @@ test('GainsAbilitiesOf + ManaConversion: Drana and Linvala uses an opponent\'s c
   for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(ch(s, s.objs[drana]).p, 4, 'paid {R} with a Plains');
 });
+
+test('Nicol Bolas, Dragon-God: has the loyalty abilities of other planeswalkers; −8 makes opponents without legendary creature or planeswalker lose', () => {
+  let s = table([{ battlefield: ['Nicol Bolas, Dragon-God', 'Chandra, Torch of Defiance'] }, { battlefield: ['Grizzly Bears'] }, { battlefield: ['Isamaru, Hound of Konda'] }], { step: 'main1' });
+  const bolas = find(s, 'Nicol Bolas, Dragon-God');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'activate' && a.id === bolas && /Add \{R\}\{R\}/.test(a.label)), "Chandra's +1 on Bolas");
+  s.objs[bolas].counters = { LOYALTY: 8 };
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === bolas && /loses the game/.test(a.label)));
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([s.players[1].lost, !!s.players[2].lost], [true, false], 'Isamaru (legendary) saves player 3');
+});
