@@ -1,7 +1,7 @@
 // Effects of many kinds: Animate (layers 4–7), Effect (a continuous effect object with static abilities, 611.2),
 // GainControl (layer 2), choices (GenericChoice, ChooseNumber, TwoPiles), counters (PutCounterAll, Proliferate 701.34),
 // Investigate (701.36), LosesGame, RevealHand, TapOrUntap.
-import { effect, affectedObjects, affectedPlayers, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf, targetOptions } from '../ability.js';
+import { effect, affectedObjects, affectedPlayers, allValid, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf, targetOptions } from '../ability.js';
 import { amount, valid, defined, CMP, hasSubtype, chosenOf, ZONES } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative } from '../../ops.js';
@@ -34,7 +34,7 @@ function animate(s, sa, p, ids) {
   atEOT(s, sa, p.AtEOT, ids);
 }
 effect('Animate', ['Defined', ...ANIMATE], (s, sa, p) => animate(s, sa, p, affectedObjects(s, sa, p, 'Self')));
-effect('AnimateAll', ['ValidCards', ...ANIMATE], (s, sa, p) => animate(s, sa, p, s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))));
+effect('AnimateAll', ['ValidCards', 'Defined', ...ANIMATE], (s, sa, p) => animate(s, sa, p, allValid(s, sa, p)));
 
 // --- Effect: an object in the command zone that carries static abilities (Forge "Effect") ----------------------------
 // ForgetOnMoved$: an object that moves is a new object (400.7), so remembered ids are forgotten by themselves; Name$/Stackable$: display only
@@ -424,7 +424,7 @@ effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPi
 effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'ValidCards2', 'Placer', 'RememberPut'], (s, sa, p) => {
   const n = amount(s, sa, p.CounterNum ?? 1), n2 = p.CounterType2 || p.ValidCards2 ? amount(s, sa, p.CounterNum2 ?? p.CounterNum ?? 1) : 0;
   const second = p.ValidCards2 && s.battlefield.filter(id => valid(s, id, p.ValidCards2, sa)); // the second counters go on these instead (Ajani: "a loyalty counter on each other planeswalker")
-  for (const id of s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))) {
+  for (const id of allValid(s, sa, p)) {
     const actor = s.actor; // Placer$ Controller/Owner: each permanent's controller (owner) puts them ("put on it by a player")
     if (p.Placer) s.actor = p.Placer === 'Owner' ? s.objs[id].owner : p.Placer === 'Controller' ? s.objs[id].ctrl : defined(s, sa, p.Placer).filter(isPlayerRef).map(seatOf)[0] ?? actor;
     let put;

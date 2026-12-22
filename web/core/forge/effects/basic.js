@@ -148,3 +148,8 @@ effect('DelayedTrigger', ['Mode', 'Phase', 'ValidPlayer', 'ValidActivatingPlayer
   s.delayed.push({ t, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, svars: sa.extraSvars, remembered: p.RememberObjects ? defined(s, sa, p.RememberObjects) : [...sa.remembered], thisTurn: p.ThisTurn === 'True', after: p.NextTurn === 'True' ? s.turn.n : null,
     number: p.RememberNumber === 'True' ? sa.rememberedNumber ?? 0 : null });
 });
+
+/** "That player loses all unspent mana" (Mana Short): the pool and restricted mana are emptied (106.4). */
+effect('DrainMana', ['Defined', 'DrainMana'], (s, sa, p) => {
+  for (const seat of affectedPlayers(s, sa, p)) { const pl = s.players[seat]; for (const c in pl.pool) pl.pool[c] = 0; pl.restricted = []; }
+});

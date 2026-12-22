@@ -1,5 +1,5 @@
 // Destroy (701.8), DestroyAll, Sacrifice (701.21), SacrificeAll.
-import { effect, affectedObjects, affectedPlayers } from '../ability.js';
+import { effect, affectedObjects, affectedPlayers, allValid } from '../ability.js';
 import { valid, amount, defined } from '../eval.js';
 import { destroy, sacrifice, canSacrifice } from '../../ops.js';
 import { ask } from '../../ask.js';
@@ -18,7 +18,7 @@ effect('Destroy', ['Defined', 'NoRegen', 'RememberDestroyed', 'Sacrifice', 'Reme
 });
 
 effect('DestroyAll', ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Zone', 'Hidden'], (s, sa, p) => { // Zone$ Battlefield: the only zone permanents are destroyed in; Hidden$: an AI hint
-  const ids = s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)); // 701.8: all at once
+  const ids = allValid(s, sa, p); // 701.8: all at once
   const out = ids.map(id => destroy(s, id, p.NoRegen === 'True', sa.ctrl)).filter(Boolean).map(o => o.id);
   remember(sa, p, out);
 });
@@ -26,7 +26,7 @@ effect('DestroyAll', ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Zone', 'Hid
 // 701.19: a regeneration shield for this turn (used by destroy in ops.js; cleared in cleanup)
 const shield = (s, ids) => { for (const id of ids) if (s.objs[id]?.zone === 'battlefield') s.objs[id].regen = (s.objs[id].regen || 0) + 1; };
 effect('Regenerate', ['Defined'], (s, sa, p) => shield(s, affectedObjects(s, sa, p, 'Self')));
-effect('RegenerateAll', ['ValidCards'], (s, sa, p) => shield(s, s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))));
+effect('RegenerateAll', ['ValidCards'], (s, sa, p) => shield(s, allValid(s, sa, p)));
 
 effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional', 'Exploit', 'ChangeNum'], (s, sa, p) => {
   const n = amount(s, sa, p.Amount ?? p.ChangeNum ?? 1), out = []; // ChangeNum$: Forge's older spelling of Amount$ (Glacial Chasm)

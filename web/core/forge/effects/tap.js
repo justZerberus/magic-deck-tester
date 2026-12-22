@@ -1,5 +1,5 @@
 // Tap, Untap (701.26), TapAll, UntapAll, PutCounter (122).
-import { effect, affectedObjects, affectedPlayers, affected, share } from '../ability.js';
+import { effect, affectedObjects, affectedPlayers, affected, share, allValid } from '../ability.js';
 import { amount, valid, defined, ZONES } from '../eval.js';
 import { ch } from '../../state.js';
 import { obj, hooks } from '../../zones.js';
@@ -17,10 +17,9 @@ effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount', 'ETB', 'UntapExa
   }
   for (const id of affectedObjects(s, sa, p)) untap(s, id);
 });
-effect('TapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) tap(s, id); });
+effect('TapAll', ['ValidCards', 'Defined'], (s, sa, p) => { for (const id of allValid(s, sa, p)) tap(s, id); });
 effect('UntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Defined$: only those players' permanents (Reins of Power)
-  const who = p.Defined ? defined(s, sa, p.Defined).filter(isPlayerRef).map(seatOf) : null;
-  for (const id of s.battlefield) if ((!who || who.includes(s.objs[id].ctrl)) && valid(s, id, p.ValidCards, sa)) untap(s, id);
+  for (const id of allValid(s, sa, p)) untap(s, id);
 });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
 effect('PutCounter', ['CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional'], (s, sa, p) => {

@@ -1,5 +1,5 @@
 // DealDamage (120), DamageAll.
-import { effect, affected, share } from '../ability.js';
+import { effect, affected, share, allValid } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
 import { dealDamages, playerRef, isPlayerRef } from '../../ops.js';
 import { living, ch, is, hasKw } from '../../state.js';
@@ -62,7 +62,7 @@ effect('EachDamage', ['NumDmg', 'DefinedDamagers', 'ValidCards', 'EachToItself',
 effect('DamageAll', ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'RememberDamaged', 'ReplaceDyingDefined', 'DamageSource'], (s, sa, p) => {
   const n = amount(s, sa, p.NumDmg), src = p.DamageSource ? defined(s, sa, p.DamageSource).find(r => !isPlayerRef(r)) : sa.src;
   if (src == null) return; // the source is gone
-  const objs = p.ValidCards ? s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)) : [];
+  const objs = p.ValidCards ? allValid(s, sa, p) : [];
   const players = p.ValidPlayers ? living(s).map(playerRef).filter(r => valid(s, r, p.ValidPlayers, sa)) : [];
   const list = [...objs, ...players].map(target => ({ src, target, n }));
   if (sa.damageMap) sa.damageMap.push(...list); else afterDamage(s, sa, p, list, dealDamages(s, list));

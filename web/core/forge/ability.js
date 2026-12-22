@@ -356,4 +356,9 @@ export function affected(s, sa, p, dflt = 'You') {
 /** "Loki, the Deceiver: " before a target question, so two instances of one trigger are told apart (603.3d: each chooses its own). */
 const srcName = (s, sa) => { const o = obj(s, sa.src); return o ? `${(o.lki ? o : ch(s, o)).name}: ` : ''; };
 export const affectedPlayers = (s, sa, p, dflt) => affected(s, sa, p, dflt).filter(isPlayerRef).map(seatOf).filter(x => !s.players[x].lost);
+/** "… target player controls" on the *All effects: target or Defined$ players limit ValidCards$ to their permanents (Mana Short, Kiora Bests the Sea God). */
+export function allValid(s, sa, p, key = 'ValidCards') {
+  const who = (p.Defined ? defined(s, sa, p.Defined) : p.ValidTgts ? sa.targets[sa.cur] || [] : []).filter(isPlayerRef).map(seatOf); // Defined$ TargetedAndYou (Reins of Power) before the targets
+  return s.battlefield.filter(id => (!who.length || who.includes(s.objs[id].ctrl)) && valid(s, id, p[key], sa));
+}
 export const affectedObjects = (s, sa, p, dflt = 'Self') => affected(s, sa, p, dflt).filter(r => !isPlayerRef(r));

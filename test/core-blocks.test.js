@@ -6796,3 +6796,13 @@ test('blocks: basePower/baseToughness compare after 7b, before counters (Sword o
   s.objs[find(s, 'Llanowar Elves')].counters.P1P1 = 1; // a 2/2 with base 1/1
   assert.equal(ch(s, s.objs[find(s, 'Grizzly Bears')]).p, 3, 'only the Elves count');
 });
+
+test('blocks: *All with a target player only touches that player\'s permanents (Mana Short, Kiora Bests the Sea God)', () => {
+  let s = table([{ battlefield: [...lands('Island', 3), 'Plains', 'Plains'], hand: ['Mana Short'] }, { battlefield: ['Forest', 'Forest'] }], { step: 'main1' });
+  s.players[1].pool.G = 2;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Mana Short') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? (/Ziel/.test(s.decision.ask.prompt) ? answer(s, ['p1']) : answerDefault(s)) : pass(s);
+  assert.ok(all(s, 'Forest').every(id => s.objs[id].tapped), 'their lands tapped');
+  assert.ok(all(s, 'Plains').some(id => !s.objs[id].tapped), 'not mine');
+  assert.equal(s.players[1].pool.G, 0, 'their unspent mana is lost');
+});
