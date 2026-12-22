@@ -5217,3 +5217,24 @@ test('blocks: "Choose X" modes, X announced first (api:Charm.Announce; Doomsday 
   assert.equal(s.decision.ask.kind, 'mode');
   assert.match(s.decision.ask.prompt, /\(1\/2\)$/, 'as many modes as X');
 });
+
+test('blocks: "permanent types among cards in your graveyard" (count:Valid$CardTypesPermanent), "inRealZone Graveyard"', () => {
+  const s = table([{ graveyard: ['Grizzly Bears', 'Forest', 'Lightning Bolt', 'Dryad Arbor'], battlefield: ['Korvold, Gleeful Glutton'] }, {}]);
+  const sa = { ctrl: 0, src: find(s, 'Korvold, Gleeful Glutton'), svars: {} };
+  assert.equal(amount(s, sa, 'Count$ValidGraveyard Card.YouOwn$CardTypesPermanent'), 2, 'creature and land; instant is none');
+  assert.ok(valid(s, find(s, 'Forest', 'graveyard'), 'Card.inRealZone Graveyard', sa));
+});
+
+test('blocks: "deals 2 damage to target creature it\'s blocking" after it is sacrificed (valid:blockedBySourceLKI; Tinder Wall)', () => {
+  let s = table([{ battlefield: ['Hill Giant'] }, { battlefield: ['Tinder Wall', 'Mountain', 'Grizzly Bears'] }], { step: 'begincombat' });
+  const giant = find(s, 'Hill Giant'), wall = find(s, 'Tinder Wall');
+  s = answer(passRound(s), [{ id: giant, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: wall, attacker: giant }]);
+  while (s.turn.priority !== 1 || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  const a = legalActions(s, 1).find(x => x.type === 'activate' && x.id === wall && !x.mana);
+  assert.ok(a, 'the Hill Giant is a legal target');
+  s = act(s, 1, a);
+  s = settle(passRound(settle(s)));
+  assert.equal(s.objs[giant].damage, 2, 'the target is still legal as it resolves');
+});

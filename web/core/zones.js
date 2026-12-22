@@ -9,7 +9,8 @@ export function snapshot(s, o) {
   return { id: o.id, def: o.def, card: o.card, name: c.name, owner: o.owner, ctrl: o.ctrl, zone: o.zone, token: !!o.token,
     types: c.types, subtypes: c.subtypes, supertypes: c.supertypes, colors: c.colors, keywords: c.keywords, p: c.p, t: c.t, cmc: c.cmc,
     counters: { ...o.counters }, attachedTo: o.attachedTo ?? null, ...(o.zone === 'battlefield' && { attachedBy: Object.values(s.objs).filter(a => a.attachedTo === o.id && a.zone === 'battlefield').map(a => a.id) }), noAbilities: !!c.noAbilities, chosen: o.chosen, lki: true,
-    ...(c.grantedTriggers?.length && { grantedTriggers: c.grantedTriggers }) }; // 603.10a: granted "when this dies" triggers look back too
+    ...(c.grantedTriggers?.length && { grantedTriggers: c.grantedTriggers }), // 603.10a: granted "when this dies" triggers look back too
+    ...(s.combat && o.zone === 'battlefield' && { blocking: Object.keys(s.combat.attackers).filter(k => s.combat.attackers[k].blockers.includes(o.id)).map(Number) }) }; // "the creature it's blocking" after it left (Tinder Wall)
 }
 
 /** Object or its last known information. */
