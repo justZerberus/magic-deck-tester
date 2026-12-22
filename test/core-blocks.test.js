@@ -5798,3 +5798,10 @@ test("blocks: FinishedEndOfTurnsThisTurn: Y'shtola Rhul adds one extra end step,
   assert.equal(s.log.filter(l => l === "Auslöser: Y'shtola Rhul").length, 2, 'it triggers in both end steps; no third one (513.1)');
   assert.equal(s.objs[find(s, 'Grizzly Bears')]?.zone ?? 'battlefield', 'battlefield');
 });
+
+test('blocks: TriggerObjectsCards$CardPower: The Skullspore Nexus counts the total power as they last existed', () => {
+  let s = table([{ battlefield: ['The Skullspore Nexus', 'Hill Giant', 'Grizzly Bears', 'Glorious Anthem', ...lands('Swamp', 4)], hand: ['Damnation'] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Damnation') }));
+  const t = s.battlefield.map(id => ch(s, s.objs[id])).find(c => c.subtypes.includes('Fungus'));
+  assert.deepEqual([t?.p, t?.t], [8, 8], '4 + 3 with the Anthem, then the Anthem pumps the token: 7/7 + 1');
+});

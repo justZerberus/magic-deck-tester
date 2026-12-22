@@ -63,7 +63,7 @@ mode('Exiled', ['ValidCard', 'Origin'], 'ChangesZone', (s, t, ev, ctx) => { // "
 });
 mode('ChangesZoneAll', ['ValidCards', 'Origin', 'Destination'], 'ChangesZoneAll', (s, t, ev, ctx) => {
   const ids = ev.moves.filter(m => inZones(t.Origin, m.origin) && inZones(t.Destination, m.destination) && v(s, m.origin === 'battlefield' ? m.old : m.id ?? m.old, t.ValidCards, ctx));
-  return ids.length ? { Cards: ids.map(m => m.id ?? m.old), Amount: ids.length } : null;
+  return ids.length ? { Cards: ids.map(m => m.id ?? m.old), Old: ids.map(m => m.old ?? m.id), Amount: ids.length } : null; // Old: as they last existed there
 });
 const lastTurnOk = (s, t) => (!t.WerewolfTransformCondition || s.turn.lastSpells?.every(n => n === 0)) // "if no spells were cast last turn"
   && (!t.WerewolfUntransformCondition || s.turn.lastSpells?.some(n => n >= 2)); // "if a player cast two or more spells last turn"
