@@ -680,8 +680,19 @@ function cast(s, seat, o, opt, parts, extra = {}) {
 }
 
 /** 601.2b modes and X, 601.2c targets, 601.2f–h costs; for spells and activated abilities alike (602.2b). */
+/** 107.3, 601.2b: the value of X, among those with legal targets. */
+function chooseX(s, seat, so, face, parts, src) {
+  const tree = treeOf(so), cap = tree[0]?.p?.XMax, max = Math.min(xMax(s, seat, parts, src, so.ability ? null : so.id), cap ? amount(s, runtime(s, so), cap) : Infinity); // "X can't be greater than …"
+  const fits = x => !tree.some(n => xTargets(n.p)) || targetsAvailable(s, runtime(s, { ...so, x }), face, tree);
+  const min = parts.some(x => x.kind === 'XMin1') ? 1 : 0, xs = Array.from({ length: max + 1 }, (_, i) => i).filter(x => x >= min && fits(x));
+  if (!xs.length) throw new Illegal('Für kein X gibt es ein gültiges Ziel.');
+  return ask(s, { seat, kind: 'number', prompt: 'X wählen', min, max, default: manaOf(parts).includes('X') ? xs.at(-1) : xs[0],
+    validate: x => (fits(x) ? null : 'Für dieses X gibt es kein gültiges Ziel') });
+}
 function announce(s, seat, so, face, parts, src = null, adjust = null) {
   const root = so.ab ? paramsOf(face, so.ab) : null;
+  let asked = false; const askX = () => { if (!asked && hasX(parts)) so.x = chooseX(s, seat, so, face, parts, src); asked = true; };
+  if (root?.Announce === 'X') askX(); // "Choose X": X is announced before the modes (601.2b)
   if (root && apiOf(root) === 'Charm') { // 700.2
     const choices = root.Choices.split(','), sa0 = runtime(s, so);
     const n = amount(s, sa0, root.CharmNum ?? 1), min = root.MinCharmNum != null ? amount(s, sa0, root.MinCharmNum) : n;
@@ -706,14 +717,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
     }
     noteModes(s, src ?? so.id, root, so.modes);
   }
-  if (hasX(parts)) {
-    const tree = treeOf(so), cap = tree[0]?.p?.XMax, max = Math.min(xMax(s, seat, parts, src, so.ability ? null : so.id), cap ? amount(s, runtime(s, so), cap) : Infinity); // "X can't be greater than …"
-    const fits = x => !tree.some(n => xTargets(n.p)) || targetsAvailable(s, runtime(s, { ...so, x }), face, tree);
-    const min = parts.some(x => x.kind === 'XMin1') ? 1 : 0, xs = Array.from({ length: max + 1 }, (_, i) => i).filter(x => x >= min && fits(x));
-    if (!xs.length) throw new Illegal('Für kein X gibt es ein gültiges Ziel.');
-    so.x = ask(s, { seat, kind: 'number', prompt: 'X wählen', min, max, default: manaOf(parts).includes('X') ? xs.at(-1) : xs[0],
-      validate: x => (fits(x) ? null : 'Für dieses X gibt es kein gültiges Ziel') });
-  }
+  askX();
   const sa = runtime(s, so), strive = so.ability ? null : face.keywords.find(k => k.startsWith('Strive:'))?.slice(7); // 207.2c strive: more for each target beyond the first
   const striven = ts => { let c = parts; for (let i = 1; i < new Set(ts.map(String)).size; i++) c = withCost(c, strive); return c; };
   const fits = adjust ? (ts => canPay(s, seat, adjust(ts), src)) : strive ? (ts => canPay(s, seat, striven(ts), src, so.id)) : null;

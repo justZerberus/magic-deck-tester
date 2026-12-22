@@ -323,7 +323,7 @@ function unlessPaid(s, sa, p) {
   for (const seat of payers) if (hooks.payUnless(s, seat, p.UnlessCost, sa, p)) return true;
   return false;
 }
-support('api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.UnlessSwitched', 'api:*.UnlessResolveSubs', 'api:*.OptionalDecider');
+support('api:Charm.Announce', 'api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.UnlessSwitched', 'api:*.UnlessResolveSubs', 'api:*.OptionalDecider');
 
 /** Helpers for effects: players and objects a node acts on (targets, else Defined, else a default). */
 export function affected(s, sa, p, dflt = 'You') {

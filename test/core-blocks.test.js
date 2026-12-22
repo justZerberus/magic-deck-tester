@@ -5208,3 +5208,12 @@ test('blocks: "exile target spell. It becomes plotted." (attr:Plotted; Aven Inte
   const a = legalActions(s, 1).find(x => x.id === bears && x.alt === 'Plot');
   assert.ok(a, 'its owner casts it on a later turn without paying its mana cost');
 });
+
+test('blocks: "Choose X" modes, X announced first (api:Charm.Announce; Doomsday Confluence)', () => {
+  let s = table([{ hand: ['Doomsday Confluence'], battlefield: lands('Swamp', 5) }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Doomsday Confluence') });
+  assert.equal(s.decision.ask.kind, 'number', 'X first');
+  s = answer(s, 2);
+  assert.equal(s.decision.ask.kind, 'mode');
+  assert.match(s.decision.ask.prompt, /\(1\/2\)$/, 'as many modes as X');
+});
