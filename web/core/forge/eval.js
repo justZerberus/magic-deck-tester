@@ -873,6 +873,7 @@ export function conditionsHold(s, sa, p) {
   if (p.OpponentTurn === 'True' && s.turn.active === sa.ctrl) return false; // "during an opponent's turn"
   if (p.TopCardOfLibraryIs && !(s.players[sa.ctrl]?.library.length && valid(s, s.players[sa.ctrl].library[0], p.TopCardOfLibraryIs, sa))) return false; // "as long as the top card of your library is a creature card"
   if (p.ConditionPhases && !inPhases(s.turn.step, p.ConditionPhases)) return false; // "if it's your main phase"
+  if (p.Phases && p.Mode === 'Continuous' && !inPhases(s.turn.step, p.Phases)) return false; // "during your end step" (Zurgo)
   if (p.Phase && p.Mode && p.Mode !== 'Phase' && p.Mode !== 'UntapAll' && !inPhases(s.turn.step, p.Phase)) return false; // a trigger only during these steps (Phase, UntapAll: the event's step)
   if (p.CheckDefinedPlayer && !compare(s, sa, defined(s, sa, p.CheckDefinedPlayer).length, p.DefinedPlayerCompare ?? 'GE1')) return false; // "if you're the monarch"
   const chk = p.ConditionCheckSVar ?? p.CheckSVar;

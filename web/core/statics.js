@@ -455,7 +455,7 @@ export function permittedCost(parts, x, cmc = 0, tax = 0) {
   if (x.st.MayPlayIgnoreType === 'True' || x.st.MayPlayIgnoreColor === 'True') return [...parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(y => (/^(\d+|X)$/.test(y) ? y : '1')) } : p)), ...extra];
   return [...parts, ...extra];
 }
-support(...['MayPlayLimit', 'MayPlayDontGrantZonePermissions', 'RaiseCost', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayPlayText', 'MayPlayAltManaCost', 'ValidAfterStack'].map(k => `static:Continuous.${k}`)); // ValidAfterStack: game.js castSpell
+support(...['ReplaceGraveyard', 'MayPlayLimit', 'MayPlayDontGrantZonePermissions', 'RaiseCost', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayPlayText', 'MayPlayAltManaCost', 'ValidAfterStack'].map(k => `static:Continuous.${k}`)); // ValidAfterStack: game.js castSpell
 /** 118.9: alternative costs for equip abilities (Forge AlternativeCost ValidSA$ Activated.Equip), as cost strings. */
 export const equipAltCosts = (s, seat) => activeStatics(s, 'AlternativeCost')
   .filter(({ st, sa }) => st.ValidSA === 'Activated.Equip' && (!st.ValidPlayer || st.ValidPlayer === 'You') && sa.ctrl === seat).map(x => x.st.Cost);
@@ -640,7 +640,7 @@ zoneHooks.lifeLocked = (s, seat, dir) => readOnly(s, () => ['CantChangeLife', di
 support(...['CantChangeLife', 'CantGainLife', 'CantLoseLife'].flatMap(m => [`static:${m}`, `static:${m}.ValidPlayer`]));
 /** "can't be sacrificed" (Alexios): not chosen, not sacrificed (701.21). */
 zoneHooks.cantSacrifice = (s, id) => readOnly(s, () => activeStatics(s, 'CantSacrifice').some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa)));
-support('static:CantSacrifice', 'static:CantSacrifice.ValidCard', 'static:IgnoreLegendRule', 'static:IgnoreLegendRule.ValidCard'); // IgnoreLegendRule: read by the legend rule in sba.js
+support('static:CantSacrifice', 'static:CantSacrifice.ValidCard', 'static:CantSacrifice.ActiveZones', 'static:Continuous.Phases', 'static:IgnoreLegendRule', 'static:IgnoreLegendRule.ValidCard'); // IgnoreLegendRule: read by the legend rule in sba.js
 /** "… can't draw cards" / "… can't draw more than one card each turn" (Forge CantDraw, DrawLimit$): the draw doesn't happen (121.3). */
 zoneHooks.cantDraw = (s, seat) => readOnly(s, () => activeStatics(s, 'CantDraw').some(({ st, sa }) => {
   try { return (!st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa)) && (st.DrawLimit == null || (s.players[seat].drawn || 0) >= +st.DrawLimit); } catch { return false; }

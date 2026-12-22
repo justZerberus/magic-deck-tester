@@ -12,7 +12,7 @@ import { def } from '../web/core/db.js';
 import { view } from '../web/core/view.js';
 import { cantAttack, goadedBy, maxHandSize, convertMana } from '../web/core/statics.js';
 import { leaks, invariants } from '../web/core/invariants.js';
-import { move, current } from '../web/core/zones.js';
+import { move, current, hooks as zoneHooks } from '../web/core/zones.js';
 import { manaSources, restrictionOk } from '../web/core/mana.js';
 import { canTarget } from '../web/core/forge/ability.js';
 
@@ -7187,4 +7187,25 @@ test('dice: Chaos Dragon remembers the highest rollers; Luck Bobblehead counts s
   s = act(s, 0, a);
   for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(s.log.some(l => /würfelt \(W6\)/.test(l)) && !s.over, 'one die (one Bobblehead): no win');
+});
+
+test('MayPlay ReplaceGraveyard: Kess casts one instant from the graveyard each of your turns, then it is exiled', () => {
+  let s = table([{ battlefield: ['Kess, Dissident Mage', 'Mountain', 'Mountain'], graveyard: ['Lightning Bolt', 'Shock'] }, {}], { step: 'main1' });
+  const bolt = find(s, 'Lightning Bolt');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === bolt), 'offered from the graveyard');
+  s = act(s, 0, { type: 'cast', id: bolt });
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answer(s, s.decision.ask.options.includes('p1') ? ['p1'] : s.decision.ask.default) : pass(s);
+  assert.equal(s.players[1].life, 37);
+  assert.ok(s.exile.some(id => s.objs[id].def === 'lightning bolt'), 'exiled instead of the graveyard');
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Shock')), 'only once each turn');
+});
+
+test("static Phases: Zurgo's Warrior tokens can't be sacrificed during your end step only", () => {
+  let s = table([{ battlefield: ["Zurgo, Thunder's Decree"] }, {}], { step: 'main1' });
+  createToken(s, '@r_1_1_warrior', 0);
+  const tok = s.battlefield.find(id => s.objs[id].token);
+  assert.ok(tok != null, 'a Warrior token');
+  assert.ok(!zoneHooks.cantSacrifice(s, tok), 'main phase: may be sacrificed');
+  s.turn.step = 'end';
+  assert.ok(zoneHooks.cantSacrifice(s, tok), 'your end step: cannot');
 });

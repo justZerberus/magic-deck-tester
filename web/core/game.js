@@ -573,6 +573,7 @@ function castSpell(s, seat, a) {
   usePermission(s, perm);
   cast(s, seat, o, opt, parts);
   if (perm) s.objs[s.stack.at(-1)].mayPlayVia = perm.src.id; // MayPlaySource: cast with this permission
+  if (perm?.st.ReplaceGraveyard === 'Exile') s.objs[s.stack.at(-1)].exileInstead = true; // "if a spell cast this way would be put into your graveyard, exile it instead" (Kess)
   const after = perm?.st.ValidAfterStack; // the spell on the stack has to fit as well (X counts, 202.3e); otherwise the cast is undone (601.2e)
   if (after && !valid(s, s.stack.at(-1), after, perm.sa)) throw new Illegal(`${ch(s, o).name} darf so nicht gewirkt werden: ${perm.st.Description || after}`);
 }
