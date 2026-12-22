@@ -6538,3 +6538,16 @@ test('blocks: OriginalHost (Blazing Torch: the equipped creature sacrifices the 
   assert.ok(find(s, 'Blazing Torch', 'graveyard'));
   assert.equal(s.players[1].life, 38);
 });
+
+test('blocks: user report: Skullclamp draws two when the equipped creature dies (603.10a, LKI of its attachments)', () => {
+  let s = table([{ battlefield: ['Skullclamp', 'Llanowar Elves', 'Grizzly Bears', ...lands('Mountain', 3)], hand: ['Lightning Bolt'], library: lands('Island', 6) }, {}], { step: 'main1' });
+  const equip = id => { s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Skullclamp'))); if (s.decision) s = answer(s, [id]); s = drain(s); };
+  equip(find(s, 'Llanowar Elves'));
+  assert.ok(find(s, 'Llanowar Elves', 'graveyard'), 'a 1/1 dies at once');
+  assert.equal(s.players[0].hand.length, 3, 'Bolt + two cards');
+  equip(find(s, 'Grizzly Bears'));
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  if (s.decision) s = answer(s, [find(s, 'Grizzly Bears')]);
+  s = drain(s);
+  assert.equal(s.players[0].hand.length, 4, 'two more after the Bolt');
+});

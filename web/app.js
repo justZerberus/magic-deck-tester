@@ -44,6 +44,9 @@ const persist = () => {
 const endLan = () => { lan?.net.close(); lan = null; };
 const short = n => n.split(/,| \/\//)[0];
 const LEVELS = { easy: 'leicht', medium: 'mittel', hard: 'schwer' };
+/** Solo against goldfish opponents: by default only main 1 (on to combat) and main 2 (on to the end step) wait for a click. */
+const SOLO_STOPS = { stops: { own: ['main1', 'main2'], opp: [] } };
+const modeOf = setup => (setup?.solo != null ? 'solo' : 'table');
 
 function App() {
   const [page, setPage] = useState('decks');
@@ -68,6 +71,7 @@ function App() {
     if (guest) { guest.net.send({ t: 'act', action }); return; } // the host checks it and sends the new view
     const err = apply(g.me, action);
     if (err) toast(err);
+    else if (action.type === 'settings') setSettings({ ...settings, game: { ...settings.game, [modeOf(g.setup)]: { ...g.s.players[g.me].settings } } }); // kept for the next game
   };
 
   // bots play on their own, one move per tick; moves nobody sees (passing priority) don't wait
@@ -96,6 +100,8 @@ function App() {
       loadCards(db);
       for (const k in memos) delete memos[k];
       g = { s: newGame({ players, seed: Math.floor(Math.random() * 2 ** 31) }), seats, setup, me: seats.findIndex(st => st.kind === 'human') };
+      const mine = settings.game?.[modeOf(setup)] ?? (modeOf(setup) === 'solo' ? SOLO_STOPS : null); // the settings of the last game of this kind
+      if (mine && g.me >= 0) try { g.s = act(g.s, g.me, { type: 'settings', settings: mine }); } catch (e) { console.warn('Gespeicherte Einstellungen ungültig:', e.message); }
       if (lan) {
         lan.started = true;
         lan.seats.forEach((st, i) => st.conn && lan.net.send(st.conn, { t: 'start', seat: i }));

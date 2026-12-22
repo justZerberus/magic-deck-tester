@@ -50,6 +50,7 @@ try {
   const t0 = Date.now(), tries = new Map();
   let lastAsk = '', same = 0; // the same dialog over and over: stuck
   let moves = 0;
+  const stopped = new Set(); // where the pass button waited (solo: only the main phases by default)
   const playUntil = async done => {
     while (!(await done())) {
       if (Date.now() - t0 > 15 * 60000) throw new Error('Spiel nach 15 Minuten nicht zu Ende');
@@ -76,6 +77,7 @@ try {
           if (await action.count()) { await action.first().click(); moves++; continue; }
           await page.locator('.modal .x').first().click();
         }
+        if (!(await page.locator('section.stack').count())) stopped.add(where.split(' · ')[1]);
         await pass.click();
         moves++;
         continue;
@@ -93,11 +95,33 @@ try {
   await page.click('button:has-text("Zur Deckliste")');
   await page.locator('.decks li', { hasText: 'Krenko' }).locator('button:has-text("Spielen")').click();
   await page.waitForSelector('.board');
+  stopped.clear();
   await playUntil(async () => /Runde [5-9]|Runde \d\d/.test(await page.locator('.top .turn').innerText()));
   if ((await page.locator('.seat-head', { hasText: 'Gegner' }).count()) !== 3) throw new Error('Solo: drei Platzhalter-Gegner erwartet');
   if (errors.length) throw new Error(errors.join('\n'));
-  console.log(`ok: Solo bis ${await page.locator('.top .turn').innerText()}`);
+  if ([...stopped].some(x => !/^Hauptphase [12]$/.test(x))) throw new Error(`Solo hält standardmäßig nur in den Hauptphasen, nicht in: ${[...stopped].join(', ')}`);
+  console.log(`ok: Solo bis ${await page.locator('.top .turn').innerText()}, angehalten nur in: ${[...stopped].join(', ')}`);
+
+  // a changed stop is kept for the next solo game
+  const endStop = async () => {
+    await page.click('button[aria-label="Menü"]');
+    await page.click('button:has-text("Einstellungen")');
+    return page.locator('.stops tr', { hasText: 'Endsegment' }).locator('input').first();
+  };
+  const box = await endStop();
+  if (await box.isChecked()) throw new Error('Solo: Endsegment sollte anfangs kein Stopp sein');
+  await box.check();
+  await page.locator('.modal .x').first().click();
+  await page.click('button[aria-label="Menü"]');
+  await page.click('button:has-text("Zur Deckliste")');
+  await page.locator('.decks li', { hasText: 'Krenko' }).locator('button:has-text("Spielen")').click();
+  await page.waitForSelector('.board');
+  await page.locator('.ask button:has-text("Behalten")').click(); // the new game starts with the mulligan
+  if (!(await (await endStop()).isChecked())) throw new Error('Solo: geänderter Stopp ging beim neuen Spiel verloren');
+  await page.locator('.modal .x').first().click();
+  console.log('ok: Solo-Stopps bleiben fürs nächste Spiel erhalten');
 } catch (e) {
+  try { const pg = browser.contexts()[0]?.pages()[0]; if (pg) console.error('Overlay:', (await pg.locator('.overlay').allInnerTexts()).join(' | ').slice(0, 500)); } catch {}
   failed = true;
   console.error('E2E fehlgeschlagen:', e.message, errors.length ? `\nSeitenfehler: ${errors.join('\n')}` : '');
 } finally {

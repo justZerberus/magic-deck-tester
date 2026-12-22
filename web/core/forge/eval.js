@@ -108,9 +108,9 @@ const PROPS = {
   blocking: (s, o) => !!s.combat?.blockers[o.id],
   Attached: (s, o, c, sa) => (o.attachedTo != null && o.attachedTo === sa.src) || (!s.objs[sa.src] && !!s.lki[sa.src]?.attachments?.includes(o.id)), // attached to the source, or was when it left (Zack Fair)
   equipped: (s, o) => s.battlefield.some(id => s.objs[id].attachedTo === o.id && ch(s, s.objs[id]).subtypes.includes('Equipment')),
-  EnchantedBy: (s, o, c, sa, arg) => (arg ? (o.lki ? o.attachedBy || [] : Object.values(s.objs).filter(a => a.attachedTo === o.id && a.zone === 'battlefield').map(a => a.id)).some(a => valid(s, a, arg, sa)) : s.objs[sa.src]?.attachedTo === o.id), // "EnchantedBy Aura.YouCtrl": an Aura you control is (was) attached to it
-  EquippedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
-  AttachedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,
+  EnchantedBy: (s, o, c, sa, arg) => (arg ? (o.lki ? o.attachedBy || [] : Object.values(s.objs).filter(a => a.attachedTo === o.id && a.zone === 'battlefield').map(a => a.id)).some(a => valid(s, a, arg, sa)) : attachedBySrc(s, o, sa)), // "EnchantedBy Aura.YouCtrl": an Aura you control is (was) attached to it
+  EquippedBy: (s, o, c, sa) => attachedBySrc(s, o, sa),
+  AttachedBy: (s, o, c, sa) => attachedBySrc(s, o, sa),
   AttachedTo: (s, o, c, sa, arg) => o.attachedTo != null && (arg ? !isPlayerRef(o.attachedTo) && valid(s, o.attachedTo, arg, sa) : o.attachedTo === sa.src), // "AttachedTo Creature"
   AdventureCard: (s, o) => def(o.def)?.mode === 'Adventure', // 715
   Equipped: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Equipment')),
@@ -344,6 +344,9 @@ function playerMatch(s, seat, sa, head, props) {
 }
 
 /** Does a target reference (object id or "p<seat>") match a Valid expression ("Creature.OppCtrl,Player")? */
+/** The source is attached to it, or was as it left the battlefield (603.10a: "whenever equipped creature dies", Skullclamp). */
+const attachedBySrc = (s, o, sa) => (o.lki ? (o.attachedBy || []).includes(sa.src) : s.objs[sa.src]?.attachedTo === o.id);
+
 export function valid(s, ref, expr, sa) {
   let o, c; // characteristics are computed once, on demand
   for (const alt of String(expr).split(',')) {
