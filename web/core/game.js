@@ -4,7 +4,7 @@ import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTu
 import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, phaseOut, hooks as zoneHooks } from './zones.js';
-import { draw, mill, radiation, shuffleLibrary, loseLife, dealDamage, playerRef, sacrifice, canSacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap, venture } from './ops.js';
+import { draw, mill, radiation, shuffleLibrary, loseLife, gainLife, dealDamage, playerRef, sacrifice, canSacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap, venture } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
@@ -1246,6 +1246,8 @@ function payable(s, seat, parts, src, spell) {
       case 'ExileAnyGrave': case 'ExiledMoveToGrave': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
       case 'Blight': if (!costChoices(s, seat, x, me).length) return false; break;
+      case 'GainLife': if (!s.players.some(q => q.seat !== seat && !q.lost)) return false; break;
+      case 'Forage': if (s.players[seat].graveyard.filter(id => id !== spell).length < 3 && !foods(s, seat).length) return false; break; // 701.61a
       case 'CollectEvidence': if (costChoices(s, seat, x, me).reduce((n, id) => n + ch(s, s.objs[id]).cmc, 0) < num(x.n)) return false; break; // 701.59a
       case 'Behold': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'DamageYou': break;
@@ -1278,6 +1280,7 @@ function unattachable(s, x, src) {
   const id = /^OriginalHost:\d+$/.test(x.n) ? +x.n.split(':')[1] : null;
   return id != null && s.objs[id]?.attachedTo === src ? id : null;
 }
+const foods = (s, seat) => s.battlefield.filter(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).subtypes.includes('Food') && canSacrifice(s, id));
 function costChoices(s, seat, x, src) {
   const sa = { ctrl: seat, src, svars: {}, remembered: [], trig: x.trig };
   const v = x.valid.replace(/;/g, ',');
@@ -1317,6 +1320,19 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         const opts = costChoices(s, seat, part, src ?? spell);
         const [id] = ask(s, { seat, kind: 'choose', prompt: `${label}: Fäulnis ${n} – auf welche deiner Kreaturen ${n} -1/-1-Marke(n)?`, options: opts, min: 1, max: 1, default: [opts.reduce((a, b) => (ch(s, s.objs[b]).t > ch(s, s.objs[a]).t ? b : a))] });
         addCounters(s, id, 'M1M1', n);
+        break;
+      }
+      case 'GainLife': { // "an opponent gains 3 life" (Invigorate); Player.Other: each other player (Reverent Silence)
+        const others = s.players.filter(q => q.seat !== seat && !q.lost).map(q => playerRef(q.seat));
+        const who = /Other/.test(part.valid) ? others : ask(s, { seat, kind: 'choose', prompt: `${label}: welcher Gegner erhält ${n} Leben?`, options: others, min: 1, max: 1, default: others.slice(0, 1) });
+        for (const r of who) gainLife(s, +r.slice(1), n);
+        break;
+      }
+      case 'Forage': { // 701.61a: exile three cards from your graveyard or sacrifice a Food
+        const grave = s.players[seat].graveyard.filter(id => id !== spell), food = foods(s, seat);
+        if (grave.length >= 3 && (!food.length || ask(s, { seat, kind: 'yesno', prompt: `${label}: Futtersuche – drei Karten aus deinem Friedhof ins Exil? (Nein: ein Food opfern)`, default: true })))
+          for (const id of ask(s, { seat, kind: 'choose', prompt: `${label}: Futtersuche – drei Karten aus deinem Friedhof ins Exil`, options: grave, min: 3, max: 3, default: grave.slice(0, 3) })) move(s, id, 'exile');
+        else sacrifice(s, ask(s, { seat, kind: 'choose', prompt: `${label}: Futtersuche – welches Food opfern?`, options: food, min: 1, max: 1, default: food.slice(0, 1) })[0]);
         break;
       }
       case 'CollectEvidence': { // 701.59a: exile cards with total mana value N or greater from your graveyard

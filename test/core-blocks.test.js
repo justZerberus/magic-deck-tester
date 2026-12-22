@@ -5614,3 +5614,46 @@ test('blocks: TopOfLibraryCMC, ChosenCard$CardManaCost, DefendingPlayer, LostLif
   s = drain(act(s, 0, { type: 'cast', id: find(s, "Titan's Presence") }));
   assert.equal(s.objs[find(s, 'Grizzly Bears')]?.zone ?? 'exile', 'exile', 'power 2 <= revealed power 6: exiled');
 });
+
+test('blocks: undaunted (702.125a): {1} less for each opponent', () => {
+  let s = table([{ hand: ['Sublime Exhalation'], battlefield: lands('Plains', 4) }, {}, {}, {}], { step: 'main1' });
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast'), '{6}{W} minus 3 opponents: four Plains are enough');
+  s.players[3].lost = true;
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'), 'a player who left the game is no opponent');
+});
+
+test('blocks: forage (701.61a): exile three cards from your graveyard or sacrifice a Food', () => {
+  let s = table([{ battlefield: ['Thornvault Forager'], graveyard: ['Shock', 'Opt'] }, {}], { step: 'main1' });
+  const forager = find(s, 'Thornvault Forager'), forage = () => legalActions(s, 0).find(a => a.type === 'activate' && a.id === forager && a.ab === 'A1');
+  assert.ok(!forage(), 'two cards and no Food: cannot forage');
+  createToken(s, '@c_a_food_sac', 0);
+  assert.ok(forage());
+  s = settle(act(s, 0, forage()));
+  assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).subtypes.includes('Food')).length, 0, 'the Food was sacrificed');
+  assert.equal(Object.values(s.players[0].pool).reduce((a, b) => a + b, 0), 2, 'two mana');
+  s = table([{ battlefield: ['Thornvault Forager'], graveyard: ['Shock', 'Opt', 'Opt'] }, {}], { step: 'main1' });
+  s = settle(act(s, 0, legalActions(s, 0).find(a => a.ab === 'A1')));
+  assert.equal(s.players[0].graveyard.length, 0, 'three cards exiled instead');
+});
+
+test('blocks: cost "an opponent gains N life" (Invigorate) and "each other player gains N life" (Reverent Silence)', () => {
+  let s = table([{ hand: ['Invigorate', 'Reverent Silence'], battlefield: ['Forest', 'Grizzly Bears'] }, {}, {}], { step: 'main1' });
+  s.objs[find(s, 'Forest')].tapped = true;
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Invigorate'))));
+  assert.deepEqual(s.players.map(p => p.life), [40, 43, 40], 'one opponent gains 3');
+  assert.equal(ch(s, s.objs[find(s, 'Grizzly Bears')]).p, 6);
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Reverent Silence'))));
+  assert.deepEqual(s.players.map(p => p.life), [40, 49, 46], 'each other player gains 6');
+});
+
+test('blocks: web-slinging (702.188a): pay the cost and return a tapped creature you control', () => {
+  let s = table([{ hand: ['Spider-Man, Web-Slinger'], battlefield: ['Plains', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const cast = () => legalActions(s, 0).find(a => a.type === 'cast' && a.alt);
+  assert.ok(!cast(), 'no tapped creature');
+  s.objs[find(s, 'Grizzly Bears')].tapped = true;
+  assert.ok(cast());
+  s = settle(act(s, 0, cast()));
+  s = drain(s);
+  assert.ok(s.players[0].hand.some(id => ch(s, s.objs[id]).name === 'Grizzly Bears'), 'returned to hand');
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Spider-Man, Web-Slinger'), 'for {W}');
+});
