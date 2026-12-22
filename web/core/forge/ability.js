@@ -94,7 +94,7 @@ function sourceChars(s, sa) {
 export function canTarget(s, ref, sa) {
   if (isPlayerRef(ref)) { // 702.11d, 702.18d, 702.16b: a player with hexproof, shroud or protection
     const seat = seatOf(ref), kws = playerKeywords(s, seat);
-    return !s.players[seat].lost && !kws.includes('Shroud') && !(kws.includes('Hexproof') && seat !== sa.ctrl) && !playerProtected(s, seat, sourceChars(s, sa), sa.ctrl) && !cantTarget(s, ref, sa, null);
+    return !s.players[seat].lost && !kws.includes('Shroud') && !(kws.includes('Hexproof') && seat !== sa.ctrl && !ignoresHexproof(s, ref, sa)) && !playerProtected(s, seat, sourceChars(s, sa), sa.ctrl) && !cantTarget(s, ref, sa, null);
   }
   const o = s.objs[ref];
   if (!o) return false;
@@ -102,7 +102,7 @@ export function canTarget(s, ref, sa) {
   if (o.zone !== 'battlefield') return true;
   const c = ch(s, o);
   if (hasKw(c, 'Shroud')) return false;
-  if (o.ctrl !== sa.ctrl && hexproofFrom(s, c, sourceChars(s, sa))) return false; // 702.11b
+  if (o.ctrl !== sa.ctrl && hexproofFrom(s, c, sourceChars(s, sa)) && !ignoresHexproof(s, ref, sa)) return false; // 702.11b
   if (protectedFrom(s, c, sourceChars(s, sa))) return false;
   return true;
 }
@@ -119,6 +119,10 @@ function cantTarget(s, ref, sa, zone) {
     && (!st.ValidSource || (obj(s, sa.src) && valid(s, sa.src, st.ValidSource, own))) && (!st.Activator || valid(s, playerRef(sa.ctrl), st.Activator, own)));
 }
 support('static:CantTarget', ...['ValidTarget', 'ValidSA', 'ValidSource', 'Activator', 'AffectedZone'].map(k => `static:CantTarget.${k}`));
+/** "… can be the targets of spells and abilities you control as though they didn't have hexproof" (Detection Tower, Glaring Spotlight). */
+const ignoresHexproof = (s, ref, sa) => activeStatics(s, 'IgnoreHexproof').some(({ st, sa: own }) => (!st.Activator || valid(s, playerRef(sa.ctrl), st.Activator, own))
+  && (!st.ValidEntity || st.ValidEntity.split(',').some(v => valid(s, ref, v.trim(), own))));
+support('static:IgnoreHexproof', 'static:IgnoreHexproof.Activator', 'static:IgnoreHexproof.ValidEntity');
 
 /** Candidate targets of a node. */
 export const targetOptions = (s, sa, p, targeting = true) => readOnly(s, () => optionsOf(s, sa, p, targeting));

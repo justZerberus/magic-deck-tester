@@ -7253,3 +7253,22 @@ test('Fuzz 77: Fight or Flight — the pile answer is not changed by the effect 
   for (let i = 0; i < 10 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[0].life, 40 - 4, 'the Bears with +2/+0 hit; the Giant stayed home');
 });
+
+test("static ExcludeZone: Grist, the Hunger Tide is a 1/1 Insect creature everywhere but the battlefield", () => {
+  const s = table([{ hand: ['Grist, the Hunger Tide'], battlefield: ['Grist, the Hunger Tide'] }, {}], { step: 'main1' });
+  const [inHand, onField] = all(s, 'Grist, the Hunger Tide').sort((a, b) => (s.objs[a].zone === 'hand' ? -1 : 1));
+  const h = ch(s, s.objs[inHand]), f = ch(s, s.objs[onField]);
+  assert.ok(h.types.includes('Creature') && h.subtypes.includes('Insect') && h.p === 1 && h.t === 1, 'in the hand: a 1/1 Insect creature');
+  assert.ok(!f.types.includes('Creature'), 'on the battlefield: only a planeswalker');
+});
+
+test("static IgnoreHexproof: with Glaring Spotlight your spells can target opponents' hexproof creatures", () => {
+  const targets = extra => {
+    const s = table([{ hand: ['Lightning Bolt'], battlefield: ['Mountain', ...extra] }, { battlefield: ['Gladecover Scout'] }], { step: 'main1' });
+    return [act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') }).decision.ask.options, find(s, 'Gladecover Scout')];
+  };
+  const [before, scout] = targets([]);
+  assert.ok(!before.includes(scout), 'hexproof: not targetable');
+  const [after, scout2] = targets(['Glaring Spotlight']);
+  assert.ok(after.includes(scout2), 'Glaring Spotlight: targetable');
+});

@@ -220,6 +220,7 @@ support('static:CombatDamageToughness', 'static:CombatDamageToughness.ValidCard'
 /** Does a Continuous static affect object id? AffectedZone$ (default Battlefield; All = every zone): "spells you cast have cascade" (Abaddon), "creature cards you own that aren't on the battlefield" (Leyline of Transformation). */
 function affects(s, { st, sa }, id) { // id: an object id, or an object that isn't in the state (a card as the spell it would be)
   const zone = obj(s, id)?.zone;
+  if (st.ExcludeZone?.split(',').some(z => z.toLowerCase() === zone)) return false;
   if (st.AffectedDefined ? !defined(s, sa, st.AffectedDefined).includes(obj(s, id)?.id) : !st.Affected || !(st.AffectedZone || 'Battlefield').split(',').some(z => z === 'All' || z.toLowerCase() === zone)) return false;
   return !st.Affected || valid(s, id, st.Affected, sa);
 }
@@ -238,7 +239,9 @@ layers.apply = (s, o, c) => {
       try { if (affects(s, x, s.objs[o.id] === o ? o.id : o)) mods.push({ ts: x.src.ts, mod: modOf(s, Object.values(x.st).includes('AffectedX') ? { ...x.sa, src: o.id } : x.sa, x.st) }); } catch { /* unsupported part: skipped */ } finally { busy--; }
     }
     // 604.3: a characteristic-defining ability (no Affected$) defines the object itself, in every zone (Tarmogoyf, Cruel Somnophage)
-    for (const st of def(o.def)?.faces[o.face || 0]?.statics || []) if (st.Mode === 'Continuous' && st.CharacteristicDefining === 'True' && !st.Affected && !st.AffectedDefined) {
+    // ExcludeZone$: "as long as Grist isn't on the battlefield, it's a 1/1 Insect creature" (in the library, the graveyard, the command zone, on the stack)
+    for (const st of def(o.def)?.faces[o.face || 0]?.statics || []) if (st.Mode === 'Continuous' && st.CharacteristicDefining === 'True' && !st.AffectedDefined
+      && (!st.Affected || st.Affected === 'Card.Self' && st.ExcludeZone && !st.ExcludeZone.split(',').some(z => z.toLowerCase() === o.zone))) {
       busy++;
       try { mods.push({ ts: o.ts ?? 0, mod: modOf(s, runtime(s, { src: o.id, ctrl: o.ctrl ?? o.owner, def: o.def, face: o.face, ability: true }), st) }); } catch { /* unsupported amount: printed values */ } finally { busy--; }
     }
@@ -286,7 +289,7 @@ export function maxHandSize(s, seat) {
 }
 
 support('static:Continuous.CanBlockAmount', 'static:Continuous.CanBlockAny');
-support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 'EffectZone', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness',
+support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 'ExcludeZone', 'EffectZone', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness',
   'AddKeyword', 'RemoveKeyword', 'CantHaveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveArtifactTypes',
   'RemoveAllAbilities', 'CharacteristicDefining', 'SetName', 'AddHiddenKeyword', 'AdjustLandPlays', 'SetMaxHandSize', 'RaiseMaxHandSize', 'AddAllCreatureTypes', 'AddSVar', 'AddAbility', 'AddTrigger', 'AddReplacementEffect', 'AddStaticAbility', 'RemoveType', 'Goad'].map(p => `static:Continuous.${p}`),
   'static:*.EffectZone');
