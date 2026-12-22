@@ -8,7 +8,7 @@ import { createTokens, addCounters, addPoison, playerRef, isPlayerRef, seatOf, d
 import { ask, Illegal } from '../../ask.js';
 import { ch, is, log, newObj, opponents, living, apnap, nextSeat, STEPS, thisTurn } from '../../state.js';
 import { leave } from '../../sba.js';
-import { phaseOut, removeFromCombat, move, vanish, hooks as zoneHooks } from '../../zones.js';
+import { phaseOut, phaseInObj, removeFromCombat, move, vanish, hooks as zoneHooks } from '../../zones.js';
 import { enterAttacking, attackTargets } from '../../combat.js';
 import { modOf, tapSick, playerStatics } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
@@ -38,7 +38,7 @@ effect('AnimateAll', ['ValidCards', 'Defined', ...ANIMATE], (s, sa, p) => animat
 
 // --- Effect: an object in the command zone that carries static abilities (Forge "Effect") ----------------------------
 // ForgetOnMoved$: an object that moves is a new object (400.7), so remembered ids are forgotten by themselves; Name$/Stackable$: display only
-effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable', 'ForgetOnCast', 'SetChosenNumber', 'ForgetCounter', 'EffectOwner', 'ImprintOnHost', 'ImprintCards', 'Defined'], (s, sa, p) => { // Defined$: names what the effect is about (Vines: Targeted); RememberObjects$ carries it, nothing else to do
+effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable', 'ForgetOnCast', 'SetChosenNumber', 'ForgetCounter', 'EffectOwner', 'ImprintOnHost', 'ImprintCards', 'Defined', 'ForgetOnPhasedIn'], (s, sa, p) => { // ForgetOnPhasedIn$: shortcut: kept, enough when the object only phases in through this effect (Oubliette) // Defined$: names what the effect is about (Vines: Targeted); RememberObjects$ carries it, nothing else to do
   const list = k => (p[k] || '').split(',').map(x => svarParams(sa.svars[x.trim()])).filter(Boolean);
   const statics = list('StaticAbilities'), replacements = list('ReplacementEffects'), triggers = list('Triggers'); // statics.js, replace.js, triggers.js find these on the effect
   const remembered = p.RememberObjects ? defined(s, sa, p.RememberObjects) : [], imprinted = p.ImprintCards ? defined(s, sa, p.ImprintCards).filter(r => !isPlayerRef(r)) : undefined; // the effect's own "Imprinted"
@@ -971,11 +971,15 @@ effect('TargetOnly', ['ImprintCards'], (s, sa, p) => { // only chooses targets; 
 });
 
 /** 702.26: phase out (phaseOut in zones.js); they phase in during their controller's next untap step (502.1). */
-effect('Phases', ['Defined', 'AnyNumber', 'AllValid'], (s, sa, p) => {
+effect('Phases', ['Defined', 'AnyNumber', 'AllValid', 'WontPhaseInNormal', 'Tapped', 'PhaseInOrOut'], (s, sa, p) => {
+  if (p.PhaseInOrOut === 'True') { // Oubliette: what it phased out phases in (tapped), what is on the battlefield phases out
+    for (const id of affectedObjects(s, sa, p)) if (s.objs[id]?.zone === 'phased') { phaseInObj(s, id); if (p.Tapped === 'True') s.objs[id].tapped = true; } else if (s.objs[id]?.zone === 'battlefield') phaseOut(s, id);
+    return;
+  }
   let ids = p.AllValid ? s.battlefield.filter(id => valid(s, id, p.AllValid, sa)) : affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield'); // AllValid$: "each creature target player controls"
   if (p.AnyNumber === 'True') ids = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Beliebig viele ausphasen', options: ids, min: 0, max: ids.length, default: ids });
   if (ids.length) log(s, `Phasen aus: ${ids.map(id => ch(s, s.objs[id]).name).join(', ')}`);
-  for (const id of ids.filter(id => !ids.includes(s.objs[id].attachedTo))) phaseOut(s, id); // 702.26h: with what it's attached to, only indirectly
+  for (const id of ids.filter(id => !ids.includes(s.objs[id].attachedTo))) { phaseOut(s, id); if (p.WontPhaseInNormal === 'True') s.objs[id].noPhaseIn = true; } // 702.26h: with what it's attached to, only indirectly
 });
 
 support('mode:DoubleFaced', 'setstate:Transform', 'setstate:TurnFaceDown', 'setstate:TurnFaceUp');

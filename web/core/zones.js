@@ -52,15 +52,16 @@ export function phaseOut(s, id, indirect = false) {
 }
 /** 502.1: what phased out under the active player's control phases in, with what phased out indirectly along with it. */
 export function phaseIn(s, seat) {
-  const back = id => {
-    const o = s.objs[id];
-    s.phased.splice(s.phased.indexOf(id), 1);
-    o.zone = 'battlefield';
-    delete o.phasedBy; delete o.indirect;
-    s.battlefield.push(id);
-    for (const a of Object.values(s.objs)) if (a.attachedTo === id && a.zone === 'phased' && a.indirect) back(a.id);
-  };
-  for (const id of [...(s.phased || [])]) if (s.objs[id]?.zone === 'phased' && s.objs[id].phasedBy === seat && !s.objs[id].indirect) back(id);
+  for (const id of [...(s.phased || [])]) if (s.objs[id]?.zone === 'phased' && s.objs[id].phasedBy === seat && !s.objs[id].indirect && !s.objs[id].noPhaseIn) phaseInObj(s, id); // noPhaseIn: "until Oubliette leaves the battlefield"
+}
+/** One phased-out object phases in, with what phased out indirectly along with it. */
+export function phaseInObj(s, id) {
+  const o = s.objs[id];
+  s.phased.splice(s.phased.indexOf(id), 1);
+  o.zone = 'battlefield';
+  delete o.phasedBy; delete o.indirect; delete o.noPhaseIn;
+  s.battlefield.push(id);
+  for (const a of Object.values(s.objs)) if (a.attachedTo === id && a.zone === 'phased' && a.indirect) phaseInObj(s, a.id);
 }
 
 /** Set by replace.js: replacement effects for zone changes (614). */

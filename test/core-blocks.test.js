@@ -8280,3 +8280,17 @@ test('cost BeholdExile (607.2q): Champions of the Perfect exiles an Elf and retu
   for (let i = 0; i < 6 && !s.players[0].hand.some(id => ch(s, s.objs[id]).name === 'Llanowar Elves'); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(find(s, 'Llanowar Elves', 'hand'));
 });
+
+test('Phases WontPhaseInNormal/PhaseInOrOut: Oubliette phases a creature out until it leaves, then it phases in tapped', () => {
+  let s = table([{ hand: ['Oubliette'], battlefield: lands('Swamp', 3) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Oubliette', 'hand') });
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[gb].zone, 'phased');
+  for (let i = 0; i < 40 && (s.turn.active !== 1 || s.turn.step === 'untap'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  for (let i = 0; i < 6 && s.turn.step !== 'main1'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[gb].zone, 'phased', 'does not phase in during its controller\'s untap step');
+  destroy(s, find(s, 'Oubliette', 'battlefield'));
+  for (let i = 0; i < 6 && s.objs[gb].zone !== 'battlefield'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([s.objs[gb].zone, s.objs[gb].tapped], ['battlefield', true]);
+});
