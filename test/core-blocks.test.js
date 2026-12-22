@@ -5110,3 +5110,16 @@ test('blocks: "if a player lost 4 or more life this turn" (count:PlayerCountDefi
   loseLife(s, 0, 4);
   assert.equal(amount(s, sa, 'PlayerCountDefinedRegistered$HighestLifeLostThisTurn'), 4, 'you count too');
 });
+
+test('blocks: "put an Aura card from your hand onto the battlefield attached to it" (valid:CanEnchantSource; Academy Researchers)', () => {
+  let s = table([{ hand: ['Academy Researchers', 'Wild Growth', 'Pacifism'], battlefield: lands('Island', 3) }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Academy Researchers') });
+  s = passRound(settle(s));
+  s = passRound(settle(s));
+  if (s.decision) assert.ok(!(s.decision.ask.options || []).includes(find(s, 'Wild Growth')), 'Enchant land does not fit');
+  s = settle(s);
+  const pac = find(s, 'Pacifism');
+  assert.equal(s.objs[pac].zone, 'battlefield');
+  assert.equal(s.objs[pac].attachedTo, find(s, 'Academy Researchers'));
+  assert.equal(s.objs[find(s, 'Wild Growth')].zone, 'hand');
+});

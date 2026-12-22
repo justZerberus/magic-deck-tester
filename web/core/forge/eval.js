@@ -7,6 +7,7 @@ import { isPlayerRef, seatOf, playerRef } from '../ops.js';
 import { support } from './registry.js';
 import { isTypeWord, isCreatureType, def } from '../db.js';
 import { identity } from '../mana.js';
+import { enchantable } from '../sba.js';
 
 const COLORS = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
 const OBJECT_WORDS = { Card: () => true, Object: () => true, Any: () => true, SpellAbility: () => true, // "a spell or ability": the object it comes from (BecomesTarget ValidSource$)
@@ -106,6 +107,7 @@ const PROPS = {
   Equipped: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Equipment')),
   Paired: (s, o) => o.pairedWith != null, // 702.95
   MayPlaySource: (s, o, c, sa) => o.mayPlayVia != null && o.mayPlayVia === sa.src, // cast (or played) with a play permission of the source
+  CanEnchantSource: (s, o, c, sa) => c.subtypes.includes('Aura') && enchantable(s, { ...o, attachedTo: sa.src }, c), // "an Aura card that could enchant it" (Academy Researchers, 303.4)
   CastSa: (s, o, c, sa, arg) => !!castInfo(o) && valid(s, o.id, arg.replace(/^Spell\b/, 'Card'), sa), // "CastSa Spell.ManaSpent EQ0": about the spell it was cast as (Satoru, Urabrask)
   PairedWith: (s, o, c, sa) => o.pairedWith != null && o.pairedWith === sa.src,
   Enchanted: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Aura')),
