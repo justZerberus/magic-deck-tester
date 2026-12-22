@@ -184,7 +184,7 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
       default: fit(old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min)),
       validate: v => together(v) || (payable && !payable(v) ? 'Mit diesem Ziel sind die Kosten nicht bezahlbar' : null) });
     if (may && !sa.targets[key].length) { sa.declined = true; break; }
-    if (total !== Infinity && sa.targets[key].length > 1) (sa.divided ||= {})[key] = divide(s, sa.targets[key], total, seat);
+    if (total !== Infinity && sa.targets[key].length > (p.DividedUpTo === 'True' ? 0 : 1)) (sa.divided ||= {})[key] = divide(s, sa.targets[key], total, seat, p.DividedUpTo === 'True');
   }
   sa.chain = [];
   const spell = sa.id != null && s.objs[sa.id] && !s.objs[sa.id].ability;
@@ -205,11 +205,11 @@ function shareCreatureType(s, v) {
 }
 
 /** 601.2d: the player divides the amount among the targets as they're chosen, at least one each. */
-function divide(s, targets, total, seat) {
+function divide(s, targets, total, seat, upTo = false) { // upTo: "distribute up to X" (Lathiel), the last target needn't take the rest
   const out = {}, name = r => (isPlayerRef(r) ? s.players[seatOf(r)].name : ch(s, s.objs[r]).name);
   targets.forEach((r, i) => {
     const rest = targets.length - i - 1;
-    out[r] = rest ? ask(s, { seat, kind: 'number', prompt: `Wie viel auf ${name(r)}? (noch ${total})`, min: 1, max: total - rest, default: Math.floor(total / (rest + 1)) }) : total;
+    out[r] = rest || upTo ? ask(s, { seat, kind: 'number', prompt: `Wie viel auf ${name(r)}? (noch ${total})`, min: 1, max: total - rest, default: rest ? Math.floor(total / (rest + 1)) : total }) : total;
     total -= out[r];
   });
   return out;

@@ -1289,7 +1289,7 @@ function payable(s, seat, parts, src, spell) {
       case 'Q': if (!o || !o.tapped || tapSick(s, o)) return false; break;
       case 'PayLife': { const n = amount(s, { ctrl: seat, svars: {} }, x.n); if (p.life < n || (n > 0 && zoneHooks.lifeLocked?.(s, seat, 'lose'))) return false; break; } // 119.4, 119.8
       case 'PayEnergy': if ((p.counters?.ENERGY || 0) < num(x.n)) return false; break; // 107.14
-      case 'Sac': if (!x.self && costChoices(s, seat, x, me).length < num(x.n)) return false; if (x.self && (!o || !canSacrifice(s, src))) return false; break;
+      case 'Sac': if (!x.self && (distinctNames(s, x, costChoices(s, seat, x, me)) ?? costChoices(s, seat, x, me)).length < num(x.n)) return false; if (x.self && (!o || !canSacrifice(s, src))) return false; break;
       case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'Crew': if (crewPower(s, seat, src, costChoices(s, seat, x, me)) < num(x.n)) return false; break; // 702.122a
       case 'ExileFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
@@ -1334,7 +1334,7 @@ function unattachable(s, x, src) {
 const foods = (s, seat) => s.battlefield.filter(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).subtypes.includes('Food') && canSacrifice(s, id));
 function costChoices(s, seat, x, src) {
   const sa = { ctrl: seat, src, svars: {}, remembered: [], trig: x.trig };
-  const v = x.valid.replace(/;/g, ',');
+  const v = x.valid.replace(/;/g, ',').replace('+WithDifferentNames', ''); // the group condition: distinctNames
   if (x.kind === 'Discard') return s.players[seat].hand.filter(id => x.valid === 'Hand' || x.valid === 'Random' || valid(s, id, v, sa));
   if (x.kind === 'ExileFromHand' || x.kind === 'Reveal') return s.players[seat].hand.filter(id => valid(s, id, v, sa));
   if (x.kind === 'CollectEvidence') return s.players[seat].graveyard.filter(id => id !== src);
@@ -1349,6 +1349,10 @@ function costChoices(s, seat, x, src) {
   if (x.kind === 'ExiledMoveToGrave') return s.exile.filter(id => valid(s, id, v, sa)); // "put a card an opponent owns from exile into that player's graveyard"
   return s.battlefield.filter(id => s.objs[id].ctrl === seat && valid(s, id, v, sa) && (x.kind !== 'Sac' || canSacrifice(s, id)));
 }
+
+/** "Sacrifice three artifact tokens with different names" (Transmutation Font): ids that keep one per name, or null without the condition. */
+support('valid:WithDifferentNames');
+const distinctNames = (s, x, ids) => (x.valid?.includes('WithDifferentNames') ? ids.filter((id, i) => ids.findIndex(o => ch(s, s.objs[o]).name === ch(s, s.objs[id]).name) === i) : null);
 
 /** RemoveAnyCounter: kinds of counters on a permanent that qualify ("Any": every kind), and the permanents that have them. */
 const counterKinds = (s, id, type) => Object.entries(s.objs[id]?.counters || {}).filter(([k, n]) => n > 0 && (type === 'Any' || k === type)).map(([k]) => k);
@@ -1432,8 +1436,9 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         if (part.self) ids = [o.id];
         else if (part.valid === 'Hand') ids = [...s.players[seat].hand];
         else {
-          const opts = costChoices(s, seat, part, src ?? spell);
-          ids = ask(s, { seat, kind: 'choose', prompt: `${label}: ${COST_WORD[part.kind]} (${part.desc || part.valid})`, options: opts, min: n, max: n, default: cheapest(s, opts, n) });
+          const opts = costChoices(s, seat, part, src ?? spell), one = distinctNames(s, part, opts);
+          ids = ask(s, { seat, kind: 'choose', prompt: `${label}: ${COST_WORD[part.kind]} (${part.desc || part.valid})`, options: opts, min: n, max: n, default: cheapest(s, one ?? opts, n),
+            ...(one && { validate: v => (distinctNames(s, part, v).length < v.length ? 'Die Karten brauchen verschiedene Namen' : null) }) });
         }
         for (const id of ids) {
           if (part.kind === 'Sac') { sacrifice(s, id); if (sa) (sa.sacrificed ||= []).push(id); } // old id stays readable via LKI

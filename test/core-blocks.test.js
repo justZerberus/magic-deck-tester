@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
 import { ch, thisTurn, hasKw } from '../web/core/state.js';
-import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill, sacrifice, createToken, attach } from '../web/core/ops.js';
+import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill, sacrifice, createToken, attach, protectedFrom } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { sba } from '../web/core/sba.js';
 import { valid, amount, defined, conditionsHold } from '../web/core/forge/eval.js';
@@ -6586,4 +6586,46 @@ test('blocks: Counter CantHappen ValidCause (Autumn\'s Veil: not by blue spells)
     s = drain(s);
     assert.ok(find(s, 'Grizzly Bears', zone), counter);
   }
+});
+
+test('blocks: DividedUpTo (Lathiel: distribute up to that many counters, the last target needn\'t take the rest)', () => {
+  let s = table([{ battlefield: ['Lathiel, the Bounteous Dawn', 'Grizzly Bears', 'Llanowar Elves'] }, {}], { step: 'main2' });
+  gainLife(s, 0, 4);
+  s = pass(s); s = pass(s); // to the end step
+  while (s.decision?.ask.kind !== 'choose') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [find(s, 'Grizzly Bears'), find(s, 'Llanowar Elves')]);
+  assert.equal(s.decision.ask.kind, 'number');
+  s = answer(s, 1); // Bears 1
+  assert.equal(s.decision.ask.max, 3, 'Elves: up to the rest');
+  s = answer(s, 2);
+  s = drain(s);
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.P1P1, 1);
+  assert.equal(s.objs[find(s, 'Llanowar Elves')].counters.P1P1, 2);
+});
+
+test('blocks: Sac cost WithDifferentNames (Transmutation Font: three artifact tokens with different names)', () => {
+  let s = table([{ battlefield: ['Transmutation Font', ...lands('Wastes', 3)], library: ['Sol Ring', 'Wastes'] }, {}], { step: 'main1' });
+  for (const t of ['@c_a_clue_draw', '@c_a_clue_draw', '@c_a_food_sac']) createToken(s, t, 0);
+  const font = () => legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Transmutation Font') && /Search/.test(a.label));
+  assert.ok(!font(), 'two names only');
+  createToken(s, '@c_a_treasure_sac', 0);
+  assert.ok(font(), 'Clue, Food, Treasure');
+  s = act(s, 0, font());
+  const clues = s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Clue');
+  assert.throws(() => answer(s, [...clues, find(s, 'Food')]), /verschiedene Namen/);
+  assert.deepEqual(new Set(s.decision.ask.default.map(id => ch(s, s.objs[id]).name)), new Set(['Clue', 'Food', 'Treasure']));
+});
+
+test('blocks: Protection Choices CardType (Pippin: protection from the card type of your choice)', () => {
+  let s = table([{ battlefield: ['Pippin, Guard of the Citadel', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Pippin, Guard of the Citadel')].since = 0;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Pippin, Guard of the Citadel')));
+  if (s.decision?.ask.kind === 'choose') s = answer(s, [find(s, 'Grizzly Bears')]);
+  for (let n = 0; n < 20 && s.decision?.ask.kind !== 'mode'; n++) s = s.decision ? answerDefault(s) : pass(s);
+  const i = s.decision.ask.options.find(o => o.label === 'Hexereien').i;
+  s = answer(s, [i]);
+  s = drain(s);
+  const bears = ch(s, s.objs[find(s, 'Grizzly Bears')]);
+  assert.ok(bears.keywords.includes('Protection from Sorcery'));
+  assert.ok(protectedFrom(s, bears, { types: ['Sorcery'], colors: ['R'] }) && !protectedFrom(s, bears, { types: ['Instant'], colors: ['R'] }));
 });

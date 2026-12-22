@@ -653,22 +653,22 @@ effect('Earthbend', ['Num'], (s, sa, p) => {
 });
 
 /** "… gains protection from the color of your choice until end of turn" (702.16); ProtectionAll: "creatures you control gain …" (those there now, 611.2c). */
+const TYPE_NAME = { Artifact: 'Artefakte', Battle: 'Schlachten', Creature: 'Kreaturen', Enchantment: 'Verzauberungen', Instant: 'Spontanzauber', Kindred: 'Stammeskarten', Land: 'Länder', Planeswalker: 'Planeswalker', Sorcery: 'Hexereien' }; // 300.1
 const protection = (s, sa, p) => {
   let qs = p.Gains.split(',').map(x => x.trim());
   if (p.Gains === 'ChosenColor') qs = [Object.keys(COLOR).find(k => COLOR[k] === chosenOf(s, sa).color)];
   if (p.Gains === 'TargetedCardColor') qs = Object.keys(COLOR).filter(k => (sa.targetsFor() || []).some(r => !isPlayerRef(r) && s.objs[r] && ch(s, s.objs[r]).colors.includes(COLOR[k]))); // "protection from the colors of that spell" 
   if (p.Gains === 'Choice') {
-    const opts = p.Choices.split(',').flatMap(c => (c.trim() === 'AnyColor' ? Object.keys(COLOR) : [c.trim()]));
-    if (opts.includes('CardType')) throw new Error('Protection Choices$ CardType nicht unterstützt');
+    const opts = p.Choices.split(',').flatMap(c => (c.trim() === 'AnyColor' ? Object.keys(COLOR) : c.trim() === 'CardType' ? Object.keys(TYPE_NAME) : [c.trim()])); // "the card type of your choice" (Pippin)
     const ids = affectedObjects(s, sa, p), foe = ids.length ? prominentFoe(s, sa.ctrl) : null;
-    const [i] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Schutz vor …', options: opts.map((q, i) => ({ i, label: COLOR[q] ? COLOR_NAME[COLOR[q]] : q === 'colorless' ? 'farblos' : q })), min: 1, max: 1,
+    const [i] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Schutz vor …', options: opts.map((q, i) => ({ i, label: COLOR[q] ? COLOR_NAME[COLOR[q]] : q === 'colorless' ? 'farblos' : TYPE_NAME[q] || q })), min: 1, max: 1,
       default: [Math.max(0, opts.findIndex(q => COLOR[q] === foe))] });
     qs = [opts[i]];
   }
   const ids = p.ValidCards ? s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)) : affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield');
   if (!ids.length || !qs.length) return;
   s.effects.push({ ts: s.ts++, ids, mod: { AddKeyword: qs.map(q => `Protection from ${q}`) }, ...lasting(s, sa, p.Duration) });
-  log(s, `${ids.map(id => ch(s, s.objs[id]).name).join(', ')}: Schutz vor ${qs.map(q => (COLOR[q] ? COLOR_NAME[COLOR[q]] : q)).join(', ')}`);
+  log(s, `${ids.map(id => ch(s, s.objs[id]).name).join(', ')}: Schutz vor ${qs.map(q => (COLOR[q] ? COLOR_NAME[COLOR[q]] : TYPE_NAME[q] || q)).join(', ')}`);
 };
 effect('Protection', ['Gains', 'Choices', 'Defined', 'Duration'], protection);
 effect('ProtectionAll', ['Gains', 'Choices', 'ValidCards', 'Duration'], protection); // shortcut: ValidPlayers$ (players gaining protection) not supported
