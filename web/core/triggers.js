@@ -151,7 +151,7 @@ mode('Scry', ['ValidPlayer', 'ToBottom'], 'Scry', (s, t, ev, ctx) => (v(s, playe
   ? { Player: [playerRef(ev.player)], ScryNum: ev.amount, ScryBottom: ev.bottom, Amount: ev.amount } : null));
 mode('Surveil', ['ValidPlayer'], 'Surveil', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], Amount: ev.amount } : null));
 mode('LifeGained', ['ValidPlayer'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
-mode('LifeLost', ['ValidPlayer'], 'LifeLost', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
+mode('LifeLost', ['ValidPlayer', 'FirstTime'], 'LifeLost', (s, t, ev, ctx) => ((!t.FirstTime || ev.first) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('Sacrificed', ['ValidCard', 'ValidPlayer'], 'Sacrificed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
 mode('Destroyed', ['ValidCards'], 'Destroyed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCards, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
 // Produced$: "tapped for {C}", "for mana of the chosen color"

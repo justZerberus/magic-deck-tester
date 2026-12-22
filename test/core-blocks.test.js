@@ -5163,3 +5163,10 @@ test('blocks: static grants "you can\'t lose the game" (Continuous AddReplacemen
   s = settle(pass(s));
   assert.ok(!s.players[0].lost, 'the equipped creature has the replacement');
 });
+
+test('blocks: "whenever you lose life for the first time each turn" (trig:LifeLost.FirstTime; Gonti\'s Machinations)', () => {
+  let s = table([{ battlefield: ["Gonti's Machinations"] }, {}]);
+  loseLife(s, 0, 1); loseLife(s, 0, 2);
+  s = drain(pass(s));
+  assert.equal(s.players[0].counters?.ENERGY, 1, 'once per turn');
+});

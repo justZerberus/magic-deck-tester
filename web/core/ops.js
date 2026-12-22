@@ -45,7 +45,7 @@ export function loseLife(s, seat, n) {
   if (n <= 0) return 0;
   s.players[seat].life -= n;
   s.players[seat].lostLife = (s.players[seat].lostLife || 0) + n;
-  s.events.push({ type: 'LifeLost', player: seat, amount: n });
+  s.events.push({ type: 'LifeLost', player: seat, amount: n, first: s.players[seat].lostLife === n });
   log(s, `${s.players[seat].name} verliert ${n} Leben`);
   speedUp(s, seat);
   return n;
@@ -101,7 +101,7 @@ function dealOne(s, d) {
     if (hasKw(sc, 'Infect')) p.poison += n; // 120.3b, 702.90b
     else if (!lifeLocked(s, p.seat, 'lose')) { // 120.3a; dealt, but no life lost (119.7)
       const lost = zoneHooks.lifeChanging?.(s, p.seat, n, 'LifeReduced', { damage: true, src: srcId }) ?? n;
-      if (lost > 0) { p.life -= lost; p.lostLife = (p.lostLife || 0) + lost; s.events.push({ type: 'LifeLost', player: p.seat, amount: lost }); speedUp(s, p.seat); }
+      if (lost > 0) { p.life -= lost; p.lostLife = (p.lostLife || 0) + lost; s.events.push({ type: 'LifeLost', player: p.seat, amount: lost, first: p.lostLife === lost }); speedUp(s, p.seat); }
     }
     if (combat) p.poison += sc.keywords.filter(k => k.startsWith('Toxic:')).reduce((a, k) => a + +k.slice(6), 0); // 702.164c
     if (combat && src.card && s.cards[src.card]?.commander) p.cmdDamage[src.card] = (p.cmdDamage[src.card] || 0) + n; // 903.10a
