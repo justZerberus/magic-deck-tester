@@ -11,7 +11,7 @@ import { def, TYPE_WORDS } from '../db.js';
 import { manual } from '../manual.js';
 import { nodeFeatures, missing } from './features.js';
 import { kwParams } from '../keywords.js';
-import { readOnly, playerKeywords, playerProtected } from '../statics.js';
+import { readOnly, playerKeywords, playerProtected, activeStatics } from '../statics.js';
 
 const EFFECTS = {};
 
@@ -92,10 +92,11 @@ function sourceChars(s, sa) {
 export function canTarget(s, ref, sa) {
   if (isPlayerRef(ref)) { // 702.11d, 702.18d, 702.16b: a player with hexproof, shroud or protection
     const seat = seatOf(ref), kws = playerKeywords(s, seat);
-    return !s.players[seat].lost && !kws.includes('Shroud') && !(kws.includes('Hexproof') && seat !== sa.ctrl) && !playerProtected(s, seat, sourceChars(s, sa), sa.ctrl);
+    return !s.players[seat].lost && !kws.includes('Shroud') && !(kws.includes('Hexproof') && seat !== sa.ctrl) && !playerProtected(s, seat, sourceChars(s, sa), sa.ctrl) && !cantTarget(s, ref, sa, null);
   }
   const o = s.objs[ref];
   if (!o) return false;
+  if (cantTarget(s, ref, sa, o.zone)) return false;
   if (o.zone !== 'battlefield') return true;
   const c = ch(s, o);
   if (hasKw(c, 'Shroud')) return false;
@@ -105,6 +106,17 @@ export function canTarget(s, ref, sa) {
 }
 
 const ZONES = { Battlefield: 'battlefield', Stack: 'stack', Graveyard: 'graveyard', Exile: 'exile', Hand: 'hand' };
+
+/** Static "can't be the target of [spells/abilities] [from sources] [an opponent controls]" (Forge CantTarget; AffectedZone$, battlefield by default). */
+function cantTarget(s, ref, sa, zone) {
+  const sts = activeStatics(s, 'CantTarget');
+  if (!sts.length) return false;
+  const kind = sa.self != null ? 'Spell' : s.objs[sa.id]?.trigger || sa.trig ? 'Triggered' : 'Activated';
+  return sts.some(({ st, sa: own }) => (zone == null || (st.AffectedZone || 'Battlefield').split(',').some(z => ZONES[z.trim()] === zone))
+    && (!st.ValidTarget || valid(s, ref, st.ValidTarget, own)) && (!st.ValidSA || st.ValidSA.split(',').some(k => k.trim() === kind))
+    && (!st.ValidSource || (obj(s, sa.src) && valid(s, sa.src, st.ValidSource, own))) && (!st.Activator || valid(s, playerRef(sa.ctrl), st.Activator, own)));
+}
+support('static:CantTarget', ...['ValidTarget', 'ValidSA', 'ValidSource', 'Activator', 'AffectedZone'].map(k => `static:CantTarget.${k}`));
 
 /** Candidate targets of a node. */
 export const targetOptions = (s, sa, p, targeting = true) => readOnly(s, () => optionsOf(s, sa, p, targeting));

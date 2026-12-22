@@ -13,6 +13,7 @@ import { cantAttack, goadedBy, maxHandSize, convertMana } from '../web/core/stat
 import { leaks, invariants } from '../web/core/invariants.js';
 import { move, current } from '../web/core/zones.js';
 import { manaSources, restrictionOk } from '../web/core/mana.js';
+import { canTarget } from '../web/core/forge/ability.js';
 
 const lands = (name, n) => Array(n).fill(name);
 const settle = s => { while (s.decision) s = answerDefault(s); return s; };
@@ -5923,4 +5924,33 @@ test('blocks: clash (701.30): higher mana value wins; a tie or a lower one does 
   assert.ok(!s.objs[find(s, 'Adder-Staff Boggart')].counters?.P1P1, 'a tie is no win');
   s = run('Craw Wurm', 'Grizzly Bears', true);
   assert.equal(ch(s, s.objs[s.players[0].library.at(-1)]).name, 'Craw Wurm', 'put on the bottom (701.30a)');
+});
+
+test('blocks: EachDamage: Allies at Last (two of yours, each its power); Alpha Brawl (each to the one, it to each)', () => {
+  let s = table([{ hand: ['Allies at Last'], battlefield: ['Hill Giant', 'Grizzly Bears', ...lands('Forest', 3)] }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  const [giant, bears, wurm] = ['Hill Giant', 'Grizzly Bears', 'Craw Wurm'].map(n => find(s, n));
+  s = act(s, 0, { type: 'cast', id: find(s, 'Allies at Last') });
+  s = answer(s, [giant, bears]);
+  if (s.decision) s = answer(s, [wurm]); // the only choice may be taken already
+  s = drain(s);
+  assert.ok(find(s, 'Craw Wurm', 'graveyard'), '3 + 2 damage kill the 6/4');
+  assert.equal(s.objs[giant].damage || 0, 0, 'one-sided');
+
+  s = table([{ hand: ['Alpha Brawl'], battlefield: lands('Mountain', 8) }, { battlefield: ['Hill Giant', 'Grizzly Bears', 'Ornithopter'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Alpha Brawl') });
+  if (s.decision) s = answer(s, [find(s, 'Hill Giant')]);
+  s = drain(s);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard') && find(s, 'Ornithopter', 'graveyard'), 'the Giant deals 3 to each other creature');
+  assert.equal(s.objs[find(s, 'Hill Giant')]?.damage ?? 0, 2, 'then the Bears (2) and the Ornithopter (0) hit back');
+});
+
+test('blocks: static CantTarget (Ground Seal: graveyards; Canopy Cover: not by opponents)', () => {
+  let s = table([{ hand: ['Raise Dead'], graveyard: ['Grizzly Bears'], battlefield: ['Swamp', 'Ground Seal'] }, {}], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Raise Dead')), 'no legal target in a graveyard');
+  s = table([{ battlefield: ['Grizzly Bears', 'Canopy Cover', 'Mountain'], hand: ['Lightning Bolt'] }, { battlefield: ['Mountain'], hand: ['Lightning Bolt'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  s.objs[find(s, 'Canopy Cover')].attachedTo = bears;
+  const bolt1 = s.players[1].hand[0], sa = seat => ({ ctrl: seat, src: seat ? bolt1 : s.players[0].hand[0], self: 1, svars: {}, id: null });
+  assert.ok(!canTarget(s, bears, sa(1)), "an opponent's Bolt can't");
+  assert.ok(canTarget(s, bears, sa(0)), 'your own can');
 });

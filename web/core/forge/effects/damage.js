@@ -45,6 +45,14 @@ function afterDamage(s, sa, p, list, dealt) {
   }
 }
 
+// "each of those creatures deals damage equal to its power to …": NumDmg counted for each damager (Count$CardPower), all at once (120.3)
+effect('EachDamage', ['NumDmg', 'DefinedDamagers', 'ValidCards', 'EachToItself', 'Defined'], (s, sa, p) => {
+  const damagers = p.ValidCards ? s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)) : defined(s, sa, p.DefinedDamagers || 'Self').filter(r => !isPlayerRef(r) && s.objs[r]?.zone === 'battlefield');
+  const to = p.EachToItself ? null : p.Defined ? defined(s, sa, p.Defined) : affected(s, sa, p);
+  const list = damagers.flatMap(src => (to || [src]).filter(t => t !== src || p.EachToItself).map(target => ({ src, target, n: amount(s, { ...sa, src }, p.NumDmg ?? 0) })));
+  if (sa.damageMap) sa.damageMap.push(...list); else afterDamage(s, sa, p, list, dealDamages(s, list));
+});
+
 effect('DamageAll', ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription', 'RememberDamaged', 'ReplaceDyingDefined', 'DamageSource'], (s, sa, p) => {
   const n = amount(s, sa, p.NumDmg), src = p.DamageSource ? defined(s, sa, p.DamageSource).find(r => !isPlayerRef(r)) : sa.src;
   if (src == null) return; // the source is gone
