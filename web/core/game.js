@@ -4,7 +4,7 @@ import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTu
 import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, phaseOut, obj, hooks as zoneHooks } from './zones.js';
-import { draw, mill, radiation, shuffleLibrary, loseLife, gainLife, dealDamage, playerRef, sacrifice, canSacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap, venture } from './ops.js';
+import { draw, mill, radiation, shuffleLibrary, loseLife, gainLife, dealDamage, playerRef, sacrifice, canSacrifice, discard, addCounters, removeCounters, attach, dayNight, setDayTime, tap, untap, venture } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
@@ -268,7 +268,8 @@ function beginTurn(s) {
   else if (t.n > 0) {
     t.active = t.base ?? t.active; delete t.base;
     const was = t.active, rel = x => (x - t.first + s.players.length) % s.players.length;
-    do t.active = nextSeat(s, t.active); while (s.players[t.active].dummy); // 800.4k: players who left get no turn; dummies get none
+    const skips = seat => s.players[seat].skipTurns > 0 && (s.players[seat].skipTurns--, log(s, `${s.players[seat].name} überspringt den Zug`), true); // 614.10 "skip your next turn"
+    do t.active = nextSeat(s, t.active); while (s.players[t.active].dummy || skips(t.active)); // 800.4k: players who left get no turn; dummies get none
     if (rel(t.active) <= rel(was)) t.round++; // a round (display only) ends when turn order wraps past the first player; extra turns don't count
   } else { t.first = t.active; t.round = 1; }
   t.n++;
@@ -1399,14 +1400,13 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         break;
       }
       case 'PayEnergy': { const c = (s.players[seat].counters ||= {}); c.ENERGY = (c.ENERGY || 0) - n; break; } // paying {E}0 without any energy
-      case 'SubCounter': o.counters[part.counter] -= n; if (sa) sa.costCounters = (sa.costCounters || 0) + n; break; // "X is the number of counters removed" (Geometric Nexus)
+      case 'SubCounter': removeCounters(s, o.id, part.counter, n); if (sa) sa.costCounters = (sa.costCounters || 0) + n; break; // "X is the number of counters removed" (Geometric Nexus)
       case 'RemoveAnyCounter': for (let i = 0; i < n; i++) { // one at a time: from which permanent, then which kind
         const opts = counterHolders(s, seat, part, src);
         const [id] = opts.length > 1 ? ask(s, { seat, kind: 'choose', prompt: `${label}: eine Marke entfernen von`, options: opts, min: 1, max: 1, default: opts.slice(0, 1) }) : opts;
         const kinds = counterKinds(s, id, part.counter);
         const k = kinds.length > 1 ? kinds[ask(s, { seat, kind: 'mode', prompt: `${label}: welche Marke?`, options: kinds.map((label, i) => ({ i, label })), min: 1, max: 1, default: [0] })[0]] : kinds[0];
-        s.objs[id].counters[k]--;
-        s.events.push({ type: 'CounterRemoved', card: id, kind: k, amount: 1 });
+        removeCounters(s, id, k, 1);
       } break;
       case 'AddCounter': addCounters(s, o.id, part.counter, n, { cost: true }); break;
       case 'Draw': draw(s, seat, n); break;

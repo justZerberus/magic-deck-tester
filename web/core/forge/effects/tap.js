@@ -3,7 +3,7 @@ import { effect, affectedObjects, affectedPlayers, affected, share } from '../ab
 import { amount, valid, defined, ZONES } from '../eval.js';
 import { ch } from '../../state.js';
 import { obj, hooks } from '../../zones.js';
-import { addCounters, isPlayerRef, seatOf, tap, untap } from '../../ops.js';
+import { addCounters, removeCounters, isPlayerRef, seatOf, tap, untap } from '../../ops.js';
 import { ask } from '../../ask.js';
 
 effect('Tap', ['Defined', 'ETB'], (s, sa, p) => { for (const id of affectedObjects(s, sa, p)) tap(s, id); });
@@ -67,6 +67,20 @@ function chosen(s, sa, p) {
   return ask(s, { seat, kind: 'choose', prompt: `${max === 1 ? 'Eine Karte' : `${max} Karten`} für die Marken wählen`, options: opts, min, max, default: opts.slice(0, max) });
 }
 
+/** "remove all time counters from each permanent", "a time counter from each suspended card you own" (ValidZone$ Exile). */
+effect('RemoveCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'AllCounters', 'AllCounterTypes', 'ValidZone', 'RememberAmount'], (s, sa, p) => {
+  const zone = ZONES[p.ValidZone || 'Battlefield'], all = p.AllCounters === 'True' || p.AllCounterTypes === 'True';
+  let total = 0;
+  for (const id of (zone === 'battlefield' || zone === 'exile' ? s[zone] : s.players.flatMap(pl => pl[zone])).filter(id => valid(s, id, p.ValidCards, sa))) {
+    const o = s.objs[id];
+    for (const k of p.AllCounterTypes === 'True' ? Object.keys(o.counters || {}) : [p.CounterType]) {
+      const n = Math.min(o.counters?.[k] || 0, all ? Infinity : amount(s, sa, p.CounterNum ?? 1));
+      if (n > 0) { removeCounters(s, id, k, n); total += n; }
+    }
+  }
+  if (p.RememberAmount) sa.rememberedNumber = total;
+});
+
 effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined', 'RememberRemoved', 'UpTo', 'Choices', 'ChoiceZone', 'ChoiceOptional', 'RememberAmount', 'Optional'], (s, sa, p) => {
   let ids = affectedObjects(s, sa, p), total = 0;
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${p.CounterType || ''}-Marken entfernen?`, default: true })) ids = []; // "you may remove …" (Primal Amulet)
@@ -78,8 +92,7 @@ effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined', 'RememberRemove
   for (const id of ids) {
     if (!s.objs[id]) continue;
     for (const [k, n] of counterChoice(s, sa, p, id, 'entfernen')) {
-      s.objs[id].counters[k] -= n;
-      s.events.push({ type: 'CounterRemoved', card: id, kind: k, amount: n });
+      removeCounters(s, id, k, n);
       if (p.RememberRemoved) sa.removedCounters = (sa.removedCounters || 0) + n;
       total += n;
     }
@@ -119,8 +132,7 @@ effect('MoveCounter', ['Source', 'ValidSource', 'Defined', 'ValidDefined', 'Coun
   for (const a of from) for (const b of to) {
     if (a === b || !on(a) || !on(b)) continue;
     for (const [k, n] of counterChoice(s, sa, p, a, 'verschieben', ` → ${ch(s, s.objs[b]).name}`)) {
-      s.objs[a].counters[k] -= n;
-      s.events.push({ type: 'CounterRemoved', card: a, kind: k, amount: n });
+      removeCounters(s, a, k, n);
       addCounters(s, b, k, n);
       total += n;
     }

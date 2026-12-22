@@ -322,6 +322,12 @@ export function attach(s, id, to) {
 }
 
 /** 122.6: put counters on an object; replacement effects (614.1, replace.js) may change how many. opts.cost: as a cost (not an "effect"). */
+/** 122.1: take n counters of a kind off an object; one event per counter ("whenever a time counter is removed", 702.62b: "when the last is removed"). */
+export function removeCounters(s, id, kind, n) {
+  const o = s.objs[id];
+  for (let i = 0; i < n && o.counters?.[kind] > 0; i++) { o.counters[kind]--; s.events.push({ type: 'CounterRemoved', card: id, kind, amount: 1, left: o.counters[kind] }); }
+}
+
 export function addCounters(s, id, kind, n, opts = {}) {
   const o = s.objs[id];
   if (!o || n <= 0) return 0;

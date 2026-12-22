@@ -6467,3 +6467,22 @@ test('blocks: BecomesTarget Valiant$ (Heartfire Hero: only the first time each t
   }
   assert.equal(s.objs[find(s, 'Heartfire Hero')].counters.P1P1, 1);
 });
+
+test('blocks: SkipTurn (Chronatog: you skip your next turn)', () => {
+  let s = table([{ battlefield: ['Chronatog'] }, { library: lands('Forest', 5) }], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'activate', id: find(s, 'Chronatog'), ab: 'A0' }));
+  const turns = [];
+  for (let i = 0; i < 80 && turns.length < 3; i++) { const n = s.turn.n; s = s.decision ? answerDefault(s) : pass(s); if (s.turn.n !== n) turns.push(s.turn.active); }
+  assert.deepEqual(turns, [1, 1, 0]);
+});
+
+test('blocks: RemoveCounterAll + CounterRemoved: a suspended card is cast when another effect removes its last time counters (Dust of Moments, 702.62b)', () => {
+  let s = table([{ hand: ['Ancestral Vision', 'Dust of Moments'], battlefield: [...lands('Plains', 3), 'Island'], library: lands('Island', 6) }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(x => x.type === 'suspend'));
+  s.objs[find(s, 'Ancestral Vision', 'exile')].counters.TIME = 2;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Dust of Moments') });
+  if (s.decision?.ask.kind === 'mode') s = answer(s, [0]);
+  s = drain(s);
+  assert.ok(find(s, 'Ancestral Vision', 'graveyard'), 'cast for free and resolved');
+  assert.equal(s.players[0].hand.length, 3, 'drew three');
+});

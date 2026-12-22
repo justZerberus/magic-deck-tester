@@ -140,10 +140,10 @@ export function kwTriggers(k) {
   if (name === 'Madness') return { t: { Mode: 'Discarded', ValidCard: 'Card.Self', TriggerZones: 'Exile', Execute: 'MadnessCast' }, svars: { MadnessCast: 'DB$ MadnessCast' } }; // 702.35a
   if (name === 'Cumulative upkeep') return { t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', TriggerZones: 'Battlefield', Execute: 'CumUpkeep' }, // 702.24a
     svars: { CumUpkeep: `DB$ CumulativeUpkeep | UpkeepCost$ ${args[0]}` } };
-  if (name === 'Suspend') return { t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', TriggerZones: 'Exile', IsPresent: 'Card.Self+counters_GE1_TIME', PresentZone: 'Exile', Execute: 'SuspendTick' },
-    // shortcut: "when the last time counter is removed" is part of the upkeep trigger, not a trigger of its own; nobody can respond in between
-    svars: { SuspendTick: 'DB$ RemoveCounter | Defined$ Self | CounterType$ TIME | CounterNum$ 1 | SubAbility$ SuspendCast',
-      SuspendCast: 'DB$ Play | Defined$ Self | WithoutManaCost$ True | Optional$ True | Suspended$ True | ConditionPresent$ Card.Self+counters_EQ0_TIME | ConditionZone$ Exile' } };
+  if (name === 'Suspend') return [{ t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', TriggerZones: 'Exile', IsPresent: 'Card.Self+counters_GE1_TIME', PresentZone: 'Exile', Execute: 'SuspendTick' }, // 702.62a
+    svars: { SuspendTick: 'DB$ RemoveCounter | Defined$ Self | CounterType$ TIME | CounterNum$ 1' } },
+  { t: { Mode: 'CounterRemoved', ValidCard: 'Card.Self', CounterType: 'TIME', NewCounterAmount: '0', TriggerZones: 'Exile', Execute: 'SuspendCast' }, // 702.62b: also when another effect removes it (Jhoira's Timebug)
+    svars: { SuspendCast: 'DB$ Play | Defined$ Self | WithoutManaCost$ True | Optional$ True | Suspended$ True | ConditionPresent$ Card.Self | ConditionZone$ Exile' } }];
   const n = args[0] || 1;
   if (name === 'Increment') return { t: { Mode: 'SpellCast', ValidActivatingPlayer: 'You', TriggerZones: 'Battlefield', Execute: 'IncrementPut', CheckSVar: 'IncrementSpent', SVarCompare: 'GTIncrementMin' }, // 702.191a: more mana spent than its power or toughness
     svars: { IncrementPut: 'DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1', IncrementSpent: 'TriggeredCard$CastTotalManaSpent', IncrementMin: 'Count$CardPower/LimitMax.IncrementTough', IncrementTough: 'Count$CardToughness' } };

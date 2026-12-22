@@ -668,6 +668,7 @@ function prominentFoe(s, seat) {
 
 /** 614.10: "target player skips their next untap step", "… their next combat phase" (Phase$); Duration$: only this turn, EndOfTurn: every one this turn (game.js skip). */
 const SKIP_STEPS = { Untap: ['untap'], Upkeep: ['upkeep'], Draw: ['draw'], Main: ['main1', 'main2'], BeginCombat: ['begincombat', 'attackers', 'blockers', 'firststrike', 'damage', 'endcombat'], End: ['end'] };
+effect('SkipTurn', ['NumTurns', 'Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) s.players[seat].skipTurns = (s.players[seat].skipTurns || 0) + amount(s, sa, p.NumTurns ?? 1); }); // 614.10 (game.js beginTurn)
 support('duration:NextThisTurn'); // only SkipPhase uses it (Moment of Silence)
 effect('SkipPhase', ['Step', 'Phase', 'Defined', 'Duration'], (s, sa, p) => {
   const steps = SKIP_STEPS[p.Step || p.Phase];
