@@ -295,6 +295,7 @@ hooks.lifeChanging = (s, seat, n, event, opts = {}) => guard(s, { def: null }, (
     const r = c.r, sa = sourceSa(s, c);
     if ((r.ValidPlayer && !valid(s, ref, r.ValidPlayer, sa)) || (r.PlayerTurn === 'True' && s.turn.active !== sa.ctrl)) return false;
     if ((r.IsDamage && (r.IsDamage === 'True') !== !!opts.damage) || (r.ValidSource && (opts.src == null || !valid(s, opts.src, r.ValidSource, sa)))) return false;
+    if (r.Result && !CMP[r.Result.slice(0, 2)](s.players[seat].life - d.n, +r.Result.slice(2))) return false; // "damage that would reduce your life total to less than 1" (Angel's Grace)
     return conditionsHold(s, sa, r);
   };
   while (d.n > 0) {
@@ -401,4 +402,4 @@ support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin
   'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional', 'ValidSource'].map(p => `repl:AddCounter.${p}`),
   'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'ReplaceWith', 'EffectOnly', 'Optional'].map(p => `repl:CreateToken.${p}`),
   'repl:Draw', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Optional', 'NotFirstCardInDrawStep'].map(p => `repl:Draw.${p}`), 'kw:Dredge',
-  ...['GainLife', 'LifeReduced'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'PlayerTurn', 'IsDamage', 'ValidSource', 'Prevent'].map(p => `repl:${e}.${p}`)]));
+  ...['GainLife', 'LifeReduced'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'PlayerTurn', 'IsDamage', 'ValidSource', 'Prevent', 'Result'].map(p => `repl:${e}.${p}`)]));

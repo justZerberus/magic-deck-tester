@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
 import { ch, thisTurn, hasKw } from '../web/core/state.js';
-import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill, sacrifice, createToken } from '../web/core/ops.js';
+import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill, sacrifice, createToken, attach } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { sba } from '../web/core/sba.js';
 import { valid, amount, defined, conditionsHold } from '../web/core/forge/eval.js';
@@ -6293,4 +6293,29 @@ test('blocks: Fight ExcessSVar (The Last Agni Kai: excess damage to their creatu
   s = pass(pass(s));
   assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
   assert.equal(s.players[0].pool.R || 0, 4, '6 damage to a 2/2: 4 excess');
+});
+
+test("blocks: LifeReduced Result$ LT1 (Angel's Grace: damage leaves you at 1)", () => {
+  let s = table([{ hand: ["Angel's Grace"], battlefield: ['Plains'] }, { battlefield: ['Mountain'], hand: ['Lightning Bolt'] }], { step: 'main1' });
+  s.players[0].life = 5;
+  s = drain(act(s, 0, { type: 'cast', id: find(s, "Angel's Grace") }));
+  dealDamage(s, find(s, 'Mountain'), 'p0', 3);
+  assert.equal(s.players[0].life, 2, 'not below 1: unchanged');
+  dealDamage(s, find(s, 'Mountain'), 'p0', 7);
+  assert.equal(s.players[0].life, 1);
+});
+
+test("blocks: Dig ChangeNum$ All + Optional asks (Explorer's Scope: you may put the land onto the battlefield)", () => {
+  const run = yes => {
+    let s = table([{ battlefield: ['Grizzly Bears', "Explorer's Scope"], library: ['Forest', 'Island'] }, {}], { step: 'main1' });
+    attach(s, find(s, "Explorer's Scope"), find(s, 'Grizzly Bears'));
+    s.objs[find(s, 'Grizzly Bears')].since = 0;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+    for (let i = 0; i < 6 && s.decision?.ask.kind !== 'yesno'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    assert.match(s.decision.ask.prompt, /Forest/);
+    return drain(answer(s, yes));
+  };
+  assert.ok(find(run(true), 'Forest').length !== 0 && run(true).objs[find(run(true), 'Forest')].tapped);
+  assert.ok(find(run(false), 'Forest', 'library'), 'declined: stays on top');
 });
