@@ -8144,3 +8144,17 @@ test('stun counters (122.1d): instead of untapping, remove one; Fear of Sleep Pa
   assert.deepEqual(untapStep(false), [true, 1], 'stays tapped, one stun counter removed');
   assert.deepEqual(untapStep(true), [true, 2], 'the counter can\'t be removed');
 });
+
+test('PutCounter ForColor: Call the Spirit Dragons puts a counter on a Dragon of each color and wins with five', () => {
+  const upkeep = dragons => {
+    let s = table([{ battlefield: ['Call the Spirit Dragons', ...dragons], library: lands('Island', 3) }, {}, {}], { step: 'untap' });
+    for (let i = 0; i < 12 && !s.over && s.turn.step !== 'draw'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s;
+  };
+  let s = upkeep(['Shivan Dragon', 'Ojutai, Soul of Winter']);
+  assert.equal(s.objs[find(s, 'Shivan Dragon')].counters.P1P1, 1);
+  assert.equal(s.objs[find(s, 'Ojutai, Soul of Winter')].counters.P1P1, 2, 'white and blue');
+  assert.ok(!s.over, 'two Dragons: no win');
+  s = upkeep(['Yosei, the Morning Star', 'Keiga, the Tide Star', 'Kokusho, the Evening Star', 'Ryusei, the Falling Star', 'Jugan, the Rising Star']);
+  assert.equal(s.winner, 0, 'five Dragons: you win');
+});

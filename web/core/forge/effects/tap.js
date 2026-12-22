@@ -28,7 +28,14 @@ effect('TapOrUntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Turnabout:
   for (const id of ids) how ? untap(s, id) : tap(s, id);
 });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana'], (s, sa, p) => {
+effect('PutCounter', ['CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
+  if (p.ForColor === 'True') { // "for each color, put a +1/+1 counter on a Dragon you control of that color" (Call the Spirit Dragons): each color in turn is the chosen one
+    const had = sa.chosen, before = sa.remembered.length;
+    for (const color of ['W', 'U', 'B', 'R', 'G']) { sa.chosen = { ...had, color }; putCounter(s, sa, { ...p, ForColor: undefined }); }
+    sa.chosen = had;
+    sa.remembered = [...sa.remembered.slice(0, before), ...new Set(sa.remembered.slice(before))]; // "on five Dragons": each Dragon once
+    return;
+  }
   const src = s.objs[sa.src], noted = Object.keys(sa.costMana || {})[0];
   if (p.RememberCostMana === 'True' && src && noted) src.chosen = { ...src.chosen, noted }; // read by Produced$ Special LastNotedType (mana.js)
   if (p.CounterType === 'EachFromSource') { // 122.8: the same number of each kind the other object had (as it last existed)
