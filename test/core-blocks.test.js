@@ -5389,3 +5389,16 @@ test('blocks: "remove a lore counter from each of any number of Sagas you contro
   assert.equal(s.objs[sagas[1]].counters.LORE, 1, 'the other one not chosen');
   assert.equal(s.objs[garnet].counters.P1P1, 1, 'one +1/+1 counter per lore counter removed');
 });
+
+test('blocks: "a creature card and/or a land card from among them" (DigMultiple; Gift of the Gargantuan): one of each', () => {
+  let s = table([{ hand: ['Gift of the Gargantuan'], battlefield: lands('Forest', 3), library: ['Grizzly Bears', 'Hill Giant', 'Forest', 'Lightning Bolt', 'Island'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Gift of the Gargantuan') });
+  s = passRound(s);
+  const [bears, giant, forest, bolt] = s.players[0].library.slice(0, 4);
+  assert.ok(!s.decision.ask.options.includes(bolt), 'only creature or land cards');
+  assert.deepEqual(s.decision.ask.default, [bears, forest], 'default: the first of each');
+  assert.throws(() => answer(s, [bears, giant]), /Höchstens eine Karte jeder Art/);
+  s = settle(answer(s, [giant, forest]));
+  assert.deepEqual(s.players[0].hand.map(id => ch(s, s.objs[id]).name).sort(), ['Forest', 'Hill Giant']);
+  assert.equal(ch(s, s.objs[s.players[0].library[0]]).name, 'Island', 'the rest on the bottom');
+});
