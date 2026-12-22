@@ -174,12 +174,13 @@ function pass(s, seat) {
   t.passes++;
   if (t.passes < living(s).length) { t.priority = nextSeat(s, seat); return; }
   t.passes = 0;
-  if (s.stack.length) { resolveTop(s); if (!s.over) t.priority = holder(s); } // 117.3b
+  if (s.stack.length) { resolveTop(s); if (!s.over) t.priority = t.ending ? null : holder(s); } // 117.3b; 723.1d: an ended turn goes on to its cleanup step
   else t.priority = null; // the step ends
 }
 
 function nextStep(s) {
   const t = s.turn;
+  t.ending = false;
   const inCombat = ['begincombat', 'attackers', 'blockers', 'firststrike', 'damage'].includes(t.step);
   // 500.4; firebending: until end of combat; persistent mana: until end of turn
   for (const [i, p] of s.players.entries()) { const keep = keptMana(s, i), pool = emptyPool(), as = Object.values(p.pool).some(Boolean) && lostManaBecomes(s, i); for (const c of keep) pool[c] = p.pool[c] || 0; if (as) pool[as] += Object.keys(pool).reduce((n, c) => n + (keep.has(c) ? 0 : p.pool[c] || 0), 0); p.pool = pool; p.restricted = (p.restricted || []).filter(r => (r.eot && t.step !== 'cleanup') || (inCombat && r.combat)); } // 500.4; shortcut: restricted mana is still lost (LoseMana), upgrade if a card needs it

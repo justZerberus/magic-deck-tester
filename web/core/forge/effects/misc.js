@@ -6,7 +6,7 @@ import { amount, valid, defined, CMP, hasSubtype, chosenOf } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
-import { ch, is, log, newObj, opponents, living, apnap, nextSeat } from '../../state.js';
+import { ch, is, log, newObj, opponents, living, apnap, nextSeat, STEPS } from '../../state.js';
 import { leave } from '../../sba.js';
 import { phaseOut, removeFromCombat, move, vanish, hooks as zoneHooks } from '../../zones.js';
 import { enterAttacking } from '../../combat.js';
@@ -849,4 +849,12 @@ effect('Enlist', [], (s, sa) => {
   if (id == null) return;
   tap(s, id);
   sa.remembered.push(id);
+});
+
+// 723.1: end the turn: exile every spell on the stack (abilities cease to exist), no more combat, straight on to the cleanup step (Sundial of the Infinite, Time Stop)
+effect('EndTurn', [], s => {
+  for (const id of [...s.stack].reverse()) { if (!s.objs[id]) continue; if (s.objs[id].ability) { s.stack.splice(s.stack.indexOf(id), 1); delete s.objs[id]; } else move(s, id, 'exile'); } // 723.1a
+  s.combat = null; // 723.1b
+  Object.assign(s.turn, { queue: [], added: [], resume: STEPS.indexOf('cleanup'), ending: true }); // 723.1d: no one gets priority; also no added phases
+  log(s, 'Der Zug endet.');
 });

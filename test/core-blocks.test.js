@@ -5532,3 +5532,16 @@ test('blocks: small properties (islandwalk, Blinkmoth, lands played, dealt comba
   s.objs[sa.src].attachedTo = 'p1'; // as if an Aura enchanted P2
   assert.ok(valid(s, find(s, 'Hill Giant'), 'Card.EnchantedPlayerOwn', sa) && valid(s, find(s, 'Hill Giant'), 'Card.EnchantedPlayerCtrl', sa) && !valid(s, bears, 'Card.EnchantedPlayerOwn', sa));
 });
+
+test('blocks: end the turn (723.1; Sundial of the Infinite): spells on the stack exiled, on to the cleanup step', () => {
+  let s = table([{ hand: ['Grizzly Bears'], battlefield: ['Sundial of the Infinite', ...lands('Forest', 3)] }, { library: lands('Island', 3) }], { step: 'main1' });
+  const n = s.turn.n;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Sundial of the Infinite')));
+  s = settle(passRound(s));
+  assert.ok(s.exile.some(id => ch(s, s.objs[id]).name === 'Grizzly Bears'), 'the spell is exiled (723.1a)');
+  assert.equal(s.stack.length, 0);
+  assert.equal(s.turn.active, 1, 'the next turn began');
+  assert.equal(s.turn.n, n + 1);
+  assert.ok(!s.log.some(l => /Endsegment/.test(l)));
+});
