@@ -349,6 +349,25 @@ export function costReduction(s, seat, id, { spell, params = {}, targets = null 
 }
 
 /**
+ * 601.2f: a Relative$ reduction reads the spell itself ("{2} less for each card exiled this way", "if it targets …"), known once its X, targets and
+ * optional costs are chosen; costReduction counted it with none of them, this is the rest.
+ * shortcut: whether the spell can be cast at all is judged without it (Gorex needs its full cost in mana to be offered), estimate the best case when that matters.
+ */
+export function relativeReduction(s, seat, id, targets) {
+  const o = s.objs[id], keep = { x: o.x, optionalPaid: o.optionalPaid };
+  const at = (sa, st, tg) => amount(s, { ...sa, ctrl: seat, targetsFor: () => tg }, st.Amount ?? 1);
+  let n = 0;
+  for (const { st, sa } of statics(s, 'ReduceCost', id)) if (st.Relative === 'True' && !st.Cost && !st.Color && costApplies(s, seat, id, st, sa, true, {}, targets)) {
+    try {
+      const full = at(sa, st, targets);
+      Object.assign(o, { x: 0, optionalPaid: undefined });
+      n += full - at(sa, st, []);
+    } catch { /* unsupported amount: no change */ } finally { Object.assign(o, keep); }
+  }
+  return n;
+}
+
+/**
  * 601.2f: mana symbols a spell costs less ("{W}{U}{B}{R}{G} less", ReduceCost Color$, Amount$ times): [{c, spill}]; spill: a color the
  * cost lacks reduces generic mana instead (not with IgnoreGeneric$: "reduces only the amount of colored mana you pay").
  * shortcut: reductions that depend on the targets (ValidTarget$) are assumed to apply, add a target check when a card needs it.
@@ -379,7 +398,7 @@ function costApplies(s, seat, id, st, sa, spell, params, targets) {
     return true;
   } catch { return false; } // unsupported part: no change
 }
-support('static:ReduceCost.OnlyFirstSpell', 'static:RaiseCost.Cost', 'static:RaiseCost.Relative', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone');
+support('static:ReduceCost.Relative', 'static:ReduceCost.OnlyFirstSpell', 'static:RaiseCost.Cost', 'static:RaiseCost.Relative', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone');
 
 /** 601.3e, 702.8: "you may cast … as though it had flash". */
 export const castWithFlash = (s, seat, id) => statics(s, 'CastWithFlash', id).some(({ st, sa }) => who(s, seat, sa, st.Caster) && (!st.ValidCard || valid(s, id, st.ValidCard, sa)));

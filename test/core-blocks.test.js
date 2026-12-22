@@ -6356,3 +6356,11 @@ test('blocks: TargetOnly ImprintCards + sharesControllerWith (Goblin Welder swap
   s = drain(s);
   assert.ok(find(s, 'Sol Ring') && find(s, 'Ornithopter', 'graveyard'), 'swapped');
 });
+
+test('blocks: ReduceCost Relative$ reads the spell once its X is chosen (Gorex: {2} less for each card exiled this way)', () => {
+  let s = table([{ hand: ['Gorex, the Tombshell'], battlefield: lands('Swamp', 8), graveyard: ['Grizzly Bears', 'Craw Wurm', 'Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Gorex, the Tombshell') });
+  for (let i = 0; i < 6 && s.decision; i++) s = s.decision.ask.kind === 'number' ? answer(s, 2) : answerDefault(s);
+  assert.equal(s.players[0].graveyard.length, 1, 'two creature cards exiled');
+  assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 4, '6BB minus 4');
+});
