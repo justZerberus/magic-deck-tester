@@ -361,7 +361,7 @@ function collectNow(s) {
         if (t.ActivationLimit) { const n = (thisTurn(s).triggered ||= {}), tk = `${o.id}:${key}`; if ((n[tk] || 0) >= +t.ActivationLimit) continue; n[tk] = (n[tk] || 0) + 1; } // "triggers only once each turn"
         for (let k = 1 + extraTriggers(s, o, t, ev); k > 0; k--)
           s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) || o.svars ? svars : null, data, remembered: o.remembered && [...o.remembered], // keyword and granted triggers bring their svars; an effect its remembered objects
-            optional: t.OptionalDecider || null, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null, ...(limitKey && { limitKey, limit: +t.ResolvedLimit }) });
+            optional: t.OptionalDecider || null, desc: t.TriggerDescription, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null, ...(limitKey && { limitKey, limit: +t.ResolvedLimit }) });
       }
     }
   }
@@ -428,7 +428,7 @@ export function putOnStack(s) {
 }
 
 const srcName = (s, p) => { const o = p.src != null && obj(s, p.src); return o ? (o.lki ? o : ch(s, o)).name : def(p.def)?.faces[p.face]?.name ?? '?'; }; // a copy's own name (Sakashima)
-const label = (s, p) => `${srcName(s, p)}: ${(paramsOf(faceOf(p), p.exec) || {}).SpellDescription || p.exec}`;
+const label = (s, p) => { const n = srcName(s, p); return `${n}: ${p.desc?.replace(/CARDNAME|NICKNAME/g, n) || (paramsOf(faceOf(p), p.exec) || {}).SpellDescription || p.exec}`; }; // the trigger's own text names it best
 const faceOf = p => (p.svars ? { ...def(p.def).faces[p.face], svars: { ...def(p.def).faces[p.face].svars, ...p.svars } } : def(p.def).faces[p.face]);
 
 /** The keyword a keyword trigger comes from ("K:Cascade" -> Cascade), else null. */

@@ -57,6 +57,7 @@ test('triggers: a player orders their own simultaneous triggers (603.3b)', () =>
   const opts = s.decision.ask.options;
   assert.equal(opts.length, 4, 'two creatures died: Blood Artist twice, Cutthroat twice (it sees itself and the Artist)');
   assert.equal(opts[0].label.split(':')[0], 'Zulaport Cutthroat');
+  assert.match(opts[0].label, /^Zulaport Cutthroat: Whenever Zulaport Cutthroat or another creature you control dies/, 'the trigger\'s own text, not its internal name');
   s = answer(s, opts.map(o => o.i)); // resolution order: the Cutthroat triggers first
   while (s.decision) s = answerDefault(s);
   assert.equal(s.stack.length, 4);
