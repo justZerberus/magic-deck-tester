@@ -8233,3 +8233,17 @@ test('cost AddMana: Braid of Fire\'s cumulative upkeep adds {R} per age counter'
   assert.equal(s.players[0].pool.R, 2, 'two age counters: add {R}{R}');
   assert.ok(s.battlefield.includes(find(s, 'Braid of Fire')));
 });
+
+test('ChangeCombatants: Misleading Signpost makes an attacker attack another player', () => {
+  let s = table([{ battlefield: ['Grizzly Bears'] }, { hand: ['Misleading Signpost'], battlefield: lands('Island', 4) }, {}], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears');
+  for (let i = 0; i < 10 && !s.combat?.attackers[gb]; i++) s = s.decision?.ask.kind === 'attackers' ? answer(s, [{ id: gb, target: 'p1' }]) : s.decision ? answerDefault(s) : pass(s);
+  for (let i = 0; i < 4 && s.turn.priority !== 1; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.turn.step, 'attackers');
+  s = act(s, 1, { type: 'cast', id: find(s, 'Misleading Signpost', 'hand') });
+  for (let i = 0; i < 10 && s.combat?.attackers[gb]?.target === 'p1'; i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.kind === 'yesno' ? answer(s, true) : q.options?.includes(gb) ? answer(s, [gb]) : q.options?.includes('p2') ? answer(s, ['p2']) : answerDefault(s);
+  }
+  assert.equal(s.combat.attackers[gb].target, 'p2');
+});

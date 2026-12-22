@@ -23,7 +23,7 @@ export function canAttack(s, o) {
 }
 
 /** What the active player's creatures can attack: opponents and their planeswalkers and battles (802.1). */
-const attackTargets = (s, a) => [...opponents(s, a).map(playerRef),
+export const attackTargets = (s, a) => [...opponents(s, a).map(playerRef),
   ...s.battlefield.filter(id => { const o = s.objs[id], c = ch(s, o); return is(c, 'Battle') ? (o.protector ?? o.ctrl) !== a : o.ctrl !== a && is(c, 'Planeswalker'); })]; // 310.9b: not by its protector; a Siege by its controller
 
 /** 508.4: a creature put onto the battlefield attacking; its controller chooses what it attacks. It was never declared (no "attacks" triggers). */

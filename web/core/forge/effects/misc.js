@@ -9,7 +9,7 @@ import { ask, Illegal } from '../../ask.js';
 import { ch, is, log, newObj, opponents, living, apnap, nextSeat, STEPS, thisTurn } from '../../state.js';
 import { leave } from '../../sba.js';
 import { phaseOut, removeFromCombat, move, vanish, hooks as zoneHooks } from '../../zones.js';
-import { enterAttacking } from '../../combat.js';
+import { enterAttacking, attackTargets } from '../../combat.js';
 import { modOf, tapSick, playerStatics } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
 import { int } from '../../rng.js';
@@ -1013,4 +1013,12 @@ effect('EndTurn', [], s => {
   s.combat = null; // 723.1b
   Object.assign(s.turn, { queue: [], added: [], resume: STEPS.indexOf('cleanup'), ending: true }); // 723.1d: no one gets priority; also no added phases
   log(s, 'Der Zug endet.');
+});
+
+/** "You may reselect which player or planeswalker target attacking creature is attacking" (Misleading Signpost). */
+effect('ChangeCombatants', ['Attacking'], (s, sa, p) => {
+  for (const id of affectedObjects(s, sa, p)) {
+    const a = s.combat?.attackers[id], opts = a ? attackTargets(s, s.objs[id].ctrl) : [];
+    if (opts.length > 1) a.target = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `Was greift ${ch(s, s.objs[id]).name} jetzt an?`, options: opts, min: 1, max: 1, card: id, default: [a.target] })[0];
+  }
 });
