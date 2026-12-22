@@ -100,6 +100,7 @@ export function move(s, id, to, opts = {}) {
   n.entered = [s.turn?.n, o.zone]; // "entered … this turn"
   if (s.turn) (thisTurn(s).moved ||= []).push([n.id, o.zone, to]); // Count$ThisTurnEntered (read via LKI once it moved on)
   if (to === 'exile' && opts.by != null) n.exiledWith = opts.by; // 406.6: exiled with that source
+  if (to === 'exile' && opts.exiler != null) n.exiler = opts.exiler; // the player who exiled it ("cards they exiled with Shared Fate")
   if (o.copy) { if (to === 'battlefield') n.token = true; else n.copy = true; } // 608.3f; elsewhere it ceases to exist (704.5e)
   if (to === 'battlefield') { Object.assign(n, { tapped: !!opts.tapped, since: s.turn.n, damage: 0 }, opts.carry, s.resolving && { via: s.resolving }); n.counters = entryCounters(s, n); } // after carry: compleated reads it
   if (n.extraCounters) { for (const [k, v] of Object.entries(n.extraCounters)) n.counters[k] = (n.counters[k] || 0) + v; delete n.extraCounters; } // "enters with additional counters" (614.1c)

@@ -422,7 +422,7 @@ export function altCostUsable(s, seat, id, st) {
 // MayPlayDontGrantZonePermissions$ (dontGrant): only changes the cost of a spell castable from its zone anyway ("you may pay {0} rather than …")
 export function playPermission(s, seat, id, active = activeStatics(s, 'Continuous'), dontGrant = false) {
   const zone = s.objs[id]?.zone, used = thisTurn(s).mayPlayed || {};
-  const who = x => { const m = x.st.MayPlayPlayer; return !m ? x.sa.ctrl === seat : m === 'CardOwner' ? s.objs[id].owner === seat : m === 'Player' ? true : /^(ActivePlayer|Player\.Active)$/.test(m) ? s.turn.active === seat : valid(s, playerRef(seat), m, x.sa); }; // who may play it (Aluren: any player); shortcut: "Exiler" (Shared Fate) matches nobody, track who exiled a card when it matters
+  const who = x => { const m = x.st.MayPlayPlayer; return !m ? x.sa.ctrl === seat : m === 'CardOwner' ? s.objs[id].owner === seat : m === 'Exiler' ? s.objs[id].exiler === seat : m === 'Player' ? true : /^(ActivePlayer|Player\.Active)$/.test(m) ? s.turn.active === seat : valid(s, playerRef(seat), m, x.sa); }; // who may play it (Aluren: any player; Exiler: who exiled it with Dig, Shared Fate)
   return [...active, ...ownStatics(s, id, 'Continuous')].find(x => x.st.MayPlay === 'True' && who(x) && (x.st.MayPlayDontGrantZonePermissions === 'True') === dontGrant
     && (x.st.AffectedZone || '').split(',').some(z => z.toLowerCase() === zone) && valid(s, id, x.st.Affected, x.sa)
     && !(x.st.MayPlayLimit && (used[permKey(x)] || 0) >= +x.st.MayPlayLimit)) || null;

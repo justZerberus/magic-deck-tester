@@ -6706,3 +6706,24 @@ test('blocks: DeclaresAttackers (Master Warcraft: you choose which creatures att
   s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
   assert.equal(s.combat.attackers[find(s, 'Grizzly Bears')].target, 'p1');
 });
+
+test('blocks: DigUntil OptionalFoundMove (Songbirds\' Blessing: you may put the Aura onto the battlefield, else into your hand)', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', "Songbirds' Blessing"], library: ['Island', 'Pacifism', 'Forest'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Grizzly Bears')].since = 0;
+  s.objs[find(s, "Songbirds' Blessing")].attachedTo = find(s, 'Grizzly Bears');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'yesno') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, false);
+  assert.ok(find(s, 'Pacifism', 'hand'));
+  assert.equal(ch(s, s.objs[s.players[0].library.at(-1)]).name, 'Island', 'the rest to the bottom');
+});
+
+test('blocks: Dig DefinedExiler (Shared Fate: draws exile an opponent\'s top card, which the exiler may play)', () => {
+  let s = table([{ battlefield: ['Shared Fate'], library: lands('Island', 3) }, { library: ['Forest', 'Mountain'] }], { step: 'main1' });
+  draw(s, 0); // a replacement, no stack: still main phase 1
+  const forest = s.exile[0]; // face down: no name
+  assert.equal(s.objs[forest].exiler, 0);
+  assert.ok(legalActions(s, 0).some(a => a.type === 'play' && a.id === forest), 'you may play the card you exiled');
+  assert.ok(!legalActions(s, 1).some(a => a.id === forest));
+});

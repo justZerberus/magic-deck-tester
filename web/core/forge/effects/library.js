@@ -1,9 +1,9 @@
 // Looking at and rearranging the top of a library: Scry (701.22), Surveil (701.25), Dig ("look at the top N cards"),
 // RearrangeTopOfLibrary, PeekAndReveal. Reordering inside the library is not a zone change (ids stay).
 import { effect, affectedPlayers, affectedObjects } from '../ability.js';
-import { amount, valid, ZONES } from '../eval.js';
+import { amount, valid, defined, ZONES } from '../eval.js';
 import { move, obj, hooks as zoneHooks } from '../../zones.js';
-import { shuffleLibrary, addCounters } from '../../ops.js';
+import { shuffleLibrary, addCounters, isPlayerRef, seatOf } from '../../ops.js';
 import { shuffle } from '../../rng.js';
 import { ask } from '../../ask.js';
 import { ch, is, log } from '../../state.js';
@@ -43,8 +43,10 @@ effect('Surveil', ['Amount', 'Defined'], (s, sa, p) => { // 701.25a
   }
 });
 
+/** Who exiles with Dig (DefinedExiler$ ReplacedPlayer, Shared Fate), you by default. ForceReveal$ (who looks) changes nothing here: Dig shows the cards to nobody in particular. */
+const exiler = (s, sa, p) => { const r = p.DefinedExiler ? defined(s, sa, p.DefinedExiler).find(isPlayerRef) : null; return r != null ? seatOf(r) : sa.ctrl; };
 effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
-  'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed'], (s, sa, p) => dig(s, sa, p));
+  'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed'], (s, sa, p) => dig(s, sa, p));
 /** "You may put a creature card and/or a land card from among them into your hand": at most one card for each ChangeValid$ part; each player picks their own. */
 effect('DigMultiple', ['DigNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Reveal', 'Defined', 'Optional', 'RestRandomOrder', 'SourceZone'], (s, sa, p) => dig(s, sa, p, true));
 const assignable = (s, sa, ids, parts) => !ids.length || parts.some((v, i) => valid(s, ids[0], v, sa) && assignable(s, sa, ids.slice(1), parts.filter((_, j) => j !== i)));
@@ -67,7 +69,7 @@ function dig(s, sa, p, multi = false) {
     const dest = ZONES[p.DestinationZone || 'Hand'], moved = [];
     for (const id of pick) {
       if (dest === 'library') { place(s, seat, [id], (p.LibraryPosition ?? '-1') === '-1' ? 'bottom' : 'top'); continue; } // Forge: bottom unless given
-      const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src, faceDown: p.ExileFaceDown === 'True' && dest === 'exile' ? '@facedown' : undefined, lookers: p.WithMayLook === 'True' ? [sa.ctrl] : undefined }); // 406.3
+      const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src, exiler: exiler(s, sa, p), faceDown: p.ExileFaceDown === 'True' && dest === 'exile' ? '@facedown' : undefined, lookers: p.WithMayLook === 'True' ? [sa.ctrl] : undefined }); // 406.3
       if (o) moved.push(o.id);
     }
     if (p.RememberChanged || p.RememberMovedToZone === '1') sa.remembered.push(...moved);

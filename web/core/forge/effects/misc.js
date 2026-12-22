@@ -184,7 +184,7 @@ effect('NameCard', ['Defined', 'ValidCards', 'ValidDescription', 'AtRandom', 'Ch
   log(s, `${pl.name} nennt ${name}`);
 });
 
-effect('ChoosePlayer', ['Defined', 'Choices', 'RememberChosen', 'ChoiceTitle', 'Random'], (s, sa, p) => {
+effect('ChoosePlayer', ['Defined', 'Choices', 'RememberChosen', 'ChoiceTitle', 'Random', 'DontNotify'], (s, sa, p) => { // DontNotify: Forge's message to the others
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
   const opts = living(s).map(playerRef).filter(r => !p.Choices || valid(s, r, p.Choices, sa));
   if (!opts.length) return;
