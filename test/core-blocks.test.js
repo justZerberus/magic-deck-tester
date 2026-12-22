@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
 import { ch, thisTurn, hasKw } from '../web/core/state.js';
-import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill, sacrifice, createToken, attach, protectedFrom } from '../web/core/ops.js';
+import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill, sacrifice, createToken, attach, protectedFrom, tap } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { sba } from '../web/core/sba.js';
 import { valid, amount, defined, conditionsHold } from '../web/core/forge/eval.js';
@@ -6726,4 +6726,28 @@ test('blocks: Dig DefinedExiler (Shared Fate: draws exile an opponent\'s top car
   assert.equal(s.objs[forest].exiler, 0);
   assert.ok(legalActions(s, 0).some(a => a.type === 'play' && a.id === forest), 'you may play the card you exiled');
   assert.ok(!legalActions(s, 1).some(a => a.id === forest));
+});
+
+test('blocks: Milled per card (Glowing One), Taps Attacker False (Verity Circle), AttackersDeclaredOneTarget ValidAttackersAmount (Horn of the Mark)', () => {
+  let s = table([{ battlefield: ['Glowing One'] }, { library: ['Grizzly Bears', 'Llanowar Elves', 'Forest'] }], { step: 'main1' });
+  mill(s, 1, 3);
+  s = drain(s);
+  assert.equal(s.players[0].life, 42, 'two nonland cards');
+
+  s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant'] }, { battlefield: ['Verity Circle'], library: lands('Island', 5) }], { step: 'main1' });
+  for (const id of s.battlefield) s.objs[id].since = 0;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+  for (let i = 0; i < 10 && s.turn.step === 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].hand.length, 0, 'tapped as an attacker: no card');
+  tap(s, find(s, 'Hill Giant'));
+  s = resolve(pass(s)); // the trigger waits for the next priority
+  assert.equal(s.players[1].hand.length, 1, 'tapped otherwise: a card');
+
+  s = table([{ battlefield: ['Horn of the Mark', 'Grizzly Bears', 'Hill Giant'] }, {}, {}], { step: 'main1' });
+  for (const id of s.battlefield) s.objs[id].since = 0;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }, { id: find(s, 'Hill Giant'), target: 'p2' }]);
+  s = resolve(s);
+  assert.ok(!s.log.some(l => /Auslöser: Horn of the Mark/.test(l)), 'one creature at each player: no trigger');
 });

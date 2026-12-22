@@ -88,9 +88,10 @@ mode('AttackersDeclared', ['AttackingPlayer', 'ValidAttackers', 'AttackedTarget'
   if (t.ValidAttackersAmount && !CMP[t.ValidAttackersAmount.slice(0, 2)](att.length, +t.ValidAttackersAmount.slice(2))) return null; // "attacks you with two or more creatures"
   return att.length ? { Attackers: att, AttackingPlayer: [playerRef(ev.player)], AttackedTarget: [...new Set(idx.map(i => ev.targets[i]))], Amount: att.length } : null;
 });
-mode('AttackersDeclaredOneTarget', ['AttackingPlayer', 'ValidAttackers', 'AttackedTarget'], 'AttackersDeclaredOneTarget', (s, t, ev, ctx) => { // "whenever you attack a player": once for each player, planeswalker or battle attacked
+mode('AttackersDeclaredOneTarget', ['AttackingPlayer', 'ValidAttackers', 'AttackedTarget', 'ValidAttackersAmount'], 'AttackersDeclaredOneTarget', (s, t, ev, ctx) => { // "whenever you attack a player": once for each player, planeswalker or battle attacked
   if (!v(s, playerRef(ev.player), t.AttackingPlayer, ctx) || !v(s, ev.target, t.AttackedTarget, ctx)) return null;
   const att = ev.attackers.filter(a => v(s, a, t.ValidAttackers, ctx));
+  if (t.ValidAttackersAmount && !CMP[t.ValidAttackersAmount.slice(0, 2)](att.length, +t.ValidAttackersAmount.slice(2))) return null; // "two or more creatures you control attack a player" (Horn of the Mark)
   return att.length ? { Attackers: att, AttackingPlayer: [playerRef(ev.player)], AttackedTarget: [ev.target], Amount: att.length } : null;
 });
 mode('CommitCrime', ['ValidPlayer'], 'CommitCrime', (s, t, ev, ctx) => v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
@@ -152,6 +153,7 @@ mode('MilledAll', ['ValidPlayer', 'ValidCard'], 'MilledAll', (s, t, ev, ctx) => 
   const ms = ev.mills.filter(m => v(s, playerRef(m.player), t.ValidPlayer, ctx) && v(s, m.card, t.ValidCard, ctx));
   return ms.length ? { Cards: ms.map(m => m.card), Player: [...new Set(ms.map(m => playerRef(m.player)))], Amount: ms.length } : null;
 });
+mode('Milled', ['ValidPlayer', 'ValidCard'], 'MilledOne', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null)); // Glowing One
 mode('MilledOnce', ['ValidPlayer', 'ValidCard'], 'MilledOnce', (s, t, ev, ctx) => {
   const ids = ev.cards.filter(id => v(s, id, t.ValidCard, ctx));
   return ids.length && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Cards: ids, Player: [playerRef(ev.player)], Amount: ids.length } : null;
@@ -215,7 +217,7 @@ mode('CounterPlayerAddedAll', ['ValidObject', 'ValidSource'], 'CounterAdded', (s
   ? { Object: [ev.card], Amount: ev.amount, Source: [playerRef(ev.by)] } : null));
 mode('UnlockDoor', ['ValidPlayer', 'ValidCard', 'ThisDoor'], 'UnlockDoor', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && v(s, ev.card, t.ValidCard, ctx) && (t.ThisDoor !== 'True' || t.Door === ev.door) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null)); // 709.5h
 mode('FullyUnlock', ['ValidPlayer', 'ValidCard'], 'FullyUnlock', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null)); // 709.5i
-mode('LandPlayed', ['ValidCard', 'ValidSA', 'Origin'], 'LandPlayed', (s, t, ev, ctx) => (inZones(t.Origin, ev.origin) && v(s, ev.card, t.ValidCard, ctx) && v(s, ev.card, t.ValidSA?.replace(/^SpellAbility\b/, 'Card'), ctx) ? { Card: [ev.card] } : null));
+mode('LandPlayed', ['ValidCard', 'ValidSA', 'Origin', 'ValidActivatingPlayer'], 'LandPlayed', (s, t, ev, ctx) => (inZones(t.Origin, ev.origin) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && v(s, ev.card, t.ValidCard, ctx) && v(s, ev.card, t.ValidSA?.replace(/^SpellAbility\b/, 'Card'), ctx) ? { Card: [ev.card] } : null));
 mode('TokenCreated', ['ValidToken', 'ValidPlayer'], 'TokenCreated', (s, t, ev, ctx) => (v(s, ev.card, t.ValidToken, ctx) && (!t.ValidPlayer || (s.objs[ev.card] && v(s, playerRef(s.objs[ev.card].ctrl), t.ValidPlayer, ctx))) ? { Card: [ev.card] } : null));
 mode('Exerted', ['ValidCard', 'ValidPlayer'], 'Exerted', (s, t, ev, ctx) => // 701.43
   (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
@@ -228,7 +230,9 @@ mode('BecomesTarget', ['ValidTarget', 'ValidSource', 'SourceType', 'FirstTime', 
 mode('CounterRemoved', ['ValidCard', 'CounterType', 'NewCounterAmount'], 'CounterRemoved', (s, t, ev, ctx) => // once per counter (ops.js removeCounters)
   v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) && (t.NewCounterAmount == null || +t.NewCounterAmount === ev.left) ? { Card: [ev.card] } : null);
 mode('ManaExpend', ['Amount', 'Player'], 'ManaExpend', (s, t, ev, ctx) => (ev.before < +t.Amount && ev.after >= +t.Amount && v(s, playerRef(ev.player), t.Player, ctx) ? { Player: [playerRef(ev.player)] } : null)); // 700.14 "whenever you expend 4"
-mode('Taps', ['ValidCard'], 'Taps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
+// shortcut: ValidActivatingPlayer$ reads the tapped permanent's controller (who taps it nearly always), upgrade if a card taps others' permanents for a Taps trigger
+mode('Taps', ['ValidCard', 'Attacker', 'ValidActivatingPlayer'], 'Taps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (t.Attacker == null || (t.Attacker === 'True') === !!ev.attacker)
+  && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) ? { Card: [ev.card] } : null)); // Attacker$ False: "if it isn't being declared as an attacker" (Verity Circle)
 mode('Untaps', ['ValidCard'], 'Untaps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('Unattached', ['ValidAttachment', 'ValidObject'], 'Unattached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidAttachment, ctx) && v(s, ev.object, t.ValidObject, ctx) ? { Attach: [ev.attachment], Object: [ev.object], Card: [ev.object] } : null));
 mode('Attached', ['ValidSource', 'ValidTarget'], 'Attached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidSource, ctx) && v(s, ev.object, t.ValidTarget, ctx) ? { Source: [ev.attachment], Target: [ev.object] } : null));
@@ -361,6 +365,7 @@ function collectNow(s) {
     events.push({ type: 'DiscardedAll', player, cards: events.filter(e => e.type === 'Discarded' && e.player === player).map(e => e.id) });
   const milled = events.filter(e => e.type === 'Milled'); // "whenever one or more cards are milled" (same batch shortcut)
   if (milled.length) events.push({ type: 'MilledAll', mills: milled.flatMap(e => e.cards.map(card => ({ card, player: e.player }))) });
+  for (const e of milled) for (const card of e.cards) events.push({ type: 'MilledOne', player: e.player, card }); // "whenever a player mills a nonland card": once per card
   for (const player of new Set(milled.map(e => e.player))) events.push({ type: 'MilledOnce', player, cards: milled.filter(e => e.player === player).flatMap(e => e.cards) }); // "a player mills one or more …": once per player
   const of = type => events.filter(e => e.type === type); // more "one or more …" batches (same batch shortcut)
   if (of('TokenCreated').length) events.push({ type: 'TokenCreatedOnce', cards: of('TokenCreated').map(e => e.card) });

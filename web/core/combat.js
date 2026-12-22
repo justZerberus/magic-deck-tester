@@ -88,7 +88,7 @@ export function declareAttackers(s) {
       : v.length > max ? `Höchstens ${max} Angreifer`
       : Object.entries(caps).some(([t, n]) => v.filter(x => String(x.target) === t).length > n) ? 'Zu viele Angreifer gegen diesen Spieler'
       : v.length < max && must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich' : null) }).filter(Boolean);
-  const mark = s.events.length, tapAll = () => decl.filter(d => !hasKw(ch(s, s.objs[d.id]), 'Vigilance')).map(d => (tap(s, +d.id), +d.id)); // 508.1f
+  const mark = s.events.length, tapAll = () => decl.filter(d => !hasKw(ch(s, s.objs[d.id]), 'Vigilance')).map(d => (tap(s, +d.id, true), +d.id)); // 508.1f
   let tapped = tapAll();
   if (!payAttackTaxes(s, a, decl)) { // 508.1h: not paid, undone; the others attack
     for (const id of tapped) s.objs[id].tapped = false;
