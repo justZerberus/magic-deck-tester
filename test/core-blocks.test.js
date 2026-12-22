@@ -8366,3 +8366,14 @@ test('Saddle (702.171): The Gitrog becomes saddled; the creature that saddled it
   assert.ok(valid(s, g, 'Card.IsSaddled', { ctrl: 0, src: g, svars: {} }));
   assert.ok(valid(s, gb, 'Creature.SaddledThisTurn', { ctrl: 0, src: g, svars: {} }));
 });
+
+test('ConditionPresent2: Banishing Slash makes a Samurai only with an artifact and an enchantment', () => {
+  const run = extra => {
+    let s = table([{ hand: ['Banishing Slash'], battlefield: ['Plains', 'Plains', 'Sol Ring', ...extra] }, { battlefield: ['Glorious Anthem'] }], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Banishing Slash', 'hand') });
+    for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.options?.includes(find(s, 'Glorious Anthem')) ? answer(s, [find(s, 'Glorious Anthem')]) : answerDefault(s)) : pass(s);
+    return s.battlefield.filter(id => s.objs[id].token).length;
+  };
+  assert.equal(run([]), 0);
+  assert.equal(run(['Ghostly Prison']), 1);
+});

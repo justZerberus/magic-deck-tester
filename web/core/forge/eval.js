@@ -913,6 +913,7 @@ export function conditionsHold(s, sa, p) {
     if (!compare(s, sa, n, p.ConditionCompare ?? p.PresentCompare ?? (p.ConditionNotPresent != null ? 'EQ0' : 'GE1'))) return false;
   }
   if (p.IsPresent2 != null && !compare(s, sa, present(s, sa, p.IsPresent2, p.PresentZone2, p.PresentPlayer2 === 'You' ? sa.ctrl : null), p.PresentCompare2 ?? 'GE1')) return false; // a second "if you control …"
+  if (p.ConditionPresent2 != null && !compare(s, sa, present(s, sa, p.ConditionPresent2, p.ConditionZone2, null), p.ConditionCompare2 ?? 'GE1')) return false; // "… and if it's saddled" (Switchgrass Grazer)
   if (p.ConditionOptionalPaid != null && !!obj(s, sa.src)?.optionalPaid !== (p.ConditionOptionalPaid === 'True')) return false;
   for (const k of FLAGS) if (p[k] === 'True' && !NAMED[k](s, sa)) return false;
   if (p.Condition) {
@@ -921,7 +922,7 @@ export function conditionsHold(s, sa, p) {
   }
   return true;
 }
-const CONDS = ['ConditionOpponentTurn', 'ConditionOptionalPaid', 'ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
+const CONDS = ['ConditionOpponentTurn', 'ConditionOptionalPaid', 'ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionPresent2', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
 support(...['trig', 'static', 'api'].flatMap(k => ['CheckSecondSVar', 'SecondSVarCompare', 'CheckThirdSVar', 'ThirdSVarCompare', 'CheckFourthSVar', 'FourthSVarCompare'].map(p => `${k}:*.${p}`)));
 support(...['trig', 'static', 'api'].flatMap(k => [`${k}:*.PresentPlayer`, `${k}:*.PresentPlayer2`]));
 support('valid:ChosenMode#', 'count:TriggerObjectsCurrentCastSpells.Valid', 'valid:OpponentOf', 'valid:NonChosenPlayer', 'trig:*.ActiveZones', 'trig:*.LifeTotal', 'trig:*.LifeAmount', 'static:*.LifeTotal', 'static:*.LifeAmount', 'count:RememberedNumber', 'trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'IsPresent2', 'PresentCompare2', 'PresentZone2'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
