@@ -314,6 +314,7 @@ function playerMatch(s, seat, sa, head, props) {
     else if (pr.startsWith('wasDealtCombatDamageThisTurnBy ')) { const [, v, c] = pr.split(' '), n = new Set(damageTo(s, playerRef(seat)).filter(d => d[2] && valid(s, d[0], v, sa)).map(d => String(d[0]))).size; if (!CMP[c.slice(0, 2)](n, amount(s, sa, c.slice(2)))) return false; } // sources of that quality that dealt it combat damage
     else if (pr === 'wasDealtCombatDamageThisTurnBySource') { if (!damageTo(s, playerRef(seat)).some(d => d[2] && String(d[0]) === String(sa.src))) return false; } // Steel Hellkite
     else if (pr === 'wasDealtNonCombatDamageThisTurn') { if (!damageTo(s, playerRef(seat)).some(d => !d[2])) return false; }
+    else if (pr === 'Owner') { if (obj(s, sa.src)?.owner !== seat) return false; } // "Activator$ Player.Owner"
     else if (pr === 'EnchantedController') { const at = s.objs[sa.src]?.attachedTo; if (at == null || isPlayerRef(at) || s.objs[at]?.ctrl !== seat) return false; }
     else if (pr === 'EnchantedBy') { if (s.objs[sa.src]?.attachedTo !== `p${seat}`) return false; } // an Aura with enchant player
     else if (pr === 'withMoreLandsThanYou') { const lands = q => s.battlefield.filter(id => s.objs[id].ctrl === q && is(ch(s, s.objs[id]), 'Land')).length; if (!(lands(seat) > lands(sa.ctrl))) return false; } // Cartographer's Hawk

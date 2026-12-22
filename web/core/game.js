@@ -344,7 +344,7 @@ function openingHandActions(s, seat) {
     execute(s, runtime(s, { src: id, ctrl: seat, def: o.def, face: o.face, ability: true }), tree);
   }
 }
-support('kw:MayEffectFromOpeningHand');
+support('kw:MayEffectFromOpeningHand', 'api:*.Activator'); // Activator$: activatable()
 
 function keepDefault(s, seat, mulls) {
   const lands = s.players[seat].hand.filter(id => is(ch(s, s.objs[id]), 'Land')).length;
@@ -882,8 +882,9 @@ function loyaltyLimit(s, o) {
   return (sts.some(({ st }) => st.Twice === 'True') ? 2 : 1) + sts.reduce((n, { st }) => n + (+st.Additional || 0), 0);
 }
 function activatable(s, seat, o, x) {
-  if (o.zone === 'battlefield' ? o.ctrl !== seat : o.owner !== seat) return false;
   const p = x.params;
+  if (p.Activator ? !(o.zone === 'battlefield' && valid(s, playerRef(seat), p.Activator.replace(/\.$/, ''), { ctrl: o.ctrl, src: o.id, svars: {} })) // 602.2: "any player may activate this ability"
+    : o.zone === 'battlefield' ? o.ctrl !== seat : o.owner !== seat) return false;
   if (cantActivate(s, seat, o.id, p) || splitSecond(s)) return false; // 602.5, 702.61a
   if ((p.SorcerySpeed || p.Planeswalker) && !sorceryTime(s, seat)) return false; // 602.5d, 606.3
   if (p.Planeswalker && (o.activated || 0) >= loyaltyLimit(s, o)) return false; // 606.3
@@ -1569,9 +1570,8 @@ function actionsOf(s, seat) {
   for (const id of s.battlefield) for (const door of safe(() => unlockable(s, seat, s.objs[id])) || []) out.push({ type: 'unlock', id, door, label: `${def(s.objs[id].def).faces[door].name} aufschließen ({${def(s.objs[id].def).faces[door].cost.join('}{')}})` });
   for (const id of s.battlefield) { const up = s.objs[id].hidden && safe(() => unmorphable(s, seat, s.objs[id])); if (up) out.push({ type: 'turnUp', id, label: `${def(s.objs[id].hidden.def).name} aufdecken (${up.cost})` }); }
   for (const id of [...s.battlefield, ...p.hand, ...p.graveyard]) { // abilities of cards in hand/graveyard: ActivationZone$
-    const o = s.objs[id];
-    if (o.zone === 'battlefield' && o.ctrl !== seat) continue;
-    for (const x of activatedAbilities(s, o)) {
+    const o = s.objs[id], theirs = o.zone === 'battlefield' && o.ctrl !== seat;
+    for (const x of theirs ? activatedAbilities(s, o).filter(x => x.params.Activator) : activatedAbilities(s, o)) {
       const label = `${ch(s, o).name}: ${x.params.SpellDescription || x.params.AB}`;
       if (safe(() => activatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, label, ...(x.mana && { mana: true }) });
       else if (gapsAt(o, o.face || 0, x.ab).length && safe(() => manualActivatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, manual: true, label: `${label} (von Hand)` });

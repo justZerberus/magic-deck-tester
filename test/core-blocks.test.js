@@ -5805,3 +5805,15 @@ test('blocks: TriggerObjectsCards$CardPower: The Skullspore Nexus counts the tot
   const t = s.battlefield.map(id => ch(s, s.objs[id])).find(c => c.subtypes.includes('Fungus'));
   assert.deepEqual([t?.p, t?.t], [8, 8], '4 + 3 with the Anthem, then the Anthem pumps the token: 7/7 + 1');
 });
+
+test('blocks: Activator$ Player (602.2): an opponent activates Xantcha; its controller loses 2 life, the activator draws', () => {
+  let s = table([{ battlefield: ['Xantcha, Sleeper Agent'] }, { battlefield: lands('Island', 3), library: ['Island'] }], { step: 'main1' });
+  s.turn.active = 1; s.turn.priority = 1;
+  const a = legalActions(s, 1).find(a => a.type === 'activate' && a.id === find(s, 'Xantcha, Sleeper Agent'));
+  assert.ok(a, 'offered to the opponent');
+  assert.equal(legalActions(s, 1).filter(x => x.type === 'activate' && x.id === find(s, 'Xantcha, Sleeper Agent')).length, 1, 'only that ability');
+  const hand = s.players[1].hand.length;
+  s = drain(act(s, 1, a));
+  assert.equal(s.players[0].life, 38, "Xantcha's controller");
+  assert.equal(s.players[1].hand.length, hand + 1, 'the activator draws');
+});
