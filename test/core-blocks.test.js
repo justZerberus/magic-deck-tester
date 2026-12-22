@@ -5600,3 +5600,17 @@ test('blocks: ripple (702.60a; Thrumming Stone): reveal the top four, cast those
   assert.equal(ch(s, s.objs[s.players[0].library[0]]).name, 'Plains', 'the fifth card stays on top');
   assert.deepEqual(s.players[0].library.slice(1).map(id => ch(s, s.objs[id]).name).sort(), ['Forest', 'Island'], 'the rest on the bottom');
 });
+
+test('blocks: TopOfLibraryCMC, ChosenCard$CardManaCost, DefendingPlayer, LostLifeThisTurn; Titan\'s Presence compares with the revealed card', () => {
+  let s = table([{ hand: ["Titan's Presence", 'Wurmcoil Engine'], battlefield: ['Bane of Bala Ged', ...lands('Wastes', 3)], library: ['Lightning Bolt'] }, { battlefield: ['Grizzly Bears'] }, {}], { step: 'main1' });
+  const bane = find(s, 'Bane of Bala Ged'), sa = { ctrl: 0, src: bane, svars: {} };
+  assert.equal(amount(s, sa, 'Count$TopOfLibraryCMC'), 1, 'Counterbalance');
+  assert.equal(amount(s, { ...sa, chosen: { cards: [find(s, 'Wurmcoil Engine')] } }, 'ChosenCard$CardManaCost'), 6, 'Stinging Study');
+  s.combat = { attackers: { [bane]: { target: 'p2' } } };
+  assert.deepEqual(defined(s, sa, 'DefendingPlayer'), ['p2']);
+  s.combat = null;
+  loseLife(s, 1, 2);
+  assert.ok(valid(s, 'p1', 'Opponent.LostLifeThisTurn', sa) && !valid(s, 'p2', 'Opponent.LostLifeThisTurn', sa), 'Papalymo Totolymo');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, "Titan's Presence") }));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')]?.zone ?? 'exile', 'exile', 'power 2 <= revealed power 6: exiled');
+});

@@ -753,6 +753,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   if (sa.tapped) so.tapped = sa.tapped;
   if (sa.returned) so.returned = sa.returned;
   if (sa.collected) so.collected = sa.collected;
+  if (sa.revealed) so.revealed = sa.revealed;
 }
 
 /** 601.2f: the cost minus n generic mana (never below zero). */
@@ -1366,7 +1367,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
           if (part.kind === 'Sac') { sacrifice(s, id); if (sa) (sa.sacrificed ||= []).push(id); } // old id stays readable via LKI
           else if (part.kind === 'Exile' || part.kind === 'ExileFromHand' || part.kind === 'ExileFromGrave' || part.kind === 'ExileAnyGrave') { move(s, id, 'exile'); if (sa) (sa.exiled ||= []).push(id); } // "the exiled creature's mana value" (Food Chain), via LKI
           else if (part.kind === 'ExiledMoveToGrave') move(s, id, 'graveyard');
-          else if (part.kind === 'Reveal') log(s, `${s.players[seat].name} deckt ${ch(s, s.objs[id]).name} auf`);
+          else if (part.kind === 'Reveal') { log(s, `${s.players[seat].name} deckt ${ch(s, s.objs[id]).name} auf`); if (sa) (sa.revealed ||= []).push(id); } // "the revealed card's power" (Titan's Presence)
           else if (part.kind === 'Return') { if (sa) (sa.returned ||= []).push({ id, target: s.combat?.attackers[id]?.target }); move(s, id, 'hand'); } // ninjutsu: what it attacked
           else if (part.kind === 'Discard') { discard(s, id); if (sa) (sa.discarded ||= []).push(id); } // "if the discarded card wasn't a land card"
           else if (part.kind === 'untapYType') untap(s, id);

@@ -313,6 +313,7 @@ function playerMatch(s, seat, sa, head, props) {
     else if (pr === 'wasDealtNonCombatDamageThisTurn') { if (!damageTo(s, playerRef(seat)).some(d => !d[2])) return false; }
     else if (pr === 'EnchantedController') { const at = s.objs[sa.src]?.attachedTo; if (at == null || isPlayerRef(at) || s.objs[at]?.ctrl !== seat) return false; }
     else if (pr === 'EnchantedBy') { if (s.objs[sa.src]?.attachedTo !== `p${seat}`) return false; } // an Aura with enchant player
+    else if (pr === 'LostLifeThisTurn') { if (!(p.lostLife > 0)) return false; } // Papalymo Totolymo
     else if (pr === 'attackedBySourceThisTurn') { if (!(thisTurn(s).attacked || []).some(([id, , d]) => id === sa.src && d === seat)) return false; } // Angel of Destiny
     else if (pr === 'IsTriggerRemembered') { if (!(sa.remembered || []).includes(`p${seat}`)) return false; } // "at the beginning of that player's next end step" (a delayed trigger's remembered player)
     else if (pr === 'Allies') return false; // 810: no teams in free-for-all Commander
@@ -405,6 +406,7 @@ function definedOne(s, sa, d) {
     case 'TargetedOrController': return [...new Set(tg.map(r => toPlayer(s, r, 'Controller')).filter(Boolean))]; // a targeted player, or the controller of the targeted object
     case 'TargetedAndYou': return [...new Set([...tg, playerRef(sa.ctrl)])];
     case 'TopOfLibrary': return s.players[sa.ctrl].library.slice(0, 1);
+    case 'DefendingPlayer': return [...new Set(defenders(s, sa.src))].map(playerRef); // "defending player chooses" (Bane of Bala Ged)
     case 'Commander': return Object.values(s.objs).filter(o => !o.ability && !o.copy && !o.token && s.players[sa.ctrl].commanders.includes(o.card)).map(o => o.id); // 903.3: your commanders, wherever they are
     case 'Sacrificed': return [...(sa.sacrificed || [])]; // sacrificed as a cost (LKI)
     case 'DiscardedCards': return (sa.discarded || []).map(id => current(s, id)); // discarded as a cost, where they are now (Kogla and Yidaro)
@@ -462,7 +464,7 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSourceSAController', 'TriggeredSpellAbilityController',
   'ChosenCard', 'ChosenCardController', 'ChosenPlayer', 'NonRememberedController', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'ThisTargetedController', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'DirectRemembered', 'ParentTargetedController', 'TopOfLibrary', 'Commander', 'Sacrificed', 'Collected', 'Discarded', 'Convoked', 'Enchanted', 'Equipped', 'Player', 'Opponent', 'TriggeredCardOpponent'].map(d => `defined:${d}`));
 support('defined:ExiledCards', 'count:ExiledCards.Amount', 'count:ExiledCards.CardManaCost', 'defined:DiscardedCards', 'count:Enchanted.CardPower', 'count:Enchanted.CardToughness', 'count:Remembered.CardTypes', 'count:TargetedPlayer.Valid');
-support('defined:True'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
+support('defined:True', 'defined:DefendingPlayer', 'defined:TriggeredAttackedTarget', 'count:TopOfLibraryCMC', 'count:ChosenCard.CardManaCost', 'count:Revealed.CardPower', 'valid:LostLifeThisTurn'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
 
 /** "Count$Valid Creature.YouCtrl[$Fn]": how many match, or Fn over them (sum of power, greatest power, different names). */
 /** Attacking you or a planeswalker you control (506.2). */
@@ -597,6 +599,7 @@ function countBase(s, sa, e) {
       }
       case 'YouDescendedThisTurn': return descended(s, sa.ctrl);
       case 'OppGreatestLifeTotal': return Math.max(0, ...opponents(s, sa.ctrl).map(o => s.players[o].life)); // "an opponent with the most life"
+      case 'TopOfLibraryCMC': { const top = s.players[sa.ctrl].library[0]; return top == null ? 0 : view(s, s.objs[top]).cmc; } // Counterbalance
       case 'RememberedSize': return (sa.remembered || []).length + (sa.removedCounters || 0) + (sa.rememberedAmount ? 1 : 0); // Forge remembers each removed counter too (RememberRemoved$), and RememberAmount$'s number
       case 'ChosenNumber': return sa.chosenNumber ?? chosenOf(s, sa).number ?? 0;
       case 'YourStartingLife': return 40; // 903.7
@@ -670,8 +673,8 @@ function countBase(s, sa, e) {
   const zoneOf = what.match(/^CardsIn(Hand|Library|Graveyard)$/); // "TargetedPlayer$CardsInLibrary", "TargetedController$CardsInGraveyard"
   if (zoneOf && (kind === 'TargetedPlayer' || kind === 'TargetedController'))
     return defined(s, sa, kind).filter(isPlayerRef).reduce((n, r) => n + s.players[seatOf(r)][zoneOf[1].toLowerCase()].length, 0);
-  if (['Imprinted', 'ExiledWith', 'Sacrificed', 'Exiled', 'ExiledCards', 'Convoked', 'Discarded', 'DiscardedCards', 'Emerged', 'Collected', 'Enchanted'].includes(kind) && ['Amount', 'Valid', 'CardManaCost', 'CardPower', 'CardToughness'].includes(what)) { // "Imprinted$CardManaCost": of all of them
-    const refs = kind === 'Sacrificed' ? sa.sacrificed || [] : kind === 'Exiled' || kind === 'ExiledCards' ? sa.exiled || [] : kind === 'Discarded' || kind === 'DiscardedCards' ? sa.discarded || [] : kind === 'Emerged' ? obj(s, sa.src)?.emerged || [] : kind === 'Collected' ? sa.collected || [] : defined(s, sa, kind);
+  if (['Imprinted', 'ExiledWith', 'Sacrificed', 'Exiled', 'ExiledCards', 'Convoked', 'Discarded', 'DiscardedCards', 'Emerged', 'Collected', 'Enchanted', 'ChosenCard', 'Revealed'].includes(kind) && ['Amount', 'Valid', 'CardManaCost', 'CardPower', 'CardToughness'].includes(what)) { // "Imprinted$CardManaCost": of all of them
+    const refs = kind === 'Sacrificed' ? sa.sacrificed || [] : kind === 'Exiled' || kind === 'ExiledCards' ? sa.exiled || [] : kind === 'Discarded' || kind === 'DiscardedCards' ? sa.discarded || [] : kind === 'Emerged' ? obj(s, sa.src)?.emerged || [] : kind === 'Collected' ? sa.collected || [] : kind === 'Revealed' ? sa.revealed || [] : defined(s, sa, kind);
     if (what === 'Amount') return refs.length;
     if (what === 'Valid') return refs.filter(r => obj(s, r) && valid(s, r, arg.trim(), sa)).length;
     return refs.reduce((n, r) => n + cardStat(s, sa, [r], what), 0);
