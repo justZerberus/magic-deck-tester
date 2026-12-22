@@ -23,7 +23,7 @@ Unter **Mitgeliefert** stehen fünf Beispieldecks (Goblins, Landfall-Rampe, Neut
 
 **Am Spielfeld:**
 
-- Oben stehen die Gegner mit Leben, Gift, Commanderschaden (♛), Handkarten (✋) und Bibliothek (📚), darunter ihre bleibenden Karten. Unten liegt dein Spielfeld, ganz unten deine Hand. ◆ zeigt, wer Priorität hat, die Zeile unter dem Kopf das letzte Ereignis (antippen: Protokoll).
+- Oben stehen die Gegner mit Leben, Gift, Commanderschaden (♛), Handkarten (✋) und Bibliothek (📚), darunter ihre bleibenden Karten. 👑 Monarch, 💍 der Ring, 🎯 Initiative, 🏰 der aktuelle Raum im Dungeon. Unten liegt dein Spielfeld, ganz unten deine Hand. ◆ zeigt, wer Priorität hat, die Zeile unter dem Kopf das letzte Ereignis (antippen: Protokoll).
 - Karten, die du jetzt spielen kannst, sind markiert. Antippen zeigt die Karte und was du mit ihr tun kannst: Land spielen, wirken, Fähigkeit aktivieren, aussetzen, Mana erzeugen.
 - Die Regeln laufen automatisch: Segmente, Auslöser, zustandsbasierte Aktionen, Kampfschaden. Die App fragt nur, wenn du etwas entscheiden musst: Ziele (Spieler und Karten), Modi, X, Reihenfolge eigener Auslöser, „may“, Angreifer, Blocker, Schadensverteilung. Jeder Dialog ist mit einem Vorschlag vorbelegt. **Spielfeld ansehen** blendet ihn kurz aus, **Abbrechen** nimmt einen halb gewirkten Zauber zurück.
 - **Bezahlen:** Der Dialog zeigt die Kosten und schlägt vor, welche Manaquellen getappt werden. Tippe andere Quellen an, um den Vorschlag zu ändern. Wer das nicht will, schaltet es unter ☰ → Einstellungen ab.
