@@ -533,6 +533,12 @@ effect('FlipCoin', ['Flipper', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbil
 });
 
 /** 701.47a amass [type] N: with no Army, create a 0/0 black [type] Army token first; then N +1/+1 counters on an Army you control, which becomes a [type] too. */
+// 701.53a: create an Incubator token with N +1/+1 counters (111.10i); shortcut: the counters are put on right after it enters
+effect('Incubate', ['Amount', 'Times', 'Defined'], (s, sa, p) => {
+  for (const seat of affectedPlayers(s, sa, p, 'You')) for (let i = 0; i < amount(s, sa, p.Times ?? 1); i++)
+    for (const id of createTokens(s, [{ def: '@incubator_c_0_0_a_phyrexian', n: 1 }], seat)) addCounters(s, id, 'P1P1', amount(s, sa, p.Amount ?? 0));
+});
+
 effect('Amass', ['Type', 'Num', 'RememberAmass', 'Defined'], (s, sa, p) => {
   const [seat] = affectedPlayers(s, sa, p, 'You'), type = p.Type;
   if (seat == null) return;

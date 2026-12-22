@@ -133,7 +133,7 @@ export function def(k) {
     d = { key: k, name: sc.faces[0].name, mode: null, faces: sc.faces.map(f => faceDef(f, null)), colorIdentity: [] };
   } else if (k.startsWith('@')) {
     const block = db.tokens.get(k.slice(1));
-    if (block) { const sc = parseScript(block); d = { key: k, name: sc.faces[0].name.replace(/ Token$/, ''), token: true, mode: null, faces: sc.faces.map(f => faceDef(f, null)), colorIdentity: [] }; }
+    if (block) { const sc = parseScript(block); d = { key: k, name: sc.faces[0].name.replace(/ Token$/, ''), token: true, mode: sc.mode, faces: sc.faces.map(f => faceDef(f, null)), colorIdentity: [] }; }
   } else {
     const block = db.scripts.get(k), scry = db.scry[k];
     if (block) {

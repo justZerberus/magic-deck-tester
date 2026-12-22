@@ -5874,3 +5874,16 @@ test('blocks: TargetsWithSameCardType: Shifting Loyalties needs two permanents t
   s = drain(answer(s, [bears, find(s, 'Hill Giant')]));
   assert.equal(s.objs[bears].ctrl, 1);
 });
+
+test('blocks: incubate (701.53): Incubator tokens with counters, {2}: transform into a Phyrexian artifact creature', () => {
+  let s = table([{ hand: ['Glistening Dawn'], battlefield: lands('Forest', 6) }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Glistening Dawn') }));
+  const inc = s.battlefield.filter(id => ch(s, s.objs[id]).subtypes.includes('Incubator'));
+  assert.equal(inc.length, 2, 'twice');
+  assert.deepEqual(inc.map(id => s.objs[id].counters.P1P1), [6, 6], 'X = six lands');
+  s.objs[inc[0]].counters.P1P1 = 2; for (const id of s.battlefield) s.objs[id].tapped = false;
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === inc[0])));
+  const c = ch(s, s.objs[inc[0]]);
+  assert.ok(c.types.includes('Creature') && c.subtypes.includes('Phyrexian'));
+  assert.deepEqual([c.p, c.t], [2, 2]);
+});
