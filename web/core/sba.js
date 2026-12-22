@@ -108,6 +108,7 @@ export function leave(s, seat, why = 'gibt auf') {
   if (p.lost) return;
   hooks.collect?.(s); // 603.2: what already happened ("deals combat damage to a player") triggers while the player is still in the game
   p.lost = true;
+  s.events.push({ type: 'LosesGame', player: seat }); // "when the chosen player loses the game" (Zenos yae Galvus)
   log(s, `${p.name} scheidet aus (${why}).`);
   if (p.monarch) { p.monarch = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) becomeMonarch(s, next); } // 724.4
   if (p.initiative) { p.initiative = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) takeInitiative(s, next); } // 727.4

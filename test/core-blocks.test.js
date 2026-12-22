@@ -8022,3 +8022,28 @@ test('Defined ".Chosen,You": Sylvan Offering gives you and the chosen opponent a
   assert.deepEqual(tokens(2), [1, 1, 2], 'the chosen opponent');
   assert.deepEqual(tokens(1), []);
 });
+
+test("Charm Random: Outlaws' Merriment makes one of its three tokens at random, without asking", () => {
+  const made = new Set();
+  for (let seed = 1; seed <= 8; seed++) {
+    let s = table([{ battlefield: ["Outlaws' Merriment"], library: lands('Island', 3) }, {}], { step: 'untap', seed });
+    for (let i = 0; i < 8 && s.turn.step !== 'draw'; i++) {
+      assert.notEqual(s.decision?.ask.kind, 'mode', 'no mode question');
+      s = s.decision ? answerDefault(s) : pass(s);
+    }
+    const tokens = s.battlefield.filter(id => s.objs[id].token);
+    assert.equal(tokens.length, 1, `seed ${seed}`);
+    made.add(ch(s, s.objs[tokens[0]]).p);
+  }
+  assert.ok(made.size > 1, 'different tokens over the seeds');
+});
+
+test('LosesGame: Shinryu\'s controller wins when the chosen player loses', () => {
+  let s = table([{ battlefield: ['Zenos yae Galvus // Shinryu, Transcendent Rival'] }, {}, {}], { step: 'main1' });
+  const z = s.objs[s.battlefield[0]];
+  z.face = 1; z.transformed = true; z.chosen = { player: 'p2' };
+  s.players[2].life = 0;
+  for (let i = 0; i < 6 && !s.over; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.players[2].lost);
+  assert.equal(s.winner, 0);
+});

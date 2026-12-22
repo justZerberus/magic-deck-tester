@@ -239,7 +239,7 @@ export function noteModes(s, src, root, modes) {
   const k = root.ChoiceRestriction && modeKey(s, root.ChoiceRestriction), o = s.objs[src];
   if (k && o) (o.chosenModes ||= {})[k] = [...(k === 'lastCombat' ? [] : o.chosenModes[k] || []), ...modes];
 }
-support('api:Charm.ChoiceRestriction');
+support('api:Charm.ChoiceRestriction', 'api:Charm.Random'); // Random: triggers only (triggers.js)
 
 export const harmful = p => p.IsCurse === 'True' || (p.IsCurse !== 'False' && /^(DealDamage|Destroy|ChangeZone|Counter|Discard|LoseLife|Sacrifice|Tap|Mill|PumpCurse|Debuff)$/.test(apiOf(p)));
 

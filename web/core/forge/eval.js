@@ -298,7 +298,7 @@ const splitValid = alt => { const head = alt.split(/[.+]/)[0]; return [head, alt
 const playerProps = alt => splitValid(alt)[1];
 function playerMatch(s, seat, sa, head, props) {
   const p = s.players[seat];
-  if (p.lost) return false;
+  if (p.lost && !sa.lookBack) return false; // lookBack: the player who just lost the game (LosesGame trigger)
   if (head === 'Opponent' && seat === sa.ctrl) return false;
   if (head === 'You' && seat !== sa.ctrl) return false;
   for (const pr of props) {

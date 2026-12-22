@@ -6,6 +6,7 @@
 import { ch, hasKw, apnap, log, living, is, thisTurn, STEPS } from './state.js';
 import { def } from './db.js';
 import { ask, Illegal } from './ask.js';
+import { shuffle } from './rng.js';
 import { obj, hooks } from './zones.js';
 import { valid, amount, conditionsHold, CMP, chosenOf, defined } from './forge/eval.js';
 import { support } from './forge/registry.js';
@@ -218,6 +219,7 @@ mode('Scry', ['ValidPlayer', 'ToBottom'], 'Scry', (s, t, ev, ctx) => (v(s, playe
 mode('Proliferate', ['ValidPlayer'], 'Proliferate', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
 mode('Surveil', ['ValidPlayer'], 'Surveil', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], Amount: ev.amount } : null));
 mode('LifeGained', ['ValidPlayer', 'FirstTime'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.FirstTime || ev.first) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
+mode('LosesGame', ['ValidPlayer'], 'LosesGame', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, { ...ctx, lookBack: true }) ? { Player: [playerRef(ev.player)] } : null));
 mode('LifeLost', ['ValidPlayer', 'FirstTime'], 'LifeLost', (s, t, ev, ctx) => ((!t.FirstTime || ev.first) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('DungeonCompleted', ['ValidPlayer'], 'DungeonCompleted', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null)); // 309.7
 // Origin$ Any | Destination$ Battlefield on four cards (Trail of Crumbs) mean nothing here: a sacrificed permanent always goes from the battlefield to the graveyard (701.21a)
@@ -574,7 +576,8 @@ function stackTrigger(s, p) {
       const choices = root.Choices.split(','), used = usedModes(s, sa.src, root), opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c })).filter(o => !used.includes(choices[o.i]));
       const n = Math.min(amount(s, sa, root.CharmNum ?? 1), opts.length);
       if (root.Optional === 'True' && !ask(s, { seat: p.ctrl, kind: 'yesno', prompt: `${name}: ${n} Modi wählen? (sonst nichts)`, about: sa.about, default: true })) { s.stack.splice(s.stack.indexOf(so.id), 1); delete s.objs[so.id]; log(s, `${name}: verzichtet`); return; } // "you may choose two" (Shadrix)
-      if (root.CanRepeatModes === 'True') so.modes = repeatModes(s, p.ctrl, `${name}: Modus wählen`, opts, amount(s, sa, root.CharmNum ?? 1)).map(i => choices[i]);
+      if (root.Random === 'True') { so.modes = shuffle(s, [...opts]).slice(0, n).map(x => choices[x.i]); log(s, `${name}: zufällig – ${so.modes.map(c => paramsOf(face, c)?.SpellDescription || c).join('; ')}`); } // "choose one at random"
+      else if (root.CanRepeatModes === 'True') so.modes = repeatModes(s, p.ctrl, `${name}: Modus wählen`, opts, amount(s, sa, root.CharmNum ?? 1)).map(i => choices[i]);
       else so.modes = ask(s, { seat: p.ctrl, kind: 'mode', prompt: `${name}: Modus wählen`, about: sa.about, options: opts, min: Math.min(root.MinCharmNum != null ? amount(s, sa, root.MinCharmNum) : n, n), max: n, default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
       noteModes(s, sa.src, root, so.modes);
     }
