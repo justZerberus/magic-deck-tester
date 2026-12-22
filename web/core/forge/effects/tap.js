@@ -3,6 +3,9 @@ import { effect, affectedObjects, affectedPlayers, affected, share, allValid } f
 import { amount, valid, defined, ZONES } from '../eval.js';
 import { ch } from '../../state.js';
 import { obj, hooks } from '../../zones.js';
+import { activeStatics } from '../../statics.js';
+import { support } from '../registry.js';
+support('static:CanAdapt', 'static:CanAdapt.ValidCard');
 import { addCounters, removeCounters, isPlayerRef, seatOf, tap, untap } from '../../ops.js';
 import { ask } from '../../ask.js';
 
@@ -53,7 +56,7 @@ effect('PutCounter', ['CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt'
       if (k > 0) { if (type === 'POISON') pl.poison += k; else (pl.counters ||= {})[type] = (pl.counters[type] || 0) + k; s.events.push({ type: 'CounterAdded', card: r, kind: type, amount: k, by: s.actor ?? sa.ctrl }); }
       continue;
     }
-    if (p.Adapt && s.objs[r]?.counters?.P1P1 > 0) continue; // 701.46a adapt: only without +1/+1 counters
+    if (p.Adapt && s.objs[r]?.counters?.P1P1 > 0 && !activeStatics(s, 'CanAdapt').some(({ st, sa: x }) => valid(s, r, st.ValidCard || 'Card.Self', x))) continue; // 701.46a adapt: only without +1/+1 counters (unless "as though it had none": Biomancer's Familiar)
     if (p.Monstrosity && (s.objs[r]?.zone !== 'battlefield' || s.objs[r].monstrous != null)) continue; // 701.37a
     const actor = s.actor; // "each player puts a counter": that player puts it (Placer$)
     if (p.Placer) s.actor = defined(s, sa, p.Placer).filter(isPlayerRef).map(seatOf)[0] ?? actor;
@@ -64,6 +67,7 @@ effect('PutCounter', ['CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt'
     placed += put;
     if (p.RememberCards || (p.RememberPut && put > 0)) sa.remembered.push(r); // RememberPut: "each creature that had a counter put on it this way"
     if (p.RememberAmount) sa.rememberedNumber = placed;
+    if (p.Adapt) s.events.push({ type: 'Adapt', card: r }); // "the next time it adapts"
     if (p.Monstrosity) { s.objs[r].monstrous = n; s.events.push({ type: 'BecomeMonstrous', card: r, amount: n }); } // 701.37b, c
   }
 });

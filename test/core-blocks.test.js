@@ -8377,3 +8377,16 @@ test('ConditionPresent2: Banishing Slash makes a Samurai only with an artifact a
   assert.equal(run([]), 0);
   assert.equal(run(['Ghostly Prison']), 1);
 });
+
+test('static CanAdapt, trigger Adapt: Biomancer\'s Familiar lets a creature with +1/+1 counters adapt once', () => {
+  let s = table([{ battlefield: ["Biomancer's Familiar", 'Aeromunculus', ...lands('Island', 3), ...lands('Forest', 3)] }, {}], { step: 'main1' });
+  const ae = find(s, 'Aeromunculus');
+  s.objs[ae].counters = { P1P1: 1 };
+  s = act(s, 0, { type: 'activate', id: find(s, "Biomancer's Familiar"), ab: 'A0' });
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.options?.includes(ae) ? answer(s, [ae]) : answerDefault(s)) : pass(s);
+  const adapt = () => { s = act(s, 0, { type: 'activate', id: ae, ab: 'A0' }); for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s); };
+  adapt();
+  assert.equal(s.objs[ae].counters.P1P1, 2, 'adapts as though it had no counters');
+  adapt();
+  assert.equal(s.objs[ae].counters.P1P1, 2, 'only the next time');
+});
