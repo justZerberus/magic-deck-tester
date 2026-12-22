@@ -113,7 +113,7 @@ function gainControl(s, sa, p, id, to) {
     const prev = o.baseCtrl ?? o.ctrl;
     if (o.baseCtrl != null) o.baseCtrl = to;
     o.ctrlTs = s.ts++; // later than the statics in play (613.7, controlLayer)
-    if (o.ctrl !== to) o.since = s.turn.n; // 302.6: a new controller
+    if (o.ctrl !== to) { o.since = s.turn.n; s.events.push({ type: 'ChangesController', card: id, from: o.ctrl, to }); } // 302.6: a new controller
     o.ctrl = to;
     if (p.Untap === 'True') untap(s, id);
     const lose = (p.LoseControl || '').split(',');

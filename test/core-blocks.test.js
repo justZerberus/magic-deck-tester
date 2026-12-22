@@ -7059,3 +7059,27 @@ test('trig TapAll / UntapAll: Deeproot Pilgrimage once per batch of tapped Merfo
   for (let i = 0; i < 10 && (s.turn.step === 'untap' || s.turn.step === 'upkeep' && (s.stack.length || s.decision)); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.objs[find(s, 'The Millennium Calendar')].counters?.TIME, 3, 'three permanents untapped');
 });
+
+test('trig ChangesController: Khârn prevents damage, an opponent gains control, and you (who lost it) draw two', () => {
+  let s = table([{ battlefield: ['Khârn the Betrayer', 'Mountain'], hand: ['Lightning Bolt'], library: lands('Island', 5) }, {}], { step: 'main1' });
+  const kharn = find(s, 'Khârn the Betrayer');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  const hand = s.players[0].hand.length;
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answer(s, s.decision.ask.options.includes(kharn) ? [kharn] : s.decision.ask.default) : pass(s);
+  assert.equal(s.objs[kharn].ctrl, 1, 'the opponent controls Khârn');
+  assert.equal(s.objs[kharn].damage ?? 0, 0, 'damage prevented');
+  assert.equal(s.players[0].hand.length - hand, 2, 'the player who lost control draws');
+  assert.equal(s.players[1].hand.length, 0);
+});
+
+test('delayed ChangesController: Ray of Command taps the creature when you lose control of it', () => {
+  let s = table([{ hand: ['Ray of Command'], battlefield: lands('Island', 4) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  s.objs[bears].tapped = true;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Ray of Command') });
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([s.objs[bears].ctrl, s.objs[bears].tapped], [0, false], 'untapped, yours');
+  for (let i = 0; i < 40 && s.turn.n === 1 && !(s.objs[bears].ctrl === 1 && !s.stack.length && !s.pending.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.turn.n, 1, 'still this turn (cleanup)');
+  assert.deepEqual([s.objs[bears].ctrl, s.objs[bears].tapped], [1, true], 'back to its owner, tapped');
+});

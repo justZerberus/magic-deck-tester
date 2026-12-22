@@ -251,6 +251,9 @@ mode('SearchedLibrary', ['ValidPlayer', 'SearchOwnLibrary'], 'SearchedLibrary', 
 mode('BecomeRenowned', ['ValidCard'], 'BecomeRenowned', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('Exploited', ['ValidCard', 'ValidSource'], 'Exploited', (s, t, ev, ctx) => // 702.110b
   v(s, ev.card, t.ValidCard, ctx) && v(s, ev.source, t.ValidSource, ctx) ? { Card: [ev.card], CardLKICopy: [ev.card], Source: [ev.source] } : null);
+/** "When you lose control of …" / "whenever an opponent gains control of a permanent from you": ValidOriginalController$ is the player who had it. */
+mode('ChangesController', ['ValidCard', 'ValidOriginalController'], 'ChangesController', (s, t, ev, ctx) =>
+  v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.from), t.ValidOriginalController, ctx) ? { Card: [ev.card], OriginalController: [playerRef(ev.from)] } : null);
 mode('Cycled', ['ValidCard'], 'Cycled', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('NewTurn', [], 'NewTurn', () => ({}));
 mode('TurnBegin', ['ValidPlayer'], 'NewTurn', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
@@ -422,7 +425,7 @@ function collectNow(s) {
         if (limitKey && (thisTurn(s).resolvedTriggers?.[limitKey] || 0) >= +t.ResolvedLimit) continue;
         if (t.ActivationLimit) { const n = (thisTurn(s).triggered ||= {}), tk = `${o.id}:${key}`; if ((n[tk] || 0) >= +t.ActivationLimit) continue; n[tk] = (n[tk] || 0) + 1; } // "triggers only once each turn"
         for (let k = 1 + extraTriggers(s, o, t, ev); k > 0; k--)
-          s.pending.push({ src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) || o.svars ? svars : null, data, remembered: o.remembered && [...o.remembered], // keyword and granted triggers bring their svars; an effect its remembered objects
+          s.pending.push({ src: o.id, ctrl: t.TriggerController === 'TriggeredOriginalController' && data.OriginalController ? +data.OriginalController[0].slice(1) : o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) || o.svars ? svars : null, data, remembered: o.remembered && [...o.remembered], // keyword and granted triggers bring their svars; an effect its remembered objects // ctrl: TriggerController (Khârn: the player who lost control draws)
             optional: t.OptionalDecider || null, desc: t.TriggerDescription, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null, ...(limitKey && { limitKey, limit: +t.ResolvedLimit }) });
       }
     }

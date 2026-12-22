@@ -142,7 +142,7 @@ effect('ImmediateTrigger', ['Execute', 'RememberObjects', 'TriggerAmount', 'Reme
 });
 
 // svars: a keyword's own svars (Decayed), which the card's face doesn't have
-effect('DelayedTrigger', ['Mode', 'Phase', 'ValidPlayer', 'ValidActivatingPlayer', 'Execute', 'RememberObjects', 'ThisTurn', 'ValidCard', 'Origin', 'Destination', 'DelayedTriggerDefinedPlayer', 'NextTurn', 'RememberNumber', 'Static'], (s, sa, p) => {
+effect('DelayedTrigger', ['Mode', 'Phase', 'ValidPlayer', 'ValidActivatingPlayer', 'Execute', 'RememberObjects', 'ThisTurn', 'ValidCard', 'Origin', 'Destination', 'DelayedTriggerDefinedPlayer', 'NextTurn', 'RememberNumber', 'Static', 'ValidOriginalController'], (s, sa, p) => {
   const t = { ...p };
   delete t.DB; delete t.AB; delete t.SP;
   s.delayed.push({ t, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, svars: sa.extraSvars, remembered: p.RememberObjects ? defined(s, sa, p.RememberObjects) : [...sa.remembered], thisTurn: p.ThisTurn === 'True', after: p.NextTurn === 'True' ? s.turn.n : null,

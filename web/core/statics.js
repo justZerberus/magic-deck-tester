@@ -567,7 +567,7 @@ export function controlLayer(s) {
     const to = win ? newController(s, win) : o.baseCtrl ?? o.ctrl;
     if (to != null && o.baseCtrl == null && to !== o.ctrl) o.baseCtrl = o.ctrl;
     if (!win) delete o.baseCtrl;
-    if (to != null && to !== o.ctrl) { o.ctrl = to; o.since = s.turn.n; any = true; } // 302.6: a new controller
+    if (to != null && to !== o.ctrl) { s.events.push({ type: 'ChangesController', card: id, from: o.ctrl, to }); o.ctrl = to; o.since = s.turn.n; any = true; } // 302.6: a new controller
   }
   return any;
 }
@@ -586,7 +586,7 @@ function undoControl(s, { control: c }) {
   if (o?.zone !== 'battlefield') return;
   delete o.ctrlTs; // the effect ends: older statics apply again (controlLayer)
   if (o.baseCtrl != null) o.baseCtrl = c.prev;
-  else if (o.ctrl === c.to) { o.ctrl = c.prev; o.since = s.turn.n; }
+  else if (o.ctrl === c.to) { s.events.push({ type: 'ChangesController', card: o.id, from: o.ctrl, to: c.prev }); o.ctrl = c.prev; o.since = s.turn.n; }
 }
 const removeEffect = (s, id) => { s.command.splice(s.command.indexOf(id), 1); delete s.objs[id]; };
 
