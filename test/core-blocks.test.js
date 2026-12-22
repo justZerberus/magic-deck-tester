@@ -5779,3 +5779,15 @@ test('fuzz 59: a target-dependent cost offers only targets it can pay for (Ghost
   s = drain(s);
   assert.equal(s.objs[find(s, 'Ghostfire Blade')].attachedTo, find(s, 'Ornithopter'));
 });
+
+test('blocks: player counts (PlayerCount, DefinedRegistered, RememberedOwner, Counters.Poison, …ThisTurnBy Zombie GE1)', () => {
+  const s = table([{ battlefield: ['Grizzly Bears', 'Walking Corpse'] }, { hand: ['Island'] }, {}], { step: 'main2' });
+  const bears = find(s, 'Grizzly Bears'), zombie = find(s, 'Walking Corpse'), sa = { ctrl: 0, src: bears, svars: {}, remembered: ['p1', bears] };
+  thisTurn(s).damage = [[zombie, 'p1', true, 2], [bears, 'p2', true, 2]];
+  assert.equal(amount(s, sa, 'PlayerCountDefinedRegistered$HasPropertywasDealtCombatDamageThisTurnBy Zombie GE1'), 1, 'Lost Monarch of Ifnir');
+  assert.equal(amount(s, sa, 'PlayerCountRegisteredOpponents$HasPropertywasDealtCombatDamageThisTurnBy Creature GE1'), 2);
+  assert.equal(amount(s, sa, 'PlayerCount$HasPropertyHasCardsInHand_Card_LE1'), 3, 'Aclazotz: everyone has at most one card');
+  s.players[1].poison = 3;
+  assert.equal(amount(s, sa, 'PlayerCountRemembered$Counters.Poison'), 3, 'Phyresis Outbreak');
+  assert.equal(amount(s, { ...sa, remembered: [bears, zombie] }, 'PlayerCountRememberedOwner$Amount'), 1, 'Tempting Contract: two tokens, one owner');
+});
