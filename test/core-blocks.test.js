@@ -4981,3 +4981,27 @@ test('blocks: Attach.Choices (Inventory Management: where it goes; Zack Fair: wh
   s = settle(passRound(settle(s)));
   assert.equal(s.objs[find(s, 'Bonesplitter')].attachedTo, find(s, 'Grizzly Bears'), 'the Equipment that was on Zack Fair');
 });
+
+test('blocks: "you may transform" (SetState.Optional; Search for Azcanta)', () => {
+  const run = yes => {
+    let s = table([{ battlefield: ['Search for Azcanta'], graveyard: lands('Island', 7), library: lands('Island', 5) }, { library: lands('Island', 5) }], { step: 'main2' });
+    let asked = false;
+    for (let i = 0; i < 200 && !(s.turn.active === 0 && s.turn.step === 'main1'); i++) {
+      if (s.decision?.ask.kind === 'yesno' && /Verwandeln/.test(s.decision.ask.prompt)) { asked = true; s = answer(s, yes); } else s = s.decision ? answerDefault(s) : pass(s);
+    }
+    assert.ok(asked, 'asked');
+    return s.objs[all(s, 'Search for Azcanta', 'battlefield')[0] ?? find(s, 'Azcanta, the Sunken Ruin')].face;
+  };
+  assert.equal(run(true), 1, 'transformed into Azcanta, the Sunken Ruin');
+  assert.equal(run(false), 0, 'may decline');
+});
+
+test('blocks: token copy with "at the beginning of the end step, exile this" (CopyPermanent.AtEOTTrig; Heat Shimmer)', () => {
+  let s = table([{ hand: ['Heat Shimmer'], battlefield: ['Hill Giant', ...lands('Mountain', 3)] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Heat Shimmer') });
+  s = settle(passRound(settle(s)));
+  assert.equal(all(s, 'Hill Giant', 'battlefield').length, 2, 'a hasty copy');
+  s = toStep(s, 0, 'end');
+  s = drain(s);
+  assert.equal(all(s, 'Hill Giant', 'battlefield').length, 1, 'the copy is exiled at the end step');
+});

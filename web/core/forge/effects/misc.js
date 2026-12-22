@@ -772,8 +772,9 @@ effect('Meld', ['Name', 'Primary', 'Secondary', 'SecondaryType', 'Tapped', 'Atta
 });
 support('mode:Meld');
 
-effect('SetState', ['Defined', 'Mode'], (s, sa, p) => {
+effect('SetState', ['Defined', 'Mode', 'Optional'], (s, sa, p) => {
   if (!['Transform', 'TurnFaceDown', 'TurnFaceUp'].includes(p.Mode)) throw new Error(`SetState ${p.Mode} nicht unterstützt`);
+  if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: { Transform: 'Verwandeln?', TurnFaceDown: 'Verdecken?', TurnFaceUp: 'Aufdecken?' }[p.Mode], default: true })) return; // "you may transform it"
   for (const id of affectedObjects(s, sa, p)) {
     const o = s.objs[id];
     if (o?.zone !== 'battlefield') continue;
