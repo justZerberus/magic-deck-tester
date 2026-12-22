@@ -7422,3 +7422,18 @@ test('DamagePreventedOnce: Selfless Squire gets +1/+1 counters for damage preven
   assert.equal(s.players[0].life, 40);
   assert.equal(s.objs[find(s, 'Selfless Squire')].counters?.P1P1, 3);
 });
+
+test('trigger cost X with XColor: Leyline Tyrant dies, you pay {R}{R}{R}, it deals 3 damage', () => {
+  let s = table([{ battlefield: ['Leyline Tyrant', 'Mountain', 'Mountain', 'Mountain', 'Plains'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { step: 'main1' });
+  s.objs[find(s, 'Leyline Tyrant')].damage = 1;
+  s.turn.priority = 1;
+  s = act(s, 1, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  let max = null;
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q?.kind === 'number' && /X wählen/.test(q.prompt)) max = q.max;
+    s = !q ? pass(s) : q.options?.includes(find(s, 'Leyline Tyrant')) ? answer(s, [find(s, 'Leyline Tyrant')]) : q.options?.includes('p1') ? answer(s, ['p1']) : q.kind === 'yesno' ? answer(s, true) : answerDefault(s);
+  }
+  assert.equal(max, 3, 'only red mana counts');
+  assert.equal(s.players[1].life, 37);
+});

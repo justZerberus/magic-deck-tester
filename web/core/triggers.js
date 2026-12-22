@@ -547,7 +547,7 @@ export const kwName = key => /^K:([^:#]+)/.exec(key || '')?.[1] ?? null;
 function stackTrigger(s, p) {
   const name = def(p.def)?.faces[p.face]?.name ?? '?';
   const so = { id: s.nextId++, ts: s.ts++, ability: true, trigger: true, src: p.src, def: p.def, face: p.face, ab: p.exec, tkey: p.key, ctrl: p.ctrl, owner: p.ctrl,
-    zone: 'stack', targets: {}, x: 0, name, card: null, data: p.data, optional: p.optional, extraSvars: p.svars, remembered: p.remembered || [], recheck: p.recheck, rememberedNumber: p.number ?? null, stateKey: p.stateKey, ...(p.limitKey && { limitKey: p.limitKey, limit: p.limit }) };
+    zone: 'stack', targets: {}, x: p.x || 0, name, card: null, data: p.data, optional: p.optional, extraSvars: p.svars, remembered: p.remembered || [], recheck: p.recheck, rememberedNumber: p.number ?? null, stateKey: p.stateKey, ...(p.limitKey && { limitKey: p.limitKey, limit: p.limit }) };
   s.objs[so.id] = so;
   s.stack.push(so.id);
   s.turn.passes = 0;

@@ -1177,7 +1177,14 @@ function resolveTop(s) {
   if (so.trigger && !triggerStillApplies(s, so, sa)) { removeAbility(); return; }
   const root = so.trigger && paramsOf(sa.face, so.ab);
   if (root?.AB && root.Cost) { // a triggered ability with a cost: "you may pay …; if you do, …" (603.5 + 117.12)
-    const parts = parseCost(root.Cost).map(x => ({ ...x, trig: sa.trig })); // "Sac<1/Card.TriggeredSources>"
+    let parts = parseCost(root.Cost).map(x => ({ ...x, trig: sa.trig })); // "Sac<1/Card.TriggeredSources>"
+    if (manaOf(parts).includes('X')) { // "you may pay any amount of {R}" (Leyline Tyrant: XColor$): X is chosen as the cost is paid (601.2f via 603.5)
+      const withN = n => parts.map(x => (x.kind === 'mana' ? { ...x, syms: x.syms.flatMap(c => (c === 'X' ? Array(n).fill(root.XColor || '1') : [c])) } : x));
+      let max = 0;
+      while (max < 40 && canPay(s, so.ctrl, withN(max + 1), so.src)) max++;
+      sa.x = so.x = ask(s, { seat: so.ctrl, kind: 'number', prompt: `${so.name}: X wählen${root.XAnnounceTitle ? ` (${root.XAnnounceTitle})` : ''}`, min: 0, max, default: max });
+      parts = withN(sa.x);
+    }
     if (!canPay(s, so.ctrl, parts, so.src) || (!/^Mandatory\b/.test(root.Cost) && !ask(s, { seat: so.ctrl, kind: 'yesno', prompt: `${so.name}: ${root.Cost} bezahlen? (${root.SpellDescription || apiOf(root)})`, default: true }))) { removeAbility(); return; } // Mandatory: "sacrifice it. If you do, …" (Dark Depths)
     payCost(s, so.ctrl, parts, { src: so.src, x: 0, label: so.name, sa });
   }
