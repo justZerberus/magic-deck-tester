@@ -33,7 +33,7 @@ const numOf = (v, id) => {
   let m = nums.get(v);
   if (!m) {
     const by = new Map();
-    for (const x of v.battlefield) { const n = v.objs[x]?.ch.name; if (n) by.set(n, [...(by.get(n) || []), x]); }
+    for (const x of v.battlefield) { const c = v.objs[x]?.ch; if (c && !c.types.includes('Land')) by.set(c.name, [...(by.get(c.name) || []), x]); } // lands alike are interchangeable
     m = new Map([...by.values()].filter(xs => xs.length > 1).flatMap(xs => [...xs].sort((a, b) => a - b).map((x, i) => [String(x), `#${i + 1}`])));
     nums.set(v, m);
   }
@@ -356,18 +356,26 @@ function stacks(v, ids) {
   for (const id of ids) {
     const o = v.objs[id], c = o.ch;
     const k = o.token ? JSON.stringify([c.name, c.p, c.t, o.tapped, o.counters, o.damage || 0, sickOf(v, o), v.combat?.attackers?.[id]?.target ?? null,
-      v.combat?.blockers?.[id] ?? null, ids.some(x => same(v.objs[x].attachedTo, id))]) : id;
+      v.combat?.blockers?.[id] ?? null, attachmentsOf(v, id).map(a => a.id)]) : id; // tokens with something attached stand alone
     m.set(k, [...(m.get(k) || []), id]);
   }
   return [...m.values()];
 }
 const section = o => (isCreature(o) ? 0 : o.ch.types.includes('Land') ? 2 : 1); // creatures on top, lands at the bottom
 
+/** A permanent with its Auras and Equipment tucked behind it, names showing (as in Arena), wherever their controllers sit. */
+function Hosted({ v, id, count, onCard }) {
+  const atts = count === 1 ? attachmentsOf(v, id) : [];
+  const card = html`<${CardView} v=${v} id=${id} count=${count} onClick=${onCard} />`;
+  return atts.length ? html`<div class="host">${atts.map(a => html`<${Hosted} key=${a.id} v=${v} id=${a.id} count=${1} onCard=${onCard} />`)}${card}</div>` : card;
+}
+const hosted = (v, id) => v.objs[v.objs[id].attachedTo]?.zone === 'battlefield'; // attached to a permanent (not a player: Curses stay in the row)
+
 function Field({ v, seat, onCard, mine }) {
-  const ids = v.battlefield.filter(id => v.objs[id].ctrl === seat);
+  const ids = v.battlefield.filter(id => v.objs[id].ctrl === seat && !hosted(v, id));
   const rows = mine ? [0, 1, 2].map(k => ids.filter(id => section(v.objs[id]) === k)) : [ids.sort((a, b) => section(v.objs[a]) - section(v.objs[b]))];
   const phased = (v.phased || []).filter(id => v.objs[id]?.ctrl === seat);
-  return [...rows.map(r => r.length > 0 && html`<div class="cards">${stacks(v, r).map(st => html`<${CardView} key=${st[0]} v=${v} id=${st[0]} count=${st.length} onClick=${onCard} />`)}</div>`),
+  return [...rows.map(r => r.length > 0 && html`<div class="cards">${stacks(v, r).map(st => html`<${Hosted} key=${st[0]} v=${v} id=${st[0]} count=${st.length} onCard=${onCard} />`)}</div>`),
     phased.length > 0 && html`<div class="cards phased" title="Ausgephast">${phased.map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${onCard} />`)}</div>`];
 }
 
