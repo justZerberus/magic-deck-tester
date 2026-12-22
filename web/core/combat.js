@@ -47,7 +47,7 @@ export function enterAttacking(s, id, seat, prefer, same = false) {
 }
 
 const ALONE = 'CARDNAME can only attack alone.';
-support(`kw:${ALONE}`);
+support(`kw:${ALONE}`, 'kw:MustBeBlockedBy'); // "must be blocked by a … if able": requirements()
 /** 701.15b: a goaded creature attacks a player other than the goading players if able (508.1d: the most requirements). */
 function goadTargets(s, id, targets) {
   const only = s.objs[id].attacksIfAble; // 702.141a encore: that opponent, if able
@@ -210,13 +210,16 @@ export function declareBlockers(s) {
  */
 function requirements(s, opts, mine) {
   const kw = (a, k) => hasKw(ch(s, s.objs[a]), k) && !hasKw(ch(s, s.objs[a]), 'Menace');
+  // "must be blocked if able", "… by a Dalek if able" (MustBeBlockedBy <Valid>): which blockers can satisfy it, null if none is needed
+  const mustBy = a => (kw(a, MUST) ? 'Creature' : (!hasKw(ch(s, s.objs[a]), 'Menace') && ch(s, s.objs[a]).keywords.find(k => k.startsWith('MustBeBlockedBy '))?.slice(16).trim()) || null);
+  const can = (o, a) => { const by = mustBy(a); try { return !!by && o.attackers.includes(a) && valid(s, o.id, by, { ctrl: s.objs[a].ctrl, src: a }); } catch { return false; } };
   const name = id => ch(s, s.objs[id]).name, same = (a, b) => String(a) === String(b);
   const bound = o => (m => (m?.turn === s.turn.n ? m.attackers : []))(s.objs[o.id].mustBlock); // "blocks this creature this turn if able" (MustBlock)
   const lures = o => o.attackers.filter(a => kw(a, LURE) || bound(o).some(b => same(b, a)));
   const forced = opts.filter(o => lures(o).length).map(o => ({ id: o.id, attacker: lures(o)[0] }));
   const free = opts.filter(o => !lures(o).length);
-  for (const a of mine.filter(a => kw(a, MUST) && !forced.some(x => same(x.attacker, a)))) {
-    const o = free.find(o => o.attackers.includes(a) && !forced.some(x => same(x.id, o.id)));
+  for (const a of mine.filter(a => mustBy(a) && !forced.some(x => same(x.attacker, a)))) {
+    const o = free.find(o => can(o, a) && !forced.some(x => same(x.id, o.id)));
     if (o) forced.push({ id: o.id, attacker: a });
   }
   const musts = activeStatics(s, 'MustBlock'), mustBlock = o => musts.some(({ st, sa }) => { try { return valid(s, o.id, st.ValidCreature, sa); } catch { return false; } }); // "blocks this turn if able" (509.1c): any attacker
@@ -224,8 +227,8 @@ function requirements(s, opts, mine) {
   const error = v => {
     const blocks = id => v.find(x => same(x.id, id));
     for (const o of opts) if (lures(o).length && !lures(o).some(a => same(blocks(o.id)?.attacker, a))) return `${name(o.id)} muss ${name(lures(o)[0])} blocken`;
-    const spare = (o, a) => o.attackers.includes(a) && !(blocks(o.id) && kw(blocks(o.id).attacker, MUST)); // not busy with another such attacker
-    for (const a of mine) if (kw(a, MUST) && free.some(o => spare(o, a)) && !v.some(x => same(x.attacker, a))) return `${name(a)} muss geblockt werden`;
+    const spare = (o, a) => can(o, a) && !(blocks(o.id) && mustBy(blocks(o.id).attacker)); // not busy with another such attacker
+    for (const a of mine) if (mustBy(a) && free.some(o => spare(o, a)) && !v.some(x => same(x.attacker, a) && can(opts.find(o => same(o.id, x.id)) || { attackers: [] }, a))) return `${name(a)} muss geblockt werden`;
     for (const o of free) if (mustBlock(o) && !blocks(o.id)) return `${name(o.id)} muss blocken`;
     return null;
   };

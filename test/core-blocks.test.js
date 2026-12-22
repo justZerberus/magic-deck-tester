@@ -7640,3 +7640,15 @@ test('ChangeZoneAll WithCountersType and StaticEffect: Ghost Vacuum returns its 
   assert.equal(w.ctrl, 0, 'under your control');
   assert.deepEqual([c.p, c.t, c.subtypes.includes('Spirit'), c.keywords.includes('Flying')], [1, 1, true, true]);
 });
+
+test('MustBeBlockedBy: The Masamune makes the attacking equipped creature need a block if able', () => {
+  let s = table([{ battlefield: ['The Masamune', 'Grizzly Bears'] }, { battlefield: ['Llanowar Elves'] }], { step: 'begincombat' });
+  const bears = find(s, 'Grizzly Bears');
+  s.objs[find(s, 'The Masamune')].attachedTo = bears;
+  s.objs[bears].since = -5;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bears, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision.ask.default, [{ id: find(s, 'Llanowar Elves'), attacker: bears }]);
+  assert.throws(() => answer(s, []), /muss geblockt/);
+});
