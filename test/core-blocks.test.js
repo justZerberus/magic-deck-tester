@@ -5090,3 +5090,16 @@ test('blocks: "players can\'t untap more than one land during their untap steps"
   assert.equal(all(s, 'Forest').filter(id => !s.objs[id].tapped).length, 1, 'one land');
   assert.equal(s.objs[find(s, 'Grizzly Bears')].tapped, false, 'other permanents untap as usual');
 });
+
+test('blocks: "the most creatures you control of one type" (count:MostProminentCreatureType; changelings count for every type)', () => {
+  const s = table([{ battlefield: ['Llanowar Elves', 'Elvish Mystic', 'Grizzly Bears', 'Changeling Outcast'] }, { battlefield: ['Fyndhorn Elves'] }]);
+  assert.equal(amount(s, { ctrl: 0, src: find(s, 'Grizzly Bears'), svars: {} }, 'Count$MostProminentCreatureType Creature.YouCtrl'), 3, 'two Elves and the changeling');
+});
+
+test('blocks: "the number of counters on permanents you control" (count:Valid$CardCounters.ALL)', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Llanowar Elves'] }, { battlefield: ['Hill Giant'] }]);
+  addCounters(s, find(s, 'Grizzly Bears'), 'P1P1', 2); addCounters(s, find(s, 'Llanowar Elves'), 'SHIELD', 1); addCounters(s, find(s, 'Hill Giant'), 'P1P1', 5);
+  const sa = { ctrl: 0, src: find(s, 'Grizzly Bears'), svars: {} };
+  assert.equal(amount(s, sa, 'Count$Valid Permanent.YouCtrl$CardCounters.ALL'), 3);
+  assert.equal(amount(s, sa, 'Count$Valid Creature$CardCounters.P1P1'), 7);
+});
