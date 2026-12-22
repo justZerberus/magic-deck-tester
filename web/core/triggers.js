@@ -118,8 +118,9 @@ for (const m of ['SpellCast', 'SpellCastOrCopy']) {
 mode('AbilityCast', ['ValidCard', 'ValidActivatingPlayer', 'TargetsValid', 'ValidSA'], 'AbilityCast', (s, t, ev, ctx) =>
   v(s, ev.source, t.ValidCard, ctx) && (!t.ValidSA || t.ValidSA.split(',').some(a => !/^Spell\b/.test(a) && v(s, ev.ability, a.replace(/^(SpellAbility|Activated)/, 'Card'), ctx))) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.ability, t.TargetsValid, ctx)
     ? { Card: [ev.source], SpellAbility: [ev.ability], Activator: [playerRef(ev.player)] } : null);
-mode('DamageDone', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageDone', (s, t, ev, ctx) => {
+mode('DamageDone', ['ValidSource', 'ValidTarget', 'CombatDamage', 'DamageAmount'], 'DamageDone', (s, t, ev, ctx) => {
   if (t.CombatDamage === 'True' && !ev.combat) return null;
+  if (t.DamageAmount && !CMP[t.DamageAmount.slice(0, 2)](ev.amount, amount(s, ctx, t.DamageAmount.slice(2)))) return null; // "deals 5 or more damage"
   if (t.CombatDamage === 'False' && ev.combat) return null;
   if (!v(s, ev.source, t.ValidSource, ctx) || !v(s, ev.target, t.ValidTarget, ctx)) return null;
   return { Source: [ev.source], SourceLKICopy: [ev.source], Target: [ev.target], Card: [ev.source], DamageAmount: ev.amount, Amount: ev.amount };

@@ -5025,3 +5025,27 @@ test('blocks: mana that can\'t be spent to cast nonartifact spells (valid:CantCa
   assert.equal(restrictionOk(s, 0, r, { spell: find(s, 'Grizzly Bears') }), false, 'a nonartifact spell');
   assert.equal(restrictionOk(s, 0, r, { src: find(s, 'Karn, Legacy Reforged') }), true, 'an activated ability');
 });
+
+test('blocks: "deals 5 or more damage to a player" (DamageDone.DamageAmount; Dragonborn Champion)', () => {
+  const drawn = card => {
+    let s = table([{ hand: [card], battlefield: ['Dragonborn Champion', ...lands('Mountain', 5)], library: lands('Island', 5) }, {}]);
+    s = act(s, 0, { type: 'cast', id: find(s, card) });
+    s = answer(s, ['p1']);
+    s = drain(passRound(settle(s)));
+    return s.players[0].library.length;
+  };
+  assert.equal(drawn('Lava Axe'), 4, '5 damage: draw');
+  assert.equal(drawn('Lightning Bolt'), 5, '3 damage: nothing');
+});
+
+test('blocks: "creature cards in graveyards and libraries can\'t enter the battlefield" (repl:Moved.Prevent; Grafdigger\'s Cage)', () => {
+  let s = table([{ hand: ['Animate Dead'], graveyard: ['Hill Giant'], battlefield: ["Grafdigger's Cage", ...lands('Swamp', 2)] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Animate Dead') });
+  s = drain(passRound(settle(s)));
+  assert.equal(all(s, 'Hill Giant', 'battlefield').length, 0, 'stays in the graveyard');
+  assert.equal(all(s, 'Hill Giant', 'graveyard').length, 1);
+  s = table([{ hand: ['Animate Dead'], graveyard: ['Hill Giant'], battlefield: lands('Swamp', 2) }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Animate Dead') });
+  s = drain(passRound(settle(s)));
+  assert.equal(all(s, 'Hill Giant', 'battlefield').length, 1, 'without the Cage it returns');
+});

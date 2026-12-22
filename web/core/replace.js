@@ -101,17 +101,18 @@ function guard(s, o, fn) {
 
 /** A replacement that puts the card somewhere itself ("you may discard a land instead; if you do, put it onto the battlefield"): it
  * replaces the whole move, also one to the battlefield (other "enters" replacements change the entering object, see hooks.entering). */
-const movesItself = c => nodes(def(c.src.def)?.faces[c.src.face || 0], c.r.ReplaceWith).some(({ p }) => /^ChangeZone/.test(apiOf(p)) && p.Defined === 'ReplacedCard');
+const movesItself = c => !!c.r.ReplaceWith && nodes(def(c.src.def)?.faces[c.src.face || 0], c.r.ReplaceWith).some(({ p }) => /^ChangeZone/.test(apiOf(p)) && p.Defined === 'ReplacedCard');
 
 /** An object is about to move from its zone to `to`: replaced moves return null, else undefined.
  * shortcut: a move the replacement does itself loses what the original move carried (controller, kicked, X, "was cast"). */
 hooks.moving = (s, o, to) => guard(s, o, () => moving(s, o, to));
 function moving(s, o, to) {
-  const list = candidates(s, o, 'Moved').filter(c => !applied.has(c.k) && (to !== 'battlefield' || movesItself(c)) && zoneOk(c.r.Destination, to) && zoneOk(c.r.Origin, o.zone) &&
+  const list = candidates(s, o, 'Moved').filter(c => !applied.has(c.k) && (to !== 'battlefield' || movesItself(c) || c.r.Prevent === 'True') && zoneOk(c.r.Destination, to) && zoneOk(c.r.Origin, o.zone) &&
     (c.r.FoundSearchingLibrary !== 'True' || s.searching != null) && (!c.r.ValidCard || valid(s, o.id, c.r.ValidCard, sourceSa(s, c))) && (!c.r.ValidLKI || valid(s, o.id, c.r.ValidLKI, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)); // ValidLKI: as it last existed, i.e. now
   if (!list.length) return undefined;
   let replaced = false;
   applyAll(s, o, list, c => {
+    if (c.r.Prevent === 'True') { replaced = true; log(s, `${def(c.src.def)?.name}: ${ch(s, o).name} bleibt, wo sie ist`); return false; } // "can't enter the battlefield" (Grafdigger's Cage): the move doesn't happen
     const sa = sourceSa(s, c, { replaced: o.id });
     execute(s, sa, nodes(sa.face, c.r.ReplaceWith));
     if (c.r.ReplacementResult !== 'Updated') { replaced = true; return false; }
@@ -122,7 +123,7 @@ function moving(s, o, to) {
 /** 614.12: o has just been put onto the battlefield (not yet in the zone list, no event seen): "enters tapped" etc. */
 hooks.entering = (s, n, from) => {
   for (const [k, v] of Object.entries(n.counters || {})) n.counters[k] = hooks.addingCounters(s, n.id, k, v, {}); // 122.6: "enters with" counters, doubled etc. (614.1)
-  const entering = () => guard(s, n, () => candidates(s, n, 'Moved').filter(c => !movesItself(c) && zoneOk(c.r.Destination, 'battlefield') && (!c.r.Origin || zoneOk(c.r.Origin, from)) &&
+  const entering = () => guard(s, n, () => candidates(s, n, 'Moved').filter(c => !movesItself(c) && c.r.Prevent !== 'True' && zoneOk(c.r.Destination, 'battlefield') && (!c.r.Origin || zoneOk(c.r.Origin, from)) &&
     (!c.r.ValidCard || valid(s, n.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r))) || [];
   const apply = c => { const sa = sourceSa(s, c, { replaced: n.id, etb: n.id }); execute(s, sa, nodes(sa.face, c.r.ReplaceWith)); };
   const list = entering();
@@ -372,7 +373,7 @@ const v = (s, id, expr, sa) => !expr || valid(s, id, expr, sa);
 // shortcut: ExecuteMode$ PerTarget/PerSource (Forge groups simultaneous damage by recipient or source) runs once per damage event here: same totals, more events; group if a trigger counts them
 support('repl:DamageDone.ExecuteMode');
 support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Counter.${p}`));
-support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime'].map(p => `repl:Moved.${p}`), 'repl:Moved',
+support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime', 'Prevent'].map(p => `repl:Moved.${p}`), 'repl:Moved',
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition'].map(c => `repl:*.${c}`),
