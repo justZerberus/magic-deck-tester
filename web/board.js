@@ -27,14 +27,27 @@ function Peek() {
 const cls = (...c) => c.filter(Boolean).join(' ');
 const isP = r => typeof r === 'string' && r[0] === 'p';
 const same = (a, b) => String(a) === String(b);
-export const nameOf = (v, r) => (isP(r) ? v.players[+r.slice(1)]?.name : v.objs[r]?.ch.name) ?? '?';
+const nums = new WeakMap();
+/** "#2" for a permanent that shares its name with others (two Lokis, Helm of the Host copies), oldest first; '' if the name is unique. */
+const numOf = (v, id) => {
+  let m = nums.get(v);
+  if (!m) {
+    const by = new Map();
+    for (const x of v.battlefield) { const n = v.objs[x]?.ch.name; if (n) by.set(n, [...(by.get(n) || []), x]); }
+    m = new Map([...by.values()].filter(xs => xs.length > 1).flatMap(xs => [...xs].sort((a, b) => a - b).map((x, i) => [String(x), `#${i + 1}`])));
+    nums.set(v, m);
+  }
+  return m.get(String(id)) || '';
+};
+export const nameOf = (v, r) => (isP(r) ? v.players[+r.slice(1)]?.name : v.objs[r] && `${v.objs[r].ch.name}${numOf(v, r) && ` ${numOf(v, r)}`}`) ?? '?';
+const copyText = o => (o.copy.token ? `Spielstein-Kopie von ${o.copy.of}${o.copy.by ? `, durch ${o.copy.by}` : ''}` : `${o.copy.is}, Kopie von ${o.copy.of}`);
 const has = (c, k) => c.keywords.some(x => x === k || x.startsWith(k + ':'));
 const isCreature = o => o.ch.types.includes('Creature');
 const sickOf = (v, o) => isCreature(o) && o.since >= v.players[o.ctrl].lastTurn && !has(o.ch, 'Haste'); // 302.6
 const syms = cost => (cost || []).map(String);
 /** Auras and equipment attached to id (303.4, 301.5), and a hover text: what is attached, what it says, the keywords it has now. */
 const attachmentsOf = (v, id) => Object.values(v.objs).filter(x => x.zone === 'battlefield' && x.attachedTo != null && same(x.attachedTo, id));
-const hoverText = (v, o, atts) => [o.copy ? `${o.ch.name} (${o.copy.is}, Kopie von ${o.copy.of})` : o.ch.name, ...atts.map(a => `⚙ ${a.ch.name}: ${a.ch.text}`),
+const hoverText = (v, o, atts) => [o.copy ? `${nameOf(v, o.id)} (${copyText(o)})` : nameOf(v, o.id), ...atts.map(a => `⚙ ${a.ch.name}: ${a.ch.text}`),
   o.protector != null ? `Beschützer: ${v.players[o.protector]?.name}` : null, o.pairedWith != null ? `Gekoppelt mit: ${nameOf(v, o.pairedWith)}` : null, o.ch.keywords.length ? `Schlüsselwörter: ${o.ch.keywords.join(', ')}` : null].filter(Boolean).join('\n');
 
 export function CardView({ v, id, onClick, sel, tag, big, count = 1 }) {
@@ -54,7 +67,8 @@ export function CardView({ v, id, onClick, sel, tag, big, count = 1 }) {
     ${counters.length > 0 || o.classLevel ? html`<span class="badge counters">${[...(o.classLevel ? [`Stufe ${o.classLevel}`] : []), ...counters.map(([k, n]) => `${n}×${COUNTER_NAMES[k] || k}`)].join(' ')}</span>` : null}
     ${onBf && isCreature(o) && html`<span class="badge pt">${c.p}/${c.t}${o.damage ? ` ✹${o.damage}` : ''}</span>`}
     ${onBf && sickOf(v, o) && html`<span class="badge sick">💤</span>`}
-    ${o.copy && html`<span class="badge copy" title=${`${o.copy.is}, Kopie von ${o.copy.of}`}>🪞 ${c.name === o.copy.is ? `Kopie von ${o.copy.of}` : o.copy.is}</span>`}
+    ${o.copy && html`<span class="badge copy" title=${copyText(o)}>🪞 ${o.copy.token ? `Kopie${o.copy.by ? ` · ${o.copy.by}` : ''}` : c.name === o.copy.is ? `Kopie von ${o.copy.of}` : o.copy.is}</span>`}
+    ${onBf && count === 1 && numOf(v, id) && html`<span class="badge num">${numOf(v, id)}</span>`}
     ${onBf && o.attachedTo != null && html`<span class="badge att">⚙ an ${nameOf(v, o.attachedTo)}</span>`}
     ${atts.length > 0 && html`<span class="badge atts">⚙ ${atts.map(a => a.ch.name).join(', ')}</span>`}
     ${label && html`<span class="badge tag">${label}</span>`}
@@ -266,7 +280,7 @@ function Sheet({ v, id, send, close, edit }) {
   const c = o.ch, acts = v.actions.filter(a => a.id != null && same(a.id, id));
   const reach = o.owner === v.seat || o.zone === 'battlefield' || ['graveyard', 'exile', 'command'].includes(o.zone); // what manual.js lets you change
   const counters = Object.entries(o.counters || {}).filter(([, n]) => n);
-  return html`<${Modal} title=${c.name} close=${close}>
+  return html`<${Modal} title=${nameOf(v, id)} close=${close}>
     <div class="sheet-top">
       ${c.image && html`<div class="faces"><img class="cardimg" src=${c.image} alt=${c.name} /></div>`}
       <div class="oracle">
@@ -277,7 +291,7 @@ function Sheet({ v, id, send, close, edit }) {
         ${c.loyalty != null && html`<p>Loyalität ${c.loyalty}</p>`}
         ${counters.length > 0 && html`<p>Marken: ${counters.map(([k, n]) => `${n}× ${COUNTER_NAMES[k] || k}`).join(', ')}</p>`}
         ${c.keywords.length > 0 && html`<p class="muted small">${c.keywords.join(', ')}</p>`}
-        ${o.copy && html`<p class="muted small">🪞 ${o.copy.is}, Kopie von ${o.copy.of}</p>`}
+        ${o.copy && html`<p class="muted small">🪞 ${copyText(o)}</p>`}
         ${o.attachedTo != null && html`<p class="muted small">⚙ Angelegt an ${nameOf(v, o.attachedTo)}</p>`}
         ${attachmentsOf(v, id).map(a => html`<p class="small">⚙ <b>${a.ch.name}</b>: ${a.ch.text}</p>`)}
         ${c.gaps && html`<p class="muted small">Von Hand: ${c.gaps.join(' · ')}</p>`}

@@ -29,7 +29,8 @@ function viewOf(s, seat) {
     if (!o) continue;
     if (o.hidden && o.ctrl !== seat && !peek.has(id) && !o.lookers?.includes(seat)) { const { hidden, card, ...rest } = o; objs[id] = { ...rest, card: null, ch: chars(s, o) }; continue; } // 708.5: only its controller may look at it
     const printed = o.card != null && s.cards[o.card]?.def; // a clone (707.2) is still its own card: show which card copies what
-    const copy = printed && printed !== o.def && o.zone === 'battlefield' ? { is: def(printed)?.name, of: def(o.def)?.name } : null;
+    const copy = printed && printed !== o.def && o.zone === 'battlefield' ? { is: def(printed)?.name, of: def(o.def)?.name }
+      : o.token && o.by ? { token: true, of: def(o.def)?.name, by: def(o.by)?.name } : null; // token copies: of what, made by what (Helm of the Host, Loki)
     objs[id] = { ...o, ch: chars(s, o), ...(o.hidden && { real: chars(s, { ...o, ...o.hidden }) }), ...(copy && { copy }) };
     if (o.card) cards[o.card] = s.cards[o.card];
   }

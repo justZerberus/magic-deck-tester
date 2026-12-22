@@ -4941,3 +4941,16 @@ test('blocks: a flickered permanent doesn\'t see its new self enter (603.10a loo
   while (s.decision) s = answerDefault(s);
   assert.deepEqual(s.stack.map(id => s.objs[id].ab), ['TrigDamage'], 'another Demon entering still triggers');
 });
+
+test('blocks: token copies say what made them (Helm of the Host on Loki; shown as "🪞 Kopie · Helm of the Host")', () => {
+  let s = table([{ battlefield: ['Loki, the Deceiver', 'Helm of the Host', ...lands('Mountain', 5)] }, {}]);
+  s = act(s, 0, legalActions(s, 0).find(a => a.id === find(s, 'Helm of the Host')));
+  s = settle(passRound(settle(s)));
+  s = toStep(s, 0, 'begincombat');
+  const lokis = all(s, 'Loki, the Deceiver', 'battlefield');
+  assert.equal(lokis.length, 2);
+  const v = view(s, 0), token = lokis.find(id => s.objs[id].token), card = lokis.find(id => !s.objs[id].token);
+  assert.deepEqual(v.objs[token].copy, { token: true, of: 'Loki, the Deceiver', by: 'Helm of the Host' });
+  assert.equal(v.objs[card].copy, undefined, 'the original is no copy');
+  assert.equal(s.objs[find(s, 'Helm of the Host')].attachedTo, card);
+});

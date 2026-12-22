@@ -80,7 +80,7 @@ effect('CopyPermanent', ['Defined', 'NumCopies', 'Controller', 'TokenTapped', 'T
   else if (p.Choices) from = [pick(s, sa, s.battlefield.filter(id => valid(s, id, p.Choices, sa)), p.ChoiceTitle || 'Bleibende Karte zum Kopieren')];
   else from = affectedObjects(s, sa, p);
   const ctrl = p.Controller ? defined(s, sa, p.Controller).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl, n = amount(s, sa, p.NumCopies ?? 1), ex = exceptions(s, sa, p), made = [];
-  made.push(...createTokens(s, from.filter(x => x != null).map(id => copiable(s, id, ex)).filter(Boolean).map(v => ({ ...v, n })), ctrl, { tapped: p.TokenTapped === 'True' }));
+  made.push(...createTokens(s, from.filter(x => x != null).map(id => copiable(s, id, ex)).filter(Boolean).map(v => ({ ...v, n })), ctrl, { tapped: p.TokenTapped === 'True', by: sa.def }));
   if (made.length) created(s, sa, p, made);
 });
 
@@ -91,7 +91,7 @@ effect('Myriad', [], (s, sa) => {
   const defender = isPlayerRef(at) ? seatOf(at) : s.objs[at]?.ctrl, v = copiable(s, sa.src, {});
   // shortcut: the copy attacks the player, never a planeswalker they control
   for (const seat of living(s)) if (v && seat !== sa.ctrl && seat !== defender && ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `Myriad: Kopie greift ${s.players[seat].name} an?`, default: true })) {
-    for (const id of createTokens(s, [{ ...v, n: 1 }], sa.ctrl, { tapped: true })) { enterAttacking(s, id, sa.ctrl, playerRef(seat)); made.push(id); }
+    for (const id of createTokens(s, [{ ...v, n: 1 }], sa.ctrl, { tapped: true, by: sa.def })) { enterAttacking(s, id, sa.ctrl, playerRef(seat)); made.push(id); }
   }
   atEOT(s, sa, 'ExileCombat', made);
 });
@@ -99,7 +99,7 @@ effect('Myriad', [], (s, sa) => {
 /** 702.141a encore: for each opponent, a token copy with haste that attacks that opponent this turn if able; sacrificed at the next end step. */
 effect('Encore', [], (s, sa) => {
   const v = copiable(s, sa.src, {}), made = [];
-  if (v) for (const seat of living(s)) if (seat !== sa.ctrl) for (const id of createTokens(s, [{ ...v, n: 1 }], sa.ctrl)) { s.objs[id].attacksIfAble = playerRef(seat); made.push(id); }
+  if (v) for (const seat of living(s)) if (seat !== sa.ctrl) for (const id of createTokens(s, [{ ...v, n: 1 }], sa.ctrl, { by: sa.def })) { s.objs[id].attacksIfAble = playerRef(seat); made.push(id); }
   created(s, sa, { PumpKeywords: 'Haste', AtEOT: 'Sacrifice' }, made);
 });
 

@@ -236,7 +236,7 @@ export function radiation(s, seat) {
 export function createToken(s, defKey, ctrl, opts = {}) {
   if (s.players[ctrl].lost) return null; // 800.4b
   const o = newObj(s, { card: null, def: defKey, owner: ctrl, ctrl, zone: 'battlefield', token: true, face: opts.face || 0,
-    tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: {}, ...(opts.copyMod && { copyMod: opts.copyMod }) });
+    tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: {}, ...(opts.copyMod && { copyMod: opts.copyMod }), ...(opts.by && { by: opts.by }) }); // by: the card whose effect made a token copy (shown)
   o.counters = entryCounters(s, o);
   zoneHooks.entering?.(s, o, null); // 614.12
   s.battlefield.push(o.id);
