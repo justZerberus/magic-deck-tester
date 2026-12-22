@@ -1315,6 +1315,7 @@ function payable(s, seat, parts, src, spell) {
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
       case 'Blight': if (!costChoices(s, seat, x, me).length) return false; break;
       case 'GainLife': if (!s.players.some(q => q.seat !== seat && !q.lost)) return false; break;
+      case 'AddMana': break;
       case 'Forage': if (s.players[seat].graveyard.filter(id => id !== spell).length < 3 && !foods(s, seat).length) return false; break; // 701.61a
       case 'CollectEvidence': if (costChoices(s, seat, x, me).reduce((n, id) => n + ch(s, s.objs[id]).cmc, 0) < num(x.n)) return false; break; // 701.59a
       case 'Behold': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
@@ -1394,6 +1395,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
       case 'T': tap(s, o.id); break;
       case 'Q': untap(s, o.id); break;
       case 'PayLife': loseLife(s, seat, n); break; // 119.4
+      case 'AddMana': for (let i = 0; i < n; i++) s.players[seat].pool[part.valid]++; break; // "cumulative upkeep — add {R}" (Braid of Fire)
       case 'DamageYou': dealDamage(s, src ?? spell ?? sa?.src, playerRef(seat), n); break; // "this deals N damage to you" as a cost
       case 'Blight': { // 701.68a: blight N = put N -1/-1 counters on a creature you control
         const opts = costChoices(s, seat, part, src ?? spell);

@@ -8225,3 +8225,11 @@ test('CantExile/CantSacrifice ValidCause: The Master, Multiplied keeps its myria
   assert.equal(run(false), 0, 'myriad tokens are exiled at end of combat');
   assert.equal(run(true), 1, 'The Master keeps them');
 });
+
+test('cost AddMana: Braid of Fire\'s cumulative upkeep adds {R} per age counter', () => {
+  let s = table([{ battlefield: ['Braid of Fire'], library: lands('Mountain', 3) }, {}], { step: 'untap' });
+  s.objs[find(s, 'Braid of Fire')].counters = { AGE: 1 };
+  for (let i = 0; i < 6 && s.turn.step !== 'draw'; i++) { s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s); if (s.players[0].pool.R) break; }
+  assert.equal(s.players[0].pool.R, 2, 'two age counters: add {R}{R}');
+  assert.ok(s.battlefield.includes(find(s, 'Braid of Fire')));
+});
