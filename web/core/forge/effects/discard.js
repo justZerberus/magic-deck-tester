@@ -19,7 +19,7 @@ effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDisca
     let hand = s.players[seat].hand;
     if (p.RevealNumber) { const k = Math.min(amount(s, sa, p.RevealNumber), hand.length); hand = ask(s, { seat, kind: 'choose', prompt: `${k} Karte(n) aus der Hand offenlegen`, options: hand, min: k, max: k, default: cheapest(s, hand, k) }); } // "reveals three cards from their hand and you choose one of them"
     let ids = hand.filter(id => !p.DiscardValid || valid(s, id, p.DiscardValid, { ...sa, ctrl: seat }));
-    const n = mode === 'Hand' ? ids.length : Math.min(amount(s, sa, p.NumCards ?? 1), ids.length);
+    const n = mode === 'Hand' ? ids.length : Math.max(0, Math.min(amount(s, sa, p.NumCards ?? 1), ids.length)); // "keep X, discard the rest" (Breakthrough): never below 0
     if (p.Optional && ((!n && mode !== 'Hand') || !ask(s, { seat, kind: 'yesno', prompt: mode === 'Hand' ? 'Hand abwerfen?' : `${n} Karte(n) abwerfen?`, default: true }))) continue; // an empty hand may be "discarded" too (Forge)
     if (p.RememberDiscardingPlayers) sa.remembered.push(playerRef(seat)); // "each player who discarded their hand this way draws five"
     let pick;

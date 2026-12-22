@@ -6226,3 +6226,33 @@ test('blocks: RepeatEach RepeatTargeted$ TargetedPlayer (Will of the Abzan: each
   assert.ok(find(s, 'Hill Giant', 'graveyard') && find(s, 'Craw Wurm', 'graveyard'), 'each target sacrificed its biggest');
   assert.ok(find(s, 'Grizzly Bears'));
 });
+
+test('fuzz 66: Number$-1, "keep X, discard the rest" never negative (Breakthrough), merged attack taxes (Flooded Woodlands)', () => {
+  let s = table([{ battlefield: ['Grizzly Bears'] }, {}], { step: 'main1' });
+  assert.equal(amount(s, { ctrl: 0, src: find(s, 'Grizzly Bears'), svars: {} }, 'Number$-1'), -1);
+
+  s = table([{ hand: ['Breakthrough'], battlefield: lands('Island', 6), library: Array(4).fill('Island') }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Breakthrough'), x: 5 });
+  s = drain(s);
+  assert.equal(s.players[0].hand.length, 4, 'X above the hand size: discard none');
+
+  s = table([{ battlefield: ['Flooded Woodlands', 'Llanowar Elves', 'Elvish Mystic', 'Forest'] }, {}], { step: 'main1' });
+  for (const id of s.battlefield) s.objs[id].since = 0;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Llanowar Elves'), target: 'p1' }, { id: find(s, 'Elvish Mystic'), target: 'p1' }]);
+  for (let i = 0; i < 6 && s.turn.step === 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!Object.keys(s.combat?.attackers || {}).length, 'one land for two green attackers: they do not attack');
+});
+
+test('blocks: PlayerCountOpponents$HasPropertycontrolsCreature.powerGE4 (Summon: Yojimbo) and ThisTurnCast_…+!CastSaSource$CardManaCost (Call Forth the Tempest)', () => {
+  let s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: ['Craw Wurm'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const sa = { ctrl: 0, src: s.battlefield[0], svars: {} };
+  assert.equal(amount(s, sa, 'PlayerCountOpponents$HasPropertycontrolsCreature.powerGE4'), 1, 'was 0: the property lost its ".powerGE4"');
+  s = table([{ hand: ['Lightning Bolt', 'Call Forth the Tempest'], battlefield: lands('Mountain', 9) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  if (s.decision) s = answer(s, ['p1']);
+  s = drain(s);
+  const cf = find(s, 'Call Forth the Tempest');
+  thisTurn(s).cast.push(cf);
+  assert.equal(amount(s, { ctrl: 0, src: cf, svars: {} }, 'Count$ThisTurnCast_Card.YouCtrl+!CastSaSource$CardManaCost'), 1, 'the Bolt, not itself');
+});

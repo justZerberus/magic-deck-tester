@@ -50,7 +50,7 @@ function countFeats(v, types, out, svars = {}, seen = new Set()) {
   const te = m[1] === 'Count' && v.match(/^Count\$ThisTurnEntered_[A-Za-z]+(?:_from_[A-Za-z]+)?_([^/ ]+)/); // one feature, plus its Valid
   if (te) { out.add('count:ThisTurnEntered'); validFeats(te[1], types, out); }
   const tc = m[1] === 'Count' && v.match(/^Count\$ThisTurnCast_([^/ ]+)/); // "Count$ThisTurnCast_Instant.YouCtrl,Sorcery.YouCtrl"
-  if (tc) { out.add('count:ThisTurnCast'); validFeats(tc[1], types, out); }
+  if (tc) { const [vx, fn] = tc[1].split('$'); out.add('count:ThisTurnCast'); if (fn) out.add(`count:ThisTurnCast.${fn}`); validFeats(vx, types, out); }
   const arg = m[1] === 'Count' && m[2] === 'CastTotalManaSpent' && v.slice(m[0].length).split('/')[0].trim(); // "… Treasure": only mana from Treasures
   const cond = /^PlayerCount\w+$/.test(m[1]) && /^Condition/.test(m[2]) && v.slice(m[0].length).trim().split(/[\s/]/)[0]; // "ConditionGE3 SpellsCastThisTurn": one feature per player number
   if (cond) out.add(`count:${m[1]}.Condition.${cond}`);

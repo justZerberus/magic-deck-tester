@@ -110,7 +110,9 @@ function payTaxes(s, a, decl, taxesOf, doing, what) {
   const seen = new Set(), taxed = decl.filter(d => !seen.has(String(d.id)) && seen.add(String(d.id))).map(d => ({ d, taxes: taxesOf(d) })).filter(x => x.taxes.length);
   if (!taxed.length) return true;
   const all = taxed.flatMap(x => x.taxes), generic = all.filter(t => /^\d+$/.test(t.cost)).reduce((n, t) => n + +t.cost, 0);
-  const cost = [generic ? String(generic) : '', ...all.filter(t => !/^\d+$/.test(t.cost)).map(t => t.cost)].filter(Boolean).join(' ');
+  const merged = {}; // "sacrifice a land for each": Sac<1/Land> twice is Sac<2/Land>, one choice over all lands (Flooded Woodlands)
+  for (const t of all.filter(t => !/^\d+$/.test(t.cost))) { const m = t.cost.match(/^(\w+)<(\d+)\/(.+)>$/), k = m ? [m[1], m[3]] : [t.cost]; merged[k.join('|')] = { k, n: (merged[k.join('|')]?.n || 0) + (m ? +m[2] : 1) }; }
+  const cost = [generic ? String(generic) : '', ...Object.values(merged).flatMap(({ k, n }) => (k.length > 1 ? [`${k[0]}<${n}/${k[1]}>`] : Array(n).fill(k[0])))].filter(Boolean).join(' ');
   if (!cost || hooks.payUnless(s, a, cost, all[0].sa, { UnlessSwitched: 'True', SpellDescription: `${taxed.length} Kreatur(en) ${doing}` })) return true;
   log(s, `${s.players[a].name} bezahlt die ${what} nicht`);
   for (const x of taxed) for (let i = decl.length - 1; i >= 0; i--) if (String(decl[i].id) === String(x.d.id)) decl.splice(i, 1);
