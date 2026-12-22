@@ -7541,3 +7541,28 @@ test('AddPhase BeforeFirstPostCombatMainEnd: World at War cast precombat gives a
   assert.equal(attacks, 2, 'two combats');
   assert.equal(s.players[1].life, 36, 'the Bears untapped and attacked again');
 });
+
+test('Spawner> in a delayed trigger: Nine-Lives Familiar returns at the end step with one fewer revival counter', () => {
+  let s = table([{ hand: ['Nine-Lives Familiar', 'Lightning Bolt'], battlefield: lands('Swamp', 3).concat(lands('Mountain', 1)) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Nine-Lives Familiar') });
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Nine-Lives Familiar')].counters?.REVIVAL, 8);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? pass(s) : q.options?.includes(find(s, 'Nine-Lives Familiar')) ? answer(s, [find(s, 'Nine-Lives Familiar')]) : answerDefault(s); }
+  assert.equal(s.objs[find(s, 'Nine-Lives Familiar')].zone, 'graveyard');
+  for (let i = 0; i < 30 && s.objs[find(s, 'Nine-Lives Familiar')].zone !== 'battlefield' && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+  const f = find(s, 'Nine-Lives Familiar');
+  assert.equal(s.objs[f].zone, 'battlefield');
+  assert.equal(s.objs[f].counters?.REVIVAL, 7);
+});
+
+test('etbCounter conditions: a kicked Academy Drake enters with two +1/+1 counters, an unkicked one with none', () => {
+  const run = kick => {
+    let s = table([{ battlefield: lands('Island', 7), hand: ['Academy Drake'] }, {}], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Academy Drake') });
+    for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, kick) : answerDefault(s)) : pass(s);
+    return s.objs[find(s, 'Academy Drake')].counters?.P1P1 || 0;
+  };
+  assert.equal(run(true), 2);
+  assert.equal(run(false), 0);
+});

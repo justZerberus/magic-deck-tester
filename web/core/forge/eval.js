@@ -405,6 +405,7 @@ function triggered(s, sa, d) {
 }
 
 function definedOne(s, sa, d) {
+  if (d.startsWith('Spawner>') && sa.trig?.spawner) return definedOne(s, { ...sa, trig: sa.trig.spawner }, d.slice(8)); // a delayed trigger: the trigger that made it
   if (d.startsWith('Spawner>')) d = d.slice(8); // an immediate trigger keeps its spawner's trigger data (ImmediateTrigger)
   const tg = sa.targetsFor?.() || [];
   if (d.startsWith('Triggered')) { const r = triggered(s, sa, d); if (r) return r; }
@@ -573,6 +574,7 @@ const cardStat = (s, sa, refs, stat, arg = '') => {
 };
 
 function countBase(s, sa, e) {
+  if (/^(CastSA|Spawner)>/.test(e)) return countBase(s, e.startsWith('Spawner>') && sa.trig?.spawner ? { ...sa, trig: sa.trig.spawner } : sa, e.slice(e.indexOf('>') + 1)); // a delayed trigger reads the trigger that made it (Nine-Lives Familiar)
   const m = e.match(/^(\w+)\$(\w*)\s*(.*)$/);
   if (!m) { if (e.includes('$')) throw new Error(`Zahl nicht unterstützt: ${e}`); return amount(s, sa, e); }
   const [, kind, what, arg] = m;

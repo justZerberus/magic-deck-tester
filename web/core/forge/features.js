@@ -52,6 +52,7 @@ export function validFeats(v, types, out) {
 
 /** Features of an amount (Count$…, Remembered$…); svars it names ("/Plus.Y", "Compare CheckGrave GE20") are walked too. */
 function countFeats(v, types, out, svars = {}, seen = new Set()) {
+  v = v.replace(/^[+-]?(?:CastSA|Spawner)>/, ''); // eval.js amount(): the spawner's / cast spell's values, read the same way
   const m = v.match(/^(\w+)\$(\w*)/);
   if (!m) { if (!/^-?\d+$/.test(v.trim())) out.add('count:?'); return; }
   const te = m[1] === 'Count' && v.match(/^Count\$ThisTurnEntered_[A-Za-z]+(?:_from_[A-Za-z]+)?_([^/ ]+)/); // one feature, plus its Valid

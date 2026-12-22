@@ -97,6 +97,16 @@ function damageApplies(s, c, d) {
   return conditionsHold(s, sa, r);
 }
 
+/** The condition of K:etbCounter (its 4th part, Forge condition params): "CheckSVar$ WasKicked" (kicker), "Adamant$ White", "Revolt$ True", "IsPresent$ …", "ValidCard$ Card.Self+escaped". No "$": none (a description). */
+function etbCondition(s, sa, n, cond) {
+  if (!cond.includes('$')) return true;
+  const p = Object.fromEntries(cond.split('|').map(x => x.split('$').map(t => t.trim())));
+  if (p.ValidCard && !valid(s, n.id, p.ValidCard, sa)) return false;
+  if (p.Adamant && !amount(s, sa, `Count$Adamant.${p.Adamant}.1.0`)) return false; // 207.2c adamant
+  if (p.Revolt && !amount(s, sa, 'Count$Revolt.1.0')) return false;
+  return conditionsHold(s, sa, { ...p, ValidCard: undefined, Adamant: undefined, Revolt: undefined });
+}
+
 /** Unsupported parts of a replacement are logged and skipped (like effects in execute). */
 function guard(s, o, fn) {
   try { return fn(); } catch (e) {
@@ -166,10 +176,10 @@ hooks.entering = (s, n, from) => {
     if (name === 'Bloodthirst' && (thisTurn(s).damage || []).some(d => isPlayerRef(d[1]) && seatOf(d[1]) !== n.ctrl)) guard(s, n, () => addCounters(s, n.id, 'P1P1', +num || 1));
   }
   for (const k of ch(s, n).keywords) { // 702.? etbCounter: "enters with N counters" (Forge K:etbCounter:<type>:<n>[:<condition>])
-    const [name, type, num = '1', cond] = k.split(':');
-    if (name !== 'etbCounter' || (cond && cond !== 'no Condition')) continue;
+    const [name, type, num = '1', cond = ''] = k.split(':');
+    if (name !== 'etbCounter') continue;
     const sa = runtime(s, { src: n.id, ctrl: n.ctrl, def: n.def, face: n.face, ability: true, x: n.x });
-    guard(s, n, () => addCounters(s, n.id, type, amount(s, sa, num)));
+    guard(s, n, () => { if (etbCondition(s, sa, n, cond)) addCounters(s, n.id, type, amount(s, sa, num)); });
   }
   for (const k of ch(s, n).keywords) { // 702.104a tribute N: an opponent of your choice may put N +1/+1 counters on it as it enters
     const [name, num] = k.split(':');
