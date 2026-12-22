@@ -7209,3 +7209,31 @@ test("static Phases: Zurgo's Warrior tokens can't be sacrificed during your end 
   s.turn.step = 'end';
   assert.ok(zoneHooks.cantSacrifice(s, tok), 'your end step: cannot');
 });
+
+test('Dig WithTotalCMC: Ao, the Dawn Sky puts nonland permanents with total mana value 4 or less onto the battlefield', () => {
+  let s = table([{ battlefield: ['Ao, the Dawn Sky', 'Mountain'], hand: ['Lightning Bolt'], library: ['Grizzly Bears', 'Hill Giant', 'Ornithopter', 'Forest', 'Island', 'Island', 'Island'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Ao, the Dawn Sky')].damage = 2; // 5/4: the Bolt kills it
+  const ao = find(s, 'Ao, the Dawn Sky');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  let refused = false;
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q && /Karte\(n\) wählen/.test(q.prompt)) { assert.throws(() => answer(s, [find(s, 'Grizzly Bears'), find(s, 'Hill Giant')]), /höchstens Manawert 4/); refused = true; }
+    s = !q ? pass(s) : q.options?.includes(ao) ? answer(s, [ao]) : q.kind === 'mode' && q.options.length === 2 && !refused ? answer(s, [0]) : answerDefault(s);
+  }
+  assert.ok(refused, 'the dig was asked');
+  assert.deepEqual(['Grizzly Bears', 'Ornithopter', 'Hill Giant'].map(n => s.objs[find(s, n)].zone), ['battlefield', 'battlefield', 'library']);
+});
+
+test('Play WithTotalCMC: Invoke Calamity casts up to two instants or sorceries with total mana value 6 or less', () => {
+  let s = table([{ hand: ['Invoke Calamity', 'Lightning Bolt'], graveyard: ['Fireball', 'Shock'], battlefield: lands('Mountain', 5) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Invoke Calamity') });
+  let seen = false;
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q && /Manawert ≤ 6/.test(q.prompt)) { seen = true; s = answer(s, [find(s, 'Lightning Bolt'), find(s, 'Shock')]); continue; }
+    s = !q ? pass(s) : q.options?.includes('p1') ? answer(s, ['p1']) : answerDefault(s);
+  }
+  assert.ok(seen, 'the choice was asked');
+  assert.equal(s.players[1].life, 40 - 5, 'Bolt and Shock for free');
+});

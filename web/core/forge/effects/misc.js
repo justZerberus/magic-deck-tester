@@ -749,16 +749,18 @@ function cardCopy(s, id, seat) {
   (['hand', 'graveyard', 'library'].includes(o.zone) ? s.players[o.owner][o.zone] : s[o.zone]).push(c.id);
   return c.id;
 }
-effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ForgetPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'CopyCard', 'ShowCardToActivator', 'ForgetRemembered', 'ShowCards', 'AllowRepeats'], (s, sa, p) => { // ShowCards$: the choice shows the options already // ShowCardToActivator$: the exiled card is visible anyway
-  const seat = playerOf(s, sa, p.Controller), free = p.WithoutManaCost === 'True', zone = (p.ValidZone || 'Hand').toLowerCase();
-  const pool = p.Defined ? defined(s, sa, p.Defined).filter(r => typeof r === 'number') : p.ValidTgts ? sa.targets[sa.cur] || [] : zone === 'exile' ? s.exile : s.players.flatMap(pl => pl[zone] || []);
+effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ForgetPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'CopyCard', 'ShowCardToActivator', 'ForgetRemembered', 'ShowCards', 'AllowRepeats', 'WithTotalCMC'], (s, sa, p) => { // ShowCards$: the choice shows the options already // ShowCardToActivator$: the exiled card is visible anyway
+  const seat = playerOf(s, sa, p.Controller), free = p.WithoutManaCost === 'True', zones = (p.ValidZone || 'Hand').split(',').map(z => z.trim().toLowerCase()); // "from your graveyard and/or hand"
+  const pool = p.Defined ? defined(s, sa, p.Defined).filter(r => typeof r === 'number') : p.ValidTgts ? sa.targets[sa.cur] || [] : zones.flatMap(zone => (zone === 'exile' ? s.exile : s.players.flatMap(pl => pl[zone] || [])));
   const ok = pool.filter(id => s.objs[id] && (!p.Valid || valid(s, id, p.Valid, sa)) && (!p.ValidSA || valid(s, id, p.ValidSA.replace(/\bSpell\b/g, 'Card'), sa))
     && hooks.castNow(s, seat, id, { free, check: true }));
+  const cap = p.WithTotalCMC != null ? amount(s, sa, p.WithTotalCMC) : null, mv = ids => ids.reduce((a, id) => a + (ch(s, s.objs[id]).cmc || 0), 0);
   const repeats = p.AllowRepeats === 'True' && p.CopyCard === 'True'; // the same card may be copied again (Mnemonic Deluge: three copies)
   const n = p.Amount === 'All' ? ok.length : repeats ? (ok.length ? amount(s, sa, p.Amount ?? 1) : 0) : Math.min(amount(s, sa, p.Amount ?? 1), ok.length);
   if (!n) return;
   const pick = repeats ? Array.from({ length: n }, (_, i) => ask(s, { seat, kind: 'choose', prompt: `Kopie ${i + 1} von ${n} wirken${free ? ' (ohne Manakosten)' : ''}`, options: ok, min: p.Optional === 'True' ? 0 : 1, max: 1, default: ok.slice(0, 1), none: 'Nicht wirken' })).flat()
-    : ask(s, { seat, kind: 'choose', prompt: `Karte wirken${free ? ' (ohne Manakosten)' : ''}`, options: ok, min: p.Optional === 'True' ? 0 : n, max: n, default: ok.slice(0, n), none: 'Nicht wirken' });
+    : ask(s, { seat, kind: 'choose', prompt: `Karte wirken${free ? ' (ohne Manakosten)' : ''}${cap != null ? ` (zusammen Manawert ≤ ${cap})` : ''}`, options: ok, min: p.Optional === 'True' ? 0 : n, max: n, none: 'Nicht wirken',
+      default: cap == null ? ok.slice(0, n) : ok.slice(0, n).reduce((out, id) => (mv([...out, id]) <= cap ? [...out, id] : out), []), validate: v => (cap != null && mv(v) > cap ? `Zusammen höchstens Manawert ${cap}` : null) }); // Invoke Calamity
   for (const orig of pick) if (s.objs[orig] && hooks.castNow(s, seat, p.CopyCard === 'True' ? cardCopy(s, orig, seat) : orig, { free, extra: { ...(p.Suspended === 'True' && { suspended: true }), ...(p.ReplaceGraveyard === 'Exile' && { exileInstead: true }) } })) { // the spell just cast
     if (p.RememberPlayed) sa.remembered.push(s.stack.at(-1));
     if (p.ForgetRemembered) sa.remembered = []; // only once a card was played (Forge)

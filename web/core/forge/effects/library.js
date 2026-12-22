@@ -46,8 +46,11 @@ effect('Surveil', ['Amount', 'Defined'], (s, sa, p) => { // 701.25a
 
 /** Who exiles with Dig (DefinedExiler$ ReplacedPlayer, Shared Fate), you by default. ForceReveal$ (who looks) changes nothing here: Dig shows the cards to nobody in particular. */
 const exiler = (s, sa, p) => { const r = p.DefinedExiler ? defined(s, sa, p.DefinedExiler).find(isPlayerRef) : null; return r != null ? seatOf(r) : sa.ctrl; };
+const totalMv = (s, ids) => ids.reduce((n, id) => n + (ch(s, s.objs[id]).cmc || 0), 0);
+/** The first cards (in order) that fit under a total mana value. */
+const underCap = (s, ids, cap) => ids.reduce((out, id) => (totalMv(s, [...out, id]) <= cap ? [...out, id] : out), []);
 effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
-  'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'DestZone2Optional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed'], (s, sa, p) => dig(s, sa, p));
+  'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'DestZone2Optional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed', 'WithTotalCMC'], (s, sa, p) => dig(s, sa, p));
 /** "You may put a creature card and/or a land card from among them into your hand": at most one card for each ChangeValid$ part; each player picks their own. */
 effect('DigMultiple', ['DigNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Reveal', 'Defined', 'Optional', 'RestRandomOrder', 'SourceZone'], (s, sa, p) => dig(s, sa, p, true));
 const assignable = (s, sa, ids, parts) => !ids.length || parts.some((v, i) => valid(s, ids[0], v, sa) && assignable(s, sa, ids.slice(1), parts.filter((_, j) => j !== i)));
@@ -61,13 +64,15 @@ function dig(s, sa, p, multi = false) {
     if (p.Reveal === 'True' || (p.RevealOptional === 'True' && shown)) log(s, `Aufgedeckt: ${names(s, cards)}`);
     if (p.RememberRevealed && shown) sa.remembered.push(...cards);
     const ok = p.ChangeValid ? cards.filter(id => valid(s, id, p.ChangeValid, sa)) : cards;
+    const cap = p.WithTotalCMC != null ? amount(s, sa, p.WithTotalCMC) : null;
     const any = p.ChangeNum === 'Any', k = p.ChangeNum === 'All' || any ? ok.length : Math.min(amount(s, sa, p.ChangeNum ?? 1), ok.length); // "Any": any number of them
     const parts = multi ? p.ChangeValid.split(',') : null, best = parts && ok.reduce((a, id) => (assignable(s, sa, [...a, id], parts) ? [...a, id] : a), []);
     // ChangeNum$ All + Optional: "you may put it onto the battlefield" (Explorer's Scope), all or none; the controller sees them
     const pick = multi ? ask(s, { seat, kind: 'choose', prompt: `Je eine Karte: ${parts.join(', ')}`, options: ok, min: p.Optional === 'True' ? 0 : best.length, max: best.length, default: best,
       validate: v => (assignable(s, sa, v, parts) ? null : 'Höchstens eine Karte jeder Art') })
       : p.ChangeNum === 'All' ? (p.Optional === 'True' && ok.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, ok)}: ${p.OptionalAbilityPrompt || 'nehmen?'}`, default: true }) ? [] : ok) : ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `${k} Karte(n) wählen`, options: ok,
-        min: p.Optional === 'True' || p.AnyNumber === 'True' || any ? 0 : k, max: k, default: ok.slice(0, k) });
+        min: p.Optional === 'True' || p.AnyNumber === 'True' || any ? 0 : k, max: k, default: cap == null ? ok.slice(0, k) : underCap(s, ok.slice(0, k), cap),
+        ...(cap != null && { validate: v => (totalMv(s, v) > cap ? `Zusammen höchstens Manawert ${cap}` : null) }) }); // "with total mana value 4 or less" (Ao)
     const dest = ZONES[p.DestinationZone || 'Hand'], moved = [];
     for (const id of pick) {
       if (dest === 'library') { place(s, seat, [id], (p.LibraryPosition ?? '-1') === '-1' ? 'bottom' : 'top'); continue; } // Forge: bottom unless given
