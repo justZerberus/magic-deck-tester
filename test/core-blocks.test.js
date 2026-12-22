@@ -6934,3 +6934,63 @@ test('Play AllowRepeats: Mnemonic Deluge casts three copies of one card', () => 
   assert.equal(s.players[0].graveyard.length + s.players[1].graveyard.length, 0, '704.5e: the copies cease to exist');
   assert.equal(s.exile.length, 2, 'the Bolt and the Deluge are exiled');
 });
+
+test('ChangeZone Exactly: Burning-Rune Demon finds exactly two differently named cards, an opponent picks one for the hand', () => {
+  let s = table([{ hand: ['Burning-Rune Demon'], battlefield: lands('Swamp', 6), library: ['Lightning Bolt', 'Grizzly Bears', 'Forest', 'Forest'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Burning-Rune Demon') });
+  let sawExact = false;
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q && /wählen/.test(q.prompt) && q.max === 2) { sawExact = true; assert.throws(() => answer(s, [q.options[0]]), /Genau 2/); }
+    s = s.decision ? answerDefault(s) : pass(s);
+  }
+  assert.ok(sawExact, 'the search was asked');
+  assert.equal(s.players[0].hand.length, 1, 'one to the hand');
+  assert.equal(s.players[0].graveyard.length, 1, 'the other to the graveyard');
+});
+
+test('Effect Defined: Vines of Vastwood, kicked: +4/+4 and opponents cannot target it', () => {
+  let s = table([{ hand: ['Vines of Vastwood'], battlefield: ['Grizzly Bears', ...lands('Forest', 2)] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Vines of Vastwood') });
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  const bears = find(s, 'Grizzly Bears');
+  assert.equal(ch(s, s.objs[bears]).p, 6, 'kicked');
+  const bolt = find(s, 'Lightning Bolt');
+  assert.ok(!canTarget(s, bears, { ctrl: 1, src: bolt, self: 1, svars: {}, id: null }), "an opponent's Bolt can't target it");
+  assert.ok(canTarget(s, bears, { ctrl: 0, src: bolt, self: 1, svars: {}, id: null }), 'its controller can');
+});
+
+test('Blight effect (701.68): High Perfect Morcant makes each opponent blight 1; without a creature nothing happens', () => {
+  let s = table([{ hand: ['High Perfect Morcant'], battlefield: ['Swamp', 'Forest', 'Swamp', 'Forest'] }, { battlefield: ['Hill Giant', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'High Perfect Morcant') });
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(['Hill Giant', 'Grizzly Bears'].map(n => s.objs[find(s, n)].counters?.M1M1 ?? 0), [1, 0], 'P2 chose the tougher creature by default');
+  assert.ok(!s.over && !s.players[2].lost, 'P3 has no creature: nothing happens (701.68b)');
+});
+
+test('TapOrUntapAll: Turnabout taps all lands of the target player, or untaps them', () => {
+  for (const untapIt of [false, true]) {
+    let s = table([{ hand: ['Turnabout'], battlefield: lands('Island', 4) }, { battlefield: ['Forest', 'Forest', 'Grizzly Bears'] }], { step: 'main1' });
+    if (untapIt) for (const id of all(s, 'Forest')) s.objs[id].tapped = true;
+    s = act(s, 0, { type: 'cast', id: find(s, 'Turnabout') });
+    for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+      const q = s.decision?.ask;
+      s = !q ? pass(s) : /Ziel/.test(q.prompt) ? answer(s, ['p1']) : q.kind === 'mode' && /tappen/.test(q.prompt) ? answer(s, [untapIt ? 1 : 0])
+        : q.kind === 'mode' || q.kind === 'choose' && q.options.includes('Land') ? answer(s, [q.options.find(o => (o.label ?? o) === 'Land')?.i ?? 'Land']) : answerDefault(s);
+    }
+    assert.deepEqual(all(s, 'Forest').map(id => !!s.objs[id].tapped), [!untapIt, !untapIt], untapIt ? 'untapped' : 'tapped');
+    assert.ok(!s.objs[find(s, 'Grizzly Bears')].tapped, 'only lands');
+  }
+});
+
+test('AddOrRemoveCounter: Clockspinning removes a time counter from a suspended card or adds one to a permanent', () => {
+  let s = table([{ hand: ['Clockspinning'], battlefield: ['Island', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  addCounters(s, bears, 'P1P1', 2);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Clockspinning') });
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.kind === 'yesno' ? answer(s, false) : q.options.includes(bears) ? answer(s, [bears]) : /entfernen\?/.test(q.prompt) ? answer(s, [1]) : answerDefault(s);
+  }
+  assert.equal(s.objs[bears].counters.P1P1, 1, 'one +1/+1 counter removed');
+});

@@ -94,7 +94,7 @@ function moveAll(s, sa, p, ids) {
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'NoReveal', 'Reveal', 'Imprint',
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
-  'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames',
+  'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames', 'Exactly',
   'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'TargetsWithDefinedController', 'NoShuffle', 'WithMayLook', 'ThisDefinedAndTgts', 'WithTotalCMC', 'DestAltSVar', 'DestAltSVarCompare', 'Unimprint', 'ImprintLast', 'ChooseFromDefined',
   'NumCards', 'ChoiceZone', 'Amount'], (s, sa, p) => { // ImprintLast (merged cards), NumCards, ChoiceZone, Amount: Forge ignores them here
   // shortcut: OriginAlternative zones are always searched together with Origin (Forge asks first), fine for "library and/or graveyard"
@@ -141,8 +141,8 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
       }
     } else if (p.AtRandom) { const left = [...cands]; pick = Array.from({ length: n }, () => left.splice(int(s, left.length), 1)[0]); }
     else pick = ask(s, { seat: chooser, kind: 'choose', prompt: p.SelectPrompt || `${p.ChangeTypeDesc || p.ChangeType || 'Karte'}: ${min < n ? 'bis zu ' : ''}${n} wählen`, options: cands, min: cap === false ? min : 0, max: n,
-      default: optionalHere ? [] : share ? sameName(s, cands, n) : cap !== false ? capped(pickDefault(s, cands, cands.length)).slice(0, n) : pickDefault(s, cands, p.DifferentNames ? Math.min(n, new Set(cands.map(id => ch(s, s.objs[id]).name)).size) : n), // distinct names come first
-      validate: v => (share && !share(v) ? 'Die Karten müssen einen Landtyp gemeinsam haben' : p.DifferentNames && !names(v) ? 'Die Karten müssen verschiedene Namen haben'
+      default: optionalHere ? [] : share ? sameName(s, cands, n) : cap !== false ? capped(pickDefault(s, cands, cands.length)).slice(0, n) : pickDefault(s, cands, p.DifferentNames ? Math.min(n, new Set(cands.map(id => ch(s, s.objs[id]).name)).size) : n).filter((_, i, a) => !p.Exactly || a.length === n), // distinct names come first; Exactly: all n or none
+      validate: v => (p.Exactly && v.length && v.length !== n ? `Genau ${n} Karten oder keine` : share && !share(v) ? 'Die Karten müssen einen Landtyp gemeinsam haben' : p.DifferentNames && !names(v) ? 'Die Karten müssen verschiedene Namen haben'
         : cap !== false && mv(v) > cap ? `Zusammen höchstens Manawert ${cap}` : null) });
     const searched = origins.includes('library') && p.Shuffle !== 'False' && !p.NoShuffle; // 701.23a
     if (searched && Z[p.Destination] === 'library') shuffleLibrary(s, seat); // "then shuffle and put that card on top": shuffle first

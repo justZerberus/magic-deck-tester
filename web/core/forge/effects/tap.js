@@ -21,6 +21,12 @@ effect('TapAll', ['ValidCards', 'Defined'], (s, sa, p) => { for (const id of all
 effect('UntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Defined$: only those players' permanents (Reins of Power)
   for (const id of allValid(s, sa, p)) untap(s, id);
 });
+effect('TapOrUntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Turnabout: tap all of them or untap all of them
+  const ids = allValid(s, sa, p);
+  if (!ids.length) return;
+  const [how] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Alle tappen oder alle enttappen?', options: [{ i: 0, label: `Tappen (${ids.filter(id => !s.objs[id].tapped).length})` }, { i: 1, label: `Enttappen (${ids.filter(id => s.objs[id].tapped).length})` }], min: 1, max: 1, default: [0] });
+  for (const id of ids) how ? untap(s, id) : tap(s, id);
+});
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
 effect('PutCounter', ['CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional'], (s, sa, p) => {
   if (p.CounterType === 'EachFromSource') { // 122.8: the same number of each kind the other object had (as it last existed)
@@ -146,5 +152,33 @@ effect('MultiplyCounter', ['CounterType', 'Defined', 'Multiplier'], (s, sa, p) =
     const o = s.objs[id];
     if (!o) continue;
     for (const [type, n] of Object.entries({ ...o.counters })) if (n > 0 && (!p.CounterType || p.CounterType === type)) addCounters(s, id, type, n * (m - 1));
+  }
+});
+
+/** 701.68a: blight N = put N -1/-1 counters on a creature you control; 701.68b: without a creature nothing happens. */
+effect('Blight', ['Defined', 'Num'], (s, sa, p) => {
+  const n = amount(s, sa, p.Num ?? 1);
+  for (const seat of affectedPlayers(s, sa, p, 'You')) {
+    const opts = s.battlefield.filter(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).types.includes('Creature'));
+    if (!opts.length || n <= 0) continue;
+    const [id] = ask(s, { seat, kind: 'choose', prompt: `Fäulnis ${n}: auf welche deiner Kreaturen ${n} -1/-1-Marke(n)?`, options: opts, min: 1, max: 1, default: [opts.reduce((a, b) => (ch(s, s.objs[b]).t > ch(s, s.objs[a]).t ? b : a))] });
+    addCounters(s, id, 'M1M1', n);
+  }
+});
+
+/** "Put a counter on it or remove one from it" (Clockspinning, Kilnmouth-style choices). No CounterType$: a kind already there (Clockspinning).
+ *  EachExistingCounter$: once per kind on it. shortcut: RemoveConditionSVar$ (battles, Ancestral Mask-style conditions) is not read, add it when such a card is wanted */
+effect('AddOrRemoveCounter', ['Defined', 'CounterType', 'CounterNum', 'EachExistingCounter', 'Optional'], (s, sa, p) => {
+  const n = amount(s, sa, p.CounterNum ?? 1);
+  for (const id of affectedObjects(s, sa, p)) {
+    const o = s.objs[id];
+    if (!o) continue;
+    const have = Object.keys(o.counters || {}).filter(k => o.counters[k] > 0);
+    const kinds = p.EachExistingCounter === 'True' ? have : p.CounterType ? [p.CounterType] : have.length ? [have.length > 1 ? have[ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Welche Marke?', options: have.map((k, i) => ({ i, label: k })), min: 1, max: 1, default: [0] })[0]] : have[0]] : [];
+    for (const kind of kinds) {
+      const opts = [{ i: 0, label: `${n} ${kind}-Marke(n) dazulegen` }, ...((o.counters?.[kind] ?? 0) >= 1 ? [{ i: 1, label: `${n} ${kind}-Marke(n) entfernen` }] : []), ...(p.Optional === 'True' ? [{ i: 2, label: 'Nichts tun' }] : [])];
+      const [how] = opts.length === 1 ? [0] : ask(s, { seat: sa.ctrl, kind: 'mode', prompt: `${ch(s, o).name}: Marke dazulegen oder entfernen?`, options: opts, min: 1, max: 1, default: [0] });
+      if (how === 0) addCounters(s, id, kind, n); else if (how === 1) removeCounters(s, id, kind, n);
+    }
   }
 });

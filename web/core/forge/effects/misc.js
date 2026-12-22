@@ -38,7 +38,7 @@ effect('AnimateAll', ['ValidCards', 'Defined', ...ANIMATE], (s, sa, p) => animat
 
 // --- Effect: an object in the command zone that carries static abilities (Forge "Effect") ----------------------------
 // ForgetOnMoved$: an object that moves is a new object (400.7), so remembered ids are forgotten by themselves; Name$/Stackable$: display only
-effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable', 'ForgetOnCast', 'SetChosenNumber', 'ForgetCounter', 'EffectOwner', 'ImprintOnHost', 'ImprintCards'], (s, sa, p) => {
+effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable', 'ForgetOnCast', 'SetChosenNumber', 'ForgetCounter', 'EffectOwner', 'ImprintOnHost', 'ImprintCards', 'Defined'], (s, sa, p) => { // Defined$: names what the effect is about (Vines: Targeted); RememberObjects$ carries it, nothing else to do
   const list = k => (p[k] || '').split(',').map(x => svarParams(sa.svars[x.trim()])).filter(Boolean);
   const statics = list('StaticAbilities'), replacements = list('ReplacementEffects'), triggers = list('Triggers'); // statics.js, replace.js, triggers.js find these on the effect
   const remembered = p.RememberObjects ? defined(s, sa, p.RememberObjects) : [], imprinted = p.ImprintCards ? defined(s, sa, p.ImprintCards).filter(r => !isPlayerRef(r)) : undefined; // the effect's own "Imprinted"
