@@ -8047,3 +8047,13 @@ test('LosesGame: Shinryu\'s controller wins when the chosen player loses', () =>
   assert.ok(s.players[2].lost);
   assert.equal(s.winner, 0);
 });
+
+test('CantBeActivated ValidSA "Activated.!ManaAbility+!Loyalty": Overwhelming Splendor leaves mana and loyalty abilities', () => {
+  let s = table([{ battlefield: ['Overwhelming Splendor'] }, { battlefield: ['Llanowar Elves', 'Mind Stone', 'Forest', 'Island'] }], { step: 'main1', active: 1 });
+  s.objs[find(s, 'Overwhelming Splendor')].attachedTo = 'p1';
+  s.turn.priority = 1;
+  const acts = legalActions(s, 1).filter(a => a.type === 'activate');
+  assert.ok(!acts.some(a => a.id === find(s, 'Mind Stone') && a.ab === 'A1'), 'no "draw a card" ability');
+  s.objs[find(s, 'Overwhelming Splendor')].attachedTo = 'p2';
+  assert.ok(legalActions(s, 1).some(a => a.type === 'activate' && a.id === find(s, 'Mind Stone') && a.ab === 'A1'), 'not enchanted: it can');
+});

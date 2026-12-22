@@ -544,12 +544,13 @@ export const cantActivate = (s, seat, id, p) => activeStatics(s, 'CantBeActivate
   if (st.Activator && !valid(s, playerRef(seat), st.Activator, sa)) return false;
   if (st.AffectedZone && obj(s, id)?.zone !== st.AffectedZone.toLowerCase()) return false;
   const mana = p.AB === 'Mana' || p.AB === 'ManaReflected' || p.Mana != null;
-  return !st.ValidSA || st.ValidSA.split(',').some(v => v.split('.').slice(1).every(pr => {
-    if (pr === '!ManaAbility') return !mana;
+  const is = pr => {
+    if (pr.startsWith('!')) return !is(pr.slice(1));
     if (pr === 'ManaAbility') return mana;
     if (pr === 'Loyalty') return !!p.Planeswalker;
     throw new Error(`CantBeActivated ValidSA ${pr} nicht unterstützt`); // shortcut: such a static blocks nothing it can't name
-  }));
+  };
+  return !st.ValidSA || st.ValidSA.split(',').some(v => v.split('.').slice(1).flatMap(x => x.split('+')).every(is)); // "Activated.!ManaAbility+!Loyalty"
 });
 export const goadedBy = (s, id) => [...s.effects.filter(e => e.goad != null && e.ids.includes(id)).map(e => e.goad),
   ...activeStatics(s, 'Continuous').filter(x => x.st.Goad === 'True' && affectedBy(s, x).includes(id)).map(x => x.sa.ctrl)]; // "is goaded" as long as the static applies
