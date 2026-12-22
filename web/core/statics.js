@@ -72,6 +72,7 @@ export function applyMods(c, mods, counters) {
   for (const { mod: m } of mods) { // layer 1 (copy exceptions, 707.9b) and 4: type
     if (m.SetName) c.name = m.SetName;
     if (m.NonLegendary) c.supertypes = c.supertypes.filter(t => t !== 'Legendary');
+    if (m.RemoveCost) { c.cost = null; c.cmc = 0; }
     if (m.RemoveCardTypes) c.types = [];
     if (m.RemoveType) for (const k of ['types', 'supertypes', 'subtypes']) c[k] = c[k].filter(t => !m.RemoveType.includes(t));
     if (m.RemoveCreatureTypes || m.RemoveSubTypes) c.subtypes = [];

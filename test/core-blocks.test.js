@@ -8204,3 +8204,13 @@ test('Ability object word, otherAbility: Ulalek copies your spells and your othe
   for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
   assert.equal(s.players[1].life, 38, 'the ping and its copy');
 });
+
+test('Clone Embalm, RemoveCost: an embalmed Vizier of Many Faces copies a creature as a white Zombie with no mana cost', () => {
+  let s = table([{ graveyard: ['Vizier of Many Faces'], battlefield: lands('Island', 5) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === find(s, 'Vizier of Many Faces', 'graveyard'));
+  s = act(s, 0, a);
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  const token = s.battlefield.find(id => s.objs[id].token), c = ch(s, s.objs[token]);
+  assert.equal(c.name, 'Grizzly Bears');
+  assert.deepEqual([c.colors, c.subtypes.includes('Zombie'), c.cmc], [['W'], true, 0]);
+});

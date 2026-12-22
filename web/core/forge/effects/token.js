@@ -43,13 +43,15 @@ function created(s, sa, p, made) {
 }
 
 // --- copies (707) -------------------------------------------------------------------------------------------------
-const EXCEPTIONS = ['AddStaticAbilities', 'AddTriggers', 'AddAbilities', 'AddColors', 'AddTypes', 'AddKeywords', 'SetPower', 'SetToughness', 'SetColor', 'SetCreatureTypes', 'NewName', 'NonLegendary', 'RemoveCardTypes', 'RemoveSubTypes'];
+const EXCEPTIONS = ['AddStaticAbilities', 'AddTriggers', 'AddAbilities', 'AddColors', 'AddTypes', 'AddKeywords', 'SetPower', 'SetToughness', 'SetColor', 'SetCreatureTypes', 'NewName', 'NonLegendary', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCost'];
 /** 707.9: "except it's …": the exceptions become part of the copy's copiable values. */
 function exceptions(s, sa, p) {
   const m = modOf(s, sa, { AddType: [p.AddTypes, p.SetCreatureTypes].filter(Boolean).join(' & ') || undefined, AddKeyword: p.AddKeywords, SetPower: p.SetPower, SetToughness: p.SetToughness,
     AddTrigger: p.AddTriggers?.replace(/\s*,\s*/g, ' & '), AddAbility: p.AddAbilities?.replace(/\s*,\s*/g, ' & '), SetColor: p.SetColor, AddColor: p.AddColors, RemoveCardTypes: p.RemoveCardTypes, RemoveCreatureTypes: p.SetCreatureTypes ? 'True' : undefined, RemoveSubTypes: p.RemoveSubTypes });
   if (p.NewName) m.SetName = p.NewName;
   if (p.NonLegendary === 'True') m.NonLegendary = true;
+  if (p.RemoveCost === 'True') m.RemoveCost = true; // "with no mana cost" (embalm 702.128a, eternalize 702.129a)
+  if (p.Embalmed === 'True') m.Embalmed = true; // marks the embalm token (Vizier of Many Faces)
   if (p.AddStaticAbilities) m.AddStatic = p.AddStaticAbilities.split(/\s*[&,]\s*/).map(n => sa.svars[n]).filter(Boolean); // "except it has …" (Sakashima); read in computeStatics
   if (p.GainThisAbility === 'True') Object.assign(m, thisAbility(s, sa)); // 707.9a: "except it has this ability"
   return m;
@@ -113,7 +115,8 @@ effect('Encore', [], (s, sa) => {
 
 /** 707.2: an object becomes a copy of another ("enter as a copy of", "becomes a copy of … until end of turn"). */
 // AddSVars$: the gained ability brings the svars of its card anyway
-effect('Clone', ['Defined', 'Choices', 'ChoiceZone', 'ChoiceTitle', 'CloneTarget', 'Duration', 'Optional', 'IntoPlayTapped', 'GainThisAbility', 'AddSVars', 'ChoiceOptional', 'ExcludeChosen', ...EXCEPTIONS], (s, sa, p) => {
+effect('Clone', ['Defined', 'Choices', 'ChoiceZone', 'ChoiceTitle', 'CloneTarget', 'Duration', 'Optional', 'IntoPlayTapped', 'GainThisAbility', 'AddSVars', 'ChoiceOptional', 'ExcludeChosen', 'Embalm', ...EXCEPTIONS], (s, sa, p) => {
+  if (p.Embalm === 'True' && !s.objs[sa.src]?.copyMod?.Embalmed) p = Object.fromEntries(Object.entries(p).filter(([k]) => !EXCEPTIONS.includes(k))); // "except if it was embalmed, …"
   const from = p.Choices ? pick(s, sa, inZone(s, ZONE[p.ChoiceZone || 'Battlefield']).filter(id => id !== sa.src && valid(s, id, p.Choices, sa)), p.ChoiceTitle || 'Karte zum Kopieren', p.ChoiceOptional === 'True')
     : affectedObjects(s, sa, p, 'Targeted')[0];
   if (from == null) return;

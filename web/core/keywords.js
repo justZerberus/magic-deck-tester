@@ -32,12 +32,12 @@ export function kwParams(kw) {
         SpellDescription: `Ausgraben ${args[0]}` };
     case 'Crew': // 702.122a: tap untapped creatures with total power N: it becomes an artifact creature until end of turn
       return { AB: 'Animate', Cost: `Crew<${args[0]}>`, Defined: 'Self', Types: 'Artifact,Creature', SpellDescription: `Bemannen ${args[0]}` };
-    case 'Eternalize': // 702.129a: a token copy, a 4/4 black Zombie; shortcut: the token keeps the card's mana cost (no "no mana cost" exception yet)
+    case 'Eternalize': // 702.129a: a token copy, a 4/4 black Zombie with no mana cost
       return { AB: 'CopyPermanent', Cost: `${args[0]} ExileFromGrave<1/CARDNAME>`, ActivationZone: 'Graveyard', SorcerySpeed: 'True', Defined: 'Self',
-        SetColor: 'Black', SetCreatureTypes: 'Zombie', SetPower: '4', SetToughness: '4', SpellDescription: `Verewigen ${args[0]}` };
-    case 'Embalm': // 702.128a: a token copy that's a white Zombie in addition; shortcut: keeps the mana cost, like eternalize
+        SetColor: 'Black', SetCreatureTypes: 'Zombie', SetPower: '4', SetToughness: '4', RemoveCost: 'True', SpellDescription: `Verewigen ${args[0]}` };
+    case 'Embalm': // 702.128a: a token copy that's a white Zombie in addition, with no mana cost
       return { AB: 'CopyPermanent', Cost: `${args[0]} ExileFromGrave<1/CARDNAME>`, ActivationZone: 'Graveyard', SorcerySpeed: 'True', Defined: 'Self',
-        SetColor: 'White', AddTypes: 'Zombie', SpellDescription: `Einbalsamieren ${args[0]}` };
+        SetColor: 'White', AddTypes: 'Zombie', RemoveCost: 'True', Embalmed: 'True', SpellDescription: `Einbalsamieren ${args[0]}` };
     case 'Reconfigure': // 702.151a: attach to target creature you control, as a sorcery
       return { AB: 'Attach', Cost: args[0], ValidTgts: 'Creature.YouCtrl+Other', SorcerySpeed: 'True', SpellDescription: `Umkonfigurieren ${args[0]}: anlegen` };
     case 'Outlast': // 702.107a: [cost], {T}: put a +1/+1 counter on this, as a sorcery
