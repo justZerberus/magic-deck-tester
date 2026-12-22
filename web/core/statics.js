@@ -350,7 +350,7 @@ export function costReduction(s, seat, id, { spell, params = {}, targets = null 
         const total = parseCost(params.Cost || '').filter(x => x.kind === 'mana').flatMap(x => x.syms).reduce((a, x) => a + (/^\d+$/.test(x) ? +x : 1), 0);
         r = Math.min(r, Math.max(0, total - n - +st.MinMana));
       }
-      n += sign * r;
+      n += sign * (sign < 0 ? Math.max(0, r) : r); // a cost isn't raised by a negative amount (Fireball with no target known yet)
     }
   return n;
 }
@@ -364,11 +364,11 @@ export function relativeReduction(s, seat, id, targets) {
   const o = s.objs[id], keep = { x: o.x, optionalPaid: o.optionalPaid };
   const at = (sa, st, tg) => amount(s, { ...sa, ctrl: seat, targetsFor: () => tg }, st.Amount ?? 1);
   let n = 0;
-  for (const { st, sa } of statics(s, 'ReduceCost', id)) if (st.Relative === 'True' && !st.Cost && !st.Color && costApplies(s, seat, id, st, sa, true, {}, targets)) {
+  for (const [mode, sign] of [['ReduceCost', 1], ['RaiseCost', -1]]) for (const { st, sa } of statics(s, mode, id)) if (st.Relative === 'True' && !st.Cost && !st.Color && costApplies(s, seat, id, st, sa, true, {}, targets)) {
     try {
-      const full = at(sa, st, targets);
+      const pos = v => (sign < 0 ? Math.max(0, v) : v), full = pos(at(sa, st, targets)); // RaiseCost: "{1} more for each target beyond the first" (Fireball)
       Object.assign(o, { x: 0, optionalPaid: undefined });
-      n += full - at(sa, st, []);
+      n += sign * (full - pos(at(sa, st, [])));
     } catch { /* unsupported amount: no change */ } finally { Object.assign(o, keep); }
   }
   return n;

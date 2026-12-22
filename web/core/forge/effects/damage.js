@@ -5,7 +5,7 @@ import { dealDamages, playerRef, isPlayerRef } from '../../ops.js';
 import { living, ch, is, hasKw } from '../../state.js';
 import { obj } from '../../zones.js';
 
-effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition', 'RememberAmount', 'NoPrevention', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => {
+effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DivideEvenly', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition', 'RememberAmount', 'NoPrevention', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => {
   const n = amount(s, sa, p.NumDmg);
   const src = p.DamageSource ? defined(s, sa, p.DamageSource)[0] : sa.src;
   const list = excess(s, sa, p, affected(s, sa, p).map(target => ({ src, target, n: share(sa, p, target, n), ...(p.NoPrevention === 'True' && { noPrevent: true }) }))); // "this damage can't be prevented"

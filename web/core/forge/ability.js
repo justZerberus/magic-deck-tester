@@ -216,7 +216,8 @@ function divide(s, targets, total, seat, upTo = false) { // upTo: "distribute up
 }
 
 /** The share of a divided amount for one target (601.2d), else the whole amount. */
-export const share = (sa, p, ref, n) => (p.DividedAsYouChoose != null ? sa.divided?.[sa.cur]?.[ref] ?? n : n);
+export const share = (sa, p, ref, n) => (p.DividedAsYouChoose != null ? sa.divided?.[sa.cur]?.[ref] ?? n
+  : p.DivideEvenly ? Math.floor(n / (sa.tgtCount?.[sa.cur] || 1)) : n); // "divided evenly, rounded down" (Fireball): among the targets as chosen, also if some became illegal (601.2d)
 
 /** Is a targeted effect bad for its target? (Forge marks the less obvious ones with IsCurse$, e.g. -X/-X pumps.) */
 /** Charm ChoiceRestriction$ (700.2): the modes this source already chose this game or this turn, which can't be chosen again. */
@@ -258,6 +259,7 @@ export function checkTargets(s, sa, tree) {
     if (!sa.targets[key]) continue;
     sa.chain.push(key);
     for (const r of sa.targets[key]) { any = true; if (stillLegal(s, sa, key, p, r)) legal = true; }
+    (sa.tgtCount ||= {})[key] = sa.targets[key].length;
     sa.targets[key] = sa.targets[key].filter(r => stillLegal(s, sa, key, p, r));
   }
   sa.chain = [];

@@ -6879,3 +6879,15 @@ test('blocks: Dig DestZone2Optional (Nylea), Animate RememberAnimated (Rise and 
   const c = ch(s, s.objs[find(s, 'Bonesplitter')]);
   assert.ok(c.subtypes.includes('Vehicle') && !c.subtypes.includes('Equipment'));
 });
+
+test('blocks: DivideEvenly and a relative cost increase per extra target (Fireball)', () => {
+  let s = table([{ battlefield: lands('Mountain', 7), hand: ['Fireball'] }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Fireball') });
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.kind === 'number' ? answer(s, 5) : /Ziel/.test(q.prompt) ? answer(s, [find(s, 'Grizzly Bears'), find(s, 'Hill Giant')]) : answerDefault(s);
+  }
+  assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 7, 'X=5, {R} and {1} for the second target');
+  assert.ok(!s.battlefield.some(id => ch(s, s.objs[id]).name === 'Grizzly Bears'), '2 damage each (5/2 rounded down)');
+  assert.equal(s.objs[find(s, 'Hill Giant')].damage, 2);
+});
