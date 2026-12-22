@@ -272,9 +272,11 @@ export function takeInitiative(s, seat) {
   venture(s, seat, true);
 }
 
-export function discard(s, id) { // 701.9
+export function discard(s, id, byEffect = true) { // 701.9; byEffect: not the cleanup discard or a cost ("if an effect causes you to discard", Library of Leng)
   const o = s.objs[id];
-  const n = move(s, id, o.zone === 'hand' && hasKw(ch(s, o), 'Madness') ? 'exile' : 'graveyard'); // 702.35a: discarded into exile; its trigger offers the cast
+  s.discarding = { effect: byEffect, by: byEffect ? s.actor : null }; // by: who controls the spell or ability making them discard
+  let n;
+  try { n = move(s, id, o.zone === 'hand' && hasKw(ch(s, o), 'Madness') ? 'exile' : 'graveyard'); } finally { delete s.discarding; } // 702.35a: discarded into exile; its trigger offers the cast
   if (n) { n.discarded = s.turn.n; s.players[o.owner].discards = (s.players[o.owner].discards || 0) + 1; s.events.push({ type: 'Discarded', id: n.id, player: o.owner }); } // mayhem: "if you discarded it this turn"
   return n;
 }

@@ -7483,3 +7483,24 @@ test('repl:TurnFaceUp: Hooded Hydra gets five +1/+1 counters as it is turned fac
   assert.equal(s.objs[id].counters?.P1P1, 5);
   assert.equal(ch(s, s.objs[id]).p, 5);
 });
+
+test('repl:Moved Discard EffectOnly: Library of Leng puts a card discarded by an effect on top of the library', () => {
+  let s = table([{ battlefield: ['Library of Leng'], hand: ['Grizzly Bears'] }, { hand: ['Mind Rot'], battlefield: lands('Swamp', 3) }], { step: 'main1', active: 1 });
+  s.turn.priority = 1;
+  s = act(s, 1, { type: 'cast', id: find(s, 'Mind Rot') });
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? pass(s) : q.options?.includes('p0') ? answer(s, ['p0']) : q.kind === 'yesno' ? answer(s, true) : answerDefault(s); }
+  assert.equal(s.objs[s.players[0].library[0]]?.def, 'grizzly bears', 'on top of the library');
+  assert.equal(s.players[0].graveyard.length, 0);
+});
+
+test('repl:Moved Discard ValidCause: Obstinate Baloth discarded by an opponent\'s spell enters the battlefield; discarded by your own, it doesn\'t', () => {
+  const run = (caster, hands) => {
+    let s = table([{ hand: hands[0], battlefield: lands('Swamp', 3) }, { hand: hands[1], battlefield: lands('Swamp', 3) }], { step: 'main1', active: caster });
+    s.turn.priority = caster;
+    s = act(s, caster, { type: 'cast', id: find(s, 'Mind Rot') });
+    for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? pass(s) : q.options?.includes('p0') ? answer(s, ['p0']) : answerDefault(s); }
+    return s.objs[find(s, 'Obstinate Baloth')].zone;
+  };
+  assert.equal(run(1, [['Obstinate Baloth'], ['Mind Rot']]), 'battlefield');
+  assert.equal(run(0, [['Obstinate Baloth', 'Mind Rot'], []]), 'graveyard');
+});

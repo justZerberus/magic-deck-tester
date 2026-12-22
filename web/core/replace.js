@@ -112,9 +112,15 @@ const movesItself = c => !!c.r.ReplaceWith && nodes(def(c.src.def)?.faces[c.src.
 /** An object is about to move from its zone to `to`: replaced moves return null, else undefined.
  * shortcut: a move the replacement does itself loses what the original move carried (controller, kicked, X, "was cast"). */
 hooks.moving = (s, o, to) => guard(s, o, () => moving(s, o, to));
+/** ValidCause$ of a discard: "if a spell or ability an opponent controls causes you to discard" (Obstinate Baloth, Wilt-Leaf Liege). */
+function discardCause(s, c) {
+  if (!c.r.ValidCause) return true;
+  if (c.r.Discard !== 'True' || c.r.ValidCause !== 'SpellAbility.OppCtrl') throw new Error(`ValidCause nicht unterstützt: ${c.r.ValidCause}`);
+  return s.discarding?.by != null && s.discarding.by !== (c.src.ctrl ?? c.src.owner);
+}
 function moving(s, o, to) {
   const list = candidates(s, o, 'Moved').filter(c => !applied.has(c.k) && (to !== 'battlefield' || movesItself(c) || c.r.Prevent === 'True') && zoneOk(c.r.Destination, to) && zoneOk(c.r.Origin, o.zone) &&
-    (c.r.FoundSearchingLibrary !== 'True' || s.searching != null) && (!c.r.ValidCard || valid(s, o.id, c.r.ValidCard, sourceSa(s, c))) && (!c.r.ValidLKI || valid(s, o.id, c.r.ValidLKI, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)); // ValidLKI: as it last existed, i.e. now
+    (c.r.FoundSearchingLibrary !== 'True' || s.searching != null) && (c.r.Discard !== 'True' || (s.discarding && (c.r.EffectOnly !== 'True' || s.discarding.effect))) && discardCause(s, c) && (!c.r.ValidCard || valid(s, o.id, c.r.ValidCard, sourceSa(s, c))) && (!c.r.ValidLKI || valid(s, o.id, c.r.ValidLKI, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)); // ValidLKI: as it last existed, i.e. now
   if (!list.length) return undefined;
   let replaced = false;
   applyAll(s, o, list, c => {
@@ -419,7 +425,7 @@ const v = (s, id, expr, sa) => !expr || valid(s, id, expr, sa);
 // shortcut: ExecuteMode$ PerTarget/PerSource (Forge groups simultaneous damage by recipient or source) runs once per damage event here: same totals, more events; group if a trigger counts them
 support('repl:DamageDone.ExecuteMode');
 support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary', 'ValidCause'].map(p => `repl:Counter.${p}`));
-support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime', 'Prevent'].map(p => `repl:Moved.${p}`), 'repl:Moved',
+support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime', 'Prevent', 'Discard', 'EffectOnly', 'Optional', 'ValidCause'].map(p => `repl:Moved.${p}`), 'repl:Moved',
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition'].map(c => `repl:*.${c}`),

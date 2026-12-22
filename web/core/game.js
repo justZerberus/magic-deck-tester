@@ -298,7 +298,7 @@ function cleanup(s) {
   if (!p.lost && p.hand.length > max) { // 514.1
     const n = p.hand.length - max;
     const pick = ask(s, { seat: p.seat, kind: 'choose', prompt: `${n} Karte(n) abwerfen (Handkartenlimit)`, options: [...p.hand], min: n, max: n, default: cheapest(s, p.hand, n, true) });
-    for (const id of pick) discard(s, id);
+    for (const id of pick) discard(s, id, false);
   }
   const keep = new Set(s.battlefield.filter(id => keepsDamage(s, id)));
   for (const id of s.battlefield) { if (!keep.has(id)) s.objs[id].damage = 0; delete s.objs[id].deathtouched; delete s.objs[id].regen; } // 514.2: also "this turn" shields (701.19a)
@@ -1461,7 +1461,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
           else if (part.kind === 'ExiledMoveToGrave') move(s, id, 'graveyard');
           else if (part.kind === 'Reveal') { log(s, `${s.players[seat].name} deckt ${ch(s, s.objs[id]).name} auf`); if (sa) (sa.revealed ||= []).push(id); } // "the revealed card's power" (Titan's Presence)
           else if (part.kind === 'Return') { if (sa) (sa.returned ||= []).push({ id, target: s.combat?.attackers[id]?.target }); move(s, id, 'hand'); } // ninjutsu: what it attacked
-          else if (part.kind === 'Discard') { discard(s, id); if (sa) (sa.discarded ||= []).push(id); } // "if the discarded card wasn't a land card"
+          else if (part.kind === 'Discard') { discard(s, id, false); if (sa) (sa.discarded ||= []).push(id); } // "if the discarded card wasn't a land card"
           else if (part.kind === 'untapYType') untap(s, id);
           else { tap(s, id); if (sa) (sa.tapped ||= []).push(id); } // "the tapped creature" (Station)
         }
