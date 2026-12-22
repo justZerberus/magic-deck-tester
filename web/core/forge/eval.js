@@ -410,7 +410,7 @@ function definedOne(s, sa, d) {
   if (d.startsWith('Spawner>') && sa.trig?.spawner) return definedOne(s, { ...sa, trig: sa.trig.spawner }, d.slice(8)); // a delayed trigger: the trigger that made it
   if (d.startsWith('Spawner>')) d = d.slice(8); // an immediate trigger keeps its spawner's trigger data (ImmediateTrigger)
   const tg = sa.targetsFor?.() || [];
-  if (d.startsWith('Triggered')) { const r = triggered(s, sa, d); if (r) return r; }
+  if (d.startsWith('Triggered') && d !== 'TriggeredSpellAbilityTargets') { const r = triggered(s, sa, d); if (r) return r; }
   const own = d.match(/^(Remembered|Targeted|Self|Card|Enchanted|Equipped|ParentTarget|ParentTargeted|Imprinted|OriginalHost)(Controller|Owner)$/);
   if (own) return [...new Set(definedOne(s, sa, own[1] === 'Remembered' ? 'RememberedLKI' : own[1] === 'Card' ? 'Self' : own[1]).map(r => toPlayer(s, r, own[2])).filter(Boolean))]; // its controller as it last was
   const enc = d.match(/^Encoded_(\d+)$/); // a cipher card while it is encoded on this creature (702.99c)
@@ -431,6 +431,7 @@ function definedOne(s, sa, d) {
     case 'EffectSource': { const h = s.objs[sa.src]?.host; return h != null ? [h] : []; } // the card that made this effect
     case 'Remembered': return (sa.remembered || []).map(r => (isPlayerRef(r) ? r : current(s, r)));
     case 'RememberedLKI': return [...(sa.remembered || [])]; // ids stay readable via LKI
+    case 'TriggeredSpellAbilityTargets': { const [sp] = triggered(s, sa, 'TriggeredSpellAbility') || []; return Object.values(s.objs[sp]?.targets || {}).flat().map(r => (isPlayerRef(r) ? r : current(s, r))); } // "whenever you cast a spell that targets …, copy that permanent" (Vesuvan Duplimancy)
     case 'NonTriggeredTarget': case 'NonTriggeredPlayer': { const tg = new Set(triggered(s, sa, d.slice(3)) || []); return living(s).map(playerRef).filter(r => !tg.has(r)); } // "each other player"
     case 'NonTriggeredCardController': { const c = new Set((triggered(s, sa, 'TriggeredCardController') || []).map(seatOf)); return living(s).filter(x => !c.has(x)).map(playerRef); } // Zenith Chronicler
     case 'OppNonRememberedController': { const ctrls = new Set((sa.remembered || []).map(r => obj(s, r)?.ctrl)); return living(s).filter(x => x !== sa.ctrl && !ctrls.has(x)).map(playerRef); } // Fandaniel
@@ -495,7 +496,7 @@ support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedPlayer', 'ReplacedSourc
 support('valid:cmcM');
 support('valid:ManaFromTreasure', 'valid:ManaFromCard', 'valid:ManaFromCreature'); // ManaFrom<Valid>[_N] in cardProp
 support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'ReplacedNewCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
-  'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
+  'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredSpellAbilityTargets', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredCauser', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSourceSAController', 'TriggeredSpellAbilityController',
   'ChosenCard', 'ChosenCardController', 'ChosenPlayer', 'NonRememberedController', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'ThisTargetedController', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'DirectRemembered', 'ParentTargetedController', 'TopOfLibrary', 'Commander', 'Sacrificed', 'Collected', 'Discarded', 'Convoked', 'Enchanted', 'Equipped', 'Player', 'Opponent', 'TriggeredCardOpponent'].map(d => `defined:${d}`));

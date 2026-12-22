@@ -7831,3 +7831,12 @@ test('FlippedCoin ValidResult Win: Tavern Scoundrel makes two Treasures for each
   }
   assert.ok(wins > 0 && wins < 10, 'both outcomes seen');
 });
+
+test('Defined TriggeredSpellAbilityTargets: Vesuvan Duplimancy copies the creature your single-target spell targets', () => {
+  let s = table([{ battlefield: ['Vesuvan Duplimancy', 'Grizzly Bears', 'Forest'], hand: ['Giant Growth'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Giant Growth') });
+  while (s.decision?.ask.options?.includes(find(s, 'Grizzly Bears'))) s = answer(s, [find(s, 'Grizzly Bears')]);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const bears = s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Grizzly Bears');
+  assert.equal(bears.length, 2, 'a token copy');
+});
