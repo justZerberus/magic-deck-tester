@@ -5071,3 +5071,14 @@ test('blocks: "exile all other spells and counter all abilities" (Summary Dismis
   assert.ok(!s.log.some(l => l.startsWith('Nicht automatisch')), s.log.join('\n'));
   assert.deepEqual([s.players[0].life, s.players[1].life], [40, 40], 'the trigger was countered');
 });
+
+test('blocks: "counter that spell unless its controller pays {1}" (defined:TriggeredSourceSAController; Unsettled Mariner)', () => {
+  const bolt = mountains => {
+    let s = table([{ battlefield: ['Unsettled Mariner'] }, { hand: ['Lightning Bolt'], battlefield: lands('Mountain', mountains) }], { active: 1 });
+    s = act(s, 1, { type: 'cast', id: find(s, 'Lightning Bolt') });
+    s = answer(s, [find(s, 'Unsettled Mariner')]);
+    return drain(passRound(settle(s)));
+  };
+  assert.equal(all(bolt(1), 'Unsettled Mariner', 'battlefield').length, 1, 'no mana left: the Bolt is countered');
+  assert.equal(all(bolt(2), 'Unsettled Mariner', 'battlefield').length, 0, 'the opponent pays {1}');
+});
