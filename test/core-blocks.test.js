@@ -7759,3 +7759,12 @@ test('CantAttackUnless RememberingAttacker: Nils taxes each attacker {X}, X = th
   const one = attack(1);
   assert.deepEqual(Object.keys(one.combat?.attackers || {}).map(id => ch(one, one.objs[id]).name), ['Llanowar Elves'], "can't pay {2} for the Bears");
 });
+
+test('silent bug: Targeted$CardCounters.P1P1 read the counter type (Study the Classics gains life equal to the doubled counters)', () => {
+  let s = table([{ hand: ['Study the Classics'], battlefield: ['Grizzly Bears', ...lands('Forest', 4)] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Study the Classics') });
+  while (s.decision?.ask.options?.includes(find(s, 'Grizzly Bears'))) s = answer(s, [find(s, 'Grizzly Bears')]);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters?.P1P1, 2);
+  assert.equal(s.players[0].life, 42);
+});

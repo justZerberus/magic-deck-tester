@@ -708,7 +708,7 @@ function countBase(s, sa, e) {
   if (kind === 'TargetedObjects' && what === 'Amount') return (sa.targetsFor?.() || []).length; // "for each target beyond the first" (Fireball)
   if (kind === 'Targeted' && what === 'Valid') return (sa.targetsFor?.() || []).filter(r => valid(s, r, arg.trim(), sa)).length; // "Targeted$Valid Creature.powerLEY"
   if (kind === 'TargetedByTarget' && what === 'Valid') return [...new Set((sa.targetsFor?.() || []).flatMap(r => Object.values(s.objs[r]?.targets || {}).flat()))].filter(r => !isPlayerRef(r) && valid(s, r, arg.trim(), sa)).length; // what the targeted spell or ability targets (Not of This World)
-  if (kind === 'Targeted') return cardStat(s, sa, sa.targetsFor?.() || [], what);
+  if (kind === 'Targeted') return cardStat(s, sa, sa.targetsFor?.() || [], what, arg);
   if (kind === 'ReplacedCard') return cardStat(s, sa, defined(s, sa, kind), what); // "if its mana value is 4 or less" (Thunderous Velocipede)
   if (kind === 'TargetedPlayer' && what === 'Counters') { // "TargetedPlayer$Counters.Poison"
     const k = arg.replace(/^\./, '').trim();
@@ -754,7 +754,7 @@ function countBase(s, sa, e) {
     if (what === 'Amount' && refs.every(isPlayerRef)) return refs.length; // "TriggeredPlayersDefenders$Amount"
     return cardStat(s, sa, refs.map(r => lkiFirst(s, sa, kind, r)), what.replace(/LKI$/, ''), arg);
   }
-  if (kind === 'ParentTargeted') return cardStat(s, sa, sa.parentTargets?.() || [], what);
+  if (kind === 'ParentTargeted') return cardStat(s, sa, sa.parentTargets?.() || [], what, arg);
   if (kind === 'Sacrificed') return cardStat(s, sa, sa.sacrificed || [], what); // sacrificed as a cost, read via LKI
   if (kind === 'SVar') return amount(s, sa, what); // "SVar$X/Twice"
   const group = kind === 'PlayerCountPropertyYou' ? [sa.ctrl] : kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : kind === 'PlayerCountPlayers' ? living(s) : kind === 'PlayerCountRegisteredOpponents' ? s.players.filter(p => p.seat !== sa.ctrl).map(p => p.seat) // registered: also those who left
