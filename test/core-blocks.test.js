@@ -8057,3 +8057,24 @@ test('CantBeActivated ValidSA "Activated.!ManaAbility+!Loyalty": Overwhelming Sp
   s.objs[find(s, 'Overwhelming Splendor')].attachedTo = 'p2';
   assert.ok(legalActions(s, 1).some(a => a.type === 'activate' && a.id === find(s, 'Mind Stone') && a.ab === 'A1'), 'not enchanted: it can');
 });
+
+test('Defined TargetedSource: Hallow prevents the damage of the targeted spell and you gain that much life', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Mountain'] }, { hand: ['Hallow'], battlefield: ['Plains'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt', 'hand') });
+  while (s.decision?.ask.options?.includes('p1')) s = answer(s, ['p1']);
+  s = pass(s);
+  s = act(s, 1, { type: 'cast', id: find(s, 'Hallow', 'hand') });
+  const bolt = s.stack[0];
+  while (s.decision?.ask.options?.includes(bolt)) s = answer(s, [bolt]);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 43, 'no damage, 3 life gained');
+});
+
+test('count BloodthirstAmount: Notorious Throng makes a token for each damage dealt to opponents this turn', () => {
+  let s = table([{ hand: ['Lightning Bolt', 'Notorious Throng'], battlefield: lands('Island', 4) }, {}], { step: 'main1' });
+  dealDamage(s, find(s, 'Lightning Bolt', 'hand'), 'p1', 3);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Notorious Throng', 'hand') });
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.battlefield.filter(id => s.objs[id].token).length, 3);
+  assert.equal(s.extraTurns?.length || 0, 0, 'not prowled: no extra turn');
+});
