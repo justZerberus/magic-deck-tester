@@ -7922,3 +7922,28 @@ test('SpellTargeted CardManaCostLKI: Reject Imperfection proliferates only after
   assert.equal(counter('Centaur Courser'), 2, 'mana value 3: proliferate');
   assert.equal(counter('Craw Wurm'), 1, 'mana value 6: no proliferate');
 });
+
+test('PlayerCountDefinedTriggeredPlayer HasPropertyattackedYouTheirCurrentTurn (Faramir)', () => {
+  const s = table([{ battlefield: ['Faramir, Prince of Ithilien'] }, { battlefield: ['Grizzly Bears'] }, {}], { active: 1, step: 'end' });
+  const sa = { ctrl: 0, src: find(s, 'Faramir, Prince of Ithilien'), svars: {}, trig: { Player: ['p1'] } }, n = () => amount(s, sa, 'PlayerCountDefinedTriggeredPlayer$HasPropertyattackedYouTheirCurrentTurn');
+  assert.equal(n(), 0, 'no attack');
+  thisTurn(s).attacked = [[find(s, 'Grizzly Bears'), 1, 2]];
+  assert.equal(n(), 0, 'attacked someone else');
+  thisTurn(s).attacked.push([find(s, 'Grizzly Bears'), 1, 0]);
+  assert.equal(n(), 1, 'attacked you this turn');
+});
+
+test('TriggeredTarget Counters and Branch Defined: Vexing Radgull gives rad counters, or proliferates if they already have some', () => {
+  const hit = rad => {
+    let s = table([{ battlefield: ['Vexing Radgull'] }, {}], { step: 'begincombat' });
+    if (rad) s.players[1].counters = { RAD: rad };
+    const g = find(s, 'Vexing Radgull');
+    s.objs[g].since = -5;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: g, target: 'p1' }]);
+    for (let i = 0; i < 20 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.players[1].counters?.RAD || 0;
+  };
+  assert.equal(hit(0), 2, 'no rad counters: two');
+  assert.equal(hit(3), 4, 'already some: proliferate adds one');
+});

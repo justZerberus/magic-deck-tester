@@ -455,14 +455,22 @@ effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'CounterType
 effect('Proliferate', ['RememberPut', 'Amount'], (s, sa, p) => { // 701.34a; Amount$: "proliferate twice"
   for (let k = p.Amount ? amount(s, sa, p.Amount) : 1; k > 0; k--) for (let i = zoneHooks.replacingNumber?.(s, 'Proliferate', sa.ctrl, 1) ?? 1; i > 0; i--) proliferate(s, sa, p); // 614.1: "proliferate twice instead" (Tekuthal)
 });
+const playerCounters = pl => Object.fromEntries([['POISON', pl.poison || 0], ...Object.entries(pl.counters || {})].filter(([, n]) => n > 0));
 function proliferate(s, sa, p) {
   const opts = [...s.battlefield.filter(id => Object.values(s.objs[id].counters || {}).some(n => n > 0)),
-    ...s.players.filter(pl => !pl.lost && pl.poison > 0).map(pl => playerRef(pl.seat))];
-  const mine = opts.filter(r => (isPlayerRef(r) ? seatOf(r) !== sa.ctrl : s.objs[r].ctrl === sa.ctrl && !s.objs[r].counters.M1M1));
+    ...s.players.filter(pl => !pl.lost && Object.keys(playerCounters(pl)).length).map(pl => playerRef(pl.seat))];
+  const mine = opts.filter(r => (isPlayerRef(r) ? seatOf(r) !== sa.ctrl || Object.keys(playerCounters(s.players[sa.ctrl])).some(k => k !== 'POISON' && k !== 'RAD') : s.objs[r].ctrl === sa.ctrl && !s.objs[r].counters.M1M1));
   const pick = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Vermehren: beliebig viele wählen', options: opts, min: 0, max: opts.length, default: mine });
   s.events.push({ type: 'Proliferate', player: sa.ctrl }); // "whenever you proliferate" (also with nothing chosen)
   for (const r of pick) {
-    if (isPlayerRef(r)) { s.players[seatOf(r)].poison++; continue; }
+    if (isPlayerRef(r)) { // 701.34a: one more of each kind, also rad, experience, energy (122.1)
+      const pl = s.players[seatOf(r)];
+      for (const kind of Object.keys(playerCounters(pl))) {
+        const k = zoneHooks.addingCounters?.(s, r, kind, 1, {}) ?? 1;
+        if (k > 0) { if (kind === 'POISON') pl.poison += k; else pl.counters[kind] += k; s.events.push({ type: 'CounterAdded', card: r, kind, amount: k, by: sa.ctrl }); }
+      }
+      continue;
+    }
     for (const [kind, n] of Object.entries(s.objs[r].counters)) if (n > 0) addCounters(s, r, kind, 1);
     if (p.RememberPut) sa.remembered.push(r);
   }
@@ -528,7 +536,7 @@ effect('Reveal', ['Defined', 'RevealValid', 'RevealDefined', 'RevealAllValid', '
 });
 
 /** "If …, do A. Otherwise, do B." (Forge BranchEffect). */
-effect('Branch', ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility'], (s, sa, p) => {
+effect('Branch', ['BranchConditionSVar', 'BranchConditionSVarCompare', 'TrueSubAbility', 'FalseSubAbility', 'Defined'], (s, sa, p) => { // Defined$: only describes whom it is about
   const cmp = p.BranchConditionSVarCompare || 'GE1';
   const next = CMP[cmp.slice(0, 2)](amount(s, sa, p.BranchConditionSVar), amount(s, sa, cmp.slice(2))) ? p.TrueSubAbility : p.FalseSubAbility;
   if (next) execute(s, sa, nodes(sa.face, next));
