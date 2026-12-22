@@ -5992,3 +5992,15 @@ test("fuzz 63: DamageDone DamageAmount$ EQTargetToughness (Taii Wakeen: noncomba
   s = drain(s);
   assert.equal(s.players[0].hand.length, hand, '2 damage to a 2/2: Shock left, a card came in');
 });
+
+test("blocks: ChooseCard DefinedCards$ Targeted (Barrin's Spite: their controller sacrifices one, the other returns)", () => {
+  let s = table([{ hand: ["Barrin's Spite"], battlefield: lands('Island', 2).concat(lands('Swamp', 2)) }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+  const [bears, giant] = [find(s, 'Grizzly Bears'), find(s, 'Hill Giant')];
+  s = act(s, 0, { type: 'cast', id: find(s, "Barrin's Spite") });
+  if (s.decision?.seat === 0) s = answer(s, [bears, giant]);
+  s = pass(s); s = pass(s);
+  assert.equal(s.decision.seat, 1, 'the targets\' controller chooses');
+  assert.deepEqual([...s.decision.ask.options].sort(), [bears, giant].sort());
+  s = drain(answer(s, [giant]));
+  assert.ok(find(s, 'Hill Giant', 'graveyard') && find(s, 'Grizzly Bears', 'hand'));
+});

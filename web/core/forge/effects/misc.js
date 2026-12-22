@@ -194,9 +194,10 @@ effect('ChoosePlayer', ['Defined', 'Choices', 'RememberChosen', 'ChoiceTitle', '
 });
 
 const ZONE = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
-effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen'], (s, sa, p) => {
+effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen', 'DefinedCards', 'ForgetChosen'], (s, sa, p) => {
   const zones = (p.ChoiceZone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
-  const all = zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z])).filter(id => !p.Choices || valid(s, id, p.Choices, sa));
+  const all = (p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r) && s.objs[r]) // "choose one of them"
+    : zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z]))).filter(id => !p.Choices || valid(s, id, p.Choices, sa));
   const n = amount(s, sa, p.Amount ?? 1), chosen = [];
   for (const seat of affectedPlayers(s, sa, p)) {
     const ctl = p.ControlledByPlayer === 'Chooser' ? [seat] : p.ControlledByPlayer === 'Left' ? [nextSeat(s, seat)] : p.ControlledByPlayer ? defined(s, sa, p.ControlledByPlayer).filter(isPlayerRef).map(seatOf) : null;
@@ -223,6 +224,7 @@ effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount',
   }
   setChosen(s, sa, 'cards', chosen);
   if (p.RememberChosen) sa.remembered.push(...chosen);
+  if (p.ForgetChosen) sa.remembered = sa.remembered.filter(r => !chosen.includes(r));
   if (p.ImprintChosen && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...chosen);
 });
 /**
