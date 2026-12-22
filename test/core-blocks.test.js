@@ -6766,3 +6766,13 @@ test('blocks: CostContainsX (Elementalist\'s Palette), ConditionOpponentTurn, wi
   assert.ok(ch(s, s.objs[find(s, 'Grizzly Bears')]).keywords.some(k => k.startsWith('Foretell')));
   assert.ok(!ch(s, s.objs[find(s, 'Forest')]).keywords.some(k => k.startsWith('Foretell')), 'not lands');
 });
+
+test('blocks: Dig Attacking (Winota: the Human enters tapped and attacking)', () => {
+  let s = table([{ battlefield: ['Winota, Joiner of Forces', 'Llanowar Elves'], library: ['Forest', 'Benalish Marshal', 'Island', 'Island', 'Island', 'Island'] }, {}], { step: 'main1' });
+  for (const id of s.battlefield) s.objs[id].since = 0;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Llanowar Elves'), target: 'p1' }]);
+  for (let i = 0; i < 30 && !s.battlefield.some(id => ch(s, s.objs[id]).name === 'Benalish Marshal'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const m = find(s, 'Benalish Marshal', 'battlefield');
+  assert.ok(s.objs[m].tapped && s.combat.attackers[m]?.target === 'p1');
+});

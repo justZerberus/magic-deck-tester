@@ -213,7 +213,7 @@ effect('Discover', ['Num', 'Defined', 'RememberDiscovered'], (s, sa, p) => {
 });
 
 effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
-  'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed', 'Tapped', 'MinTotalCMC', 'ImprintFound', 'OptionalFoundMove', 'OptionalNoDestination'], (s, sa, p) => {
+  'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed', 'Tapped', 'MinTotalCMC', 'ImprintFound', 'OptionalFoundMove', 'OptionalNoDestination', 'Attacking'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     const want = amount(s, sa, p.Amount ?? 1), found = [], rest = [], min = p.MinTotalCMC != null ? amount(s, sa, p.MinTotalCMC) : null;
     let total = 0; // MinTotalCMC$: "until they've exiled cards with total mana value 20 or more" (the last one counts as found)
@@ -228,6 +228,7 @@ effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedD
     for (const id of found) { // without FoundDestination the card stays on top for the next part (Forge)
       const to = p.OptionalFoundMove === 'True' && !ask(s, { seat, kind: 'yesno', prompt: `${ch(s, s.objs[id]).name}: ${p.FoundDestination === 'Battlefield' ? 'aufs Schlachtfeld legen' : 'bewegen'}?`, default: true }) ? p.OptionalNoDestination : p.FoundDestination; // "you may put it onto the battlefield; if you don't, put it into your hand" (Songbirds' Blessing)
       const n = to ? move(s, id, Z[to], { by: sa.src, tapped: p.Tapped === 'True' }) : s.objs[id];
+      if (n && to === 'Battlefield' && p.Attacking === 'True') enterAttacking(s, n.id, n.ctrl, s.combat?.attackers[sa.src]?.target); // "tapped and attacking" (Fireflux Squad, 508.4)
       if (n && p.RememberFound) sa.remembered.push(n.id);
       if (n && p.ImprintFound === 'True' && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(n.id); // Jodah: "you may cast it" (Defined$ Imprinted)
       imprint(n);

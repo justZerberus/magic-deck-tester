@@ -6,6 +6,7 @@ import { move, obj, hooks as zoneHooks } from '../../zones.js';
 import { shuffleLibrary, addCounters, isPlayerRef, seatOf } from '../../ops.js';
 import { shuffle } from '../../rng.js';
 import { ask } from '../../ask.js';
+import { enterAttacking } from '../../combat.js';
 import { ch, is, log } from '../../state.js';
 
 const top = (s, seat, n) => s.players[seat].library.slice(0, Math.max(0, n));
@@ -46,7 +47,7 @@ effect('Surveil', ['Amount', 'Defined'], (s, sa, p) => { // 701.25a
 /** Who exiles with Dig (DefinedExiler$ ReplacedPlayer, Shared Fate), you by default. ForceReveal$ (who looks) changes nothing here: Dig shows the cards to nobody in particular. */
 const exiler = (s, sa, p) => { const r = p.DefinedExiler ? defined(s, sa, p.DefinedExiler).find(isPlayerRef) : null; return r != null ? seatOf(r) : sa.ctrl; };
 effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
-  'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed'], (s, sa, p) => dig(s, sa, p));
+  'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed'], (s, sa, p) => dig(s, sa, p));
 /** "You may put a creature card and/or a land card from among them into your hand": at most one card for each ChangeValid$ part; each player picks their own. */
 effect('DigMultiple', ['DigNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Reveal', 'Defined', 'Optional', 'RestRandomOrder', 'SourceZone'], (s, sa, p) => dig(s, sa, p, true));
 const assignable = (s, sa, ids, parts) => !ids.length || parts.some((v, i) => valid(s, ids[0], v, sa) && assignable(s, sa, ids.slice(1), parts.filter((_, j) => j !== i)));
@@ -56,8 +57,9 @@ function dig(s, sa, p, multi = false) {
   for (const seat of affectedPlayers(s, sa, p)) {
     const cards = p.FromBottom === 'True' ? s.players[seat].library.slice(-Math.max(0, n) || Infinity) : top(s, seat, n);
     if (!cards.length) continue;
-    if (p.Reveal === 'True') log(s, `Aufgedeckt: ${names(s, cards)}`);
-    if (p.RememberRevealed) sa.remembered.push(...cards);
+    const shown = p.RevealOptional !== 'True' || ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, cards)} aufdecken?`, default: true }); // "you may reveal it. If it's a creature card, …" (Doors of Durin)
+    if (p.Reveal === 'True' || (p.RevealOptional === 'True' && shown)) log(s, `Aufgedeckt: ${names(s, cards)}`);
+    if (p.RememberRevealed && shown) sa.remembered.push(...cards);
     const ok = p.ChangeValid ? cards.filter(id => valid(s, id, p.ChangeValid, sa)) : cards;
     const any = p.ChangeNum === 'Any', k = p.ChangeNum === 'All' || any ? ok.length : Math.min(amount(s, sa, p.ChangeNum ?? 1), ok.length); // "Any": any number of them
     const parts = multi ? p.ChangeValid.split(',') : null, best = parts && ok.reduce((a, id) => (assignable(s, sa, [...a, id], parts) ? [...a, id] : a), []);
@@ -71,6 +73,7 @@ function dig(s, sa, p, multi = false) {
       if (dest === 'library') { place(s, seat, [id], (p.LibraryPosition ?? '-1') === '-1' ? 'bottom' : 'top'); continue; } // Forge: bottom unless given
       const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src, exiler: exiler(s, sa, p), faceDown: p.ExileFaceDown === 'True' && dest === 'exile' ? '@facedown' : undefined, lookers: p.WithMayLook === 'True' ? [sa.ctrl] : undefined }); // 406.3
       if (o) moved.push(o.id);
+      if (o && dest === 'battlefield' && p.Attacking === 'True') enterAttacking(s, o.id, o.ctrl, s.combat?.attackers[sa.src]?.target); // "tapped and attacking" (Winota, 508.4)
     }
     if (p.RememberChanged || p.RememberMovedToZone === '1') sa.remembered.push(...moved);
     if (p.Imprint && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...moved);
