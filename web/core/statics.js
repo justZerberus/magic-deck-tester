@@ -564,7 +564,7 @@ export const mustAttack = (s, id) => goadedBy(s, id).length > 0 || s.objs[id]?.a
 support('static:CantAttack', ...['ValidCard', 'Target', 'UnlessDefender'].map(p => `static:CantAttack.${p}`), 'static:CantBeCast', ...['ValidCard', 'Caster', 'Origin', 'Phases', 'cmcGT', 'NumLimitEachTurn', 'OnlySorcerySpeed'].map(p => `static:CantBeCast.${p}`),
   'static:RaiseCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:RaiseCost.${p}`));
 support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:ReduceCost.${p}`),
-  'static:Continuous.MayPlay', 'static:Continuous.MayPlayPlayer', 'static:Continuous.EffectZone', 'static:CastWithFlash', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
+  'static:Continuous.MayPlay', 'static:Continuous.ValidSA', 'static:Continuous.MayPlayPlayer', 'static:Continuous.EffectZone', 'static:CastWithFlash', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
   'static:AlternativeCost', ...['ValidSA', 'ValidCard', 'ValidPlayer', 'Cost'].map(p => `static:AlternativeCost.${p}`),
   'static:CantBlock', 'static:CantBlock.ValidCard', 'static:CantBlockBy', 'static:CantBlockBy.ValidAttacker', 'static:CantBlockBy.ValidBlocker',
   'static:MustAttack', 'static:MustAttack.ValidCreature', 'static:MustAttack.MustAttack', 'static:CantBeActivated', ...['ValidCard', 'ValidSA', 'Activator', 'AffectedZone'].map(k => `static:CantBeActivated.${k}`));

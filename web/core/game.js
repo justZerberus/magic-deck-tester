@@ -437,10 +437,12 @@ function spellCost(s, o, face, ab, from, alt) {
   return parts;
 }
 
+// ValidSA$ Spell.Warp: "you may cast it from your graveyard using its warp ability" (Timeline Culler); without it the normal cost
+const permits = (x, alt) => !!x && (x.st.ValidSA ? x.st.ValidSA.split(',').some(v => v === 'Spell' || v === `Spell.${alt}`) : !alt || alt === 'MayPlay');
 function castable(s, seat, o, opt, may) {
   if (opt.alt === 'MayPlay' && !playPermission(s, seat, o.id, may, true)) return false;
   if (o.zone === 'command') { if (o.owner !== seat || !s.cards[o.card]?.commander || (opt.alt && opt.alt !== 'MayPlay')) return false; } // 903.8
-  else if (!(o.owner === seat && o.zone === opt.zone) && !(opt.zone === 'hand' && (!opt.alt || opt.alt === 'MayPlay') && mayPlay(s, seat, o.id, may))) return false; // 601.3b
+  else if (!(o.owner === seat && o.zone === opt.zone) && !(opt.zone === 'hand' && permits(playPermission(s, seat, o.id, may), opt.alt))) return false; // 601.3b
   if (opt.adventure && !o.onAdventure) return false;
   if (opt.alt === 'Foretell' && !(o.foretold < s.turn.n)) return false; // 702.143a: a later turn
   if (opt.alt === 'Mayhem' && o.discarded !== s.turn.n) return false; // 702.187b: if you discarded it this turn

@@ -8259,3 +8259,14 @@ test('kw "can\'t cause you to search your library": Ashiok, Dream Render stops a
   assert.equal(run(false), 3);
   assert.equal(run(true), 2);
 });
+
+test('MayPlay ValidSA Spell.Warp: Timeline Culler can be cast from the graveyard only for its warp cost', () => {
+  let s = table([{ graveyard: ['Timeline Culler'], battlefield: lands('Swamp', 6) }, {}], { step: 'main1' });
+  const id = find(s, 'Timeline Culler', 'graveyard');
+  const casts = legalActions(s, 0).filter(a => a.type === 'cast' && a.id === id);
+  assert.deepEqual(casts.map(a => a.alt), ['Warp']);
+  s = act(s, 0, casts[0]);
+  for (let i = 0; i < 4 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Timeline Culler', 'battlefield'));
+  assert.equal(s.players[0].life, 38);
+});

@@ -37,6 +37,7 @@ const PROPS = {
   escaped: (s, o) => !!o.escaped, // 702.138c
   surged: (s, o) => !!o.surged || o.alt === 'Surge', // 702.117b: a permanent or a spell
   prowled: (s, o) => o.alt === 'Prowl', // 702.76: the spell, cast for its prowl cost
+  ...Object.fromEntries(['Warp', 'Blitz', 'Sneak', 'Bestow'].map(k => [k, (s, o) => o.alt === k])), // "Spell.Warp": cast for that alternative cost
   impending: (s, o) => !!o.impending, // 702.176a
   cmcEven: (s, o, c) => c.cmc % 2 === 0, cmcOdd: (s, o, c) => c.cmc % 2 === 1,
   hasAbility: (s, o, c, sa, arg) => (def(o.def)?.faces[o.face || 0]?.abilities || []).some(a => a.AB && (!/hasTapCost/.test(arg || '') || /(^| )T( |$)/.test(a.Cost || ''))), // "Activated.hasTapCost" (Magewright's Stone); shortcut: printed abilities only
