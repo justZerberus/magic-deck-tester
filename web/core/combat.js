@@ -4,7 +4,7 @@ import { ch, is, hasKw, opponents, apnap, sick, log, thisTurn } from './state.js
 import { ask } from './ask.js';
 import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom, tap } from './ops.js';
 import { support } from './forge/registry.js';
-import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes, blockTaxes, activeStatics, readOnly, blockerLimits, attacksDespiteDefender, combatPower } from './statics.js';
+import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes, blockTaxes, activeStatics, readOnly, blockerLimits, attacksDespiteDefender, combatPower, playerStatics } from './statics.js';
 import { hooks } from './forge/ability.js';
 import { valid } from './forge/eval.js';
 
@@ -164,7 +164,9 @@ export function declareBlockers(s) {
     const own = Math.min(Infinity, ...activeStatics(s, 'BlockRestrict').filter(({ st, sa }) => st.ValidDefender && valid(s, playerRef(d), st.ValidDefender, sa)).map(({ st }) => +st.MaxBlockers)); // "each opponent can't block with more than one creature" (Mirri)
     const req = requirements(s, opts, mine), max = Math.min(most(s, 'BlockRestrict', 'MaxBlockers') - Object.keys(s.combat.blockers).length, own);
     const need = Object.fromEntries(mine.map(a => [a, blockerLimits(s, a).min ?? 99]).filter(([, n]) => n > 1)); // attackers that need several blockers (bots skip them)
-    const decl = [...ask(s, { seat: d, kind: 'blockers', prompt: 'Blocker bestimmen', options: opts, default: req.forced, limit: max === Infinity ? null : Math.max(0, max), need,
+    const by = playerStatics(s, d).find(x => x.st.DeclaresBlockers), seat = !by ? d : by.st.DeclaresBlockers === 'AttackingPlayer' ? s.turn.active : by.sa.ctrl; // "you choose which creatures block this combat" (Odric, Melee)
+    // shortcut: a bot that chooses another player's blocks uses its usual blocking plan, upgrade if bots should exploit Odric
+    const decl = [...ask(s, { seat, kind: 'blockers', prompt: seat === d ? 'Blocker bestimmen' : `Blocker für ${s.players[d].name} bestimmen`, options: opts, default: req.forced, limit: max === Infinity ? null : Math.max(0, max), need,
       validate: v => {
         if (!Array.isArray(v)) return 'Liste erwartet';
         if (new Set(v.map(x => `${x.id}:${x.attacker}`)).size !== v.length) return 'doppelt';

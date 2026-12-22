@@ -6651,3 +6651,22 @@ test('blocks: CanAttackDefender ValidAttacked (Weathered Sentinels attacks only 
   while (!(s.decision?.ask.kind === 'attackers' && s.decision.ask.seat === 0)) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual(s.decision.ask.options.find(o => o.id === find(s, 'Weathered Sentinels')).targets, ['p1']);
 });
+
+test('blocks: TopCardOfLibraryIs (Mul Daya Channelers: +3/+3 while the top card is a creature card)', () => {
+  const s = table([{ battlefield: ['Mul Daya Channelers'], library: ['Grizzly Bears', 'Forest'] }, {}], { step: 'main1' });
+  const id = find(s, 'Mul Daya Channelers');
+  assert.equal(ch(s, s.objs[id]).p, 5);
+  draw(s, 0);
+  assert.equal(ch(s, s.objs[id]).p, 2, 'a land on top');
+});
+
+test('blocks: DeclaresBlockers (Odric and three others attack: you choose how the opponent blocks)', () => {
+  let s = table([{ battlefield: ['Odric, Master Tactician', 'Grizzly Bears', 'Hill Giant', 'Llanowar Elves'] }, { battlefield: ['Wall of Omens'] }], { step: 'main1' });
+  for (const id of s.battlefield) s.objs[id].since = 0;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, s.battlefield.filter(id => s.objs[id].ctrl === 0).map(id => ({ id, target: 'p1' })));
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.decision.ask.seat, 0, 'the attacker decides');
+  s = answer(s, [{ id: find(s, 'Wall of Omens'), attacker: find(s, 'Llanowar Elves') }]);
+  assert.deepEqual(s.combat.attackers[find(s, 'Llanowar Elves')].blockers, [find(s, 'Wall of Omens')]);
+});
