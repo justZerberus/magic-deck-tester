@@ -7,7 +7,8 @@ import { ch, thisTurn } from '../web/core/state.js';
 import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill, sacrifice, createToken } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { sba } from '../web/core/sba.js';
-import { valid, amount, defined } from '../web/core/forge/eval.js';
+import { valid, amount, defined, conditionsHold } from '../web/core/forge/eval.js';
+import { def } from '../web/core/db.js';
 import { view } from '../web/core/view.js';
 import { cantAttack, goadedBy, maxHandSize, convertMana } from '../web/core/statics.js';
 import { leaks, invariants } from '../web/core/invariants.js';
@@ -6084,4 +6085,11 @@ test('blocks: Recover (702.59a): a creature of yours dies, pay to return it, oth
   };
   assert.ok(find(run(true), 'Grim Harvest', 'hand'), 'paid: back to hand');
   assert.ok(find(run(false), 'Grim Harvest', 'exile'), 'not paid: exiled');
+});
+
+test('blocks: PresentPlayer$ You (Barren Glory: only your own permanents and hand count)', () => {
+  const s = table([{ battlefield: ['Barren Glory'] }, { battlefield: ['Grizzly Bears'], hand: ['Forest'] }], { step: 'main1' });
+  const sa = { ctrl: 0, src: find(s, 'Barren Glory'), svars: {} };
+  const t = def(s.objs[sa.src].def).faces[0].triggers[0];
+  assert.ok(conditionsHold(s, sa, t), "the opponent's cards don't stop it");
 });
