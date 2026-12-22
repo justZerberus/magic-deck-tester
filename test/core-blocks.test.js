@@ -6403,3 +6403,14 @@ test('blocks: SpellCast ValidSAonCard$ (Blazing Bomb: only if at least four mana
   s = drain(act(s, 0, { type: 'cast', id: find(s, 'Concentrate') }));
   assert.equal(s.objs[find(s, 'Blazing Bomb')].counters.P1P1, 1, 'four mana');
 });
+
+test('blocks: Empower Jace (701.71a: a Jace token first, then loyalty counters on it)', () => {
+  let s = table([{ hand: ['Academic Ascent', 'Academic Ascent'], battlefield: ['Grizzly Bears', ...lands('Plains', 4)] }, {}], { step: 'main1' });
+  const cast = () => { s = act(s, 0, { type: 'cast', id: find(s, 'Academic Ascent') }); if (s.decision) s = answer(s, [find(s, 'Grizzly Bears')]); s = drain(s); };
+  cast();
+  const jace = s.battlefield.find(id => ch(s, s.objs[id]).name === 'Jace');
+  assert.equal(s.objs[jace].counters.LOYALTY, 2);
+  cast();
+  assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Jace').length, 1, 'no second token');
+  assert.equal(s.objs[jace].counters.LOYALTY, 4);
+});

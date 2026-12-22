@@ -6,7 +6,7 @@ import { modOf } from '../../statics.js';
 import { enterAttacking } from '../../combat.js';
 import { obj } from '../../zones.js';
 import { ask } from '../../ask.js';
-import { ch, living } from '../../state.js';
+import { ch, is, living } from '../../state.js';
 
 effect('Token', ['TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'ImprintTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
   'TokenAttacking', 'AtEOT', 'AttachedTo', 'RememberOriginalTokens'], (s, sa, p) => {
@@ -128,6 +128,16 @@ effect('Clone', ['Defined', 'Choices', 'ChoiceZone', 'ChoiceTitle', 'CloneTarget
 });
 
 /** 701.63a endure N: its controller creates an N/N white Spirit token unless they put N +1/+1 counters on it (a permanent that left: the token). */
+/** 701.71a empower Jace N: a blue Jace planeswalker token with 0 loyalty if you control none, then N loyalty counters on a Jace token you choose. */
+effect('Empower', ['Type', 'Num'], (s, sa, p) => {
+  if (p.Type !== 'Jace') throw new Error(`Empower ${p.Type} nicht unterstützt`);
+  const jaces = () => s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl && s.objs[id].token && is(ch(s, s.objs[id]), 'Planeswalker') && ch(s, s.objs[id]).subtypes.includes('Jace'));
+  if (!jaces().length) createTokens(s, [{ def: '@u_empower_jace', n: 1 }], sa.ctrl);
+  const opts = jaces();
+  const [id] = opts.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Welcher Jace-Spielstein bekommt die Loyalitätsmarken?', options: opts, min: 1, max: 1, default: opts.slice(0, 1) }) : opts;
+  if (id != null) addCounters(s, id, 'LOYALTY', amount(s, sa, p.Num ?? 1));
+});
+
 effect('Endure', ['Defined', 'Num'], (s, sa, p) => {
   const n = amount(s, sa, p.Num ?? 1);
   if (n <= 0) return; // 701.63b
