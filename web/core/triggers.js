@@ -61,8 +61,12 @@ mode('Exiled', ['ValidCard', 'Origin'], 'ChangesZone', (s, t, ev, ctx) => { // "
   const ref = ev.origin === 'battlefield' || ev.id == null ? ev.old : ev.id;
   return v(s, ref, t.ValidCard, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old ?? ev.id] } : null;
 });
-mode('ChangesZoneAll', ['ValidCards', 'Origin', 'Destination'], 'ChangesZoneAll', (s, t, ev, ctx) => {
+mode('ChangesZoneAll', ['ValidCards', 'Origin', 'Destination', 'FirstTime'], 'ChangesZoneAll', (s, t, ev, ctx) => {
   const ids = ev.moves.filter(m => inZones(t.Origin, m.origin) && inZones(t.Destination, m.destination) && v(s, m.origin === 'battlefield' ? m.old : m.id ?? m.old, t.ValidCards, ctx));
+  if (ids.length && t.FirstTime === 'True') { // "for the first time each turn": no such card moved like this earlier this turn (Crawling Sensation)
+    const now = new Set(ev.moves.map(m => m.id));
+    if ((thisTurn(s).moved || []).some(([id, from, to]) => !now.has(id) && inZones(t.Origin, from) && inZones(t.Destination, to) && v(s, id, t.ValidCards, ctx))) return null;
+  }
   return ids.length ? { Cards: ids.map(m => m.id ?? m.old), Old: ids.map(m => m.old ?? m.id), Amount: ids.length } : null; // Old: as they last existed there
 });
 const lastTurnOk = (s, t) => (!t.WerewolfTransformCondition || s.turn.lastSpells?.every(n => n === 0)) // "if no spells were cast last turn"
@@ -70,7 +74,8 @@ const lastTurnOk = (s, t) => (!t.WerewolfTransformCondition || s.turn.lastSpells
 mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep', 'PhaseCount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition'], 'Phase', (s, t, ev, ctx) => !(t.FirstUpkeep === 'True' && ev.extra) && lastTurnOk(s, t) &&
   !(t.PhaseCount && ev.count !== +t.PhaseCount) &&
   (t.Phase || 'Upkeep').split(',').some(p => PHASES[ev.step].includes(p.trim())) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
-mode('Attacks', ['ValidCard', 'Attacked', 'Alone', 'FirstAttack', 'FirstCombat'], 'Attacks', (s, t, ev, ctx) => {
+mode('Attacks', ['ValidCard', 'Attacked', 'Alone', 'FirstAttack', 'FirstCombat', 'ValidSource'], 'Attacks', // ValidSource: unused by Forge's Attacks trigger (Tectonic Giant shares it with its BecomesTarget twin)
+  (s, t, ev, ctx) => {
   if (!v(s, ev.attacker, t.ValidCard, ctx) || (t.Attacked && !v(s, ev.target, t.Attacked, ctx))) return null;
   if ((t.Alone && ev.count !== 1) || (t.FirstAttack === 'True' && !ev.first) || (t.FirstCombat === 'True' && ev.firstCombat === false)) return null; // "attacks for the first time each turn", "during the first combat phase"
   return { Attacker: [ev.attacker], AttackerLKICopy: [ev.attacker], Card: [ev.attacker], Defender: [ev.target], DefendingPlayer: [playerRef(ev.defender)], Attacked: [ev.target],
@@ -146,6 +151,10 @@ support('count:TriggeredPlayersTargets.Amount');
 mode('MilledAll', ['ValidPlayer', 'ValidCard'], 'MilledAll', (s, t, ev, ctx) => {
   const ms = ev.mills.filter(m => v(s, playerRef(m.player), t.ValidPlayer, ctx) && v(s, m.card, t.ValidCard, ctx));
   return ms.length ? { Cards: ms.map(m => m.card), Player: [...new Set(ms.map(m => playerRef(m.player)))], Amount: ms.length } : null;
+});
+mode('MilledOnce', ['ValidPlayer', 'ValidCard'], 'MilledOnce', (s, t, ev, ctx) => {
+  const ids = ev.cards.filter(id => v(s, id, t.ValidCard, ctx));
+  return ids.length && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Cards: ids, Player: [playerRef(ev.player)], Amount: ids.length } : null;
 });
 mode('TokenCreatedOnce', ['ValidToken'], 'TokenCreatedOnce', (s, t, ev, ctx) => { const ids = ev.cards.filter(id => v(s, id, t.ValidToken, ctx)); return ids.length ? { Cards: ids, Amount: ids.length } : null; });
 mode('SacrificedOnce', ['ValidCard', 'ValidPlayer'], 'SacrificedOnce', (s, t, ev, ctx) => {
@@ -352,6 +361,7 @@ function collectNow(s) {
     events.push({ type: 'DiscardedAll', player, cards: events.filter(e => e.type === 'Discarded' && e.player === player).map(e => e.id) });
   const milled = events.filter(e => e.type === 'Milled'); // "whenever one or more cards are milled" (same batch shortcut)
   if (milled.length) events.push({ type: 'MilledAll', mills: milled.flatMap(e => e.cards.map(card => ({ card, player: e.player }))) });
+  for (const player of new Set(milled.map(e => e.player))) events.push({ type: 'MilledOnce', player, cards: milled.filter(e => e.player === player).flatMap(e => e.cards) }); // "a player mills one or more …": once per player
   const of = type => events.filter(e => e.type === type); // more "one or more …" batches (same batch shortcut)
   if (of('TokenCreated').length) events.push({ type: 'TokenCreatedOnce', cards: of('TokenCreated').map(e => e.card) });
   if (of('Sacrificed').length) events.push({ type: 'SacrificedOnce', sacs: of('Sacrificed') });

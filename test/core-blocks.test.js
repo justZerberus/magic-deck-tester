@@ -6561,3 +6561,29 @@ test('blocks: user report: "deals combat damage to a player" still triggers when
   assert.ok(s.players[1].lost);
   assert.equal(s.players[0].hand.length, 1, 'Loki draws');
 });
+
+test('blocks: MilledOnce per player (Zellix), ChangesZoneAll FirstTime (Crawling Sensation)', () => {
+  let s = table([{ battlefield: ['Zellix, Sanity Flayer', 'Crawling Sensation'], library: ['Grizzly Bears', 'Island', 'Forest', 'Mountain'] }, { library: ['Llanowar Elves', 'Wastes'] }], { step: 'main1' });
+  const tokens = name => s.battlefield.filter(id => ch(s, s.objs[id]).name === name && s.objs[id].token).length;
+  mill(s, 0, 2); mill(s, 1, 1); // both mill a creature: two Horrors; your Island is your first land this turn: one Insect
+  s = drain(s);
+  assert.equal(tokens('Horror'), 2);
+  assert.equal(tokens('Insect'), 1);
+  mill(s, 0, 1); // Forest: not the first time this turn
+  s = drain(s);
+  assert.equal(tokens('Insect'), 1);
+});
+
+test('blocks: Counter CantHappen ValidCause (Autumn\'s Veil: not by blue spells)', () => {
+  for (const [counter, zone] of [['Counterspell', 'battlefield'], ['Mana Tithe', 'graveyard']]) { // a white counter still works
+    let s = table([{ battlefield: lands('Forest', 3), hand: ["Autumn's Veil", 'Grizzly Bears'] }, { battlefield: [...lands('Island', 2), 'Plains'], hand: [counter] }], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, "Autumn's Veil") });
+    s = drain(s);
+    s = act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') });
+    s = pass(s);
+    s = act(s, 1, { type: 'cast', id: find(s, counter) });
+    if (s.decision?.ask.kind === 'choose') s = answer(s, [find(s, 'Grizzly Bears', 'stack')]);
+    s = drain(s);
+    assert.ok(find(s, 'Grizzly Bears', zone), counter);
+  }
+});

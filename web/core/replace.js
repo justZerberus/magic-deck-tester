@@ -388,13 +388,13 @@ hooks.cantWin = (s, seat) => cantHappen(s, seat, 'GameWin');
 for (const e of ['GameLoss', 'GameWin']) support(`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'Layer', 'Secondary'].map(p => `repl:${e}.${p}`));
 
 /** "This spell can't be countered" (Event$ Counter | Layer$ CantHappen). */
-hooks.uncounterable = (s, o) => candidates(s, o, 'Counter').some(c => c.r.Layer === 'CantHappen' && v(s, o.id, c.r.ValidCard, sourceSa(s, c)) &&
-  v(s, o.id, c.r.ValidSA, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
+hooks.uncounterable = (s, o, cause) => candidates(s, o, 'Counter').some(c => c.r.Layer === 'CantHappen' && v(s, o.id, c.r.ValidCard, sourceSa(s, c)) &&
+  v(s, o.id, c.r.ValidSA, sourceSa(s, c)) && (!c.r.ValidCause || (cause != null && valid(s, cause, c.r.ValidCause, sourceSa(s, c)))) && conditionsHold(s, sourceSa(s, c), c.r)); // ValidCause: "by blue or black spells" (Autumn's Veil)
 const v = (s, id, expr, sa) => !expr || valid(s, id, expr, sa);
 
 // shortcut: ExecuteMode$ PerTarget/PerSource (Forge groups simultaneous damage by recipient or source) runs once per damage event here: same totals, more events; group if a trigger counts them
 support('repl:DamageDone.ExecuteMode');
-support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Counter.${p}`));
+support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary', 'ValidCause'].map(p => `repl:Counter.${p}`));
 support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime', 'Prevent'].map(p => `repl:Moved.${p}`), 'repl:Moved',
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
