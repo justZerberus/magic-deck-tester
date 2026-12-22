@@ -2,7 +2,7 @@
 // GainControl (layer 2), choices (GenericChoice, ChooseNumber, TwoPiles), counters (PutCounterAll, Proliferate 701.34),
 // Investigate (701.36), LosesGame, RevealHand, TapOrUntap.
 import { effect, affectedObjects, affectedPlayers, allValid, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf, targetOptions } from '../ability.js';
-import { amount, valid, defined, CMP, hasSubtype, chosenOf, ZONES } from '../eval.js';
+import { amount, valid, defined, CMP, hasSubtype, chosenOf, ZONES, conditionsHold } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createTokens, addCounters, addPoison, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
@@ -336,13 +336,14 @@ effect('GenericChoice', ['Defined', 'Choices', 'TempRemember', 'FallbackAbility'
   const choices = p.Choices.split(',').map(c => c.trim());
   for (const seat of affectedPlayers(s, sa, p)) {
     const opts = choices.map((c, i) => ({ i, q: paramsOf(sa.face, c) })).filter(({ q }) => !q?.UnlessCost || hooks.canPayUnless(s, seat, q.UnlessCost, sa))
-      .map(({ i, q }) => ({ i, label: q?.SpellDescription || choices[i] }));
+      .map(({ i, q }) => ({ i, label: q?.SpellDescription || choices[i], does: (() => { try { return !q || conditionsHold(s, sa, q); } catch { return true; } })() }));
+    const first = (opts.find(o => o.does) || opts[0])?.i; // the default does something (Ghostly Dancers with no enchantment card in the graveyard)
     const old = sa.remembered;
     if (p.TempRemember === 'Chooser') sa.remembered = [...old.filter(r => !isPlayerRef(r)), playerRef(seat)];
     try {
       if (opts.length) {
         const shown = p.ShowCurrentCard ? defined(s, sa, p.ShowCurrentCard).find(r => typeof r === 'number' && s.objs[r]) : undefined; // "its owner puts it on the top or bottom" (Aetherspouts)
-        const c = choices[ask(s, { seat, kind: 'mode', prompt: shown != null ? `${ch(s, s.objs[shown]).name}: wähle eins` : 'Wähle eins', options: opts, min: 1, max: 1, default: [opts[0].i], ...(shown != null && { card: shown }) })[0]];
+        const c = choices[ask(s, { seat, kind: 'mode', prompt: shown != null ? `${ch(s, s.objs[shown]).name}: wähle eins` : 'Wähle eins', options: opts.map(({ i, label }) => ({ i, label })), min: 1, max: 1, default: [first], ...(shown != null && { card: shown }) })[0]];
         if (p.SetChosenMode === 'True') { setChosen(s, sa, 'mode', c); log(s, `${s.players[seat].name} wählt ${c}`); } // "As this enters, choose Mardu or Jeskai" (ChosenModeMardu)
         execute(s, sa, nodes(sa.face, c));
       }
@@ -1028,4 +1029,14 @@ effect('ChangeCombatants', ['Attacking'], (s, sa, p) => {
     const a = s.combat?.attackers[id], opts = a ? attackTargets(s, s.objs[id].ctrl) : [];
     if (opts.length > 1) a.target = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `Was greift ${ch(s, s.objs[id]).name} jetzt an?`, options: opts, min: 1, max: 1, card: id, default: [a.target] })[0];
   }
+});
+
+/** "Unlock a locked door of a Room you control" (Ghostly Dancers; 709.5h). */
+effect('UnlockDoor', ['Mode', 'Choices'], (s, sa, p) => {
+  const rooms = s.battlefield.filter(id => def(s.objs[id].def)?.room && s.objs[id].face !== 2 && valid(s, id, p.Choices || 'Card.Self', sa));
+  const [id] = rooms.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Welchen Raum aufschließen?', options: rooms, min: 1, max: 1, default: [rooms[0]] }) : rooms;
+  if (id == null) return;
+  const o = s.objs[id], doors = o.face === 3 ? [0, 1] : [1 - o.face];
+  const door = doors.length > 1 ? doors[ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Welche Tür?', options: doors.map(d => def(o.def).faces[d].name), default: 0 })] : doors[0];
+  hooks.unlockDoor(s, sa.ctrl, o, door);
 });

@@ -1050,13 +1050,17 @@ function unlock(s, seat, a) {
   const o = s.objs[a.id];
   if (!o || !unlockable(s, seat, o).includes(a.door)) throw new Illegal('Diese Tür kann jetzt nicht aufgeschlossen werden.');
   payCost(s, seat, doorCost(s, o, a.door), { src: null, x: 0, label: def(o.def).faces[a.door].name, sa: null });
-  const full = o.face !== 3;
-  o.face = full ? 2 : a.door;
-  log(s, `${s.players[seat].name} schließt ${def(o.def).faces[a.door].name} auf`);
-  s.events.push({ type: 'UnlockDoor', card: o.id, player: seat, door: a.door }); // 709.5h
-  if (full) s.events.push({ type: 'FullyUnlock', card: o.id, player: seat }); // 709.5i
+  hooks.unlockDoor(s, seat, o, a.door);
   s.turn.passes = 0;
 }
+/** 709.5h: a door becomes unlocked (also by an effect: Ghostly Dancers); 709.5i: both unlocked. */
+hooks.unlockDoor = (s, seat, o, door) => {
+  const full = o.face !== 3;
+  o.face = full ? 2 : door;
+  log(s, `${s.players[seat].name} schließt ${def(o.def).faces[door].name} auf`);
+  s.events.push({ type: 'UnlockDoor', card: o.id, player: seat, door });
+  if (full) s.events.push({ type: 'FullyUnlock', card: o.id, player: seat });
+};
 
 /** 116.2h, 702.143a foretell: during your turn, pay {2}, exile it face down. 116.2k, 702.170a plot: at sorcery speed, pay its plot cost, exile it face up. Cast on a later turn. */
 function exileActionFor(s, seat, o) {

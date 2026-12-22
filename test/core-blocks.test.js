@@ -8326,3 +8326,13 @@ test('613.1f: a creature that loses all abilities by an effect (Turn to Frog) lo
   for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(ch(s, s.objs[gb]).p, 2);
 });
+
+test('UnlockDoor effect, FullyUnlocked: Ghostly Dancers unlocks a locked door of a Room you control', () => {
+  let s = table([{ hand: ['Ghostly Dancers'], battlefield: ['Bottomless Pool // Locker Room', ...lands('Plains', 5)] }, {}], { step: 'main1' });
+  const room = s.battlefield.find(id => def(s.objs[id].def)?.room);
+  s.objs[room].face = 1; // Locker Room unlocked, Bottomless Pool locked
+  s = act(s, 0, { type: 'cast', id: find(s, 'Ghostly Dancers', 'hand') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s); // the default skips the empty graveyard choice
+  assert.equal(s.objs[room].face, 2, 'fully unlocked');
+  assert.ok(s.battlefield.some(id => s.objs[id].token && ch(s, s.objs[id]).subtypes.includes('Spirit')), 'Eerie: fully unlocking a Room makes a Spirit');
+});
