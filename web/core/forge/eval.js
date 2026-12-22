@@ -776,7 +776,9 @@ function countBase(s, sa, e) {
   if (/^PlayerCount(Opponents|Players)$/.test(kind)) {
     const lives = (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).map(seat => s.players[seat].life);
     const cond = what.match(/^Condition(EQ|NE|LT|LE|GT|GE)(\w+)$/); // "ConditionGE3 SpellsCastThisTurn": players whose number compares
-    if (cond) return (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).filter(seat => CMP[cond[1]](playerNum(s, seat, arg.trim()), amount(s, sa, cond[2]))).length;
+    // "ConditionGE2 ThisTurnEntered_Battlefield_Land.YouCtrl" (Smuggler's Share): any Count$ seen from that player ("You" is that player)
+    const per = seat => (PLAYER_NUMS[arg.trim()] ? playerNum(s, seat, arg.trim()) : amount(s, { ...sa, ctrl: seat }, `Count$${arg.trim()}`));
+    if (cond) return (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).filter(seat => CMP[cond[1]](per(seat), amount(s, sa, cond[2]))).length;
     if (what === 'Amount') return lives.length;
     if (what === 'HasPropertyisMonarch') return s.players.filter(p => !p.lost && p.monarch).length;
     if (what.startsWith('HasProperty')) return (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).filter(seat => playerMatch(s, seat, sa, 'Player', [what.slice(11)])).length;

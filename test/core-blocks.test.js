@@ -7504,3 +7504,12 @@ test('repl:Moved Discard ValidCause: Obstinate Baloth discarded by an opponent\'
   assert.equal(run(1, [['Obstinate Baloth'], ['Mind Rot']]), 'battlefield');
   assert.equal(run(0, [['Obstinate Baloth', 'Mind Rot'], []]), 'graveyard');
 });
+
+test("PlayerCountOpponents Condition with a Count: Smuggler's Share makes a Treasure for each opponent who had two lands enter this turn", () => {
+  let s = table([{ battlefield: ["Smuggler's Share"], library: ['Island', 'Island', 'Island'] }, { hand: ['Explosive Vegetation'], battlefield: lands('Forest', 4), library: ['Forest', 'Forest'] }, {}], { step: 'main1', active: 1 });
+  s.turn.priority = 1;
+  s = act(s, 1, { type: 'cast', id: find(s, 'Explosive Vegetation') });
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  for (let i = 0; i < 30 && s.turn.step !== 'cleanup' && s.turn.active === 1; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === 0).length, 1, 'one opponent had two lands enter: one Treasure');
+});
