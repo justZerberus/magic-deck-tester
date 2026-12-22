@@ -5181,3 +5181,15 @@ test('blocks: recruit (api:Recruit; Bard\'s Company): draw, discard, a nonland c
   assert.equal(recruit('Lightning Bolt'), 1);
   assert.equal(recruit('Forest'), 0, 'a land: no token');
 });
+
+test('blocks: cost "Unattach Leonin Bola" on the granted ability (cost:Unattach)', () => {
+  let s = table([{ battlefield: ['Leonin Bola', 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }]);
+  const bola = find(s, 'Leonin Bola'), bears = find(s, 'Grizzly Bears');
+  s.objs[bola].attachedTo = bears;
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === bears);
+  assert.ok(a, 'the equipped creature has the ability');
+  s = drain(act(s, 0, a));
+  assert.equal(s.objs[find(s, 'Hill Giant')].tapped, true);
+  assert.equal(s.objs[bola].attachedTo, null, 'unattached as a cost');
+  assert.ok(!legalActions(s, 0).some(x => x.type === 'activate' && x.id === bears), 'gone with the Equipment');
+});

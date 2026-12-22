@@ -1229,6 +1229,7 @@ function payable(s, seat, parts, src, spell) {
       case 'SubCounter': if (!o || (o.counters?.[x.counter] || 0) < num(x.n)) return false; break;
       case 'RemoveAnyCounter': if (counterHolders(s, seat, x, src).reduce((a, id) => a + counterKinds(s, id, x.counter).reduce((b, k) => b + s.objs[id].counters[k], 0), 0) < num(x.n)) return false; break;
       case 'AddCounter': case 'Exert': if (!o) return false; break;
+      case 'Unattach': if (unattachable(s, x, src) == null) return false; break;
       default: return false; // unknown cost part: not payable automatically
     }
   }
@@ -1243,6 +1244,12 @@ const payCtx = (src, spell) => (spell != null ? { spell } : { src });
 
 const num = n => (typeof n === 'number' ? n : 0); // shortcut: X in non-mana costs counts as 0 for the check
 
+/** "Unattach Leonin Bola": the Equipment that granted the ability (statics.js writes its id in the cost), if it is still attached to the source.
+ * shortcut: only that form; "Unattach<Equipment.Attached+…>" (Captain America) is never payable yet. */
+function unattachable(s, x, src) {
+  const id = /^OriginalHost:\d+$/.test(x.n) ? +x.n.split(':')[1] : null;
+  return id != null && s.objs[id]?.attachedTo === src ? id : null;
+}
 function costChoices(s, seat, x, src) {
   const sa = { ctrl: seat, src, svars: {}, remembered: [], trig: x.trig };
   const v = x.valid.replace(/;/g, ',');
@@ -1272,7 +1279,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   if (spent && spell != null && s.objs[spell]) { const so = s.objs[spell]; so.spent ||= {}; for (const [c, n] of Object.entries(spent)) so.spent[c] = (so.spent[c] || 0) + n; } // "mana spent to cast it"
   const o = src != null ? s.objs[src] : null;
   for (const part of parts) {
-    const n = typeof part.n === 'number' ? part.n : part.n === 'All' ? costChoices(s, seat, part, src ?? spell).length : amount(s, sa, part.n); // "sacrifice all creatures you control" (Soulblast)
+    const n = typeof part.n === 'number' || part.kind === 'Unattach' ? part.n : part.n === 'All' ? costChoices(s, seat, part, src ?? spell).length : amount(s, sa, part.n); // "sacrifice all creatures you control" (Soulblast)
     switch (part.kind) {
       case 'T': tap(s, o.id); break;
       case 'Q': untap(s, o.id); break;
@@ -1311,6 +1318,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
       case 'Draw': draw(s, seat, n); break;
       case 'Mill': mill(s, seat, n); break;
       case 'Exert': exert(s, o.id); break;
+      case 'Unattach': { const id = unattachable(s, part, src); s.events.push({ type: 'Unattached', attachment: id, object: src }); s.objs[id].attachedTo = null; break; }
       case 'Crew': {
         const opts = costChoices(s, seat, part, src);
         const pick = ask(s, { seat, kind: 'choose', prompt: `${label}: Kreaturen mit Stärke ${n} oder mehr tappen`, options: opts, min: 1, max: opts.length,
