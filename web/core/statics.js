@@ -502,6 +502,9 @@ support('static:CantPlayLand', ...['Player', 'ValidCard', 'Origin'].map(p => `st
 export const cantPutCounter = (s, ref, kind) => activeStatics(s, 'CantPutCounter').some(({ st, sa }) => (!st.CounterType || st.CounterType.split(',').includes(kind))
   && (isPlayerRef(ref) ? !!st.ValidPlayer && valid(s, ref, st.ValidPlayer, sa) : !!st.ValidCard && valid(s, ref, st.ValidCard, sa)));
 support('static:CantPutCounter', ...['ValidPlayer', 'ValidCard', 'CounterType', 'AffectedZone'].map(p => `static:CantPutCounter.${p}`));
+/** "Damage isn't removed from this creature during cleanup steps" (Ancient Adamantoise, 514.2). */
+export const keepsDamage = (s, id) => statics(s, 'NoCleanupDamage', id).some(({ st, sa }) => valid(s, id, st.ValidCard, sa));
+support('static:NoCleanupDamage', 'static:NoCleanupDamage.ValidCard');
 export const cantBeCast = (s, seat, id) => statics(s, 'CantBeCast', id).some(({ st, sa }) => {
   try {
     if (!who(s, seat, sa, st.Caster) || (st.ValidCard && !valid(s, id, st.ValidCard, sa))) return false;

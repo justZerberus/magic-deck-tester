@@ -6851,3 +6851,12 @@ test('blocks: CantPutCounter (Solemnity: no counters on permanents or players; D
   assert.equal(addCounters(s, b, 'M1M1', 1), 0);
   assert.equal(addCounters(s, b, 'P1P1', 1), 1);
 });
+
+test('blocks: NoCleanupDamage (Ancient Adamantoise keeps its damage)', () => {
+  let s = table([{ battlefield: ['Ancient Adamantoise', 'Grizzly Bears'] }, {}], { step: 'end' });
+  s.objs[find(s, 'Ancient Adamantoise')].damage = 5;
+  s.objs[find(s, 'Grizzly Bears')].damage = 1;
+  s = passRound(s);
+  assert.equal(s.objs[find(s, 'Ancient Adamantoise')].damage, 5);
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].damage, 0);
+});

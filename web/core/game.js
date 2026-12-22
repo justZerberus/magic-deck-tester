@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
 import { cantUntap, skipsStep, skipsExtraTurn, lostManaBecomes } from './replace.js';
-import { activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, relativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
+import { keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, relativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -300,7 +300,8 @@ function cleanup(s) {
     const pick = ask(s, { seat: p.seat, kind: 'choose', prompt: `${n} Karte(n) abwerfen (Handkartenlimit)`, options: [...p.hand], min: n, max: n, default: cheapest(s, p.hand, n, true) });
     for (const id of pick) discard(s, id);
   }
-  for (const id of s.battlefield) { s.objs[id].damage = 0; delete s.objs[id].deathtouched; delete s.objs[id].regen; } // 514.2: also "this turn" shields (701.19a)
+  const keep = new Set(s.battlefield.filter(id => keepsDamage(s, id)));
+  for (const id of s.battlefield) { if (!keep.has(id)) s.objs[id].damage = 0; delete s.objs[id].deathtouched; delete s.objs[id].regen; } // 514.2: also "this turn" shields (701.19a)
   endEffects(s, 'eot');
   endEffects(s, `eot:${t.active}`); // "until the end of your next turn"
   s.delayed = s.delayed.filter(d => !d.thisTurn);
