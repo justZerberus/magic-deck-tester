@@ -79,7 +79,8 @@ export function declareAttackers(s) {
   });
   if (!cands.length) return;
   // shortcut: with more requirements than the limit allows, any attackers up to the limit are accepted
-  const decl = ask(s, { seat: a, kind: 'attackers', prompt: 'Angreifer bestimmen', options: cands.map(x => ({ ...x, must: must.includes(x.id) })), limit: max === Infinity ? null : max, ...(Object.keys(caps).length && { caps }),
+  const by = playerStatics(s, a).find(x => x.st.DeclaresAttackers), seat = by ? by.sa.ctrl : a; // "you choose which creatures attack this turn" (Master Warcraft)
+  const decl = ask(s, { seat, kind: 'attackers', prompt: seat === a ? 'Angreifer bestimmen' : `Angreifer für ${s.players[a].name} bestimmen`, options: cands.map(x => ({ ...x, must: must.includes(x.id) })), limit: max === Infinity ? null : max, ...(Object.keys(caps).length && { caps }),
     default: must.slice(0, max).map(id => ({ id, target: cands.find(x => x.id === id).targets[0] })),
     validate: v => (!Array.isArray(v) ? 'Liste erwartet'
       : v.some(x => !cands.find(o => String(o.id) === String(x.id))?.targets.map(String).includes(String(x.target))) ? 'ungültiger Angreifer oder ungültiges Ziel'

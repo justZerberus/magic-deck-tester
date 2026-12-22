@@ -540,16 +540,17 @@ effect('Clash', ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'], (s,
 });
 
 /** 706: roll dice; the result (natural result plus modifiers, 706.2) picks a line of the results table (706.3a). */
-effect('RollDice', ['Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'ResultSVar', 'Defined', 'SubsForEach'], (s, sa, p) => {
+effect('RollDice', ['Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'ResultSVar', 'Defined', 'SubsForEach', 'IgnoreLower'], (s, sa, p) => {
   const sides = amount(s, sa, p.Sides ?? 6), n = amount(s, sa, p.Amount ?? 1), mod = amount(s, sa, p.Modifier ?? 0);
   const table = (p.ResultSubAbilities || '').split(',').filter(Boolean).map(x => x.trim().split(':'));
   const inRange = (k, r) => { const [a, b = a] = k.split('-'); return +a <= r && r <= +b; };
   const run = r => { const hit = table.find(([k]) => k !== 'Else' && inRange(k, r)) || table.find(([k]) => k === 'Else'); if (hit) runWith(s, sa, hit[1]); };
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
-    const rolls = Array.from({ length: n }, () => 1 + int(s, sides)), total = rolls.reduce((a, b) => a + b, mod);
-    log(s, `${s.players[seat].name} würfelt (W${sides}): ${rolls.join(' + ')}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}` : ''}${n > 1 || mod ? ` = ${total}` : ''}`);
+    const all = Array.from({ length: n }, () => 1 + int(s, sides)), low = [...all].sort((a, b) => a - b).slice(0, +(p.IgnoreLower || 0));
+    const rolls = all.filter(r => { const i = low.indexOf(r); return i < 0 || (low.splice(i, 1), false); }), total = rolls.reduce((a, b) => a + b, mod); // 706.6: an ignored roll never happened
+    log(s, `${s.players[seat].name} würfelt (W${sides}): ${all.join(' + ')}${rolls.length < n ? `, zählt: ${rolls.join(' + ')}` : ''}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}` : ''}${rolls.length > 1 || mod ? ` = ${total}` : ''}`);
     // shortcut: a modifier counts toward a single die's result only; with several dice the triggers see natural results
-    for (const r of rolls) s.events.push({ type: 'RolledDie', player: seat, sides, natural: r, result: n === 1 ? r + mod : r });
+    for (const r of rolls) s.events.push({ type: 'RolledDie', player: seat, sides, natural: r, result: rolls.length === 1 ? r + mod : r });
     s.events.push({ type: 'RolledDieOnce', player: seat, result: total });
     if (p.ResultSVar) sa.svars = { ...sa.svars, [p.ResultSVar]: String(total) };
     if (p.SubsForEach) rolls.forEach(run); else run(total);

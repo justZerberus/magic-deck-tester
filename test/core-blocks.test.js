@@ -6686,3 +6686,23 @@ test('blocks: CopyPermanent DefinedName (Mutable Explorer: a tapped Mutavault to
   const vault = s.battlefield.find(id => ch(s, s.objs[id]).name === 'Mutavault');
   assert.ok(vault != null && s.objs[vault].token && s.objs[vault].tapped);
 });
+
+test('blocks: RollDice IgnoreLower (Berserker\'s Frenzy: roll two d20 and ignore the lower roll, 706.6)', () => {
+  let s = table([{ battlefield: lands('Mountain', 3), hand: ["Berserker's Frenzy"] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, "Berserker's Frenzy") });
+  s = drain(s);
+  const line = s.log.find(l => /würfelt \(W20\)/.test(l));
+  const [a, b] = line.match(/\(W20\): (\d+) \+ (\d+)/).slice(1).map(Number);
+  assert.match(line, new RegExp(`zählt: ${Math.max(a, b)}$`));
+});
+
+test('blocks: DeclaresAttackers (Master Warcraft: you choose which creatures attack this turn)', () => {
+  let s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: lands('Mountain', 4), hand: ['Master Warcraft'] }], { step: 'begincombat' });
+  s.objs[find(s, 'Grizzly Bears')].since = 0;
+  s.turn.priority = 1;
+  s = act(s, 1, { type: 'cast', id: find(s, 'Master Warcraft') });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.decision.ask.seat, 1);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+  assert.equal(s.combat.attackers[find(s, 'Grizzly Bears')].target, 'p1');
+});
