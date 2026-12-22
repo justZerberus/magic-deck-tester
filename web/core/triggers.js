@@ -145,6 +145,13 @@ mode('SpellAbilityCast', ['ValidSA', 'ValidActivatingPlayer', 'TargetsValid', 'H
 mode('AbilityCast', ['ValidCard', 'ValidActivatingPlayer', 'TargetsValid', 'ValidSA'], 'AbilityCast', (s, t, ev, ctx) =>
   v(s, ev.source, t.ValidCard, ctx) && (!t.ValidSA || t.ValidSA.split(',').some(a => !/^Spell\b/.test(a) && v(s, ev.ability, a.replace(/^(SpellAbility|Activated)/, 'Card'), ctx))) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.ability, t.TargetsValid, ctx)
     ? { Card: [ev.source], SpellAbility: [ev.ability], Activator: [playerRef(ev.player)] } : null);
+// shortcut: the event is the ability going on the stack (Forge does the same), so a trigger whose targets can't be chosen never counts
+mode('AbilityTriggered', ['ValidMode', 'ValidSource', 'TriggeredOwnAbility', 'ValidDestination'], 'AbilityTriggered', (s, t, ev, ctx) => {
+  if (t.ValidMode && !t.ValidMode.split(',').includes(ev.mode)) return null;
+  if (t.ValidDestination && !t.ValidDestination.toLowerCase().split(',').includes(String(ev.dest).toLowerCase())) return null;
+  const causes = ev.cards.filter(c => (t.TriggeredOwnAbility !== 'True' || obj(s, c)?.id === obj(s, ev.source)?.id || c === ev.source) && v(s, c, t.ValidSource, ctx));
+  return causes.length ? { SpellAbility: [ev.ability], Card: causes, Source: [ev.source] } : null;
+});
 mode('DamageDone', ['ValidSource', 'ValidTarget', 'CombatDamage', 'DamageAmount'], 'DamageDone', (s, t, ev, ctx) => {
   if (t.CombatDamage === 'True' && !ev.combat) return null;
   const tough = () => { const o = !isPlayerRef(ev.target) && obj(s, ev.target); return o ? (o.lki ? o : ch(s, o)).t ?? 0 : NaN; }; // "damage equal to that creature's toughness" (Taii Wakeen)
@@ -448,7 +455,7 @@ function collectNow(s) {
         if (t.ActivationLimit) { const n = (thisTurn(s).triggered ||= {}), tk = `${o.id}:${key}`; if ((n[tk] || 0) >= +t.ActivationLimit) continue; n[tk] = (n[tk] || 0) + 1; } // "triggers only once each turn"
         for (let k = 1 + extraTriggers(s, o, t, ev); k > 0; k--)
           s.pending.push({ src: o.id, ctrl: t.TriggerController === 'TriggeredOriginalController' && data.OriginalController ? +data.OriginalController[0].slice(1) : o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) || o.svars ? svars : null, data, remembered: o.remembered && [...o.remembered], // keyword and granted triggers bring their svars; an effect its remembered objects // ctrl: TriggerController (Khârn: the player who lost control draws)
-            optional: t.OptionalDecider || null, desc: t.TriggerDescription, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null, ...(limitKey && { limitKey, limit: +t.ResolvedLimit }) });
+            optional: t.OptionalDecider || null, desc: t.TriggerDescription, cause: { mode: t.Mode, cards: data.Attacker || data.Attackers || data.Card || data.Cards || [], dest: ev.destination ?? t.Destination }, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null, ...(limitKey && { limitKey, limit: +t.ResolvedLimit }) });
       }
     }
   }
@@ -575,6 +582,7 @@ function stackTrigger(s, p) {
     so.divided = sa.divided;
     crime(s, p.ctrl, Object.values(so.targets).flat());
     log(s, `Auslöser: ${name}${kwName(p.key) ? ` (${kwName(p.key)})` : ''}`);
+    if (p.cause) s.events.push({ type: 'AbilityTriggered', ability: so.id, source: p.src, ...p.cause }); // "whenever … causes a triggered ability to trigger" (Firebender Ascension)
   } catch (e) {
     if (!(e instanceof Illegal)) throw e;
     s.stack.splice(s.stack.indexOf(so.id), 1); // 603.3d: no legal targets -> removed from the stack

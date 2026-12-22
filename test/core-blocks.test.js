@@ -7601,3 +7601,25 @@ test('TargetedByTarget$Valid: Not of This World is free against a spell that tar
   assert.ok(offered('Ancient Brontodon'), 'costs {7} less: free');
   assert.ok(!offered('Grizzly Bears'), 'full cost, no mana');
 });
+
+test("AbilityTriggered: Aboleth Spawn copies the enter trigger of an opponent's creature", () => {
+  let s = table([{ battlefield: ['Aboleth Spawn'], library: lands('Island', 3) }, { hand: ['Elvish Visionary'], battlefield: lands('Forest', 2), library: lands('Forest', 3) }], { step: 'main1', active: 1 });
+  s.turn.priority = 1;
+  s = act(s, 1, { type: 'cast', id: find(s, 'Elvish Visionary') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  assert.equal(s.players[0].hand.length, 1, 'the copy draws for Aboleth Spawn\'s controller');
+  assert.equal(s.players[1].hand.length, 1, 'the original draws for its controller');
+});
+
+test('AbilityTriggered with TriggeredOwnAbility: Firebender Ascension gets a quest counter when its firebending Soldier attacks', () => {
+  let s = table([{ hand: ['Firebender Ascension'], battlefield: lands('Mountain', 4) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Firebender Ascension') });
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const token = s.battlefield.find(id => s.objs[id].token);
+  assert.ok(token, 'the Soldier');
+  s.objs[token].since = -5;
+  for (let i = 0; i < 20 && !(s.decision?.ask.kind === 'attackers'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: token, target: 'p1' }]);
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Firebender Ascension')].counters?.QUEST, 1);
+});
