@@ -5103,3 +5103,10 @@ test('blocks: "the number of counters on permanents you control" (count:Valid$Ca
   assert.equal(amount(s, sa, 'Count$Valid Permanent.YouCtrl$CardCounters.ALL'), 3);
   assert.equal(amount(s, sa, 'Count$Valid Creature$CardCounters.P1P1'), 7);
 });
+
+test('blocks: "if a player lost 4 or more life this turn" (count:PlayerCountDefinedRegistered.HighestLifeLostThisTurn; Knight of the Ebon Legion)', () => {
+  let s = table([{ battlefield: ['Knight of the Ebon Legion'] }, {}]);
+  const sa = { ctrl: 0, src: find(s, 'Knight of the Ebon Legion'), svars: {} };
+  loseLife(s, 0, 4);
+  assert.equal(amount(s, sa, 'PlayerCountDefinedRegistered$HighestLifeLostThisTurn'), 4, 'you count too');
+});
