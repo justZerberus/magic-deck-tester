@@ -7905,3 +7905,20 @@ test('CastTotalManaSpent <Valid>: Coin of Mastery counts mana from artifacts, Se
   for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[0].life, 42, 'gain 1 life for each snow mana');
 });
+
+test('SpellTargeted CardManaCostLKI: Reject Imperfection proliferates only after countering a spell of mana value 3 or less', () => {
+  const counter = spell => {
+    let s = table([{ hand: [spell], battlefield: lands('Forest', 7) }, { hand: ['Reject Imperfection'], battlefield: ['Grizzly Bears', ...lands('Island', 4)] }], { step: 'main1' });
+    const bears = find(s, 'Grizzly Bears');
+    s.objs[bears].counters = { P1P1: 1 };
+    s = act(s, 0, { type: 'cast', id: find(s, spell, 'hand') });
+    s = pass(s);
+    s = act(s, 1, { type: 'cast', id: find(s, 'Reject Imperfection', 'hand') });
+    while (s.decision?.ask.options?.includes(s.stack[0])) s = answer(s, [s.stack[0]]);
+    for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    assert.ok(find(s, spell, 'graveyard'), 'countered');
+    return s.objs[bears].counters.P1P1;
+  };
+  assert.equal(counter('Centaur Courser'), 2, 'mana value 3: proliferate');
+  assert.equal(counter('Craw Wurm'), 1, 'mana value 6: no proliferate');
+});
