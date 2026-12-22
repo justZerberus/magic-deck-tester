@@ -803,7 +803,7 @@ effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'C
 });
 
 /** 707.10: put copies of a spell or ability on the stack; with MayChooseTarget the copy's controller may choose new targets (707.10c). */
-effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller', 'Optional', 'UnlessAI', 'RememberCopies', 'NonLegendary', 'CopyForEachCanTarget', 'CantCopy'], (s, sa, p) => { // UnlessAI$: a hint for Forge's AI
+effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller', 'Optional', 'UnlessAI', 'RememberCopies', 'NonLegendary', 'CopyForEachCanTarget', 'CantCopy', 'RememberNewCard'], (s, sa, p) => { // UnlessAI$: a hint for Forge's AI
   const to = playerOf(s, sa, p.Controller), n = amount(s, sa, p.Amount ?? 1);
   // a copy that may copy itself again (Chain of Smog) defaults to no, so default answers end the chain
   if (p.Optional === 'True' && !ask(s, { seat: to, kind: 'yesno', prompt: 'Kopieren?', default: !s.objs[sa.id]?.copy })) return;
@@ -829,7 +829,7 @@ effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'
       const { id: _, ts: __, ...rest } = structuredClone(o);
       const c = newObj(s, { ...rest, card: null, ctrl: to, owner: to, copy: !o.ability, ts: s.ts++, ...(p.NonLegendary === 'True' && { copyMod: { ...rest.copyMod, NonLegendary: true } }) }); // 707.10: "except it isn't legendary"
       s.stack.push(c.id);
-      if (p.RememberCopies === 'True') sa.remembered.push(c.id);
+      if (p.RememberCopies === 'True' || p.RememberNewCard === 'True') sa.remembered.push(c.id);
       log(s, `${s.players[to].name} kopiert ${o.ability ? o.name : ch(s, o).name}`);
       if (p.MayChooseTarget !== 'True' || !Object.keys(c.targets || {}).length) continue;
       if (!ask(s, { seat: to, kind: 'yesno', prompt: 'Neue Ziele für die Kopie wählen?', default: false })) continue;

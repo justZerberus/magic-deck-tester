@@ -8167,3 +8167,20 @@ test('DigUntil GainControl: Telemin Performance puts the opponent\'s first creat
   assert.equal(s.objs[gb].ctrl, 0, 'under your control');
   assert.equal(s.objs[gb].owner, 1);
 });
+
+test('400.7a, RememberNewCard: Choreographed Sparks copies a creature spell; the token keeps haste and is sacrificed at the end step', () => {
+  let s = table([{ hand: ['Grizzly Bears', 'Choreographed Sparks'], battlefield: lands('Forest', 2).concat(lands('Mountain', 2)) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears', 'hand') });
+  const bears = s.stack[0];
+  s = act(s, 0, { type: 'cast', id: find(s, 'Choreographed Sparks', 'hand') });
+  for (let i = 0; i < 6 && s.decision; i++) {
+    const q = s.decision.ask;
+    s = q.kind === 'mode' || q.kind === 'charm' ? answer(s, q.min > 1 ? [1] : [1]) : q.options?.includes(bears) ? answer(s, [bears]) : answerDefault(s);
+  }
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const token = s.battlefield.find(id => s.objs[id].token);
+  assert.ok(token != null, 'the copy became a token');
+  assert.ok(ch(s, s.objs[token]).keywords.includes('Haste'));
+  for (let i = 0; i < 20 && s.turn.active === 0 && s.battlefield.includes(token); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!s.battlefield.includes(token), 'sacrificed at the end step');
+});
