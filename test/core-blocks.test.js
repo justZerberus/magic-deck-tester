@@ -6052,3 +6052,24 @@ test('fuzz 64: RememberedLKI$Valid Card.YouCtrl$CardToughness: the toughness of 
   assert.equal(amount(s, sa, 'RememberedLKI$Valid Card.YouCtrl$CardToughness'), 3);
   assert.equal(amount(s, sa, 'Remembered$Valid Creature'), 2);
 });
+
+test('blocks: Provoke (702.39a): the provoked creature untaps and must block the provoker', () => {
+  let s = table([{ battlefield: ['Goblin Grappler'] }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears'); s.objs[bears].tapped = true;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Goblin Grappler'), target: 'p1' }]);
+  for (let i = 0; i < 6 && s.decision?.ask.kind !== 'choose'; i++) s = s.decision?.ask.kind === 'yesno' ? answer(s, true) : s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [bears]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!s.objs[bears].tapped, 'untapped');
+  assert.throws(() => answer(s, []), /muss .*blocken/);
+});
+
+test('blocks: Amplify (702.38a): reveal Zombies from your hand, a +1/+1 counter for each', () => {
+  let s = table([{ hand: ['Embalmed Brawler', 'Gravedigger', 'Walking Corpse', 'Grizzly Bears'], battlefield: lands('Swamp', 3) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Embalmed Brawler') });
+  s = pass(s); s = pass(s);
+  assert.deepEqual([...s.decision.ask.options].sort(), [find(s, 'Gravedigger'), find(s, 'Walking Corpse')].sort(), 'only cards sharing a creature type');
+  s = answer(s, s.decision.ask.options);
+  assert.equal(s.objs[find(s, 'Embalmed Brawler')].counters.P1P1, 2);
+});

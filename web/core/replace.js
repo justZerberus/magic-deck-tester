@@ -184,6 +184,13 @@ hooks.entering = (s, n, from) => {
     n.devoured = (n.devoured || 0) + k2; // 702.82b
     if (k2) addCounters(s, n.id, 'P1P1', +num * k2);
   }
+  for (const k of ch(s, n).keywords) { // 702.38a amplify N: reveal cards from your hand sharing a creature type, N +1/+1 counters for each
+    const [name, num] = k.split(':');
+    if (name !== 'Amplify' || !(+num > 0)) continue;
+    const mine = ch(s, n).subtypes, opts = s.players[n.ctrl].hand.filter(id => ch(s, s.objs[id]).types.includes('Creature') && ch(s, s.objs[id]).subtypes.some(t => mine.includes(t)));
+    const pick = opts.length ? ask(s, { seat: n.ctrl, kind: 'choose', prompt: `${ch(s, n).name}: Verstärken ${num} – Karten mit gemeinsamem Kreaturentyp offenlegen`, options: opts, min: 0, max: opts.length, default: [] }) : [];
+    if (pick.length) { log(s, `${s.players[n.ctrl].name} legt offen: ${pick.map(id => ch(s, s.objs[id]).name).join(', ')}`); guard(s, n, () => addCounters(s, n.id, 'P1P1', +num * pick.length)); }
+  }
   for (const k of ch(s, n).keywords) if (k === 'Riot') { // 702.136a: a +1/+1 counter, or haste; 702.136b: each instance separately
     if (ask(s, { seat: n.ctrl, kind: 'yesno', prompt: `${ch(s, n).name}: Krawall – mit einer +1/+1-Marke? (sonst Eile)`, default: true })) addCounters(s, n.id, 'P1P1', 1);
     else s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null });

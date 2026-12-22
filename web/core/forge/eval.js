@@ -98,6 +98,7 @@ const PROPS = {
   attackingYouOrYourPW: (s, o, c, sa) => attackingYourSide(s, o, sa),
   attackingYouOrYourPWLKI: (s, o, c, sa) => attackingYourSide(s, o, sa), // attackers are still on the battlefield when this is read
   unblocked: (s, o) => !!s.combat?.attackers[o.id] && ['blockers', 'firststrike', 'damage', 'endcombat'].includes(s.turn.step) && !s.combat.attackers[o.id].blocked, // 509.1h
+  blocked: (s, o) => !!s.combat?.attackers[o.id]?.blocked, // 509.1h: a blocked creature (an attacker)
   blocking: (s, o) => !!s.combat?.blockers[o.id],
   Attached: (s, o, c, sa) => (o.attachedTo != null && o.attachedTo === sa.src) || (!s.objs[sa.src] && !!s.lki[sa.src]?.attachments?.includes(o.id)), // attached to the source, or was when it left (Zack Fair)
   equipped: (s, o) => s.battlefield.some(id => s.objs[id].attachedTo === o.id && ch(s, s.objs[id]).subtypes.includes('Equipment')),
