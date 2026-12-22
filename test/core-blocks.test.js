@@ -7513,3 +7513,31 @@ test("PlayerCountOpponents Condition with a Count: Smuggler's Share makes a Trea
   for (let i = 0; i < 30 && s.turn.step !== 'cleanup' && s.turn.active === 1; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === 0).length, 1, 'one opponent had two lands enter: one Treasure');
 });
+
+test("CopySpellAbility X times and CantCopy: Gogo copies a triggered ability twice; Rings of Brighthearth can't copy Gogo's ability", () => {
+  let s = table([{ battlefield: ['Gogo, Master of Mimicry', 'Rings of Brighthearth', 'Forest', 'Forest', ...Array(6).fill('Island')], hand: ['Elvish Visionary'], library: Array(6).fill('Island') }, {}], { step: 'main1' });
+  s.objs[find(s, 'Gogo, Master of Mimicry')].since = -5;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Elvish Visionary') });
+  for (let i = 0; i < 4 && !s.stack.some(id => s.objs[id].trigger); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const hand = s.players[0].hand.length;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Gogo, Master of Mimicry')));
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? pass(s) : q.kind === 'number' ? answer(s, 2) : q.kind === 'yesno' ? answer(s, true) : answerDefault(s); }
+  assert.equal(s.players[0].hand.length, hand + 3, 'the trigger and two copies, no third from a copied Gogo ability');
+  assert.ok(s.log.some(l => /kann nicht kopiert werden/.test(l)), 'Rings tried');
+});
+
+test('AddPhase BeforeFirstPostCombatMainEnd: World at War cast precombat gives a combat after the second main phase that untaps the attackers', () => {
+  let s = table([{ hand: ['World at War'], battlefield: ['Grizzly Bears', ...lands('Mountain', 5)] }, {}], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  s.objs[bears].since = -5;
+  s = act(s, 0, { type: 'cast', id: find(s, 'World at War') });
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  let attacks = 0;
+  for (let i = 0; i < 60 && s.turn.active === 0; i++) {
+    const q = s.decision?.ask;
+    if (q?.kind === 'attackers') { attacks++; s = answer(s, q.options.some(o => o.id === bears) ? [{ id: bears, target: 'p1' }] : []); continue; }
+    s = q ? answerDefault(s) : pass(s);
+  }
+  assert.equal(attacks, 2, 'two combats');
+  assert.equal(s.players[1].life, 36, 'the Bears untapped and attacked again');
+});

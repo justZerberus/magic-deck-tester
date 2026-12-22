@@ -455,6 +455,7 @@ function collectNow(s) {
   for (const d of [...s.delayed]) { // 603.7 delayed triggers
     const m = MODES[d.t.Mode];
     if (d.after != null && s.turn.n <= d.after || d.extraSlot != null) continue; // "next turn's …"; an extra turn's trigger waits for that turn
+    if (d.afterPostMain && !thisTurn(s).postMainsDone) continue; // "at the beginning of that combat" after the first postcombat main phase (World at War)
     for (const ev of events) {
       if (!m || ev.type !== m.event) continue;
       const ctx = { src: d.src, ctrl: d.ctrl, svars: d.svars, remembered: d.remembered };

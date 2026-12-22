@@ -785,13 +785,14 @@ effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'C
 });
 
 /** 707.10: put copies of a spell or ability on the stack; with MayChooseTarget the copy's controller may choose new targets (707.10c). */
-effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller', 'Optional', 'UnlessAI', 'RememberCopies', 'NonLegendary', 'CopyForEachCanTarget'], (s, sa, p) => { // UnlessAI$: a hint for Forge's AI
+effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller', 'Optional', 'UnlessAI', 'RememberCopies', 'NonLegendary', 'CopyForEachCanTarget', 'CantCopy'], (s, sa, p) => { // UnlessAI$: a hint for Forge's AI
   const to = playerOf(s, sa, p.Controller), n = amount(s, sa, p.Amount ?? 1);
   // a copy that may copy itself again (Chain of Smog) defaults to no, so default answers end the chain
   if (p.Optional === 'True' && !ask(s, { seat: to, kind: 'yesno', prompt: 'Kopieren?', default: !s.objs[sa.id]?.copy })) return;
   for (const id of affectedObjects(s, sa, p)) {
     const o = s.objs[id];
     if (o?.zone !== 'stack') continue;
+    if (treeOf(o)[0]?.p.CantCopy === 'True') { log(s, `${o.name || ch(s, o).name} kann nicht kopiert werden`); continue; } // "This ability can't be copied" (Gogo)
     if (p.CopyForEachCanTarget) { // Zada: a copy for each other such object the spell could target, each copy targeting a different one
       const node = treeOf(o).find(x => x.p.ValidTgts && o.targets?.[x.key]?.length), osa = runtime(s, o);
       if (!node) continue;
@@ -870,10 +871,11 @@ const PHASE_STEPS = { Beginning: ['untap', 'upkeep', 'draw'], Upkeep: ['upkeep']
   Main: ['main2'], Main1: ['main2'], Main2: ['main2'], End: ['end', 'cleanup'], 'End of Turn': ['end'] }; // 505.1a: an additional main phase is a postcombat main phase; 513.1: an additional end step
 const PHASE_OF = { untap: 'Beginning', upkeep: 'Beginning', draw: 'Beginning', main1: 'Main', main2: 'Main', begincombat: 'Combat', attackers: 'Combat', blockers: 'Combat',
   firststrike: 'Combat', damage: 'Combat', endcombat: 'Combat', end: 'End', cleanup: 'End' };
-const LAST_STEP = { Beginning: 'draw', Combat: 'endcombat', EndCombat: 'endcombat', End: 'cleanup', Upkeep: 'upkeep', 'End of Turn': 'end' };
+const LAST_STEP = { Beginning: 'draw', Combat: 'endcombat', EndCombat: 'endcombat', End: 'cleanup', Upkeep: 'upkeep', 'End of Turn': 'end', Main2: 'main2' };
 
 /** 500.8: "after this phase, there is an additional combat phase (followed by an additional main phase)". */
-effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExecute', 'NumPhases', 'ConditionFirstCombat'], (s, sa, p) => {
+effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExecute', 'NumPhases', 'ConditionFirstCombat', 'BeforeFirstPostCombatMainEnd'], (s, sa, p) => {
+  if (p.BeforeFirstPostCombatMainEnd === 'True' && thisTurn(s).postMainsDone) return; // World at War: the first postcombat main phase is already over
   if (p.ConditionFirstCombat === 'True' && (thisTurn(s).combats || 0) > 1) return; // "if it's the first combat phase of the turn" (Tifa)
   if (p.ConditionPhases && !p.ConditionPhases.split(',').some(ph => ph === PHASE_OF[s.turn.step] || ph.toLowerCase() === s.turn.step)) return;
   const one = [...(PHASE_STEPS[p.ExtraPhase] || []), ...(p.FollowedBy ? PHASE_STEPS[p.FollowedBy] || [] : [])];
@@ -886,7 +888,7 @@ effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases',
   // "at the beginning of that combat": the next such step this turn is the added one, as it follows the current phase
   // shortcut: a second added phase queued before it would take the trigger, upgrade when a card needs both
   if (p.ExtraPhaseDelayedTrigger) s.delayed.push({ t: { ...paramsOf(sa.face, p.ExtraPhaseDelayedTrigger), Execute: p.ExtraPhaseDelayedTriggerExecute }, src: sa.src, ctrl: sa.ctrl,
-    def: sa.def, face: sa.faceIndex, svars: null, remembered: [...sa.remembered], thisTurn: true, after: null, number: null });
+    def: sa.def, face: sa.faceIndex, svars: null, remembered: [...sa.remembered], thisTurn: true, after: null, number: null, ...(p.AfterPhase === 'Main2' && !thisTurn(s).postMainsDone && { afterPostMain: true }) });
 });
 
 /** 701.27a transform: a double-faced permanent turns to its other face; it stays the same object (701.27c). */
