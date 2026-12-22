@@ -101,6 +101,7 @@ export function declareAttackers(s) {
   for (const { id } of decl) for (const { st, sa } of activeStatics(s, 'OptionalAttackCost').filter(({ st, sa }) => valid(s, +id, st.ValidCard || 'Card.Self', sa))) // "you may exert it as it attacks" (701.43a)
     if (hooks.payOptional(s, a, st.Cost, +id, st.Description || st.Cost) && st.Trigger) // "when you do, …" (603.12)
       s.pending.push({ src: sa.src, ctrl: a, def: sa.def, face: sa.faceIndex, key: 'immediate', exec: st.Trigger, svars: sa.svars, data: null, remembered: [] });
+  for (let i = decl.length - 1; i >= 0; i--) if (s.objs[decl[i].id]?.zone !== 'battlefield') decl.splice(i, 1); // 506.4: a creature that left while its attack costs were paid doesn't attack
   for (const { id, target } of decl) s.combat.attackers[id] = { target: isPlayerRef(target) ? target : +target, blockers: [], blocked: false };
   const before = new Set((thisTurn(s).attacked || []).map(([id]) => id));
   (thisTurn(s).attacked ||= []).push(...decl.map(d => [+d.id, a, defenderOf(s, s.combat.attackers[d.id].target)])); // [attacker, attacking player, defending player]: Count$AttackersDeclared, OpponentsAttackedThisTurn

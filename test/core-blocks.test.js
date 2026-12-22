@@ -8390,3 +8390,31 @@ test('static CanAdapt, trigger Adapt: Biomancer\'s Familiar lets a creature with
   adapt();
   assert.equal(s.objs[ae].counters.P1P1, 2, 'only the next time');
 });
+
+test('506.4: a creature returned to hand to pay an attack cost (Floodtide Serpent) is not attacking (Fuzz 95)', () => {
+  let s = table([{ battlefield: ['Floodtide Serpent', 'Leafcrown Dryad'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const fs = find(s, 'Floodtide Serpent'), ld = find(s, 'Leafcrown Dryad');
+  for (let i = 0; i < 20 && s.turn.step !== 'blockers' && s.turn.step !== 'main2'; i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.kind === 'attackers' ? answer(s, [{ id: fs, target: 'p1' }, { id: ld, target: 'p1' }]) : q.kind === 'yesno' ? answer(s, true) : q.options?.includes(ld) ? answer(s, [ld]) : answerDefault(s);
+  }
+  assert.deepEqual(Object.keys(s.combat?.attackers || {}).map(Number), [fs]);
+  assert.ok(find(s, 'Leafcrown Dryad', 'hand'));
+});
+
+test('targetsAvailable with TargetsWithDefinedController: Breaking of the Fellowship needs two creatures of one opponent (Fuzz 95)', () => {
+  const offered = opps => {
+    const s = table([{ hand: ['Breaking of the Fellowship'], battlefield: ['Mountain', 'Mountain'] }, ...opps], { step: 'main1' });
+    return legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Breaking of the Fellowship', 'hand'));
+  };
+  assert.equal(offered([{ battlefield: ['Grizzly Bears'] }, { battlefield: ['Hill Giant'] }]), false);
+  assert.equal(offered([{ battlefield: ['Grizzly Bears', 'Hill Giant'] }, {}]), true);
+});
+
+test('ValidAfterStack checked on the card: Thundermane Dragon offers only creatures with power 4 or more from the library (Fuzz 95)', () => {
+  const offered = top => {
+    const s = table([{ battlefield: ['Thundermane Dragon', ...lands('Mountain', 6)], library: [top, 'Mountain'] }, {}], { step: 'main1' });
+    return legalActions(s, 0).some(a => a.type === 'cast' && a.id === s.players[0].library[0]);
+  };
+  assert.deepEqual([offered('Grizzly Bears'), offered('Hill Giant'), offered('Shivan Dragon')], [false, false, true]);
+});

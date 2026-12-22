@@ -4,7 +4,7 @@ import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTu
 import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, phaseOut, obj, hooks as zoneHooks } from './zones.js';
-import { draw, mill, radiation, shuffleLibrary, loseLife, gainLife, dealDamage, playerRef, sacrifice, canSacrifice, discard, addCounters, removeCounters, attach, dayNight, setDayTime, tap, untap, venture } from './ops.js';
+import { draw, mill, radiation, shuffleLibrary, loseLife, gainLife, dealDamage, playerRef, isPlayerRef, sacrifice, canSacrifice, discard, addCounters, removeCounters, attach, dayNight, setDayTime, tap, untap, venture } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
@@ -443,6 +443,10 @@ function castable(s, seat, o, opt, may) {
   if (opt.alt === 'MayPlay' && !playPermission(s, seat, o.id, may, true)) return false;
   if (o.zone === 'command') { if (o.owner !== seat || !s.cards[o.card]?.commander || (opt.alt && opt.alt !== 'MayPlay')) return false; } // 903.8
   else if (!(o.owner === seat && o.zone === opt.zone) && !(opt.zone === 'hand' && permits(playPermission(s, seat, o.id, may), opt.alt))) return false; // 601.3b
+  if (!(o.owner === seat && o.zone === opt.zone) && !opt.face) { // ValidAfterStack$ checked on the card already, unless X can change it (Fuzz 95: "creature spells with power 4 or greater")
+    const perm = playPermission(s, seat, o.id, may), after = perm?.st.ValidAfterStack;
+    if (after && !(def(o.def).faces[0].cost || []).includes('X') && !safe(() => valid(s, o.id, after.replace(/^Spell\b/, 'Card'), perm.sa))) return false;
+  }
   if (opt.adventure && !o.onAdventure) return false;
   if (opt.alt === 'Foretell' && !(o.foretold < s.turn.n)) return false; // 702.143a: a later turn
   if (opt.alt === 'Mayhem' && o.discarded !== s.turn.n) return false; // 702.187b: if you discarded it this turn
@@ -525,6 +529,8 @@ function targetsAvailable(s, sa, face, tree, xmax = null) {
     return choices.filter(c => targetsAvailable(s, sa, face, nodes(face, c), xmax)).length >= (root.CanRepeatModes === 'True' ? Math.min(1, n) : n);
   }
   const picked = []; // TargetUnique$: a later target must differ from the earlier ones (picked greedily)
+  let prev = []; // the previous target's options: "another target creature that player controls" (Breaking of the Fellowship, Fuzz 95)
+  const ctrlOf = r => (isPlayerRef(r) ? null : s.objs[r]?.zone === 'battlefield' ? s.objs[r].ctrl : s.objs[r]?.owner);
   for (const { p } of tree) {
     if (!p.ValidTgts) continue;
     const xs = xTargets(p) && xmax != null ? Array.from({ length: Math.min(xmax, 30) + 1 }, (_, i) => i) : [sa.x || 0];
@@ -533,9 +539,11 @@ function targetsAvailable(s, sa, face, tree, xmax = null) {
       const min = p.TargetMin != null ? amount(s, sx, p.TargetMin) : 1;
       if (p.TargetMax != null) amount(s, sx, p.TargetMax); // throws for unsupported amounts (the card is then not offered)
       if (min <= 0) return true;
-      const opts = targetOptions(s, sx, p).filter(o => !p.TargetUnique || !picked.includes(String(o)));
+      let opts = targetOptions(s, sx, p).filter(o => !p.TargetUnique || !picked.includes(String(o)));
+      if (/^(Parent)?TargetedController$/.test(p.TargetsWithDefinedController || '') && prev.length) opts = opts.filter(o => prev.some(q => String(q) !== String(o) && ctrlOf(q) === ctrlOf(o)));
       if (opts.length < min) return false;
       picked.push(...opts.slice(0, min).map(String));
+      prev = opts;
       return true;
     });
     if (!ok) return false;
