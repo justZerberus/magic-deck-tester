@@ -218,6 +218,7 @@ function cardProp(s, o, c, sa, p) {
   else if (/^power(EQ|NE|LT|LE|GT|GE)toughness$/.test(p)) r = CMP[p.slice(5, 7)](c.p ?? 0, c.t ?? 0); // "powerLTtoughness"
   else if (/^power(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.p ?? 0, p.slice(5));
   else if (/^toughness(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.t ?? 0, p.slice(9));
+  else if (/^ManaFrom[A-Z]/.test(p)) { const [, what, n = 1] = p.match(/^ManaFrom(.+?)(?:_(\d+))?$/); r = (o.manaFrom || []).filter(id => valid(s, id, what, sa)).length >= +n; } // "if mana from a Treasure / three mana from creatures was spent" (Forge ManaFrom<Valid>[_N])
   else if (/^ManaSpent (EQ|NE|LT|LE|GT|GE)\w+$/.test(p)) r = compare(s, sa, Object.values(o.spent || {}).reduce((n, k) => n + k, 0), p.slice(10)); // "if no mana was spent to cast it"
   else if (/^TopLibrary_[\w.]+$/.test(p)) r = o.zone === 'library' && s.players[o.owner].library.find(id => valid(s, id, p.slice(11), sa)) === o.id; // "the topmost land card in your library"
   else if (/^counters_(EQ|NE|LT|LE|GT|GE)\w+_\w+$/.test(p)) { const [, cmp, kind] = p.split('_'); r = compare(s, sa, o.counters?.[kind] || 0, cmp); } // "counters_GE1_TIME"
@@ -445,6 +446,7 @@ function definedOne(s, sa, d) {
 support('valid:blockingValid');
 support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedPlayer', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount', 'count:ReplaceCount.CounterNum', 'count:ReplaceCount.LifeGained', 'count:ReplaceCount.Amount');
 support('valid:cmcM');
+support('valid:ManaFromTreasure', 'valid:ManaFromCard', 'valid:ManaFromCreature'); // ManaFrom<Valid>[_N] in cardProp
 support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'ReplacedNewCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',

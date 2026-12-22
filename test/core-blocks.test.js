@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
 import { ch, thisTurn } from '../web/core/state.js';
-import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill, sacrifice } from '../web/core/ops.js';
+import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill, sacrifice, createToken } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { sba } from '../web/core/sba.js';
 import { valid, amount, defined } from '../web/core/forge/eval.js';
@@ -5481,4 +5481,23 @@ test('blocks: cards put into a library together are ordered by you, first chosen
   }
   assert.equal(order.length, 2);
   assert.deepEqual(s.players[0].library.map(id => ch(s, s.objs[id]).name), ['Island', ...order]);
+});
+
+test('blocks: "if mana from a Treasure / three mana from creatures was spent to cast it" (ManaFrom<Valid>[_N]; Smaug, Inga and Esika)', () => {
+  const castBolt = (srcs) => {
+    let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Smaug, Wicked Worm', ...srcs], library: lands('Island', 3) }, {}], { step: 'main1' });
+    if (!srcs.length) createToken(s, '@c_a_treasure_sac', 0);
+    const hand = s.players[0].hand.length;
+    s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+    s = drain(s);
+    return s.players[0].hand.length - hand;
+  };
+  assert.equal(castBolt([]), 0, 'paid with a Treasure: the bolt left, a card drawn (Smaug)');
+  assert.equal(castBolt(['Mountain']), -1, 'paid with a land: no card');
+  let s = table([{ hand: ['Hill Giant'], battlefield: ['Inga and Esika', 'Grizzly Bears', 'Llanowar Elves', 'Elvish Archers', ...lands('Forest', 1)], library: lands('Island', 3) }, {}], { step: 'main1' });
+  const hand = s.players[0].hand.length;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Hill Giant') });
+  s = drain(s);
+  assert.equal(s.objs[find(s, 'Hill Giant')]?.zone, 'battlefield');
+  assert.equal(s.players[0].hand.length - hand, 0, 'three or more mana from creatures: the giant left, a card drawn');
 });

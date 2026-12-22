@@ -1086,6 +1086,7 @@ function resolveTop(s) {
     if (so.alt === 'Impending') { carry.impending = true; (carry.extraCounters ||= {}).TIME = (carry.extraCounters.TIME || 0) + +face.keywords.find(k => k.startsWith('Impending:')).split(':')[1]; } // 702.176a: enters with N time counters
     if (so.bestowed) carry.bestowed = true; // 702.103b
     if (so.spent) carry.spent = so.spent; // converge, "mana spent to cast it"
+    if (so.manaFrom) carry.manaFrom = so.manaFrom;
     if (so.copy && so.copyMod) carry.copyMod = so.copyMod; // 707.10: the token a copied permanent spell becomes keeps the copy's exceptions
     if (face.keywords.some(k => k.startsWith('Echo:'))) carry.echoDue = true; // 702.30a
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
@@ -1405,10 +1406,17 @@ function payMana(s, seat, cost, except, label, ctx) {
       validate: v => checkPlan(pool, cost, srcs, v) });
   }
   if (!choice) throw new Illegal(`${label}: nicht genug Mana.`);
-  for (const { src, opt } of orderPlan(choice, srcs)) runMana(s, seat, s.objs[src.id], src.abil[opt], src.options[opt]);
+  const steps = orderPlan(choice, srcs);
+  for (const { src, opt } of steps) runMana(s, seat, s.objs[src.id], src.abil[opt], src.options[opt]);
   const before = poolFor(s, seat, ctx), r = pay(before, cost, 0);
   if (!r.ok) throw new Illegal(`${label}: nicht genug Mana.`);
   const spentR = settlePool(s, seat, ctx, r.pool), so = ctx?.spell != null ? s.objs[ctx.spell] : null;
+  // which sources the mana came from ("if mana from a Treasure was spent"); shortcut: what was tapped for this payment plus restricted mana, not unrestricted mana floating from before
+  if (so) {
+    const restricted = spentR.map(m => m.src), left = [...restricted]; // restricted mana knows its source; don't count a tapped source twice for it
+    const tapped = steps.flatMap(({ src, opt }) => Array(src.options[opt].length).fill(src.id)).filter(id => { const i = left.indexOf(id); return i < 0 || !left.splice(i, 1); });
+    (so.manaFrom ||= []).push(...restricted, ...tapped);
+  }
   if (so && spentR.some(m => m.noCounter && (m.noCounter === 'True' || valid(s, so.id, `Card.${m.noCounter}`, { ctrl: seat, src: m.src, svars: {} })))) so.noCounter = true; // Cavern of Souls
   for (const m of so ? spentR.filter(m => m.whenSpent || m.addsCounters) : []) { // "when that mana is spent to cast …" (Path of Ancestry), "… it enters with counters" (Opal Palace)
     const d = s.objs[m.src]?.def ?? s.lki[m.src]?.def, face = def(d)?.faces[0], sa = { ctrl: seat, src: m.src, svars: face?.svars || {} };
