@@ -147,6 +147,18 @@ mode('MilledAll', ['ValidPlayer', 'ValidCard'], 'MilledAll', (s, t, ev, ctx) => 
   const ms = ev.mills.filter(m => v(s, playerRef(m.player), t.ValidPlayer, ctx) && v(s, m.card, t.ValidCard, ctx));
   return ms.length ? { Cards: ms.map(m => m.card), Player: [...new Set(ms.map(m => playerRef(m.player)))], Amount: ms.length } : null;
 });
+mode('TokenCreatedOnce', ['ValidToken'], 'TokenCreatedOnce', (s, t, ev, ctx) => { const ids = ev.cards.filter(id => v(s, id, t.ValidToken, ctx)); return ids.length ? { Cards: ids, Amount: ids.length } : null; });
+mode('SacrificedOnce', ['ValidCard', 'ValidPlayer'], 'SacrificedOnce', (s, t, ev, ctx) => {
+  const sc = ev.sacs.filter(e => v(s, e.old, t.ValidCard, ctx) && v(s, playerRef(e.player), t.ValidPlayer, ctx));
+  return sc.length ? { Cards: sc.map(e => e.old), Amount: sc.length, Player: [...new Set(sc.map(e => playerRef(e.player)))] } : null;
+});
+mode('LifeLostAll', ['ValidPlayer', 'ValidAmountEach'], 'LifeLostAll', (s, t, ev, ctx) => { // "whenever one or more opponents (each) lose (exactly 1) life"
+  const by = {};
+  for (const e of ev.losses) if (v(s, playerRef(e.player), t.ValidPlayer, ctx)) by[e.player] = (by[e.player] || 0) + e.amount;
+  const seats = Object.keys(by).filter(k => !t.ValidAmountEach || CMP[t.ValidAmountEach.slice(0, 2)](by[k], +t.ValidAmountEach.slice(2)));
+  return seats.length ? { Player: seats.map(k => playerRef(+k)), Amount: seats.reduce((n, k) => n + by[k], 0) } : null;
+});
+mode('CounterTypeAddedAll', ['ValidObject', 'FirstTime'], 'CounterTypeAddedAll', (s, t, ev, ctx) => (!isPlayerRef(ev.card) && v(s, ev.card, t.ValidObject, ctx) && (!t.FirstTime || ev.first) ? { Object: [ev.card], Card: [ev.card], Amount: ev.amount } : null));
 mode('BecomeMonarch', ['ValidPlayer'], 'BecomeMonarch', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
 mode('Drawn', ['ValidCard', 'ValidPlayer', 'Number', 'FirstCardInDrawStep'], 'Drawn', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.Number || +t.Number === ev.number)
   && (!t.FirstCardInDrawStep || (t.FirstCardInDrawStep === 'True') === !!ev.firstInStep) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
@@ -334,6 +346,15 @@ function collectNow(s) {
     events.push({ type: 'DiscardedAll', player, cards: events.filter(e => e.type === 'Discarded' && e.player === player).map(e => e.id) });
   const milled = events.filter(e => e.type === 'Milled'); // "whenever one or more cards are milled" (same batch shortcut)
   if (milled.length) events.push({ type: 'MilledAll', mills: milled.flatMap(e => e.cards.map(card => ({ card, player: e.player }))) });
+  const of = type => events.filter(e => e.type === type); // more "one or more …" batches (same batch shortcut)
+  if (of('TokenCreated').length) events.push({ type: 'TokenCreatedOnce', cards: of('TokenCreated').map(e => e.card) });
+  if (of('Sacrificed').length) events.push({ type: 'SacrificedOnce', sacs: of('Sacrificed') });
+  if (of('LifeLost').length) events.push({ type: 'LifeLostAll', losses: of('LifeLost') });
+  for (const card of new Set(of('CounterAdded').map(e => e.card))) { // "whenever one or more counters are put on …" (for the first time each turn)
+    const seen = s.turn ? (thisTurn(s).countersPut ||= {}) : {}, first = !seen[card];
+    seen[card] = true;
+    events.push({ type: 'CounterTypeAddedAll', card, first, amount: of('CounterAdded').filter(e => e.card === card).reduce((n, e) => n + e.amount, 0) });
+  }
   const dis = activeStatics(s, 'DisableTriggers');
   for (const { o, zone } of candidates(s)) {
     // 603.10a looks back only at leaving; a permanent that left doesn't see what entered after it (a flickered Be'lakor its new self)

@@ -6103,3 +6103,34 @@ test('blocks: LifeGained FirstTime$ True and Count$LeftGraveyardThisTurn', () =>
   assert.equal(amount(s, sa, 'Count$LeftGraveyardThisTurn Card.YouOwn'), 1);
   assert.equal(amount(s, sa, 'Count$LeftGraveyardThisTurn Card.Land+YouOwn'), 0);
 });
+
+test('blocks: one-or-more batch triggers (TokenCreatedOnce: Staff of the Storyteller; SacrificedOnce: Camellia)', () => {
+  let s = table([{ hand: ['Raise the Alarm'], battlefield: ['Staff of the Storyteller', ...lands('Plains', 2)] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Raise the Alarm') }));
+  assert.equal(s.objs[find(s, 'Staff of the Storyteller')].counters.STORY, 1, 'two tokens at once: one trigger');
+
+  s = table([{ battlefield: ['Camellia, the Seedmiser'] }, {}], { step: 'main1' });
+  createToken(s, '@c_a_food_sac', 0); createToken(s, '@c_a_food_sac', 0);
+  for (const id of s.battlefield.filter(id => s.objs[id].token)) sacrifice(s, id);
+  s = drain(pass(pass(s)));
+  assert.equal(s.battlefield.filter(id => s.objs[id].token).length, 1, 'two Foods at once: one Squirrel');
+});
+
+test('blocks: LifeLostAll ValidAmountEach$ EQ1 (Ob Nixilis, Captive Kingpin) and CounterTypeAddedAll FirstTime', () => {
+  const run = n => {
+    let s = table([{ battlefield: ['Ob Nixilis, Captive Kingpin'], library: ['Island', 'Island'] }, {}], { step: 'main1' });
+    loseLife(s, 1, n);
+    return drain(pass(pass(s)));
+  };
+  assert.equal(run(1).objs[find(run(1), 'Ob Nixilis, Captive Kingpin')].counters.P1P1, 1, 'exactly 1');
+  assert.ok(!run(2).objs[find(run(2), 'Ob Nixilis, Captive Kingpin')].counters.P1P1, 'not 2');
+
+  let s = table([{ battlefield: ['Danny Pink', 'Grizzly Bears'], library: ['Island', 'Island', 'Island'] }, {}], { step: 'main1' });
+  const b = find(s, 'Grizzly Bears'), hand = () => s.players[0].hand.length;
+  addCounters(s, b, 'P1P1', 1); addCounters(s, b, 'P1P1', 1);
+  s = drain(pass(pass(s)));
+  assert.equal(hand(), 1, 'two counters at once: one card');
+  addCounters(s, b, 'P1P1', 1);
+  s = drain(pass(pass(s)));
+  assert.equal(hand(), 1, 'not again this turn');
+});
