@@ -25,6 +25,7 @@ export function loadForge(cardsText, tokensText = '') {
       if (ws.includes('Land')) db.landTypes.add(w);
     }
   }
+  for (const m of cardsText.matchAll(/\bTypes\$ ([^|\n]+)/g)) { const ws = m[1].split(',').map(w => w.trim()); if (ws.includes('Creature')) for (const w of ws) if (!CARD_TYPES.has(w) && !SUPERTYPES.has(w)) { db.typeWords.add(w); db.creatureTypes.add(w); } } // types only an effect gives (Blinkmoth Nexus becomes a Blinkmoth)
   for (const w of other) db.creatureTypes.delete(w); // 205.3m: Forest (Dryad Arbor) or Equipment (kindred artifacts) are no creature types
 }
 

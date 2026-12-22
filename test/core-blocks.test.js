@@ -5512,3 +5512,23 @@ test('blocks: the cards exiled as a cost (Defined$ ExiledCards; Jhoira of the Gh
   s = drain(toStep(s, 0, 'draw'));
   assert.equal(s.objs[current(s, g)].counters.TIME, 3, 'a time counter off in your upkeep');
 });
+
+test('blocks: small properties (islandwalk, Blinkmoth, lands played, dealt combat damage, attacked by it, the enchanted player\'s cards)', () => {
+  let s = table([{ battlefield: ['Stormtide Leviathan', 'Grizzly Bears', 'Segovian Leviathan', 'Blinkmoth Nexus', 'Island'], hand: ['Forest'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  for (const id of s.battlefield) s.objs[id].since = -1; // no summoning sickness
+  assert.equal(cantAttack(s, find(s, 'Grizzly Bears'), 'p1'), true, 'Stormtide: no flying, no islandwalk');
+  assert.equal(cantAttack(s, find(s, 'Segovian Leviathan'), 'p1'), false, 'islandwalk (hasKeywordLandwalk:Island)');
+  const nexus = find(s, 'Blinkmoth Nexus'), sa = { ctrl: 0, src: find(s, 'Stormtide Leviathan'), svars: {} };
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === nexus && a.ab === 'A1')));
+  assert.ok(valid(s, nexus, 'Creature.Blinkmoth', sa), 'Blinkmoth is a creature type (only an effect gives it)');
+  assert.equal(amount(s, sa, 'PlayerCountPropertyYou$LandsPlayed'), 0);
+  s = act(s, 0, { type: 'play', id: find(s, 'Forest') });
+  assert.equal(amount(s, sa, 'PlayerCountPropertyYou$LandsPlayed'), 1, 'River of Tears');
+  const bears = find(s, 'Grizzly Bears'), seg = find(s, 'Segovian Leviathan');
+  thisTurn(s).damage = [[seg, 'p1', true, 3], [bears, 'p1', false, 2]];
+  thisTurn(s).attacked = [[seg, 0, 1]];
+  assert.ok(valid(s, seg, 'Creature.dealtCombatDamageThisTurn', sa) && !valid(s, bears, 'Creature.dealtCombatDamageThisTurn', sa), 'Witch-king: combat damage only');
+  assert.ok(valid(s, 'p1', 'Player.attackedBySourceThisTurn', { ...sa, src: seg }) && !valid(s, 'p1', 'Player.attackedBySourceThisTurn', sa), 'Angel of Destiny');
+  s.objs[sa.src].attachedTo = 'p1'; // as if an Aura enchanted P2
+  assert.ok(valid(s, find(s, 'Hill Giant'), 'Card.EnchantedPlayerOwn', sa) && valid(s, find(s, 'Hill Giant'), 'Card.EnchantedPlayerCtrl', sa) && !valid(s, bears, 'Card.EnchantedPlayerOwn', sa));
+});

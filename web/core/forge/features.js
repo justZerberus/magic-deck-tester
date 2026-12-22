@@ -178,6 +178,7 @@ export const missing = feats => [...feats].filter(f => !supported(f));
 export function typeWords(cardsText) {
   const t = new Set();
   for (const m of cardsText.matchAll(/^Types:(.*)$/gm)) for (const w of m[1].trim().split(/\s+/)) t.add(w);
+  for (const m of cardsText.matchAll(/\bTypes\$ ([^|\n]+)/g)) { const ws = m[1].split(',').map(w => w.trim()); if (ws.includes('Creature')) ws.forEach(w => t.add(w)); } // as db.js: types only an effect gives (Blinkmoth)
   return t;
 }
 
