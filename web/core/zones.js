@@ -128,7 +128,8 @@ export const ZONE = { library: 'Bibliothek', hand: 'Hand', graveyard: 'Friedhof'
 /** 306.5b, 310.4b: planeswalkers enter with loyalty counters, battles with defense counters. */
 export function entryCounters(s, o) {
   const c = ch(s, { ...o, zone: 'library' }), out = {};
-  if (c.types.includes('Planeswalker') && typeof c.loyalty === 'number') out.LOYALTY = Math.max(0, c.loyalty - (c.keywords.includes('Compleated') ? 2 * (o.phyrexianLife || 0) : 0)); // 702.150a
+  const loyalty = c.loyalty === 'X' ? o.x || 0 : c.loyalty; // "Loyalty:X": the X paid (Nissa, Steward of Elements; 107.3m)
+  if (c.types.includes('Planeswalker') && typeof loyalty === 'number') out.LOYALTY = Math.max(0, loyalty - (c.keywords.includes('Compleated') ? 2 * (o.phyrexianLife || 0) : 0)); // 702.150a
   if (c.types.includes('Battle') && typeof c.face?.defense === 'number') out.DEFENSE = c.face.defense;
   return out;
 }

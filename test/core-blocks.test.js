@@ -5416,3 +5416,12 @@ test('blocks: player counts over any player reference (Tymna, Chandra\'s Inciner
   assert.equal(amount(s, trig, 'TriggeredTarget$LifeLostThisTurn'), 2, 'Lolth');
   assert.equal(amount(s, { ...sa, targetsFor: () => ['p2'] }, 'TargetedPlayer$DamageThisTurn'), 3, 'Knollspine Dragon');
 });
+
+test('user report: "Loyalty:X" enters with X loyalty counters (Nissa, Steward of Elements)', () => {
+  let s = table([{ hand: ['Nissa, Steward of Elements'], battlefield: [...lands('Forest', 3), ...lands('Island', 2)] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Nissa, Steward of Elements') });
+  s = settle(passRound(answer(s, 3)));
+  const nissa = find(s, 'Nissa, Steward of Elements');
+  assert.equal(s.objs[nissa].zone, 'battlefield');
+  assert.equal(s.objs[nissa].counters.LOYALTY, 3, 'X = 3');
+});
