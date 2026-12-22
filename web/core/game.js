@@ -1054,6 +1054,7 @@ function resolveTop(s) {
     if (so.alt === 'Impending') { carry.impending = true; (carry.extraCounters ||= {}).TIME = (carry.extraCounters.TIME || 0) + +face.keywords.find(k => k.startsWith('Impending:')).split(':')[1]; } // 702.176a: enters with N time counters
     if (so.bestowed) carry.bestowed = true; // 702.103b
     if (so.spent) carry.spent = so.spent; // converge, "mana spent to cast it"
+    if (so.copy && so.copyMod) carry.copyMod = so.copyMod; // 707.10: the token a copied permanent spell becomes keeps the copy's exceptions
     if (face.keywords.some(k => k.startsWith('Echo:'))) carry.echoDue = true; // 702.30a
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
     if (n) for (const e of s.effects) if (e.until == null && e.ids?.includes(id)) e.ids.push(n.id); // "it gains …" given to the spell (Serra Paragon)

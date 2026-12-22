@@ -5049,3 +5049,12 @@ test('blocks: "creature cards in graveyards and libraries can\'t enter the battl
   s = drain(passRound(settle(s)));
   assert.equal(all(s, 'Hill Giant', 'battlefield').length, 1, 'without the Cage it returns');
 });
+
+test('blocks: copy of a creature spell that isn\'t legendary (CopySpellAbility.NonLegendary; Double Major)', () => {
+  let s = table([{ hand: ['Thalia, Guardian of Thraben', 'Double Major'], battlefield: lands('Plains', 2).concat(lands('Forest', 1), lands('Island', 1)) }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Thalia, Guardian of Thraben') });
+  s = settle(s);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Double Major') });
+  s = drain(passRound(settle(s)));
+  assert.equal(all(s, 'Thalia, Guardian of Thraben', 'battlefield').length, 2, 'both stay: the copy is no legend (704.5j)');
+});
