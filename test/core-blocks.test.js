@@ -6496,3 +6496,15 @@ test('blocks: trigger ManaExpend (700.14: Wandertale Mentor, once the fourth man
   s = drain(s);
   assert.equal(s.objs[find(s, 'Wandertale Mentor')].counters.P1P1, 1, 'expend 4');
 });
+
+test('blocks: VillainousChoice (701.55: the owner of the target chooses; The Valeyard makes them face it twice)', () => {
+  let s = table([{ hand: ['This Is How It Ends'], battlefield: ['The Valeyard', ...lands('Swamp', 4)] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'This Is How It Ends') });
+  if (s.decision) s = answer(s, [find(s, 'Grizzly Bears')]);
+  s = pass(pass(s));
+  const asked = [];
+  for (let i = 0; i < 6 && s.decision; i++) { asked.push(s.decision.ask.seat); s = answer(s, [0]); }
+  s = drain(s);
+  assert.deepEqual(asked, [1, 1], 'the opponent, twice');
+  assert.equal(s.players[1].life, 30);
+});

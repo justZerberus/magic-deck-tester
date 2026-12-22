@@ -339,12 +339,25 @@ effect('GenericChoice', ['Defined', 'Choices', 'TempRemember', 'FallbackAbility'
   }
 });
 
+/** 701.55a: each defined player faces a villainous choice (remembered while choosing); 701.55b: also an impossible option; 701.55c: additional times (The Valeyard). */
+effect('VillainousChoice', ['Defined', 'Choices'], (s, sa, p) => {
+  const choices = p.Choices.split(',').map(c => c.trim()), old = sa.remembered;
+  for (const seat of affectedPlayers(s, sa, p)) for (let k = 1 + playerStatics(s, seat).reduce((n, x) => n + (+x.st.AdditionalVillainousChoice || 0), 0); k > 0; k--) {
+    sa.remembered = [...old.filter(r => !isPlayerRef(r)), playerRef(seat)];
+    try {
+      const [i] = ask(s, { seat, kind: 'mode', prompt: 'Schurkische Wahl', options: choices.map((c, i) => ({ i, label: paramsOf(sa.face, c)?.SpellDescription || c })), min: 1, max: 1, default: [0] });
+      log(s, `${s.players[seat].name} wählt: ${paramsOf(sa.face, choices[i])?.SpellDescription || choices[i]}`);
+      execute(s, sa, nodes(sa.face, choices[i]));
+    } finally { sa.remembered = old; }
+  }
+});
+
 /** How many times a player votes: "you get an additional vote", "you may vote an additional time" (Brago's Representative, Tivit). */
 function votesOf(s, seat) {
   const st = playerStatics(s, seat), sum = k => st.reduce((n, x) => n + (+x.st[k] || 0), 0), may = sum('AdditionalOptionalVote');
   return 1 + sum('AdditionalVote') + (may ? ask(s, { seat, kind: 'number', prompt: 'Wie viele zusätzliche Stimmen?', min: 0, max: may, default: may }) : 0);
 }
-support('static:Continuous.AdditionalVote', 'static:Continuous.AdditionalOptionalVote');
+support('static:Continuous.AdditionalVote', 'static:Continuous.AdditionalOptionalVote', 'static:Continuous.AdditionalVillainousChoice');
 
 // 701.38a: each player votes, starting with you and proceeding in turn order (Will of the Council, Council's dilemma)
 effect('Vote', ['Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility'], (s, sa, p) => {
