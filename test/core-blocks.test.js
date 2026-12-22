@@ -8131,3 +8131,16 @@ test('static CantBeCopied: Reverberate cannot copy See Double', () => {
   assert.ok(s.log.some(l => /kann nicht kopiert werden/.test(l)));
   assert.equal(s.players[1].life, 34, 'the Bolt and one copy of it');
 });
+
+test('stun counters (122.1d): instead of untapping, remove one; Fear of Sleep Paralysis keeps them on opponents\' permanents', () => {
+  const untapStep = fear => {
+    let s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: fear ? ['Fear of Sleep Paralysis'] : [] }], { step: 'end', active: 1 });
+    const gb = find(s, 'Grizzly Bears');
+    s.objs[gb].tapped = true;
+    s.objs[gb].counters = { STUN: 2 };
+    for (let i = 0; i < 12 && !(s.turn.active === 0 && s.turn.step === 'main1'); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return [s.objs[gb].tapped, s.objs[gb].counters.STUN];
+  };
+  assert.deepEqual(untapStep(false), [true, 1], 'stays tapped, one stun counter removed');
+  assert.deepEqual(untapStep(true), [true, 2], 'the counter can\'t be removed');
+});

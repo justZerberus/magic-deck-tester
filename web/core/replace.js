@@ -430,6 +430,10 @@ support('repl:BeginPhase', ...['ActiveZones', 'ValidPlayer', 'Phase', 'Skip'].ma
 const cantHappen = (s, seat, ev) => candidates(s, null, ev).some(c => c.r.Layer === 'CantHappen' && v(s, playerRef(seat), c.r.ValidPlayer, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
 hooks.cantLose = (s, seat) => cantHappen(s, seat, 'GameLoss');
 hooks.cantWin = (s, seat) => cantHappen(s, seat, 'GameWin');
+/** "Stun counters can't be removed from permanents your opponents control" (Event$ RemoveCounter | Layer$ CantHappen). */
+hooks.cantRemoveCounter = (s, id, kind) => !!s.objs[id] && candidates(s, s.objs[id], 'RemoveCounter').some(c => c.r.Layer === 'CantHappen' && (!c.r.ValidCounterType || c.r.ValidCounterType === kind)
+  && valid(s, id, c.r.ValidCard || 'Card.Self', sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
+support('repl:RemoveCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'Layer'].map(p => `repl:RemoveCounter.${p}`));
 /** 614.1: "if you would lose the game, instead …" (The Golden Throne): true if the loss was replaced. */
 hooks.replacingLoss = (s, seat) => guard(s, { def: null }, () => {
   const list = candidates(s, null, 'GameLoss').filter(c => c.r.ReplaceWith && !applied.has(c.k) && v(s, playerRef(seat), c.r.ValidPlayer, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));

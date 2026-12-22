@@ -184,7 +184,7 @@ export function hexproofFrom(s, tc, sc) {
 
 /** 701.26a: tap / untap a permanent; only a change counts ("becomes tapped" triggers). */
 export function tap(s, id, attacker = false) { const o = s.objs[id]; if (!o || o.tapped) return; o.tapped = true; s.events.push({ type: 'Taps', card: id, player: o.ctrl, ...(attacker && { attacker }) }); } // attacker: tapped as it is declared (508.1f)
-export function untap(s, id) { const o = s.objs[id]; if (!o || !o.tapped) return; o.tapped = false; s.events.push({ type: 'Untaps', card: id, step: s.turn?.step }); } // step: "during your untap step" (The Millennium Calendar)
+export function untap(s, id) { const o = s.objs[id]; if (!o || !o.tapped) return; if (o.counters?.STUN > 0) { removeCounters(s, id, 'STUN', 1); return; } /* 122.1d: instead remove a stun counter */ o.tapped = false; s.events.push({ type: 'Untaps', card: id, step: s.turn?.step }); } // step: "during your untap step" (The Millennium Calendar)
 
 /** 701.8: destroy (indestructible 702.12b; regeneration with M4). Returns the new object (graveyard) or null. */
 export function destroy(s, id, noRegen = false, causer = null) { // causer: seat whose spell or ability destroys it (none for state-based actions)
@@ -336,6 +336,7 @@ export function attach(s, id, to) {
 /** 122.1: take n counters of a kind off an object; one event per counter ("whenever a time counter is removed", 702.62b: "when the last is removed"). */
 export function removeCounters(s, id, kind, n) {
   const o = s.objs[id];
+  if (zoneHooks.cantRemoveCounter?.(s, id, kind)) return; // "stun counters can't be removed from …" (Fear of Sleep Paralysis)
   for (let i = 0; i < n && o.counters?.[kind] > 0; i++) { o.counters[kind]--; s.events.push({ type: 'CounterRemoved', card: id, kind, amount: 1, left: o.counters[kind] }); }
 }
 
