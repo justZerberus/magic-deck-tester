@@ -407,7 +407,7 @@ export function colorReduction(s, seat, id) {
     for (let i = amount(s, sa, st.Amount ?? 1); i > 0; i--) for (const c of st.Color.split(/\s+/)) out.push({ c, spill: st.IgnoreGeneric !== 'True' });
   return out;
 }
-support('static:ReduceCost.Color', 'static:ReduceCost.IgnoreGeneric');
+support('static:ReduceCost.Color', 'static:ReduceCost.IgnoreGeneric', 'valid:Static', 'valid:Plotting', 'valid:Unlock'); // ValidSpell$ Static.Plotting: read in costApplies, never by valid()
 
 /** 601.2f: additional costs other than generic mana from RaiseCost statics (Cost$ PayLife<3>, Cost$ B …), as cost strings; only once targets are known. */
 export const extraCosts = (s, seat, id, { spell, params = {}, targets }) =>
@@ -416,7 +416,8 @@ export const extraCosts = (s, seat, id, { spell, params = {}, targets }) =>
 function costApplies(s, seat, id, st, sa, spell, params, targets) {
   const forSpells = st.ValidSpell ? /^Spell/.test(st.ValidSpell) : !st.Type || st.Type === 'Spell', vs = st.ValidSpell;
   if (spell !== forSpells) return false;
-  if (!spell && vs && !(['Activated', 'Activated.!ManaAbility'].includes(vs) || (vs === 'Activated.Equip' && params.Equip) || (vs === 'Activated.Loyalty' && params.Planeswalker))) return false;
+  if ((params.Static || vs?.startsWith('Static.')) && vs !== `Static.${params.Static}`) return false; // special actions: "plotting cards costs {2} less", "unlock costs"
+  if (!spell && vs && !(['Activated', 'Activated.!ManaAbility'].includes(vs) || vs === `Static.${params.Static}` || (vs === 'Activated.Equip' && params.Equip) || (vs === 'Activated.Loyalty' && params.Planeswalker))) return false;
   try {
     if (!who(s, seat, sa, st.Activator)) return false;
     if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) return false;

@@ -1041,15 +1041,15 @@ function suspend(s, seat, a) {
 }
 
 /** 709.5e: the locked doors of a Room you control that you can unlock now (a special action at sorcery timing, paying that door's mana cost). */
-const doorCost = (o, door) => parseCost(def(o.def).faces[door].cost?.join(' ') || '0');
+const doorCost = (s, o, door) => reduceGeneric(parseCost(def(o.def).faces[door].cost?.join(' ') || '0'), costReduction(s, o.ctrl, o.id, { spell: false, params: { Static: 'Unlock' } })); // Inquisitive Glimmer
 function unlockable(s, seat, o) {
   if (!def(o.def)?.room || o.zone !== 'battlefield' || o.ctrl !== seat || o.face === 2 || !sorceryTime(s, seat)) return [];
-  return [0, 1].filter(door => door !== o.face && canPay(s, seat, doorCost(o, door), null, o.id));
+  return [0, 1].filter(door => door !== o.face && canPay(s, seat, doorCost(s, o, door), null, o.id));
 }
 function unlock(s, seat, a) {
   const o = s.objs[a.id];
   if (!o || !unlockable(s, seat, o).includes(a.door)) throw new Illegal('Diese Tür kann jetzt nicht aufgeschlossen werden.');
-  payCost(s, seat, doorCost(o, a.door), { src: null, x: 0, label: def(o.def).faces[a.door].name, sa: null });
+  payCost(s, seat, doorCost(s, o, a.door), { src: null, x: 0, label: def(o.def).faces[a.door].name, sa: null });
   const full = o.face !== 3;
   o.face = full ? 2 : a.door;
   log(s, `${s.players[seat].name} schließt ${def(o.def).faces[a.door].name} auf`);
@@ -1062,12 +1062,13 @@ function unlock(s, seat, a) {
 function exileActionFor(s, seat, o) {
   const x = o?.zone === 'hand' && o.owner === seat && exileActionOf(def(o.def).faces[0].keywords);
   if (!x || (x.kind === 'foretell' ? s.turn.active !== seat : !sorceryTime(s, seat))) return null;
-  return canPay(s, seat, parseCost(x.cost), null, o.id) ? x : null;
+  return canPay(s, seat, specialCost(s, seat, o, x), null, o.id) ? x : null;
 }
+const specialCost = (s, seat, o, x) => reduceGeneric(parseCost(x.cost), x.kind === 'plot' ? costReduction(s, seat, o.id, { spell: false, params: { Static: 'Plotting' } }) : 0); // Doc Aurlock
 function exileAction(s, seat, a) {
   const o = s.objs[a.id], x = exileActionFor(s, seat, o);
   if (!x || x.kind !== a.type) throw new Illegal('Das geht mit dieser Karte jetzt nicht.');
-  payCost(s, seat, parseCost(x.cost), { src: null, x: 0, label: def(o.def).name, sa: null });
+  payCost(s, seat, specialCost(s, seat, o, x), { src: null, x: 0, label: def(o.def).name, sa: null });
   const n = move(s, o.id, 'exile', x.kind === 'foretell' ? { faceDown: '@facedown' } : {});
   if (n) { n[x.kind === 'foretell' ? 'foretold' : 'plotted'] = s.turn.n; s.events.push({ type: x.kind === 'foretell' ? 'Foretell' : 'BecomesPlotted', card: n.id, player: seat }); }
   s.turn.passes = 0;

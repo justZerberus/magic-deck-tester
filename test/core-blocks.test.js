@@ -8294,3 +8294,13 @@ test('Phases WontPhaseInNormal/PhaseInOrOut: Oubliette phases a creature out unt
   for (let i = 0; i < 6 && s.objs[gb].zone !== 'battlefield'; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual([s.objs[gb].zone, s.objs[gb].tapped], ['battlefield', true]);
 });
+
+test('ReduceCost ValidSpell Static.Plotting: Doc Aurlock makes plotting cost {2} less', () => {
+  let s = table([{ hand: ['Brimstone Roundup'], battlefield: ['Doc Aurlock, Grizzled Genius', 'Mountain'] }, {}], { step: 'main1' });
+  const id = find(s, 'Brimstone Roundup', 'hand');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'plot' && a.id === id), 'plot {2}{R} for {R}');
+  s = act(s, 0, { type: 'plot', id });
+  assert.ok(find(s, 'Brimstone Roundup', 'exile'));
+  let t = table([{ hand: ['Brimstone Roundup'], battlefield: ['Mountain'] }, {}], { step: 'main1' });
+  assert.ok(!legalActions(t, 0).some(a => a.type === 'plot'), 'without Doc Aurlock: not enough mana');
+});
