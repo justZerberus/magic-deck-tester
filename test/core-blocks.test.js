@@ -6898,3 +6898,14 @@ test('blocks: ReplacedCard$CardManaCost in an ETB replacement (Thunderous Veloci
   assert.equal(s.objs[find(s, 'Grizzly Bears', 'battlefield')].counters.P1P1, 1, 'mana value 2: one counter');
   assert.equal(s.objs[find(s, 'Craw Wurm', 'battlefield')].counters.P1P1, 3, 'mana value 6: three counters');
 });
+
+test('blocks: RollDice EvenOddResults (Clown Car: a Clown per odd result, a counter per even one)', () => {
+  let s = table([{ battlefield: lands('Plains', 5), hand: ['Clown Car'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Clown Car') });
+  if (s.decision?.ask.kind === 'number') s = answer(s, 3);
+  s = drain(s);
+  const rolls = s.log.find(l => /würfelt/.test(l)).match(/: (.*?)(?: =|$)/)[1].split(' + ').map(Number);
+  assert.equal(rolls.length, 3);
+  assert.equal(all(s, 'Clown Robot', 'battlefield').length, rolls.filter(r => r % 2).length);
+  assert.equal(s.objs[find(s, 'Clown Car', 'battlefield')].counters.P1P1 || 0, rolls.filter(r => r % 2 === 0).length);
+});

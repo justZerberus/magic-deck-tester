@@ -540,7 +540,7 @@ effect('Clash', ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'], (s,
 });
 
 /** 706: roll dice; the result (natural result plus modifiers, 706.2) picks a line of the results table (706.3a). */
-effect('RollDice', ['Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'ResultSVar', 'Defined', 'SubsForEach', 'IgnoreLower'], (s, sa, p) => {
+effect('RollDice', ['Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'ResultSVar', 'Defined', 'SubsForEach', 'IgnoreLower', 'EvenOddResults'], (s, sa, p) => {
   const sides = amount(s, sa, p.Sides ?? 6), n = amount(s, sa, p.Amount ?? 1), mod = amount(s, sa, p.Modifier ?? 0);
   const table = (p.ResultSubAbilities || '').split(',').filter(Boolean).map(x => x.trim().split(':'));
   const inRange = (k, r) => { const [a, b = a] = k.split('-'); return +a <= r && r <= +b; };
@@ -553,6 +553,7 @@ effect('RollDice', ['Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'Result
     for (const r of rolls) s.events.push({ type: 'RolledDie', player: seat, sides, natural: r, result: rolls.length === 1 ? r + mod : r });
     s.events.push({ type: 'RolledDieOnce', player: seat, result: total });
     if (p.ResultSVar) sa.svars = { ...sa.svars, [p.ResultSVar]: String(total) };
+    if (p.EvenOddResults) sa.svars = { ...sa.svars, EvenResults: String(rolls.filter(r => r % 2 === 0).length), OddResults: String(rolls.filter(r => r % 2).length) }; // "for each odd result …" (Clown Car)
     if (p.SubsForEach) rolls.forEach(run); else run(total);
   }
 });
