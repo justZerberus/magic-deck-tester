@@ -5351,3 +5351,14 @@ test('blocks: pawprint modes (700.2i; Season of Gathering): up to five {P} worth
   assert.equal(bears.counters.P1P1, 2, 'the counter mode twice');
   assert.equal(s.players[0].hand.length, 4, 'then draw 4: the counters came first');
 });
+
+test('blocks: "if you would lose unspent mana, that mana becomes colorless instead" (repl:LoseMana; Horizon Stone)', () => {
+  let s = table([{ battlefield: ['Horizon Stone', 'Forest', 'Mountain'] }, {}]);
+  s.players[0].pool = { ...s.players[0].pool, G: 1, R: 2 };
+  s = toStep(s, 0, 'begincombat');
+  assert.deepEqual(s.players[0].pool, { W: 0, U: 0, B: 0, R: 0, G: 0, C: 3 });
+  s = table([{ battlefield: ['Forest'] }, {}]);
+  s.players[0].pool = { ...s.players[0].pool, G: 1 };
+  s = toStep(s, 0, 'begincombat');
+  assert.equal(s.players[0].pool.C + s.players[0].pool.G, 0, 'without it: lost (500.4)');
+});

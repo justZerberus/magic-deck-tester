@@ -355,6 +355,15 @@ export function cantUntap(s, o) {
     (c.r.ValidStepTurnToController !== 'You' || s.turn.active === o.ctrl) && conditionsHold(s, sourceSa(s, c), c.r));
 }
 
+/** 500.4, 614.1: "if you would lose unspent mana, that mana becomes colorless instead" (Event$ LoseMana, ReplaceMana): the color it becomes, or null. */
+const MANA_WORD = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Colorless: 'C' };
+export function lostManaBecomes(s, seat) {
+  const c = candidates(s, null, 'LoseMana').find(c => v(s, playerRef(seat), c.r.ValidPlayer, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
+  const t = c && paramsOf(def(c.src.def)?.faces[c.src.face || 0], c.r.ReplaceWith)?.ReplaceType;
+  return t ? MANA_WORD[t] || t : null;
+}
+support(...['', '.ValidPlayer', '.ReplacementResult', '.ReplaceWith', '.ActiveZones'].map(p => `repl:LoseMana${p}`));
+
 /** 614.1b, 614.10: "skip your draw step" (Event$ BeginPhase | Phase$ Draw | Skip$ True). */
 export const skipsStep = (s, step) => candidates(s, null, 'BeginPhase').some(c => c.r.Skip === 'True' && c.r.Phase && inPhases(step, c.r.Phase)
   && v(s, playerRef(s.turn.active), c.r.ValidPlayer, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));

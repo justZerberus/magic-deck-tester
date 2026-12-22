@@ -8,7 +8,7 @@ import { draw, mill, radiation, shuffleLibrary, loseLife, dealDamage, playerRef,
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
-import { cantUntap, skipsStep, skipsExtraTurn } from './replace.js';
+import { cantUntap, skipsStep, skipsExtraTurn, lostManaBecomes } from './replace.js';
 import { activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
@@ -182,7 +182,7 @@ function nextStep(s) {
   const t = s.turn;
   const inCombat = ['begincombat', 'attackers', 'blockers', 'firststrike', 'damage'].includes(t.step);
   // 500.4; firebending: until end of combat; persistent mana: until end of turn
-  for (const [i, p] of s.players.entries()) { const keep = keptMana(s, i), pool = emptyPool(); for (const c of keep) pool[c] = p.pool[c] || 0; p.pool = pool; p.restricted = (p.restricted || []).filter(r => (r.eot && t.step !== 'cleanup') || (inCombat && r.combat)); }
+  for (const [i, p] of s.players.entries()) { const keep = keptMana(s, i), pool = emptyPool(), as = Object.values(p.pool).some(Boolean) && lostManaBecomes(s, i); for (const c of keep) pool[c] = p.pool[c] || 0; if (as) pool[as] += Object.keys(pool).reduce((n, c) => n + (keep.has(c) ? 0 : p.pool[c] || 0), 0); p.pool = pool; p.restricted = (p.restricted || []).filter(r => (r.eot && t.step !== 'cleanup') || (inCombat && r.combat)); } // 500.4; shortcut: restricted mana is still lost (LoseMana), upgrade if a card needs it
   if (t.step === 'endcombat') { s.combat = null; endEffects(s, 'combat'); } // 511.3
   const noAttackers = () => !s.combat || !Object.keys(s.combat.attackers).length;
   const skip = n => ['blockers', 'firststrike', 'damage'].includes(n) && noAttackers() || (n === 'firststrike' && !anyFirstStrike(s)) || readOnly(s, () => skipsStep(s, n)); // 508.8, 510.4, 614.1b
