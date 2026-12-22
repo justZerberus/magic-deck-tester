@@ -54,7 +54,11 @@ try {
       if (Date.now() - t0 > 15 * 60000) throw new Error('Spiel nach 15 Minuten nicht zu Ende');
       if (errors.length) throw new Error(errors.join('\n'));
       const confirm = page.locator('.ask .confirm');
-      if (await confirm.count()) { await confirm.first().click(); moves++; continue; }
+      if (await confirm.count()) {
+        const opts = page.locator('.ask .grid .card:not(.sel), .ask .row button:not(.sel)'); // card choices start empty: pick until enough
+        for (let i = 0; i < 20 && await confirm.first().isDisabled() && await opts.count(); i++) await opts.first().click();
+        await confirm.first().click(); moves++; continue;
+      }
       const pass = page.locator('.actionsbar .pass');
       if (await pass.count()) {
         const where = await page.locator('.top .turn').innerText(), n = tries.get(where) || 0;

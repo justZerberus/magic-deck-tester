@@ -169,7 +169,7 @@ export function kwTriggers(k) {
     svars: { CascadeDig: 'DB$ DigUntil | Defined$ You | Valid$ Card.nonLand+cmcLTCascadeX | FoundDestination$ Exile | RevealedDestination$ Exile | RememberFound$ True | SubAbility$ CascadeCast',
       CascadeCast: 'DB$ Play | Defined$ Remembered | WithoutManaCost$ True | Optional$ True | SubAbility$ CascadeBottom',
       // shortcut: the rest goes to the bottom in the order it was exiled, not a random order
-      CascadeBottom: 'DB$ ChangeZoneAll | ChangeType$ Card.ExiledWithSource | Origin$ Exile | Destination$ Library | LibraryPosition$ -1', CascadeX: 'Count$CardManaCost' } };
+      CascadeBottom: 'DB$ ChangeZoneAll | ChangeType$ Card.ExiledWithSource | Origin$ Exile | Destination$ Library | LibraryPosition$ -1 | RandomOrder$ True', CascadeX: 'Count$CardManaCost' } };
   if (name === 'Tribute') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self', IsPresent: 'Card.Self+!tributed', Execute: 'TrigNotTribute' }, svars: {} }; // 702.104b: "if tribute wasn't paid" (the card's own TrigNotTribute)
   if (name === 'For Mirrodin') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self', Execute: 'RebelToken' }, // 702.163a
     svars: { RebelToken: 'DB$ Token | TokenScript$ r_2_2_rebel | RememberTokens$ True | SubAbility$ RebelAttach', RebelAttach: 'DB$ Attach | Defined$ Remembered' } };

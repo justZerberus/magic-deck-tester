@@ -50,8 +50,11 @@ const attachmentsOf = (v, id) => Object.values(v.objs).filter(x => x.zone === 'b
 const hoverText = (v, o, atts) => [o.copy ? `${nameOf(v, o.id)} (${copyText(o)})` : nameOf(v, o.id), ...atts.map(a => `⚙ ${a.ch.name}: ${a.ch.text}`),
   o.protector != null ? `Beschützer: ${v.players[o.protector]?.name}` : null, o.pairedWith != null ? `Gekoppelt mit: ${nameOf(v, o.pairedWith)}` : null, o.ch.keywords.length ? `Schlüsselwörter: ${o.ch.keywords.join(', ')}` : null].filter(Boolean).join('\n');
 
+// a face-down card you may look at shows its real face off the battlefield (Scroll Rack, foretell); on the battlefield it is the 2/2 (708.2)
+const shown = o => (o?.real && o.zone !== 'battlefield' ? o.real : o?.ch);
+
 export function CardView({ v, id, onClick, sel, tag, big, count = 1 }) {
-  const o = v.objs[id], c = o?.ch;
+  const o = v.objs[id], c = shown(o);
   const img = useTokenImage(o?.token ? { name: c.name, power: c.p, toughness: c.t, image: c.image } : null, c?.colors);
   if (!o) return null;
   const src = img || c.image, onBf = o.zone === 'battlefield';
@@ -67,6 +70,7 @@ export function CardView({ v, id, onClick, sel, tag, big, count = 1 }) {
     ${counters.length > 0 || o.classLevel ? html`<span class="badge counters">${[...(o.classLevel ? [`Stufe ${o.classLevel}`] : []), ...counters.map(([k, n]) => `${n}×${COUNTER_NAMES[k] || k}`)].join(' ')}</span>` : null}
     ${onBf && isCreature(o) && html`<span class="badge pt">${c.p}/${c.t}${o.damage ? ` ✹${o.damage}` : ''}</span>`}
     ${onBf && sickOf(v, o) && html`<span class="badge sick">💤</span>`}
+    ${c !== o.ch && html`<span class="badge copy">🂠 verdeckt</span>`}
     ${o.copy && html`<span class="badge copy" title=${copyText(o)}>🪞 ${o.copy.token ? `Kopie${o.copy.by ? ` · ${o.copy.by}` : ''}` : c.name === o.copy.is ? `Kopie von ${o.copy.of}` : o.copy.is}</span>`}
     ${onBf && count === 1 && numOf(v, id) && html`<span class="badge num">${numOf(v, id)}</span>`}
     ${onBf && o.attachedTo != null && html`<span class="badge att">⚙ an ${nameOf(v, o.attachedTo)}</span>`}
@@ -85,13 +89,13 @@ export function Modal({ title, children, close, wide, cls: extra }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Decisions (core/ask.js): each dialog starts from the engine's default, so confirming right away gives the default.
+// Decisions (core/ask.js): each dialog starts from the engine's default, so confirming right away gives the default; card and player choices start empty (you click what you want).
 
 const toggle = (sel, r, max) => (sel.some(x => same(x, r)) ? sel.filter(x => !same(x, r)) : max === 1 ? [r] : sel.length < max ? [...sel, r] : sel);
 const Confirm = ({ ok = true, onClick, children }) => html`<button class="primary wide confirm" disabled=${!ok} onClick=${onClick}>${children}</button>`;
 
 function Choose({ v, q, answer }) {
-  const [sel, setSel] = useState(q.default || []);
+  const [sel, setSel] = useState(q.min >= q.options.length ? q.options : []); // nothing preselected unless all must be chosen
   const on = r => sel.some(x => same(x, r));
   const players = q.options.filter(isP), objs = q.options.filter(r => !isP(r));
   const reveal = (q.reveal || []).filter(r => !q.options.some(x => same(x, r)));
@@ -278,7 +282,7 @@ function Tools({ v, o, edit }) {
 function Sheet({ v, id, send, close, edit }) {
   const o = v.objs[id];
   if (!o) return null;
-  const c = o.ch, acts = v.actions.filter(a => a.id != null && same(a.id, id));
+  const c = shown(o), acts = v.actions.filter(a => a.id != null && same(a.id, id));
   const reach = o.owner === v.seat || o.zone === 'battlefield' || ['graveyard', 'exile', 'command'].includes(o.zone); // what manual.js lets you change
   const counters = Object.entries(o.counters || {}).filter(([, n]) => n);
   return html`<${Modal} title=${nameOf(v, id)} close=${close}>

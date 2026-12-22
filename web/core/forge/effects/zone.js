@@ -45,8 +45,10 @@ function moveAll(s, sa, p, ids) {
   const { dest, pos } = destination(s, sa, p, ids), out = [], from = [];
   if (p.ForgetOtherRemembered) sa.remembered = [];
   if (p.Duration === 'UntilHostLeavesPlay' && s.objs[sa.src]?.zone !== 'battlefield') return out; // 610.3a/b: it already left
-  if (dest === 'library' && p.Reorder === 'True' && ids.length > 1) // "in any order": the first chosen ends on top
-    ids = [...ask(s, { seat: sa.ctrl, kind: 'order', prompt: 'Reihenfolge (erste = oberste)', options: ids, default: ids })].reverse();
+  if (dest === 'library' && p.Reorder === 'True' && ids.length > 1) { // "in any order": the first chosen ends highest (each card put on top goes above the last, on the bottom below it)
+    ids = ask(s, { seat: sa.ctrl, kind: 'order', prompt: 'Reihenfolge (erste = oberste)', options: ids, default: ids }); // shortcut: the controller orders every owner's cards (Terminus), until someone needs 401.4 per owner
+    if (pos !== 'bottom') ids = [...ids].reverse();
+  }
   const tf = p.Transformed === 'True' && dest === 'battlefield';
   for (const id of ids) {
     if (tf && def(s.objs[id]?.def)?.mode !== 'DoubleFaced') continue; // 712.11a: a card that isn't double-faced stays where it is
@@ -181,6 +183,7 @@ effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuf
     : s[z].filter(id => !whose || whose.includes(s.objs[id].ctrl))))
     .filter(id => !s.objs[id].ability && (!p.ChangeType || valid(s, id, p.ChangeType, sa))); // abilities on the stack are no cards (113.7): they don't move
   if (p.RandomOrder) ids = shuffle(s, [...ids]); // "in a random order" (401.4)
+  else if (Z[p.Destination] === 'library' && p.Shuffle !== 'True') p = { ...p, Reorder: 'True' }; // 401.4: you choose the order (Scroll Rack; Forge orders these too)
   shuffleInto(s, sa, p, moveAll(s, sa, p, ids));
   if (origins.includes('library') && p.Shuffle === 'True') for (const pl of s.players) if (!pl.lost) shuffleLibrary(s, pl.seat);
 });

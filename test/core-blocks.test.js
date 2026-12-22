@@ -436,7 +436,7 @@ test('blocks: unearth (702.84), buyback (702.27), escape (702.138), rebound (702
   s = table([{ hand: ['Bloodbraid Elf'], battlefield: [...lands('Forest', 2), ...lands('Mountain', 2)], library: ['Forest', 'Hill Giant', 'Grizzly Bears', 'Shock'] }, {}]);
   s = drain(act(s, 0, { type: 'cast', id: find(s, 'Bloodbraid Elf') }));
   assert.ok(find(s, 'Grizzly Bears', 'battlefield'), 'the first nonland card with lesser mana value, cast for free');
-  assert.deepEqual(s.players[0].library.slice(-2).map(id => ch(s, s.objs[id]).name), ['Forest', 'Hill Giant'], 'the rest on the bottom');
+  assert.deepEqual(s.players[0].library.slice(-2).map(id => ch(s, s.objs[id]).name).sort(), ['Forest', 'Hill Giant'], 'the rest on the bottom (random order, 702.85a)');
 });
 
 test('blocks: counts: domain (Tribal Flames), "unless you attacked this turn" (Chart a Course), creatures that died this turn (Bone Devourer)', () => {
@@ -3532,14 +3532,17 @@ test('blocks: counter replacements by who puts them (ValidSource, Vorinclex, Mon
 test('blocks: exile from hand face down, you may look (ChangeZone WithMayLook, Scroll Rack)', () => {
   let s = table([{ hand: ['Lightning Bolt', 'Shock'], battlefield: ['Scroll Rack', ...lands('Island', 1)], library: ['Grizzly Bears', 'Hill Giant', 'Island'] }, {}]);
   const hand = [...s.players[0].hand];
+  let order;
   s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Scroll Rack')));
   while (s.stack.length || s.decision) {
     const q = s.decision?.ask;
     if (q?.options?.includes(hand[0])) s = answer(s, hand);
+    else if (q?.kind === 'order') { order = [...q.options].reverse().map(id => s.objs[id].hidden?.def ?? s.objs[id].def); s = answer(s, [...q.options].reverse()); } // 401.4: you choose the order
     else s = q ? answerDefault(s) : pass(s);
   }
   assert.deepEqual(s.players[0].hand.map(id => s.objs[id].name ?? ch(s, s.objs[id]).name).sort(), ['Grizzly Bears', 'Hill Giant']);
-  assert.deepEqual(s.players[0].library.slice(0, 2).map(id => ch(s, s.objs[id]).name).sort(), ['Lightning Bolt', 'Shock'], 'the exiled cards on top');
+  assert.deepEqual(s.players[0].library.slice(0, 2).map(id => s.objs[id].def), order, 'the exiled cards on top, first chosen on top (face down: by card)');
+  assert.equal(order.length, 2);
 });
 
 test('blocks: "choose Mardu or Jeskai" (SetChosenMode), attack triggers twice (Panharmonicon ValidCause)', () => {
@@ -5465,4 +5468,17 @@ test('user report: Spawning Kraken triggers for creatures typed by Maskwood Nexu
   const k = find(s, 'Kenessos, Priest of Thassa');
   assert.ok(s.objs[k].tapped);
   assert.ok(legalActions(s, 0).some(a => a.type === 'activate' && a.id === k), 'its ability has no {T}');
+});
+
+test('blocks: cards put into a library together are ordered by you, first chosen highest (401.4; Hallowed Burial to the bottom)', () => {
+  let s = table([{ hand: ['Hallowed Burial'], battlefield: ['Grizzly Bears', 'Hill Giant', ...lands('Plains', 5)], library: ['Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Hallowed Burial') });
+  let order;
+  while (s.stack.length || s.decision) {
+    const q = s.decision?.ask;
+    if (q?.kind === 'order') { order = [...q.options].reverse().map(id => ch(s, s.objs[id]).name); s = answer(s, [...q.options].reverse()); }
+    else s = q ? answerDefault(s) : pass(s);
+  }
+  assert.equal(order.length, 2);
+  assert.deepEqual(s.players[0].library.map(id => ch(s, s.objs[id]).name), ['Island', ...order]);
 });
