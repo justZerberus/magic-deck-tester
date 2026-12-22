@@ -6925,3 +6925,12 @@ test('user report: The Water Crystal adds four to a kicked Maddening Cacophony t
   for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
   assert.deepEqual([1, 2].map(i => s.players[i].graveyard.length), [24, 20], 'half rounded up, plus four');
 });
+
+test('Play AllowRepeats: Mnemonic Deluge casts three copies of one card', () => {
+  let s = table([{ battlefield: lands('Island', 9), hand: ['Mnemonic Deluge'] }, { graveyard: ['Lightning Bolt'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Mnemonic Deluge') });
+  for (let i = 0; i < 40 && (s.decision || s.stack.length); i++) s = s.decision ? (/Ziel/.test(s.decision.ask.prompt) && s.decision.ask.options.some(o => o === 'p1') ? answer(s, ['p1']) : answerDefault(s)) : pass(s);
+  assert.equal(s.players[1].life, 31, 'three Bolts to the opponent');
+  assert.equal(s.players[0].graveyard.length + s.players[1].graveyard.length, 0, '704.5e: the copies cease to exist');
+  assert.equal(s.exile.length, 2, 'the Bolt and the Deluge are exiled');
+});
