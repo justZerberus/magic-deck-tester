@@ -5761,3 +5761,13 @@ test('blocks: prowl (702.76a): the prowl cost after combat damage to a player by
   thisTurn(s).damage = [[find(s, 'Hunting Velociraptor'), 'p1', true, 3]];
   assert.ok(prowl(), 'granted to Dinosaur spells (on the stack) counts while it is in hand');
 });
+
+test('blocks: offering (702.48a): sacrifice a Fox, pay the difference, at instant speed', () => {
+  let s = table([{ hand: ['Patron of the Kitsune'], battlefield: ['Eight-and-a-Half-Tails', ...lands('Plains', 5)] }, {}], { step: 'main1' });
+  s.turn.active = 1; s.turn.priority = 0; // the opponent's turn
+  const offer = () => legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Offering');
+  assert.ok(offer(), '{5}{W}{W} minus {W}{W}: five Plains, on another turn');
+  s = drain(act(s, 0, offer()));
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Patron of the Kitsune'));
+  assert.ok(s.players[0].graveyard.some(id => ch(s, s.objs[id]).name === 'Eight-and-a-Half-Tails'), 'the Fox was sacrificed');
+});

@@ -442,7 +442,7 @@ function castable(s, seat, o, opt, may) {
   })) return false;
   if (cantBeCast(s, seat, o.id)) return false; // 101.2
   const face = def(o.def).faces[opt.face];
-  if (opt.alt === 'Sneak' ? !(s.turn.step === 'blockers' && s.turn.active === seat && !splitSecond(s)) : !timingOk(s, seat, o, face)) return false; // 702.190a: in your declare blockers step
+  if (opt.alt === 'Sneak' ? !(s.turn.step === 'blockers' && s.turn.active === seat && !splitSecond(s)) : opt.alt === 'Offering' ? splitSecond(s) : !timingOk(s, seat, o, face)) return false; // 702.190a: in your declare blockers step; 702.48a: offering as an instant
   if (/^S\d+$/.test(opt.alt || '') && !altCostUsable(s, seat, o.id, face.statics[+opt.alt.slice(1)])) return false;
   let parts = spellParts(s, seat, o, face, opt, may);
   const kws = opt.face === (o.face || 0) ? ch(s, { ...o, zone: 'stack', from: o.zone, ctrl: seat }).keywords : face.keywords; // as the spell it would be: "artifact spells you cast have convoke" (Chief Engineer)
@@ -452,6 +452,7 @@ function castable(s, seat, o, opt, may) {
   if (kws.includes('Improvise')) parts = reduceGeneric(parts, convokers(s, seat, 'Artifact').length); // 702.126a
   if (opt.alt === 'Harmonize') parts = reduceGeneric(parts, Math.max(0, ...convokers(s, seat).map(id => ch(s, s.objs[id]).p || 0))); // 702.180a: the strongest untapped creature
   if (opt.alt === 'Emerge') { const opts = emergeFodder(s, seat, face); if (!opts.length) return false; parts = reduceGeneric(parts, Math.max(...opts.map(id => ch(s, s.objs[id]).cmc))); } // 702.119a
+  if (opt.alt === 'Offering') { const opts = offerings(s, seat, face); if (!opts.length) return false; parts = minusCost(parts, ch(s, s.objs[biggest(s, opts)]).cost); } // 702.48a; shortcut: checked with the offering of the highest mana value
   const root = opt.ab ? paramsOf(face, opt.ab) : {};
   parts = withExtraCosts(s, seat, o.id, parts, root);
   const aac = altAdditional(face)?.filter(c => canPay(s, seat, withCost(parts, c), null, o.id));
@@ -611,6 +612,12 @@ function cast(s, seat, o, opt, parts, extra = {}) {
     if (m) m.syms = reduceGeneric([m], ch(s, s.objs[id]).cmc)[0].syms;
     sacrifice(s, id); // shortcut: sacrificed while announcing, not with the other costs (601.2h); same result unless something triggers on it mid-cast
     sp.emerged = [id]; // old id stays readable via LKI ("Emerged$CardToughness")
+  }
+  if (opt.alt === 'Offering') { // 702.48a: sacrifice a permanent of that quality; pay the difference in mana costs
+    const opts = offerings(s, seat, face), m = parts.find(x => x.kind === 'mana');
+    const [id] = ask(s, { seat, kind: 'choose', prompt: `${face.name}: welche bleibende Karte opfern (Opfergabe)?`, options: opts, min: 1, max: 1, default: [biggest(s, opts)] });
+    if (m) m.syms = minusCost([m], ch(s, s.objs[id]).cost)[0].syms;
+    sacrifice(s, id); // shortcut: sacrificed while announcing, as with emerge
   }
   if (opt.alt === 'Prototype') { // 718.3b: its mana cost, color and power/toughness are the prototype's while on the stack and the battlefield
     const [, c, p, t] = face.keywords.find(k => k.startsWith('Prototype:')).split(':'), cost = forgeCost(c);
@@ -798,6 +805,22 @@ function delve(s, seat, parts) {
 const optionalCosts = (s, seat, sp, face) => [...face.statics.filter(st => st.Mode === 'OptionalCost' && st.ValidCard === 'Card.Self'),
   ...readOnly(s, () => activeStatics(s, 'OptionalCost').filter(({ st, sa }) => st.ValidCard !== 'Card.Self' && sa.ctrl === seat && valid(s, sp.id, st.ValidCard, sa)).map(x => x.st))];
 support(...['', '.ValidCard', '.ValidSA', '.Cost', '.Activator', '.ReduceColor'].map(k => `static:OptionalCost${k}`));
+/** 702.48a: what an offering spell may sacrifice ("Offering:Goblin", "Offering:Artifact"). */
+const offerings = (s, seat, face) => { const type = face.keywords.find(k => k.startsWith('Offering:'))?.slice(9) || 'Creature'; return s.battlefield.filter(id => s.objs[id].ctrl === seat && valid(s, id, `Permanent.${type}`, { ctrl: seat, svars: {} }) && canSacrifice(s, id)); };
+const biggest = (s, ids) => ids.reduce((a, b) => (ch(s, s.objs[b]).cmc > ch(s, s.objs[a]).cmc ? b : a));
+/** A cost minus a mana cost (702.48a): a colored symbol it lacks reduces the generic part instead (118.7c). */
+function minusCost(parts, off) {
+  return parts.map(p => {
+    if (p.kind !== 'mana') return p;
+    let syms = [...p.syms], generic = 0;
+    for (const c of off || []) {
+      if (/^\d+$/.test(c)) { generic += +c; continue; }
+      const i = syms.findIndex(x => x === c || x.split('/').some(y => c.split('/').includes(y)));
+      if (i >= 0) syms.splice(i, 1); else generic++;
+    }
+    return reduceGeneric([{ ...p, syms }], generic)[0];
+  });
+}
 /** 702.119a: what an emerge spell may sacrifice (a creature; "Emerge:cost:Artifact" for the artifact variant). */
 const emergeFodder = (s, seat, face) => { const type = face.keywords.find(k => k.startsWith('Emerge:'))?.split(':')[2] || 'Creature'; return s.battlefield.filter(id => s.objs[id].ctrl === seat && is(ch(s, s.objs[id]), type) && canSacrifice(s, id)); };
 const convokers = (s, seat, type = 'Creature') => s.battlefield.filter(id => { const o = s.objs[id]; return o.ctrl === seat && !o.tapped && is(ch(s, o), type); });
