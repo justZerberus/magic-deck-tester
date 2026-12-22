@@ -25,7 +25,7 @@ export function effect(api, paramNames, fn) {
 }
 
 // Parameters every effect understands (handled here).
-support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'MaxTotalTargetCMC', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription', 'XMax']
+support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsWithSameCardType', 'MaxTotalTargetCMC', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription', 'XMax']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || null;
@@ -159,6 +159,7 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
       : (p.TargetsWithDifferentControllers || p.TargetsForEachPlayer) && new Set(ctrls(v)).size < v.length ? 'Die Ziele müssen verschiedene Beherrscher haben'
         : p.TargetsWithDifferentCMC && new Set(cmcs(v)).size < v.length ? 'Die Ziele brauchen verschiedene Manawerte'
           : p.TargetsWithSameCreatureType && !shareCreatureType(s, v) ? 'Die Ziele müssen einen Kreaturtyp gemeinsam haben'
+          : p.TargetsWithSameCardType && v.length > 1 && !CARD_TYPES.some(t => v.every(r => ch(s, s.objs[r]).types.includes(t))) ? 'Die Ziele müssen einen Kartentyp gemeinsam haben' // "that share a permanent type" (Shifting Loyalties)
             : p.MaxTotalTargetCMC != null && cmcs(v).reduce((n, k) => n + (k || 0), 0) > amount(s, sa, p.MaxTotalTargetCMC) ? `Zusammen höchstens Manawert ${amount(s, sa, p.MaxTotalTargetCMC)}` : null); // "with total mana value X or less"
     const fit = v => { // a valid default: as many targets as v, filled up from the other options
       if (!together(v)) return v;
@@ -178,6 +179,7 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
 }
 
 /** Do these objects share a creature type (changelings have all of them, 702.73a)? */
+const CARD_TYPES = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Kindred', 'Land', 'Planeswalker', 'Instant', 'Sorcery'];
 function shareCreatureType(s, v) {
   let common = null;
   for (const r of v) { const c = ch(s, s.objs[r]); if (!c.keywords.includes('Changeling')) common = common ? common.filter(x => c.subtypes.includes(x)) : c.subtypes; }

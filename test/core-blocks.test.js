@@ -5852,3 +5852,25 @@ test('blocks: craft (702.167): exile it and an artifact you control, return it t
   assert.equal(amount(s, { ctrl: 0, src: kiln, svars: {} }, 'ExiledWith$Amount'), 1);
   assert.equal(amount(s, { ctrl: 0, src: kiln, svars: {} }, 'ExiledWith$Colors'), 0, 'a colorless material (Sunbird Effigy counts colors)');
 });
+
+test('blocks: ExchangeControl (701.12): Switcheroo swaps two creatures; with one gone, nothing happens', () => {
+  let s = table([{ hand: ['Switcheroo'], battlefield: ['Grizzly Bears', ...lands('Island', 5)] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears'), giant = find(s, 'Hill Giant');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Switcheroo') });
+  while (s.decision) s = answer(s, s.decision.ask.kind === 'choose' && /Ziel/.test(s.decision.ask.prompt) ? [bears, giant] : undefined);
+  const before = s;
+  s = drain(s);
+  assert.deepEqual([s.objs[bears].ctrl, s.objs[giant].ctrl], [1, 0]);
+  s = structuredClone(before); move(s, giant, 'graveyard'); // 701.12a: the giant is gone before it resolves
+  s = drain(s);
+  assert.equal(s.objs[bears].ctrl, 0, 'the Bears stay');
+});
+
+test('blocks: TargetsWithSameCardType: Shifting Loyalties needs two permanents that share a type', () => {
+  let s = table([{ hand: ['Shifting Loyalties'], battlefield: ['Grizzly Bears', ...lands('Island', 6)] }, { battlefield: ['Hill Giant', 'Sol Ring'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Shifting Loyalties') });
+  assert.throws(() => answer(s, [bears, find(s, 'Sol Ring')]), /Kartentyp/);
+  s = drain(answer(s, [bears, find(s, 'Hill Giant')]));
+  assert.equal(s.objs[bears].ctrl, 1);
+});

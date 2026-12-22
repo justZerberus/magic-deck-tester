@@ -12,23 +12,23 @@ import { ch } from '../web/core/state.js';
 loadCards({ 'homemade bolt': { name: 'Homemade Bolt', layout: 'normal', cmc: 1, colorIdentity: ['R'], keywords: [], legal: 'legal',
   faces: [{ name: 'Homemade Bolt', manaCost: '{R}', typeLine: 'Instant', text: 'Homemade Bolt deals 3 damage to any target.' }] } });
 
-test('manual: an effect the engine lacks (ExchangeControl) is asked by hand; edits repeat the question until done', () => {
-  let s = table([{ battlefield: ['Djinn of Infinite Deceits', 'Llanowar Elves'] }, { battlefield: ['Grizzly Bears'] }]);
-  const el = find(s, 'Djinn of Infinite Deceits');
-  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === el && !a.manual));
-  s = passRound(answer(s, [find(s, 'Grizzly Bears'), find(s, 'Llanowar Elves')]));
+test('manual: an effect the engine lacks (FlipOntoBattlefield) is asked by hand; edits repeat the question until done', () => {
+  let s = table([{ battlefield: ['Chaos Orb', 'Forest'] }, { battlefield: ['Grizzly Bears'] }]);
+  const orb = find(s, 'Chaos Orb'), bears = find(s, 'Grizzly Bears');
+  assert.ok(view(s, 0).objs[orb].ch.gaps?.length, 'the view lists what is done by hand');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === orb && !a.manual));
+  s = passRound(s);
   assert.equal(s.decision?.ask.kind, 'manual');
   assert.equal(s.decision.ask.auto, false, 'no effect to try automatically');
-  assert.ok(s.decision.ask.why.includes('api:ExchangeControl'));
-  assert.match(s.decision.ask.text, /[Ee]xchange control/);
-  s = answer(s, [{ op: 'tap', id: el, tapped: true }]);
+  assert.ok(s.decision.ask.why.includes('api:FlipOntoBattlefield'));
+  assert.match(s.decision.ask.text, /[Ff]lip/);
+  s = answer(s, [{ op: 'tap', id: bears, tapped: true }]);
   assert.equal(s.decision?.ask.kind, 'manual', 'asked again after an edit');
-  assert.throws(() => answer(s, [{ op: 'tap', id: el }]), Illegal);
+  assert.throws(() => answer(s, [{ op: 'tap', id: bears }]), Illegal);
   s = answer(s, true);
   assert.equal(s.decision, null);
-  assert.equal(s.objs[el].tapped, true);
+  assert.equal(s.objs[bears].tapped, true);
   assert.ok(s.log.some(l => /von Hand/.test(l)));
-  assert.ok(view(s, 0).objs[el].ch.gaps?.length, 'the view lists what is done by hand');
 });
 
 test('manual: a card without a script is cast by hand (mana paid by the engine), its effect done by hand', () => {
