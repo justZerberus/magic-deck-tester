@@ -89,7 +89,7 @@ export function Modal({ title, children, close, wide, cls: extra }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Decisions (core/ask.js): choices start empty, you click what you want (user wish: no preselection anywhere); only what the rules force is set (must attack/block).
+// Decisions (core/ask.js): choices start empty, you click what you want (user wish: no preselection); only what the rules force is set (must attack/block). Exception: mana payment (Pay).
 
 const toggle = (sel, r, max) => (sel.some(x => same(x, r)) ? sel.filter(x => !same(x, r)) : max === 1 ? [r] : sel.length < max ? [...sel, r] : sel);
 const Confirm = ({ ok = true, onClick, children }) => html`<button class="primary wide confirm" disabled=${!ok} onClick=${onClick}>${children}</button>`;
@@ -145,9 +145,9 @@ function Order({ v, q, answer }) {
     <${Confirm} onClick=${() => answer(list)}>Bestätigen</${Confirm}>`;
 }
 
-/** Mana payment: tap the sources; one click takes the engine's plan. */
+/** Mana payment: the engine's plan is preselected (user wish: here it helps); tap other sources to override it. */
 function Pay({ v, q, answer }) {
-  const [plan, setPlan] = useState([]);
+  const [plan, setPlan] = useState(q.plan || []);
   const pick = (id, opt) => setPlan(plan.some(x => same(x.id, id) && x.opt === opt) ? plan.filter(x => !same(x.id, id)) : [...plan.filter(x => !same(x.id, id)), { id, opt }]);
   const pool = POOL.filter(c => q.pool?.[c]);
   return html`<p>Kosten: <${Cost} cost=${syms(q.cost)} /></p>

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, newGame, legalActions, autoplay, answerDefault, Illegal } from '../web/core/game.js';
 import { view } from '../web/core/view.js';
-import { ch } from '../web/core/state.js';
+import { ch, STOP_STEPS } from '../web/core/state.js';
 import { parseDeck, commandersOf } from '../web/engine/deck.js';
 
 const db = JSON.parse(readFileSync(new URL('./data/cards.json', import.meta.url), 'utf8'));
@@ -320,8 +320,9 @@ test('core: auto-pass skips steps where nobody can act; stops and full control h
   assert.equal(s.turn.active, 1);
   s = table([{ battlefield: ['Forest'] }, { hand: ['Giant Growth'], battlefield: ['Forest', 'Grizzly Bears'] }, {}, {}], { fullControl: false });
   s = pass(s);
-  assert.deepEqual([s.turn.active, s.turn.step, s.turn.priority], [0, 'main1', 1], 'player 2 holds an instant: by default people get priority in the opponent\'s steps too');
+  assert.deepEqual([s.turn.active, s.turn.step, s.turn.priority], [1, 'main1', 1], 'player 2 holds an instant: by default people stop only in their own main phases (reported)');
   s = table([{ battlefield: ['Forest'] }, { battlefield: ['Evolving Wilds', 'Grizzly Bears'], library: ['Forest'] }, {}, {}], { fullControl: false });
+  s.players[1].settings.stops = { own: [...STOP_STEPS], opp: [...STOP_STEPS] }; // every step, set by the player
   const steps = [];
   for (s = pass(s); s.turn.active === 0; s = pass(s)) steps.push(s.turn.priority === 1 && s.turn.step);
   assert.deepEqual(steps, ['main1', 'begincombat', 'attackers', 'endcombat', 'main2', 'end'], 'Evolving Wilds: a priority round in every step of the opponent\'s turn (reported)');

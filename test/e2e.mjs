@@ -60,7 +60,7 @@ try {
         const text = await page.locator('.ask').innerText();
         same = text === lastAsk ? same + 1 : 0; lastAsk = text;
         if (same > 15) throw new Error(`Dialog hängt: ${text.slice(0, 300)}`);
-        const auto = page.locator('.ask button:has-text("Automatisch wählen")'); // paying starts empty too: take the engine's plan
+        const auto = page.locator('.ask button:has-text("Automatisch wählen")'); // paying: the engine's plan (preselected anyway)
         if (await auto.count()) await auto.first().click();
         const opts = page.locator('.ask .grid .card:not(.sel), .ask .row button:not(.sel), .ask .actions button:not(.sel)'); // choices start empty: pick until enough
         for (let i = 0; i < 20 && await confirm.first().isDisabled() && await opts.count(); i++) await opts.first().click();
