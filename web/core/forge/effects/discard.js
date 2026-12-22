@@ -1,7 +1,7 @@
 // Discard (701.9).
 import { effect, affectedPlayers, affectedObjects } from '../ability.js';
 import { amount, valid } from '../eval.js';
-import { discard, draw, addCounters, playerRef } from '../../ops.js';
+import { discard, draw, addCounters, playerRef, createTokens } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { int } from '../../rng.js';
 import { ch } from '../../state.js';
@@ -46,6 +46,17 @@ effect('Connive', ['Defined', 'ConniveNum'], (s, sa, p) => {
     if (counters && s.objs[id]?.zone === 'battlefield') addCounters(s, id, 'P1P1', counters);
     s.events.push({ type: 'Connives', card: id, player: seat });
   }
+});
+
+/** Recruit: draw a card, then discard a card; if it was a nonland card, create a 1/1 white Human Soldier token. */
+effect('Recruit', [], (s, sa) => {
+  const hand = s.players[sa.ctrl].hand;
+  draw(s, sa.ctrl, 1);
+  if (!hand.length) return;
+  const [x] = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Eine Karte abwerfen (Nichtland: 1/1-Mensch-Soldat)', options: [...hand], min: 1, max: 1, default: cheapest(s, hand, 1) });
+  const land = ch(s, s.objs[x]).types.includes('Land');
+  discard(s, x);
+  if (!land) createTokens(s, [{ def: '@w_1_1_human_soldier', n: 1 }], sa.ctrl);
 });
 
 /** 701.48a learn; shortcut: no Lesson cards from outside the game (Commander has no sideboard here), only "discard a card, then draw a card". */

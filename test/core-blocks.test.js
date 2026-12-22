@@ -5170,3 +5170,14 @@ test('blocks: "whenever you lose life for the first time each turn" (trig:LifeLo
   s = drain(pass(s));
   assert.equal(s.players[0].counters?.ENERGY, 1, 'once per turn');
 });
+
+test('blocks: recruit (api:Recruit; Bard\'s Company): draw, discard, a nonland card makes a 1/1 Human Soldier', () => {
+  const recruit = top => {
+    let s = table([{ hand: ["Bard's Company"], battlefield: lands('Island', 2).concat(lands('Plains', 2)), library: [top] }, {}]);
+    s = drain(act(s, 0, { type: 'cast', id: find(s, "Bard's Company") }));
+    assert.equal(all(s, top, 'graveyard').length, 1, 'drawn and discarded');
+    return s.battlefield.filter(id => s.objs[id].token).length;
+  };
+  assert.equal(recruit('Lightning Bolt'), 1);
+  assert.equal(recruit('Forest'), 0, 'a land: no token');
+});
