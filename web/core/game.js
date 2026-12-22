@@ -1,6 +1,6 @@
 // The rules engine: actions, priority (117), turn structure (500–514), casting (601), activating (602),
 // resolving (608). act() is the only way to change a game: (state, seat, action) -> new state.
-import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTurn, opponents, newObj } from './state.js';
+import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTurn, opponents, newObj, probe } from './state.js';
 import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, phaseOut, hooks as zoneHooks } from './zones.js';
@@ -361,7 +361,9 @@ export const isPermanentFace = f => f.types.some(t => PERMANENT.includes(t)); //
  * alt: alternative cost from a keyword, e.g. Flashback; zone: where the card must be).
  */
 /** Alternative costs of a card: its keywords (the front face's too: disturb), its own, and "it becomes plotted" (702.170d). */
-const altCostsOf = (s, o, face) => [...kwAltCosts(ch(s, o).keywords), ...def(o.def).faces.flatMap(f => kwAltCosts(f.keywords)), ...ownAltCosts(face), ...plotted(s, o)];
+/** Its keywords where it is (Underworld Breach: escape in the graveyard) and as a spell on the stack ("Dinosaur spells you cast have prowl": Hunting Velociraptor). shortcut: cast by its owner. */
+const castKeywords = (s, o) => (o.zone === 'stack' ? ch(s, o).keywords : [...new Set([...ch(s, o).keywords, ...probe(s, { ...o, zone: 'stack', from: o.zone, ctrl: o.owner }, id => ch(s, s.objs[id]).keywords)])]);
+const altCostsOf = (s, o, face) => [...kwAltCosts(castKeywords(s, o)), ...def(o.def).faces.flatMap(f => kwAltCosts(f.keywords)), ...ownAltCosts(face), ...plotted(s, o)];
 /** 702.170d: a card an effect plotted (AlterAttribute Plotted) is cast like one plotted with the keyword. */
 const plotted = (s, o) => (o.plotted != null && o.zone === 'exile' && !def(o.def).faces.some(f => f.keywords.some(k => k.startsWith('Plot'))) ? kwAltCosts(['Plot']) : []);
 export function spellOptions(s, o, free = false) {
@@ -378,7 +380,7 @@ export function spellOptions(s, o, free = false) {
     for (const ab of abs) {
       const home = face.keywords.includes('Aftermath') ? 'graveyard' : o.prepareOf != null || o.warped != null ? 'exile' : 'hand'; // 702.127a: that half only from a graveyard
       out.push({ type: 'cast', face: f, ab, zone: home });
-      for (const a of [...kwAltCosts(f === (o.face || 0) ? ch(s, o).keywords : face.keywords), ...ownAltCosts(face), ...plotted(s, o)]) out.push({ type: 'cast', face: a.face ?? f, ab: a.ab || (a.face != null ? spellAbs(d.faces[a.face])[0] : ab), zone: a.zone || 'hand', alt: a.alt });
+      for (const a of [...kwAltCosts(f === (o.face || 0) ? castKeywords(s, o) : face.keywords), ...ownAltCosts(face), ...plotted(s, o)]) out.push({ type: 'cast', face: a.face ?? f, ab: a.ab || (a.face != null ? spellAbs(d.faces[a.face])[0] : ab), zone: a.zone || 'hand', alt: a.alt });
       if (o.airbent != null && o.zone === 'exile') out.push({ type: 'cast', face: f, ab, zone: 'exile', alt: 'Airbend' }); // 701.65a
       if (mayPlayStatics(s).some(x => x.st.MayPlayDontGrantZonePermissions === 'True')) out.push({ type: 'cast', face: f, ab, zone: home, alt: 'MayPlay' }); // castable checks the permission
       if (d.mode === 'Adventure' && f === 0) out.push({ type: 'cast', face: 0, ab, zone: 'exile', adventure: true }); // 716.3d: not as an Adventure again
@@ -430,6 +432,10 @@ function castable(s, seat, o, opt, may) {
   if (o.zone === 'exile' && o.warped != null && !(o.warped < s.turn.n)) return false; // 702.185a: after the current turn
   if (opt.alt === 'Plot' && !(o.plotted < s.turn.n && sorceryTime(s, seat))) return false; // 702.170d: a later turn, main phase, empty stack
   if (opt.alt === 'Spectacle' && !opponents(s, seat).some(x => s.players[x].lostLife > 0)) return false; // 702.137a: an opponent lost life this turn
+  if (opt.alt === 'Prowl' && !(thisTurn(s).damage || []).some(([src, tg, combat]) => { // 702.76a: combat damage to a player this turn by a creature you controlled that shares a creature type with it
+    const d = combat && typeof tg === 'string' && (s.objs[src] || s.lki[src]);
+    return d && d.ctrl === seat && (d.lki ? d : ch(s, d)).subtypes.some(t => ch(s, o).subtypes.includes(t));
+  })) return false;
   if (opt.alt === 'Freerunning' && !(thisTurn(s).damage || []).some(([src, tg, combat]) => { // 702.173a: combat damage to a player this turn by an Assassin or a commander you controlled
     const o = combat && typeof tg === 'string' && (s.objs[src] || s.lki[src]);
     return o && o.ctrl === seat && ((o.lki ? o : ch(s, o)).subtypes.includes('Assassin') || s.cards[o.card]?.commander);

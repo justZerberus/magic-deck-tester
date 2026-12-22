@@ -5748,3 +5748,16 @@ test('blocks: NextPlayerToYourRight, NonTriggeredCardController, OppNonRemembere
   assert.ok(!s.objs[bears].tapped && !s.objs[giant].tapped, 'untaps both sides');
   assert.deepEqual([s.objs[bears].ctrl, s.objs[giant].ctrl], [1, 0], 'and swaps control');
 });
+
+test('blocks: prowl (702.76a): the prowl cost after combat damage to a player by a creature sharing a type', () => {
+  let s = table([{ hand: ["Auntie's Snitch"], battlefield: ['Swamp', 'Swamp', 'Goblin Lackey', 'Grizzly Bears'] }, {}], { step: 'main2' });
+  const prowl = () => legalActions(s, 0).some(a => a.type === 'cast' && a.alt === 'Prowl');
+  assert.ok(!prowl(), 'no combat damage yet');
+  thisTurn(s).damage = [[find(s, 'Grizzly Bears'), 'p1', true, 2]];
+  assert.ok(!prowl(), 'a Bear is no Goblin or Rogue');
+  thisTurn(s).damage.push([find(s, 'Goblin Lackey'), 'p1', true, 1]);
+  assert.ok(prowl(), 'a Goblin dealt combat damage: {1}{B}');
+  s = table([{ hand: ['Ghalta, Primal Hunger'], battlefield: ['Hunting Velociraptor', ...lands('Mountain', 3)] }, {}], { step: 'main2' });
+  thisTurn(s).damage = [[find(s, 'Hunting Velociraptor'), 'p1', true, 3]];
+  assert.ok(prowl(), 'granted to Dinosaur spells (on the stack) counts while it is in hand');
+});
