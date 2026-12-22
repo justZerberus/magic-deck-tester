@@ -7885,3 +7885,23 @@ test('PutCounter RememberCostMana and Produced Special LastNotedType: Jeweled Am
   for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(find(s, 'Llanowar Elves'), 'the noted green paid for the Elves');
 });
+
+test('repl Draw Hellbent: Phial of Galadriel draws two with an empty hand, one otherwise', () => {
+  let s = table([{ battlefield: ['Phial of Galadriel'], library: lands('Island', 6) }, {}], { step: 'upkeep' });
+  for (let i = 0; i < 10 && s.turn.step !== 'main1'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].hand.length, 2, 'empty hand: two cards');
+  s = table([{ battlefield: ['Phial of Galadriel'], hand: ['Forest'], library: lands('Island', 6) }, {}], { step: 'upkeep' });
+  for (let i = 0; i < 10 && s.turn.step !== 'main1'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].hand.length, 2, 'one card in hand: draw one');
+});
+
+test('CastTotalManaSpent <Valid>: Coin of Mastery counts mana from artifacts, Search for Glory counts snow mana', () => {
+  let s = table([{ battlefield: ['Coin of Mastery', 'Sol Ring', 'Forest'], hand: ['Centaur Courser'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Centaur Courser', 'hand') });
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Centaur Courser')].counters.P1P1, 2, 'two mana from Sol Ring');
+  s = table([{ battlefield: ['Snow-Covered Forest', 'Snow-Covered Plains', 'Plains', 'Plains'], hand: ['Search for Glory'], library: ['Grizzly Bears', 'Llanowar Elves'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Search for Glory', 'hand') });
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].life, 42, 'gain 1 life for each snow mana');
+});

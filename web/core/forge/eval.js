@@ -459,7 +459,7 @@ function definedOne(s, sa, d) {
     case 'ChosenCard': return [...(chosenOf(s, sa).cards || [])].filter(id => obj(s, id));
     case 'ChosenCardController': return [...new Set((chosenOf(s, sa).cards || []).map(id => obj(s, id) || s.lki[id]).filter(Boolean).map(o => playerRef(o.ctrl ?? o.owner)))];
     case 'ChosenPlayer': return chosenOf(s, sa).player ? [chosenOf(s, sa).player] : [];
-    case 'ReplacedCard': case 'ReplacedNewCard': return sa.replaced ? [current(s, sa.replaced)] : []; // as it enters, the old and the new card are the same here; where the replacement put it
+    case 'ReplacedCard': case 'ReplacedNewCard': case 'ReplacedCardLKI': return sa.replaced ? [current(s, sa.replaced)] : []; // as it enters, the old and the new card are the same here; where the replacement put it
     case 'ReplacedSource': return sa.replacing ? [sa.replacing.src] : [];
     case 'ReplacedTarget': return sa.replacing ? [sa.replacing.target] : [];
     case 'ReplacedPlayer': return sa.replacingLife ? [playerRef(sa.replacingLife.seat)] : sa.replacingDraw ? [playerRef(sa.replacingDraw.seat)] : [];
@@ -502,6 +502,7 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'ChosenCard', 'ChosenCardController', 'ChosenPlayer', 'NonRememberedController', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'ThisTargetedController', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'DirectRemembered', 'ParentTargetedController', 'TopOfLibrary', 'Commander', 'Sacrificed', 'Collected', 'Discarded', 'Convoked', 'Enchanted', 'Equipped', 'Player', 'Opponent', 'TriggeredCardOpponent'].map(d => `defined:${d}`));
 support('defined:ExiledCards', 'count:ExiledCards.Amount', 'count:ExiledCards.CardManaCost', 'defined:DiscardedCards', 'count:Enchanted.CardPower', 'count:Enchanted.CardToughness', 'count:Remembered.CardTypes', 'count:TargetedPlayer.Valid');
 support('count:ThisTurnCast.CardManaCost', 'valid:CastSaSource', 'count:PlayerCountOpponents.HasPropertycontrolsCreature', 'count:PlayerCountPlayers.HasPropertycontrolsCreature', 'count:ExiledWith.Colors', 'count:TriggerObjectsCards.CardPower', 'count:TriggerRemembered.CastTotalManaSpent', 'count:FinishedEndOfTurnsThisTurn', 'count:PlayerCountRegisteredOpponents.HasPropertywasDealtCombatDamageThisTurnBy', 'count:PlayerCountDefinedRegistered.HasPropertywasDealtCombatDamageThisTurnBy', 'count:PlayerCountDefinedTriggeredAttackedTarget.HasPropertylifeGTX', 'count:PlayerCount.HasPropertyHasCardsInHand_Card_LE1', 'count:PlayerCountRemembered.Counters', 'count:PlayerCountRememberedOwner.Amount', 'defined:NonTriggeredCardController', 'defined:OppNonRememberedController', 'defined:NextPlayerToYourRight', 'defined:CorrectedSelf', 'valid:TriggeredActivator', 'count:Equipped.CardCounters', 'count:TriggeredCard.CommanderCastFromCommandZone', 'count:CostCountersRemoved', 'valid:TriggeredSources', 'valid:milledThisTurn', 'defined:CardController', 'defined:CardOwner', 'defined:NonTargetedController', 'defined:TriggeredTargets', 'defined:TriggeredSourcesController', 'count:TriggerRemembered.Amount', 'count:RememberedLKI.GreatestCardPower', 'count:Remembered.GreatestCardPower', 'valid:withMoreLandsThanYou', 'count:Revealed.CardManaCost');
+support('count:ReplacedCard.CastTotalManaSpent', 'count:ReplacedCardLKI.CastTotalManaSpent', 'count:CastTotalManaSpent.Snow', 'count:CastTotalManaSpent.Treasure', 'count:CastTotalManaSpent.Artifact');
 support(...['HighestCardsInHand', 'HighestValid', 'HighestLifeTotal'].map(w => `count:PlayerCountDefinedNonTriggeredTarget.${w}`), 'count:PlayerCountDefinedNonTriggeredPlayer.HighestValid', 'count:TriggeredTarget.Valid'); // eval.js: PlayerCount groups of defined players
 support('valid:SharesColorWithOther', 'count:Foretold', 'count:TriggeredSource.Valid', 'count:SVar', 'count:TriggeredAttacker.Valid', 'count:TriggeredObject.Valid', 'count:TriggeredCardLKI.Valid'); // eval.js: any Triggered…$Valid of objects
 support('defined:True', 'defined:DefendingPlayer', 'defined:TriggeredAttackedTarget', 'count:TopOfLibraryCMC', 'count:ChosenCard.CardManaCost', 'count:Revealed.CardPower', 'valid:LostLifeThisTurn', 'valid:attackedYouTheirLastTurn'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
@@ -567,11 +568,13 @@ function countExpr(s, sa, expr) {
 /** For a dies trigger, "its power" is the power it last had on the battlefield (603.10a). */
 const lkiFirst = (s, sa, kind, r) => (kind === 'TriggeredCard' && sa.trig?.CardLKICopy?.[0] != null && s.lki[sa.trig.CardLKICopy[0]] ? sa.trig.CardLKICopy[0] : r);
 
+/** Mana spent to cast it; with a Valid$ only the mana from such sources ("for each mana from a Treasure spent to cast it": manaFrom, game.js). */
+const manaSpent = (s, sa, o, arg) => (arg.trim() ? (o.manaFrom || []).filter(id => valid(s, id, arg.trim(), sa)).length : Object.values(o.spent || {}).reduce((a, b) => a + b, 0));
 const cardStat = (s, sa, refs, stat, arg = '') => {
   const o = refs.map(r => obj(s, r)).find(Boolean);
   if (!o) return 0;
   if (stat === 'CardCounters') { const k = arg.replace(/^\./, '').trim(); return k === 'ALL' ? Object.values(o.counters || {}).reduce((a, b) => a + b, 0) : o.counters?.[k] || 0; }
-  if (stat === 'CastTotalManaSpent') return Object.values(o.spent || {}).reduce((a, b) => a + b, 0); // "TriggeredCard$CastTotalManaSpent"
+  if (stat === 'CastTotalManaSpent') return manaSpent(s, sa, o, arg); // "TriggeredCard$CastTotalManaSpent", "ReplacedCard$CastTotalManaSpent Artifact"
   if (stat === 'AttachedTo') return (o.attachments ?? Object.values(s.objs).filter(a => a.attachedTo === o.id).map(a => a.id)).filter(id => valid(s, id, arg.trim(), sa)).length; // "TriggeredCard$AttachedTo Aura.YouCtrl": the LKI keeps what was attached (Hateful Eidolon)
   if (stat === 'CommanderCastFromCommandZone') return s.cards[o.card]?.tax || 0; // 903.8: casts of that commander from the command zone (Study Hall)
   const c = view(s, o);
@@ -674,7 +677,7 @@ function countBase(s, sa, e) {
       case 'RingTemptedYou': return s.players[sa.ctrl].ring || 0;
       case 'YouDrewThisTurn': return s.players[sa.ctrl].drawn || 0;
       case 'Converge': return Object.keys(obj(s, sa.src)?.spent || {}).filter(c => c !== 'C').length; // converge: colors of mana spent to cast it
-      case 'CastTotalManaSpent': if (arg.trim()) throw new Error(`CastTotalManaSpent ${arg} nicht unterstützt`); return Object.values(obj(s, sa.src)?.spent || {}).reduce((a, b) => a + b, 0);
+      case 'CastTotalManaSpent': return obj(s, sa.src) ? manaSpent(s, sa, obj(s, sa.src), arg) : 0;
       case 'Morbid': { const [a, b] = arg.split('.').filter(Boolean); return amount(s, sa, (thisTurn(s).moved || []).some(([id, from, to]) => from === 'battlefield' && to === 'graveyard' && valid(s, id, 'Creature', sa)) ? a : b); } // "Count$Morbid.1.0": a creature died this turn
       case 'Party': return party(s, sa.ctrl);
       case 'Monarch': { const [a, b] = arg.split('.').filter(Boolean); return s.players[sa.ctrl].monarch ? +a : +b; } // "Count$Monarch.1.0"
@@ -712,7 +715,7 @@ function countBase(s, sa, e) {
   if (kind === 'Targeted' && what === 'Valid') return (sa.targetsFor?.() || []).filter(r => valid(s, r, arg.trim(), sa)).length; // "Targeted$Valid Creature.powerLEY"
   if (kind === 'TargetedByTarget' && what === 'Valid') return [...new Set((sa.targetsFor?.() || []).flatMap(r => Object.values(s.objs[r]?.targets || {}).flat()))].filter(r => !isPlayerRef(r) && valid(s, r, arg.trim(), sa)).length; // what the targeted spell or ability targets (Not of This World)
   if (kind === 'Targeted') return cardStat(s, sa, sa.targetsFor?.() || [], what, arg);
-  if (kind === 'ReplacedCard') return cardStat(s, sa, defined(s, sa, kind), what); // "if its mana value is 4 or less" (Thunderous Velocipede)
+  if (kind === 'ReplacedCard' || kind === 'ReplacedCardLKI') return cardStat(s, sa, defined(s, sa, kind), what, arg); // "if its mana value is 4 or less" (Thunderous Velocipede)
   if (kind === 'TargetedPlayer' && what === 'Counters') { // "TargetedPlayer$Counters.Poison"
     const k = arg.replace(/^\./, '').trim();
     return (sa.targetsFor?.() || []).filter(isPlayerRef).reduce((n, r) => n + ((k === 'Poison' ? s.players[seatOf(r)].poison : s.players[seatOf(r)].counters?.[k.toUpperCase()]) || 0), 0);
@@ -910,4 +913,4 @@ const CONDS = ['ConditionOpponentTurn', 'ConditionOptionalPaid', 'ConditionNotPr
 support(...['trig', 'static', 'api'].flatMap(k => ['CheckSecondSVar', 'SecondSVarCompare', 'CheckThirdSVar', 'ThirdSVarCompare', 'CheckFourthSVar', 'FourthSVarCompare'].map(p => `${k}:*.${p}`)));
 support(...['trig', 'static', 'api'].flatMap(k => [`${k}:*.PresentPlayer`, `${k}:*.PresentPlayer2`]));
 support('valid:ChosenMode#', 'count:TriggerObjectsCurrentCastSpells.Valid', 'valid:OpponentOf', 'valid:NonChosenPlayer', 'trig:*.ActiveZones', 'trig:*.LifeTotal', 'trig:*.LifeAmount', 'static:*.LifeTotal', 'static:*.LifeAmount', 'count:RememberedNumber', 'trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'IsPresent2', 'PresentCompare2', 'PresentZone2'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
-  ...Object.keys(NAMED).map(n => `cond:${n}`), ...FLAGS.flatMap(f => [`trig:*.${f}`, `static:*.${f}`]));
+  ...Object.keys(NAMED).map(n => `cond:${n}`), ...FLAGS.flatMap(f => [`trig:*.${f}`, `static:*.${f}`, `repl:*.${f}`]));
