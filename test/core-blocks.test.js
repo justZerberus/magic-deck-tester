@@ -7668,3 +7668,19 @@ test('TriggeredAttacker$Valid in a Branch: Andúril makes the Spirits attack onl
   assert.deepEqual(spirits('Grizzly Bears'), [2, 0]);
   assert.deepEqual(spirits('Isamaru, Hound of Konda'), [2, 2]);
 });
+
+test('DelayedTrigger AttackingPlayer: All-Out Assault gives an extra combat and untaps your creatures when you next attack', () => {
+  let s = table([{ hand: ['All-Out Assault'], battlefield: ['Grizzly Bears', 'Plains', 'Swamp', ...lands('Mountain', 3)] }, {}], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  s.objs[bears].since = -5;
+  s = act(s, 0, { type: 'cast', id: find(s, 'All-Out Assault') });
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  let attacks = 0;
+  for (let i = 0; i < 60 && s.turn.active === 0; i++) {
+    const q = s.decision?.ask;
+    if (q?.kind === 'attackers') { attacks++; s = answer(s, q.options.some(o => o.id === bears) ? [{ id: bears, target: 'p1' }] : []); if (attacks === 1) { for (let j = 0; j < 4 && (s.decision || s.stack.length); j++) s = s.decision ? answerDefault(s) : pass(s); assert.equal(s.objs[bears].tapped, false, 'untapped when you attacked'); } continue; }
+    s = q ? answerDefault(s) : pass(s);
+  }
+  assert.equal(attacks, 2);
+  assert.equal(s.players[1].life, 34, 'a 3/3 deathtouch Bears hit twice');
+});
