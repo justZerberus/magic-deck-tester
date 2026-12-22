@@ -37,7 +37,7 @@ export function modOf(s, sa, p) {
   if (p.CanBlockAmount != null) m.CanBlockAmount = amount(s, sa, p.CanBlockAmount); // "can block an additional creature each combat" (509.1a)
   if (p.CanBlockAny === 'True') m.CanBlockAny = true;
   for (const k of ['SetColor', 'AddColor']) if (p[k]) m[k] = words(p[k]).flatMap(c => (c === 'All' ? Object.values(COLOR) : c === 'ChosenColor' ? [chosenOf(s, sa).color].filter(Boolean) : COLOR[c] ? [COLOR[c]] : []));
-  for (const k of ['RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveAllAbilities', 'CharacteristicDefining', 'AddAllCreatureTypes'])
+  for (const k of ['RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveArtifactTypes', 'RemoveAllAbilities', 'CharacteristicDefining', 'AddAllCreatureTypes'])
     if (p[k] === 'True') m[k] = true;
   return m;
 }
@@ -61,6 +61,8 @@ function gainedAbilities(s, sa, p) {
 }
 support(...['GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsAbilitiesOfDefined'].map(k => `static:Continuous.${k}`));
 
+const ARTIFACT_TYPES = ['Attraction', 'Blood', 'Bobblehead', 'Book', 'Clue', 'Communicator', 'Contraption', 'Equipment', 'Food', 'Fortification', 'Gold', 'Heartwood', 'Incubator', 'Infinity', 'Junk', 'Lander',
+  'Map', 'Mutagen', 'Powerstone', 'Spacecraft', 'Stone', 'Treasure', 'Vehicle', 'Vibranium']; // 205.3g
 /** 613.1: apply modifications (each {ts, mod}) layer by layer, in timestamp order within a layer (613.7). */
 // shortcut: no dependencies (613.8) and no copy (1) or control (2) layers here, add them with Clone/GainControl statics
 export function applyMods(c, mods, counters) {
@@ -72,6 +74,7 @@ export function applyMods(c, mods, counters) {
     if (m.RemoveType) for (const k of ['types', 'supertypes', 'subtypes']) c[k] = c[k].filter(t => !m.RemoveType.includes(t));
     if (m.RemoveCreatureTypes || m.RemoveSubTypes) c.subtypes = [];
     if (m.RemoveLandTypes) c.subtypes = c.subtypes.filter(t => !isLandType(t)); // 305.7
+    if (m.RemoveArtifactTypes) c.subtypes = c.subtypes.filter(t => !ARTIFACT_TYPES.includes(t)); // Swift Reconfiguration: no longer Equipment
     if (m.AddAllCreatureTypes) c.subtypes = [...new Set([...c.subtypes, ...creatureTypes()])]; // "is every creature type" (as changeling, 702.73a)
     for (const w of m.AddType || []) {
       if (w === 'AllBasicLandType') c.subtypes.push(...BASIC_TYPES.filter(t => !c.subtypes.includes(t)));
@@ -279,7 +282,7 @@ export function maxHandSize(s, seat) {
 
 support('static:Continuous.CanBlockAmount', 'static:Continuous.CanBlockAny');
 support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 'EffectZone', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness',
-  'AddKeyword', 'RemoveKeyword', 'CantHaveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes',
+  'AddKeyword', 'RemoveKeyword', 'CantHaveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveArtifactTypes',
   'RemoveAllAbilities', 'CharacteristicDefining', 'SetName', 'AddHiddenKeyword', 'AdjustLandPlays', 'SetMaxHandSize', 'RaiseMaxHandSize', 'AddAllCreatureTypes', 'AddSVar', 'AddAbility', 'AddTrigger', 'AddReplacementEffect', 'AddStaticAbility', 'RemoveType', 'Goad'].map(p => `static:Continuous.${p}`),
   'static:*.EffectZone');
 

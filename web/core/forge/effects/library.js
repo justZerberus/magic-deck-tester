@@ -47,7 +47,7 @@ effect('Surveil', ['Amount', 'Defined'], (s, sa, p) => { // 701.25a
 /** Who exiles with Dig (DefinedExiler$ ReplacedPlayer, Shared Fate), you by default. ForceReveal$ (who looks) changes nothing here: Dig shows the cards to nobody in particular. */
 const exiler = (s, sa, p) => { const r = p.DefinedExiler ? defined(s, sa, p.DefinedExiler).find(isPlayerRef) : null; return r != null ? seatOf(r) : sa.ctrl; };
 effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
-  'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed'], (s, sa, p) => dig(s, sa, p));
+  'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'DestZone2Optional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed'], (s, sa, p) => dig(s, sa, p));
 /** "You may put a creature card and/or a land card from among them into your hand": at most one card for each ChangeValid$ part; each player picks their own. */
 effect('DigMultiple', ['DigNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Reveal', 'Defined', 'Optional', 'RestRandomOrder', 'SourceZone'], (s, sa, p) => dig(s, sa, p, true));
 const assignable = (s, sa, ids, parts) => !ids.length || parts.some((v, i) => valid(s, ids[0], v, sa) && assignable(s, sa, ids.slice(1), parts.filter((_, j) => j !== i)));
@@ -78,6 +78,7 @@ function dig(s, sa, p, multi = false) {
     if (p.RememberChanged || p.RememberMovedToZone === '1') sa.remembered.push(...moved);
     if (p.Imprint && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...moved);
     const rest = cards.filter(id => !pick.includes(id)), dest2 = ZONES[p.DestinationZone2 || 'Library'];
+    if (dest2 !== 'library' && p.DestZone2Optional === 'True' && rest.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, rest)}: ${p.DestinationZone2 === 'Graveyard' ? 'auf den Friedhof legen' : 'bewegen'}?`, default: true })) continue; // "otherwise, you may put it into your graveyard" (Nylea)
     if (dest2 !== 'library') { for (const id of rest) { const o = move(s, id, dest2, { by: sa.src }); if (o && p.RememberMovedToZone === '2') sa.remembered.push(o.id); } continue; }
     if (p.RememberMovedToZone === '2') sa.remembered.push(...rest); // Kenessos: the card left on top may go to the bottom
     const where = (p.LibraryPosition2 ?? '-1') === '-1' ? 'bottom' : 'top';

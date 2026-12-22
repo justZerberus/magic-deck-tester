@@ -6860,3 +6860,22 @@ test('blocks: NoCleanupDamage (Ancient Adamantoise keeps its damage)', () => {
   assert.equal(s.objs[find(s, 'Ancient Adamantoise')].damage, 5);
   assert.equal(s.objs[find(s, 'Grizzly Bears')].damage, 0);
 });
+
+test('blocks: Dig DestZone2Optional (Nylea), Animate RememberAnimated (Rise and Shine), RemoveArtifactTypes (Swift Reconfiguration)', () => {
+  let s = table([{ battlefield: ['Nylea, Keen-Eyed', ...lands('Forest', 3)], library: ['Island', 'Forest'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'activate', id: find(s, 'Nylea, Keen-Eyed'), ab: legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Nylea, Keen-Eyed')).ab });
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' && /Friedhof/.test(s.decision.ask.prompt) ? answer(s, false) : answerDefault(s)) : pass(s);
+  assert.equal(ch(s, s.objs[s.players[0].library[0]]).name, 'Island', 'kept on top');
+
+  s = table([{ battlefield: ['Sol Ring', 'Island', 'Island'], hand: ['Rise and Shine'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Rise and Shine') });
+  s = drain(s);
+  const r = ch(s, s.objs[find(s, 'Sol Ring')]);
+  assert.ok(r.types.includes('Creature') && r.p === 4 && r.t === 4);
+
+  s = table([{ battlefield: ['Bonesplitter', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  attach(s, find(s, 'Bonesplitter'), find(s, 'Grizzly Bears'));
+  s.effects.push({ ts: s.ts++, ids: [find(s, 'Bonesplitter')], mod: { RemoveCardTypes: 'True', RemoveArtifactTypes: 'True', AddType: ['Artifact', 'Vehicle'] }, until: 'never' });
+  const c = ch(s, s.objs[find(s, 'Bonesplitter')]);
+  assert.ok(c.subtypes.includes('Vehicle') && !c.subtypes.includes('Equipment'));
+});

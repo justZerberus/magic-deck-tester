@@ -33,7 +33,7 @@ function animate(s, sa, p, ids) {
   if (p.LeaveBattlefield === 'Exile') for (const id of ids) s.objs[id].exileOnLeave = true; // "exile it if it would leave the battlefield" (Whip of Erebos)
   atEOT(s, sa, p.AtEOT, ids);
 }
-effect('Animate', ['Defined', ...ANIMATE], (s, sa, p) => animate(s, sa, p, affectedObjects(s, sa, p, 'Self')));
+effect('Animate', ['Defined', 'RememberAnimated', ...ANIMATE], (s, sa, p) => { const ids = affectedObjects(s, sa, p, 'Self'); animate(s, sa, p, ids); if (p.RememberAnimated) sa.remembered.push(...ids.filter(id => s.objs[id]?.zone === 'battlefield')); }); // Rise and Shine
 effect('AnimateAll', ['ValidCards', 'Defined', ...ANIMATE], (s, sa, p) => animate(s, sa, p, allValid(s, sa, p)));
 
 // --- Effect: an object in the command zone that carries static abilities (Forge "Effect") ----------------------------
