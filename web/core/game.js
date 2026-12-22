@@ -786,6 +786,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   for (const c of extraCosts(s, seat, so.ability ? src : so.id, { spell: !so.ability, params: root ?? {}, targets: Object.values(so.targets).flat() })) parts = withCost(parts, c); // 601.2f
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;
+  if (sa.costMana) so.costMana = sa.costMana;
   if (sa.discarded) so.discarded = sa.discarded;
   if (sa.exiled) so.exiled = sa.exiled;
   if (sa.tapped) so.tapped = sa.tapped;
@@ -1380,6 +1381,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   if (!canPay(s, seat, parts, src, spell)) throw new Illegal(`${label}: Kosten können nicht bezahlt werden.`);
   const mana = [...withX(manaOf(parts), x), ...waterbend(s, seat, parts, { src, x, label, sa })];
   const spent = mana.length ? payMana(s, seat, convertMana(s, seat, payCtx(src, spell, parts), mana), tapsSelf(parts) && src != null ? [src] : [], label, payCtx(src, spell, parts)) : null;
+  if (spent && sa) sa.costMana = spent; // "note the type of mana spent to pay this activation cost" (Jeweled Amulet)
   if (spent && spell != null && s.objs[spell]) { const so = s.objs[spell]; so.spent ||= {}; for (const [c, n] of Object.entries(spent)) so.spent[c] = (so.spent[c] || 0) + n; } // "mana spent to cast it"
   if (spent && spell != null) { // 700.14 expend: mana spent this turn to cast spells, before and after this cost
     const ex = thisTurn(s).expended ||= {}, before = ex[seat] || 0;

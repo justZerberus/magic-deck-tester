@@ -27,6 +27,7 @@ export function produced(s, seat, p, chosen = null) {
   const v = (p.Produced || '').trim();
   const list = w => (w === 'Any' ? COLORS : w === 'ColorIdentity' ? identity(s, seat) : w.split(/\s+/));
   if (v === 'Chosen' || v === 'ChosenColor') { const c = chosen?.color; return c ? [Array(amt).fill(c)] : []; } // "add one mana of the chosen color"
+  if (v === 'Special LastNotedType') { const c = chosen?.noted; return c ? [Array(amt).fill(c)] : []; } // Jeweled Amulet
   if (v.startsWith('Combo ')) return combos(list(v.slice(6)), amt);
   let opts;
   if (v === 'Any') opts = COLORS.map(c => [c]);

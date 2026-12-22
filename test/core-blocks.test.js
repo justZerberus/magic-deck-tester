@@ -7870,3 +7870,18 @@ test('ChangeZone StaticEffectCheckSVar: Dance of the Manse animates the returned
   const big = dance(6);
   assert.ok(big.types.includes('Creature') && big.p === 4, 'X = 6: a 4/4 creature');
 });
+
+test('PutCounter RememberCostMana and Produced Special LastNotedType: Jeweled Amulet stores green mana for later', () => {
+  let s = table([{ battlefield: ['Jeweled Amulet', 'Forest'], hand: ['Llanowar Elves'] }, {}], { step: 'main1' });
+  const am = find(s, 'Jeweled Amulet');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === am && a.ab === 'A0'));
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[am].counters.CHARGE, 1);
+  s.objs[am].tapped = false;
+  s = act(s, 0, legalActions(s, 0).find(a => a.id === am && a.ab === 'A1')); // a counter cost: activated by hand, into the pool
+  assert.equal(s.players[0].pool.G, 1, 'one green mana');
+  assert.ok(!s.objs[am].counters.CHARGE, 'the counter was removed');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Llanowar Elves', 'hand') });
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Llanowar Elves'), 'the noted green paid for the Elves');
+});
