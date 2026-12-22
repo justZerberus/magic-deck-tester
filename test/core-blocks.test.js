@@ -6629,3 +6629,25 @@ test('blocks: Protection Choices CardType (Pippin: protection from the card type
   assert.ok(bears.keywords.includes('Protection from Sorcery'));
   assert.ok(protectedFrom(s, bears, { types: ['Sorcery'], colors: ['R'] }) && !protectedFrom(s, bears, { types: ['Instant'], colors: ['R'] }));
 });
+
+test('blocks: TokenBlocking (Brimaz blocks: a Cat Soldier enters blocking that creature, 509.3b)', () => {
+  let s = table([{ battlefield: ['Hill Giant'] }, { battlefield: ['Brimaz, King of Oreskos'] }], { step: 'main1' });
+  s.objs[find(s, 'Hill Giant')].since = 0;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Hill Giant'), target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Brimaz, King of Oreskos'), attacker: find(s, 'Hill Giant') }]);
+  for (let i = 0; i < 30 && s.turn.step !== 'damage'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  const cat = s.battlefield.find(id => ch(s, s.objs[id]).name === 'Cat Soldier');
+  assert.ok(cat != null);
+  assert.ok(s.combat.attackers[find(s, 'Hill Giant')].blockers.includes(cat));
+});
+
+test('blocks: CanAttackDefender ValidAttacked (Weathered Sentinels attacks only players who attacked you during their last turn)', () => {
+  let s = table([{ battlefield: ['Weathered Sentinels'] }, { battlefield: ['Grizzly Bears'] }, {}], { active: 1, step: 'main1' });
+  for (const id of s.battlefield) s.objs[id].since = 0;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p0' }]);
+  while (!(s.decision?.ask.kind === 'attackers' && s.decision.ask.seat === 0)) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision.ask.options.find(o => o.id === find(s, 'Weathered Sentinels')).targets, ['p1']);
+});

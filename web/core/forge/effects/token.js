@@ -3,13 +3,13 @@ import { effect, affectedObjects, atEOT, lasting, paramsOf } from '../ability.js
 import { amount, defined, valid } from '../eval.js';
 import { createTokens, seatOf, isPlayerRef, attach, playerRef, addCounters } from '../../ops.js';
 import { modOf } from '../../statics.js';
-import { enterAttacking } from '../../combat.js';
+import { enterAttacking, enterBlocking } from '../../combat.js';
 import { obj } from '../../zones.js';
 import { ask } from '../../ask.js';
 import { ch, is, living } from '../../state.js';
 
 effect('Token', ['TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'ImprintTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
-  'TokenAttacking', 'AtEOT', 'AttachedTo', 'RememberOriginalTokens'], (s, sa, p) => {
+  'TokenAttacking', 'AtEOT', 'AttachedTo', 'RememberOriginalTokens', 'TokenBlocking'], (s, sa, p) => {
   const n = amount(s, sa, p.TokenAmount ?? 1);
   const owners = p.TokenOwner ? defined(s, sa, p.TokenOwner).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
   const made = [];
@@ -32,6 +32,7 @@ function created(s, sa, p, made) {
     if (p.ImprintTokens && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(id); // "when that token leaves the battlefield" (Ugin, the Ineffable)
     if (p.TokenAttacking && p.TokenAttacking !== 'False') // 508.4: attacking the given player, else what the source attacks
       enterAttacking(s, id, s.objs[id].ctrl, p.TokenAttacking === 'True' ? s.combat?.attackers[sa.src]?.target : defined(s, sa, p.TokenAttacking)[0]);
+    if (p.TokenBlocking) enterBlocking(s, id, defined(s, sa, p.TokenBlocking)[0]); // "that's blocking that creature" (Brimaz)
   }
   if (p.PumpKeywords) s.effects.push({ ts: s.ts++, ids: made, mod: modOf(s, sa, { AddKeyword: p.PumpKeywords }), ...lasting(s, sa, p.PumpDuration) });
   atEOT(s, sa, p.AtEOT, made); // 603.7

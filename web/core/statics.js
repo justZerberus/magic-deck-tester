@@ -198,9 +198,11 @@ export function blockerLimits(s, a) {
 }
 support('static:MinMaxBlocker', ...['ValidCard', 'Min', 'Max'].map(p => `static:MinMaxBlocker.${p}`));
 
-/** 702.3b: "can attack as though it didn't have defender" (CanAttackDefender). */
-export const attacksDespiteDefender = (s, id) => activeStatics(s, 'CanAttackDefender').some(({ st, sa }) => { try { return !st.ValidCard || valid(s, id, st.ValidCard, sa); } catch { return false; } });
-support('static:CanAttackDefender', 'static:CanAttackDefender.ValidCard');
+/** 702.3b: "can attack as though it didn't have defender" (CanAttackDefender); with a target: may it attack that one ("players who attacked you", ValidAttacked). */
+export const attacksDespiteDefender = (s, id, target) => activeStatics(s, 'CanAttackDefender').some(({ st, sa }) => {
+  try { return (!st.ValidCard || valid(s, id, st.ValidCard, sa)) && (target == null || !st.ValidAttacked || valid(s, target, st.ValidAttacked, sa)); } catch { return false; }
+});
+support('static:CanAttackDefender', 'static:CanAttackDefender.ValidCard', 'static:CanAttackDefender.ValidAttacked');
 
 /** 510.1a: the combat damage a creature assigns: its power, or its toughness ("assigns combat damage equal to its toughness", CombatDamageToughness). */
 export function combatPower(s, id) {

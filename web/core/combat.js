@@ -27,6 +27,16 @@ const attackTargets = (s, a) => [...opponents(s, a).map(playerRef),
   ...s.battlefield.filter(id => { const o = s.objs[id], c = ch(s, o); return is(c, 'Battle') ? (o.protector ?? o.ctrl) !== a : o.ctrl !== a && is(c, 'Planeswalker'); })]; // 310.9b: not by its protector; a Siege by its controller
 
 /** 508.4: a creature put onto the battlefield attacking; its controller chooses what it attacks. It was never declared (no "attacks" triggers). */
+/** A creature put onto the battlefield blocking (509.3b); 506.3e: only if that creature attacks its controller, their planeswalker or battle. */
+export function enterBlocking(s, id, attacker) {
+  const a = s.combat?.attackers[attacker];
+  if (!a || defenderOf(s, a.target) !== s.objs[id]?.ctrl) return;
+  s.combat.blockers[id] ??= +attacker;
+  a.blockers.push(+id);
+  a.blocked = true;
+  s.events.push({ type: 'Blocks', blocker: +id, attacker: +attacker });
+}
+
 export function enterAttacking(s, id, seat, prefer, same = false) {
   if (!s.combat || s.turn.active !== seat) return;
   const targets = attackTargets(s, seat);
@@ -59,7 +69,7 @@ export function declareAttackers(s) {
   const { cands, must, max, caps } = readOnly(s, () => { // reading only: characteristics once for all candidates
     const all = attackTargets(s, a);
     const cands = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === a && canAttack(s, o))
-      .map(o => ({ id: o.id, targets: goadTargets(s, o.id, all.filter(t => !cantAttack(s, o.id, t))) })).filter(x => x.targets.length); // 508.1c restrictions
+      .map(o => ({ id: o.id, targets: goadTargets(s, o.id, all.filter(t => !cantAttack(s, o.id, t) && (!hasKw(ch(s, o), 'Defender') || attacksDespiteDefender(s, o.id, t)))) })).filter(x => x.targets.length); // 508.1c restrictions
     const must = cands.filter(x => mustAttack(s, x.id)).map(x => x.id); // 508.1d: requirements, as many as possible
     const max = most(s, 'AttackRestrict', 'MaxAttackers'); // 508.1c "no more than one creature can attack each combat"
     // shortcut: per-defender caps are not weighed against attack requirements (508.1d); upgrade if a must-attack creature meets Crawlspace
