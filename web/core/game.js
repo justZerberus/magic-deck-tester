@@ -715,7 +715,18 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
       const fit = [];
       for (const o of opts) if (fit.length < max && (!costly || canPay(s, seat, total([...fit, o.i]), src, so.id))) fit.push(o.i); // as many modes as can be paid, in order
       if (costly && fit.length < min) throw new Illegal('Keine bezahlbare Kombination von Modi.');
-      if (root.CanRepeatModes === 'True' && !costly) so.modes = repeatModes(s, seat, 'Modus wählen', opts, n).map(i => choices[i]); // 700.2d
+      if (root.Pawprint) { // 700.2i: modes worth up to N pawprints; the same mode more than once (700.2d)
+        const paw = i => +(paramsOf(face, choices[i])?.Pawprint || 1);
+        let left = amount(s, sa0, root.Pawprint);
+        so.modes = [];
+        for (let fit; left > 0 && (fit = opts.filter(o => paw(o.i) <= left)).length;) {
+          const [i] = ask(s, { seat, kind: 'mode', prompt: `Modus wählen (noch ${left} 🐾)`, options: fit.map(o => ({ ...o, label: `${'🐾'.repeat(paw(o.i))} ${o.label}` })), min: 0, max: 1, default: [fit[0].i] });
+          if (i == null) break;
+          so.modes.push(choices[i]); left -= paw(i);
+        }
+        so.modes.sort((a, b) => choices.indexOf(a) - choices.indexOf(b)); // 608.2c: in the order written
+      }
+      else if (root.CanRepeatModes === 'True' && !costly) so.modes = repeatModes(s, seat, 'Modus wählen', opts, n).map(i => choices[i]); // 700.2d
       else so.modes = ask(s, { seat, kind: 'mode', prompt: 'Modus wählen', options: opts.map(o => (modeCost(o.i) ? { ...o, label: `+${costLabel(modeCost(o.i))}: ${o.label}` } : o)), min, max, default: fit,
         ...(costly && { validate: v => (canPay(s, seat, total(v), src, so.id) ? null : 'Diese Modi sind nicht bezahlbar') }) }).map(i => choices[i]);
       if (costly) parts = total(so.modes.map(c => choices.indexOf(c)));
@@ -868,7 +879,7 @@ function lifeFor(s, seat, parts) {
   const colors = playerKeywords(s, seat).filter(k => k.startsWith('PayLifeInsteadOf:')).map(k => k.split(':')[1]);
   return colors.length ? parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(x => (colors.includes(x) ? `${x}/P` : x)) } : p)) : parts;
 }
-support('kw:PayLifeInsteadOf', 'kw:MayFlashSac', 'kw:MayFlashCost', 'kw:Phasing');
+support('kw:PayLifeInsteadOf', 'kw:MayFlashSac', 'kw:MayFlashCost', 'kw:Phasing', 'api:*.Pawprint');
 
 /** 702.193a, b: a power-up ability costs less by the permanent's mana cost the turn it entered: each colored symbol pays the same symbol, the rest generic mana (118.7). */
 function powerUp(s, o, x, parts) {

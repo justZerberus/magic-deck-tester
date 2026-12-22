@@ -5337,3 +5337,17 @@ test('blocks: "whenever you put one or more counters on a permanent or player" (
   assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.P1P1, 1);
   assert.equal(s.players[0].hand.length, 1, 'a counter on a creature you don\'t control: draw');
 });
+
+test('blocks: pawprint modes (700.2i; Season of Gathering): up to five {P} worth, a mode more than once, done in the order written', () => {
+  let s = table([{ hand: ['Season of Gathering'], battlefield: ['Grizzly Bears', ...lands('Forest', 6)], library: lands('Island', 6) }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Season of Gathering') });
+  assert.match(s.decision.ask.prompt, /noch 5/);
+  s = answer(s, [2]); // draw (3 pawprints)
+  assert.deepEqual(s.decision.ask.options.map(o => o.i), [0, 1], 'two left: the 3-pawprint mode is gone');
+  s = answer(s, [0]);
+  s = answer(s, [0]);
+  s = drain(s);
+  const bears = s.objs[find(s, 'Grizzly Bears')];
+  assert.equal(bears.counters.P1P1, 2, 'the counter mode twice');
+  assert.equal(s.players[0].hand.length, 4, 'then draw 4: the counters came first');
+});
