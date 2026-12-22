@@ -260,6 +260,10 @@ function AskDialog({ v, send, hide, onCard }) {
 // ---------------------------------------------------------------------------------------------------------------
 // Card details with what you can do with it now (from v.actions)
 
+const TYPE_COUNT = [['Creature', 'Kreaturen'], ['Land', 'Länder'], ['Instant', 'Spontanzauber'], ['Sorcery', 'Hexereien'], ['Artifact', 'Artefakte'], ['Enchantment', 'Verzauberungen'], ['Planeswalker', 'Planeswalker'], ['Battle', 'Schlachten']];
+/** "Kreaturen 3 · Länder 2": a card with two types counts for both (an artifact creature); face-down cards as „verdeckt“. */
+const typeCounts = (v, ids) => [...TYPE_COUNT.map(([t, label]) => [label, ids.filter(id => v.objs[id]?.ch?.types?.includes(t)).length]), ['verdeckt', ids.filter(id => !v.objs[id]?.ch?.types?.length).length]]
+  .filter(([, n]) => n).map(([label, n]) => `${label} ${n}`).join(' · ');
 const ZONES = { battlefield: 'Schlachtfeld', hand: 'Hand', graveyard: 'Friedhof', exile: 'Exil', command: 'Kommandozone', stack: 'Stapel', library: 'Bibliothek' };
 
 const MOVES = [['hand', 'Hand'], ['battlefield', 'Schlachtfeld'], ['graveyard', 'Friedhof'], ['exile', 'Exil'], ['library', 'Bibliothek oben'], ['bottom', 'Bibliothek unten']];
@@ -479,6 +483,7 @@ export function Board({ v, send, onExit, onRestart, bots }) {
     </footer>
 
     ${zone && html`<${Modal} title=${`${zone.title} (${zone.ids.length})`} close=${() => setZone(null)} wide>
+      ${zone.ids.length > 0 && html`<p class="muted small">${typeCounts(v, zone.ids)}</p>`}
       <div class="grid">${zone.ids.map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${id => { setZone(null); setSheet(id); }} sel=${v.actions.some(a => same(a.id, id))} />`)}</div></${Modal}>`}
     ${menu && html`<${Modal} title="Menü" close=${() => setMenu(false)}><div class="actions">
       <button onClick=${() => { setMenu(false); setLog(true); }}>Protokoll</button>
