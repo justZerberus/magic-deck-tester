@@ -99,9 +99,11 @@ function Choose({ v, q, answer }) {
   const on = r => sel.some(x => same(x, r));
   const players = q.options.filter(isP), objs = q.options.filter(r => !isP(r));
   const reveal = (q.reveal || []).filter(r => !q.options.some(x => same(x, r)));
+  const atk = q.card != null && Object.values(v.combat?.attackers || {}), n = r => atk.filter(a => same(a.target, r)).length; // entering attacking: who is attacked so far
   return html`
+    ${q.card != null && v.objs[q.card] && html`<div class="grid"><${CardView} v=${v} id=${q.card} /></div><p class="muted small">⚔ = so viele Kreaturen greifen diesen Spieler schon an.</p>`}
     ${players.length > 0 && html`<div class="row">${players.map(r => html`<button class=${on(r) ? 'sel' : ''} onClick=${() => setSel(toggle(sel, r, q.max))}>
-      ${nameOf(v, r)} (❤ ${v.players[+r.slice(1)].life})</button>`)}</div>`}
+      ${nameOf(v, r)} (❤ ${v.players[+r.slice(1)].life}${atk ? ` · ⚔ ${n(r)}` : ''})</button>`)}</div>`}
     <div class="grid">${objs.map(r => html`<${CardView} key=${r} v=${v} id=${r} sel=${on(r)} onClick=${() => setSel(toggle(sel, r, q.max))} />`)}</div>
     ${reveal.length > 0 && html`<h3>Aufgedeckt</h3><div class="grid">${reveal.map(r => html`<${CardView} key=${r} v=${v} id=${r} />`)}</div>`}
     <${Confirm} ok=${sel.length >= q.min && sel.length <= q.max} onClick=${() => answer(sel)}>Bestätigen (${sel.length}${q.max > 1 ? ` von ${q.min < q.max ? `${q.min}–` : ''}${q.max}` : ''})</${Confirm}>

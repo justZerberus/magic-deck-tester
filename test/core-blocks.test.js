@@ -6918,3 +6918,10 @@ test('user report: characteristic-defining P/T works in every zone (Cruel Somnop
   const c = ch(s, s.objs[find(s, 'Cruel Somnophage', 'battlefield')]);
   assert.deepEqual([c.p, c.t], [3, 3], 'creature cards in all graveyards');
 });
+
+test('user report: The Water Crystal adds four to a kicked Maddening Cacophony too (could not reproduce)', () => {
+  let s = table([{ battlefield: ['The Water Crystal', ...lands('Island', 6)], hand: ['Maddening Cacophony'] }, { library: lands('Forest', 40) }, { library: lands('Forest', 31) }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Maddening Cacophony') });
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  assert.deepEqual([1, 2].map(i => s.players[i].graveyard.length), [24, 20], 'half rounded up, plus four');
+});
