@@ -72,6 +72,8 @@ export function apnap(s, from = s.turn.active) {
   return out;
 }
 export const nextSeat = (s, seat) => apnap(s, (seat + 1) % s.players.length)[0];
+/** The next living player to the left (turn order, as Forge) or to the right. */
+export const seatInDirection = (s, seat, dir) => { const n = s.players.length; for (let k = 1; k < n; k++) { const x = (seat + (dir === 'Right' ? -k : k) + n * n) % n; if (!s.players[x].lost) return x; } return seat; };
 export const opponents = (s, seat) => living(s).filter(p => p !== seat);
 export const log = (s, text) => { s.log.push(text); if (s.log.length > 300) s.log.splice(0, s.log.length - 300); };
 

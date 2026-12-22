@@ -1,6 +1,6 @@
 // Static abilities (604) and the layer system (613): Forge S: lines and continuous effects from resolved abilities.
 // ch() in state.js calls applyLayers for objects on the battlefield.
-import { layers, ch, thisTurn, is, sick, hasKw } from './state.js';
+import { layers, ch, thisTurn, is, sick, hasKw, seatInDirection } from './state.js';
 import { def, isLandType, creatureTypes } from './db.js';
 import { amount, valid, defined, conditionsHold, chosenOf, ZONES } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
@@ -488,6 +488,10 @@ export const cantAttack = (s, id, target) => activeStatics(s, 'CantAttack').some
   try {
     if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) return false;
     if (st.Target && !valid(s, target, st.Target, sa)) return false;
+    if (st.DefenderNotNearestToYouInChosenDirection === 'True') { // Pramikon: only the nearest opponent in the chosen direction (and their planeswalkers)
+      const dir = obj(s, sa.src)?.chosen?.direction, c = s.objs[id].ctrl, d = isPlayerRef(target) ? seatOf(target) : s.objs[target].protector ?? s.objs[target].ctrl;
+      return !!dir && d !== seatInDirection(s, c, dir);
+    }
     return !(st.UnlessDefender && defenderHas(s, isPlayerRef(target) ? seatOf(target) : s.objs[target].protector ?? s.objs[target].ctrl, st.UnlessDefender, sa));
   } catch { return false; } // unsupported part: no restriction
 });
@@ -563,7 +567,7 @@ export const mustAttackRefs = (s, id) => activeStatics(s, 'MustAttack').filter((
   .map(({ st, sa }) => (/^(Player|Opponent)\b/.test(st.MustAttack) ? s.players.filter(p => !p.lost).map(p => playerRef(p.seat)).filter(r => valid(s, r, st.MustAttack, sa)) : defined(s, sa, st.MustAttack)).map(String));
 export const mustAttack = (s, id) => goadedBy(s, id).length > 0 || s.objs[id]?.attacksIfAble != null || activeStatics(s, 'MustAttack').some(({ st, sa }) => valid(s, id, st.ValidCreature, sa)); // 701.15b
 
-support('static:CantAttack', ...['ValidCard', 'Target', 'UnlessDefender'].map(p => `static:CantAttack.${p}`), 'static:CantBeCast', ...['ValidCard', 'Caster', 'Origin', 'Phases', 'cmcGT', 'NumLimitEachTurn', 'OnlySorcerySpeed'].map(p => `static:CantBeCast.${p}`),
+support('static:CantAttack', ...['ValidCard', 'Target', 'UnlessDefender', 'DefenderNotNearestToYouInChosenDirection'].map(p => `static:CantAttack.${p}`), 'static:CantBeCast', ...['ValidCard', 'Caster', 'Origin', 'Phases', 'cmcGT', 'NumLimitEachTurn', 'OnlySorcerySpeed'].map(p => `static:CantBeCast.${p}`),
   'static:RaiseCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:RaiseCost.${p}`));
 support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:ReduceCost.${p}`),
   'static:Continuous.MayPlay', 'static:Continuous.ValidSA', 'static:Continuous.MayPlayPlayer', 'static:Continuous.EffectZone', 'static:CastWithFlash', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),

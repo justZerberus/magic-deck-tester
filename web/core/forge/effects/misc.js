@@ -6,7 +6,7 @@ import { amount, valid, defined, CMP, hasSubtype, chosenOf, ZONES, conditionsHol
 import { svarParams } from '../parse.js';
 import { createTokens, addCounters, addPoison, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
-import { ch, is, log, newObj, opponents, living, apnap, nextSeat, STEPS, thisTurn } from '../../state.js';
+import { ch, is, log, newObj, opponents, living, apnap, nextSeat, seatInDirection, STEPS, thisTurn } from '../../state.js';
 import { leave } from '../../sba.js';
 import { phaseOut, phaseInObj, removeFromCombat, move, vanish, hooks as zoneHooks } from '../../zones.js';
 import { enterAttacking, attackTargets } from '../../combat.js';
@@ -104,10 +104,21 @@ effect('ExchangeControl', ['Defined', 'CantFizzle', 'RememberExchanged'], (s, sa
 
 // "Each player gains control of all creatures they own" (Homeward Path)
 effect('GainControlVariant', ['AllValid', 'ChangeController'], (s, sa, p) => {
-  if (p.ChangeController !== 'CardOwner') throw new Error(`ChangeController ${p.ChangeController} nicht unterstützt`);
-  for (const id of s.battlefield.filter(x => valid(s, x, p.AllValid || 'Card', sa))) gainControl(s, sa, {}, id, s.objs[id].owner);
+  const all = s.battlefield.filter(x => valid(s, x, p.AllValid || 'Card', sa)), dir = chosenOf(s, sa).direction || 'Left';
+  const back = seat => seatInDirection(s, seat, dir === 'Left' ? 'Right' : 'Left'); // the player whose next player in that direction is seat
+  if (p.ChangeController === 'CardOwner') for (const id of all) gainControl(s, sa, {}, id, s.objs[id].owner);
+  else if (p.ChangeController === 'NextPlayerInChosenDirection') { // Aminatou: each player gains control of what the next player controls
+    for (const [id, to] of all.map(id => [id, back(s.objs[id].ctrl)])) gainControl(s, sa, {}, id, to);
+  } else if (p.ChangeController === 'ChooseNextPlayerInChosenDirection') { // Order of Succession: starting with you, each chooses one of the next player's creatures
+    const picks = [];
+    for (let seat = sa.ctrl, k = 0; k < living(s).length; k++, seat = seatInDirection(s, seat, dir)) {
+      const next = seatInDirection(s, seat, dir), opts = all.filter(id => s.objs[id].ctrl === next);
+      if (next !== seat && opts.length) picks.push([ask(s, { seat, kind: 'choose', prompt: `Kreatur von ${s.players[next].name} wählen`, options: opts, min: 1, max: 1, default: [opts[0]] })[0], seat]);
+    }
+    for (const [id, to] of picks) gainControl(s, sa, {}, id, to);
+  } else throw new Error(`ChangeController ${p.ChangeController} nicht unterstützt`);
 });
-support('changecontroller:CardOwner');
+support('changecontroller:CardOwner', 'changecontroller:NextPlayerInChosenDirection', 'changecontroller:ChooseNextPlayerInChosenDirection');
 
 function gainControl(s, sa, p, id, to) {
   {
@@ -1037,6 +1048,13 @@ effect('UnlockDoor', ['Mode', 'Choices'], (s, sa, p) => {
   const [id] = rooms.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Welchen Raum aufschließen?', options: rooms, min: 1, max: 1, default: [rooms[0]] }) : rooms;
   if (id == null) return;
   const o = s.objs[id], doors = o.face === 3 ? [0, 1] : [1 - o.face];
-  const door = doors.length > 1 ? doors[ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Welche Tür?', options: doors.map(d => def(o.def).faces[d].name), default: 0 })] : doors[0];
+  const door = doors.length > 1 ? doors[ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Welche Tür?', options: doors.map((d, i) => ({ i, label: def(o.def).faces[d].name })), min: 1, max: 1, default: [0] })[0]] : doors[0];
   hooks.unlockDoor(s, sa.ctrl, o, door);
+});
+
+/** "Choose left or right" (Aminatou, Pramikon, Mystic Barrier); left is the next player in turn order. */
+effect('ChooseDirection', [], (s, sa, p) => {
+  const dir = ['Left', 'Right'][ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Richtung wählen', options: [{ i: 0, label: 'Links (Zugreihenfolge)' }, { i: 1, label: 'Rechts' }], min: 1, max: 1, default: [0] })[0]];
+  setChosen(s, sa, 'direction', dir);
+  log(s, `${s.players[sa.ctrl].name} wählt ${dir === 'Left' ? 'links' : 'rechts'}`);
 });

@@ -8336,3 +8336,22 @@ test('UnlockDoor effect, FullyUnlocked: Ghostly Dancers unlocks a locked door of
   assert.equal(s.objs[room].face, 2, 'fully unlocked');
   assert.ok(s.battlefield.some(id => s.objs[id].token && ch(s, s.objs[id]).subtypes.includes('Spirit')), 'Eerie: fully unlocking a Room makes a Spirit');
 });
+
+test('ChooseDirection, NextPlayerInChosenDirection: Aminatou\'s ultimate passes nonland permanents to the left', () => {
+  let s = table([{ battlefield: ['Aminatou, the Fateshifter', 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }, { battlefield: ['Llanowar Elves', 'Forest'] }], { step: 'main1' });
+  const am = find(s, 'Aminatou, the Fateshifter');
+  s.objs[am].counters = { LOYALTY: 6 };
+  s = act(s, 0, { type: 'activate', id: am, ab: 'A2' });
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const ctrl = n => s.objs[find(s, n)].ctrl;
+  assert.deepEqual(['Hill Giant', 'Llanowar Elves', 'Grizzly Bears', 'Forest'].map(ctrl), [0, 1, 2, 2]);
+  assert.equal(s.objs[am]?.ctrl ?? 0, 0);
+});
+
+test('CantAttack DefenderNotNearestToYouInChosenDirection: with Pramikon (left) each player may attack only the next opponent to the left', () => {
+  let s = table([{ hand: ['Pramikon, Sky Rampart'], battlefield: lands('Island', 2).concat(['Plains', 'Mountain', 'Forest']) }, { battlefield: ['Grizzly Bears'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Pramikon, Sky Rampart', 'hand') });
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const gb = find(s, 'Grizzly Bears');
+  assert.deepEqual(['p0', 'p2'].map(t => cantAttack(s, gb, t)), [true, false]);
+});
