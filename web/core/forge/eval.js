@@ -286,7 +286,7 @@ function sharesName(s, o, c, sa, arg) {
     : arg === 'NonToken' ? s.battlefield.filter(id => !s.objs[id].token) : arg === 'Battlefield' ? s.battlefield : arg ? defined(s, sa, arg) : [sa.src];
   return !!c.name && pool.some(r => !isPlayerRef(r) && obj(s, r) && view(s, obj(s, r)).name === c.name);
 }
-support('defined:YourGraveyard'); // only as a sharesNameWith pool (Dragonlord Kolaghan)
+support('defined:YourGraveyard', 'defined:OriginalHost', 'defined:OriginalHostController', 'valid:OriginalHost', 'count:OriginalHost.CardCounters'); // only as a sharesNameWith pool (Dragonlord Kolaghan)
 
 /** Forge splits a Valid expression once after its type, then by '+': "Player.Opponent+controlsCreature.powerGE4", "Creature.ControlledBy EnchantedController.!isMonarch". */
 const splitValid = alt => { const head = alt.split(/[.+]/)[0]; return [head, alt.length > head.length ? alt.slice(head.length + 1).split('+') : []]; };
@@ -354,6 +354,8 @@ export function valid(s, ref, expr, sa) {
       continue;
     }
     if (['Player', 'Opponent', 'You', 'OppNonTriggeredTarget'].includes(head)) continue;
+    const host = head.match(/^OriginalHost(?::(\d+))?$/); // the card that granted the ability ("Sacrifice Blazing Torch"); the cost carries its id (statics.js modOf)
+    if (host) { const id = host[1] != null ? +host[1] : sa?.host; if (id != null && String(ref) === String(id) && (!props.length || valid(s, ref, `Card.${props.join('+')}`, sa))) return true; continue; }
     if (DEFINED_HEADS[head] && !(head === 'Triggered' && (s.objs[ref]?.ability || !sa.trig))) { // outside a trigger "Triggered" means a triggered ability (Summary Dismissal) // "Remembered.sameName": a card with the same name as that one; "Targeted.Equipment": that object, if it is one
       const [lki, now] = DEFINED_HEADS[head], rest = props.filter(p => p !== 'sameName' && p !== '');
       const ok = props.includes('sameName') ? valid(s, ref, `Card.${[`sameName ${lki}`, ...rest].join('+')}`, sa)
@@ -398,12 +400,13 @@ function definedOne(s, sa, d) {
   if (d.startsWith('Spawner>')) d = d.slice(8); // an immediate trigger keeps its spawner's trigger data (ImmediateTrigger)
   const tg = sa.targetsFor?.() || [];
   if (d.startsWith('Triggered')) { const r = triggered(s, sa, d); if (r) return r; }
-  const own = d.match(/^(Remembered|Targeted|Self|Card|Enchanted|Equipped|ParentTarget|ParentTargeted|Imprinted)(Controller|Owner)$/);
+  const own = d.match(/^(Remembered|Targeted|Self|Card|Enchanted|Equipped|ParentTarget|ParentTargeted|Imprinted|OriginalHost)(Controller|Owner)$/);
   if (own) return [...new Set(definedOne(s, sa, own[1] === 'Remembered' ? 'RememberedLKI' : own[1] === 'Card' ? 'Self' : own[1]).map(r => toPlayer(s, r, own[2])).filter(Boolean))]; // its controller as it last was
   const enc = d.match(/^Encoded_(\d+)$/); // a cipher card while it is encoded on this creature (702.99c)
   if (enc) return s.objs[+enc[1]]?.zone === 'exile' && s.objs[+enc[1]].encodedOn === sa.src ? [+enc[1]] : [];
   switch (d) {
     case 'You': return [playerRef(sa.ctrl)];
+    case 'OriginalHost': return sa.host != null ? [sa.host] : [];
     case 'Self': case 'Card.Self': return [sa.src];
     case 'Targeted': return tg.map(r => (isPlayerRef(r) ? r : current(s, r))); // the card where it is now ("exile target creature, then return it")
     case 'TargetedPlayer': return tg.filter(isPlayerRef);

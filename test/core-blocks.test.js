@@ -6524,3 +6524,17 @@ test("blocks: Fuzz 69: a tiered spell isn't offered when no affordable mode has 
   s.objs[find(s, 'Grizzly Bears')].tapped = true;
   assert.ok(legalActions(s, 0).some(a => a.type === 'cast'));
 });
+
+test('blocks: OriginalHost (Blazing Torch: the equipped creature sacrifices the Torch, which deals the damage)', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Blazing Torch'] }, {}], { step: 'main1' });
+  attach(s, find(s, 'Blazing Torch'), find(s, 'Grizzly Bears'));
+  s.objs[find(s, 'Grizzly Bears')].since = 0;
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === find(s, 'Grizzly Bears'));
+  assert.ok(a, 'granted ability offered');
+  s = act(s, 0, a);
+  if (s.decision?.ask.kind === 'choose' && s.decision.ask.options.includes(find(s, 'Blazing Torch'))) s = answer(s, [find(s, 'Blazing Torch')]);
+  if (s.decision) s = answer(s, ['p1']);
+  s = drain(s);
+  assert.ok(find(s, 'Blazing Torch', 'graveyard'));
+  assert.equal(s.players[1].life, 38);
+});

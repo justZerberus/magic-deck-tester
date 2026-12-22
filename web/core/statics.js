@@ -28,7 +28,7 @@ export function modOf(s, sa, p) {
   // 613.1f: granted abilities keep the svars of the card that grants them (their sub-abilities and X live there)
   for (const [k, prefix] of [['AddAbility', ''], ['AddTrigger', 'G:'], ['AddReplacementEffect', 'R:']]) if (p[k]) {
     m[k] = p[k].split(/\s*&\s*/).map(n => ({ key: prefix + n, params: svarParams(sa.svars?.[n] || ''), svars: sa.svars, src: sa.src })).filter(g => g.params);
-    for (const g of m[k]) if (g.params.Cost?.includes('Unattach<OriginalHost')) g.params = { ...g.params, Cost: g.params.Cost.replace('Unattach<OriginalHost', `Unattach<OriginalHost:${sa.src}`) }; // "Unattach Leonin Bola": which one
+    for (const g of m[k]) if (g.params.Cost?.includes('OriginalHost')) g.params = { ...g.params, Cost: g.params.Cost.replace(/OriginalHost(?!:)/g, `OriginalHost:${sa.src}`) }; // "Unattach Leonin Bola", "Sacrifice Blazing Torch": which one
   }
   if (p.GainsAbilitiesOf || p.GainsAbilitiesOfDefined) m.AddAbility = [...(m.AddAbility || []), ...gainedAbilities(s, sa, p)];
   if (p.SetName) m.SetName = p.SetName; // 'loses all other card types and creature types … named Legitimate Businessperson' (applied with layer 1 in applyMods)

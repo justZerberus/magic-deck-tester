@@ -878,7 +878,7 @@ export function activatedAbilities(s, o) {
   const c = ch(s, o);
   if (c.noAbilities) return []; // 613.1f
   return [...c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p })), ...kwActivated(c.keywords, o.zone),
-    ...(c.grantedAbilities || []).map(g => ({ ab: g.key, params: g.params, svars: g.svars }))] // 613.1f: svars of the granting card
+    ...(c.grantedAbilities || []).map(g => ({ ab: g.key, params: g.params, svars: g.svars, host: g.src }))] // 613.1f: svars of the granting card
     .filter(x => x.params.AB && (x.params.ActivationZone || 'Battlefield').toLowerCase() === o.zone)
     .map(x => ({ ...x, cost: onlyChosenColor(parseCost(x.params.Cost || ''), x.params.ManaRestriction, o) }))
     .filter(x => !isManaAbility(x.params) || !simpleCost(x.cost) || o.zone !== 'battlefield')
@@ -954,7 +954,7 @@ function activate(s, seat, a) {
   if (x.mana) return activateMana(s, seat, o, x);
   const c = ch(s, o);
   const ab = { ability: true, src: o.id, def: o.def, face: o.face, ab: x.ab, ctrl: seat, owner: seat, zone: 'stack', targets: {}, x: 0, name: c.name, card: null,
-    ...(x.svars && { extraSvars: x.svars }), ...(o.remembered && { remembered: [...o.remembered] }) };
+    ...(x.svars && { extraSvars: x.svars }), ...(x.host != null && { host: x.host }), ...(o.remembered && { remembered: [...o.remembered] }) };
   const props = [['Loyalty', x.params.Planeswalker], ...['Exhaust', 'PowerUp', 'Ninjutsu', 'Outlast'].map(k => [k, x.params[k]]), ['hasTapCost', x.cost.some(c => c.kind === 'T')]].filter(([, on]) => on).map(([k]) => k);
   const so = { id: s.nextId++, ts: s.ts++, ...ab, ...(props.length && { props }) }; // props: "Activated.Loyalty", "…hasTapCost" (valid() in eval.js)
   s.objs[so.id] = so;
