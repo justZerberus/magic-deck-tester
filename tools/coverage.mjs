@@ -39,7 +39,7 @@ const cards = all.filter(c => c.legalities?.commander === 'legal' && !['token', 
   .sort((a, b) => (a.edhrec_rank ?? 1e9) - (b.edhrec_rank ?? 1e9));
 
 const text = readFileSync(new URL('../web/forge/cards.txt', import.meta.url), 'utf8');
-const scripts = indexScripts(text), types = typeWords(text);
+const scripts = indexScripts(text), types = typeWords(`${text}\n${readFileSync(new URL('../web/forge/tokens.txt', import.meta.url), 'utf8')}`); // token types too (Army), as db.js knows them
 const rows = cards.map((c, i) => {
   const script = scripts.get(key(c.name)) || scripts.get(key(c.card_faces?.[0].name || ''));
   const miss = script ? missing(scriptFeatures(script, types)) : ['(kein Forge-Skript)'];
