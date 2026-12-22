@@ -125,7 +125,7 @@ export function canBlock(s, b, a) {
   const bc = ch(s, b), ac = ch(s, a);
   if (!is(bc, 'Creature') || b.tapped || cantBlock(s, b.id) || cantBeBlockedBy(s, a.id, b.id)) return false; // 509.1b
   if (bc.keywords.includes('Unleash') && b.counters?.P1P1 > 0) return false; // 702.98a
-  if (hasKw(bc, "CARDNAME can't block.") || hasKw(bc, "CARDNAME can't attack or block.")) return false;
+  if (hasKw(bc, "CARDNAME can't block.") || hasKw(bc, "CARDNAME can't attack or block.") || hasKw(bc, 'Decayed')) return false; // 702.147a
   if (hasKw(ac, 'Flying') && !hasKw(bc, 'Flying') && !hasKw(bc, 'Reach')) return false;
   if (hasKw(ac, 'Horsemanship') && !hasKw(bc, 'Horsemanship')) return false; // 702.31b
   if (hasKw(ac, 'Shadow') !== hasKw(bc, 'Shadow')) return false; // 702.28b

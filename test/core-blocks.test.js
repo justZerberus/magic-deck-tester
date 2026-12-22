@@ -5545,3 +5545,14 @@ test('blocks: end the turn (723.1; Sundial of the Infinite): spells on the stack
   assert.equal(s.turn.n, n + 1);
   assert.ok(!s.log.some(l => /Endsegment/.test(l)));
 });
+
+test('blocks: decayed (702.147a): can\'t block; sacrificed at end of combat after it attacks', () => {
+  let s = table([{ battlefield: ['Grizzly Bears'] }, { library: lands('Island', 3) }], { step: 'begincombat' });
+  const z = createToken(s, '@b_2_2_zombie_decayed', 0).id;
+  s.objs[z].since = -1;
+  assert.equal(canBlock(s, s.objs[z], s.objs[find(s, 'Grizzly Bears')]), false);
+  s = answer(passRound(s), [{ id: z, target: 'p1' }]);
+  for (let n = 0; n < 20 && s.turn.step !== 'main2'; n++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 38);
+  assert.equal(s.objs[z], undefined, 'sacrificed at end of combat');
+});
