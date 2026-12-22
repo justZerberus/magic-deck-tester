@@ -134,8 +134,10 @@ export function canBlock(s, b, a) {
   if (hasKw(ac, 'Skulk') && (bc.p ?? 0) > (ac.p ?? 0)) return false; // 702.118b
   if (protectedFrom(s, ac, bc)) return false;
   if (hasKw(ac, 'Unblockable') || hasKw(ac, "CARDNAME can't be blocked.")) return false;
+  const basics = () => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].filter(t => s.battlefield.some(id => s.objs[id].ctrl === a.ctrl && ch(s, s.objs[id]).subtypes.includes(t))); // domain: its controller's basic land types
   for (const k of ac.keywords.filter(x => x.startsWith('Landwalk:'))) // 702.14c
-    if (s.battlefield.some(id => s.objs[id].ctrl === b.ctrl && valid(s, id, k.split(':')[1].includes('.') ? k.split(':')[1] : `Land.${k.split(':')[1]}`, { ctrl: b.ctrl, src: b.id, svars: {} }))) return false;
+    for (const w of k === 'Landwalk:YourBasic' ? basics() : [k.split(':')[1]])
+      if (s.battlefield.some(id => s.objs[id].ctrl === b.ctrl && valid(s, id, w.includes('.') ? w : `Land.${w}`, { ctrl: b.ctrl, src: b.id, svars: {} }))) return false;
   return true;
 }
 

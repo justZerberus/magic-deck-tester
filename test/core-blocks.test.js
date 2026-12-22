@@ -5817,3 +5817,16 @@ test('blocks: Activator$ Player (602.2): an opponent activates Xantcha; its cont
   assert.equal(s.players[0].life, 38, "Xantcha's controller");
   assert.equal(s.players[1].hand.length, hand + 1, 'the activator draws');
 });
+
+test('fuzz 60: ThisTurnActivated loyalty abilities (The Chain Veil); domain landwalk (Magnigoth Treefolk)', () => {
+  let s = table([{ battlefield: ['Magnigoth Treefolk', 'Forest', 'Island'] }, { battlefield: ['Grizzly Bears', 'Island'] }], { step: 'main1' });
+  const o = n => s.objs[find(s, n)];
+  assert.ok(!canBlock(s, o('Grizzly Bears'), o('Magnigoth Treefolk')), 'islandwalk: the defender has an Island');
+  s = table([{ battlefield: ['Magnigoth Treefolk', 'Forest'] }, { battlefield: ['Grizzly Bears', 'Island'] }], { step: 'main1' });
+  assert.ok(canBlock(s, o('Grizzly Bears'), o('Magnigoth Treefolk')), 'only forestwalk');
+  s = table([{ battlefield: ['The Chain Veil', 'Jace Beleren'] }, {}], { step: 'main1' });
+  const sa = { ctrl: 0, src: find(s, 'The Chain Veil'), svars: {} };
+  assert.equal(amount(s, sa, 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl'), 0);
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Jace Beleren'))));
+  assert.equal(amount(s, sa, 'Count$ThisTurnActivated_Activated.Loyalty+Planeswalker+YouCtrl'), 1);
+});

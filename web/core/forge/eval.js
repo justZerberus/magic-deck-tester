@@ -577,9 +577,9 @@ function countBase(s, sa, e) {
       case 'ResolvedThisTurn': return thisTurn(s).resolved[`${sa.src}:${sa.ab}`] || 0;
       case 'YourCountersEnergy': return s.players[sa.ctrl].counters?.ENERGY || 0;
       case 'YourCountersExperience': case 'YourCountersRAD': return Object.entries(s.players[sa.ctrl].counters || {}).filter(([k]) => k.toUpperCase() === what.slice(12).toUpperCase()).reduce((n, [, v]) => n + v, 0); // "Experience" or "EXPERIENCE"
-      case 'ThisTurnActivated_Activated': // shortcut: "Activated[.Equip|.Cycling][+YouCtrl][+inZoneGraveyard]" only, extend with more cards
-        if (!/^\.?(Equip|Cycling)?(\+?YouCtrl)?(\+inZoneGraveyard)?$/.test(arg.trim())) throw new Error(`ThisTurnActivated ${arg} nicht unterstützt`);
-        return thisTurn(s).activated.filter(a => (!/Equip/.test(arg) || a.equip) && (!/Cycling/.test(arg) || a.cycling) && (!/YouCtrl/.test(arg) || a.seat === sa.ctrl) && (!/inZoneGraveyard/.test(arg) || a.zone === 'graveyard')).length;
+      case 'ThisTurnActivated_Activated': // shortcut: "Activated[.Equip|.Cycling|.Loyalty+Planeswalker][+YouCtrl][+inZoneGraveyard]" only, extend with more cards
+        if (!/^\.?(Equip|Cycling|Loyalty\+Planeswalker)?(\+?YouCtrl)?(\+inZoneGraveyard)?$/.test(arg.trim())) throw new Error(`ThisTurnActivated ${arg} nicht unterstützt`);
+        return thisTurn(s).activated.filter(a => (!/Equip/.test(arg) || a.equip) && (!/Cycling/.test(arg) || a.cycling) && (!/Loyalty/.test(arg) || a.loyalty) && (!/YouCtrl/.test(arg) || a.seat === sa.ctrl) && (!/inZoneGraveyard/.test(arg) || a.zone === 'graveyard')).length;
       case 'Valid': return zoneCount(s, sa, 'battlefield', arg);
       case 'ValidGraveyard': return zoneCount(s, sa, 'graveyard', arg);
       case 'LastStateBattlefieldWithFallback': return zoneCount(s, sa, 'battlefield', arg); // shortcut: the battlefield now, not as the spell was cast; save a snapshot at casting when a card needs it
