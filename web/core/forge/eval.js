@@ -233,13 +233,13 @@ function cardProp(s, o, c, sa, p) {
     r = others.some(x => { const a = creatureTypesOf(view(s, x)), b = creatureTypesOf(c); return a.some(t => t === '*' ? b.length : b.includes(t) || b.includes('*')); });
   }
   else if (/^sameName( .+)?$/.test(p)) { const ref = p.slice(9); r = !!c.name && (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).name === c.name); } // 201.2: the same name as that card (the source by default)
-  else if (/^[sS]haresColorWith( .+)?$/.test(p)) { // 105.4: shares a color
-    const ref = p.split(' ').slice(1).join(' ');
+  else if (/^[sS]haresColorWith(Other)?( .+)?$/.test(p)) { // 105.4: shares a color; "…WithOther Remembered": with another of them (Sphinx's Tutelage)
+    const ref = p.split(' ').slice(1).join(' '), other = /^SharesColorWithOther/.test(p);
     if (ref === 'MostProminentColor') { // "the most common color among all permanents or a color tied for most common"
       const n = {}; for (const id of s.battlefield) for (const k of ch(s, s.objs[id]).colors) n[k] = (n[k] || 0) + 1;
       const top = Math.max(0, ...Object.values(n)); r = top > 0 && c.colors.some(k => n[k] === top);
     } else {
-      const refs = ref ? defined(s, sa, ref) : [sa.src];
+      const refs = (ref ? defined(s, sa, ref) : [sa.src]).filter(x => !other || x !== o.id);
       r = refs.map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).colors.some(k => c.colors.includes(k)));
     }
   }
@@ -464,6 +464,7 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSourceSAController', 'TriggeredSpellAbilityController',
   'ChosenCard', 'ChosenCardController', 'ChosenPlayer', 'NonRememberedController', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'ThisTargetedController', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'DirectRemembered', 'ParentTargetedController', 'TopOfLibrary', 'Commander', 'Sacrificed', 'Collected', 'Discarded', 'Convoked', 'Enchanted', 'Equipped', 'Player', 'Opponent', 'TriggeredCardOpponent'].map(d => `defined:${d}`));
 support('defined:ExiledCards', 'count:ExiledCards.Amount', 'count:ExiledCards.CardManaCost', 'defined:DiscardedCards', 'count:Enchanted.CardPower', 'count:Enchanted.CardToughness', 'count:Remembered.CardTypes', 'count:TargetedPlayer.Valid');
+support('valid:SharesColorWithOther', 'count:Foretold', 'count:TriggeredSource.Valid', 'count:SVar');
 support('defined:True', 'defined:DefendingPlayer', 'defined:TriggeredAttackedTarget', 'count:TopOfLibraryCMC', 'count:ChosenCard.CardManaCost', 'count:Revealed.CardPower', 'valid:LostLifeThisTurn'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
 
 /** "Count$Valid Creature.YouCtrl[$Fn]": how many match, or Fn over them (sum of power, greatest power, different names). */
@@ -635,6 +636,7 @@ function countBase(s, sa, e) {
       case 'Party': return party(s, sa.ctrl);
       case 'Monarch': { const [a, b] = arg.split('.').filter(Boolean); return s.players[sa.ctrl].monarch ? +a : +b; } // "Count$Monarch.1.0"
       case 'OptionalGenericCostPaid': { const [a, b] = arg.replace(/^\./, '').split('.'); return amount(s, sa, obj(s, sa.src)?.optionalPaid ? a : b); } // "Count$OptionalGenericCostPaid.4.2"
+      case 'Foretold': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.alt === 'Foretell' ? +a : +b; } // "if this spell was foretold" (Haunting Voyage)
       case 'Kicked': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.kicked ? +a : +b; } // "Count$Kicked.2.1"
       case 'wasCastFromGraveyard': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.from === 'graveyard' ? +a : +b; } // "if it was cast from a graveyard"
       case 'wasCastFromExile': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.from === 'exile' ? +a : +b; } // foretold (Delayed Blast Fireball)

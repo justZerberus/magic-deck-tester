@@ -5657,3 +5657,13 @@ test('blocks: web-slinging (702.188a): pay the cost and return a tapped creature
   assert.ok(s.players[0].hand.some(id => ch(s, s.objs[id]).name === 'Grizzly Bears'), 'returned to hand');
   assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Spider-Man, Web-Slinger'), 'for {W}');
 });
+
+test('blocks: SharesColorWithOther (Sphinx\'s Tutelage), Count$Foretold (Haunting Voyage), SVar$ of any name (Flow State)', () => {
+  const s = table([{ graveyard: ['Shock', 'Lightning Bolt', 'Opt'], hand: ['Haunting Voyage'] }, {}], { step: 'main1' });
+  const [shock, bolt, opt] = s.players[0].graveyard, hv = find(s, 'Haunting Voyage'), sa = { ctrl: 0, src: hv, svars: { Z1: 'Count$ValidGraveyard Instant.YouOwn/LimitMax.1', Z2: 'Count$ValidGraveyard Sorcery.YouOwn/LimitMax.1' }, remembered: [shock, bolt, opt] };
+  assert.ok(valid(s, shock, 'Card.nonLand+SharesColorWithOther Remembered', sa) && !valid(s, opt, 'Card.nonLand+SharesColorWithOther Remembered', sa));
+  assert.equal(amount(s, sa, 'Count$Foretold.1.0'), 0);
+  s.objs[hv].alt = 'Foretell';
+  assert.equal(amount(s, sa, 'Count$Foretold.1.0'), 1);
+  assert.equal(amount(s, sa, 'SVar$Z1/Plus.Z2'), 1, 'one instant type, no sorcery');
+});
