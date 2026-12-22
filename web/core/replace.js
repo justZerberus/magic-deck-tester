@@ -430,7 +430,13 @@ support('repl:BeginPhase', ...['ActiveZones', 'ValidPlayer', 'Phase', 'Skip'].ma
 const cantHappen = (s, seat, ev) => candidates(s, null, ev).some(c => c.r.Layer === 'CantHappen' && v(s, playerRef(seat), c.r.ValidPlayer, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
 hooks.cantLose = (s, seat) => cantHappen(s, seat, 'GameLoss');
 hooks.cantWin = (s, seat) => cantHappen(s, seat, 'GameWin');
+/** 614.1: "if you would lose the game, instead …" (The Golden Throne): true if the loss was replaced. */
+hooks.replacingLoss = (s, seat) => guard(s, { def: null }, () => {
+  const list = candidates(s, null, 'GameLoss').filter(c => c.r.ReplaceWith && !applied.has(c.k) && v(s, playerRef(seat), c.r.ValidPlayer, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
+  return list.length > 0 && runOnce(s, pick(s, seat, list), 'replacingLoss', { player: seat }, seat);
+});
 for (const e of ['GameLoss', 'GameWin']) support(`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'Layer', 'Secondary'].map(p => `repl:${e}.${p}`));
+support('repl:GameLoss.ReplaceWith');
 
 /** "This spell can't be countered" (Event$ Counter | Layer$ CantHappen). */
 hooks.uncounterable = (s, o, cause) => candidates(s, o, 'Counter').some(c => c.r.Layer === 'CantHappen' && v(s, o.id, c.r.ValidCard, sourceSa(s, c)) &&

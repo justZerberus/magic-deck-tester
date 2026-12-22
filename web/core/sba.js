@@ -86,7 +86,7 @@ export function sba(s) {
     const back = s.delayed.some(d => d.remembered?.includes(o.id)); // flickered: a delayed trigger returns it (Flickerwisp, Conjurer's Closet)
     if (ask(s, { seat: o.owner, kind: 'yesno', prompt: `${def(o.def).name} in die Kommandozone zurücklegen?${back ? ' (kommt sonst später zurück)' : ''}`, default: !back })) move(s, o.id, 'command');
   }
-  for (const [seat, why] of losing) leave(s, seat, why);
+  for (const [seat, why] of losing) if (!hooks.replacingLoss?.(s, seat)) leave(s, seat, why);
   return true;
 }
 

@@ -8105,3 +8105,13 @@ test('ReplaceToken TokenScript Chosen: Moonlit Meditation makes the first tokens
   const tokens = s.battlefield.filter(id => s.objs[id].token).map(id => ch(s, s.objs[id]).name);
   assert.deepEqual(tokens, ['Grizzly Bears', 'Grizzly Bears']);
 });
+
+test('repl GameLoss ReplaceWith: The Golden Throne is exiled instead and your life total becomes 1', () => {
+  let s = table([{ battlefield: ['The Golden Throne'] }, {}, {}], { step: 'main1' });
+  s.players[0].life = 0;
+  for (let i = 0; i < 4 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  s = pass(s);
+  assert.equal(s.players[0].lost, false);
+  assert.equal(s.players[0].life, 1);
+  assert.ok(find(s, 'The Golden Throne', 'exile'));
+});
