@@ -6380,3 +6380,17 @@ test('blocks: trigger Proliferate (Ezuri, Stalker of Spheres: whenever you proli
   s = drain(s);
   assert.equal(s.players[0].hand.length, 1, 'drew a card, though nothing was chosen (the default skips the opponent)');
 });
+
+test('blocks: TwoPiles ValidCards$ + Zone$ (Liliana of the Veil: separate all permanents target player controls, they sacrifice a pile)', () => {
+  let s = table([{ battlefield: ['Liliana of the Veil'] }, { battlefield: ['Grizzly Bears', 'Craw Wurm', 'Forest'] }], { step: 'main1' });
+  s.objs[find(s, 'Liliana of the Veil')].counters.LOYALTY = 6;
+  s = act(s, 0, { type: 'activate', id: find(s, 'Liliana of the Veil'), ab: 'A2' });
+  if (s.decision) s = answer(s, ['p1']);
+  s = pass(pass(s));
+  assert.equal(s.decision.ask.seat, 0, 'Liliana separates');
+  assert.equal(s.decision.ask.options.length, 3, "the opponent's permanents");
+  s = answer(s, [find(s, 'Forest')]);
+  assert.equal(s.decision.ask.seat, 1, 'that player chooses');
+  s = answer(s, [1]);
+  assert.ok(find(s, 'Forest') && find(s, 'Craw Wurm', 'graveyard') && find(s, 'Grizzly Bears', 'graveyard'));
+});

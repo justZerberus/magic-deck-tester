@@ -2,7 +2,7 @@
 // GainControl (layer 2), choices (GenericChoice, ChooseNumber, TwoPiles), counters (PutCounterAll, Proliferate 701.34),
 // Investigate (701.36), LosesGame, RevealHand, TapOrUntap.
 import { effect, affectedObjects, affectedPlayers, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf, targetOptions } from '../ability.js';
-import { amount, valid, defined, CMP, hasSubtype, chosenOf } from '../eval.js';
+import { amount, valid, defined, CMP, hasSubtype, chosenOf, ZONES } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
@@ -379,13 +379,19 @@ effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random', 'ChooseAnyNumber'], (
   setChosen(s, sa, 'number', sa.chosenNumber = n); // "cmcEQChosen"
 });
 
-/** Fact or Fiction: a separator splits the cards, the chooser picks a pile (ChosenPile/UnchosenPile run on the piles). */
-effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'ChosenPile', 'UnchosenPile'], (s, sa, p) => {
-  const cards = defined(s, sa, p.DefinedCards || 'Remembered').filter(r => typeof r === 'number' && s.objs[r]);
-  const [chooser = sa.ctrl] = affectedPlayers(s, sa, p);
+/**
+ * Fact or Fiction: a separator splits the cards, the chooser picks a pile (ChosenPile/UnchosenPile run on the piles). ValidCards$ + Zone$: all such
+ * cards of the defined (or targeted) player, who chooses by default ("separate all permanents target player controls …", Liliana of the Veil).
+ */
+effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'ValidCards', 'Zone'], (s, sa, p) => {
+  const [owner = sa.ctrl] = affectedPlayers(s, sa, p);
+  const zone = ZONES[p.Zone || 'Battlefield'];
+  const cards = p.ValidCards ? (zone === 'battlefield' ? s.battlefield.filter(id => s.objs[id].ctrl === owner) : s.players[owner][zone]).filter(id => valid(s, id, p.ValidCards, sa))
+    : defined(s, sa, p.DefinedCards || 'Remembered').filter(r => typeof r === 'number' && s.objs[r]);
   const opps = opponents(s, sa.ctrl).map(playerRef);
-  const [sep] = p.Separator !== 'Opponent' || !opps.length ? [sa.ctrl]
-    : ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Welcher Gegner teilt die Karten?', options: opps, min: 1, max: 1, default: opps.slice(0, 1) }).map(seatOf);
+  const seatFor = (d, fallback, what) => (d === 'Opponent' ? (opps.length ? seatOf(ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `Welcher Gegner ${what}?`, options: opps, min: 1, max: 1, default: opps.slice(0, 1) })[0]) : sa.ctrl)
+    : d === 'You' ? sa.ctrl : d ? defined(s, sa, d).filter(isPlayerRef).map(seatOf)[0] ?? fallback : fallback);
+  const sep = seatFor(p.Separator, sa.ctrl, 'teilt die Karten'), chooser = seatFor(p.Chooser, owner, 'wählt den Stapel');
   const pile1 = ask(s, { seat: sep, kind: 'choose', prompt: 'Stapel 1 bilden (der Rest ist Stapel 2)', options: cards, min: 0, max: cards.length, default: cards.slice(0, 1) });
   const pile2 = cards.filter(id => !pile1.includes(id));
   const name = ids => ids.map(id => ch(s, s.objs[id]).name).join(', ') || '(leer)';
