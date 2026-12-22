@@ -5129,3 +5129,17 @@ test('blocks: "for each opponent who has more cards in hand than you" (HasProper
   const sa = { ctrl: 0, src: find(s, 'Wojek Investigator'), svars: { Y: 'Count$CardsInYourHand' } };
   assert.equal(amount(s, sa, 'PlayerCountOpponents$HasPropertyHasCardsInHand_Card_GTY'), 2);
 });
+
+test('blocks: "you may play that card until you exile another card with it" (api:Effect.ImprintOnHost; Furious Rise)', () => {
+  let s = table([{ battlefield: ['Furious Rise', 'Craw Wurm'], library: ['Island', 'Forest', 'Swamp', 'Plains', 'Mountain'] }, {}], { step: 'main2' });
+  const playable = (s, name) => legalActions(s, 0).some(a => a.id === find(s, name, 'exile'));
+  s = toStep(s, 0, 'end');
+  assert.equal(all(s, 'Island', 'exile').length, 1);
+  s = toStep(s, 0, 'main1');
+  assert.ok(playable(s, 'Island'));
+  s = toStep(s, 0, 'end');
+  assert.equal(all(s, 'Swamp', 'exile').length, 1, 'next end step: another card (Forest was drawn)');
+  s = toStep(s, 0, 'main1');
+  assert.ok(playable(s, 'Swamp'));
+  assert.ok(!playable(s, 'Island'), 'the first card is no longer playable');
+});
