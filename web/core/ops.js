@@ -375,6 +375,6 @@ export function dayNight(s) {
   const [day, night] = readOnly(s, () => ['Daybound', 'Nightbound'].map(k => s.battlefield.filter(id => ch(s, s.objs[id]).keywords.includes(k)))); // once per check: ch() outside readOnly recomputes every static
   if (s.dayNight == null) { if (day.length) setDayTime(s, 'day'); else if (night.length) setDayTime(s, 'night'); } // 702.145d, g
   const flip = s.dayNight === 'night' ? day.filter(id => !s.objs[id].face) : s.dayNight === 'day' ? night.filter(id => s.objs[id].face === 1) : [];
-  for (const id of flip) { s.objs[id].face = s.objs[id].face ? 0 : 1; s.events.push({ type: 'Transformed', card: id }); }
+  for (const id of flip) { s.objs[id].face = s.objs[id].face ? 0 : 1; zoneHooks.transformed?.(s, s.objs[id]); s.events.push({ type: 'Transformed', card: id }); }
   return flip.length > 0;
 }

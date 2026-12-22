@@ -737,6 +737,7 @@ function countBase(s, sa, e) {
   if (kind === 'ReplaceCount' && what === 'Ignore') return sa.replacingNumber?.ignore ?? 0; // dice to ignore (Barbarian Class)
   if (kind === 'ReplaceCount' && (what === 'Number' || what === 'Num')) return sa.replacingNumber?.n ?? sa.replacingDraw?.n ?? 0; // DrawCards: how many would be drawn (Quantum Riddler)
   if (kind === 'ReplaceCount' && (what === 'LifeGained' || (what === 'Amount' && sa.replacingLife))) return sa.replacingLife?.n ?? 0;
+  if (kind === 'ReplaceCount' && what === 'Amount' && sa.replacingNumber) return sa.replacingNumber.n; // CopySpell: how many copies (Twinning Staff)
   if (PLAYER_NUMS[what] && PLAYER_REFS.includes(kind)) { // "TriggeredTarget$LifeLostThisTurn", "TargetedPlayer$DamageThisTurn": summed over those players
     const refs = (kind === 'TargetedPlayer' ? sa.targetsFor?.() || [] : defined(s, sa, kind)).filter(isPlayerRef);
     if (refs.length || kind !== 'TriggeredTarget') return refs.reduce((n, r) => n + PLAYER_NUMS[what](s.players[seatOf(r)], s), 0);

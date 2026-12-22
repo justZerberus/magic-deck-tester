@@ -7437,3 +7437,26 @@ test('trigger cost X with XColor: Leyline Tyrant dies, you pay {R}{R}{R}, it dea
   assert.equal(max, 3, 'only red mana counts');
   assert.equal(s.players[1].life, 37);
 });
+
+test('repl:CopySpell: with Twinning Staff, Reverberate copies Lightning Bolt twice', () => {
+  let s = table([{ hand: ['Lightning Bolt', 'Reverberate'], battlefield: ['Twinning Staff', ...lands('Mountain', 3)] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  for (let i = 0; i < 4 && s.decision; i++) s = s.decision.ask.options?.includes('p1') ? answer(s, ['p1']) : answerDefault(s);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Reverberate') });
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? pass(s) : q.options?.includes('p1') ? answer(s, ['p1']) : q.kind === 'yesno' ? answer(s, false) : answerDefault(s); }
+  assert.equal(s.players[1].life, 40 - 9, 'the Bolt and two copies');
+});
+
+test('repl:Transform: Sephiroth transforms after the fourth death and you get the Super Nova emblem', () => {
+  let s = table([{ battlefield: ['Sephiroth, Fabled SOLDIER', 'Swamp'] }, { battlefield: ['Grizzly Bears', 'Grizzly Bears', 'Grizzly Bears', 'Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+  const seph = find(s, 'Sephiroth, Fabled SOLDIER');
+  for (const b of all(s, 'Grizzly Bears')) s.objs[b].damage = 2; // all four die at once to the next check
+  s = act(s, 0, { type: 'pass' });
+  for (let i = 0; i < 40 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? pass(s) : q.options?.includes('p1') ? answer(s, ['p1']) : answerDefault(s); }
+  assert.equal(s.objs[seph].face, 1, 'transformed');
+  assert.equal(s.players[1].life, 36);
+  s.objs[find(s, 'Hill Giant')].damage = 3; // the emblem: whenever a creature dies
+  s = act(s, 0, { type: 'pass' });
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? pass(s) : q.options?.includes('p1') ? answer(s, ['p1']) : answerDefault(s); }
+  assert.equal(s.players[1].life, 35, 'only the emblem: the back face has no death trigger');
+});

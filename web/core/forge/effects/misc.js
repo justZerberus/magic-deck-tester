@@ -804,7 +804,8 @@ effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'
       }
       continue;
     }
-    for (let i = 0; i < n; i++) {
+    const k = zoneHooks.replacingNumber?.(s, 'CopySpell', to, n, { spell: id }) ?? n; // "copy it that many times plus an additional time" (Twinning Staff)
+    for (let i = 0; i < k; i++) {
       const { id: _, ts: __, ...rest } = structuredClone(o);
       const c = newObj(s, { ...rest, card: null, ctrl: to, owner: to, copy: !o.ability, ts: s.ts++, ...(p.NonLegendary === 'True' && { copyMod: { ...rest.copyMod, NonLegendary: true } }) }); // 707.10: "except it isn't legendary"
       s.stack.push(c.id);
@@ -930,6 +931,7 @@ effect('SetState', ['Defined', 'Mode', 'Optional'], (s, sa, p) => {
     if (def(o.def)?.mode !== 'DoubleFaced') continue; // 701.27d
     o.face = o.face ? 0 : 1;
     log(s, `${ch(s, o).name}: verwandelt`);
+    zoneHooks.transformed?.(s, o);
     s.events.push({ type: 'Transformed', card: id });
   }
 });

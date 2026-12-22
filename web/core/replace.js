@@ -361,7 +361,7 @@ support('repl:ProduceMana', ...['ActiveZones', 'ValidActivator', 'ValidCard', 'M
  */
 hooks.replacingNumber = (s, event, seat, n, more = {}) => guard(s, { def: null }, () => {
   const d = Object.assign(more, { seat, n }), done = new Set(), ref = playerRef(seat);
-  const applies = c => { const sa = sourceSa(s, c); return (!c.r.ValidPlayer || valid(s, ref, c.r.ValidPlayer, sa)) && conditionsHold(s, sa, c.r); };
+  const applies = c => { const sa = sourceSa(s, c); return (!c.r.ValidPlayer || valid(s, ref, c.r.ValidPlayer, sa)) && (!c.r.ValidSpell || (d.spell != null && valid(s, d.spell, c.r.ValidSpell, sa))) && conditionsHold(s, sa, c.r); };
   while (d.n > 0) {
     const list = candidates(s, null, event).filter(c => !done.has(c.k) && !applied.has(c.k) && (guard(s, c.src, () => applies(c)) || (done.add(c.k), false)));
     if (!list.length) break;
@@ -371,7 +371,13 @@ hooks.replacingNumber = (s, event, seat, n, more = {}) => guard(s, { def: null }
   }
   return d.n;
 }) ?? n;
-support(...['Mill', 'Proliferate', 'Scry', 'RollDice'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith'].map(p => `repl:${e}.${p}`)]), 'count:ReplaceCount.Number', 'count:ReplaceCount.Num', 'count:ReplaceCount.Ignore');
+support(...['Mill', 'Proliferate', 'Scry', 'RollDice', 'CopySpell'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith'].map(p => `repl:${e}.${p}`)]), 'repl:CopySpell.ValidSpell', 'count:ReplaceCount.Amount', 'count:ReplaceCount.Number', 'count:ReplaceCount.Num', 'count:ReplaceCount.Ignore');
+
+/** 701.27: "As this creature transforms into …" (Sephiroth's emblem, "choose an opponent"): the new face's own replacement, applied as it turns over. */
+hooks.transformed = (s, o) => guard(s, o, () => {
+  for (const c of candidates(s, o, 'Transform').filter(c => c.src.id === o.id)) execute(s, sourceSa(s, c), nodes(sourceSa(s, c).face, c.r.ReplaceWith));
+});
+support('repl:Transform', 'repl:Transform.ValidCard', 'repl:Transform.ReplaceWith');
 
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */
 export function cantUntap(s, o) {
