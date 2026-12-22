@@ -5193,3 +5193,18 @@ test('blocks: cost "Unattach Leonin Bola" on the granted ability (cost:Unattach)
   assert.equal(s.objs[bola].attachedTo, null, 'unattached as a cost');
   assert.ok(!legalActions(s, 0).some(x => x.type === 'activate' && x.id === bears), 'gone with the Equipment');
 });
+
+test('blocks: "exile target spell. It becomes plotted." (attr:Plotted; Aven Interrupter)', () => {
+  let s = table([{ hand: ['Aven Interrupter'], battlefield: lands('Plains', 3) }, { hand: ['Grizzly Bears'], battlefield: lands('Forest', 2) }], { active: 1 });
+  s = act(s, 1, { type: 'cast', id: find(s, 'Grizzly Bears') });
+  s = pass(s); // P2 passes, P1 gets priority
+  s = act(s, 0, { type: 'cast', id: find(s, 'Aven Interrupter') });
+  s = settle(passRound(settle(s))); // the Interrupter resolves, its trigger targets the Bears
+  s = settle(passRound(settle(s)));
+  const bears = find(s, 'Grizzly Bears', 'exile');
+  assert.ok(bears != null && s.objs[bears].plotted != null, 'exiled and plotted');
+  assert.ok(!legalActions(s, 1).some(a => a.id === bears), 'not this turn');
+  s = toStep(toStep(s, 0, 'main1'), 1, 'main1');
+  const a = legalActions(s, 1).find(x => x.id === bears && x.alt === 'Plot');
+  assert.ok(a, 'its owner casts it on a later turn without paying its mana cost');
+});

@@ -616,6 +616,7 @@ effect('AlterAttribute', ['Attributes', 'Defined', 'Activate'], (s, sa, p) => {
   const on = p.Activate !== 'False';
   for (const id of affectedObjects(s, sa, p)) {
     const o = s.objs[id];
+    if (p.Attributes === 'Plotted' && o?.zone === 'exile' && on) { o.plotted = s.turn.n; s.events.push({ type: 'BecomesPlotted', card: id, player: o.owner }); continue; } // 702.170: its owner may cast it on a later turn
     if (o?.zone !== 'battlefield') continue;
     for (const a of p.Attributes.split(',').map(x => x.trim())) {
       if (a === 'Prepared') prepare(s, o, on);
@@ -639,7 +640,7 @@ function prepare(s, o, on) {
   o.prepared = c.id;
   log(s, `${ch(s, o).name} ist vorbereitet`);
 }
-support('attr:Prepared', 'attr:Suspected', 'attr:Solved', 'attr:Harnessed');
+support('attr:Prepared', 'attr:Suspected', 'attr:Solved', 'attr:Harnessed', 'attr:Plotted');
 support('trig:Phase.ThisTurn', 'definedkw:ChosenColor', 'definedkw:ChosenType'); // the delayed trigger of an extra turn (AddTurn) watches that turn only
 
 effect('TapOrUntap', ['Defined'], (s, sa, p) => {
