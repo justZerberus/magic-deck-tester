@@ -330,7 +330,16 @@ test('core: auto-pass skips steps where nobody can act; stops and full control h
   s = act(s, 1, { type: 'settings', settings: { stops: { own: ['main1', 'main2'], opp: ['end'] } } });
   assert.equal(s.turn.priority, 1, 'player 1 had nothing to do; player 2 stops in the end step');
   assert.equal(s.turn.step, 'end');
-  for (const bad of [null, { stops: null }, { stops: { own: 'main1', opp: [] } }, { stops: { own: ['lunch'], opp: [] } }, { fullControl: 'yes' }, { bot: 'hard' }]) {
+  s = table([{ battlefield: ['Mountain'], hand: ['Lightning Bolt'] }, { hand: ['Giant Growth'], battlefield: ['Forest', 'Grizzly Bears'] }], { fullControl: false });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  while (s.decision) s = answer(s, s.decision.ask.default);
+  assert.equal(s.turn.priority, 1, 'an opponent\'s spell: you may respond');
+  s = table([{ battlefield: ['Mountain'], hand: ['Lightning Bolt'] }, { hand: ['Giant Growth'], battlefield: ['Forest', 'Grizzly Bears'] }], { fullControl: false });
+  s = act(s, 1, { type: 'settings', settings: { oppRespond: false } });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  while (s.decision) s = answer(s, s.decision.ask.default);
+  assert.deepEqual([s.stack.length, s.turn.active, s.turn.step], [0, 1, 'main1'], 'switched off: their turn runs through, next stop in your own main phase (user wish)');
+  for (const bad of [null, { stops: null }, { oppRespond: 'no' }, { stops: { own: 'main1', opp: [] } }, { stops: { own: ['lunch'], opp: [] } }, { fullControl: 'yes' }, { bot: 'hard' }]) {
     assert.throws(() => act(s, 1, { type: 'settings', settings: bad }), Illegal, 'settings from another device are checked');
   }
 });

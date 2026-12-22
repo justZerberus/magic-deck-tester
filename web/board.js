@@ -352,8 +352,10 @@ function Settings({ me, send, close }) {
       Volle Kontrolle (bei jeder Priorität anhalten)</label>
     <label class="check"><input type="checkbox" checked=${st.confirmPay} onChange=${() => set({ confirmPay: !st.confirmPay })} />
       Manaquellen beim Bezahlen selbst wählen</label>
+    <label class="check"><input type="checkbox" checked=${st.oppRespond !== false} onChange=${() => set({ oppRespond: st.oppRespond === false })} />
+      Im gegnerischen Zug bei Zaubern und Auslösern anhalten, wenn ich antworten kann (aus: der Zug läuft durch, Blocken wird weiter gefragt)</label>
     <h3>Anhalten in diesen Schritten</h3>
-    <p class="muted small">Wo du nur Mana erzeugen kannst, passt die App von selbst. Auf gegnerische Zauber und Fähigkeiten kannst du immer antworten.</p>
+    <p class="muted small">Wo du nur Mana erzeugen kannst, passt die App von selbst. Auf gegnerische Zauber und Fähigkeiten kannst du antworten, außer im gegnerischen Zug, wenn das Anhalten oben aus ist.</p>
     <table class="stops"><tr><th></th><th>Eigener Zug</th><th>Gegnerzug</th></tr>
       ${STOP_STEPS.map(step => html`<tr><td>${STEP_NAMES[step]}</td>
         ${['own', 'opp'].map(side => html`<td><input type="checkbox" checked=${st.stops[side].includes(step)} onChange=${() => stop(side, step)} /></td>`)}</tr>`)}

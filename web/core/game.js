@@ -66,7 +66,7 @@ export function act(s0, seat, action) {
 
 /** Settings come from other devices too: only known keys with valid values (a bad stop list would break auto-pass). */
 function checkSettings(v) {
-  const ok = v && typeof v === 'object' && Object.entries(v).every(([k, x]) => (k === 'fullControl' || k === 'confirmPay' ? typeof x === 'boolean'
+  const ok = v && typeof v === 'object' && Object.entries(v).every(([k, x]) => (['fullControl', 'confirmPay', 'oppRespond'].includes(k) ? typeof x === 'boolean'
     : k === 'stops' && x && typeof x === 'object' && ['own', 'opp'].every(side => Array.isArray(x[side]) && x[side].every(st => STEPS.includes(st)))));
   if (!ok) throw new Illegal('Ungültige Einstellungen.');
 }
@@ -1623,7 +1623,7 @@ function autoPass(s, seat) {
   if (p.dummy) return true;
   if (p.settings.fullControl) return false;
   if (legalActions(s, seat).filter(a => !a.mana).length <= 1) return true; // a mana ability alone is no reason to stop (Arena)
-  if (s.stack.length) return s.objs[s.stack.at(-1)].ctrl === seat; // your own spell on top: let it resolve
+  if (s.stack.length) return s.objs[s.stack.at(-1)].ctrl === seat || (p.settings.oppRespond === false && s.turn.active !== seat); // your own spell on top: let it resolve
   return !p.settings.stops[s.turn.active === seat ? 'own' : 'opp'].includes(s.turn.step);
 }
 

@@ -14,6 +14,7 @@ export const STOP_STEPS = ['upkeep', 'draw', 'main1', 'begincombat', 'attackers'
 export const defaultSettings = bot => ({
   fullControl: false,
   confirmPay: !bot,
+  oppRespond: true, // false: in opponents' turns their spells and triggers don't stop you either (user wish); blocking is still asked
   // people stop in their own main phases only (one click on to combat, one on to the end step); more stops in the settings
   stops: !bot ? { own: ['main1', 'main2'], opp: [] } : bot === 'easy' ? { own: ['main1', 'main2'], opp: [] } : { own: ['main1', 'blockers', 'main2'], opp: ['attackers', 'blockers', 'end'] },
 });
