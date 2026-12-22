@@ -175,7 +175,7 @@ export function hexproofFrom(s, tc, sc) {
 
 /** 701.26a: tap / untap a permanent; only a change counts ("becomes tapped" triggers). */
 export function tap(s, id, attacker = false) { const o = s.objs[id]; if (!o || o.tapped) return; o.tapped = true; s.events.push({ type: 'Taps', card: id, player: o.ctrl, ...(attacker && { attacker }) }); } // attacker: tapped as it is declared (508.1f)
-export function untap(s, id) { const o = s.objs[id]; if (!o || !o.tapped) return; o.tapped = false; s.events.push({ type: 'Untaps', card: id }); }
+export function untap(s, id) { const o = s.objs[id]; if (!o || !o.tapped) return; o.tapped = false; s.events.push({ type: 'Untaps', card: id, step: s.turn?.step }); } // step: "during your untap step" (The Millennium Calendar)
 
 /** 701.8: destroy (indestructible 702.12b; regeneration with M4). Returns the new object (graveyard) or null. */
 export function destroy(s, id, noRegen = false, causer = null) { // causer: seat whose spell or ability destroys it (none for state-based actions)

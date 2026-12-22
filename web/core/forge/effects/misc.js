@@ -6,7 +6,7 @@ import { amount, valid, defined, CMP, hasSubtype, chosenOf, ZONES } from '../eva
 import { svarParams } from '../parse.js';
 import { createTokens, addCounters, addPoison, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
-import { ch, is, log, newObj, opponents, living, apnap, nextSeat, STEPS } from '../../state.js';
+import { ch, is, log, newObj, opponents, living, apnap, nextSeat, STEPS, thisTurn } from '../../state.js';
 import { leave } from '../../sba.js';
 import { phaseOut, removeFromCombat, move, vanish, hooks as zoneHooks } from '../../zones.js';
 import { enterAttacking } from '../../combat.js';
@@ -823,7 +823,8 @@ const PHASE_OF = { untap: 'Beginning', upkeep: 'Beginning', draw: 'Beginning', m
 const LAST_STEP = { Beginning: 'draw', Combat: 'endcombat', EndCombat: 'endcombat', End: 'cleanup', Upkeep: 'upkeep', 'End of Turn': 'end' };
 
 /** 500.8: "after this phase, there is an additional combat phase (followed by an additional main phase)". */
-effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExecute', 'NumPhases'], (s, sa, p) => {
+effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExecute', 'NumPhases', 'ConditionFirstCombat'], (s, sa, p) => {
+  if (p.ConditionFirstCombat === 'True' && (thisTurn(s).combats || 0) > 1) return; // "if it's the first combat phase of the turn" (Tifa)
   if (p.ConditionPhases && !p.ConditionPhases.split(',').some(ph => ph === PHASE_OF[s.turn.step] || ph.toLowerCase() === s.turn.step)) return;
   const one = [...(PHASE_STEPS[p.ExtraPhase] || []), ...(p.FollowedBy ? PHASE_STEPS[p.FollowedBy] || [] : [])];
   const steps = Array(Math.max(1, amount(s, sa, p.NumPhases ?? 1))).fill(one).flat(); // "two additional combat phases"

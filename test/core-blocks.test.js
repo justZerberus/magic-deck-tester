@@ -6994,3 +6994,68 @@ test('AddOrRemoveCounter: Clockspinning removes a time counter from a suspended 
   }
   assert.equal(s.objs[bears].counters.P1P1, 1, 'one +1/+1 counter removed');
 });
+
+test("user report: Captain N'ghathrod gives menace to itself and other Horrors (a single blocker is refused)", () => {
+  let s = table([{ battlefield: ["Captain N'ghathrod", 'Abomination of Gudul', 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const cap = find(s, "Captain N'ghathrod"), other = find(s, 'Abomination of Gudul');
+  assert.ok(ch(s, s.objs[other]).subtypes.includes('Horror'), 'test card is a Horror');
+  assert.deepEqual([cap, other, find(s, 'Grizzly Bears')].map(id => hasKw(ch(s, s.objs[id]), 'Menace')), [true, true, false]);
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: cap, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.throws(() => answer(s, [{ id: find(s, 'Hill Giant'), attacker: cap }]), /hat Bedrohlichkeit/);
+});
+
+test("user report: Captain N'ghathrod mills on combat damage, then takes a milled creature at the end step", () => {
+  let s = table([{ battlefield: ["Captain N'ghathrod"] }, { battlefield: ['Hill Giant'], library: ['Grizzly Bears', 'Forest', 'Ornithopter', ...lands('Forest', 5)] }], { step: 'main1' });
+  const cap = find(s, "Captain N'ghathrod");
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: cap, target: 'p1' }]);
+  let options;
+  for (let i = 0; i < 60 && s.turn.n === 1; i++) {
+    if (s.turn.step === 'end' && s.decision) options = s.decision.ask.options.map(id => s.objs[id].def);
+    s = s.decision ? answerDefault(s) : pass(s);
+  }
+  assert.deepEqual(options, ['grizzly bears', 'ornithopter'], 'milled artifact or creature cards, not the land');
+  assert.equal(s.players[1].graveyard.length, 2, 'three milled, one taken');
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].ctrl, 0, 'under your control');
+});
+
+test('AddPhase ConditionFirstCombat: Tifa adds a combat only after the first one', () => {
+  let s = table([{ battlefield: ['Tifa, Martial Artist', 'Craw Wurm'] }, {}], { step: 'main1' });
+  const wurm = find(s, 'Craw Wurm');
+  s.objs[wurm].counters = { P1P1: 1 }; // 7/5: power 7 or greater
+  let combats = 0;
+  for (let i = 0; i < 80 && s.turn.n === 1; i++) {
+    if (s.decision?.ask.kind === 'attackers') { combats++; s = answer(s, [{ id: wurm, target: 'p1' }]); } else s = s.decision ? answerDefault(s) : pass(s);
+  }
+  assert.equal(combats, 2, 'one extra combat, not one per combat');
+  assert.equal(s.players[1].life, 40 - 14);
+});
+
+test('count TriggeredCard$AttachedTo: Hateful Eidolon draws one card per Aura you had on the creature that died', () => {
+  let s = table([{ battlefield: ['Hateful Eidolon', 'Grizzly Bears', 'Pacifism', 'Pacifism', 'Mountain'], hand: ['Lightning Bolt'], library: lands('Island', 5) }, { battlefield: ['Pacifism'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  for (const id of all(s, 'Pacifism')) s.objs[id].attachedTo = bears;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  const hand = s.players[0].hand.length;
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answer(s, s.decision.ask.options.includes(bears) ? [bears] : s.decision.ask.default) : pass(s);
+  assert.ok(!s.objs[bears] || s.objs[bears].zone !== 'battlefield', 'the Bears died');
+  assert.equal(s.players[0].hand.length - hand, 2, "your two Pacifisms, not the opponent's");
+});
+
+test('trig TapAll / UntapAll: Deeproot Pilgrimage once per batch of tapped Merfolk; The Millennium Calendar counts untapped permanents', () => {
+  let s = table([{ battlefield: ['Deeproot Pilgrimage', 'Merfolk of the Pearl Trident', 'Merfolk of the Pearl Trident', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Deeproot Pilgrimage')].since = -5;
+  for (const id of all(s, 'Merfolk of the Pearl Trident')) s.objs[id].since = -5;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [...all(s, 'Merfolk of the Pearl Trident'), find(s, 'Grizzly Bears')].map(id => ({ id, target: 'p1' })));
+  for (let i = 0; i < 10 && (s.decision || s.stack.length || s.turn.step === 'attackers'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(all(s, 'Merfolk').filter(id => s.objs[id].token).length, 1, 'one token for two tapped Merfolk');
+
+  s = table([{ battlefield: ['The Millennium Calendar', 'Forest', 'Forest', 'Grizzly Bears'] }, {}], { step: 'end', active: 1 });
+  for (const id of [...all(s, 'Forest'), find(s, 'Grizzly Bears')]) s.objs[id].tapped = true;
+  for (let i = 0; i < 20 && s.turn.active !== 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+  for (let i = 0; i < 10 && (s.turn.step === 'untap' || s.turn.step === 'upkeep' && (s.stack.length || s.decision)); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'The Millennium Calendar')].counters?.TIME, 3, 'three permanents untapped');
+});

@@ -158,6 +158,14 @@ mode('MilledOnce', ['ValidPlayer', 'ValidCard'], 'MilledOnce', (s, t, ev, ctx) =
   const ids = ev.cards.filter(id => v(s, id, t.ValidCard, ctx));
   return ids.length && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Cards: ids, Player: [playerRef(ev.player)], Amount: ids.length } : null;
 });
+/** "Whenever one or more … become tapped" (Deeproot Pilgrimage) and "whenever you untap one or more permanents during your untap step" (The Millennium Calendar): one batch per collection. */
+mode('TapAll', ['ValidCards'], 'TapAll', (s, t, ev, ctx) => { const ids = ev.cards.filter(id => v(s, id, t.ValidCards, ctx)); return ids.length ? { Cards: ids, Amount: ids.length } : null; });
+mode('UntapAll', ['ValidCards', 'ValidPlayer', 'Phase', 'PlayerTurn'], 'UntapAll', (s, t, ev, ctx) => {
+  if (t.Phase && !t.Phase.split(',').some(p => PHASES[ev.step]?.includes(p.trim()))) return null;
+  if (t.PlayerTurn === 'True' && s.turn.active !== ctx.ctrl) return null;
+  const ids = ev.cards.filter(id => v(s, id, t.ValidCards, ctx) && v(s, playerRef(s.objs[id]?.ctrl ?? -1), t.ValidPlayer, ctx));
+  return ids.length ? { Cards: ids, Amount: ids.length } : null;
+});
 mode('TokenCreatedOnce', ['ValidToken'], 'TokenCreatedOnce', (s, t, ev, ctx) => { const ids = ev.cards.filter(id => v(s, id, t.ValidToken, ctx)); return ids.length ? { Cards: ids, Amount: ids.length } : null; });
 mode('SacrificedOnce', ['ValidCard', 'ValidPlayer'], 'SacrificedOnce', (s, t, ev, ctx) => {
   const sc = ev.sacs.filter(e => v(s, e.old, t.ValidCard, ctx) && v(s, playerRef(e.player), t.ValidPlayer, ctx));
@@ -371,6 +379,8 @@ function collectNow(s) {
   for (const player of new Set(milled.map(e => e.player))) events.push({ type: 'MilledOnce', player, cards: milled.filter(e => e.player === player).flatMap(e => e.cards) }); // "a player mills one or more …": once per player
   const of = type => events.filter(e => e.type === type); // more "one or more …" batches (same batch shortcut)
   if (of('TokenCreated').length) events.push({ type: 'TokenCreatedOnce', cards: of('TokenCreated').map(e => e.card) });
+  if (of('Taps').length) events.push({ type: 'TapAll', cards: of('Taps').map(e => e.card) });
+  for (const step of new Set(of('Untaps').map(e => e.step))) events.push({ type: 'UntapAll', step, cards: of('Untaps').filter(e => e.step === step).map(e => e.card) });
   if (of('Sacrificed').length) events.push({ type: 'SacrificedOnce', sacs: of('Sacrificed') });
   if (of('LifeLost').length) events.push({ type: 'LifeLostAll', losses: of('LifeLost') });
   for (const card of new Set(of('CounterAdded').map(e => e.card))) { // "whenever one or more counters are put on …" (for the first time each turn)
