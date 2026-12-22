@@ -54,6 +54,8 @@ function gainedAbilities(s, sa, p) {
     const o = obj(s, id), f = o && def(o.def)?.faces[o.face || 0];
     return (f?.abilities || []).flatMap((q, i) => {
       if (!q.AB) return [];
+      const only = p.GainsValidAbilities?.split('.')[1]; // "all loyalty abilities of" (Nicol Bolas, Dragon-God), "activated abilities that aren't mana abilities"
+      if (only && !{ Loyalty: !!q.Planeswalker, '!Loyalty': !q.Planeswalker, '!ManaAbility': q.AB !== 'Mana' }[only]) return [];
       const key = `Gained${id}A${i}`;
       return [{ key, params: q, svars: { ...f.svars, [key]: Object.entries(q).map(([k, v]) => `${k}$ ${v}`).join(' | ') }, src: sa.src }];
     });
@@ -289,7 +291,7 @@ export function maxHandSize(s, seat) {
 }
 
 support('static:Continuous.CanBlockAmount', 'static:Continuous.CanBlockAny');
-support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 'ExcludeZone', 'EffectZone', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness',
+support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 'ExcludeZone', 'GainsValidAbilities', 'ManaConversion', 'EffectZone', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness',
   'AddKeyword', 'RemoveKeyword', 'CantHaveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveArtifactTypes',
   'RemoveAllAbilities', 'CharacteristicDefining', 'SetName', 'AddHiddenKeyword', 'AdjustLandPlays', 'SetMaxHandSize', 'RaiseMaxHandSize', 'AddAllCreatureTypes', 'AddSVar', 'AddAbility', 'AddTrigger', 'AddReplacementEffect', 'AddStaticAbility', 'RemoveType', 'Goad'].map(p => `static:Continuous.${p}`),
   'static:*.EffectZone');
@@ -337,7 +339,9 @@ const MANA_WORD = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', C: 
 export function convertMana(s, seat, ctx, mana) {
   const what = ctx?.spell ?? ctx?.src, kind = ctx?.spell != null ? 'Spell' : 'Activated';
   const conv = activeStatics(s, 'ManaConvert').filter(({ st, sa }) => (!st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa))
-    && (!st.ValidCard || (what != null && valid(s, what, st.ValidCard, sa))) && (!st.ValidSA || st.ValidSA.split(',').includes(kind))).flatMap(x => x.st.ManaConversion.split(' '));
+    && (!st.ValidCard || (what != null && valid(s, what, st.ValidCard, sa))) && (!st.ValidSA || st.ValidSA.split(',').includes(kind))).flatMap(x => x.st.ManaConversion.split(' '))
+    // "… has all activated abilities of … You may spend mana as though it were mana of any color to activate those abilities" (Drana and Linvala)
+    .concat(kind === 'Activated' ? activeStatics(s, 'Continuous').filter(x => x.st.ManaConversion && x.st.GainsAbilitiesOf && x.src.id === what).flatMap(x => x.st.ManaConversion.split(' ')) : []); // shortcut: all its activated abilities, not only the gained ones; fine while such a card has none of its own
   if (!conv.length) return mana;
   const from = conv.map(c => c.match(/^(\w+)->(AnyColor|AnyType)$/)).filter(Boolean), only = conv.map(c => c.match(/^non(\w+)<-C$/)?.[1]).find(Boolean);
   const any = from.some(m => m[1] === 'AnyType'), anyType = from.some(m => m[1] === 'AnyType' && m[2] === 'AnyType'), extra = from.map(m => MANA_WORD[m[1]]).filter(Boolean);

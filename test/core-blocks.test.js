@@ -7322,3 +7322,32 @@ test('FaceDownPower/Toughness: Tezzeret, Cruel Machinist −7 puts cards from yo
   assert.equal(down.length, 2);
   for (const c of down) assert.deepEqual([c.types, c.p, c.t], [['Artifact', 'Creature'], 5, 5]);
 });
+
+test('Fuzz 78: Frenzied Raider gets a +1/+1 counter when you activate a boast ability', () => {
+  let s = table([{ battlefield: ['Frenzied Raider', 'Arni Brokenbrow', 'Mountain', 'Mountain'] }, {}], { step: 'main1' });
+  const arni = find(s, 'Arni Brokenbrow'), raider = find(s, 'Frenzied Raider');
+  for (const id of [arni, raider]) s.objs[id].since = -5;
+  for (let i = 0; i < 6 && s.decision?.ask.kind !== 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: arni, target: 'p1' }]);
+  const boast = legalActions(s, 0).find(a => a.type === 'activate' && a.id === arni);
+  assert.ok(boast, 'boast offered after attacking');
+  s = act(s, 0, boast);
+  for (let i = 0; i < 6 && s.decision; i++) s = answerDefault(s);
+  assert.ok(!s.log.some(l => /nicht unterstützt/.test(l)), s.log.filter(l => /nicht unterstützt/.test(l)).join());
+  for (let i = 0; i < 6 && s.stack.length; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[raider].counters?.P1P1, 1);
+});
+
+test('GainsAbilitiesOf + ManaConversion: Drana and Linvala uses an opponent\'s creature ability with mana of any color', () => {
+  let s = table([{ battlefield: ['Drana and Linvala', 'Plains'] }, { battlefield: ['Shivan Dragon', 'Mountain'] }], { step: 'main1' });
+  const drana = find(s, 'Drana and Linvala'), dragon = find(s, 'Shivan Dragon');
+  s.objs[drana].since = -5;
+  s.turn.priority = 1;
+  assert.ok(!legalActions(s, 1).some(a => a.type === 'activate' && a.id === dragon), "the opponent's creature abilities can't be activated");
+  s.turn.priority = 0;
+  const ab = legalActions(s, 0).find(a => a.type === 'activate' && a.id === drana && !/Fliegen/.test(a.label));
+  assert.ok(ab, 'Drana has the firebreathing');
+  s = act(s, 0, ab);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(ch(s, s.objs[drana]).p, 4, 'paid {R} with a Plains');
+});

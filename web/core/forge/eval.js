@@ -82,7 +82,7 @@ const PROPS = {
   OppCtrl: (s, o, c, sa) => o.ctrl !== sa.ctrl,
   YouOwn: (s, o, c, sa) => o.owner === sa.ctrl,
   YouDontOwn: (s, o, c, sa) => o.owner !== sa.ctrl,
-  ...Object.fromEntries(['Loyalty', 'Exhaust', 'PowerUp', 'Ninjutsu', 'Outlast', 'hasTapCost'].map(k => [k, (s, o) => !!o.props?.includes(k)])), // an activated ability on the stack ("Activated.Loyalty")
+  ...Object.fromEntries(['Loyalty', 'Exhaust', 'PowerUp', 'Ninjutsu', 'Outlast', 'Boast', 'hasTapCost'].map(k => [k, (s, o) => !!o.props?.includes(k)])), // an activated ability on the stack ("Activated.Loyalty")
   targetedBy: (s, o, c, sa) => Object.values(sa?.targets || {}).flat().map(String).includes(String(o.id)), // a target of this spell or ability
   ManaAbility: () => false, // 605.3a: mana abilities don't use the stack, so an ability seen here never is one ("Activated.!ManaAbility")
   hasXCost: (s, o) => (def(o.def)?.faces[o.face || 0]?.cost || []).includes('X'), // 107.3: X in its mana cost
