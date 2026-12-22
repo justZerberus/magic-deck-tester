@@ -18,7 +18,10 @@ effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount', 'ETB'], (s, sa, 
   for (const id of affectedObjects(s, sa, p)) untap(s, id);
 });
 effect('TapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) tap(s, id); });
-effect('UntapAll', ['ValidCards'], (s, sa, p) => { for (const id of s.battlefield) if (valid(s, id, p.ValidCards, sa)) untap(s, id); });
+effect('UntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Defined$: only those players' permanents (Reins of Power)
+  const who = p.Defined ? defined(s, sa, p.Defined).filter(isPlayerRef).map(seatOf) : null;
+  for (const id of s.battlefield) if ((!who || who.includes(s.objs[id].ctrl)) && valid(s, id, p.ValidCards, sa)) untap(s, id);
+});
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
 effect('PutCounter', ['CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional'], (s, sa, p) => {
   if (p.CounterType === 'EachFromSource') { // 122.8: the same number of each kind the other object had (as it last existed)

@@ -5731,3 +5731,20 @@ test('fuzz 58: counters removed as a cost (Geometric Nexus), combat damage to a 
   thisTurn(s).damage.push([bears, giant, true, 2]);
   assert.ok(valid(s, bears, 'Creature.dealtCombatDamageThisTurn Creature', sa));
 });
+
+test('blocks: NextPlayerToYourRight, NonTriggeredCardController, OppNonRememberedController, !TriggeredActivator, Equipped$CardCounters, CommanderCastFromCommandZone; Reins of Power', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Bonesplitter', ...lands('Island', 4)], hand: ['Reins of Power'] }, { battlefield: ['Hill Giant'] }, {}, {}], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears'), giant = find(s, 'Hill Giant'), bone = find(s, 'Bonesplitter'), sa = { ctrl: 0, src: bears, svars: {}, remembered: [giant], trig: { Card: [giant], Activator: ['p1'] } };
+  assert.deepEqual(defined(s, sa, 'NextPlayerToYourRight'), ['p3'], "Bucknard's Everfull Purse");
+  assert.deepEqual(defined(s, sa, 'NonTriggeredCardController'), ['p0', 'p2', 'p3'], 'Zenith Chronicler');
+  assert.deepEqual(defined(s, sa, 'OppNonRememberedController'), ['p2', 'p3'], 'Fandaniel');
+  assert.ok(!valid(s, 'p1', 'Player.!TriggeredActivator', sa) && valid(s, 'p2', 'Player.!TriggeredActivator', sa), 'The Lord of Pain');
+  s.objs[bone].attachedTo = bears; s.objs[bears].counters = { P1P1: 2, LOYALTY: 3 };
+  assert.equal(amount(s, { ...sa, src: bone }, 'Equipped$CardCounters.ALL'), 5, 'Luxior');
+  s.cards[s.objs[giant].card].tax = 2;
+  assert.equal(amount(s, sa, 'TriggeredCard$CommanderCastFromCommandZone'), 2, 'Study Hall');
+  s.objs[bears].tapped = s.objs[giant].tapped = true;
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Reins of Power') }));
+  assert.ok(!s.objs[bears].tapped && !s.objs[giant].tapped, 'untaps both sides');
+  assert.deepEqual([s.objs[bears].ctrl, s.objs[giant].ctrl], [1, 0], 'and swaps control');
+});

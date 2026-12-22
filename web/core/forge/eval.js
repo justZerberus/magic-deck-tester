@@ -316,6 +316,7 @@ function playerMatch(s, seat, sa, head, props) {
     else if (pr === 'EnchantedController') { const at = s.objs[sa.src]?.attachedTo; if (at == null || isPlayerRef(at) || s.objs[at]?.ctrl !== seat) return false; }
     else if (pr === 'EnchantedBy') { if (s.objs[sa.src]?.attachedTo !== `p${seat}`) return false; } // an Aura with enchant player
     else if (pr === 'withMoreLandsThanYou') { const lands = q => s.battlefield.filter(id => s.objs[id].ctrl === q && is(ch(s, s.objs[id]), 'Land')).length; if (!(lands(seat) > lands(sa.ctrl))) return false; } // Cartographer's Hawk
+    else if (pr === 'TriggeredActivator') { if (!(sa.trig?.Activator || []).includes(playerRef(seat))) return false; } // The Lord of Pain
     else if (pr === 'LostLifeThisTurn') { if (!(p.lostLife > 0)) return false; } // Papalymo Totolymo
     else if (pr === 'attackedBySourceThisTurn') { if (!(thisTurn(s).attacked || []).some(([id, , d]) => id === sa.src && d === seat)) return false; } // Angel of Destiny
     else if (pr === 'IsTriggerRemembered') { if (!(sa.remembered || []).includes(`p${seat}`)) return false; } // "at the beginning of that player's next end step" (a delayed trigger's remembered player)
@@ -404,6 +405,10 @@ function definedOne(s, sa, d) {
     case 'EffectSource': { const h = s.objs[sa.src]?.host; return h != null ? [h] : []; } // the card that made this effect
     case 'Remembered': return (sa.remembered || []).map(r => (isPlayerRef(r) ? r : current(s, r)));
     case 'RememberedLKI': return [...(sa.remembered || [])]; // ids stay readable via LKI
+    case 'NonTriggeredCardController': { const c = new Set((triggered(s, sa, 'TriggeredCardController') || []).map(seatOf)); return living(s).filter(x => !c.has(x)).map(playerRef); } // Zenith Chronicler
+    case 'OppNonRememberedController': { const ctrls = new Set((sa.remembered || []).map(r => obj(s, r)?.ctrl)); return living(s).filter(x => x !== sa.ctrl && !ctrls.has(x)).map(playerRef); } // Fandaniel
+    case 'NextPlayerToYourRight': { const l = living(s), i = l.indexOf(sa.ctrl); return l.length > 1 ? [playerRef(l[(i - 1 + l.length) % l.length])] : []; } // turns pass to the left (101.4): the player to your right goes before you
+    case 'CorrectedSelf': return [current(s, sa.src)]; // the card where it is now (Estrid's Invocation)
     case 'NonRememberedController': { const ctrls = new Set((sa.remembered || []).map(r => obj(s, r)?.ctrl)); return living(s).filter(x => !ctrls.has(x)).map(playerRef); } // players who controlled none of them
     case 'RememberedCard': return (sa.remembered || []).filter(r => !isPlayerRef(r));
     case 'ThisTargetedCard': return (sa.targets?.[sa.cur] || []).filter(r => !isPlayerRef(r)); // this node's own targets
@@ -468,7 +473,7 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSourceSAController', 'TriggeredSpellAbilityController',
   'ChosenCard', 'ChosenCardController', 'ChosenPlayer', 'NonRememberedController', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'ThisTargetedController', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'DirectRemembered', 'ParentTargetedController', 'TopOfLibrary', 'Commander', 'Sacrificed', 'Collected', 'Discarded', 'Convoked', 'Enchanted', 'Equipped', 'Player', 'Opponent', 'TriggeredCardOpponent'].map(d => `defined:${d}`));
 support('defined:ExiledCards', 'count:ExiledCards.Amount', 'count:ExiledCards.CardManaCost', 'defined:DiscardedCards', 'count:Enchanted.CardPower', 'count:Enchanted.CardToughness', 'count:Remembered.CardTypes', 'count:TargetedPlayer.Valid');
-support('count:CostCountersRemoved', 'valid:TriggeredSources', 'valid:milledThisTurn', 'defined:CardController', 'defined:CardOwner', 'defined:NonTargetedController', 'defined:TriggeredTargets', 'defined:TriggeredSourcesController', 'count:TriggerRemembered.Amount', 'count:RememberedLKI.GreatestCardPower', 'count:Remembered.GreatestCardPower', 'valid:withMoreLandsThanYou', 'count:Revealed.CardManaCost');
+support('defined:NonTriggeredCardController', 'defined:OppNonRememberedController', 'defined:NextPlayerToYourRight', 'defined:CorrectedSelf', 'valid:TriggeredActivator', 'count:Equipped.CardCounters', 'count:TriggeredCard.CommanderCastFromCommandZone', 'count:CostCountersRemoved', 'valid:TriggeredSources', 'valid:milledThisTurn', 'defined:CardController', 'defined:CardOwner', 'defined:NonTargetedController', 'defined:TriggeredTargets', 'defined:TriggeredSourcesController', 'count:TriggerRemembered.Amount', 'count:RememberedLKI.GreatestCardPower', 'count:Remembered.GreatestCardPower', 'valid:withMoreLandsThanYou', 'count:Revealed.CardManaCost');
 support('valid:SharesColorWithOther', 'count:Foretold', 'count:TriggeredSource.Valid', 'count:SVar');
 support('defined:True', 'defined:DefendingPlayer', 'defined:TriggeredAttackedTarget', 'count:TopOfLibraryCMC', 'count:ChosenCard.CardManaCost', 'count:Revealed.CardPower', 'valid:LostLifeThisTurn'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
 
@@ -538,6 +543,7 @@ const cardStat = (s, sa, refs, stat, arg = '') => {
   if (!o) return 0;
   if (stat === 'CardCounters') { const k = arg.replace(/^\./, '').trim(); return k === 'ALL' ? Object.values(o.counters || {}).reduce((a, b) => a + b, 0) : o.counters?.[k] || 0; }
   if (stat === 'CastTotalManaSpent') return Object.values(o.spent || {}).reduce((a, b) => a + b, 0); // "TriggeredCard$CastTotalManaSpent"
+  if (stat === 'CommanderCastFromCommandZone') return s.cards[o.card]?.tax || 0; // 903.8: casts of that commander from the command zone (Study Hall)
   const c = view(s, o);
   return stat === 'CardPower' ? c.p ?? 0 : stat === 'CardToughness' ? c.t ?? 0 : stat === 'CardManaCost' ? c.cmc : stat === 'CardNumColors' ? c.colors.length : 0;
 };
@@ -680,11 +686,11 @@ function countBase(s, sa, e) {
   const zoneOf = what.match(/^CardsIn(Hand|Library|Graveyard)$/); // "TargetedPlayer$CardsInLibrary", "TargetedController$CardsInGraveyard"
   if (zoneOf && (kind === 'TargetedPlayer' || kind === 'TargetedController'))
     return defined(s, sa, kind).filter(isPlayerRef).reduce((n, r) => n + s.players[seatOf(r)][zoneOf[1].toLowerCase()].length, 0);
-  if (['Imprinted', 'ExiledWith', 'Sacrificed', 'Exiled', 'ExiledCards', 'Convoked', 'Discarded', 'DiscardedCards', 'Emerged', 'Collected', 'Enchanted', 'ChosenCard', 'Revealed'].includes(kind) && ['Amount', 'Valid', 'CardManaCost', 'CardPower', 'CardToughness'].includes(what)) { // "Imprinted$CardManaCost": of all of them
+  if (['Imprinted', 'ExiledWith', 'Sacrificed', 'Exiled', 'ExiledCards', 'Convoked', 'Discarded', 'DiscardedCards', 'Emerged', 'Collected', 'Enchanted', 'Equipped', 'ChosenCard', 'Revealed'].includes(kind) && ['Amount', 'Valid', 'CardManaCost', 'CardPower', 'CardToughness', 'CardCounters'].includes(what)) { // "Imprinted$CardManaCost": of all of them
     const refs = kind === 'Sacrificed' ? sa.sacrificed || [] : kind === 'Exiled' || kind === 'ExiledCards' ? sa.exiled || [] : kind === 'Discarded' || kind === 'DiscardedCards' ? sa.discarded || [] : kind === 'Emerged' ? obj(s, sa.src)?.emerged || [] : kind === 'Collected' ? sa.collected || [] : kind === 'Revealed' ? sa.revealed || [] : defined(s, sa, kind);
     if (what === 'Amount') return refs.length;
     if (what === 'Valid') return refs.filter(r => obj(s, r) && valid(s, r, arg.trim(), sa)).length;
-    return refs.reduce((n, r) => n + cardStat(s, sa, [r], what), 0);
+    return refs.reduce((n, r) => n + cardStat(s, sa, [r], what, arg), 0);
   }
   if (kind === 'TriggerObjectsAttackers') { // "whenever you attack with one or more …": the attackers that matched
     const refs = sa.trig?.Attackers || [];
