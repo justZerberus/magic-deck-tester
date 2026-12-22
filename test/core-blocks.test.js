@@ -6414,3 +6414,15 @@ test('blocks: Empower Jace (701.71a: a Jace token first, then loyalty counters o
   assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Jace').length, 1, 'no second token');
   assert.equal(s.objs[jace].counters.LOYALTY, 4);
 });
+
+test('blocks: ReplaceSplitDamage (Nomads en-Kor: the next 1 damage to it is dealt to target creature you control instead)', () => {
+  let s = table([{ battlefield: ['Nomads en-Kor', 'Craw Wurm'] }, { battlefield: ['Mountain'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'activate', id: find(s, 'Nomads en-Kor'), ab: 'A0' });
+  if (s.decision) s = answer(s, [find(s, 'Craw Wurm')]);
+  s = drain(s);
+  dealDamage(s, find(s, 'Mountain'), find(s, 'Nomads en-Kor'), 2);
+  assert.equal(s.objs[find(s, 'Nomads en-Kor')].damage, 1);
+  assert.equal(s.objs[find(s, 'Craw Wurm')].damage, 1, 'one of it redirected');
+  dealDamage(s, find(s, 'Mountain'), find(s, 'Nomads en-Kor'), 1);
+  assert.equal(s.objs[find(s, 'Craw Wurm')].damage, 1, 'the effect is used up');
+});

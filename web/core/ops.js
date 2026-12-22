@@ -76,6 +76,7 @@ export function dealDamages(s, list) {
     const FOG = 'Prevent all combat damage that would be dealt to and dealt by CARDNAME.'; // Fog Bank
     if (prevents && d.combat && (hasKw(sourceChars(s, d.src), FOG) || (t?.zone === 'battlefield' && hasKw(ch(s, t), FOG)))) { d.n = 0; continue; }
     zoneHooks.damage?.(s, d); // may change amount and target (redirection), or replace the event (d.n = 0)
+    if (d.split) { ds.push(...d.split.map(x => ({ ...x, dealt: 0 }))); delete d.split; } // part of it redirected (ReplaceSplitDamage): dealt at the same time, checked like the rest
   }
   for (const d of ds) {
     if (!(d.n > 0)) continue;

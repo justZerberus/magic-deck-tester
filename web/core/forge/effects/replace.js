@@ -39,6 +39,17 @@ effect('ReplaceToken', ['Type', 'Amount', 'TokenScript', 'NewController'], (s, s
   else throw new Error(`ReplaceToken Type$ ${p.Type} nicht unterstützt`);
 });
 
+// 614.9 "the next 1 damage that would be dealt to CARDNAME this turn is dealt to target creature you control instead" (en-Kor, Carom): 1 of it is
+// dealt there (ops.js dealDamages deals d.split with the rest), then the effect is used up. shortcut: VarName$ (the next N) and DivideShield$ not supported
+effect('ReplaceSplitDamage', ['DamageTarget'], (s, sa, p) => {
+  const d = sa.replacing, [to] = d ? defined(s, sa, p.DamageTarget) : [];
+  if (!d || to == null) return;
+  d.n -= 1;
+  (d.split ||= []).push({ src: d.src, target: to, n: 1, ...(d.combat && { combat: true }) });
+  d.updated = true;
+  if (s.objs[sa.src]?.effect) { s.command.splice(s.command.indexOf(sa.src), 1); delete s.objs[sa.src]; }
+});
+
 // 615.7: prevent some of the damage ("prevent the next N", "prevent 1 of that damage").
 // shortcut: a shield that counts down over several events (Amount$ is a Number$ SVar) prevents its full amount each time; build with Effect counters
 effect('ReplaceDamage', ['Amount'], (s, sa, p) => {
