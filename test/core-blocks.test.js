@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
 import { ch, thisTurn, hasKw } from '../web/core/state.js';
-import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill, sacrifice, createToken, attach, protectedFrom, tap } from '../web/core/ops.js';
+import { draw, gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, becomeMonarch, mill, sacrifice, createToken, attach, protectedFrom, tap } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { sba } from '../web/core/sba.js';
 import { valid, amount, defined, conditionsHold } from '../web/core/forge/eval.js';
@@ -7082,4 +7082,22 @@ test('delayed ChangesController: Ray of Command taps the creature when you lose 
   for (let i = 0; i < 40 && s.turn.n === 1 && !(s.objs[bears].ctrl === 1 && !s.stack.length && !s.pending.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.turn.n, 1, 'still this turn (cleanup)');
   assert.deepEqual([s.objs[bears].ctrl, s.objs[bears].tapped], [1, true], 'back to its owner, tapped');
+});
+
+test('repl DrawCards: Alms Collector turns an opponent\'s draw of two or more into one card each', () => {
+  let s = table([{ battlefield: ['Alms Collector'], library: lands('Island', 5) }, { library: lands('Forest', 5) }], { step: 'main1' });
+  draw(s, 1, 3);
+  assert.deepEqual([s.players[0].hand.length, s.players[1].hand.length], [1, 1], 'one each instead of three');
+  draw(s, 1, 1);
+  assert.equal(s.players[1].hand.length, 2, 'a single card is not replaced');
+  draw(s, 0, 2);
+  assert.equal(s.players[0].hand.length, 3, 'your own draws are not replaced');
+});
+
+test('repl DrawCards: Quantum Riddler draws one more with at most one card in hand', () => {
+  let s = table([{ battlefield: ['Quantum Riddler'], library: lands('Island', 8) }, {}], { step: 'main1' });
+  draw(s, 0, 1);
+  assert.equal(s.players[0].hand.length, 2, 'empty hand: 1 + 1');
+  draw(s, 0, 2);
+  assert.equal(s.players[0].hand.length, 4, 'two in hand: not replaced');
 });

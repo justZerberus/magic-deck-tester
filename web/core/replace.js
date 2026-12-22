@@ -285,6 +285,21 @@ hooks.drawing = (s, seat, first) => guard(s, { def: null }, () => {
   }
 });
 
+/** 614.1: "if an opponent would draw two or more cards, instead …" (Alms Collector): the whole draw of n cards is replaced; each effect once. */
+hooks.drawingCards = (s, seat, n) => guard(s, { def: null }, () => {
+  const ref = playerRef(seat), done = new Set();
+  for (;;) {
+    const list = candidates(s, null, 'DrawCards').filter(c => !done.has(c.k) && !applied.has(c.k) && guard(s, c.src, () => {
+      const sa = sourceSa(s, c);
+      return (!c.r.ValidPlayer || valid(s, ref, c.r.ValidPlayer, sa)) && (!c.r.Number || CMP[c.r.Number.slice(0, 2)](n, +c.r.Number.slice(2))) && conditionsHold(s, sa, c.r);
+    }));
+    if (!list.length) return false;
+    const c = pick(s, seat, list);
+    done.add(c.k);
+    if (runOnce(s, c, 'replacingDraw', { seat, n }, seat)) return true;
+  }
+});
+
 /**
  * 614.1: life about to be gained (event 'GainLife') or lost ('LifeReduced', also through damage: opts.damage) by seat: the new amount.
  * Each applicable effect once, in the order the player chooses (616.1).
@@ -402,4 +417,5 @@ support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin
   'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional', 'ValidSource'].map(p => `repl:AddCounter.${p}`),
   'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'ReplaceWith', 'EffectOnly', 'Optional'].map(p => `repl:CreateToken.${p}`),
   'repl:Draw', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Optional', 'NotFirstCardInDrawStep'].map(p => `repl:Draw.${p}`), 'kw:Dredge',
+  'repl:DrawCards', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Number'].map(p => `repl:DrawCards.${p}`),
   ...['GainLife', 'LifeReduced'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'PlayerTurn', 'IsDamage', 'ValidSource', 'Prevent', 'Result'].map(p => `repl:${e}.${p}`)]));
