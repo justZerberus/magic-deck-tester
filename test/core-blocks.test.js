@@ -7718,3 +7718,31 @@ test('Protection from a player (702.16k, DefinedKW RememberedController.Opponent
   const q = s.decision?.ask;
   assert.ok(q && !q.options.includes('p0'), "P3's Bolt can't target you");
 });
+
+test("DisableTriggers ValidTrigger Ward: with Nowhere to Run, an opponent's ward doesn't trigger", () => {
+  const bolt = withRun => {
+    let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Mountain', ...(withRun ? ['Nowhere to Run'] : [])] }, { battlefield: ['Aboleth Spawn'] }], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+    while (s.decision?.ask.options?.includes(find(s, 'Aboleth Spawn'))) s = answer(s, [find(s, 'Aboleth Spawn')]);
+    for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.players[1].graveyard.length === 1;
+  };
+  assert.equal(bolt(false), false, 'ward 2 counters the unpaid Bolt');
+  assert.equal(bolt(true), true, 'no ward trigger');
+});
+
+test('NonChosenPlayer and ActiveZones: Sower of Discord makes the other chosen player lose life when one is dealt damage', () => {
+  let s = table([{ hand: ['Sower of Discord', 'Lightning Bolt'], battlefield: [...lands('Swamp', 6), 'Mountain'] }, {}, {}, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Sower of Discord') });
+  const picks = [];
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q?.kind === 'choose' && q.options.includes('p2')) { picks.push(q.options.includes('p1')); s = answer(s, [picks.length === 1 ? 'p1' : 'p2']); continue; }
+    s = q ? answerDefault(s) : pass(s);
+  }
+  assert.deepEqual(picks, [true, false], 'the second choice excludes the first player');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  while (s.decision?.ask.options?.includes('p1')) s = answer(s, ['p1']);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.players.map(p => p.life), [40, 37, 37, 40]);
+});

@@ -318,7 +318,7 @@ export function triggersOf(s, o) {
 export const conditionHolds = (s, t, sa) => conditionsHold(s, sa, t);
 
 /** Zones a trigger works from: TriggerZones$, else the battlefield; "when you cast this spell" works on the stack (601.2i). */
-const homeZones = t => (t.TriggerZones ? zonesOf(t.TriggerZones) : /^SpellCast/.test(t.Mode) && /Card\.Self/.test(t.ValidCard || '') ? ['stack'] : ['battlefield']);
+const homeZones = t => (t.TriggerZones || t.ActiveZones ? zonesOf(t.TriggerZones || t.ActiveZones) : /^SpellCast/.test(t.Mode) && /Card\.Self/.test(t.ValidCard || '') ? ['stack'] : ['battlefield']);
 
 /** Objects whose triggers can see the current events: battlefield, objects that just left it (LKI), other zones on request. */
 function candidates(s) {
@@ -364,13 +364,13 @@ function unblocked(s, o, t, ev, dis) {
   if (!dis.length || !['ChangesZone', 'ChangesZoneAll'].includes(ev.type)) return ev;
   const moves = ev.type === 'ChangesZoneAll' ? ev.moves : [ev];
   const left = moves.filter(m => !dis.some(({ st, sa }) => {
-    if (st.ValidTrigger || (st.ValidMode && !st.ValidMode.split(',').includes(t.Mode))) return false; // shortcut: ValidTrigger (ward) is not done
+    if (st.ValidTrigger || (st.ValidMode && !st.ValidMode.split(',').includes(t.Mode))) return false; // ValidTrigger (ward): in collect
     if (!inZones(st.Origin, m.origin) || !inZones(st.Destination, m.destination)) return false;
     try { return (!st.ValidCard || valid(s, o.id, st.ValidCard, sa)) && valid(s, m.origin === 'battlefield' ? m.old : m.id ?? m.old, st.ValidCause, sa); } catch { return false; }
   }));
   return !left.length ? null : ev.type === 'ChangesZoneAll' ? { ...ev, moves: left } : ev;
 }
-support('static:DisableTriggers', ...['ValidCause', 'ValidMode', 'Origin', 'Destination', 'ValidCard'].map(p => `static:DisableTriggers.${p}`));
+support('static:DisableTriggers', ...['ValidCause', 'ValidMode', 'Origin', 'Destination', 'ValidCard', 'ValidTrigger'].map(p => `static:DisableTriggers.${p}`), 'valid:Ward'); // valid:Ward: only in ValidTrigger$ Triggered.Ward
 
 /** Match recorded events against all triggers; triggered abilities wait in s.pending (603.2). */
 export const collect = s => readOnly(s, () => collectNow(s));
@@ -429,6 +429,7 @@ function collectNow(s) {
       const m = MODES[t.Mode];
       if (!m || (t.Static === 'True' && (t.Mode === 'TapsForMana' || t.Mode === 'ManaAdded'))) continue; // those resolve as the mana is made (tappedForMana)
       if (!o.effect && !homeZones(t).includes(zone)) continue;
+      if (key.startsWith('K:Ward') && dis.some(({ st, sa }) => { try { return st.ValidTrigger === 'Triggered.Ward' && (!st.ValidCard || valid(s, o.id, st.ValidCard, sa)); } catch { return false; } })) continue; // "ward abilities of those creatures don't trigger" (Nowhere to Run)
       const ctx = { src: o.id, ctrl: o.ctrl, svars, remembered: o.remembered || [] };
       for (const ev0 of events) {
         if (ev0.type !== m.event) continue;

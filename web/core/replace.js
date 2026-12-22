@@ -158,10 +158,11 @@ hooks.entering = (s, n, from) => {
   for (const layer of ['Copy', 'Other']) for (const [src, k] of [n, ...others].flatMap(o => ch(s, o).keywords.map(k => [o, k]))) {
     const [name, l, svar, opt, zones, validCard] = k.split(':');
     if (name !== 'ETBReplacement' || l !== layer || (src === n) === !!zones || (zones && !zoneOk(zones, 'battlefield'))) continue;
-    const sa = Object.assign(runtime(s, { src: src.id, ctrl: src.ctrl, def: src.def, face: src.face, ability: true, x: src.x }), { replaced: n.id, etb: n.id });
+    const sa = Object.assign(runtime(s, { src: src.id, ctrl: src.ctrl, def: src.def, face: src.face, ability: true, x: src.x, remembered: src.remembered }), { replaced: n.id, etb: n.id });
     if (validCard && !guard(s, src, () => valid(s, n.id, validCard, sa))) continue;
     if (opt === 'Optional' && !ask(s, { seat: n.ctrl, kind: 'yesno', prompt: `${ch(s, src).name}: ${paramsOf(sa.face, svar)?.SpellDescription || svar}?`, default: true })) continue;
     guard(s, n, () => execute(s, sa, nodes(sa.face, svar)));
+    if (sa.remembered.length && s.objs[src.id]) s.objs[src.id].remembered = sa.remembered; // "as it enters, choose two players": its abilities know them (Sower of Discord)
   }
   applyAll(s, n, entering().filter(c => !list.some(x => x.k === c.k)), apply); // made by an "as it enters" choice (Spark Double's extra counter, 614.12)
   if (n.def !== before) Object.assign(n.counters, entryCounters(s, n)); // entered as a copy of a planeswalker (707.9)
