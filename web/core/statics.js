@@ -657,7 +657,11 @@ zoneHooks.lifeLocked = (s, seat, dir) => readOnly(s, () => ['CantChangeLife', di
 })));
 support(...['CantChangeLife', 'CantGainLife', 'CantLoseLife'].flatMap(m => [`static:${m}`, `static:${m}.ValidPlayer`]));
 /** "can't be sacrificed" (Alexios): not chosen, not sacrificed (701.21). */
-zoneHooks.cantSacrifice = (s, id) => readOnly(s, () => activeStatics(s, 'CantSacrifice').some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa)));
+// ValidCause$ with ForCost$ False: only the spell or ability that is resolving; shortcut: a cost paid while it resolves counts as caused by it
+const causedBy = (s, st, sa) => !st.ValidCause || (s.cause != null && !!s.objs[s.cause] && valid(s, s.cause, st.ValidCause, sa));
+zoneHooks.cantSacrifice = (s, id) => readOnly(s, () => activeStatics(s, 'CantSacrifice').some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa) && causedBy(s, st, sa)));
+zoneHooks.cantExile = (s, id) => readOnly(s, () => activeStatics(s, 'CantExile').some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa) && causedBy(s, st, sa)));
+support(...['CantSacrifice', 'CantExile'].flatMap(m => ['ValidCause', 'ForCost'].map(p => `static:${m}.${p}`)), 'static:CantExile', 'static:CantExile.ValidCard', 'static:CantExile.Secondary');
 support('static:CantSacrifice', 'static:CantSacrifice.ValidCard', 'static:CantSacrifice.ActiveZones', 'static:Continuous.Phases', 'static:IgnoreLegendRule', 'static:IgnoreLegendRule.ValidCard'); // IgnoreLegendRule: read by the legend rule in sba.js
 /** "… can't draw cards" / "… can't draw more than one card each turn" (Forge CantDraw, DrawLimit$): the draw doesn't happen (121.3). */
 zoneHooks.cantDraw = (s, seat) => readOnly(s, () => activeStatics(s, 'CantDraw').some(({ st, sa }) => {

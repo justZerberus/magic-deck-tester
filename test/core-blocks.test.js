@@ -8214,3 +8214,14 @@ test('Clone Embalm, RemoveCost: an embalmed Vizier of Many Faces copies a creatu
   assert.equal(c.name, 'Grizzly Bears');
   assert.deepEqual([c.colors, c.subtypes.includes('Zombie'), c.cmc], [['W'], true, 0]);
 });
+
+test('CantExile/CantSacrifice ValidCause: The Master, Multiplied keeps its myriad tokens after combat', () => {
+  const run = master => {
+    let s = table([{ battlefield: [master ? 'The Master, Multiplied' : 'Grizzly Bears', 'Warchief Giant'] }, {}, {}], { step: 'main1' });
+    const giant = find(s, 'Warchief Giant');
+    for (let i = 0; i < 40 && s.turn.step !== 'main2'; i++) s = s.decision?.ask.kind === 'attackers' ? answer(s, [{ id: giant, target: 'p1' }]) : s.decision ? answerDefault(s) : pass(s);
+    return s.battlefield.filter(id => s.objs[id].token).length;
+  };
+  assert.equal(run(false), 0, 'myriad tokens are exiled at end of combat');
+  assert.equal(run(true), 1, 'The Master keeps them');
+});
