@@ -178,7 +178,7 @@ export function tap(s, id, attacker = false) { const o = s.objs[id]; if (!o || o
 export function untap(s, id) { const o = s.objs[id]; if (!o || !o.tapped) return; o.tapped = false; s.events.push({ type: 'Untaps', card: id }); }
 
 /** 701.8: destroy (indestructible 702.12b; regeneration with M4). Returns the new object (graveyard) or null. */
-export function destroy(s, id, noRegen = false) {
+export function destroy(s, id, noRegen = false, causer = null) { // causer: seat whose spell or ability destroys it (none for state-based actions)
   const o = s.objs[id];
   if (!o || o.zone !== 'battlefield') return null;
   if (hasKw(ch(s, o), 'Indestructible')) return null;
@@ -193,7 +193,7 @@ export function destroy(s, id, noRegen = false) {
     return null;
   }
   const n = move(s, id, 'graveyard');
-  s.events.push({ type: 'Destroyed', id: n?.id, old: id });
+  s.events.push({ type: 'Destroyed', id: n?.id, old: id, ...(causer != null && { causer }) });
   return n;
 }
 

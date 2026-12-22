@@ -10,7 +10,7 @@ const remember = (sa, p, ids) => { if (p.RememberDestroyed || p.RememberSacrific
 effect('Destroy', ['Defined', 'NoRegen', 'RememberDestroyed', 'Sacrifice', 'RememberLKI'], (s, sa, p) => {
   const out = [];
   for (const id of affectedObjects(s, sa, p)) {
-    const n = p.Sacrifice ? sacrifice(s, id) : destroy(s, id, p.NoRegen === 'True');
+    const n = p.Sacrifice ? sacrifice(s, id) : destroy(s, id, p.NoRegen === 'True', sa.ctrl);
     if (n) out.push(n.id);
     if (n && p.RememberLKI) sa.remembered.push(id); // the destroyed permanent as it last existed
   }
@@ -19,7 +19,7 @@ effect('Destroy', ['Defined', 'NoRegen', 'RememberDestroyed', 'Sacrifice', 'Reme
 
 effect('DestroyAll', ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Zone', 'Hidden'], (s, sa, p) => { // Zone$ Battlefield: the only zone permanents are destroyed in; Hidden$: an AI hint
   const ids = s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)); // 701.8: all at once
-  const out = ids.map(id => destroy(s, id, p.NoRegen === 'True')).filter(Boolean).map(o => o.id);
+  const out = ids.map(id => destroy(s, id, p.NoRegen === 'True', sa.ctrl)).filter(Boolean).map(o => o.id);
   remember(sa, p, out);
 });
 

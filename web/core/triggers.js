@@ -180,8 +180,10 @@ mode('Surveil', ['ValidPlayer'], 'Surveil', (s, t, ev, ctx) => (v(s, playerRef(e
 mode('LifeGained', ['ValidPlayer', 'FirstTime'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.FirstTime || ev.first) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('LifeLost', ['ValidPlayer', 'FirstTime'], 'LifeLost', (s, t, ev, ctx) => ((!t.FirstTime || ev.first) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('DungeonCompleted', ['ValidPlayer'], 'DungeonCompleted', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null)); // 309.7
-mode('Sacrificed', ['ValidCard', 'ValidPlayer'], 'Sacrificed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
-mode('Destroyed', ['ValidCards'], 'Destroyed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCards, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
+// Origin$ Any | Destination$ Battlefield on four cards (Trail of Crumbs) mean nothing here: a sacrificed permanent always goes from the battlefield to the graveyard (701.21a)
+mode('Sacrificed', ['ValidCard', 'ValidPlayer', 'Origin', 'Destination'], 'Sacrificed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old] } : null));
+mode('Destroyed', ['ValidCards', 'ValidCard', 'ValidCauser'], 'Destroyed', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCards ?? t.ValidCard, ctx) && (!t.ValidCauser || (ev.causer != null && v(s, playerRef(ev.causer), t.ValidCauser, ctx)))
+  ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old], Causer: ev.causer != null ? [playerRef(ev.causer)] : [] } : null)); // "a spell or ability an opponent controls destroys" (Karmic Justice)
 // Produced$: "tapped for {C}", "for mana of the chosen color"
 const producedOk = (s, t, ev, ctx) => !t.Produced || [].concat(ev.produced || []).some(c => String(c).includes(t.Produced === 'ChosenColor' ? chosenOf(s, ctx).color : t.Produced));
 mode('TapsForMana', ['ValidCard', 'Activator', 'Produced'], 'TapsForMana', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.Activator, ctx) && producedOk(s, t, ev, ctx)

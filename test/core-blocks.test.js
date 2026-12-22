@@ -6776,3 +6776,23 @@ test('blocks: Dig Attacking (Winota: the Human enters tapped and attacking)', ()
   const m = find(s, 'Benalish Marshal', 'battlefield');
   assert.ok(s.objs[m].tapped && s.combat.attackers[m]?.target === 'p1');
 });
+
+test('blocks: Destroyed ValidCauser (Karmic Justice: only when an opponent destroys)', () => {
+  let s = table([{ battlefield: ['Karmic Justice', 'Sol Ring'] }, { battlefield: [...lands('Mountain', 2), 'Grizzly Bears'], hand: ['Shatter'] }], { step: 'main1', active: 1 });
+  s = act(s, 1, { type: 'cast', id: find(s, 'Shatter') });
+  for (let i = 0; i < 20 && !s.players[1].graveyard.some(id => ch(s, s.objs[id]).name === 'Grizzly Bears'); i++)
+    s = s.decision ? (/Karmic Justice: Ziel/.test(s.decision.ask.prompt) ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s)) : pass(s);
+  assert.ok(s.players[0].graveyard.some(id => ch(s, s.objs[id]).name === 'Sol Ring'));
+  assert.ok(s.players[1].graveyard.some(id => ch(s, s.objs[id]).name === 'Grizzly Bears'), 'Karmic Justice destroys a permanent of the causer');
+  s = table([{ battlefield: ['Karmic Justice', 'Sol Ring', ...lands('Mountain', 2)], hand: ['Shatter'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Shatter') });
+  s = drain(s);
+  assert.ok(!s.log.some(l => /Auslöser: Karmic Justice/.test(l)), 'not when you destroy it yourself');
+});
+
+test('blocks: basePower/baseToughness compare after 7b, before counters (Sword of the Squeak)', () => {
+  const s = table([{ battlefield: ['Sword of the Squeak', 'Grizzly Bears', 'Llanowar Elves', 'Hill Giant'] }, {}], { step: 'main1' });
+  attach(s, find(s, 'Sword of the Squeak'), find(s, 'Grizzly Bears'));
+  s.objs[find(s, 'Llanowar Elves')].counters.P1P1 = 1; // a 2/2 with base 1/1
+  assert.equal(ch(s, s.objs[find(s, 'Grizzly Bears')]).p, 3, 'only the Elves count');
+});

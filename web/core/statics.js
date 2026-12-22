@@ -100,6 +100,7 @@ export function applyMods(c, mods, counters) {
     if (m.SetPower != null) c.p = m.SetPower;
     if (m.SetToughness != null) c.t = m.SetToughness;
   }
+  c.baseP = c.p; c.baseT = c.t; // 208.4b: base power and toughness, after 7a and 7b
   const n = (counters?.P1P1 || 0) - (counters?.M1M1 || 0); // 7c: counters and modifications
   if (c.p != null) c.p += n;
   if (c.t != null) c.t += n;
