@@ -73,7 +73,8 @@ function countFeats(v, types, out, svars = {}, seen = new Set()) {
   }
   for (const op of v.matchAll(/\/([A-Z][a-z]\w*)(?=\.|$|\s)/g)) out.add(`countop:${op[1]}`); // "/Plus.2", also argument-less "/HalfUp", "/ThirdUp"
   if (m[1] === 'SVar' && m[2] in svars && !seen.has(m[2])) { seen.add(m[2]); countFeats(svars[m[2]], types, out, svars, seen); } // "SVar$Y/Plus.Z"
-  for (const w of v.slice(m[0].length).split(/[^A-Za-z0-9_]+|(?<=[a-z])(?:EQ|NE|LT|LE|GT|GE)/)) if (w in svars && !seen.has(w)) { seen.add(w); countFeats(svars[w], types, out, svars, seen); }
+  // an ability svar named like a type word ("Card.Legendary") is no amount
+  for (const w of v.slice(m[0].length).split(/[^A-Za-z0-9_]+|(?<=[a-z])(?:EQ|NE|LT|LE|GT|GE)/)) if (w in svars && !seen.has(w) && !svarParams(svars[w])) { seen.add(w); countFeats(svars[w], types, out, svars, seen); }
 }
 
 export function costFeats(v, out, types = null) {

@@ -7652,3 +7652,19 @@ test('MustBeBlockedBy: The Masamune makes the attacking equipped creature need a
   assert.deepEqual(s.decision.ask.default, [{ id: find(s, 'Llanowar Elves'), attacker: bears }]);
   assert.throws(() => answer(s, []), /muss geblockt/);
 });
+
+test('TriggeredAttacker$Valid in a Branch: Andúril makes the Spirits attack only when the equipped creature is legendary', () => {
+  const spirits = who => {
+    let s = table([{ battlefield: ['Andúril, Flame of the West', who] }, {}], { step: 'begincombat' });
+    const c = find(s, who);
+    s.objs[find(s, 'Andúril, Flame of the West')].attachedTo = c;
+    s.objs[c].since = -5;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: c, target: 'p1' }]);
+    for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    const t = s.battlefield.filter(id => s.objs[id].token);
+    return [t.length, t.filter(id => s.combat?.attackers?.[id]).length];
+  };
+  assert.deepEqual(spirits('Grizzly Bears'), [2, 0]);
+  assert.deepEqual(spirits('Isamaru, Hound of Konda'), [2, 2]);
+});
