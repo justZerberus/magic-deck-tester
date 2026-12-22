@@ -5590,3 +5590,13 @@ test('blocks: Lavinia (CantBeCast cmcGT$ Land), Cloudstone Curio (sharesPermanen
   assert.ok(valid(s, find(s, 'Llanowar Elves'), 'Creature.Other+sharesPermanentTypeWith', sa) && !valid(s, find(s, 'Sol Ring'), 'Permanent.sharesPermanentTypeWith', sa));
   assert.ok(valid(s, find(s, 'Llanowar Elves'), 'Creature.hasAbility Activated.hasTapCost', sa) && !valid(s, find(s, 'Grizzly Bears'), 'Creature.hasAbility Activated.hasTapCost', sa));
 });
+
+test('blocks: ripple (702.60a; Thrumming Stone): reveal the top four, cast those with the same name free, the rest to the bottom', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Thrumming Stone', 'Mountain'], library: ['Lightning Bolt', 'Island', 'Lightning Bolt', 'Forest', 'Plains'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  s = drain(s);
+  assert.equal(s.players[1].life, 40 - 9, 'three bolts: the cast one and two rippled');
+  assert.equal(s.players[0].library.length, 3);
+  assert.equal(ch(s, s.objs[s.players[0].library[0]]).name, 'Plains', 'the fifth card stays on top');
+  assert.deepEqual(s.players[0].library.slice(1).map(id => ch(s, s.objs[id]).name).sort(), ['Forest', 'Island'], 'the rest on the bottom');
+});
