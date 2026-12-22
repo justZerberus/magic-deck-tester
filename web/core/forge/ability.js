@@ -255,7 +255,7 @@ export function checkTargets(s, sa, tree) {
     sa.targets[key] = sa.targets[key].filter(r => stillLegal(s, sa, key, p, r));
   }
   sa.chain = [];
-  return !any || legal;
+  return !any || legal || tree.some(({ p }) => p.CantFizzle === 'True'); // CantFizzle$: resolves anyway (Gilded Drake: then sacrifice it)
 }
 
 /** 608.2c: follow the instructions in order. A part the engine lacks is done by hand (manual.js). */

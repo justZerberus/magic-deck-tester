@@ -6134,3 +6134,46 @@ test('blocks: LifeLostAll ValidAmountEach$ EQ1 (Ob Nixilis, Captive Kingpin) and
   s = drain(pass(pass(s)));
   assert.equal(hand(), 1, 'not again this turn');
 });
+
+test('blocks: Endure (701.63a): counters on it, or an N/N white Spirit', () => {
+  const run = yes => {
+    let s = table([{ hand: ['Grizzly Bears'], battlefield: ['Warden of the Grove', ...lands('Forest', 2)] }, {}], { step: 'main1' });
+    s.objs[find(s, 'Warden of the Grove')].counters.P1P1 = 2;
+    s = act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') });
+    for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision?.ask.kind === 'yesno' ? answer(s, yes) : s.decision ? answerDefault(s) : pass(s);
+    return s;
+  };
+  let s = run(true);
+  assert.ok(s.objs[find(s, 'Grizzly Bears')].counters.P1P1 > 0, 'counters on the Bears');
+  s = run(false);
+  const spirit = s.battlefield.find(id => s.objs[id].token);
+  assert.ok(spirit != null && ch(s, s.objs[spirit]).p === ch(s, s.objs[spirit]).t && ch(s, s.objs[spirit]).p > 0, 'an N/N Spirit');
+});
+
+test('blocks: Fog Bank: combat damage to it and by it is prevented', () => {
+  let s = table([{ battlefield: ['Hill Giant'] }, { battlefield: ['Fog Bank'] }], { step: 'main1' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Hill Giant'), target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Fog Bank'), attacker: find(s, 'Hill Giant') }]);
+  for (let i = 0; i < 30 && s.turn.step !== 'end'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Fog Bank') && !(s.objs[find(s, 'Fog Bank')].damage > 0), 'the wall survives undamaged');
+});
+
+test('blocks: Gilded Drake (ExchangeControl CantFizzle: no exchange, it is sacrificed)', () => {
+  const run = (opp, kill) => {
+    let s = table([{ hand: ['Gilded Drake'], battlefield: lands('Island', 2) }, { battlefield: opp }], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Gilded Drake') });
+    s = pass(pass(s));
+    if (s.decision?.ask.kind === 'choose') s = answer(s, s.decision.ask.options.slice(0, 1));
+    if (kill) { const b = s.battlefield.find(id => s.objs[id].ctrl === 1); s.objs[b].counters.M1M1 = 5; } // the target dies in response
+    return drain(s);
+  };
+  let s = run(['Hill Giant']);
+  assert.equal(s.objs[find(s, 'Gilded Drake')].ctrl, 1);
+  assert.equal(s.objs[find(s, 'Hill Giant')].ctrl, 0, 'exchanged');
+  s = run([]);
+  assert.ok(find(s, 'Gilded Drake', 'graveyard'), 'no target: sacrificed');
+  s = run(['Hill Giant'], true);
+  assert.ok(find(s, 'Gilded Drake', 'graveyard'), 'the target became illegal: still resolves, sacrificed');
+});

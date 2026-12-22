@@ -91,11 +91,12 @@ effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddK
 });
 
 // 701.12a/b: exchange control of two permanents: all or nothing (one left: nothing), nothing if one player controls both
-effect('ExchangeControl', ['Defined'], (s, sa, p) => {
+effect('ExchangeControl', ['Defined', 'CantFizzle', 'RememberExchanged'], (s, sa, p) => {
   const os = [...(p.Defined ? defined(s, sa, p.Defined).filter(r => !isPlayerRef(r)) : []), ...(p.ValidTgts ? sa.targets[sa.cur] || [] : [])].map(id => s.objs[id]).filter(o => o?.zone === 'battlefield');
   if (os.length !== 2 || os[0].ctrl === os[1].ctrl) return;
   const [a, b] = os, ca = a.ctrl;
   gainControl(s, sa, {}, a.id, b.ctrl); gainControl(s, sa, {}, b.id, ca);
+  if (p.RememberExchanged) sa.remembered.push(a.id, b.id); // "if you do"
 });
 
 // "Each player gains control of all creatures they own" (Homeward Path)

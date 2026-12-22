@@ -1,7 +1,7 @@
 // Token (111, 701.7 create).
 import { effect, affectedObjects, atEOT, lasting, paramsOf } from '../ability.js';
 import { amount, defined, valid } from '../eval.js';
-import { createTokens, seatOf, isPlayerRef, attach, playerRef } from '../../ops.js';
+import { createTokens, seatOf, isPlayerRef, attach, playerRef, addCounters } from '../../ops.js';
 import { modOf } from '../../statics.js';
 import { enterAttacking } from '../../combat.js';
 import { obj } from '../../zones.js';
@@ -124,5 +124,17 @@ effect('Clone', ['Defined', 'Choices', 'ChoiceZone', 'ChoiceTitle', 'CloneTarget
     Object.assign(o, v);
     if (!o.copyMod) delete o.copyMod;
     if (p.IntoPlayTapped) o.tapped = true;
+  }
+});
+
+/** 701.63a endure N: its controller creates an N/N white Spirit token unless they put N +1/+1 counters on it (a permanent that left: the token). */
+effect('Endure', ['Defined', 'Num'], (s, sa, p) => {
+  const n = amount(s, sa, p.Num ?? 1);
+  if (n <= 0) return; // 701.63b
+  for (const id of affectedObjects(s, sa, p, 'Self')) {
+    const o = obj(s, id), here = s.objs[id]?.zone === 'battlefield', seat = o?.ctrl ?? sa.ctrl;
+    if (here && ask(s, { seat, kind: 'yesno', prompt: `${ch(s, s.objs[id]).name}: Ausdauer ${n} – ${n} +1/+1-Marke(n) darauf? (sonst ein ${n}/${n} Geist)`, default: true })) { addCounters(s, id, 'P1P1', n); continue; }
+    const made = createTokens(s, [{ def: '@w_x_x_spirit', n: 1 }], seat);
+    if (made.length) s.effects.push({ ts: s.ts++, ids: made, mod: modOf(s, sa, { SetPower: String(n), SetToughness: String(n) }), until: null });
   }
 });

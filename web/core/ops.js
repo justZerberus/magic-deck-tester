@@ -73,6 +73,8 @@ export function dealDamages(s, list) {
     if (prevents && t?.zone === 'battlefield' && protectedFrom(s, ch(s, t), sourceChars(s, d.src))) { d.n = 0; continue; } // 702.16e: damage is prevented
     if (prevents && t?.zone === 'battlefield' && (hasKw(ch(s, t), 'Prevent all damage that would be dealt to CARDNAME.') || (d.combat && hasKw(ch(s, t), 'Prevent all combat damage that would be dealt to CARDNAME.')))) { d.n = 0; continue; } // 615
     if (prevents && !t && zoneHooks.playerProtected?.(s, seatOf(d.target), d.src)) { d.n = 0; continue; } // a player with protection
+    const FOG = 'Prevent all combat damage that would be dealt to and dealt by CARDNAME.'; // Fog Bank
+    if (prevents && d.combat && (hasKw(sourceChars(s, d.src), FOG) || (t?.zone === 'battlefield' && hasKw(ch(s, t), FOG)))) { d.n = 0; continue; }
     zoneHooks.damage?.(s, d); // may change amount and target (redirection), or replace the event (d.n = 0)
   }
   for (const d of ds) {
