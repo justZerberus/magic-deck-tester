@@ -1315,7 +1315,7 @@ function payable(s, seat, parts, src, spell) {
       case 'PayEnergy': if ((p.counters?.ENERGY || 0) < num(x.n)) return false; break; // 107.14
       case 'Sac': if (!x.self && (distinctNames(s, x, costChoices(s, seat, x, me)) ?? costChoices(s, seat, x, me)).length < num(x.n)) return false; if (x.self && (!o || !canSacrifice(s, src))) return false; break;
       case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
-      case 'Crew': if (crewPower(s, seat, src, costChoices(s, seat, x, me)) < num(x.n)) return false; break; // 702.122a
+      case 'Crew': case 'Saddle': if (crewPower(s, seat, src, costChoices(s, seat, x, me)) < num(x.n)) return false; break; // 702.122a, 702.171a
       case 'ExileFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'ExileCtrlOrGrave': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'ExileAnyGrave': case 'ExiledMoveToGrave': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
@@ -1367,7 +1367,7 @@ function costChoices(s, seat, x, src) {
   if (x.kind === 'Blight') return s.battlefield.filter(id => s.objs[id].ctrl === seat && is(ch(s, s.objs[id]), 'Creature'));
   if (x.kind === 'untapYType') return s.battlefield.filter(id => id !== src && s.objs[id].tapped && valid(s, id, v, sa)); // "untap a tapped creature you control" (Halo Fountain)
   if (x.kind === 'tapXType') return s.battlefield.filter(id => s.objs[id].ctrl === seat && !s.objs[id].tapped && valid(s, id, v, sa));
-  if (x.kind === 'Crew') return s.battlefield.filter(id => id !== src && s.objs[id].ctrl === seat && !s.objs[id].tapped && is(ch(s, s.objs[id]), 'Creature')); // summoning sick ones too (702.122c)
+  if (x.kind === 'Crew' || x.kind === 'Saddle') return s.battlefield.filter(id => id !== src && s.objs[id].ctrl === seat && !s.objs[id].tapped && is(ch(s, s.objs[id]), 'Creature')); // summoning sick ones too (702.122c)
   if (x.kind === 'ExileFromGrave') return s.players[seat].graveyard.filter(id => id !== src && valid(s, id, v, sa));
   if (x.kind === 'ExileCtrlOrGrave') return [...s.battlefield.filter(id => s.objs[id].ctrl === seat), ...s.players[seat].graveyard].filter(id => id !== src && valid(s, id, v, sa)); // 702.167b: a permanent of that type or such a card
   if (x.kind === 'ExileAnyGrave') return s.players.flatMap(pl => pl.graveyard).filter(id => valid(s, id, v, sa)); // "exile it" (Academy Rector): from any graveyard
@@ -1453,12 +1453,13 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
       case 'Mill': mill(s, seat, n); break;
       case 'Exert': exert(s, o.id); break;
       case 'Unattach': { const id = unattachable(s, part, src); s.events.push({ type: 'Unattached', attachment: id, object: src }); s.objs[id].attachedTo = null; break; }
-      case 'Crew': {
+      case 'Crew': case 'Saddle': {
         const opts = costChoices(s, seat, part, src);
         const pick = ask(s, { seat, kind: 'choose', prompt: `${label}: Kreaturen mit Stärke ${n} oder mehr tappen`, options: opts, min: 1, max: opts.length,
           default: crewDefault(s, seat, src, opts, n), validate: v => (crewPower(s, seat, src, v) >= n ? null : `Zusammen mindestens Stärke ${n}`) });
         for (const id of pick) tap(s, id);
-        s.events.push({ type: 'Crewed', vehicle: src, crew: pick });
+        if (part.kind === 'Saddle') { const t = (thisTurn(s).saddlers ||= {}); t[src] = [...(t[src] || []), ...pick]; } // 702.171c: they saddled it (SaddledThisTurn)
+        else s.events.push({ type: 'Crewed', vehicle: src, crew: pick });
         break;
       }
       case 'Sac': case 'Exile': case 'Return': case 'Discard': case 'tapXType': case 'untapYType': case 'ExileFromHand': case 'Reveal': case 'ExileFromGrave': case 'ExileAnyGrave': case 'ExiledMoveToGrave': case 'ExileCtrlOrGrave': {

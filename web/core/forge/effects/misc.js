@@ -1058,3 +1058,12 @@ effect('ChooseDirection', [], (s, sa, p) => {
   setChosen(s, sa, 'direction', dir);
   log(s, `${s.players[sa.ctrl].name} wählt ${dir === 'Left' ? 'links' : 'rechts'}`);
 });
+
+/** 702.171b: saddled until end of turn (or until it leaves the battlefield: a new object). */
+effect('BecomeSaddled', [], (s, sa, p) => {
+  const o = s.objs[sa.src];
+  if (o?.zone !== 'battlefield') return;
+  const first = o.saddled !== s.turn.n;
+  o.saddled = s.turn.n;
+  s.events.push({ type: 'BecomesSaddled', card: o.id, first });
+});

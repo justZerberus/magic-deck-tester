@@ -8355,3 +8355,14 @@ test('CantAttack DefenderNotNearestToYouInChosenDirection: with Pramikon (left) 
   const gb = find(s, 'Grizzly Bears');
   assert.deepEqual(['p0', 'p2'].map(t => cantAttack(s, gb, t)), [true, false]);
 });
+
+test('Saddle (702.171): The Gitrog becomes saddled; the creature that saddled it is SaddledThisTurn', () => {
+  let s = table([{ battlefield: ['The Gitrog, Ravenous Ride', 'Grizzly Bears'], library: lands('Swamp', 4) }, {}], { step: 'main1' });
+  const g = find(s, 'The Gitrog, Ravenous Ride'), gb = find(s, 'Grizzly Bears');
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === g);
+  s = act(s, 0, a);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.objs[gb].tapped);
+  assert.ok(valid(s, g, 'Card.IsSaddled', { ctrl: 0, src: g, svars: {} }));
+  assert.ok(valid(s, gb, 'Creature.SaddledThisTurn', { ctrl: 0, src: g, svars: {} }));
+});

@@ -284,6 +284,7 @@ mode('ManaExpend', ['Amount', 'Player'], 'ManaExpend', (s, t, ev, ctx) => (ev.be
 // shortcut: ValidActivatingPlayer$ reads the tapped permanent's controller (who taps it nearly always), upgrade if a card taps others' permanents for a Taps trigger
 mode('Taps', ['ValidCard', 'Attacker', 'ValidActivatingPlayer'], 'Taps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (t.Attacker == null || (t.Attacker === 'True') === !!ev.attacker)
   && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) ? { Card: [ev.card] } : null)); // Attacker$ False: "if it isn't being declared as an attacker" (Verity Circle)
+mode('BecomesSaddled', ['ValidSaddled', 'FirstTimeSaddled'], 'BecomesSaddled', (s, t, ev, ctx) => (v(s, ev.card, t.ValidSaddled, ctx) && (t.FirstTimeSaddled !== 'True' || ev.first) ? { Card: [ev.card] } : null));
 mode('Untaps', ['ValidCard'], 'Untaps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('Unattached', ['ValidAttachment', 'ValidObject'], 'Unattached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidAttachment, ctx) && v(s, ev.object, t.ValidObject, ctx) ? { Attach: [ev.attachment], Object: [ev.object], Card: [ev.object] } : null));
 mode('Attached', ['ValidSource', 'ValidTarget'], 'Attached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidSource, ctx) && v(s, ev.object, t.ValidTarget, ctx) ? { Source: [ev.attachment], Target: [ev.object] } : null));
