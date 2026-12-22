@@ -7684,3 +7684,16 @@ test('DelayedTrigger AttackingPlayer: All-Out Assault gives an extra combat and 
   assert.equal(attacks, 2);
   assert.equal(s.players[1].life, 34, 'a 3/3 deathtouch Bears hit twice');
 });
+
+test('fuzz 83: Count$wasCastFromYourHandByYou in an etbCounter condition (Myojin of Cleansing Fire gets its divinity counter only when cast from hand)', () => {
+  let s = table([{ hand: ['Myojin of Cleansing Fire'], battlefield: lands('Plains', 8) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Myojin of Cleansing Fire') });
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Myojin of Cleansing Fire')].counters?.DIVINITY, 1);
+  assert.ok(!s.log.some(l => /nicht unterstützt/.test(l)));
+  let t = table([{ graveyard: ['Myojin of Cleansing Fire'], hand: ['Zombify'], battlefield: lands('Swamp', 4) }, {}], { step: 'main1' });
+  t = act(t, 0, { type: 'cast', id: find(t, 'Zombify') });
+  for (let i = 0; i < 6 && (t.decision || t.stack.length); i++) t = t.decision ? answerDefault(t) : pass(t);
+  assert.equal(t.objs[find(t, 'Myojin of Cleansing Fire')].zone, 'battlefield');
+  assert.equal(t.objs[find(t, 'Myojin of Cleansing Fire')].counters?.DIVINITY || 0, 0, 'not cast');
+});
