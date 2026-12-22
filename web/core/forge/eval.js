@@ -702,6 +702,7 @@ function countBase(s, sa, e) {
   if (kind === 'TargetedObjects' && what === 'Amount') return (sa.targetsFor?.() || []).length; // "for each target beyond the first" (Fireball)
   if (kind === 'Targeted' && what === 'Valid') return (sa.targetsFor?.() || []).filter(r => valid(s, r, arg.trim(), sa)).length; // "Targeted$Valid Creature.powerLEY"
   if (kind === 'Targeted') return cardStat(s, sa, sa.targetsFor?.() || [], what);
+  if (kind === 'ReplacedCard') return cardStat(s, sa, defined(s, sa, kind), what); // "if its mana value is 4 or less" (Thunderous Velocipede)
   if (kind === 'TargetedPlayer' && what === 'Counters') { // "TargetedPlayer$Counters.Poison"
     const k = arg.replace(/^\./, '').trim();
     return (sa.targetsFor?.() || []).filter(isPlayerRef).reduce((n, r) => n + ((k === 'Poison' ? s.players[seatOf(r)].poison : s.players[seatOf(r)].counters?.[k.toUpperCase()]) || 0), 0);

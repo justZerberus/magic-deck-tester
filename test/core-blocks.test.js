@@ -6891,3 +6891,10 @@ test('blocks: DivideEvenly and a relative cost increase per extra target (Fireba
   assert.ok(!s.battlefield.some(id => ch(s, s.objs[id]).name === 'Grizzly Bears'), '2 damage each (5/2 rounded down)');
   assert.equal(s.objs[find(s, 'Hill Giant')].damage, 2);
 });
+
+test('blocks: ReplacedCard$CardManaCost in an ETB replacement (Thunderous Velocipede, Fuzz 74)', () => {
+  let s = table([{ battlefield: ['Thunderous Velocipede', ...lands('Forest', 8)], hand: ['Grizzly Bears', 'Craw Wurm'] }, {}], { step: 'main1' });
+  for (const n of ['Grizzly Bears', 'Craw Wurm']) { s = act(s, 0, { type: 'cast', id: find(s, n) }); s = resolve(s); }
+  assert.equal(s.objs[find(s, 'Grizzly Bears', 'battlefield')].counters.P1P1, 1, 'mana value 2: one counter');
+  assert.equal(s.objs[find(s, 'Craw Wurm', 'battlefield')].counters.P1P1, 3, 'mana value 6: three counters');
+});
