@@ -10,7 +10,7 @@ import { addCounters, isPlayerRef, seatOf, playerRef, mill, sacrifice } from './
 import { runtime, nodes, execute, paramsOf, apiOf } from './forge/ability.js';
 import { support } from './forge/registry.js';
 import { inPhases } from './triggers.js';
-import { cantPrevent } from './statics.js';
+import { cantPrevent, readOnly } from './statics.js';
 
 const zoneOk = (v, zone) => !v || v === 'Any' || v === 'All' || v.split(',').some(z => ZONES[z.trim()] === zone);
 const applied = new Set(); // 614.5: a replacement effect applies to an event only once (per running replacement)
@@ -26,7 +26,8 @@ function replacementsOf(s, o, event, granted) {
 const granting = s => s.effects.some(e => e.mod?.AddReplacementEffect) || s.battlefield.some(id => def(s.objs[id].def)?.faces.some(f => f.statics?.some(st => st.AddReplacementEffect)));
 
 /** Replacement effects for an event that could apply to o: its own (614.12, from wherever it is), those of permanents and of effects. */
-function candidates(s, o, event) {
+function candidates(s, o, event) { return readOnly(s, () => candidatesNow(s, o, event)); } // a read: characteristics once, not once per object (they depend on all statics)
+function candidatesNow(s, o, event) {
   const out = [];
   const g = granting(s), add = (src, self) => replacementsOf(s, src, event, g).forEach((r, i) => {
     if (r.Event !== event || (!src.effect && /Card\.Self\b/.test(r.ValidCard || '') !== self)) return;

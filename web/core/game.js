@@ -185,7 +185,7 @@ function nextStep(s) {
   for (const [i, p] of s.players.entries()) { const keep = keptMana(s, i), pool = emptyPool(); for (const c of keep) pool[c] = p.pool[c] || 0; p.pool = pool; p.restricted = (p.restricted || []).filter(r => (r.eot && t.step !== 'cleanup') || (inCombat && r.combat)); }
   if (t.step === 'endcombat') { s.combat = null; endEffects(s, 'combat'); } // 511.3
   const noAttackers = () => !s.combat || !Object.keys(s.combat.attackers).length;
-  const skip = n => ['blockers', 'firststrike', 'damage'].includes(n) && noAttackers() || (n === 'firststrike' && !anyFirstStrike(s)) || skipsStep(s, n); // 508.8, 510.4, 614.1b
+  const skip = n => ['blockers', 'firststrike', 'damage'].includes(n) && noAttackers() || (n === 'firststrike' && !anyFirstStrike(s)) || readOnly(s, () => skipsStep(s, n)); // 508.8, 510.4, 614.1b
   const added = (t.added || []).filter(x => x.after === t.step && !t.again); // 500.8: added phases come directly after the specified one
   if (added.length) { t.added = t.added.filter(x => !added.includes(x)); t.queue = [...added.flatMap(x => x.steps), ...(t.queue || [])]; t.resume ??= STEPS.indexOf(t.step) + 1; }
   while (t.queue?.length && skip(t.queue[0])) t.queue.shift();
@@ -208,7 +208,7 @@ function nextStep(s) {
       phaseIn(s, a); // 502.1
       for (const id of phasing) phaseOut(s, id);
       const others = untapsInOtherStep(s);
-      let ids = s.battlefield.filter(id => (s.objs[id].ctrl === a || others.has(id)) && !cantUntap(s, s.objs[id]) && (s.objs[id].ctrl !== a || !skipsUntap(s, id)));
+      let ids = readOnly(s, () => s.battlefield.filter(id => (s.objs[id].ctrl === a || others.has(id)) && !cantUntap(s, s.objs[id]) && (s.objs[id].ctrl !== a || !skipsUntap(s, id))));
       for (const k of playerKeywords(s, a)) { // "can't untap more than one land during their untap steps" (Winter Orb): the player chooses which
         const m = k.match(/^UntapAdjust:([^:]+):(\d+)$/), hit = m ? ids.filter(id => s.objs[id].tapped && s.objs[id].ctrl === a && valid(s, id, m[1], { ctrl: a, svars: {} })) : [];
         if (!m || hit.length <= +m[2]) continue;

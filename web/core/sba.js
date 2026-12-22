@@ -64,7 +64,7 @@ export function sba(s) {
   const cmdBack = Object.values(s.objs).filter(o => o.cmdReturn);
   for (const id of s.battlefield) delete s.objs[id].deathtouched; // 704.5h looks only since the last check
   const losing = lose.filter(([seat]) => !hooks.cantLose?.(s, seat)); // "you can't lose the game" (Platinum Angel)
-  const engines = living(s).filter(seat => s.players[seat].speed == null && s.battlefield.some(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).keywords.includes('Start your engines'))); // 704.5aa
+  const engines = readOnly(s, () => living(s).filter(seat => s.players[seat].speed == null && s.battlefield.some(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).keywords.includes('Start your engines')))); // 704.5aa
   for (const seat of engines) { s.players[seat].speed = 1; log(s, `${s.players[seat].name}: Geschwindigkeit 1`); }
   const dungeons = living(s).filter(seat => dungeonDone(s, seat)); // 309.6
   for (const seat of dungeons) completeDungeon(s, seat);
