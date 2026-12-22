@@ -95,7 +95,7 @@ const PROPS = {
   attackingYouOrYourPWLKI: (s, o, c, sa) => attackingYourSide(s, o, sa), // attackers are still on the battlefield when this is read
   unblocked: (s, o) => !!s.combat?.attackers[o.id] && ['blockers', 'firststrike', 'damage', 'endcombat'].includes(s.turn.step) && !s.combat.attackers[o.id].blocked, // 509.1h
   blocking: (s, o) => !!s.combat?.blockers[o.id],
-  Attached: (s, o, c, sa) => o.attachedTo != null && o.attachedTo === sa.src, // attached to the source (Forge CardProperty)
+  Attached: (s, o, c, sa) => (o.attachedTo != null && o.attachedTo === sa.src) || (!s.objs[sa.src] && !!s.lki[sa.src]?.attachments?.includes(o.id)), // attached to the source, or was when it left (Zack Fair)
   equipped: (s, o) => s.battlefield.some(id => s.objs[id].attachedTo === o.id && ch(s, s.objs[id]).subtypes.includes('Equipment')),
   EnchantedBy: (s, o, c, sa, arg) => (arg ? (o.lki ? o.attachedBy || [] : Object.values(s.objs).filter(a => a.attachedTo === o.id && a.zone === 'battlefield').map(a => a.id)).some(a => valid(s, a, arg, sa)) : s.objs[sa.src]?.attachedTo === o.id), // "EnchantedBy Aura.YouCtrl": an Aura you control is (was) attached to it
   EquippedBy: (s, o, c, sa) => s.objs[sa.src]?.attachedTo === o.id,

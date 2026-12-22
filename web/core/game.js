@@ -1010,9 +1010,9 @@ function playLand(s, seat, a) {
   const perm = ownLand(s, seat, o) ? null : playPermission(s, seat, o.id);
   usePermission(s, perm);
   s.players[seat].landsPlayed++;
-  const land = move(s, o.id, 'battlefield', { face: opt.face });
+  const from = o.zone, land = move(s, o.id, 'battlefield', { face: opt.face });
   if (land && perm) land.mayPlayVia = perm.src.id; // MayPlaySource
-  if (land) s.events.push({ type: 'LandPlayed', card: land.id, player: seat });
+  if (land) s.events.push({ type: 'LandPlayed', card: land.id, player: seat, origin: from });
   s.turn.passes = 0;
 }
 

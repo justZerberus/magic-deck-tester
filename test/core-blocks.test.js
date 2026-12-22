@@ -4954,3 +4954,30 @@ test('blocks: token copies say what made them (Helm of the Host on Loki; shown a
   assert.equal(v.objs[card].copy, undefined, 'the original is no copy');
   assert.equal(s.objs[find(s, 'Helm of the Host')].attachedTo, card);
 });
+
+test('blocks: "whenever you play a land from …" (LandPlayed.Origin; Shadow of the Goblin with Crucible of Worlds)', () => {
+  const play = (zone, card) => {
+    let s = table([{ [zone]: [card], battlefield: ['Shadow of the Goblin', 'Crucible of Worlds'] }, {}]);
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'play' && a.id === find(s, card)));
+    return settle(passRound(settle(s))).players[1].life;
+  };
+  assert.equal(play('graveyard', 'Forest'), 39, 'from the graveyard: 1 damage to each opponent');
+  assert.equal(play('hand', 'Forest'), 40, 'from your hand: nothing');
+});
+
+test('blocks: Attach.Choices (Inventory Management: where it goes; Zack Fair: which Equipment)', () => {
+  let s = table([{ hand: ['Inventory Management'], battlefield: ['Grizzly Bears', 'Hill Giant', 'Bonesplitter', 'Plains', 'Mountain'] }, {}]);
+  s.objs[find(s, 'Bonesplitter')].attachedTo = find(s, 'Grizzly Bears');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Inventory Management') });
+  s = passRound(s);
+  assert.equal(s.decision?.ask.kind, 'choose');
+  assert.deepEqual(new Set(s.decision.ask.options), new Set([find(s, 'Grizzly Bears'), find(s, 'Hill Giant')]), 'only creatures you control');
+  s = settle(answer(s, [find(s, 'Hill Giant')]));
+  assert.equal(s.objs[find(s, 'Bonesplitter')].attachedTo, find(s, 'Hill Giant'));
+  s = table([{ battlefield: ['Zack Fair', 'Grizzly Bears', 'Bonesplitter', 'Plains'] }, {}]);
+  s.objs[find(s, 'Bonesplitter')].attachedTo = find(s, 'Zack Fair');
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === find(s, 'Zack Fair'));
+  s = answer(act(s, 0, a), [find(s, 'Grizzly Bears')]);
+  s = settle(passRound(settle(s)));
+  assert.equal(s.objs[find(s, 'Bonesplitter')].attachedTo, find(s, 'Grizzly Bears'), 'the Equipment that was on Zack Fair');
+});

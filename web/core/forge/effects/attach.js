@@ -1,11 +1,24 @@
 // Attach: Auras, Equipment, Fortifications (701.3).
 import { effect, affected } from '../ability.js';
-import { defined } from '../eval.js';
+import { defined, valid } from '../eval.js';
+import { enchantable } from '../../sba.js';
 import { attach } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch, is } from '../../state.js';
 
-effect('Attach', ['Object', 'Defined', 'Optional'], (s, sa, p) => {
+/** 701.3b: an Aura only onto what it can enchant, an Equipment only onto a creature. */
+const fits = (s, a, to) => { const o = s.objs[a], c = ch(s, o); return a !== to && (is(c, 'Aura') ? enchantable(s, { ...o, attachedTo: to }, c) : !is(c, 'Equipment') || is(ch(s, s.objs[to]), 'Creature')); };
+effect('Attach', ['Object', 'Defined', 'Optional', 'Choices', 'ChoiceTitle'], (s, sa, p) => {
+  if (p.Choices) { // with Object$: choose where it goes (Inventory Management); else choose what goes onto Defined$ (Zack Fair, Gilgamesh)
+    const what = p.Object ? defined(s, sa, p.Object).filter(id => s.objs[id]?.zone === 'battlefield') : null;
+    const to = what ? null : affected(s, sa, p, 'Self').find(r => typeof r === 'number' && s.objs[r]?.zone === 'battlefield');
+    if (!what && to == null) return;
+    const opts = s.battlefield.filter(id => valid(s, id, p.Choices, sa) && (what ? what.every(a => fits(s, a, id)) : fits(s, id, to)));
+    const [c] = opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: p.ChoiceTitle || (what ? 'Woran anlegen?' : 'Was anlegen?'), options: opts, min: p.Optional === 'True' ? 0 : 1, max: 1,
+      default: what && p.Optional === 'True' ? [] : opts.slice(0, 1) }) : [];
+    if (c != null) for (const a of what || [c]) attach(s, a, what ? c : to);
+    return;
+  }
   let what = (p.Object ? defined(s, sa, p.Object) : [sa.src]).filter(id => s.objs[id]?.zone === 'battlefield');
   const to = affected(s, sa, p, 'Self').find(r => typeof r === 'number' && s.objs[r]?.zone === 'battlefield');
   if (to == null) return;

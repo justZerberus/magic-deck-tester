@@ -87,7 +87,7 @@ export function move(s, id, to, opts = {}) {
   s.lki[id] = snapshot(s, o);
   unlink(s, o);
   delete s.objs[id];
-  if (o.zone === 'battlefield') for (const a of Object.values(s.objs)) if (a.attachedTo === id) a.attachedTo = null; // 704.5m/n check later
+  if (o.zone === 'battlefield') for (const a of Object.values(s.objs)) if (a.attachedTo === id) { a.attachedTo = null; (s.lki[id].attachments ||= []).push(a.id); } // 704.5m/n check later; LKI: "an Equipment that was attached to it"
   // 400.7: a new object, so copy effects on the old one end
   const n = { id: s.nextId++, ts: s.ts++, card: o.card, def: o.card ? s.cards[o.card].def : o.def, owner: o.owner, zone: to, face: opts.face ?? 0,
     ctrl: to === 'battlefield' || to === 'stack' ? opts.ctrl ?? o.owner : o.owner };
