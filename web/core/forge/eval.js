@@ -12,7 +12,7 @@ import { enchantable } from '../sba.js';
 const COLORS = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
 const OBJECT_WORDS = { Card: () => true, Object: () => true, Any: () => true, SpellAbility: () => true, // "a spell or ability": the object it comes from (BecomesTarget ValidSource$)
   Permanent: (o, c) => o.zone === 'battlefield' || ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker'].some(t => c.types.includes(t)), Spell: o => o.zone === 'stack' && !o.ability, Effect: o => !!o.effect,
-  Activated: o => !!o.ability && !o.trigger, Triggered: o => !!o.trigger }; // abilities on the stack (Summary Dismissal: "counter all abilities") // Permanent elsewhere: a permanent card (110.4)
+  Activated: o => !!o.ability && !o.trigger, Triggered: o => !!o.trigger, Ability: o => !!o.ability }; // abilities on the stack (Summary Dismissal: "counter all abilities") // Permanent elsewhere: a permanent card (110.4)
 export const CMP = { EQ: (a, b) => a === b, NE: (a, b) => a !== b, LT: (a, b) => a < b, LE: (a, b) => a <= b, GT: (a, b) => a > b, GE: (a, b) => a >= b };
 
 /** What the source chose ("choose a creature type/color/player/card"): kept on the object, or on the running ability if it is gone. */
@@ -90,6 +90,7 @@ const PROPS = {
   OppOwn: (s, o, c, sa) => o.owner !== sa.ctrl,
   YouDontCtrl: (s, o, c, sa) => o.ctrl !== sa.ctrl,
   Other: (s, o, c, sa) => o.id !== sa.src,
+  otherAbility: (s, o, c, sa) => o.id !== sa.id, // "all other activated and triggered abilities": not the resolving one (Ulalek)
   StrictlyOther: (s, o, c, sa) => o.id !== sa.src, // ids change with zones (400.7), so "other" never matches an older self
   TopLibrary: (s, o) => o.zone === 'library' && s.players[o.owner].library[0] === o.id,
   Historic: (s, o, c) => c.supertypes.includes('Legendary') || c.types.includes('Artifact') || c.subtypes.includes('Saga'), // 700.6

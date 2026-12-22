@@ -8194,3 +8194,13 @@ test('Animate staticAbilities: Restless Spire becomes a creature with "during yo
   assert.ok(c.types.includes('Creature'));
   assert.ok(hasKw(c, 'First Strike'));
 });
+
+test('Ability object word, otherAbility: Ulalek copies your spells and your other abilities on the stack', () => {
+  let s = table([{ hand: ['Crib Swap'], battlefield: ['Ulalek, Fused Atrocity', 'Prodigal Pyromancer', ...lands('Plains', 3), ...lands('Wastes', 2)] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'activate', id: find(s, 'Prodigal Pyromancer'), ab: 'A0' });
+  s = answer(s, ['p1']);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Crib Swap', 'hand') });
+  s = answer(s, [find(s, 'Grizzly Bears')]);
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  assert.equal(s.players[1].life, 38, 'the ping and its copy');
+});
