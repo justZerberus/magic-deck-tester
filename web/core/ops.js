@@ -1,8 +1,11 @@
 // Primitive game actions used by rules and card effects (701 keyword actions, 120 damage, 119 life).
 import { ch, hasKw, is, newObj, isCommander, log, thisTurn } from './state.js';
-import { move, obj, entryCounters, hooks as zoneHooks, removeFromCombat } from './zones.js';
+import { move, obj, entryCounters, hooks as zoneHooks, removeFromCombat, vanish } from './zones.js';
+import { ask } from './ask.js';
+import { def } from './db.js';
 import { shuffle as rngShuffle } from './rng.js';
-import { readOnly, cantPrevent } from './statics.js';
+import { readOnly, cantPrevent, activeStatics } from './statics.js';
+import { valid } from './forge/eval.js';
 
 const P = seat => `p${seat}`;
 export const isPlayerRef = r => typeof r === 'string' && r[0] === 'p';
@@ -106,6 +109,7 @@ function dealOne(s, d) {
     if (combat) p.poison += sc.keywords.filter(k => k.startsWith('Toxic:')).reduce((a, k) => a + +k.slice(6), 0); // 702.164c
     if (combat && src.card && s.cards[src.card]?.commander) p.cmdDamage[src.card] = (p.cmdDamage[src.card] || 0) + n; // 903.10a
     if (combat && p.monarch && src.ctrl !== p.seat) becomeMonarch(s, src.ctrl); // 724.2; shortcut: right away, not as a triggered ability
+    if (combat && p.initiative && src.ctrl !== p.seat) takeInitiative(s, src.ctrl); // 727.2
     log(s, `${sc.name} fügt ${p.name} ${n} Schaden zu`);
   } else {
     const t = s.objs[target];
@@ -206,6 +210,56 @@ export function becomeMonarch(s, seat) {
   s.players[seat].monarch = true;
   log(s, `${s.players[seat].name} wird Monarch`);
   s.events.push({ type: 'BecomeMonarch', player: seat });
+}
+
+// --- Dungeons (309, 701.49) and the initiative (727) ----------------------------------------------------------------
+const DUNGEONS = ['@lost_mine_of_phandelver', '@dungeon_of_the_mad_mage', '@tomb_of_annihilation']; // Undercity only by "venture into Undercity" (701.49d)
+const roomParam = (key, room, k) => def(key).faces[0].svars[room]?.match(new RegExp(`\\b${k}\\$ ([^|]+)`))?.[1].trim();
+const nextRooms = (key, room) => roomParam(key, room, 'NextRoom')?.split(',').map(x => x.trim()) || [];
+/** 309.7: the dungeon leaves the game; the player completed it. */
+export function completeDungeon(s, seat) {
+  const p = s.players[seat], d = s.objs[p.dungeon];
+  delete p.dungeon;
+  if (!d) return;
+  (p.completed ||= []).push(d.def);
+  log(s, `${p.name} schließt ${def(d.def).faces[0].name} ab`);
+  vanish(s, d.id);
+  s.events.push({ type: 'DungeonCompleted', player: seat });
+}
+/** 309.6 (SBA): the venture marker is on the bottommost room and that room's ability has left the stack. */
+export const dungeonDone = (s, seat) => { const d = s.objs[s.players[seat].dungeon]; return !!d && !nextRooms(d.def, d.room).length && !s.stack.some(id => s.objs[id].src === d.id) && !s.pending.some(x => x.src === d.id); };
+/** 701.49: move the venture marker (a new dungeon if there is none; 701.49c: complete it from the bottommost room); the room ability triggers (309.4c). */
+export function venture(s, seat, undercity = false) {
+  const p = s.players[seat];
+  if (p.lost) return;
+  let d = s.objs[p.dungeon], room;
+  if (d && !nextRooms(d.def, d.room).length) { completeDungeon(s, seat); d = null; }
+  if (!d) {
+    const opts = undercity ? ['@undercity'] : DUNGEONS;
+    const [i] = opts.length > 1 ? ask(s, { seat, kind: 'mode', prompt: 'In welchen Dungeon?', options: opts.map((k, i) => ({ i, label: def(k).faces[0].name })), min: 1, max: 1, default: [0] }) : [0];
+    d = newObj(s, { card: null, def: opts[i], owner: seat, ctrl: seat, zone: 'command', face: 0, dungeon: true });
+    s.command.push(d.id);
+    p.dungeon = d.id;
+    room = def(d.def).faces[0].keywords.find(k => k.startsWith('Dungeon:')).slice(8).split(',')[0]; // 309.4a: the topmost room
+  } else {
+    const next = nextRooms(d.def, d.room);
+    const [i] = next.length > 1 ? ask(s, { seat, kind: 'mode', prompt: 'In welchen Raum?', options: next.map((r, i) => ({ i, label: `${roomParam(d.def, r, 'RoomName')}: ${roomParam(d.def, r, 'SpellDescription')}` })), min: 1, max: 1, default: [0] }) : [0];
+    room = next[i];
+  }
+  Object.assign(d, { room, roomName: roomParam(d.def, room, 'RoomName') });
+  log(s, `${p.name} betritt ${d.roomName} (${def(d.def).faces[0].name})`);
+  const extra = activeStatics(s, 'Panharmonicon').filter(({ st, sa }) => st.ValidMode === 'RoomEntered' && valid(s, d.id, st.ValidCard || 'Card', sa)).length; // "room abilities trigger an additional time" (Hama Pashar)
+  for (let i = 0; i <= extra; i++) s.pending.push({ src: d.id, ctrl: seat, def: d.def, face: 0, key: 'room', exec: room, desc: `${d.roomName} – ${roomParam(d.def, room, 'SpellDescription')}` });
+  (thisTurn(s).ventured ||= []).push(seat);
+}
+/** 727.1, 727.3: one player has the initiative. shortcut: the venture into Undercity (727.2) happens right away, not as a triggered ability. */
+export function takeInitiative(s, seat) {
+  if (seat == null || s.players[seat].lost) return;
+  for (const p of s.players) p.initiative = false;
+  s.players[seat].initiative = true;
+  log(s, `${s.players[seat].name} übernimmt die Initiative`);
+  s.events.push({ type: 'TakesInitiative', player: seat });
+  venture(s, seat, true);
 }
 
 export function discard(s, id) { // 701.9

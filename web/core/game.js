@@ -4,7 +4,7 @@ import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTu
 import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, hooks as zoneHooks } from './zones.js';
-import { draw, mill, radiation, shuffleLibrary, loseLife, dealDamage, playerRef, sacrifice, canSacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap } from './ops.js';
+import { draw, mill, radiation, shuffleLibrary, loseLife, dealDamage, playerRef, sacrifice, canSacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap, venture } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
@@ -225,7 +225,7 @@ function nextStep(s) {
     case 'firststrike': combatDamage(s, true); break;
     case 'damage': combatDamage(s, false); break;
     case 'cleanup': cleanup(s); break;
-    case 'upkeep': endEffects(s, `upkeep:${a}`); break;
+    case 'upkeep': endEffects(s, `upkeep:${a}`); if (s.players[a].initiative) venture(s, a, true); break; // 727.2; shortcut: as the step begins, not as a triggered ability
     case 'end': endEffects(s, `end:${a}`); if (s.players[a].monarch) draw(s, a, 1); break; // 724.2; shortcut: drawn as the step begins, not as a triggered ability
   }
   const pc = thisTurn(s).phaseCount ||= {}, pk = t.step.startsWith('main') ? 'main' : t.step; // "your second main phase" (505.1)

@@ -4,7 +4,7 @@
 import { effect, affectedObjects, affectedPlayers, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf, targetOptions } from '../ability.js';
 import { amount, valid, defined, CMP, hasSubtype, chosenOf } from '../eval.js';
 import { svarParams } from '../parse.js';
-import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap } from '../../ops.js';
+import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
 import { ch, is, log, newObj, opponents, living, apnap, nextSeat } from '../../state.js';
 import { leave } from '../../sba.js';
@@ -63,6 +63,9 @@ effect('Detain', ['Defined'], (s, sa, p) => { // 701.35a: until your next turn, 
 });
 
 // --- The Ring tempts you (701.54) -------------------------------------------------------------------------------
+effect('Venture', ['Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p, 'You')) venture(s, seat); }); // 701.49
+effect('TakeInitiative', ['Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p, 'You')) takeInitiative(s, seat); }); // 727
+
 effect('RingTemptsYou', [], (s, sa) => {
   const seat = sa.ctrl, pl = s.players[seat];
   if (!pl.ring) { // 701.54c: the emblem first

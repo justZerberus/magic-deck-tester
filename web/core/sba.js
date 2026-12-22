@@ -1,7 +1,7 @@
 // State-based actions (704) and leaving the game (800.4a, 104.3).
 import { ch, is, hasKw, living, log, nextSeat, opponents } from './state.js';
 import { move, vanish, hooks } from './zones.js';
-import { destroy, sacrifice, becomeMonarch } from './ops.js';
+import { destroy, sacrifice, becomeMonarch, takeInitiative, dungeonDone, completeDungeon } from './ops.js';
 import { ask } from './ask.js';
 import { def } from './db.js';
 import { valid } from './forge/eval.js';
@@ -66,7 +66,9 @@ export function sba(s) {
   const losing = lose.filter(([seat]) => !hooks.cantLose?.(s, seat)); // "you can't lose the game" (Platinum Angel)
   const engines = living(s).filter(seat => s.players[seat].speed == null && s.battlefield.some(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).keywords.includes('Start your engines'))); // 704.5aa
   for (const seat of engines) { s.players[seat].speed = 1; log(s, `${s.players[seat].name}: Geschwindigkeit 1`); }
-  const any = engines.length || losing.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length || toSac.length || unbestow.length || protect.length;
+  const dungeons = living(s).filter(seat => dungeonDone(s, seat)); // 309.6
+  for (const seat of dungeons) completeDungeon(s, seat);
+  const any = dungeons.length || engines.length || losing.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length || toSac.length || unbestow.length || protect.length;
   if (!any) return false;
   for (const [id, ok] of protect) { // shortcut: chosen right after it enters, not as it enters (310.9a); the same for an ETB trigger that looks at it
     const o = s.objs[id], [p] = ok.length === 1 ? ok : ask(s, { seat: o.ctrl, kind: 'choose', prompt: `${ch(s, o).name}: Beschützer wählen`, options: ok.map(x => `p${x}`), min: 1, max: 1, default: [`p${ok[0]}`] }).map(r => +String(r).slice(1));
@@ -107,6 +109,7 @@ export function leave(s, seat, why = 'gibt auf') {
   p.lost = true;
   log(s, `${p.name} scheidet aus (${why}).`);
   if (p.monarch) { p.monarch = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) becomeMonarch(s, next); } // 724.4
+  if (p.initiative) { p.initiative = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) takeInitiative(s, next); } // 727.4
   for (const o of Object.values(s.objs)) if (o.owner === seat) vanish(s, o.id); // owned objects leave the game
   for (const id of [...s.stack]) { const o = s.objs[id]; if (o?.ability && o.ctrl === seat) vanish(s, id); }
   for (const id of [...s.battlefield]) if (s.objs[id].ctrl === seat) move(s, id, 'exile'); // still controlled -> exiled

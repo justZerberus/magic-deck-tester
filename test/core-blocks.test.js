@@ -5238,3 +5238,37 @@ test('blocks: "deals 2 damage to target creature it\'s blocking" after it is sac
   s = settle(passRound(settle(s)));
   assert.equal(s.objs[giant].damage, 2, 'the target is still legal as it resolves');
 });
+
+test('blocks: venture into the dungeon (api:Venture, 701.49; Fates\' Reversal): rooms trigger, the last one completes it (309.6, 309.7)', () => {
+  let s = table([{ hand: Array(4).fill("Fates' Reversal"), battlefield: lands('Swamp', 8), library: lands('Island', 10) }, {}]);
+  const cast = s => drain(act(s, 0, { type: 'cast', id: find(s, "Fates' Reversal") }));
+  s = cast(s);
+  const d = s.objs[s.players[0].dungeon];
+  assert.equal(d.def, '@lost_mine_of_phandelver', 'the first dungeon by default');
+  assert.equal(d.roomName, 'Cave Entrance');
+  assert.ok(!legalActions(s, 0).some(a => a.id === d.id), 'not a commander, nothing to cast');
+  s = cast(s);
+  assert.equal(s.objs[s.players[0].dungeon].roomName, 'Goblin Lair', 'the first branch by default');
+  assert.equal(s.battlefield.filter(id => s.objs[id].token).length, 1, 'the room ability resolved: a Goblin');
+  s = cast(cast(s)); // Storeroom, Temple of Dumathoin (draw a card)
+  assert.equal(s.players[0].dungeon, undefined, 'completed as the last room ability left the stack');
+  assert.equal(amount(s, { ctrl: 0, svars: {} }, 'DungeonsCompleted$Amount'), 1);
+});
+
+test('blocks: the initiative (api:TakeInitiative, 727; Seasoned Dungeoneer): Undercity, combat damage takes it', () => {
+  let s = table([{ hand: ['Seasoned Dungeoneer'], battlefield: lands('Plains', 4), library: ['Plains', 'Island'] }, { battlefield: ['Grizzly Bears'] }]);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Seasoned Dungeoneer') }));
+  assert.ok(s.players[0].initiative);
+  assert.equal(s.objs[s.players[0].dungeon].def, '@undercity');
+  assert.ok(valid(s, 'p0', 'Player.hasInitiative', { ctrl: 0, svars: {} }));
+  dealDamage(s, find(s, 'Grizzly Bears'), 'p0', 2, true);
+  assert.ok(s.players[1].initiative && !s.players[0].initiative, '727.2: the attacker\'s controller takes it');
+  assert.equal(s.objs[s.players[1].dungeon].def, '@undercity');
+});
+
+test('blocks: "room abilities of dungeons you own trigger an additional time" (Panharmonicon ValidMode$ RoomEntered; Hama Pashar)', () => {
+  let s = table([{ hand: ["Fates' Reversal"], battlefield: ['Hama Pashar, Ruin Seeker', ...lands('Swamp', 2)], library: lands('Island', 5) }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, "Fates' Reversal") });
+  s = settle(passRound(settle(s)));
+  assert.equal(s.stack.length, 2, 'Cave Entrance twice');
+});
