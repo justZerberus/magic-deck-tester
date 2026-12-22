@@ -6275,3 +6275,22 @@ test('blocks: ChooseCard WithTotalPower$ 4 (Slaughter the Strong: keep total pow
   assert.ok(find(s, 'Grizzly Bears', 'graveyard') && find(s, 'Craw Wurm', 'graveyard'), 'the rest and the 6/4 go');
   assert.ok(find(s, 'Hill Giant') && find(s, 'Llanowar Elves'));
 });
+
+test('blocks: Clone ChoiceOptional + ExcludeChosen (Brudiclad: each other token becomes a copy of the chosen one)', () => {
+  let s = table([{ battlefield: ['Brudiclad, Telchor Engineer'] }, {}], { step: 'main1' });
+  createToken(s, '@c_a_treasure_sac', 0);
+  for (let i = 0; i < 10 && s.decision?.ask.kind !== 'choose'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  const myr = s.battlefield.find(id => s.objs[id].token && ch(s, s.objs[id]).name !== 'Treasure');
+  assert.ok(s.decision.ask.min === 0, 'optional');
+  s = answer(s, [myr]);
+  assert.equal(s.battlefield.filter(id => s.objs[id].token && ch(s, s.objs[id]).subtypes.includes('Myr')).length, 2, 'the Treasure became a Myr');
+});
+
+test('blocks: Fight ExcessSVar (The Last Agni Kai: excess damage to their creature becomes red mana)', () => {
+  let s = table([{ hand: ['The Last Agni Kai'], battlefield: ['Craw Wurm', ...lands('Mountain', 2)] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'The Last Agni Kai') });
+  for (let i = 0; i < 3 && s.decision; i++) s = answer(s, s.decision.ask.options.includes(find(s, 'Craw Wurm')) ? [find(s, 'Craw Wurm')] : [find(s, 'Grizzly Bears')]);
+  s = pass(pass(s));
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
+  assert.equal(s.players[0].pool.R || 0, 4, '6 damage to a 2/2: 4 excess');
+});

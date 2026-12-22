@@ -11,13 +11,19 @@ effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose',
   const list = excess(s, sa, p, affected(s, sa, p).map(target => ({ src, target, n: share(sa, p, target, n), ...(p.NoPrevention === 'True' && { noPrevent: true }) }))); // "this damage can't be prevented"
   if (p.DamageMap) sa.damageMap ||= []; // dealt together by DamageResolve (120.3)
   if (sa.damageMap) { sa.damageMap.push(...list); return; } // RepeatEach DamageMap$: dealt together afterwards
-  const lethal = p.ExcessSVar && list.map(d => lethalOf(s, d));
-  const dealt = dealDamages(s, list); // 120.3: at once
-  if (p.ExcessSVar) sa.svars = { ...sa.svars, [p.ExcessSVar]: String(list.reduce((n, d, i) => n + (lethal[i] != null && (!p.ExcessSVarCondition || valid(s, d.target, p.ExcessSVarCondition, sa)) ? Math.max(0, dealt[i] - lethal[i]) : 0), 0)) }; // 120.10: "excess damage dealt this way"
+  const dealt = dealNoting(s, sa, p, list); // 120.3: at once
   sa.lastAmount = dealt.reduce((a, b) => a + b, 0);
   if (p.RememberAmount === 'True') sa.rememberedNumber = (sa.rememberedNumber ?? 0) + sa.lastAmount; // "you gain life equal to the damage dealt this way"
   afterDamage(s, sa, p, list, dealt);
 });
+
+/** Deal the damage at once; ExcessSVar$ notes the excess damage dealt to creatures (120.10: "if … is dealt excess damage this way"). */
+function dealNoting(s, sa, p, list) {
+  const lethal = p.ExcessSVar && list.map(d => lethalOf(s, d));
+  const dealt = dealDamages(s, list);
+  if (p.ExcessSVar) sa.svars = { ...sa.svars, [p.ExcessSVar]: String(list.reduce((n, d, i) => n + (lethal[i] != null && (!p.ExcessSVarCondition || valid(s, d.target, p.ExcessSVarCondition, sa)) ? Math.max(0, dealt[i] - lethal[i]) : 0), 0)) };
+  return dealt;
+}
 
 /** 120.4a: damage beyond lethal to a creature goes to ExcessDamage$ instead ("if it has trample, excess damage is dealt to that creature's controller"). */
 function excess(s, sa, p, list) {
@@ -65,12 +71,12 @@ effect('DamageAll', ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription',
 effect('DamageResolve', [], (s, sa) => { const map = sa.damageMap || []; delete sa.damageMap; dealDamages(s, map); }); // all damage of the DamageMap$ at once
 
 // 701.14: fight. Fighters as Forge picks them: Defined first, then the target (or two Defined, or two targets).
-effect('Fight', ['Defined'], (s, sa, p) => {
+effect('Fight', ['Defined', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => {
   const objs = refs => refs.filter(r => !isPlayerRef(r));
   const tg = p.ValidTgts ? objs(sa.targets[sa.cur] || []) : [], df = p.Defined ? objs(defined(s, sa, p.Defined)) : [];
   const [a, b] = df.length > 1 && !tg.length ? df : df.length ? [df[0], tg[0]] : tg;
   const ok = id => s.objs[id]?.zone === 'battlefield' && is(ch(s, s.objs[id]), 'Creature');
   if (a == null || b == null || !ok(a) || !ok(b)) return; // 701.14b
   const pw = id => Math.max(0, ch(s, s.objs[id]).p ?? 0);
-  dealDamages(s, a === b ? [{ src: a, target: a, n: 2 * pw(a) }] : [{ src: a, target: b, n: pw(a) }, { src: b, target: a, n: pw(b) }]); // 701.14c, d: not combat damage
+  dealNoting(s, sa, p, a === b ? [{ src: a, target: a, n: 2 * pw(a) }] : [{ src: a, target: b, n: pw(a) }, { src: b, target: a, n: pw(b) }]); // 701.14c, d: not combat damage
 });
