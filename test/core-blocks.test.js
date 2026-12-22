@@ -7566,3 +7566,38 @@ test('etbCounter conditions: a kicked Academy Drake enters with two +1/+1 counte
   assert.equal(run(true), 2);
   assert.equal(run(false), 0);
 });
+
+test("DamageDone redirect with PresentDefined: Pariah's Shield sends damage dealt to you to the equipped creature, only while equipping", () => {
+  let s = table([{ battlefield: ["Pariah's Shield", 'Craw Wurm', ...lands('Plains', 3)] }, { hand: ['Lightning Bolt', 'Lightning Bolt'], battlefield: lands('Mountain', 2) }], { step: 'main1' });
+  const shield = find(s, "Pariah's Shield"), bolt = () => find(s, 'Lightning Bolt', 'hand');
+  const castBolt = () => {
+    s.turn.priority = 1;
+    s = act(s, 1, { type: 'cast', id: bolt() });
+    for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.options?.includes('p0') ? answer(s, ['p0']) : answerDefault(s)) : pass(s);
+  };
+  castBolt();
+  assert.equal(s.players[0].life, 37, 'not equipping: you take it');
+  s.objs[shield].attachedTo = find(s, 'Craw Wurm');
+  castBolt();
+  assert.equal(s.players[0].life, 37, 'equipping: redirected');
+  assert.equal(s.objs[find(s, 'Craw Wurm')].damage, 3);
+});
+
+test('TargetedByTarget$Valid: Not of This World is free against a spell that targets your power-7 creature', () => {
+  const offered = mine => {
+    let s = table([{ battlefield: [mine], hand: ['Not of This World'] }, { hand: ['Lightning Bolt'], battlefield: lands('Mountain', 1) }], { step: 'main1' });
+    s.turn.priority = 1;
+    s = act(s, 1, { type: 'cast', id: find(s, 'Lightning Bolt') });
+    while (s.decision) s = answer(s, [find(s, mine)]);
+    for (let i = 0; i < 3 && s.turn.priority !== 0; i++) s = pass(s);
+    const ok = legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Not of This World'));
+    if (ok) {
+      s = act(s, 0, { type: 'cast', id: find(s, 'Not of This World') });
+      for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+      assert.equal(s.objs[find(s, mine)].damage || 0, 0, 'the Bolt was countered');
+    }
+    return ok;
+  };
+  assert.ok(offered('Ancient Brontodon'), 'costs {7} less: free');
+  assert.ok(!offered('Grizzly Bears'), 'full cost, no mana');
+});

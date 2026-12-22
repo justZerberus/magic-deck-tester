@@ -438,7 +438,7 @@ support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Sec
 support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime', 'Prevent', 'Discard', 'EffectOnly', 'Optional', 'ValidCause'].map(p => `repl:Moved.${p}`), 'repl:Moved',
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
-  ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'Condition'].map(c => `repl:*.${c}`),
+  ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'Condition'].map(c => `repl:*.${c}`),
   'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional', 'ValidSource'].map(p => `repl:AddCounter.${p}`),
   'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'ReplaceWith', 'EffectOnly', 'Optional'].map(p => `repl:CreateToken.${p}`),
   'repl:Draw', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Optional', 'NotFirstCardInDrawStep'].map(p => `repl:Draw.${p}`), 'kw:Dredge',

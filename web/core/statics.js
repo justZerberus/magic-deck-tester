@@ -371,7 +371,8 @@ export function costReduction(s, seat, id, { spell, params = {}, targets = null 
 /**
  * 601.2f: a Relative$ reduction reads the spell itself ("{2} less for each card exiled this way", "if it targets …"), known once its X, targets and
  * optional costs are chosen; costReduction counted it with none of them, this is the rest.
- * shortcut: whether the spell can be cast at all is judged without it (Gorex needs its full cost in mana to be offered), estimate the best case when that matters.
+ * Whether the spell can be cast at all is judged with bestRelativeReduction (one target), else without it.
+ * shortcut: Gorex (X, several targets) needs its full cost in mana to be offered, estimate the best case when a card needs it.
  */
 export function relativeReduction(s, seat, id, targets) {
   const o = s.objs[id], keep = { x: o.x, optionalPaid: o.optionalPaid };
@@ -385,6 +386,12 @@ export function relativeReduction(s, seat, id, targets) {
     } catch { /* unsupported amount: no change */ } finally { Object.assign(o, keep); }
   }
   return n;
+}
+
+/** For offering a spell: the largest relative reduction a single one of these targets would give ("if it targets …", Not of This World). */
+export function bestRelativeReduction(s, seat, id, options) {
+  if (!statics(s, 'ReduceCost', id).some(({ st }) => st.Relative === 'True')) return 0;
+  return Math.max(0, ...options().map(t => relativeReduction(s, seat, id, [t])));
 }
 
 /**
