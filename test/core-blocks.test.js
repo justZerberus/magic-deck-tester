@@ -8158,3 +8158,12 @@ test('PutCounter ForColor: Call the Spirit Dragons puts a counter on a Dragon of
   s = upkeep(['Yosei, the Morning Star', 'Keiga, the Tide Star', 'Kokusho, the Evening Star', 'Ryusei, the Falling Star', 'Jugan, the Rising Star']);
   assert.equal(s.winner, 0, 'five Dragons: you win');
 });
+
+test('DigUntil GainControl: Telemin Performance puts the opponent\'s first creature onto the battlefield under your control', () => {
+  let s = table([{ hand: ['Telemin Performance'], battlefield: lands('Island', 5) }, { library: ['Island', 'Grizzly Bears', 'Forest'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Telemin Performance', 'hand') });
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const gb = find(s, 'Grizzly Bears');
+  assert.equal(s.objs[gb].ctrl, 0, 'under your control');
+  assert.equal(s.objs[gb].owner, 1);
+});
