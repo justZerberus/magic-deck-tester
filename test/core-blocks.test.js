@@ -5082,3 +5082,11 @@ test('blocks: "counter that spell unless its controller pays {1}" (defined:Trigg
   assert.equal(all(bolt(1), 'Unsettled Mariner', 'battlefield').length, 1, 'no mana left: the Bolt is countered');
   assert.equal(all(bolt(2), 'Unsettled Mariner', 'battlefield').length, 0, 'the opponent pays {1}');
 });
+
+test('blocks: "players can\'t untap more than one land during their untap steps" (kw:UntapAdjust; Winter Orb)', () => {
+  let s = table([{ battlefield: ['Winter Orb', ...lands('Forest', 3), 'Grizzly Bears'] }, {}], { active: 1, step: 'end' });
+  for (const id of s.battlefield) if (s.objs[id].def !== 'winter orb') s.objs[id].tapped = true;
+  s = toStep(s, 0, 'upkeep');
+  assert.equal(all(s, 'Forest').filter(id => !s.objs[id].tapped).length, 1, 'one land');
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].tapped, false, 'other permanents untap as usual');
+});
