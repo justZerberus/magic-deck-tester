@@ -7101,3 +7101,30 @@ test('repl DrawCards: Quantum Riddler draws one more with at most one card in ha
   draw(s, 0, 2);
   assert.equal(s.players[0].hand.length, 4, 'two in hand: not replaced');
 });
+
+test("XMin: Katara's X can't be 0", () => {
+  let s = table([{ battlefield: ["Katara, Water Tribe's Hope", 'Grizzly Bears', ...lands('Island', 3)] }, {}], { step: 'main1' });
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === find(s, "Katara, Water Tribe's Hope"));
+  assert.ok(a, 'the ability is offered');
+  s = act(s, 0, a);
+  assert.equal(s.decision?.ask.kind, 'number');
+  assert.equal(s.decision.ask.min, 1, 'X starts at 1');
+  s = answer(s, 2);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([ch(s, s.objs[find(s, 'Grizzly Bears')]).p, ch(s, s.objs[find(s, 'Grizzly Bears')]).t], [2, 2]);
+});
+
+test('ControlSpell: Commandeer takes an opponent\'s Lightning Bolt and points it back', () => {
+  let s = table([{ hand: ['Commandeer'], battlefield: lands('Island', 7) }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { step: 'main1', active: 1 });
+  s.turn.priority = 1;
+  s = act(s, 1, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  while (s.decision) s = answer(s, s.decision.ask.options.includes('p0') ? ['p0'] : s.decision.ask.default);
+  s = pass(s);
+  assert.equal(s.turn.priority, 0, 'you may respond');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Commandeer') });
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.kind === 'yesno' ? answer(s, true) : q.options?.includes('p1') ? answer(s, ['p1']) : answerDefault(s);
+  }
+  assert.deepEqual([s.players[0].life, s.players[1].life], [40, 37], 'the Bolt, now yours, hits its caster');
+});

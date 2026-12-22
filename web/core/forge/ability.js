@@ -25,6 +25,7 @@ export function effect(api, paramNames, fn) {
 }
 
 // Parameters every effect understands (handled here).
+support('api:*.XMin'); // "X can't be 0" (Katara): the lowest X to announce (game.js chooseX)
 support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsWithSameCardType', 'MaxTotalTargetCMC', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription', 'XMax']
   .map(p => `api:*.${p}`));
 

@@ -547,7 +547,8 @@ function xMax(s, seat, parts, src, spell = null) {
   const mana = manaOf(parts), xParts = parts.filter(x => x.kind !== 'mana' && x.n === 'X'), ctx = payCtx(src, spell, parts);
   let max = mana.includes('X') ? maxX(poolFor(s, seat, ctx), convertMana(s, seat, ctx, mana), manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx)) : Infinity;
   for (const x of xParts) max = Math.min(max, x.kind === 'PayLife' ? s.players[seat].life : x.kind === 'SubCounter' ? s.objs[src]?.counters?.[x.counter] || 0
-    : x.kind === 'PayEnergy' ? s.players[seat].counters?.ENERGY || 0 : COST_WORD[x.kind] ? costChoices(s, seat, x, src).length : 0);
+    : x.kind === 'PayEnergy' ? s.players[seat].counters?.ENERGY || 0 : COST_WORD[x.kind] ? costChoices(s, seat, x, src).length
+    : x.kind === 'Waterbend' ? waterbenders(s, seat, src).length + maxX(poolFor(s, seat, ctx), convertMana(s, seat, ctx, ['X']), manaSources(s, seat, [], ctx)) : 0); // shortcut: a creature may count as mana and as a waterbender, the payment checks
   return max === Infinity ? 0 : max;
 }
 const hasX = parts => manaOf(parts).includes('X') || parts.some(x => x.kind !== 'mana' && x.n === 'X');
@@ -720,7 +721,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
 function chooseX(s, seat, so, face, parts, src) {
   const tree = treeOf(so), cap = tree[0]?.p?.XMax, max = Math.min(xMax(s, seat, parts, src, so.ability ? null : so.id), cap ? amount(s, runtime(s, so), cap) : Infinity); // "X can't be greater than …"
   const fits = x => !tree.some(n => xTargets(n.p)) || targetsAvailable(s, runtime(s, { ...so, x }), face, tree);
-  const min = parts.some(x => x.kind === 'XMin1') ? 1 : 0, xs = Array.from({ length: max + 1 }, (_, i) => i).filter(x => x >= min && fits(x));
+  const min = parts.some(x => x.kind === 'XMin1') ? 1 : +(tree[0]?.p?.XMin ?? 0), xs = Array.from({ length: max + 1 }, (_, i) => i).filter(x => x >= min && fits(x));
   if (!xs.length) throw new Illegal('Für kein X gibt es ein gültiges Ziel.');
   return ask(s, { seat, kind: 'number', prompt: 'X wählen', min, max, default: manaOf(parts).includes('X') ? xs.at(-1) : xs[0],
     validate: x => (fits(x) ? null : 'Für dieses X gibt es kein gültiges Ziel') });

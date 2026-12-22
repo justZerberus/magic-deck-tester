@@ -781,6 +781,12 @@ effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'
   }
 });
 
+/** "Gain control of target spell" (Commandeer, Spelljack-style, Invert Polarity): the spell's controller changes; a permanent spell enters under that player (608.3). */
+effect('ControlSpell', ['Defined', 'Mode', 'NewController'], (s, sa, p) => {
+  if (p.Mode !== 'Gain') throw new Error(`ControlSpell ${p.Mode} nicht unterstützt`); // shortcut: Exchange (1 card) is logged and skipped
+  const to = p.NewController ? defined(s, sa, p.NewController).filter(isPlayerRef).map(seatOf)[0] : sa.ctrl;
+  for (const id of affectedObjects(s, sa, p, 'Targeted')) if (s.objs[id]?.zone === 'stack' && to != null) { s.objs[id].ctrl = to; log(s, `${s.players[to].name} übernimmt ${s.objs[id].name || ch(s, s.objs[id]).name}`); }
+});
 /**
  * 115.7: choose new targets for a spell or ability on the stack; the player of this effect chooses, the old targets are preselected.
  * shortcut: "change the target" (without Optional$) may also keep it (115.7a wants a different one if possible); upgrade with a validate
