@@ -1258,7 +1258,7 @@ hooks.payOptional = (s, seat, costStr, src, what) => {
 };
 
 support('static:NumLoyaltyAct', 'static:NumLoyaltyAct.ValidCard', 'static:NumLoyaltyAct.Twice', 'static:NumLoyaltyAct.Additional');
-support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum', 'api:Charm.CanRepeatModes',
+support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Optional', 'api:*.NonBasicSpell', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum', 'api:Charm.CanRepeatModes',
   'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 
 // ---------------------------------------------------------------------------------------------------------------

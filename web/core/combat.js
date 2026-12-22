@@ -49,7 +49,7 @@ function goadTargets(s, id, targets) {
 
 /** The lowest MaxAttackers$/MaxBlockers$ of the AttackRestrict/BlockRestrict statics in play (Silent Arbiter), else Infinity. */
 const most = (s, mode, k) => Math.min(Infinity, ...activeStatics(s, mode).filter(({ st }) => !st.ValidDefender).map(({ st }) => +st[k]).filter(n => n >= 0));
-support('static:MustBlock', 'static:MustBlock.ValidCreature', 'static:AttackRestrict', 'static:AttackRestrict.MaxAttackers', 'static:AttackRestrict.ValidDefender', 'static:BlockRestrict', 'static:BlockRestrict.MaxBlockers');
+support('static:MustBlock', 'static:MustBlock.ValidCreature', 'static:AttackRestrict', 'static:AttackRestrict.MaxAttackers', 'static:AttackRestrict.ValidDefender', 'static:BlockRestrict', 'static:BlockRestrict.MaxBlockers', 'static:BlockRestrict.ValidDefender');
 
 /** 508.1: the active player declares attackers. */
 export function declareAttackers(s) {
@@ -149,7 +149,8 @@ export function declareBlockers(s) {
     const opts = readOnly(s, () => s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === d) // reading only: characteristics once for all pairs
       .map(o => ({ id: o.id, attackers: mine.filter(a => canBlock(s, o, s.objs[a])), max: Math.min(99, 1 + (ch(s, o).extraBlocks || 0)) })).filter(o => o.attackers.length)); // max: how many it may block
     if (!opts.length) continue;
-    const req = requirements(s, opts, mine), max = most(s, 'BlockRestrict', 'MaxBlockers') - Object.keys(s.combat.blockers).length;
+    const own = Math.min(Infinity, ...activeStatics(s, 'BlockRestrict').filter(({ st, sa }) => st.ValidDefender && valid(s, playerRef(d), st.ValidDefender, sa)).map(({ st }) => +st.MaxBlockers)); // "each opponent can't block with more than one creature" (Mirri)
+    const req = requirements(s, opts, mine), max = Math.min(most(s, 'BlockRestrict', 'MaxBlockers') - Object.keys(s.combat.blockers).length, own);
     const need = Object.fromEntries(mine.map(a => [a, blockerLimits(s, a).min ?? 99]).filter(([, n]) => n > 1)); // attackers that need several blockers (bots skip them)
     const decl = [...ask(s, { seat: d, kind: 'blockers', prompt: 'Blocker bestimmen', options: opts, default: req.forced, limit: max === Infinity ? null : Math.max(0, max), need,
       validate: v => {

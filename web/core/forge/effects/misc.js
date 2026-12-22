@@ -278,7 +278,7 @@ effect('Repeat', ['RepeatSubAbility', 'RepeatCheckSVar', 'RepeatSVarCompare', 'M
 });
 
 effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
-  'DamageMap', 'ChangeZoneTable', 'StartingWith', 'ChooseOrder', 'UseImprinted'], (s, sa, p) => {
+  'DamageMap', 'ChangeZoneTable', 'StartingWith', 'ChooseOrder', 'UseImprinted', 'RepeatTargeted'], (s, sa, p) => {
   const sub = nodes(sa.face, p.RepeatSubAbility), run = ref => {
     const host = s.objs[sa.src];
     if (p.UseImprinted === 'True' && host && !isPlayerRef(ref)) { // each card in turn is "Imprinted" (Curse of the Swine: ImprintedController)
@@ -296,13 +296,13 @@ effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'Defin
   if (p.DamageMap) sa.damageMap = []; // the damage of all rounds is dealt at once (120.3)
   const zones = (p.Zone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
   const cards = p.RepeatCards ? zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z])).filter(id => valid(s, id, p.RepeatCards, sa))
-    : p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r)) : [];
+    : p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r)) : p.RepeatTargeted ? (sa.targets[sa.cur] || []).filter(r => !isPlayerRef(r)) : [];
   const ordered = p.ChooseOrder === 'True' && cards.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'order', prompt: 'Reihenfolge wählen', options: cards, default: cards }) : cards;
   for (const id of ordered) run(id);
-  if (p.RepeatPlayers) {
+  if (p.RepeatPlayers || p.RepeatTargeted) { // RepeatTargeted$: once for each of this node's targets
     if (p.ClearRememberedBeforeLoop) sa.remembered = [];
     const first = p.StartingWith ? defined(s, sa, p.StartingWith).filter(isPlayerRef).map(seatOf)[0] : s.turn.active;
-    const order = apnap(s, first ?? s.turn.active), refs = defined(s, sa, p.RepeatPlayers).filter(isPlayerRef);
+    const order = apnap(s, first ?? s.turn.active), refs = p.RepeatPlayers ? defined(s, sa, p.RepeatPlayers).filter(isPlayerRef) : (sa.targets[sa.cur] || []).filter(isPlayerRef);
     for (const seat of order.filter(x => refs.includes(playerRef(x)))) { // 101.4: APNAP
       if (p.RepeatOptionalForEachPlayer && !ask(s, { seat, kind: 'yesno', prompt: p.RepeatOptionalMessage || 'Ausführen?', default: true })) continue;
       run(playerRef(seat));

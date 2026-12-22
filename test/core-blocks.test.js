@@ -6177,3 +6177,52 @@ test('blocks: Gilded Drake (ExchangeControl CantFizzle: no exchange, it is sacri
   s = run(['Hill Giant'], true);
   assert.ok(find(s, 'Gilded Drake', 'graveyard'), 'the target became illegal: still resolves, sacrificed');
 });
+
+test('blocks: BlockRestrict ValidDefender$ Opponent (Mirri: each opponent blocks with at most one creature)', () => {
+  let s = table([{ battlefield: ['Mirri, Weatherlight Duelist', 'Hill Giant'] }, { battlefield: ['Grizzly Bears', 'Elvish Mystic'] }], { step: 'main1' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Mirri, Weatherlight Duelist'), target: 'p1' }, { id: find(s, 'Hill Giant'), target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.throws(() => answer(s, [{ id: find(s, 'Grizzly Bears'), attacker: find(s, 'Hill Giant') }, { id: find(s, 'Elvish Mystic'), attacker: find(s, 'Mirri, Weatherlight Duelist') }]));
+  answer(s, [{ id: find(s, 'Grizzly Bears'), attacker: find(s, 'Hill Giant') }]);
+});
+
+test('blocks: Charm Optional$ True on a trigger (Shadrix Silverquill: "you may choose two")', () => {
+  const run = yes => {
+    let s = table([{ battlefield: ['Shadrix Silverquill'], library: ['Island', 'Island'] }, { library: ['Island'] }], { step: 'main1' });
+    for (let i = 0; i < 12; i++) {
+      if (s.decision?.ask.kind === 'yesno') { s = answer(s, yes); break; }
+      s = s.decision ? answerDefault(s) : pass(s);
+    }
+    return s;
+  };
+  let s = run(false);
+  assert.ok(!s.stack.length && !s.decision, 'declined: nothing');
+  s = run(true);
+  assert.equal(s.decision?.ask.kind, 'mode', 'then two modes');
+});
+
+test('blocks: cleave (NonBasicSpell: Wash Away cast for {1}{U}{U} counters any spell)', () => {
+  let s = table([{ battlefield: ['Mountain'], hand: ['Lightning Bolt'] }, { battlefield: lands('Island', 3), hand: ['Wash Away'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  if (s.decision) s = answer(s, ['p1']);
+  s = pass(s);
+  const opts = legalActions(s, 1).filter(a => a.type === 'cast' && a.id === find(s, 'Wash Away'));
+  assert.equal(opts.length, 1, 'only the cleave version can counter a spell cast from hand');
+  s = act(s, 1, opts[0]);
+  if (s.decision) s = answer(s, [find(s, 'Lightning Bolt')]);
+  s = drain(s);
+  assert.equal(s.players[1].life, 40);
+});
+
+test('blocks: RepeatEach RepeatTargeted$ TargetedPlayer (Will of the Abzan: each target opponent sacrifices their greatest-power creature)', () => {
+  let s = table([{ hand: ['Will of the Abzan'], battlefield: [...lands('Swamp', 2), ...lands('Forest', 2)] }, { battlefield: ['Hill Giant', 'Grizzly Bears'] }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Will of the Abzan') });
+  for (let i = 0; i < 6 && s.decision; i++) {
+    const q = s.decision.ask;
+    s = q.kind === 'mode' ? answer(s, [0]) : q.kind === 'choose' && q.options.every(o => String(o).startsWith('p')) ? answer(s, ['p1', 'p2']) : answerDefault(s);
+  }
+  s = drain(s);
+  assert.ok(find(s, 'Hill Giant', 'graveyard') && find(s, 'Craw Wurm', 'graveyard'), 'each target sacrificed its biggest');
+  assert.ok(find(s, 'Grizzly Bears'));
+});

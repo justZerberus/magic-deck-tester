@@ -501,6 +501,7 @@ function stackTrigger(s, p) {
     if (apiOf(root) === 'Charm') {
       const choices = root.Choices.split(','), used = usedModes(s, sa.src, root), opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c })).filter(o => !used.includes(choices[o.i]));
       const n = Math.min(amount(s, sa, root.CharmNum ?? 1), opts.length);
+      if (root.Optional === 'True' && !ask(s, { seat: p.ctrl, kind: 'yesno', prompt: `${name}: ${n} Modi wählen? (sonst nichts)`, about: sa.about, default: true })) { s.stack.splice(s.stack.indexOf(so.id), 1); delete s.objs[so.id]; log(s, `${name}: verzichtet`); return; } // "you may choose two" (Shadrix)
       if (root.CanRepeatModes === 'True') so.modes = repeatModes(s, p.ctrl, `${name}: Modus wählen`, opts, amount(s, sa, root.CharmNum ?? 1)).map(i => choices[i]);
       else so.modes = ask(s, { seat: p.ctrl, kind: 'mode', prompt: `${name}: Modus wählen`, about: sa.about, options: opts, min: Math.min(root.MinCharmNum != null ? amount(s, sa, root.MinCharmNum) : n, n), max: n, default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
       noteModes(s, sa.src, root, so.modes);
