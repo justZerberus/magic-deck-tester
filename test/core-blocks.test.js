@@ -6073,3 +6073,15 @@ test('blocks: Amplify (702.38a): reveal Zombies from your hand, a +1/+1 counter 
   s = answer(s, s.decision.ask.options);
   assert.equal(s.objs[find(s, 'Embalmed Brawler')].counters.P1P1, 2);
 });
+
+test('blocks: Recover (702.59a): a creature of yours dies, pay to return it, otherwise exile it', () => {
+  const run = pay => {
+    let s = table([{ graveyard: ['Grim Harvest'], hand: ['Lightning Bolt'], battlefield: ['Grizzly Bears', 'Mountain', ...lands('Swamp', 3)] }, {}], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+    if (s.decision) s = answer(s, [find(s, 'Grizzly Bears')]);
+    for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision?.ask.kind === 'yesno' ? answer(s, pay) : s.decision ? answerDefault(s) : pass(s);
+    return s;
+  };
+  assert.ok(find(run(true), 'Grim Harvest', 'hand'), 'paid: back to hand');
+  assert.ok(find(run(false), 'Grim Harvest', 'exile'), 'not paid: exiled');
+});
