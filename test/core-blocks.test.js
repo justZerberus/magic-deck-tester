@@ -4922,3 +4922,22 @@ test('blocks: the round counter (display) ticks once every player had a turn; ex
   s = toStep(s, 2, 'main1');
   assert.deepEqual([s.turn.n, s.turn.round], [7, 2]);
 });
+
+test('blocks: a flickered permanent doesn\'t see its new self enter (603.10a looks back only at leaving; Be\'lakor + Ephemerate, Thassa)', () => {
+  let s = table([{ hand: ['Ephemerate'], battlefield: ["Be'lakor, the Dark Master", 'Plains'], library: lands('Plains', 10) }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Ephemerate') });
+  s = passRound(s);
+  assert.deepEqual(s.stack.map(id => s.objs[id].ab), ['TrigDraw'], 'only "Prince of Chaos", no damage');
+  s = settle(passRound(settle(s)));
+  assert.deepEqual([s.players[0].life, s.players[1].life], [39, 40]);
+  s = table([{ battlefield: ["Be'lakor, the Dark Master", 'Thassa, Deep-Dwelling'], library: lands('Plains', 10) }, {}], { step: 'main2' });
+  s = toStep(s, 0, 'end');
+  while (s.decision || s.stack.length) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 40, 'Thassa: no damage either');
+  s = table([{ hand: ['Ephemerate'], battlefield: ["Be'lakor, the Dark Master", 'Archfiend of Despair', 'Plains'], library: lands('Plains', 10) }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Ephemerate') });
+  s = answer(s, [find(s, 'Archfiend of Despair')]);
+  s = passRound(s);
+  while (s.decision) s = answerDefault(s);
+  assert.deepEqual(s.stack.map(id => s.objs[id].ab), ['TrigDamage'], 'another Demon entering still triggers');
+});

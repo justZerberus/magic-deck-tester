@@ -328,6 +328,9 @@ function collectNow(s) {
   if (milled.length) events.push({ type: 'MilledAll', mills: milled.flatMap(e => e.cards.map(card => ({ card, player: e.player }))) });
   const dis = activeStatics(s, 'DisableTriggers');
   for (const { o, zone } of candidates(s)) {
+    // 603.10a looks back only at leaving; a permanent that left doesn't see what entered after it (a flickered Be'lakor its new self)
+    const leftAt = o.lki ? events.findIndex(e => e.type === 'ChangesZone' && e.old === o.id && e.origin === 'battlefield') : null;
+    const late = m => leftAt != null && m.destination === 'battlefield' && events.indexOf(m) > leftAt;
     for (const { key, t, svars } of triggersOf(s, o)) {
       const m = MODES[t.Mode];
       if (!m || (t.Static === 'True' && (t.Mode === 'TapsForMana' || t.Mode === 'ManaAdded'))) continue; // those resolve as the mana is made (tappedForMana)
@@ -335,8 +338,9 @@ function collectNow(s) {
       const ctx = { src: o.id, ctrl: o.ctrl, svars, remembered: o.remembered || [] };
       for (const ev0 of events) {
         if (ev0.type !== m.event) continue;
-        const ev = unblocked(s, o, t, ev0, dis);
-        if (!ev) continue;
+        if (late(ev0)) continue;
+        const ev = unblocked(s, o, t, ev0.type === 'ChangesZoneAll' && ev0.moves.some(late) ? { ...ev0, moves: ev0.moves.filter(m => !late(m)) } : ev0, dis);
+        if (!ev || ev.moves?.length === 0) continue;
         let data;
         try { data = m.match(s, t, ev, ctx); if (data && !conditionHolds(s, t, { ...ctx, trig: data })) data = null; }
         catch (e) { // shortcut: a trigger whose condition uses unsupported Forge parts does not trigger (logged), until the part is built (M9)
