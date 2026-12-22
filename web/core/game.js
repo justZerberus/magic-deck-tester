@@ -209,7 +209,7 @@ function nextStep(s) {
       let ids = s.battlefield.filter(id => (s.objs[id].ctrl === a || others.has(id)) && !cantUntap(s, s.objs[id]) && (s.objs[id].ctrl !== a || !skipsUntap(s, id)));
       for (const k of playerKeywords(s, a)) { // "can't untap more than one land during their untap steps" (Winter Orb): the player chooses which
         const m = k.match(/^UntapAdjust:([^:]+):(\d+)$/), hit = m ? ids.filter(id => s.objs[id].tapped && s.objs[id].ctrl === a && valid(s, id, m[1], { ctrl: a, svars: {} })) : [];
-        if (hit.length <= +m?.[2]) continue;
+        if (!m || hit.length <= +m[2]) continue;
         const keep = ask(s, { seat: a, kind: 'choose', prompt: `Höchstens ${m[2]} enttappen (${m[1]})`, options: hit, min: +m[2], max: +m[2], default: hit.slice(0, +m[2]) });
         ids = ids.filter(id => !hit.includes(id) || keep.includes(id));
       }

@@ -5084,7 +5084,7 @@ test('blocks: "counter that spell unless its controller pays {1}" (defined:Trigg
 });
 
 test('blocks: "players can\'t untap more than one land during their untap steps" (kw:UntapAdjust; Winter Orb)', () => {
-  let s = table([{ battlefield: ['Winter Orb', ...lands('Forest', 3), 'Grizzly Bears'] }, {}], { active: 1, step: 'end' });
+  let s = table([{ battlefield: ['Winter Orb', ...lands('Forest', 3), 'Grizzly Bears', 'Leyline of Sanctity'] }, {}], { active: 1, step: 'end' }); // fuzz 55: another player keyword (hexproof) crashed the untap step
   for (const id of s.battlefield) if (s.objs[id].def !== 'winter orb') s.objs[id].tapped = true;
   s = toStep(s, 0, 'upkeep');
   assert.equal(all(s, 'Forest').filter(id => !s.objs[id].tapped).length, 1, 'one land');
