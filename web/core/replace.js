@@ -97,6 +97,7 @@ function damageApplies(s, c, d) {
   return conditionsHold(s, sa, r);
 }
 
+support(...['CheckSVar', 'SVarCompare', 'Adamant', 'Revolt', 'IsPresent', 'PresentCompare', 'ValidCard'].map(c => `kw:etbCounter.${c}`));
 /** The condition of K:etbCounter (its 4th part, Forge condition params): "CheckSVar$ WasKicked" (kicker), "Adamant$ White", "Revolt$ True", "IsPresent$ …", "ValidCard$ Card.Self+escaped". No "$": none (a description). */
 function etbCondition(s, sa, n, cond) {
   if (!cond.includes('$')) return true;

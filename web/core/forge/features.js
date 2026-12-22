@@ -169,6 +169,7 @@ export function scriptParts(block, types) {
         if (name === 'Backup' && f.svars[args[1]]) walk(svarParams(f.svars[args[1]]), 'api', f, types, o, new Set([args[1]])); // 702.165a: what the target gains
         if (name === 'Gift' && f.svars.GiftAbility) walk(svarParams(f.svars.GiftAbility), 'api', f, types, o, new Set(['GiftAbility'])); // 702.174: the gift itself
         if (name === 'ETBReplacement' && args[4]) validFeats(args[4], types, o); // "ETBReplacement:Other:<svar>:Mandatory:Battlefield:<ValidCard>"
+        if (name === 'etbCounter' && args[2]?.includes('$')) walk({ Mode: 'etbCounter', ...Object.fromEntries(args[2].split('|').map(x => x.split('$').map(t => t.trim()))) }, 'kw', f, types, o, new Set()); // replace.js etbCondition: the condition as params
         for (const a of args.flatMap(x => x.split(','))) { const sp = a in f.svars && svarParams(f.svars[a]); if (sp) walk(sp, 'api', f, types, o, new Set([a])); else if (a in f.svars) countFeats(f.svars[a], types, o, f.svars); } // Chapter:3:A,B,C; etbCounter:P1P1:X
       });
     }
