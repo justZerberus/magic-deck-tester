@@ -769,7 +769,10 @@ function countBase(s, sa, e) {
       return ns.length ? Math[hv[1] === 'Highest' ? 'max' : 'min'](...ns) : 0;
     }
   }
-  if ((kind === 'Remembered' || kind === 'RememberedLKI') && what === 'Valid') return (sa.remembered || []).filter(r => valid(s, r, arg.trim(), sa)).length; // "Remembered$Valid Creature"
+  if ((kind === 'Remembered' || kind === 'RememberedLKI') && what === 'Valid') { // "Remembered$Valid Creature", "RememberedLKI$Valid Card.YouCtrl$CardToughness" (Danse Macabre)
+    const [v, fn] = arg.trim().split('$'), hit = (sa.remembered || []).filter(r => !isPlayerRef(r) && obj(s, r) && valid(s, r, v, sa));
+    return fn ? cardStat(s, sa, hit, fn) : hit.length;
+  }
   if (kind === 'TriggerObjectsCurrentCastSpells' && what === 'Valid') { // the spells cast this turn up to the one that triggered (Thousand-Year Storm)
     const list = thisTurn(s).cast || [], k = list.indexOf(sa.trig?.Card?.[0]);
     return list.slice(0, k < 0 ? list.length : k + 1).filter(r => valid(s, r, arg.trim(), sa)).length;

@@ -6045,3 +6045,10 @@ test('blocks: Surge (702.117: after another spell of yours this turn; "if its su
   if (s.decision) s = drain(answerDefault(s));
   assert.equal(ch(s, s.objs[find(s, 'Grizzly Bears')]).p, 3, 'the surge trigger pumps the others (+1/+0)');
 });
+
+test('fuzz 64: RememberedLKI$Valid Card.YouCtrl$CardToughness: the toughness of the one you sacrificed (Danse Macabre)', () => {
+  const s = table([{ battlefield: ['Hill Giant'] }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  const sa = { ctrl: 0, src: find(s, 'Hill Giant'), svars: {}, remembered: [find(s, 'Craw Wurm'), find(s, 'Hill Giant')] };
+  assert.equal(amount(s, sa, 'RememberedLKI$Valid Card.YouCtrl$CardToughness'), 3);
+  assert.equal(amount(s, sa, 'Remembered$Valid Creature'), 2);
+});
