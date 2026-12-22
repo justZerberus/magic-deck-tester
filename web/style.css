@@ -62,7 +62,7 @@ footer.small { margin-top: 30px; }
 .cards.phased { opacity: .35; }
 .host { display: flex; flex-direction: column; } .host > * + * { margin-top: calc(var(--card-w) * -1.08); } /* attachments peek out above their permanent */
 .hand { display: flex; gap: 6px; overflow-x: auto; padding: 8px; background: var(--panel); border-top: 1px solid var(--line); min-height: 128px; }
-.actionsbar { display: flex; gap: 6px; padding: 6px 8px; background: var(--panel); }
+.actionsbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 8px; background: var(--panel); }
 .actionsbar .grow { flex: 1; }
 .banner { background: #2c2617; border-top: 1px solid #5a4a24; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
 .banner .row.end { margin-top: 0; }

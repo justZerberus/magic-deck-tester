@@ -263,9 +263,9 @@ function AskDialog({ v, send, hide, onCard }) {
 // Card details with what you can do with it now (from v.actions)
 
 const TYPE_COUNT = [['Creature', 'Kreaturen'], ['Land', 'Länder'], ['Instant', 'Spontanzauber'], ['Sorcery', 'Hexereien'], ['Artifact', 'Artefakte'], ['Enchantment', 'Verzauberungen'], ['Planeswalker', 'Planeswalker'], ['Battle', 'Schlachten']];
-/** "Kreaturen 3 · Länder 2": a card with two types counts for both (an artifact creature); face-down cards as „verdeckt“. */
-const typeCounts = (v, ids) => [...TYPE_COUNT.map(([t, label]) => [label, ids.filter(id => v.objs[id]?.ch?.types?.includes(t)).length]), ['verdeckt', ids.filter(id => !v.objs[id]?.ch?.types?.length).length]]
-  .filter(([, n]) => n).map(([label, n]) => `${label} ${n}`).join(' · ');
+/** "Kreaturen 3 · Länder 2": a card with two types counts for both (an artifact creature); face-down cards as „verdeckt“ (type null). */
+const ofType = (v, id, t) => (t ? !!v.objs[id]?.ch?.types?.includes(t) : !v.objs[id]?.ch?.types?.length);
+const typeCounts = (v, ids) => [...TYPE_COUNT, [null, 'verdeckt']].map(([t, label]) => ({ t, label, n: ids.filter(id => ofType(v, id, t)).length })).filter(x => x.n);
 const ZONES = { battlefield: 'Schlachtfeld', hand: 'Hand', graveyard: 'Friedhof', exile: 'Exil', command: 'Kommandozone', stack: 'Stapel', library: 'Bibliothek' };
 
 const MOVES = [['hand', 'Hand'], ['battlefield', 'Schlachtfeld'], ['graveyard', 'Friedhof'], ['exile', 'Exil'], ['library', 'Bibliothek oben'], ['bottom', 'Bibliothek unten']];
@@ -483,12 +483,15 @@ export function Board({ v, send, onExit, onRestart, bots }) {
           : ask ? '' : `⏳ ${v.players[t.priority]?.name ?? '…'} ist dran`}</span>`}
       ${me && html`<button class=${me.settings.fullControl ? 'sel' : ''} onClick=${() => send({ type: 'settings', settings: { fullControl: !me.settings.fullControl } })}
         title="Volle Kontrolle: bei jeder Priorität anhalten">${me.settings.fullControl ? '✋ Voll' : '⚡ Auto'}</button>`}
+      ${me && html`<button class=${me.settings.oppRespond === false ? 'sel' : ''} onClick=${() => send({ type: 'settings', settings: { oppRespond: me.settings.oppRespond === false } })}
+        title="Gegnerischer Zug: bei Zaubern und Auslösern anhalten (Antworten) oder durchlaufen lassen">${me.settings.oppRespond === false ? '⏩ Durch' : '🛡 Antworten'}</button>`}
       ${bots && html`<${BotSpeed} bots=${bots} />`}
     </footer>
 
     ${zone && html`<${Modal} title=${`${zone.title} (${zone.ids.length})`} close=${() => setZone(null)} wide>
-      ${zone.ids.length > 0 && html`<p class="muted small">${typeCounts(v, zone.ids)}</p>`}
-      <div class="grid">${zone.ids.map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${id => { setZone(null); setSheet(id); }} sel=${v.actions.some(a => same(a.id, id))} />`)}</div></${Modal}>`}
+      ${zone.ids.length > 0 && html`<div class="row">${typeCounts(v, zone.ids).map(x => html`<button class=${cls('small', zone.only === x.t && 'sel')} aria-pressed=${zone.only === x.t}
+        onClick=${() => setZone({ ...zone, only: zone.only === x.t ? undefined : x.t })}>${x.label} ${x.n}</button>`)}</div>`}
+      <div class="grid">${zone.ids.filter(id => zone.only === undefined || ofType(v, id, zone.only)).map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${id => { setZone(null); setSheet(id); }} sel=${v.actions.some(a => same(a.id, id))} />`)}</div></${Modal}>`}
     ${menu && html`<${Modal} title="Menü" close=${() => setMenu(false)}><div class="actions">
       <button onClick=${() => { setMenu(false); setLog(true); }}>Protokoll</button>
       ${edit && html`<button onClick=${() => { setMenu(false); setTools(true); }}>Von Hand (Leben, Karten, Spielsteine)</button>`}
