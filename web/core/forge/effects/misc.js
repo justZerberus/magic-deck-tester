@@ -759,13 +759,25 @@ effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'C
 });
 
 /** 707.10: put copies of a spell or ability on the stack; with MayChooseTarget the copy's controller may choose new targets (707.10c). */
-effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller', 'Optional', 'UnlessAI', 'RememberCopies', 'NonLegendary'], (s, sa, p) => { // UnlessAI$: a hint for Forge's AI
+effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller', 'Optional', 'UnlessAI', 'RememberCopies', 'NonLegendary', 'CopyForEachCanTarget'], (s, sa, p) => { // UnlessAI$: a hint for Forge's AI
   const to = playerOf(s, sa, p.Controller), n = amount(s, sa, p.Amount ?? 1);
   // a copy that may copy itself again (Chain of Smog) defaults to no, so default answers end the chain
   if (p.Optional === 'True' && !ask(s, { seat: to, kind: 'yesno', prompt: 'Kopieren?', default: !s.objs[sa.id]?.copy })) return;
   for (const id of affectedObjects(s, sa, p)) {
     const o = s.objs[id];
     if (o?.zone !== 'stack') continue;
+    if (p.CopyForEachCanTarget) { // Zada: a copy for each other such object the spell could target, each copy targeting a different one
+      const node = treeOf(o).find(x => x.p.ValidTgts && o.targets?.[x.key]?.length), osa = runtime(s, o);
+      if (!node) continue;
+      osa.chain = [node.key];
+      for (const t of targetOptions(s, osa, node.p, false).filter(r => !o.targets[node.key].includes(r) && typeof r === 'number' && valid(s, r, p.CopyForEachCanTarget, sa))) {
+        const { id: _, ts: __, ...rest } = structuredClone(o);
+        const c = newObj(s, { ...rest, card: null, ctrl: to, owner: to, copy: !o.ability, ts: s.ts++, targets: { ...rest.targets, [node.key]: [t] } });
+        s.stack.push(c.id);
+        log(s, `${s.players[to].name} kopiert ${o.ability ? o.name : ch(s, o).name} → ${ch(s, s.objs[t]).name}`);
+      }
+      continue;
+    }
     for (let i = 0; i < n; i++) {
       const { id: _, ts: __, ...rest } = structuredClone(o);
       const c = newObj(s, { ...rest, card: null, ctrl: to, owner: to, copy: !o.ability, ts: s.ts++, ...(p.NonLegendary === 'True' && { copyMod: { ...rest.copyMod, NonLegendary: true } }) }); // 707.10: "except it isn't legendary"
@@ -781,6 +793,11 @@ effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'
   }
 });
 
+/** "Double the value of X" (Unbound Flourishing): Value$ "Defined>Expression" is read with that spell as the source. */
+effect('ChangeX', ['Defined', 'Value'], (s, sa, p) => {
+  const [, expr] = p.Value.split('>');
+  for (const id of affectedObjects(s, sa, p)) { const o = s.objs[id]; if (o?.zone === 'stack') o.x = amount(s, { ...sa, src: id, x: o.x }, expr); }
+});
 /** "Gain control of target spell" (Commandeer, Spelljack-style, Invert Polarity): the spell's controller changes; a permanent spell enters under that player (608.3). */
 effect('ControlSpell', ['Defined', 'Mode', 'NewController'], (s, sa, p) => {
   if (p.Mode !== 'Gain') throw new Error(`ControlSpell ${p.Mode} nicht unterstützt`); // shortcut: Exchange (1 card) is logged and skipped

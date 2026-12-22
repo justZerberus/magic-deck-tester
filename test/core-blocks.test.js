@@ -7128,3 +7128,26 @@ test('ControlSpell: Commandeer takes an opponent\'s Lightning Bolt and points it
   }
   assert.deepEqual([s.players[0].life, s.players[1].life], [40, 37], 'the Bolt, now yours, hits its caster');
 });
+
+test('Unbound Flourishing: X doubles for permanent spells; instants with X are copied (SpellAbilityCast, HasXManaCost, ChangeX)', () => {
+  let s = table([{ battlefield: ['Unbound Flourishing', ...lands('Forest', 4)], hand: ['Endless One'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Endless One') });
+  while (s.decision) s = answer(s, s.decision.ask.kind === 'number' ? 2 : s.decision.ask.default);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Endless One')].counters?.P1P1, 4, 'X=2 doubled');
+
+  s = table([{ battlefield: ['Unbound Flourishing', ...lands('Mountain', 3)], hand: ['Fireball'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Fireball') });
+  while (s.decision) s = answer(s, s.decision.ask.kind === 'number' ? 2 : s.decision.ask.options?.includes('p1') ? ['p1'] : s.decision.ask.default);
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answer(s, s.decision.ask.options?.includes('p1') ? ['p1'] : s.decision.ask.default) : pass(s);
+  assert.equal(s.players[1].life, 40 - 4, 'Fireball and its copy, 2 each');
+});
+
+test('CopyForEachCanTarget, IsSingleTarget: Zada copies Giant Growth for each other creature you control', () => {
+  let s = table([{ battlefield: ['Zada, Hedron Grinder', 'Grizzly Bears', 'Ornithopter', 'Forest'], hand: ['Giant Growth'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const zada = find(s, 'Zada, Hedron Grinder');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Giant Growth') });
+  while (s.decision) s = answer(s, s.decision.ask.options.includes(zada) ? [zada] : s.decision.ask.default);
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(['Zada, Hedron Grinder', 'Grizzly Bears', 'Ornithopter', 'Hill Giant'].map(n => ch(s, s.objs[find(s, n)]).p), [6, 5, 3, 3], 'each of yours +3/+3, not the opponent\'s');
+});

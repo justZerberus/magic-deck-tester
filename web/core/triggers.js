@@ -117,12 +117,22 @@ mode('AttackerUnblockedOnce', ['ValidAttackingPlayer', 'ValidDefenders'], 'Attac
 mode('AttackerUnblocked', ['ValidCard', 'ValidDefender'], 'AttackerUnblocked', (s, t, ev, ctx) => (v(s, ev.attacker, t.ValidCard, ctx) && v(s, ev.target, t.ValidDefender, ctx) ? { Attacker: [ev.attacker], Card: [ev.attacker], Defender: [ev.target] } : null)); // ValidDefender$ Player: "attacks a player and isn't blocked" (Master of Cruelties)
 /** "that targets …": one of the stack object's targets matches. */
 const targetsOk = (s, id, tv, ctx) => !tv || Object.values(s.objs[id]?.targets || {}).flat().some(x => v(s, x, tv, ctx));
+/** "a spell with a mana cost that contains {X}" / "an ability whose activation cost contains {X}" (Unbound Flourishing). */
+const oneTarget = (s, id) => new Set(Object.values(s.objs[id]?.targets || {}).flat()).size === 1; // "that targets only a single …" (Zada, Bill Potts)
+const xCost = (s, id) => { const o = s.objs[id]; return !!o && (o.ability ? /(^| )X( |$)/.test(paramsOf(def(o.def)?.faces[o.face || 0], o.ab)?.Cost || '') : !!ch(s, o).cost?.includes('X')); };
 for (const m of ['SpellCast', 'SpellCastOrCopy']) {
-  mode(m, ['ValidCard', 'ValidSA', 'ValidSAonCard', 'ValidActivatingPlayer', 'ActivatorThisTurnCast', 'TargetsValid'], 'SpellCast', (s, t, ev, ctx) =>
-    v(s, ev.card, t.ValidCard, ctx) && v(s, ev.card, t.ValidSA?.replace(/^Spell\b/, 'Card'), ctx) && v(s, ev.card, t.ValidSAonCard?.replace(/^Spell\b/g, 'Card').replace(/,Spell\b/g, ',Card'), ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.card, t.TargetsValid, ctx)
+  mode(m, ['ValidCard', 'ValidSA', 'ValidSAonCard', 'ValidActivatingPlayer', 'ActivatorThisTurnCast', 'TargetsValid', 'HasXManaCost', 'IsSingleTarget'], 'SpellCast', (s, t, ev, ctx) =>
+    (t.HasXManaCost !== 'True' || xCost(s, ev.card)) && (t.IsSingleTarget !== 'True' || oneTarget(s, ev.card)) && v(s, ev.card, t.ValidCard, ctx) && v(s, ev.card, t.ValidSA?.replace(/^Spell\b/, 'Card'), ctx) && v(s, ev.card, t.ValidSAonCard?.replace(/^Spell\b/g, 'Card').replace(/,Spell\b/g, ',Card'), ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.card, t.TargetsValid, ctx)
     && (!t.ActivatorThisTurnCast || CMP[t.ActivatorThisTurnCast.slice(0, 2)](ev.nth, +t.ActivatorThisTurnCast.slice(2))) // "your second spell each turn"
       ? { Card: [ev.card], SpellAbility: [ev.card], Activator: [playerRef(ev.player)], Player: [playerRef(ev.player)] } : null);
 }
+/** "Whenever you cast a spell or activate an ability" (Unbound Flourishing, Grip of Chaos): ValidSA$ Activated matches abilities, the rest spells. */
+mode('SpellAbilityCast', ['ValidSA', 'ValidActivatingPlayer', 'TargetsValid', 'HasXManaCost', 'ValidCard', 'IsSingleTarget'], 'SpellAbilityCast', (s, t, ev, ctx) => {
+  const sa = ev.ability ?? ev.card, ok = !t.ValidSA || t.ValidSA.split(',').some(a => (ev.ability != null ? /^Activated\b|^SpellAbility\b/.test(a) && v(s, sa, a.replace(/^(SpellAbility|Activated)/, 'Card'), ctx)
+    : !/^Activated\b/.test(a) && v(s, sa, a.replace(/^(Spell|SpellAbility)\b/, 'Card'), ctx)));
+  return ok && (t.HasXManaCost !== 'True' || xCost(s, sa)) && (t.IsSingleTarget !== 'True' || oneTarget(s, sa)) && v(s, ev.source ?? ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, sa, t.TargetsValid, ctx)
+    ? { Card: [ev.source ?? ev.card], SpellAbility: [sa], Activator: [playerRef(ev.player)], Player: [playerRef(ev.player)] } : null;
+});
 mode('AbilityCast', ['ValidCard', 'ValidActivatingPlayer', 'TargetsValid', 'ValidSA'], 'AbilityCast', (s, t, ev, ctx) =>
   v(s, ev.source, t.ValidCard, ctx) && (!t.ValidSA || t.ValidSA.split(',').some(a => !/^Spell\b/.test(a) && v(s, ev.ability, a.replace(/^(SpellAbility|Activated)/, 'Card'), ctx))) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.ability, t.TargetsValid, ctx)
     ? { Card: [ev.source], SpellAbility: [ev.ability], Activator: [playerRef(ev.player)] } : null);
@@ -383,6 +393,7 @@ function collectNow(s) {
   const of = type => events.filter(e => e.type === type); // more "one or more …" batches (same batch shortcut)
   if (of('TokenCreated').length) events.push({ type: 'TokenCreatedOnce', cards: of('TokenCreated').map(e => e.card) });
   if (of('Taps').length) events.push({ type: 'TapAll', cards: of('Taps').map(e => e.card) });
+  for (const e of events.filter(x => x.type === 'SpellCast' || x.type === 'AbilityCast')) events.push({ ...e, type: 'SpellAbilityCast' });
   for (const step of new Set(of('Untaps').map(e => e.step))) events.push({ type: 'UntapAll', step, cards: of('Untaps').filter(e => e.step === step).map(e => e.card) });
   if (of('Sacrificed').length) events.push({ type: 'SacrificedOnce', sacs: of('Sacrificed') });
   if (of('LifeLost').length) events.push({ type: 'LifeLostAll', losses: of('LifeLost') });
