@@ -505,9 +505,9 @@ export const tapSick = (s, o) => is(ch(s, o), 'Creature') && sick(s, o) && !hasK
   && !activeStatics(s, 'ActivateAbilityAsIfHaste').some(({ st, sa }) => !st.ValidCard || valid(s, o.id, st.ValidCard, sa));
 support('static:ActivateAbilityAsIfHaste', 'static:ActivateAbilityAsIfHaste.ValidCard');
 
-export const untapsInOtherStep = s => readOnly(s, () => new Set(activeStatics(s, 'UntapOtherPlayer').filter(({ sa }) => sa.ctrl !== s.turn.active)
+export const untapsInOtherStep = s => readOnly(s, () => new Set(activeStatics(s, 'UntapOtherPlayer').filter(({ st, sa }) => sa.ctrl !== s.turn.active && (!st.ValidPlayer || valid(s, playerRef(s.turn.active), st.ValidPlayer, sa)))
   .flatMap(({ st, sa }) => s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl && valid(s, id, st.ValidCard, sa)))));
-support('static:UntapOtherPlayer', 'static:UntapOtherPlayer.ValidCard');
+support('static:UntapOtherPlayer', 'static:UntapOtherPlayer.ValidCard', 'static:UntapOtherPlayer.ValidPlayer');
 
 /** Forge player property "controls<Valid>" (with "!" for "doesn't control"). */
 function defenderHas(s, seat, prop, sa) {

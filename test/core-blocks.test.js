@@ -7957,3 +7957,14 @@ test("ChangeZoneAll RememberLKI: Olórin's Searing Light exiles each opponent's 
   assert.ok(find(s, 'Grizzly Bears'), 'the other stays');
   assert.equal(s.players[1].life, 34, 'spell mastery: 6 damage');
 });
+
+test("UntapOtherPlayer ValidPlayer: Teferi's emblem untaps your permanents in each opponent's untap step", () => {
+  let m = table([{ battlefield: ['Teferi, Who Slows the Sunset', 'Forest'] }, { battlefield: ['Mountain'] }], { step: 'main1' });
+  const t = find(m, 'Teferi, Who Slows the Sunset');
+  m.objs[t].counters = { LOYALTY: 8 };
+  m = act(m, 0, legalActions(m, 0).find(a => a.id === t && a.ab === 'A2'));
+  for (let i = 0; i < 6 && (m.decision || m.stack.length); i++) m = m.decision ? answerDefault(m) : pass(m);
+  for (const id of m.battlefield) m.objs[id].tapped = true;
+  for (let i = 0; i < 30 && !(m.turn.active === 1 && m.turn.step === 'main1'); i++) m = m.decision ? answerDefault(m) : pass(m);
+  assert.equal(m.objs[find(m, 'Forest')].tapped, false, 'untapped in the opponent\'s untap step');
+});
