@@ -7623,3 +7623,20 @@ test('AbilityTriggered with TriggeredOwnAbility: Firebender Ascension gets a que
   for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.objs[find(s, 'Firebender Ascension')].counters?.QUEST, 1);
 });
+
+test('ChangeZoneAll WithCountersType and StaticEffect: Ghost Vacuum returns its exiled creatures as 1/1 Spirits with a flying counter', () => {
+  let s = table([{ battlefield: ['Ghost Vacuum', ...lands('Plains', 6)] }, { graveyard: ['Craw Wurm'] }], { step: 'main1' });
+  const vac = find(s, 'Ghost Vacuum');
+  s.objs[vac].since = -5;
+  const [exile, ret] = legalActions(s, 0).filter(a => a.type === 'activate' && a.id === vac);
+  s = act(s, 0, exile);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Craw Wurm')].zone, 'exile');
+  s.objs[vac].tapped = false;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === vac && a.ab === ret.ab));
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const w = s.objs[find(s, 'Craw Wurm')], c = ch(s, w);
+  assert.equal(w.zone, 'battlefield');
+  assert.equal(w.ctrl, 0, 'under your control');
+  assert.deepEqual([c.p, c.t, c.subtypes.includes('Spirit'), c.keywords.includes('Flying')], [1, 1, true, true]);
+});

@@ -178,7 +178,7 @@ function pickDefault(s, ids, n) {
 }
 
 // DefinedPlayer$: who orders the cards put into a library. shortcut: they keep their order, no question
-effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint', 'Transformed', 'RandomOrder', 'UseAllOriginZones', 'AtEOT', 'GainControl', 'ForgetChanged', 'DefinedPlayer', 'ForgetOtherRemembered', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness'], (s, sa, p) => {
+effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint', 'Transformed', 'RandomOrder', 'UseAllOriginZones', 'AtEOT', 'GainControl', 'ForgetChanged', 'DefinedPlayer', 'ForgetOtherRemembered', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'WithCountersType', 'WithCountersAmount', 'StaticEffect'], (s, sa, p) => {
   if (p.ForgetOtherRemembered) sa.remembered = [];
   const origins = zones(p.Origin), whose = (p.Defined || p.ValidTgts) && !p.UseAllOriginZones ? affectedPlayers(s, sa, p) : null; // "target player's graveyard"
   let ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.filter(pl => !whose || whose.includes(pl.seat)).flatMap(pl => pl[z])
