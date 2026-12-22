@@ -1320,7 +1320,7 @@ function payable(s, seat, parts, src, spell) {
       case 'AddMana': break;
       case 'Forage': if (s.players[seat].graveyard.filter(id => id !== spell).length < 3 && !foods(s, seat).length) return false; break; // 701.61a
       case 'CollectEvidence': if (costChoices(s, seat, x, me).reduce((n, id) => n + ch(s, s.objs[id]).cmc, 0) < num(x.n)) return false; break; // 701.59a
-      case 'Behold': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
+      case 'Behold': case 'BeholdExile': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'DamageYou': break;
       case 'untapYType': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'tapXType': if (costChoices(s, seat, x, me).filter(id => id !== src || !parts.some(c => c.kind === 'T')).length < num(x.n)) return false; break; // {T} taps the source already (Heap Gate)
@@ -1358,7 +1358,7 @@ function costChoices(s, seat, x, src) {
   if (x.kind === 'Discard') return s.players[seat].hand.filter(id => x.valid === 'Hand' || x.valid === 'Random' || valid(s, id, v, sa));
   if (x.kind === 'ExileFromHand' || x.kind === 'Reveal') return s.players[seat].hand.filter(id => valid(s, id, v, sa));
   if (x.kind === 'CollectEvidence') return s.players[seat].graveyard.filter(id => id !== src);
-  if (x.kind === 'Behold') return [...s.battlefield.filter(id => s.objs[id].ctrl === seat), ...s.players[seat].hand].filter(id => id !== src && valid(s, id, v, sa)); // 701.4a: choose a permanent you control or reveal a card from your hand
+  if (x.kind === 'Behold' || x.kind === 'BeholdExile') return [...s.battlefield.filter(id => s.objs[id].ctrl === seat), ...s.players[seat].hand].filter(id => id !== src && valid(s, id, v, sa)); // 701.4a: choose a permanent you control or reveal a card from your hand
   if (x.kind === 'Blight') return s.battlefield.filter(id => s.objs[id].ctrl === seat && is(ch(s, s.objs[id]), 'Creature'));
   if (x.kind === 'untapYType') return s.battlefield.filter(id => id !== src && s.objs[id].tapped && valid(s, id, v, sa)); // "untap a tapped creature you control" (Halo Fountain)
   if (x.kind === 'tapXType') return s.battlefield.filter(id => s.objs[id].ctrl === seat && !s.objs[id].tapped && valid(s, id, v, sa));
@@ -1426,9 +1426,12 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         for (const id of ids) { if (sa) (sa.collected ||= []).push(move(s, id, 'exile')?.id ?? id); }
         break;
       }
-      case 'Behold': { // 701.4a
+      case 'Behold': case 'BeholdExile': { // 701.4a; BeholdExile: "behold an Elf and exile it", exiled with the spell (607.2q)
         const opts = costChoices(s, seat, part, src ?? spell).filter(id => id !== spell);
-        for (const id of ask(s, { seat, kind: 'choose', prompt: `${label}: vorzeigen (${part.desc || part.valid})`, options: opts, min: n, max: n, default: opts.slice(0, n) })) log(s, `${s.players[seat].name} zeigt ${ch(s, s.objs[id]).name} vor`);
+        for (const id of ask(s, { seat, kind: 'choose', prompt: `${label}: vorzeigen (${part.desc || part.valid})`, options: opts, min: n, max: n, default: opts.slice(0, n) })) {
+          log(s, `${s.players[seat].name} zeigt ${ch(s, s.objs[id]).name} vor`);
+          if (part.kind === 'BeholdExile') move(s, id, 'exile', { by: spell ?? src });
+        }
         break;
       }
       case 'PayEnergy': { const c = (s.players[seat].counters ||= {}); c.ENERGY = (c.ENERGY || 0) - n; break; } // paying {E}0 without any energy

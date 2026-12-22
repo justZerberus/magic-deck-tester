@@ -108,7 +108,10 @@ export function move(s, id, to, opts = {}) {
   if (to === 'graveyard' || to === 'exile') { if (isCommander(s, n)) n.cmdReturn = true; } // 704.6d
   s.objs[n.id] = n;
   s.lki[id].next = n.id; // current()
-  if (o.zone === 'stack' && to === 'battlefield') for (const e of s.effects) if (e.ids?.includes(id)) e.ids.push(n.id); // 400.7a: effects on a permanent spell continue on the permanent it becomes
+  if (o.zone === 'stack' && to === 'battlefield') {
+    for (const e of s.effects) if (e.ids?.includes(id)) e.ids.push(n.id); // 400.7a: effects on a permanent spell continue on the permanent it becomes
+    for (const x of s.exile) if (s.objs[x].exiledWith === id) s.objs[x].exiledWith = n.id; // 607.2q: cards exiled while paying its cost are "exiled with" the permanent
+  }
   if (to === 'battlefield') hooks.entering?.(s, n, o.zone); // 614.12
   s.events.push({ type: 'ChangesZone', id: n.id, old: id, origin: o.zone, destination: to, ...(opts.by != null && { by: opts.by }) }); // by: the source of the spell or ability that moved it
   if (o.zone === 'battlefield') { s.left.push(id); const t = thisTurn(s); if (!(t.leftCtrl ||= []).includes(o.ctrl)) t.leftCtrl.push(o.ctrl); if (!ch(s, o).types.includes('Land')) t.leftNonland = true; } // 603.10a look-back; revolt, void

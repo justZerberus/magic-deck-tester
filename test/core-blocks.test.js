@@ -8270,3 +8270,13 @@ test('MayPlay ValidSA Spell.Warp: Timeline Culler can be cast from the graveyard
   assert.ok(find(s, 'Timeline Culler', 'battlefield'));
   assert.equal(s.players[0].life, 38);
 });
+
+test('cost BeholdExile (607.2q): Champions of the Perfect exiles an Elf and returns it when it leaves', () => {
+  let s = table([{ hand: ['Champions of the Perfect', 'Llanowar Elves'], battlefield: lands('Forest', 4), library: lands('Forest', 3) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Champions of the Perfect', 'hand') });
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Llanowar Elves', 'exile'));
+  destroy(s, find(s, 'Champions of the Perfect', 'battlefield'));
+  for (let i = 0; i < 6 && !s.players[0].hand.some(id => ch(s, s.objs[id]).name === 'Llanowar Elves'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Llanowar Elves', 'hand'));
+});
