@@ -8,7 +8,7 @@ import { draw, mill, radiation, shuffleLibrary, loseLife, gainLife, dealDamage, 
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
-import { cantUntap, skipsStep, skipsExtraTurn, lostManaBecomes } from './replace.js';
+import { cantUntap, cantTurnFaceUp, skipsStep, skipsExtraTurn, lostManaBecomes } from './replace.js';
 import { keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
@@ -1075,7 +1075,7 @@ function unmorphable(s, seat, o) {
   const face = o?.hidden && def(o.hidden.def).faces[o.hidden.face || 0];
   const up = o?.zone === 'battlefield' && o.hidden && o.ctrl === seat && (unmorphCost(face.keywords) // 701.40b, 701.58b: a manifested or cloaked creature card also for its mana cost
     || (o.manifested && face.types.includes('Creature') && face.cost ? { cost: face.cost.join(' ') || '0' } : null));
-  return up && canPay(s, seat, parseCost(up.cost), o.id) ? up : null;
+  return up && !cantTurnFaceUp(s, o) && canPay(s, seat, parseCost(up.cost), o.id) ? up : null;
 }
 function turnUp(s, seat, a) {
   const o = s.objs[a.id], up = unmorphable(s, seat, o);

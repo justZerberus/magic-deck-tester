@@ -7799,3 +7799,20 @@ test('PlayerCountDefinedNonTriggeredTarget Highest…: Battle Angels of Tyr draw
   assert.deepEqual(hit({ lands: 1, hand: 1 }, { lands: 3, hand: 4, life: 50 }), [1, 1, 43], 'they have more of everything');
   assert.deepEqual(hit({ lands: 5, hand: 6 }, { lands: 3, hand: 4, life: 20 }), [0, 0, 40], 'they have less');
 });
+
+test("repl:TurnFaceUp Layer CantHappen: a face-down creature enchanted with Unable to Scream can't be turned face up", () => {
+  let s = table([{ hand: ['Exalted Angel'], battlefield: lands('Plains', 8) }, { hand: ['Unable to Scream'], battlefield: lands('Island', 2) }], { step: 'main1' });
+  const morph = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Morph');
+  s = act(s, 0, morph);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const fd = s.battlefield.find(id => s.objs[id].hidden);
+  assert.ok(legalActions(s, 0).some(a => a.type === 'turnUp' && a.id === fd), 'can be turned up');
+  s.turn.active = 1; // the Aura is cast at sorcery speed, in its controller's turn
+  s.turn.priority = 1;
+  s = act(s, 1, { type: 'cast', id: find(s, 'Unable to Scream') });
+  while (s.decision?.ask.options?.includes(fd)) s = answer(s, [fd]);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Unable to Scream')].attachedTo, fd);
+  s.turn.priority = 0;
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'turnUp'), 'no longer');
+});

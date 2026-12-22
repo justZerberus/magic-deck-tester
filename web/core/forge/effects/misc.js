@@ -932,7 +932,7 @@ effect('SetState', ['Defined', 'Mode', 'Optional'], (s, sa, p) => {
       continue;
     }
     if (p.Mode === 'TurnFaceUp') { // 708.8: without paying a morph cost (no megamorph counter, 702.37b)
-      if (!o.hidden) continue;
+      if (!o.hidden || zoneHooks.cantTurnFaceUp?.(s, o)) continue;
       Object.assign(o, o.hidden);
       delete o.hidden;
       log(s, `${ch(s, o).name}: aufgedeckt`);

@@ -393,11 +393,14 @@ support(...['Mill', 'Proliferate', 'Scry', 'RollDice', 'CopySpell'].flatMap(e =>
 
 /** 701.27, 708.8: "As this creature transforms into …" (Sephiroth's emblem), "As this is turned face up, put five +1/+1 counters on it" (Hooded Hydra): its own replacement, applied as it turns over. */
 const turning = event => (s, o) => guard(s, o, () => {
-  for (const c of candidates(s, o, event).filter(c => c.src.id === o.id)) execute(s, sourceSa(s, c), nodes(sourceSa(s, c).face, c.r.ReplaceWith));
+  for (const c of candidates(s, o, event).filter(c => c.src.id === o.id && c.r.ReplaceWith)) execute(s, sourceSa(s, c), nodes(sourceSa(s, c).face, c.r.ReplaceWith));
 });
+/** "As long as enchanted creature is face down, it can't be turned face up" (Event$ TurnFaceUp | Layer$ CantHappen: Unable to Scream). */
+export const cantTurnFaceUp = (s, o) => candidates(s, o, 'TurnFaceUp').some(c => c.r.Layer === 'CantHappen' && valid(s, o.id, c.r.ValidCard || 'Card.Self', sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
 hooks.transformed = turning('Transform');
 hooks.turnedFaceUp = turning('TurnFaceUp');
-support(...['Transform', 'TurnFaceUp'].flatMap(e => [`repl:${e}`, `repl:${e}.ValidCard`, `repl:${e}.ReplaceWith`, `repl:${e}.ActiveZones`]));
+hooks.cantTurnFaceUp = (s, o) => cantTurnFaceUp(s, o);
+support(...['Transform', 'TurnFaceUp'].flatMap(e => [`repl:${e}`, `repl:${e}.ValidCard`, `repl:${e}.ReplaceWith`, `repl:${e}.ActiveZones`]), 'repl:TurnFaceUp.Layer');
 
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */
 export function cantUntap(s, o) {
