@@ -321,7 +321,7 @@ effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'Defin
 
 // Forge ChooseGenericEffect: each defined player chooses; choices with an unless cost they can't pay drop out, then the fallback
 effect('Nothing', [], () => {}); // a choice that only names something (GenericChoice SetChosenMode$)
-effect('GenericChoice', ['Defined', 'Choices', 'TempRemember', 'FallbackAbility', 'SetChosenMode', 'ShowChoice'], (s, sa, p) => {
+effect('GenericChoice', ['Defined', 'Choices', 'TempRemember', 'FallbackAbility', 'SetChosenMode', 'ShowChoice', 'ShowCurrentCard'], (s, sa, p) => {
   const choices = p.Choices.split(',').map(c => c.trim());
   for (const seat of affectedPlayers(s, sa, p)) {
     const opts = choices.map((c, i) => ({ i, q: paramsOf(sa.face, c) })).filter(({ q }) => !q?.UnlessCost || hooks.canPayUnless(s, seat, q.UnlessCost, sa))
@@ -330,7 +330,8 @@ effect('GenericChoice', ['Defined', 'Choices', 'TempRemember', 'FallbackAbility'
     if (p.TempRemember === 'Chooser') sa.remembered = [...old.filter(r => !isPlayerRef(r)), playerRef(seat)];
     try {
       if (opts.length) {
-        const c = choices[ask(s, { seat, kind: 'mode', prompt: 'Wähle eins', options: opts, min: 1, max: 1, default: [opts[0].i] })[0]];
+        const shown = p.ShowCurrentCard ? defined(s, sa, p.ShowCurrentCard).find(r => typeof r === 'number' && s.objs[r]) : undefined; // "its owner puts it on the top or bottom" (Aetherspouts)
+        const c = choices[ask(s, { seat, kind: 'mode', prompt: shown != null ? `${ch(s, s.objs[shown]).name}: wähle eins` : 'Wähle eins', options: opts, min: 1, max: 1, default: [opts[0].i], ...(shown != null && { card: shown }) })[0]];
         if (p.SetChosenMode === 'True') { setChosen(s, sa, 'mode', c); log(s, `${s.players[seat].name} wählt ${c}`); } // "As this enters, choose Mardu or Jeskai" (ChosenModeMardu)
         execute(s, sa, nodes(sa.face, c));
       }

@@ -7272,3 +7272,53 @@ test("static IgnoreHexproof: with Glaring Spotlight your spells can target oppon
   const [after, scout2] = targets(['Glaring Spotlight']);
   assert.ok(after.includes(scout2), 'Glaring Spotlight: targetable');
 });
+
+test('GenericChoice ShowCurrentCard: Aetherspouts asks the owner of each attacker, with the card shown', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant'] }, { hand: ['Aetherspouts'], battlefield: lands('Island', 5) }], { step: 'main1' });
+  for (const n of ['Grizzly Bears', 'Hill Giant']) s.objs[find(s, n)].since = -5;
+  const bears = find(s, 'Grizzly Bears'), giant = find(s, 'Hill Giant');
+  for (let i = 0; i < 6 && s.decision?.ask.kind !== 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bears, target: 'p1' }, { id: giant, target: 'p1' }]);
+  for (let i = 0; i < 6 && s.turn.priority !== 1; i++) s = s.decision ? answerDefault(s) : pass(s);
+  s = act(s, 1, { type: 'cast', id: find(s, 'Aetherspouts') });
+  const asked = [];
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q?.card != null) { asked.push(q.card); s = answer(s, [q.card === bears ? 0 : 1]); continue; }
+    s = q ? answerDefault(s) : pass(s);
+  }
+  assert.deepEqual(asked.sort(), [bears, giant].sort());
+  const lib = s.players[0].library.map(id => s.objs[id].def);
+  assert.equal(lib[0], 'grizzly bears', 'Bears on top');
+  assert.equal(lib.at(-1), 'hill giant', 'Giant at the bottom');
+});
+
+test('ChangeZone FaceDown + FaceDownSetType: Yedora returns a dead creature face down as a Forest land', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Yedora, Grave Gardener', 'Grizzly Bears', 'Mountain'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.options?.includes(find(s, 'Grizzly Bears')) && q.kind === 'choose' ? answer(s, [find(s, 'Grizzly Bears')]) : q.kind === 'yesno' ? answer(s, true) : answerDefault(s);
+  }
+  const forest = s.battlefield.find(id => s.objs[id].hidden);
+  assert.ok(forest != null, 'face down on the battlefield');
+  const c = ch(s, s.objs[forest]);
+  assert.deepEqual([c.types, c.subtypes, c.name], [['Land'], ['Forest'], '']);
+  assert.ok(!c.types.includes('Creature'));
+  assert.equal(s.objs[forest].hidden.def, 'grizzly bears');
+});
+
+test('FaceDownPower/Toughness: Tezzeret, Cruel Machinist −7 puts cards from your hand onto the battlefield as face-down 5/5 artifact creatures', () => {
+  let s = table([{ battlefield: ['Tezzeret, Cruel Machinist'], hand: ['Lightning Bolt', 'Forest'] }, {}], { step: 'main1' });
+  const tez = find(s, 'Tezzeret, Cruel Machinist');
+  s.objs[tez].counters = { LOYALTY: 7 };
+  const ab = legalActions(s, 0).filter(a => a.type === 'activate' && a.id === tez).at(-1);
+  s = act(s, 0, ab);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.kind === 'choose' ? answer(s, q.options.slice(0, q.max)) : answerDefault(s);
+  }
+  const down = s.battlefield.filter(id => s.objs[id].hidden).map(id => ch(s, s.objs[id]));
+  assert.equal(down.length, 2);
+  for (const c of down) assert.deepEqual([c.types, c.p, c.t], [['Artifact', 'Creature'], 5, 5]);
+});

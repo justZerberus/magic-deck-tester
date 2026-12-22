@@ -7,6 +7,7 @@ import { shuffleLibrary, addCounters, isPlayerRef, seatOf } from '../../ops.js';
 import { shuffle } from '../../rng.js';
 import { ask } from '../../ask.js';
 import { enterAttacking } from '../../combat.js';
+import { faceDownKey } from '../../db.js';
 import { ch, is, log } from '../../state.js';
 
 const top = (s, seat, n) => s.players[seat].library.slice(0, Math.max(0, n));
@@ -50,7 +51,7 @@ const totalMv = (s, ids) => ids.reduce((n, id) => n + (ch(s, s.objs[id]).cmc || 
 /** The first cards (in order) that fit under a total mana value. */
 const underCap = (s, ids, cap) => ids.reduce((out, id) => (totalMv(s, [...out, id]) <= cap ? [...out, id] : out), []);
 effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
-  'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'DestZone2Optional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed', 'WithTotalCMC'], (s, sa, p) => dig(s, sa, p));
+  'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'DestZone2Optional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed', 'WithTotalCMC', 'GainControl', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness'], (s, sa, p) => dig(s, sa, p));
 /** "You may put a creature card and/or a land card from among them into your hand": at most one card for each ChangeValid$ part; each player picks their own. */
 effect('DigMultiple', ['DigNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Reveal', 'Defined', 'Optional', 'RestRandomOrder', 'SourceZone'], (s, sa, p) => dig(s, sa, p, true));
 const assignable = (s, sa, ids, parts) => !ids.length || parts.some((v, i) => valid(s, ids[0], v, sa) && assignable(s, sa, ids.slice(1), parts.filter((_, j) => j !== i)));
@@ -76,7 +77,8 @@ function dig(s, sa, p, multi = false) {
     const dest = ZONES[p.DestinationZone || 'Hand'], moved = [];
     for (const id of pick) {
       if (dest === 'library') { place(s, seat, [id], (p.LibraryPosition ?? '-1') === '-1' ? 'bottom' : 'top'); continue; } // Forge: bottom unless given
-      const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src, exiler: exiler(s, sa, p), faceDown: p.ExileFaceDown === 'True' && dest === 'exile' ? '@facedown' : undefined, lookers: p.WithMayLook === 'True' ? [sa.ctrl] : undefined }); // 406.3
+      const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src, exiler: exiler(s, sa, p), ctrl: p.GainControl === 'True' && dest === 'battlefield' ? sa.ctrl : undefined,
+        faceDown: p.FaceDown === 'True' && dest === 'battlefield' ? faceDownKey(p) : p.ExileFaceDown === 'True' && dest === 'exile' ? '@facedown' : undefined, lookers: p.WithMayLook === 'True' ? [sa.ctrl] : undefined }); // 406.3
       if (o) moved.push(o.id);
       if (o && dest === 'battlefield' && p.Attacking === 'True') enterAttacking(s, o.id, o.ctrl, s.combat?.attackers[sa.src]?.target); // "tapped and attacking" (Winota, 508.4)
     }

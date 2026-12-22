@@ -110,10 +110,11 @@ function Choose({ v, q, answer }) {
     ${q.min === 0 && sel.length > 0 && html`<button class="wide" onClick=${() => answer([])}>${q.none || 'Keine wählen'}</button>`}`; // "you may": declining is one click
 }
 
-function Modes({ q, answer }) {
+function Modes({ v, q, answer }) {
   const [sel, setSel] = useState([]), [f, setF] = useState('');
   const long = q.options.length > 12, shown = q.options.filter(o => sel.includes(o.i) || !f || o.label.toLowerCase().includes(f.toLowerCase())); // e.g. 380 creature types
-  return html`${long && html`<input type="search" placeholder="Suchen …" aria-label="Optionen filtern" value=${f} onInput=${e => setF(e.target.value)} />`}
+  return html`${q.card != null && v.objs[q.card] && html`<div class="grid"><${CardView} v=${v} id=${q.card} /></div>`}
+    ${long && html`<input type="search" placeholder="Suchen …" aria-label="Optionen filtern" value=${f} onInput=${e => setF(e.target.value)} />`}
     <div class="actions">${(long && !f ? shown.filter(o => sel.includes(o.i)) : shown).map(o => html`<button class=${sel.includes(o.i) ? 'sel' : ''} onClick=${() => setSel(toggle(sel, o.i, q.max))}><${Text} t=${o.label} /></button>`)}</div>
     <${Confirm} ok=${sel.length >= q.min && sel.length <= q.max} onClick=${() => answer(sel)}>Bestätigen (${sel.length})</${Confirm}>`;
 }

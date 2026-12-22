@@ -122,12 +122,18 @@ SVar:N:Count$RingTemptedYou
 SVar:X:Count$Valid Card.YouCtrl+IsRingbearer$CardPower`;
 
 /** Definition of a card name or token ("@r_1_1_goblin"); null if unknown. */
+/** The def key for a FaceDown$ move's characteristics (708.2a; "it's a 2/2 Cyberman artifact creature", "a Forest land"). */
+export const faceDownKey = p => (p.FaceDownSetType || p.FaceDownPower ? `@facedown:${p.FaceDownSetType || 'Creature'}${p.FaceDownPower ? `#${p.FaceDownPower}/${p.FaceDownToughness}` : ''}` : '@facedown');
 export function def(k) {
   if (db.defs.has(k)) return db.defs.get(k);
   let d = null;
   if (k === '@facedown' || k === '@facedown-ward') { // 708.2a: a face-down 2/2 creature without name, text, subtypes or mana cost (Disguise/Cloak: ward {2}, 702.168b)
     d = { key: k, name: '', mode: null, colorIdentity: [], faces: [faceDef({ name: '', manaCost: null, types: ['Creature'], pt: { p: 2, t: 2 }, keywords: k === '@facedown' ? [] : ['Ward:2'],
       abilities: [], triggers: [], statics: [], replacements: [], svars: {}, props: {} }, null)] };
+  } else if (k.startsWith('@facedown:')) { // "face down … it's a Forest land" (Yedora), "a 2/2 Cyberman artifact creature": 708.2a with the types set
+    const [kind, pt] = k.slice(10).split('#'), words = kind.split('&').map(w => w.trim()), types = words.filter(w => CARD_TYPES.has(w)), [p = 2, t = 2] = pt?.split('/').map(Number) || [];
+    d = { key: k, name: '', mode: null, colorIdentity: [], faces: [faceDef({ name: '', manaCost: null, types: words,
+      pt: types.includes('Creature') ? { p, t } : null, keywords: [], abilities: [], triggers: [], statics: [], replacements: [], svars: {}, props: {} }, null)] };
   } else if (k === '@the-ring') {
     const sc = parseScript(THE_RING);
     d = { key: k, name: sc.faces[0].name, mode: null, faces: sc.faces.map(f => faceDef(f, null)), colorIdentity: [] };

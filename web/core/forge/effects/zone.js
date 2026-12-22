@@ -10,7 +10,7 @@ import { ch, log } from '../../state.js';
 import { modOf, activeStatics, playerKeywords } from '../../statics.js';
 import { svarParams } from '../parse.js';
 import { shuffle } from '../../rng.js';
-import { def } from '../../db.js';
+import { def, faceDownKey } from '../../db.js';
 import { support } from '../registry.js';
 /** Forge LibraryPosition$: -1 the bottom, N > 0 that many cards from the top, else the top. */
 const libPos = v => (v === '-1' ? 'bottom' : +v > 0 ? +v : 'top');
@@ -20,7 +20,7 @@ const zones = v => (v || '').split(',').map(z => Z[z.trim()]).filter(Boolean);
 
 function moveOpts(s, sa, p) {
   return { tapped: p.Tapped === 'True', pos: libPos(p.LibraryPosition), ctrl: p.GainControl ? sa.ctrl : undefined, by: sa.src,
-    faceDown: p.ExileFaceDown === 'True' && p.Destination === 'Exile' ? '@facedown' : undefined, lookers: p.WithMayLook === 'True' ? [sa.ctrl] : undefined }; // 406.3: exiled face down
+    faceDown: p.FaceDown === 'True' ? faceDownKey(p) : p.ExileFaceDown === 'True' && p.Destination === 'Exile' ? '@facedown' : undefined, lookers: p.WithMayLook === 'True' ? [sa.ctrl] : undefined }; // 406.3: exiled face down
 }
 
 /** "… into your hand or on the bottom of your library" (DestinationAlternative): the owner, or AlternativeDecider, chooses. */
@@ -95,7 +95,7 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames', 'Exactly',
-  'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'TargetsWithDefinedController', 'NoShuffle', 'WithMayLook', 'ThisDefinedAndTgts', 'WithTotalCMC', 'DestAltSVar', 'DestAltSVarCompare', 'Unimprint', 'ImprintLast', 'ChooseFromDefined',
+  'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'TargetsWithDefinedController', 'NoShuffle', 'WithMayLook', 'ThisDefinedAndTgts', 'WithTotalCMC', 'DestAltSVar', 'DestAltSVarCompare', 'Unimprint', 'ImprintLast', 'ChooseFromDefined',
   'NumCards', 'ChoiceZone', 'Amount'], (s, sa, p) => { // ImprintLast (merged cards), NumCards, ChoiceZone, Amount: Forge ignores them here
   // shortcut: OriginAlternative zones are always searched together with Origin (Forge asks first), fine for "library and/or graveyard"
   const origins = [...zones(p.Origin), ...zones(p.OriginAlternative)];
@@ -178,7 +178,7 @@ function pickDefault(s, ids, n) {
 }
 
 // DefinedPlayer$: who orders the cards put into a library. shortcut: they keep their order, no question
-effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint', 'Transformed', 'RandomOrder', 'UseAllOriginZones', 'AtEOT', 'GainControl', 'ForgetChanged', 'DefinedPlayer', 'ForgetOtherRemembered'], (s, sa, p) => {
+effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'LibraryPosition', 'Imprint', 'Transformed', 'RandomOrder', 'UseAllOriginZones', 'AtEOT', 'GainControl', 'ForgetChanged', 'DefinedPlayer', 'ForgetOtherRemembered', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness'], (s, sa, p) => {
   if (p.ForgetOtherRemembered) sa.remembered = [];
   const origins = zones(p.Origin), whose = (p.Defined || p.ValidTgts) && !p.UseAllOriginZones ? affectedPlayers(s, sa, p) : null; // "target player's graveyard"
   let ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.filter(pl => !whose || whose.includes(pl.seat)).flatMap(pl => pl[z])
