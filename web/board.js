@@ -72,6 +72,7 @@ export function CardView({ v, id, onClick, sel, tag, big, count = 1 }) {
     ${onBf && o.attachedTo != null && html`<span class="badge att">⚙ an ${nameOf(v, o.attachedTo)}</span>`}
     ${atts.length > 0 && html`<span class="badge atts">⚙ ${atts.map(a => a.ch.name).join(', ')}</span>`}
     ${label && html`<span class="badge tag">${label}</span>`}
+    ${!onBf && v.playFrom?.[id] && html`<span class="badge play" title=${`Spielbar durch ${v.playFrom[id]}`}>▶<span> ${v.playFrom[id]}</span></span>`}
   </div>`;
 }
 
@@ -452,6 +453,8 @@ export function Board({ v, send, onExit, onRestart, bots }) {
           <button class="small" onClick=${() => graveyard(me)}>Friedhof ${me.graveyard.length}</button>
           ${v.exile.length > 0 && html`<button class="small" onClick=${() => setZone({ title: 'Exil', ids: [...v.exile].reverse() })}>Exil ${v.exile.length}</button>`}
           ${commanders(me.seat).map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${setSheet} sel=${v.actions.some(a => same(a.id, id))} />`)}
+          ${v.exile.some(id => v.playFrom?.[id]) && html`<span class="muted small">aus dem Exil:</span>`}
+          ${v.exile.filter(id => v.playFrom?.[id]).map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${setSheet} sel=${v.actions.some(a => same(a.id, id))} />`)}
         </div>
         <${Field} v=${v} seat=${me.seat} onCard=${setSheet} mine />
       </section>`}
@@ -470,7 +473,7 @@ export function Board({ v, send, onExit, onRestart, bots }) {
     </footer>
 
     ${zone && html`<${Modal} title=${`${zone.title} (${zone.ids.length})`} close=${() => setZone(null)} wide>
-      <div class="grid">${zone.ids.map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${id => { setZone(null); setSheet(id); }} />`)}</div></${Modal}>`}
+      <div class="grid">${zone.ids.map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${id => { setZone(null); setSheet(id); }} sel=${v.actions.some(a => same(a.id, id))} />`)}</div></${Modal}>`}
     ${menu && html`<${Modal} title="Menü" close=${() => setMenu(false)}><div class="actions">
       <button onClick=${() => { setMenu(false); setLog(true); }}>Protokoll</button>
       ${edit && html`<button onClick=${() => { setMenu(false); setTools(true); }}>Von Hand (Leben, Karten, Spielsteine)</button>`}

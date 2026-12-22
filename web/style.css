@@ -87,6 +87,8 @@ footer.small { margin-top: 30px; }
 .badge.att { left: 0; top: 40%; max-width: 100%; overflow: hidden; white-space: nowrap; }
 .badge.atts { left: 0; top: 56%; max-width: 100%; overflow: hidden; white-space: nowrap; background: #6a4a1a; }
 .badge.num { right: 2px; top: 16px; font-weight: 700; background: #3a3f7a; }
+.badge.play { left: 0; bottom: 2px; max-width: 100%; overflow: hidden; white-space: nowrap; background: var(--good); color: #000; }
+.seat-head .badge.play > span { display: none; }
 .badge.copy { left: 0; top: 24%; max-width: 100%; overflow: hidden; white-space: nowrap; background: #3a3f7a; }
 
 /* dialogs */

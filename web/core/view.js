@@ -1,7 +1,7 @@
 // What one player may see (docs/PLAN.md §2.6): other hands and all libraries hidden, no random seed, no replay base.
 import { ch } from './state.js';
 import { legalActions } from './game.js';
-import { readOnly, mayLookAt } from './statics.js';
+import { readOnly, mayLookAt, playPermission } from './statics.js';
 import { def } from './db.js';
 import { manaSources } from './mana.js';
 
@@ -15,6 +15,16 @@ export function chars(s, o) {
 /** View for `seat` (null: spectator). */
 export function view(s, seat = null) {
   return readOnly(s, () => viewOf(s, seat));
+}
+/** Cards seat may play from exile or a graveyard, with the source that allows it (601.3b): now, or "cards exiled with it" on your turn (The Temporal Anchor). */
+function playableFrom(s, seat) {
+  const out = {};
+  for (const id of [...s.exile, ...s.players.flatMap(p => p.graveyard)]) {
+    const o = s.objs[id], w = o.exiledWith != null && s.objs[o.exiledWith], src = playPermission(s, seat, id)?.src
+      ?? (w && w.ctrl === seat && w.zone === 'battlefield' && def(w.def)?.faces[w.face || 0]?.statics.some(st => st.MayPlay === 'True' && /ExiledWith/.test(st.Affected || '')) ? w : null);
+    if (src) out[id] = src.effect ? def(src.def)?.name : ch(s, src).name;
+  }
+  return out;
 }
 function viewOf(s, seat) {
   const d = s.decision, mine = d && d.seat === seat;
@@ -44,6 +54,7 @@ function viewOf(s, seat) {
     objs, cards, turn: { ...s.turn }, combat: s.combat, log: s.log.slice(-100), over: s.over, winner: s.winner, dayNight: s.dayNight, // 732
     decision: d ? (mine ? { seat: d.seat, ask: d.ask, cancelable: d.cancelable && d.journal.seat === seat } : { seat: d.seat, kind: d.ask.kind }) : null,
     actions: seat != null ? legalActions(s, seat) : [],
+    playFrom: seat != null ? playableFrom(s, seat) : {},
     mana: seat != null && s.turn.priority === seat && !d && !s.over ? manaSources(s, seat).map(m => ({ id: m.id, options: m.options })) : [], // 605.3a: tap for mana ahead
   };
 }

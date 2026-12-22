@@ -5435,3 +5435,14 @@ test('blocks: "X is 1 plus the exiled creature\'s mana value" (count:Exiled.Card
   assert.equal(Object.values(pool).reduce((a, b) => a + b, 0) + restricted.length, 5, '1 + mana value 4');
   assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Serra Angel')), 'a creature spell can be cast with it');
 });
+
+test('user report: cards playable from exile are marked with their source (view.playFrom; The Temporal Anchor)', () => {
+  let s = table([{ battlefield: ['The Temporal Anchor', ...lands('Mountain', 2)], library: ['Lightning Bolt'] }, {}]);
+  const a = find(s, 'The Temporal Anchor'), id = s.players[0].library[0];
+  const ex = move(s, id, 'exile', { by: a });
+  assert.equal(view(s, 0).playFrom[ex.id], 'The Temporal Anchor');
+  assert.ok(view(s, 0).actions.some(x => x.type === 'cast' && x.id === ex.id), 'castable on your turn');
+  assert.equal(view(s, 1).playFrom[ex.id], undefined, 'not for the opponent');
+  s = toStep(s, 1, 'main1');
+  assert.equal(view(s, 0).playFrom[s.exile.find(x => ch(s, s.objs[x]).name === 'Lightning Bolt')], 'The Temporal Anchor', 'still marked on an opponent\'s turn');
+});
