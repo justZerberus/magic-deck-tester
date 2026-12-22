@@ -5791,3 +5791,10 @@ test('blocks: player counts (PlayerCount, DefinedRegistered, RememberedOwner, Co
   assert.equal(amount(s, sa, 'PlayerCountRemembered$Counters.Poison'), 3, 'Phyresis Outbreak');
   assert.equal(amount(s, { ...sa, remembered: [bears, zombie] }, 'PlayerCountRememberedOwner$Amount'), 1, 'Tempting Contract: two tokens, one owner');
 });
+
+test("blocks: FinishedEndOfTurnsThisTurn: Y'shtola Rhul adds one extra end step, only after the first", () => {
+  let s = table([{ battlefield: ["Y'shtola Rhul", 'Grizzly Bears'] }, {}], { step: 'main2' });
+  for (const turn = s.turn.n; s.turn.n === turn;) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.log.filter(l => l === "Auslöser: Y'shtola Rhul").length, 2, 'it triggers in both end steps; no third one (513.1)');
+  assert.equal(s.objs[find(s, 'Grizzly Bears')]?.zone ?? 'battlefield', 'battlefield');
+});

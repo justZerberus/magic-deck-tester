@@ -185,6 +185,7 @@ function nextStep(s) {
   // 500.4; firebending: until end of combat; persistent mana: until end of turn
   for (const [i, p] of s.players.entries()) { const keep = keptMana(s, i), pool = emptyPool(), as = Object.values(p.pool).some(Boolean) && lostManaBecomes(s, i); for (const c of keep) pool[c] = p.pool[c] || 0; if (as) pool[as] += Object.keys(pool).reduce((n, c) => n + (keep.has(c) ? 0 : p.pool[c] || 0), 0); p.pool = pool; p.restricted = (p.restricted || []).filter(r => (r.eot && t.step !== 'cleanup') || (inCombat && r.combat)); } // 500.4; shortcut: restricted mana is still lost (LoseMana), upgrade if a card needs it
   if (t.step === 'endcombat') { s.combat = null; endEffects(s, 'combat'); } // 511.3
+  if (t.step === 'end') thisTurn(s).endsDone = (thisTurn(s).endsDone || 0) + 1; // "if it's the first end step of the turn" (Y'shtola Rhul)
   const noAttackers = () => !s.combat || !Object.keys(s.combat.attackers).length;
   const skip = n => ['blockers', 'firststrike', 'damage'].includes(n) && noAttackers() || (n === 'firststrike' && !anyFirstStrike(s)) || readOnly(s, () => skipsStep(s, n)); // 508.8, 510.4, 614.1b
   const added = (t.added || []).filter(x => x.after === t.step && !t.again); // 500.8: added phases come directly after the specified one

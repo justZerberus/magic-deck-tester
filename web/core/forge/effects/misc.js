@@ -738,10 +738,10 @@ function magnet(s, sa, o, to) {
 
 // --- turn structure, transforming ----------------------------------------------------------------------------------
 const PHASE_STEPS = { Beginning: ['untap', 'upkeep', 'draw'], Upkeep: ['upkeep'], Combat: ['begincombat', 'attackers', 'blockers', 'firststrike', 'damage', 'endcombat'],
-  Main: ['main2'], Main1: ['main2'], Main2: ['main2'], End: ['end', 'cleanup'] }; // 505.1a: an additional main phase is a postcombat main phase
+  Main: ['main2'], Main1: ['main2'], Main2: ['main2'], End: ['end', 'cleanup'], 'End of Turn': ['end'] }; // 505.1a: an additional main phase is a postcombat main phase; 513.1: an additional end step
 const PHASE_OF = { untap: 'Beginning', upkeep: 'Beginning', draw: 'Beginning', main1: 'Main', main2: 'Main', begincombat: 'Combat', attackers: 'Combat', blockers: 'Combat',
   firststrike: 'Combat', damage: 'Combat', endcombat: 'Combat', end: 'End', cleanup: 'End' };
-const LAST_STEP = { Beginning: 'draw', Combat: 'endcombat', EndCombat: 'endcombat', End: 'cleanup', Upkeep: 'upkeep' };
+const LAST_STEP = { Beginning: 'draw', Combat: 'endcombat', EndCombat: 'endcombat', End: 'cleanup', Upkeep: 'upkeep', 'End of Turn': 'end' };
 
 /** 500.8: "after this phase, there is an additional combat phase (followed by an additional main phase)". */
 effect('AddPhase', ['ExtraPhase', 'AfterPhase', 'FollowedBy', 'ConditionPhases', 'ExtraPhaseDelayedTrigger', 'ExtraPhaseDelayedTriggerExecute', 'NumPhases'], (s, sa, p) => {
