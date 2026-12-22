@@ -17,7 +17,7 @@ import { support } from '../registry.js';
 
 // --- Animate ------------------------------------------------------------------------------------------------------
 const ANIMATE = ['Power', 'Toughness', 'Types', 'Colors', 'OverwriteColors', 'Keywords', 'RemoveKeywords', 'RemoveAllAbilities', 'OverwriteTypes',
-  'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveLandTypes', 'RemoveTypes', 'CantHaveKeyword', 'LeaveBattlefield', 'Duration', 'Triggers', 'Abilities', 'AtEOT', 'AddAllCreatureTypes', 'Replacements'];
+  'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveLandTypes', 'RemoveTypes', 'CantHaveKeyword', 'LeaveBattlefield', 'Duration', 'Triggers', 'Abilities', 'AtEOT', 'AddAllCreatureTypes', 'Replacements', 'staticAbilities'];
 /** Animate params -> layer modification (Power/Toughness set the base, 7b). */
 function animateMod(s, sa, p) {
   return modOf(s, sa, {
@@ -29,7 +29,7 @@ function animateMod(s, sa, p) {
 }
 function animate(s, sa, p, ids) {
   ids = ids.filter(id => s.objs[id]?.zone === 'battlefield' || (p.Duration === 'Permanent' && s.objs[id]?.zone === 'stack')); // a permanent spell: lasts on the permanent (game.js resolveTop)
-  if (ids.length) s.effects.push({ ts: s.ts++, ids, mod: animateMod(s, sa, p), ...lasting(s, sa, p.Duration) }); // 611.2c: the set is locked in
+  if (ids.length) s.effects.push({ ts: s.ts++, ids, mod: animateMod(s, sa, p), ...lasting(s, sa, p.Duration), ...(p.staticAbilities && { addStatic: p.staticAbilities.split(/\s*[&,]\s*/).map(n => sa.svars[n]).filter(Boolean) }) }); // 611.2c: the set is locked in; addStatic: read in computeStatics
   if (p.LeaveBattlefield === 'Exile') for (const id of ids) s.objs[id].exileOnLeave = true; // "exile it if it would leave the battlefield" (Whip of Erebos)
   atEOT(s, sa, p.AtEOT, ids);
 }

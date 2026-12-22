@@ -8184,3 +8184,13 @@ test('400.7a, RememberNewCard: Choreographed Sparks copies a creature spell; the
   for (let i = 0; i < 20 && s.turn.active === 0 && s.battlefield.includes(token); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(!s.battlefield.includes(token), 'sacrificed at the end step');
 });
+
+test('Animate staticAbilities: Restless Spire becomes a creature with "during your turn, it has first strike"', () => {
+  let s = table([{ battlefield: ['Restless Spire', 'Island', 'Mountain'] }, {}], { step: 'main1' });
+  const id = find(s, 'Restless Spire');
+  s = act(s, 0, { type: 'activate', id, ab: 'A1' });
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const c = ch(s, s.objs[id]);
+  assert.ok(c.types.includes('Creature'));
+  assert.ok(hasKw(c, 'First Strike'));
+});

@@ -1153,7 +1153,6 @@ function resolveTop(s) {
     if (so.copy && so.copyMod) carry.copyMod = so.copyMod; // 707.10: the token a copied permanent spell becomes keeps the copy's exceptions
     if (face.keywords.some(k => k.startsWith('Echo:'))) carry.echoDue = true; // 702.30a
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
-    if (n) for (const e of s.effects) if (e.until == null && e.ids?.includes(id)) e.ids.push(n.id); // "it gains …" given to the spell (Serra Paragon)
     if (n && so.alt === 'Dash') { s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null }); atEOT(s, sa, 'Hand', [n.id]); } // 702.109a
     if (n && so.alt === 'Warp') atEOT(s, sa, 'Warp', [n.id]); // 702.185a
     if (n && so.alt === 'Sneak') { n.tapped = true; enterAttacking(s, n.id, so.ctrl, so.returned?.[0]?.target, true); } // 702.190b: tapped and attacking what the returned creature attacked
