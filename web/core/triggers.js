@@ -470,6 +470,7 @@ function stackTrigger(s, p) {
   s.stack.push(so.id);
   s.turn.passes = 0;
   const sa = runtime(s, so), face = sa.face;
+  sa.about = { src: p.src, text: label(s, p) }; // the dialogs show what this trigger does (several from one event)
   const root = paramsOf(face, so.ab);
   if (!root) { log(s, `${name}: Auslöser ohne Effekt (${so.ab})`); s.stack.pop(); delete s.objs[so.id]; return; }
   try {
@@ -477,7 +478,7 @@ function stackTrigger(s, p) {
       const choices = root.Choices.split(','), used = usedModes(s, sa.src, root), opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c })).filter(o => !used.includes(choices[o.i]));
       const n = Math.min(amount(s, sa, root.CharmNum ?? 1), opts.length);
       if (root.CanRepeatModes === 'True') so.modes = repeatModes(s, p.ctrl, `${name}: Modus wählen`, opts, amount(s, sa, root.CharmNum ?? 1)).map(i => choices[i]);
-      else so.modes = ask(s, { seat: p.ctrl, kind: 'mode', prompt: `${name}: Modus wählen`, options: opts, min: Math.min(root.MinCharmNum != null ? amount(s, sa, root.MinCharmNum) : n, n), max: n, default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
+      else so.modes = ask(s, { seat: p.ctrl, kind: 'mode', prompt: `${name}: Modus wählen`, about: sa.about, options: opts, min: Math.min(root.MinCharmNum != null ? amount(s, sa, root.MinCharmNum) : n, n), max: n, default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
       noteModes(s, sa.src, root, so.modes);
     }
     const tree = so.modes ? modeNodes(face, so.modes) : nodes(face, so.ab);

@@ -248,6 +248,7 @@ function AskDialog({ v, send, hide, onCard }) {
   const q = v.decision.ask, D = DIALOGS[q.kind] || YesNo;
   const answer = value => send({ type: 'answer', value });
   return html`<${Modal} title=${q.prompt || 'Entscheidung'} wide=${WIDE.includes(q.kind) || q.mulligan} cls="ask">
+    ${q.about && html`<div class="about">${v.objs[q.about.src] && html`<${CardView} v=${v} id=${q.about.src} onClick=${() => { hide(); onCard(q.about.src); }} />`}<p><${Text} t=${q.about.text} /></p></div>`}
     <${D} key=${JSON.stringify(q)} v=${v} q=${q} answer=${answer} hide=${hide} onCard=${id => { hide(); onCard(id); }} />
     <div class="row end">
       ${q.kind !== 'manual' && html`<button onClick=${hide}>Spielfeld ansehen</button>`}

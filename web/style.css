@@ -150,3 +150,6 @@ details { margin: 8px 0; } summary { cursor: pointer; color: var(--muted); paddi
 .stops input, label.check input { width: auto; margin: 0; }
 label.check { display: flex; gap: 8px; align-items: center; color: var(--text); }
 @media (min-width: 1100px) { .opp-field { --card-w: 64px; } }
+.ask .about { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: .75rem; } /* what the ability does, while choosing for it */
+.ask .about .card { flex: none; width: 5rem; }
+.ask .about p { margin: 0; }

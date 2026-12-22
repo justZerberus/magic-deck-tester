@@ -5887,3 +5887,23 @@ test('blocks: incubate (701.53): Incubator tokens with counters, {2}: transform 
   assert.ok(c.types.includes('Creature') && c.subtypes.includes('Phyrexian'));
   assert.deepEqual([c.p, c.t], [2, 2]);
 });
+
+test('user report: Yorion exiles any number (nothing chosen = nothing exiled); target and mode questions carry the effect text', () => {
+  let s = table([{ hand: ['Yorion, Sky Nomad'], battlefield: ['Grizzly Bears', 'Sol Ring', 'Hill Giant', ...lands('Island', 5), 'Plains'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Yorion, Sky Nomad') });
+  while (!s.decision) s = pass(s);
+  assert.equal(s.decision.ask.min, 0, 'any number');
+  assert.deepEqual(s.decision.ask.default, [], 'nothing preselected, bots too');
+  s = drain(answer(s, [find(s, 'Grizzly Bears')]));
+  assert.ok(find(s, 'Grizzly Bears', 'exile') && find(s, 'Hill Giant') && find(s, 'Sol Ring'), 'only the chosen one');
+
+  s = table([{ battlefield: ['Grizzly Bears'], hand: ['Flametongue Kavu'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  s.players[0].pool = { R: 4 };
+  s = act(s, 0, { type: 'cast', id: find(s, 'Flametongue Kavu') });
+  while (!s.decision) s = pass(s);
+  assert.equal(s.decision.ask.about?.src, find(s, 'Flametongue Kavu'));
+  assert.match(s.decision.ask.about.text, /Flametongue Kavu: .*4 damage/);
+  s = table([{ hand: ['Lightning Bolt'], battlefield: ['Mountain'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  assert.match(s.decision.ask.about?.text || '', /Lightning Bolt: .*3 damage/, 'a spell too');
+});

@@ -125,7 +125,8 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
       : origins.flatMap(z => (z === 'library' && top4 ? s.players[seat].library.slice(0, 4) : ['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
       .filter(id => !p.ChangeType || (each ? each.some(type => fits(id, type)) : fits(id, p.ChangeType)));
     const n = Math.min(p.ChangeNum === 'All' || p.ChangeNum === 'Any' ? cands.length : amount(s, sa, p.ChangeNum ?? 1), cands.length);
-    const hidden = origins.includes('library') || origins.includes('hand');
+    const hidden = origins.includes('library') || origins.includes('hand') || p.Hidden === 'True'; // Forge Hidden$ without Mandatory$: "any number" / "you may" (Yorion, Sweep)
+    const optionalHere = hidden && !p.Mandatory && origins.includes('battlefield') && n > 1; // "any number of" your own permanents: bots choose none (a single "you may", as for champion, they take)
     const min = p.AnyNumber || p.ChangeNum === 'Any' ? 0 : p.Mandatory || !hidden ? n : 0;
     const share = p.ShareLandType === 'True' ? ids => ids.length < 2 || ch(s, s.objs[ids[0]]).subtypes.some(t => ids.every(id => ch(s, s.objs[id]).subtypes.includes(t))) : null;
     const names = v => new Set(v.map(id => ch(s, s.objs[id]).name)).size === v.length;
@@ -139,8 +140,8 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
         if (opts.length) pick.push(...ask(s, { seat: chooser, kind: 'choose', prompt: `${type}: 1 wählen`, options: opts, min: p.Mandatory || !hidden ? 1 : 0, max: 1, default: pickDefault(s, opts, 1) }));
       }
     } else if (p.AtRandom) { const left = [...cands]; pick = Array.from({ length: n }, () => left.splice(int(s, left.length), 1)[0]); }
-    else pick = ask(s, { seat: chooser, kind: 'choose', prompt: `${p.ChangeTypeDesc || p.ChangeType || 'Karte'}: ${n} wählen`, options: cands, min: cap === false ? min : 0, max: n,
-      default: share ? sameName(s, cands, n) : cap !== false ? capped(pickDefault(s, cands, cands.length)).slice(0, n) : pickDefault(s, cands, p.DifferentNames ? Math.min(n, new Set(cands.map(id => ch(s, s.objs[id]).name)).size) : n), // distinct names come first
+    else pick = ask(s, { seat: chooser, kind: 'choose', prompt: p.SelectPrompt || `${p.ChangeTypeDesc || p.ChangeType || 'Karte'}: ${min < n ? 'bis zu ' : ''}${n} wählen`, options: cands, min: cap === false ? min : 0, max: n,
+      default: optionalHere ? [] : share ? sameName(s, cands, n) : cap !== false ? capped(pickDefault(s, cands, cands.length)).slice(0, n) : pickDefault(s, cands, p.DifferentNames ? Math.min(n, new Set(cands.map(id => ch(s, s.objs[id]).name)).size) : n), // distinct names come first
       validate: v => (share && !share(v) ? 'Die Karten müssen einen Landtyp gemeinsam haben' : p.DifferentNames && !names(v) ? 'Die Karten müssen verschiedene Namen haben'
         : cap !== false && mv(v) > cap ? `Zusammen höchstens Manawert ${cap}` : null) });
     const searched = origins.includes('library') && p.Shuffle !== 'False' && !p.NoShuffle; // 701.23a

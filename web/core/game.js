@@ -750,6 +750,8 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   }
   askX();
   const sa = runtime(s, so), strive = so.ability ? null : face.keywords.find(k => k.startsWith('Strive:'))?.slice(7); // 207.2c strive: more for each target beyond the first
+  const nm = so.name || face.name;
+  sa.about = { src: src ?? so.id, text: `${nm}: ${(so.ab && paramsOf(face, so.ab)?.SpellDescription) || face.text || ''}`.replace(/CARDNAME|NICKNAME/g, nm) }; // shown while choosing targets
   const striven = ts => { let c = parts; for (let i = 1; i < new Set(ts.map(String)).size; i++) c = withCost(c, strive); return c; };
   const fits = adjust ? (ts => canPay(s, seat, adjust(ts), src)) : strive ? (ts => canPay(s, seat, striven(ts), src, so.id)) : null;
   if (so.alt !== 'Overload') chooseTargets(s, sa, treeOf(so), seat, fits); // 601.2c; 702.96a: overload has no targets

@@ -167,7 +167,7 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
       for (const r of [...v, ...free]) if (out.length < v.length && !out.includes(r) && !together([...out, r])) out.push(r);
       return out;
     };
-    sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: `${srcName(s, sa)}${p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`}${may ? ' – keins: verzichten' : ''}`, options: shown, min: may ? 0 : min, max: Math.min(max, shown.length), target: true, harmful: harmful(p),
+    sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: `${srcName(s, sa)}${p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`}${may ? ' – keins: verzichten' : ''}`, options: shown, min: may ? 0 : min, max: Math.min(max, shown.length), target: true, ...(sa.about && { about: sa.about }), harmful: harmful(p),
       default: fit(old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min)),
       validate: v => together(v) || (payable && !payable(v) ? 'Mit diesem Ziel sind die Kosten nicht bezahlbar' : null) });
     if (may && !sa.targets[key].length) { sa.declined = true; break; }
