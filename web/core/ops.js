@@ -273,7 +273,7 @@ export function mill(s, seat, n) {
   const out = [];
   if (n > 0) n = zoneHooks.replacingNumber?.(s, 'Mill', seat, n) ?? n; // 614.1 (The Water Crystal)
   for (let i = 0; i < n && s.players[seat].library.length; i++) out.push(move(s, s.players[seat].library[0], 'graveyard'));
-  if (out.some(Boolean)) s.events.push({ type: 'Milled', player: seat, cards: out.filter(Boolean).map(o => o.id) }); // 701.17
+  if (out.some(Boolean)) { s.events.push({ type: 'Milled', player: seat, cards: out.filter(Boolean).map(o => o.id) }); (thisTurn(s).milled ||= []).push(...out.filter(Boolean).map(o => o.id)); } // 701.17
   return out;
 }
 

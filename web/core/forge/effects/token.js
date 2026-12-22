@@ -82,8 +82,9 @@ effect('CopyPermanent', ['Defined', 'NumCopies', 'Controller', 'TokenTapped', 'T
   if (p.Populate) from = [pick(s, sa, s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === sa.ctrl && ch(s, s.objs[id]).types.includes('Creature')), 'Spielstein zum Bevölkern')];
   else if (p.Choices) from = [pick(s, sa, s.battlefield.filter(id => valid(s, id, p.Choices, sa)), p.ChoiceTitle || 'Bleibende Karte zum Kopieren')];
   else from = affectedObjects(s, sa, p);
-  const ctrl = p.Controller ? defined(s, sa, p.Controller).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl, n = amount(s, sa, p.NumCopies ?? 1), ex = exceptions(s, sa, p), made = [];
-  made.push(...createTokens(s, from.filter(x => x != null).map(id => copiable(s, id, ex)).filter(Boolean).map(v => ({ ...v, n })), ctrl, { tapped: p.TokenTapped === 'True', by: sa.def }));
+  const ctrls = p.Controller ? defined(s, sa, p.Controller).filter(isPlayerRef).map(seatOf) : [], n = amount(s, sa, p.NumCopies ?? 1), ex = exceptions(s, sa, p), made = [];
+  const vs = from.filter(x => x != null).map(id => copiable(s, id, ex)).filter(Boolean);
+  for (const ctrl of p.Controller ? ctrls : [sa.ctrl]) made.push(...createTokens(s, vs.map(v => ({ ...v, n })), ctrl, { tapped: p.TokenTapped === 'True', by: sa.def })); // "each player other than its controller" (Fractured Identity)
   if (made.length) created(s, sa, p, made);
 });
 

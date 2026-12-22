@@ -5667,3 +5667,17 @@ test('blocks: SharesColorWithOther (Sphinx\'s Tutelage), Count$Foretold (Hauntin
   assert.equal(amount(s, sa, 'Count$Foretold.1.0'), 1);
   assert.equal(amount(s, sa, 'SVar$Z1/Plus.Z2'), 1, 'one instant type, no sorcery');
 });
+
+test('blocks: Fractured Identity (NonTargetedController, a copy for each), GreatestCardPower, withMoreLandsThanYou, milledThisTurn, CardController, TriggerRemembered$Amount', () => {
+  let s = table([{ hand: ['Fractured Identity'], battlefield: ['Plains', 'Island', 'Swamp', ...lands('Wastes', 3), 'Hill Giant'], library: ['Forest'] }, { battlefield: ['Grizzly Bears', ...lands('Forest', 7)] }, {}], { step: 'main1' });
+  const giant = find(s, 'Hill Giant'), bears = find(s, 'Grizzly Bears'), sa = { ctrl: 0, src: giant, svars: {}, remembered: [giant, bears] };
+  assert.equal(amount(s, sa, 'RememberedLKI$GreatestCardPower'), 3, 'Shadowgrange Archfiend');
+  assert.equal(amount(s, sa, 'TriggerRemembered$Amount'), 2);
+  assert.deepEqual(defined(s, sa, 'CardController'), ['p0']);
+  assert.ok(valid(s, 'p1', 'Player.withMoreLandsThanYou', sa) && !valid(s, 'p2', 'Player.withMoreLandsThanYou', sa), "Cartographer's Hawk");
+  mill(s, 0, 1);
+  assert.ok(valid(s, s.players[0].graveyard[0], 'Land.milledThisTurn', sa), 'Tato Farmer');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Fractured Identity') }));
+  const copies = s.battlefield.filter(id => s.objs[id].token && ch(s, s.objs[id]).name === 'Grizzly Bears').map(id => s.objs[id].ctrl).sort();
+  assert.deepEqual(copies, [0, 2], 'each player other than its controller gets a copy');
+});
