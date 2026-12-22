@@ -3,7 +3,7 @@
 import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTurn, opponents, newObj, probe } from './state.js';
 import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
-import { move, vanish, phaseIn, phaseOut, hooks as zoneHooks } from './zones.js';
+import { move, vanish, phaseIn, phaseOut, obj, hooks as zoneHooks } from './zones.js';
 import { draw, mill, radiation, shuffleLibrary, loseLife, gainLife, dealDamage, playerRef, sacrifice, canSacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap, venture } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
@@ -433,6 +433,7 @@ function castable(s, seat, o, opt, may) {
   if (o.zone === 'exile' && o.warped != null && !(o.warped < s.turn.n)) return false; // 702.185a: after the current turn
   if (opt.alt === 'Plot' && !(o.plotted < s.turn.n && sorceryTime(s, seat))) return false; // 702.170d: a later turn, main phase, empty stack
   if (opt.alt === 'Spectacle' && !opponents(s, seat).some(x => s.players[x].lostLife > 0)) return false; // 702.137a: an opponent lost life this turn
+  if (opt.alt === 'Surge' && !(thisTurn(s).cast || []).some(id => obj(s, id)?.ctrl === seat)) return false; // 702.117a: you cast another spell this turn (shortcut: no teammates)
   if (opt.alt === 'Prowl' && !(thisTurn(s).damage || []).some(([src, tg, combat]) => { // 702.76a: combat damage to a player this turn by a creature you controlled that shares a creature type with it
     const d = combat && typeof tg === 'string' && (s.objs[src] || s.lki[src]);
     return d && d.ctrl === seat && (d.lki ? d : ch(s, d)).subtypes.some(t => ch(s, o).subtypes.includes(t));
@@ -1119,6 +1120,7 @@ function resolveTop(s) {
     if (so.emerged) carry.emerged = so.emerged;
     if (so.optionalPaid) carry.optionalPaid = true;
     if (so.alt === 'Escape') carry.escaped = true; // 702.138c "escaped"
+    if (so.alt === 'Surge') carry.surged = true;
     if (so.alt === 'Impending') { carry.impending = true; (carry.extraCounters ||= {}).TIME = (carry.extraCounters.TIME || 0) + +face.keywords.find(k => k.startsWith('Impending:')).split(':')[1]; } // 702.176a: enters with N time counters
     if (so.bestowed) carry.bestowed = true; // 702.103b
     if (so.spent) carry.spent = so.spent; // converge, "mana spent to cast it"

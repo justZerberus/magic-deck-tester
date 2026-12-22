@@ -1,6 +1,6 @@
 // Discard (701.9).
 import { effect, affectedPlayers, affectedObjects } from '../ability.js';
-import { amount, valid } from '../eval.js';
+import { amount, valid, defined } from '../eval.js';
 import { discard, draw, addCounters, playerRef, createTokens } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { int } from '../../rng.js';
@@ -8,8 +8,13 @@ import { ch } from '../../state.js';
 
 const cheapest = (s, ids, n) => [...ids].sort((a, b) => ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc).slice(0, n);
 
-effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDiscarded', 'AnyNumber', 'Optional', 'UnlessType', 'RememberDiscardingPlayers', 'RevealNumber'], (s, sa, p) => {
+effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDiscarded', 'AnyNumber', 'Optional', 'UnlessType', 'RememberDiscardingPlayers', 'RevealNumber', 'DefinedCards'], (s, sa, p) => {
   const mode = p.Mode || 'TgtChoose';
+  if (mode === 'Defined') { // "discard that card": the defined cards still in a hand
+    const ids = defined(s, sa, p.DefinedCards || 'Self').filter(r => s.objs[r]?.zone === 'hand');
+    if (ids.length && !(p.Optional && !ask(s, { seat: s.objs[ids[0]].owner, kind: 'yesno', prompt: `${ids.length} Karte(n) abwerfen?`, default: false }))) for (const id of ids) { const o = discard(s, id); if (o && p.RememberDiscarded) sa.remembered.push(o.id); }
+    return;
+  }
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     let hand = s.players[seat].hand;
     if (p.RevealNumber) { const k = Math.min(amount(s, sa, p.RevealNumber), hand.length); hand = ask(s, { seat, kind: 'choose', prompt: `${k} Karte(n) aus der Hand offenlegen`, options: hand, min: k, max: k, default: cheapest(s, hand, k) }); } // "reveals three cards from their hand and you choose one of them"

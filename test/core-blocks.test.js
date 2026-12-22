@@ -6010,3 +6010,38 @@ test('blocks: MayPlayPlayer$ Player (Aluren: any player casts creatures with man
   const casts = legalActions(s, 1).filter(a => a.type === 'cast').map(a => s.objs[a.id].def);
   assert.deepEqual(casts, ['grizzly bears'], "the opponent may use it too, the Giant's 4 is too much");
 });
+
+test('blocks: CheckSecondSVar (Cho-Arrim Legate: free only if an opponent has a Swamp AND you have a Plains)', () => {
+  const free = (mine, theirs) => legalActions(table([{ hand: ['Cho-Arrim Legate'], battlefield: mine }, { battlefield: theirs }], { step: 'main1' }), 0).some(a => a.type === 'cast' && a.alt);
+  assert.ok(free(['Plains'], ['Swamp']));
+  assert.ok(!free([], ['Swamp']), 'the second condition fails');
+  assert.ok(!free(['Plains'], []));
+});
+
+test('blocks: Discard Mode$ Defined + Count$ChosenSize (Nightsnare: the chosen card, or two of their choice)', () => {
+  const run = pick => {
+    let s = table([{ hand: ['Nightsnare'], battlefield: lands('Swamp', 4) }, { hand: ['Grizzly Bears', 'Hill Giant', 'Forest'] }], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Nightsnare') });
+    if (s.decision) s = answer(s, ['p1']);
+    s = pass(s); s = pass(s);
+    s = answer(s, pick(s));
+    return drain(s);
+  };
+  let s = run(s => [find(s, 'Hill Giant')]);
+  assert.deepEqual(s.players[1].graveyard.map(id => s.objs[id].def), ['hill giant'], 'just that card');
+  s = run(() => []);
+  assert.equal(s.players[1].graveyard.length, 2, 'none chosen: they discard two');
+});
+
+test('blocks: Surge (702.117: after another spell of yours this turn; "if its surge cost was paid")', () => {
+  let s = table([{ hand: ['Reckless Bushwhacker', 'Lightning Bolt'], battlefield: ['Grizzly Bears', ...lands('Mountain', 3)] }, {}], { step: 'main1' });
+  const surge = () => legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Surge');
+  assert.ok(!surge(), 'no other spell yet');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  if (s.decision) s = answer(s, ['p1']);
+  s = drain(s);
+  s = act(s, 0, surge());
+  s = drain(s);
+  if (s.decision) s = drain(answerDefault(s));
+  assert.equal(ch(s, s.objs[find(s, 'Grizzly Bears')]).p, 3, 'the surge trigger pumps the others (+1/+0)');
+});
