@@ -6551,3 +6551,13 @@ test('blocks: user report: Skullclamp draws two when the equipped creature dies 
   s = drain(s);
   assert.equal(s.players[0].hand.length, 4, 'two more after the Bolt');
 });
+
+test('blocks: user report: "deals combat damage to a player" still triggers when that player dies of it (603.2, Loki)', () => {
+  let s = table([{ battlefield: ['Loki, the Deceiver'], library: lands('Island', 5) }, { dummy: true, life: 4 }, { dummy: true }], { step: 'main1' });
+  s.objs[find(s, 'Loki, the Deceiver')].since = 0;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Loki, the Deceiver'), target: 'p1' }]);
+  for (let i = 0; i < 40 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.players[1].lost);
+  assert.equal(s.players[0].hand.length, 1, 'Loki draws');
+});

@@ -6,7 +6,7 @@
 import { ch, hasKw, apnap, log, living, is, thisTurn, STEPS } from './state.js';
 import { def } from './db.js';
 import { ask, Illegal } from './ask.js';
-import { obj } from './zones.js';
+import { obj, hooks } from './zones.js';
 import { valid, amount, conditionsHold, CMP, chosenOf, defined } from './forge/eval.js';
 import { support } from './forge/registry.js';
 import { chooseTargets, runtime, nodes, modeNodes, repeatModes, paramsOf, apiOf, execute, usedModes, noteModes } from './forge/ability.js';
@@ -320,6 +320,7 @@ support('static:DisableTriggers', ...['ValidCause', 'ValidMode', 'Origin', 'Dest
 
 /** Match recorded events against all triggers; triggered abilities wait in s.pending (603.2). */
 export const collect = s => readOnly(s, () => collectNow(s));
+hooks.collect = collect;
 
 mode('Always', [], null, () => null); // state triggers: see stateTriggers
 /** 603.8: a state trigger checks the game state, not events; it doesn't trigger again while it waits or is on the stack. */

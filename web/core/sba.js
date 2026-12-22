@@ -106,6 +106,7 @@ const chapterPending = (s, id) => s.events.some(e => e.type === 'CounterAdded' &
 export function leave(s, seat, why = 'gibt auf') {
   const p = s.players[seat];
   if (p.lost) return;
+  hooks.collect?.(s); // 603.2: what already happened ("deals combat damage to a player") triggers while the player is still in the game
   p.lost = true;
   log(s, `${p.name} scheidet aus (${why}).`);
   if (p.monarch) { p.monarch = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) becomeMonarch(s, next); } // 724.4
