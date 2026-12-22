@@ -6394,3 +6394,12 @@ test('blocks: TwoPiles ValidCards$ + Zone$ (Liliana of the Veil: separate all pe
   s = answer(s, [1]);
   assert.ok(find(s, 'Forest') && find(s, 'Craw Wurm', 'graveyard') && find(s, 'Grizzly Bears', 'graveyard'));
 });
+
+test('blocks: SpellCast ValidSAonCard$ (Blazing Bomb: only if at least four mana was spent on the noncreature spell)', () => {
+  let s = table([{ hand: ['Divination', 'Concentrate'], battlefield: ['Blazing Bomb', ...lands('Island', 4)], library: lands('Island', 6) }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Divination') }));
+  assert.equal(s.objs[find(s, 'Blazing Bomb')].counters.P1P1 || 0, 0, 'three mana: no counter');
+  s.battlefield.forEach(id => { s.objs[id].tapped = false; });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Concentrate') }));
+  assert.equal(s.objs[find(s, 'Blazing Bomb')].counters.P1P1, 1, 'four mana');
+});

@@ -286,6 +286,7 @@ function sharesName(s, o, c, sa, arg) {
     : arg === 'NonToken' ? s.battlefield.filter(id => !s.objs[id].token) : arg === 'Battlefield' ? s.battlefield : arg ? defined(s, sa, arg) : [sa.src];
   return !!c.name && pool.some(r => !isPlayerRef(r) && obj(s, r) && view(s, obj(s, r)).name === c.name);
 }
+support('defined:YourGraveyard'); // only as a sharesNameWith pool (Dragonlord Kolaghan)
 
 /** Forge splits a Valid expression once after its type, then by '+': "Player.Opponent+controlsCreature.powerGE4", "Creature.ControlledBy EnchantedController.!isMonarch". */
 const splitValid = alt => { const head = alt.split(/[.+]/)[0]; return [head, alt.length > head.length ? alt.slice(head.length + 1).split('+') : []]; };
