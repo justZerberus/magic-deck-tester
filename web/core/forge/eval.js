@@ -657,8 +657,8 @@ function countBase(s, sa, e) {
   const zoneOf = what.match(/^CardsIn(Hand|Library|Graveyard)$/); // "TargetedPlayer$CardsInLibrary", "TargetedController$CardsInGraveyard"
   if (zoneOf && (kind === 'TargetedPlayer' || kind === 'TargetedController'))
     return defined(s, sa, kind).filter(isPlayerRef).reduce((n, r) => n + s.players[seatOf(r)][zoneOf[1].toLowerCase()].length, 0);
-  if (['Imprinted', 'ExiledWith', 'Sacrificed', 'Convoked', 'Discarded', 'Emerged', 'Collected'].includes(kind) && ['Amount', 'Valid', 'CardManaCost', 'CardPower', 'CardToughness'].includes(what)) { // "Imprinted$CardManaCost": of all of them
-    const refs = kind === 'Sacrificed' ? sa.sacrificed || [] : kind === 'Discarded' ? sa.discarded || [] : kind === 'Emerged' ? obj(s, sa.src)?.emerged || [] : kind === 'Collected' ? sa.collected || [] : defined(s, sa, kind);
+  if (['Imprinted', 'ExiledWith', 'Sacrificed', 'Exiled', 'Convoked', 'Discarded', 'Emerged', 'Collected'].includes(kind) && ['Amount', 'Valid', 'CardManaCost', 'CardPower', 'CardToughness'].includes(what)) { // "Imprinted$CardManaCost": of all of them
+    const refs = kind === 'Sacrificed' ? sa.sacrificed || [] : kind === 'Exiled' ? sa.exiled || [] : kind === 'Discarded' ? sa.discarded || [] : kind === 'Emerged' ? obj(s, sa.src)?.emerged || [] : kind === 'Collected' ? sa.collected || [] : defined(s, sa, kind);
     if (what === 'Amount') return refs.length;
     if (what === 'Valid') return refs.filter(r => obj(s, r) && valid(s, r, arg.trim(), sa)).length;
     return refs.reduce((n, r) => n + cardStat(s, sa, [r], what), 0);
@@ -753,7 +753,7 @@ function playerNum(s, seat, what) {
   if (!PLAYER_NUMS[what]) throw new Error(`Spielerzahl ${what} nicht unterstützt`);
   return PLAYER_NUMS[what](s.players[seat], s);
 }
-support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower', 'count:Sacrificed.CardToughness', 'count:Sacrificed.CardManaCost', 'count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount', 'Result', 'ScryBottom', 'ScryNum'].map(w => `count:TriggerCount.${w}`),
+support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower', 'count:Sacrificed.CardToughness', 'count:Sacrificed.CardManaCost', 'count:Exiled.CardPower', 'count:Exiled.CardToughness', 'count:Exiled.CardManaCost', 'count:Exiled.Amount', 'count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount', 'Result', 'ScryBottom', 'ScryNum'].map(w => `count:TriggerCount.${w}`),
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),
   'count:TriggeredPlayer.CardsInHand', 'count:TriggeredTarget.LifeTotal', 'count:xPaid', 'count:TriggerRememberAmount', 'count:IfCastInOwnMainPhase', 'count:ResolvedThisTurn', 'count:YourCountersEnergy', 'count:YourCountersExperience', 'count:YourCountersRAD', 'count:ThisTurnActivated_Activated', 'count:SVar.X', 'count:SVar.Y',
   ...['Amount', 'LowestLifeTotal', 'HighestLifeTotal', 'HighestCardsInHand', 'LowestCardsInHand', 'HasPropertyisMonarch', ...PLAYER_DAMAGE.map(p => `HasProperty${p}`)].flatMap(w => [`count:PlayerCountOpponents.${w}`, `count:PlayerCountPlayers.${w}`]), 'valid:Equip', 'count:Valid', 'count:ValidGraveyard', 'count:ValidHand', 'count:ValidLibrary', 'count:ValidExile',

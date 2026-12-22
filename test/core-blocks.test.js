@@ -5425,3 +5425,13 @@ test('user report: "Loyalty:X" enters with X loyalty counters (Nissa, Steward of
   assert.equal(s.objs[nissa].zone, 'battlefield');
   assert.equal(s.objs[nissa].counters.LOYALTY, 3, 'X = 3');
 });
+
+test('blocks: "X is 1 plus the exiled creature\'s mana value" (count:Exiled.CardManaCost; Food Chain)', () => {
+  let s = table([{ battlefield: ['Food Chain', 'Hill Giant'], hand: ['Serra Angel'] }, {}]);
+  const ab = legalActions(s, 0).find(a => a.id === find(s, 'Food Chain') && a.type === 'activate');
+  s = settle(act(s, 0, ab));
+  assert.ok(s.exile.some(id => ch(s, s.objs[id]).name === 'Hill Giant'));
+  const pool = s.players[0].pool, restricted = s.players[0].restricted || [];
+  assert.equal(Object.values(pool).reduce((a, b) => a + b, 0) + restricted.length, 5, '1 + mana value 4');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Serra Angel')), 'a creature spell can be cast with it');
+});

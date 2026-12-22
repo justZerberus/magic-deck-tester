@@ -748,6 +748,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;
   if (sa.discarded) so.discarded = sa.discarded;
+  if (sa.exiled) so.exiled = sa.exiled;
   if (sa.tapped) so.tapped = sa.tapped;
   if (sa.returned) so.returned = sa.returned;
   if (sa.collected) so.collected = sa.collected;
@@ -1361,7 +1362,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         }
         for (const id of ids) {
           if (part.kind === 'Sac') { sacrifice(s, id); if (sa) (sa.sacrificed ||= []).push(id); } // old id stays readable via LKI
-          else if (part.kind === 'Exile' || part.kind === 'ExileFromHand' || part.kind === 'ExileFromGrave' || part.kind === 'ExileAnyGrave') move(s, id, 'exile');
+          else if (part.kind === 'Exile' || part.kind === 'ExileFromHand' || part.kind === 'ExileFromGrave' || part.kind === 'ExileAnyGrave') { move(s, id, 'exile'); if (sa) (sa.exiled ||= []).push(id); } // "the exiled creature's mana value" (Food Chain), via LKI
           else if (part.kind === 'ExiledMoveToGrave') move(s, id, 'graveyard');
           else if (part.kind === 'Reveal') log(s, `${s.players[seat].name} deckt ${ch(s, s.objs[id]).name} auf`);
           else if (part.kind === 'Return') { if (sa) (sa.returned ||= []).push({ id, target: s.combat?.attackers[id]?.target }); move(s, id, 'hand'); } // ninjutsu: what it attacked
@@ -1451,12 +1452,13 @@ function runMana(s, seat, o, abKey, syms) {
 function activateMana(s, seat, o, x) {
   const c = ch(s, o), m = manaAbilities(s, o).find(y => y.key === x.ab);
   if (!m?.opts.length) throw new Illegal('Diese Fähigkeit erzeugt jetzt kein Mana.');
-  const [i] = m.opts.length > 1 ? ask(s, { seat, kind: 'mode', prompt: `${c.name}: welches Mana?`, options: m.opts.map((op, j) => ({ i: j, label: op.map(y => `{${y}}`).join('') })), min: 1, max: 1, default: [0] }) : [0];
+  const late = x.cost.some(y => ['Sac', 'Exile', 'Discard'].includes(y.kind) && !y.self); // "X is 1 plus the exiled creature's mana value" (Food Chain): counted after paying
+  const [i] = m.opts.length > 1 && !late ? ask(s, { seat, kind: 'mode', prompt: `${c.name}: welches Mana?`, options: m.opts.map((op, j) => ({ i: j, label: op.map(y => `{${y}}`).join('') })), min: 1, max: 1, default: [0] }) : [0];
   const sa = runtime(s, { src: o.id, ctrl: seat, def: o.def, face: o.face, ab: x.ab, ability: true, extraSvars: x.svars });
   o.activated = (o.activated || 0) + 1;
   log(s, `${s.players[seat].name} aktiviert ${c.name}`);
   payCost(s, seat, abilityCost(s, seat, o, x), { src: o.id, label: c.name, sa });
-  sa.manaSyms = m.opts[i];
+  if (!late) sa.manaSyms = m.opts[i];
   execute(s, sa, nodes(abilityFace(c, x), x.ab));
   tappedForMana(s, o.id, seat, m.opts[i], x.cost.some(y => y.kind === 'T')); // 106.12
 }
