@@ -7947,3 +7947,13 @@ test('TriggeredTarget Counters and Branch Defined: Vexing Radgull gives rad coun
   assert.equal(hit(0), 2, 'no rad counters: two');
   assert.equal(hit(3), 4, 'already some: proliferate adds one');
 });
+
+test("ChangeZoneAll RememberLKI: Olórin's Searing Light exiles each opponent's biggest creature and, with spell mastery, deals its power", () => {
+  let s = table([{ hand: ["Olórin's Searing Light"], graveyard: ['Shock', 'Lava Spike'], battlefield: [...lands('Mountain', 3), 'Plains'] },
+    { battlefield: ['Grizzly Bears', 'Craw Wurm'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, "Olórin's Searing Light", 'hand') });
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Craw Wurm', 'exile'), 'the greatest power is exiled');
+  assert.ok(find(s, 'Grizzly Bears'), 'the other stays');
+  assert.equal(s.players[1].life, 34, 'spell mastery: 6 damage');
+});
