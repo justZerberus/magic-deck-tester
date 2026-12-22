@@ -48,9 +48,8 @@ test('effects: "can\'t be blocked this turn" as an effect on a target (Rogue\'s 
 test('effects: gain control while the source stays (Roil Elemental)', () => {
   let s = table([{ hand: ['Forest', 'Lightning Bolt'], battlefield: ['Roil Elemental', 'Mountain'] }, { battlefield: ['Hill Giant'] }]);
   s = act(s, 0, { type: 'play', id: find(s, 'Forest') });
-  s = answer(s, [find(s, 'Hill Giant')]); // the target, as the trigger goes on the stack
+  s = answer(s, [find(s, 'Hill Giant')]); // the target, as the trigger goes on the stack ("you may": choosing a target says yes)
   s = passRound(s);
-  s = answer(s, true); // "you may"
   assert.equal(s.objs[find(s, 'Hill Giant')].ctrl, 0);
   s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
   s = answer(s, [find(s, 'Roil Elemental')]);
@@ -71,6 +70,8 @@ test('effects: Fact or Fiction: an opponent separates, you choose a pile', () =>
   let s = table([{ hand: ['Fact or Fiction'], battlefield: lands('Island', 4), library: ['Forest', 'Island', 'Mountain', 'Plains', 'Swamp', 'Wastes'] }, {}]);
   s = act(s, 0, { type: 'cast', id: find(s, 'Fact or Fiction') });
   s = passRound(s);
+  assert.equal(s.decision.ask.kind, 'look', 'revealed: you see the five cards');
+  s = answer(s, true);
   assert.equal(s.decision.seat, 1, 'the opponent separates');
   s = answer(s, [find(s, 'Forest', 'library')]);
   assert.equal(s.decision.seat, 0);
@@ -84,6 +85,7 @@ test('effects: Fact or Fiction with two opponents: you choose who separates', ()
   let s = table([{ hand: ['Fact or Fiction'], battlefield: lands('Island', 4), library: ['Forest', 'Island', 'Mountain', 'Plains', 'Swamp', 'Wastes'] }, {}, {}]);
   s = act(s, 0, { type: 'cast', id: find(s, 'Fact or Fiction') });
   s = passRound(s);
+  s = answer(s, true); // the revealed cards
   assert.deepEqual([s.decision.seat, s.decision.ask.options], [0, ['p1', 'p2']]);
   s = answer(s, ['p2']);
   assert.equal(s.decision.seat, 2, 'the chosen opponent separates');

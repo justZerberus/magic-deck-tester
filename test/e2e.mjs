@@ -48,6 +48,7 @@ try {
 
   /** Play through the UI until done() holds: defaults for decisions, highlighted hand cards, else pass. */
   const t0 = Date.now(), tries = new Map();
+  let lastAsk = '', same = 0; // the same dialog over and over: stuck
   let moves = 0;
   const playUntil = async done => {
     while (!(await done())) {
@@ -55,7 +56,12 @@ try {
       if (errors.length) throw new Error(errors.join('\n'));
       const confirm = page.locator('.ask .confirm');
       if (await confirm.count()) {
-        const opts = page.locator('.ask .grid .card:not(.sel), .ask .row button:not(.sel)'); // card choices start empty: pick until enough
+        const text = await page.locator('.ask').innerText();
+        same = text === lastAsk ? same + 1 : 0; lastAsk = text;
+        if (same > 15) throw new Error(`Dialog hängt: ${text.slice(0, 300)}`);
+        const auto = page.locator('.ask button:has-text("Automatisch wählen")'); // paying starts empty too: take the engine's plan
+        if (await auto.count()) await auto.first().click();
+        const opts = page.locator('.ask .grid .card:not(.sel), .ask .row button:not(.sel), .ask .actions button:not(.sel)'); // choices start empty: pick until enough
         for (let i = 0; i < 20 && await confirm.first().isDisabled() && await opts.count(); i++) await opts.first().click();
         await confirm.first().click(); moves++; continue;
       }

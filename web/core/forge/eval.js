@@ -137,7 +137,7 @@ const PROPS = {
   Outlaw: (s, o, c) => ['Assassin', 'Mercenary', 'Pirate', 'Rogue', 'Warlock'].some(t => typeMatch(c, t)), // 700.12
   evoked: (s, o) => !!o.evoked, echoDue: (s, o) => !!o.echoDue, // keywords.js
   wasDealtDamageThisTurn: (s, o) => damageTo(s, o.id).length > 0,
-  dealtCombatDamageThisTurn: (s, o) => (thisTurn(s).damage || []).some(d => String(d[0]) === String(o.id) && d[2]), // Witch-king of Angmar
+  dealtCombatDamageThisTurn: (s, o, c, sa, arg) => (thisTurn(s).damage || []).some(d => String(d[0]) === String(o.id) && d[2] && (arg !== 'Creature' || (!isPlayerRef(d[1]) && obj(s, d[1]) && is(view(s, obj(s, d[1])), 'Creature')))), // Witch-king of Angmar; "… to a creature" (Thirsting Axe)
   EnchantedPlayerOwn: (s, o, c, sa) => isPlayerRef(s.objs[sa.src]?.attachedTo) && o.owner === seatOf(s.objs[sa.src].attachedTo), // Curses: the enchanted player's cards
   EnchantedPlayerCtrl: (s, o, c, sa) => isPlayerRef(s.objs[sa.src]?.attachedTo) && o.ctrl === seatOf(s.objs[sa.src].attachedTo),
   wasDealtNonCombatDamageThisTurn: (s, o) => damageTo(s, o.id).some(d => !d[2]),
@@ -468,7 +468,7 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSourceSAController', 'TriggeredSpellAbilityController',
   'ChosenCard', 'ChosenCardController', 'ChosenPlayer', 'NonRememberedController', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'ThisTargetedController', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'DirectRemembered', 'ParentTargetedController', 'TopOfLibrary', 'Commander', 'Sacrificed', 'Collected', 'Discarded', 'Convoked', 'Enchanted', 'Equipped', 'Player', 'Opponent', 'TriggeredCardOpponent'].map(d => `defined:${d}`));
 support('defined:ExiledCards', 'count:ExiledCards.Amount', 'count:ExiledCards.CardManaCost', 'defined:DiscardedCards', 'count:Enchanted.CardPower', 'count:Enchanted.CardToughness', 'count:Remembered.CardTypes', 'count:TargetedPlayer.Valid');
-support('valid:TriggeredSources', 'valid:milledThisTurn', 'defined:CardController', 'defined:CardOwner', 'defined:NonTargetedController', 'defined:TriggeredTargets', 'defined:TriggeredSourcesController', 'count:TriggerRemembered.Amount', 'count:RememberedLKI.GreatestCardPower', 'count:Remembered.GreatestCardPower', 'valid:withMoreLandsThanYou', 'count:Revealed.CardManaCost');
+support('count:CostCountersRemoved', 'valid:TriggeredSources', 'valid:milledThisTurn', 'defined:CardController', 'defined:CardOwner', 'defined:NonTargetedController', 'defined:TriggeredTargets', 'defined:TriggeredSourcesController', 'count:TriggerRemembered.Amount', 'count:RememberedLKI.GreatestCardPower', 'count:Remembered.GreatestCardPower', 'valid:withMoreLandsThanYou', 'count:Revealed.CardManaCost');
 support('valid:SharesColorWithOther', 'count:Foretold', 'count:TriggeredSource.Valid', 'count:SVar');
 support('defined:True', 'defined:DefendingPlayer', 'defined:TriggeredAttackedTarget', 'count:TopOfLibraryCMC', 'count:ChosenCard.CardManaCost', 'count:Revealed.CardPower', 'valid:LostLifeThisTurn'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
 
@@ -509,7 +509,7 @@ export function amount(s, sa, v) {
   const neg = v.startsWith('-');
   if (neg || v.startsWith('+')) v = v.slice(1);
   const sv = sa.svars?.[v] ?? (v.includes('$') ? v : null);
-  const n = sv != null ? countExpr(s, sa, sv) : v === 'X' ? sa.x || 0 : v === 'OneEach' ? living(s).length : v === 'Chosen' ? chosenOf(s, sa).number ?? 0 : (() => { throw new Error(`Zahl nicht unterstützt: ${v}`); })();
+  const n = sv != null ? countExpr(s, sa, sv) : v === 'X' ? sa.x || 0 : v === 'CostCountersRemoved' ? sa.costCounters || 0 : v === 'OneEach' ? living(s).length : v === 'Chosen' ? chosenOf(s, sa).number ?? 0 : (() => { throw new Error(`Zahl nicht unterstützt: ${v}`); })();
   return neg ? -n : n;
 }
 

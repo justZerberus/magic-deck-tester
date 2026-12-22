@@ -754,6 +754,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   if (sa.returned) so.returned = sa.returned;
   if (sa.collected) so.collected = sa.collected;
   if (sa.revealed) so.revealed = sa.revealed;
+  if (sa.costCounters) so.costCounters = sa.costCounters;
 }
 
 /** 601.2f: the cost minus n generic mana (never below zero). */
@@ -1310,7 +1311,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   if (spent && spell != null && s.objs[spell]) { const so = s.objs[spell]; so.spent ||= {}; for (const [c, n] of Object.entries(spent)) so.spent[c] = (so.spent[c] || 0) + n; } // "mana spent to cast it"
   const o = src != null ? s.objs[src] : null;
   for (const part of parts) {
-    const n = typeof part.n === 'number' || part.kind === 'Unattach' ? part.n : part.n === 'All' ? costChoices(s, seat, part, src ?? spell).length : amount(s, sa, part.n); // "sacrifice all creatures you control" (Soulblast)
+    const n = typeof part.n === 'number' || part.kind === 'Unattach' ? part.n : part.n === 'All' && part.kind === 'SubCounter' ? o?.counters?.[part.counter] || 0 : part.n === 'All' ? costChoices(s, seat, part, src ?? spell).length : amount(s, sa, part.n); // "sacrifice all creatures you control" (Soulblast)
     switch (part.kind) {
       case 'T': tap(s, o.id); break;
       case 'Q': untap(s, o.id); break;
@@ -1349,7 +1350,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         break;
       }
       case 'PayEnergy': { const c = (s.players[seat].counters ||= {}); c.ENERGY = (c.ENERGY || 0) - n; break; } // paying {E}0 without any energy
-      case 'SubCounter': o.counters[part.counter] -= n; break;
+      case 'SubCounter': o.counters[part.counter] -= n; if (sa) sa.costCounters = (sa.costCounters || 0) + n; break; // "X is the number of counters removed" (Geometric Nexus)
       case 'RemoveAnyCounter': for (let i = 0; i < n; i++) { // one at a time: from which permanent, then which kind
         const opts = counterHolders(s, seat, part, src);
         const [id] = opts.length > 1 ? ask(s, { seat, kind: 'choose', prompt: `${label}: eine Marke entfernen von`, options: opts, min: 1, max: 1, default: opts.slice(0, 1) }) : opts;
@@ -1425,7 +1426,7 @@ function payMana(s, seat, cost, except, label, ctx) {
   }
   if (!choice) throw new Illegal(`${label}: nicht genug Mana.`);
   const steps = orderPlan(choice, srcs);
-  for (const { src, opt } of steps) runMana(s, seat, s.objs[src.id], src.abil[opt], src.options[opt]);
+  for (const { src, opt } of steps) runMana(s, seat, s.objs[src.id], src.abil[opt], src.own[opt]);
   const before = poolFor(s, seat, ctx), r = pay(before, cost, 0);
   if (!r.ok) throw new Illegal(`${label}: nicht genug Mana.`);
   const spentR = settlePool(s, seat, ctx, r.pool), so = ctx?.spell != null ? s.objs[ctx.spell] : null;
@@ -1495,7 +1496,7 @@ function manualMana(s, seat, a) {
   if (!src || !src.options[a.opt ?? 0]) throw new Illegal('Keine Manaquelle.');
   const opt = a.opt ?? 0;
   if (src.costs[opt].length && !pay(s.players[seat].pool, src.costs[opt], 0).ok) throw new Illegal('Manafähigkeit: Kosten fehlen');
-  runMana(s, seat, s.objs[src.id], src.abil[opt], src.options[opt]);
+  runMana(s, seat, s.objs[src.id], src.abil[opt], src.own[opt]);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

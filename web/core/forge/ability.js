@@ -60,7 +60,7 @@ export function runtime(s, so) {
   if (so.extraSvars || stored) face = { ...face, svars: { ...face.svars, ...so.extraSvars, ...stored } }; // keyword abilities bring their own svars
   const sa = {
     src: so.src ?? so.id, ctrl: so.ctrl, def: so.def, face, faceIndex: so.face || 0, svars: face.svars, extraSvars: so.extraSvars || null, ab: so.ab, trig: so.data || null, id: so.id,
-    targets: so.targets || {}, divided: so.divided || {}, x: so.x || 0, remembered: [...(so.remembered || [])], sacrificed: so.sacrificed || [], collected: so.collected || [], discarded: so.discarded || [], exiled: so.exiled || [], tapped: so.tapped || [], returned: so.returned || [], revealed: so.revealed || [], rememberedNumber: so.rememberedNumber ?? null, chain: [], cur: null,
+    targets: so.targets || {}, divided: so.divided || {}, x: so.x || 0, remembered: [...(so.remembered || [])], sacrificed: so.sacrificed || [], collected: so.collected || [], discarded: so.discarded || [], exiled: so.exiled || [], tapped: so.tapped || [], returned: so.returned || [], revealed: so.revealed || [], costCounters: so.costCounters || 0, rememberedNumber: so.rememberedNumber ?? null, chain: [], cur: null,
     self: so.ability || so.zone !== 'stack' ? null : so.id, // 115.5: a spell can't target itself
   };
   sa.targetsFor = () => { for (let i = sa.chain.length - 1; i >= 0; i--) if (sa.targets[sa.chain[i]]) return sa.targets[sa.chain[i]]; return []; };
@@ -139,9 +139,10 @@ export function overloadTargets(s, sa, tree) {
 /** 601.2c: choose targets for every node of the tree that targets. Throws Illegal if a required target is missing. */
 /** payable(targets): false if the cost could not be paid with these targets (601.2f reductions that depend on them). */
 /** keep: earlier targets by ability key, preselected if still possible (707.10c: a copy may keep any of its targets). */
-export function chooseTargets(s, sa, tree, seat, payable = null, keep = null) {
+export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, optional = false) {
   for (const { key, p } of tree) {
     if (!p.ValidTgts) continue;
+    const may = optional && !Object.keys(sa.targets).length; // "you may … target …": no target chosen = declined (stackTrigger)
     sa.chain.push(key);
     const opts = targetOptions(s, sa, p);
     const total = p.DividedAsYouChoose != null ? amount(s, sa, p.DividedAsYouChoose) : Infinity; // 601.2d: at least one to each target
@@ -164,9 +165,10 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null) {
       for (const r of [...v, ...free]) if (out.length < v.length && !out.includes(r) && !together([...out, r])) out.push(r);
       return out;
     };
-    sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: `${srcName(s, sa)}${p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`}`, options: free, min, max: Math.min(max, free.length), target: true, harmful: harmful(p),
+    sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: `${srcName(s, sa)}${p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`}${may ? ' – keins: verzichten' : ''}`, options: free, min: may ? 0 : min, max: Math.min(max, free.length), target: true, harmful: harmful(p),
       default: fit(old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min)),
       validate: v => together(v) || (payable && !payable(v) ? 'Mit diesem Ziel sind die Kosten nicht bezahlbar' : null) });
+    if (may && !sa.targets[key].length) { sa.declined = true; break; }
     if (total !== Infinity && sa.targets[key].length > 1) (sa.divided ||= {})[key] = divide(s, sa.targets[key], total, seat);
   }
   sa.chain = [];

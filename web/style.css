@@ -74,6 +74,7 @@ footer.small { margin-top: 30px; }
 .card.tapped { transform: rotate(90deg); margin: 0 calc(var(--card-w) * .2); }
 .card.sel { outline: 3px solid var(--accent); }
 .card.attacking { outline: 3px solid var(--bad); }
+.ask .card.attacking:not(.sel) { outline: none; } /* in a dialog a frame reads as "selected"; the ⚔ badge stays */
 .textcard { width: 100%; height: 100%; background: #e9e4d6; color: #222; border-radius: 4px; padding: 3px; font-size: 9px; overflow: hidden; display: flex; flex-direction: column; gap: 2px; }
 .textcard b { font-size: 10px; }
 .badge { position: absolute; font-size: 10px; background: rgba(0,0,0,.8); color: #fff; border-radius: 4px; padding: 0 3px; pointer-events: none; }

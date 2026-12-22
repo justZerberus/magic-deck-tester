@@ -2,7 +2,7 @@
 // RearrangeTopOfLibrary, PeekAndReveal. Reordering inside the library is not a zone change (ids stay).
 import { effect, affectedPlayers, affectedObjects } from '../ability.js';
 import { amount, valid, ZONES } from '../eval.js';
-import { move, hooks as zoneHooks } from '../../zones.js';
+import { move, obj, hooks as zoneHooks } from '../../zones.js';
 import { shuffleLibrary, addCounters } from '../../ops.js';
 import { shuffle } from '../../rng.js';
 import { ask } from '../../ask.js';
@@ -98,6 +98,8 @@ effect('PeekAndReveal', ['PeekAmount', 'Defined', 'RememberRevealed', 'NoPeek', 
     if (p.NoReveal !== 'True') {
       if (p.RevealOptional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, shown)} aufdecken?`, default: true })) continue;
       log(s, `Aufgedeckt: ${names(s, shown)}`);
+      // shown to the revealing player even when nothing asks about it afterwards (Commander Spock: a spell too expensive to cast); shortcut: the others see it in the log only
+      ask(s, { seat: sa.ctrl, kind: 'look', prompt: `Aufgedeckt (${obj(s, sa.src)?.lki ? obj(s, sa.src).name : ch(s, obj(s, sa.src)).name})`, options: shown, default: true });
     }
     if (p.RememberRevealed) sa.remembered.push(...shown);
   }

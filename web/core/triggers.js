@@ -7,7 +7,7 @@ import { ch, hasKw, apnap, log, living, is, thisTurn, STEPS } from './state.js';
 import { def } from './db.js';
 import { ask, Illegal } from './ask.js';
 import { obj } from './zones.js';
-import { valid, amount, conditionsHold, CMP, chosenOf } from './forge/eval.js';
+import { valid, amount, conditionsHold, CMP, chosenOf, defined } from './forge/eval.js';
 import { support } from './forge/registry.js';
 import { chooseTargets, runtime, nodes, modeNodes, repeatModes, paramsOf, apiOf, execute, usedModes, noteModes } from './forge/ability.js';
 import { playerRef, isPlayerRef } from './ops.js';
@@ -392,6 +392,28 @@ function collectNow(s) {
 }
 
 /**
+ * The extra mana "whenever … is tapped for mana, add …" (605.1b) would add, for the automatic payment plan (mana.js):
+ * (src, produced) -> [{p, chosen}]: the Mana effects that would run (mana.js turns them into symbols).
+ * shortcut: "any color" bonuses (Zendikar Resurgent) are not planned; the player taps by hand, until a plan can pick the color.
+ */
+export function tapBonus(s, seat) {
+  const hosts = [];
+  for (const id of s.battlefield) {
+    const o = s.objs[id], face = def(o.def)?.faces[o.face || 0];
+    if (!face || (!face.triggers.some(t => t.Mode === 'TapsForMana') && !ch(s, o).grantedTriggers?.length)) continue;
+    for (const { t, svars } of triggersOf(s, o)) if (t.Static === 'True' && t.Mode === 'TapsForMana') {
+      const p = paramsOf({ ...face, svars: { ...face.svars, ...svars } }, t.Execute);
+      if (apiOf(p || {}) === 'Mana' && !p.SubAbility) hosts.push({ id, o, t, p, ctx: { src: id, ctrl: o.ctrl, svars, remembered: o.remembered || [] } });
+    }
+  }
+  return (src, produced) => hosts.flatMap(({ id, o, t, p, ctx }) => {
+    const data = MODES.TapsForMana.match(s, t, { type: 'TapsForMana', card: src, player: seat, produced }, ctx);
+    if (!data || !conditionHolds(s, t, { ...ctx, trig: data }) || !defined(s, { ...ctx, trig: data }, p.Defined || 'You').includes(playerRef(seat))) return [];
+    return [{ p, chosen: chosenOf(s, { src: id, ctrl: o.ctrl }) }];
+  });
+}
+
+/**
  * A permanent was tapped for mana (106.12). "Whenever … is tapped for mana, add …" is a mana ability itself (605.1b) and
  * resolves at once (605.4a, Forge Static$ True); other such triggers ("Manabarbs deals 1 damage") use the stack (event).
  */
@@ -459,7 +481,10 @@ function stackTrigger(s, p) {
       noteModes(s, sa.src, root, so.modes);
     }
     const tree = so.modes ? modeNodes(face, so.modes) : nodes(face, so.ab);
-    chooseTargets(s, sa, tree, p.ctrl);
+    // 603.5: an optional trigger with targets is declined by choosing none; shortcut: decided when it goes on the stack, not on resolution (same outcome unless the game changes in between)
+    chooseTargets(s, sa, tree, p.ctrl, null, null, so.optional === 'You');
+    if (sa.declined) { s.stack.splice(s.stack.indexOf(so.id), 1); delete s.objs[so.id]; log(s, `${name}: verzichtet`); return; }
+    if (so.optional === 'You' && Object.keys(sa.targets).length) so.optional = null; // chose targets: already decided to use it
     so.targets = sa.targets;
     so.divided = sa.divided;
     crime(s, p.ctrl, Object.values(so.targets).flat());

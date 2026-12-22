@@ -8,6 +8,7 @@ import { valid, defined, amount } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
 import { support } from './forge/registry.js';
 import { hooks as zoneHooks } from './zones.js';
+import { tapBonus } from './triggers.js';
 
 const BASIC = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
 
@@ -117,18 +118,22 @@ export function settlePool(s, seat, ctx, after) {
  */
 export const manaSources = (s, seat, except = [], ctx = null) => readOnly(s, () => sourcesOf(s, seat, except, ctx));
 function sourcesOf(s, seat, except, ctx) {
-  const out = [];
+  const out = [], bonus = tapBonus(s, seat);
   for (const id of s.battlefield) {
     const o = s.objs[id];
     if (o.ctrl !== seat || o.tapped || except.includes(id)) continue;
     if (tapSick(s, o)) continue; // 302.6
     const utility = (def(o.def)?.faces[o.face || 0]?.abilities || []).filter(p => p.AB && p.AB !== 'Mana').length; // keep utility lands (War Room) for their other abilities
-    const src = { id, options: [], pen: [], abil: [], costs: [], utility };
+    const src = { id, options: [], own: [], pen: [], abil: [], costs: [], utility }; // own: what the ability itself makes (options add the bonus below)
     for (const a of manaAbilities(s, o)) {
       if (!a.cost.some(x => x.kind === 'T') || !simpleCost(a.cost) || a.params.InstantSpeed) continue; // "activate only as an instant": not while paying (Lion's Eye Diamond)
       if (a.params.RestrictValid && ctx && !restrictionOk(s, seat, { valid: a.params.RestrictValid, src: id }, ctx)) continue;
       const mana = a.cost.filter(x => x.kind === 'mana').flatMap(x => x.syms);
-      for (const opt of a.opts) { src.options.push(opt); src.pen.push(a.pen); src.abil.push(a.key); src.costs.push(mana); }
+      for (let opt of a.opts) {
+        src.own.push(opt);
+        // 605.1b: "whenever … is tapped for mana, add …" (Utopia Sprawl); only a bonus without a choice (one option) is planned
+        for (const { p, chosen } of bonus(id, opt)) { const b = /^\d*$/.test(p.Amount || '') && produced(s, seat, p, chosen); if (b?.length === 1) opt = [...opt, ...b[0]]; }
+        src.options.push(opt); src.pen.push(a.pen); src.abil.push(a.key); src.costs.push(mana); }
     }
     if (src.options.length) out.push(src);
   }

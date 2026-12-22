@@ -89,13 +89,13 @@ export function Modal({ title, children, close, wide, cls: extra }) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Decisions (core/ask.js): each dialog starts from the engine's default, so confirming right away gives the default; card and player choices start empty (you click what you want).
+// Decisions (core/ask.js): choices start empty, you click what you want (user wish: no preselection anywhere); only what the rules force is set (must attack/block).
 
 const toggle = (sel, r, max) => (sel.some(x => same(x, r)) ? sel.filter(x => !same(x, r)) : max === 1 ? [r] : sel.length < max ? [...sel, r] : sel);
 const Confirm = ({ ok = true, onClick, children }) => html`<button class="primary wide confirm" disabled=${!ok} onClick=${onClick}>${children}</button>`;
 
 function Choose({ v, q, answer }) {
-  const [sel, setSel] = useState(q.min >= q.options.length ? q.options : []); // nothing preselected unless all must be chosen
+  const [sel, setSel] = useState([]);
   const on = r => sel.some(x => same(x, r));
   const players = q.options.filter(isP), objs = q.options.filter(r => !isP(r));
   const reveal = (q.reveal || []).filter(r => !q.options.some(x => same(x, r)));
@@ -109,7 +109,7 @@ function Choose({ v, q, answer }) {
 }
 
 function Modes({ q, answer }) {
-  const [sel, setSel] = useState(q.default || []), [f, setF] = useState('');
+  const [sel, setSel] = useState([]), [f, setF] = useState('');
   const long = q.options.length > 12, shown = q.options.filter(o => sel.includes(o.i) || !f || o.label.toLowerCase().includes(f.toLowerCase())); // e.g. 380 creature types
   return html`${long && html`<input type="search" placeholder="Suchen …" aria-label="Optionen filtern" value=${f} onInput=${e => setF(e.target.value)} />`}
     <div class="actions">${(long && !f ? shown.filter(o => sel.includes(o.i)) : shown).map(o => html`<button class=${sel.includes(o.i) ? 'sel' : ''} onClick=${() => setSel(toggle(sel, o.i, q.max))}><${Text} t=${o.label} /></button>`)}</div>
@@ -145,14 +145,15 @@ function Order({ v, q, answer }) {
     <${Confirm} onClick=${() => answer(list)}>Bestätigen</${Confirm}>`;
 }
 
-/** Mana payment: the engine's plan is preselected; tap other sources to override it. */
+/** Mana payment: tap the sources; one click takes the engine's plan. */
 function Pay({ v, q, answer }) {
-  const [plan, setPlan] = useState(q.plan || []);
+  const [plan, setPlan] = useState([]);
   const pick = (id, opt) => setPlan(plan.some(x => same(x.id, id) && x.opt === opt) ? plan.filter(x => !same(x.id, id)) : [...plan.filter(x => !same(x.id, id)), { id, opt }]);
   const pool = POOL.filter(c => q.pool?.[c]);
   return html`<p>Kosten: <${Cost} cost=${syms(q.cost)} /></p>
     ${pool.length > 0 && html`<p>Manapool: ${pool.map(c => html`<${Sym} s=${c} />${q.pool[c]} `)}</p>`}
-    <p class="muted small">Vorgeschlagen ist die automatische Wahl. Tippe andere Quellen an, um sie zu ändern.</p>
+    <p class="muted small">Tippe die Quellen an, mit denen du bezahlst.</p>
+    ${q.plan?.length > 0 && html`<div class="row"><button onClick=${() => setPlan(q.plan)}>Automatisch wählen</button></div>`}
     <div class="paysrc">${q.sources.map(src => html`<div class="row">
       <span class="grow">${nameOf(v, src.id)}</span>
       ${src.options.map((opt, oi) => html`<button class=${plan.some(x => same(x.id, src.id) && x.opt === oi) ? 'sel' : ''} onClick=${() => pick(src.id, oi)}>

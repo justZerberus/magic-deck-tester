@@ -5681,3 +5681,53 @@ test('blocks: Fractured Identity (NonTargetedController, a copy for each), Great
   const copies = s.battlefield.filter(id => s.objs[id].token && ch(s, s.objs[id]).name === 'Grizzly Bears').map(id => s.objs[id].ctrl).sort();
   assert.deepEqual(copies, [0, 2], 'each player other than its controller gets a copy');
 });
+
+test('user report: the automatic payment counts Utopia Sprawl\'s extra mana (4 lands, one enchanted: 5 mana)', () => {
+  let s = table([{ hand: ['Thragtusk', 'Hill Giant'], battlefield: [...lands('Forest', 4), 'Utopia Sprawl'] }, {}], { step: 'main1' });
+  const sprawl = find(s, 'Utopia Sprawl'), forest = find(s, 'Forest');
+  s.objs[sprawl].attachedTo = forest; s.objs[sprawl].chosen = { color: 'R' };
+  const castable = n => legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, n));
+  assert.ok(castable('Thragtusk') && castable('Hill Giant'), '{4}{G} and {3}{R}: the red comes from the Sprawl');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Hill Giant') }));
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Hill Giant'));
+  assert.ok(s.objs[forest].tapped, 'the enchanted Forest was tapped for it');
+});
+
+test('user report: a "you may … target" trigger can be declined by choosing no target (Soulherder)', () => {
+  const start = () => { let s = table([{ battlefield: ['Soulherder', 'Grizzly Bears'] }, {}], { step: 'main2' }); for (let i = 0; i < 20 && !s.decision; i++) s = pass(s); return s; };
+  let s = start();
+  const bears = find(s, 'Grizzly Bears');
+  assert.equal(s.decision?.ask.min, 0, 'the target choice can stay empty');
+  s = drain(answer(s, []));
+  assert.ok(s.objs[bears]?.zone === 'battlefield', 'declined: the bears were not blinked');
+  s = start();
+  s = answer(s, [bears]);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) { assert.notEqual(s.decision?.ask.kind, 'yesno', 'no second question'); s = s.decision ? answerDefault(s) : pass(s); }
+  assert.ok(!s.objs[bears] || s.objs[bears].zone !== 'battlefield', 'chosen: blinked (new object)');
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Grizzly Bears'));
+});
+
+test('user report: Commander Spock shows the revealed top card even when it can\'t be cast', () => {
+  let seen = null;
+  let s = table([{ hand: ['Commander Spock'], battlefield: [...lands('Forest', 2), ...lands('Plains', 2), ...lands('Island', 2)], library: ['Craw Wurm', 'Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Commander Spock') });
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) {
+    if (s.decision?.ask.kind === 'look') seen = s.decision.ask.options.map(id => ch(s, s.objs[id]).name);
+    s = s.decision ? answerDefault(s) : pass(s);
+  }
+  assert.deepEqual(seen, ['Craw Wurm'], 'mana value 6 > 3 different land names: not castable, but shown');
+});
+
+test('fuzz 58: counters removed as a cost (Geometric Nexus), combat damage to a creature (Thirsting Axe)', () => {
+  let s = table([{ battlefield: ['Geometric Nexus', ...lands('Wastes', 6), 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const nexus = find(s, 'Geometric Nexus');
+  s.objs[nexus].counters = { CHARGE: 4 };
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === nexus)));
+  const construct = s.battlefield.find(id => s.objs[id].token);
+  assert.equal(s.objs[construct]?.counters.P1P1, 4, 'a 0/0 Construct with X +1/+1 counters');
+  const bears = find(s, 'Grizzly Bears'), giant = find(s, 'Hill Giant'), sa = { ctrl: 0, src: bears, svars: {} };
+  thisTurn(s).damage = [[bears, 'p1', true, 2]];
+  assert.ok(valid(s, bears, 'Creature.dealtCombatDamageThisTurn', sa) && !valid(s, bears, 'Creature.dealtCombatDamageThisTurn Creature', sa));
+  thisTurn(s).damage.push([bears, giant, true, 2]);
+  assert.ok(valid(s, bears, 'Creature.dealtCombatDamageThisTurn Creature', sa));
+});
