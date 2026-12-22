@@ -6486,3 +6486,13 @@ test('blocks: RemoveCounterAll + CounterRemoved: a suspended card is cast when a
   assert.ok(find(s, 'Ancestral Vision', 'graveyard'), 'cast for free and resolved');
   assert.equal(s.players[0].hand.length, 3, 'drew three');
 });
+
+test('blocks: trigger ManaExpend (700.14: Wandertale Mentor, once the fourth mana spent on spells this turn is paid)', () => {
+  let s = table([{ hand: ['Divination', 'Lightning Bolt'], battlefield: ['Wandertale Mentor', ...lands('Island', 3), 'Mountain'], library: lands('Island', 4) }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Divination') }));
+  assert.equal(s.objs[find(s, 'Wandertale Mentor')].counters.P1P1 || 0, 0, 'three so far');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  if (s.decision) s = answer(s, ['p1']);
+  s = drain(s);
+  assert.equal(s.objs[find(s, 'Wandertale Mentor')].counters.P1P1, 1, 'expend 4');
+});

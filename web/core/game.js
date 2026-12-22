@@ -1359,6 +1359,11 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   const mana = [...withX(manaOf(parts), x), ...waterbend(s, seat, parts, { src, x, label, sa })];
   const spent = mana.length ? payMana(s, seat, convertMana(s, seat, payCtx(src, spell), mana), tapsSelf(parts) && src != null ? [src] : [], label, payCtx(src, spell)) : null;
   if (spent && spell != null && s.objs[spell]) { const so = s.objs[spell]; so.spent ||= {}; for (const [c, n] of Object.entries(spent)) so.spent[c] = (so.spent[c] || 0) + n; } // "mana spent to cast it"
+  if (spent && spell != null) { // 700.14 expend: mana spent this turn to cast spells, before and after this cost
+    const ex = thisTurn(s).expended ||= {}, before = ex[seat] || 0;
+    ex[seat] = before + Object.values(spent).reduce((a, b) => a + b, 0);
+    if (ex[seat] > before) s.events.push({ type: 'ManaExpend', player: seat, before, after: ex[seat] });
+  }
   const o = src != null ? s.objs[src] : null;
   for (const part of parts) {
     const n = typeof part.n === 'number' || part.kind === 'Unattach' ? part.n : part.n === 'All' && part.kind === 'SubCounter' ? o?.counters?.[part.counter] || 0 : part.n === 'All' ? costChoices(s, seat, part, src ?? spell).length : amount(s, sa, part.n); // "sacrifice all creatures you control" (Soulblast)

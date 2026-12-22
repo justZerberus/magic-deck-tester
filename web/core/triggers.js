@@ -218,6 +218,7 @@ mode('BecomesTarget', ['ValidTarget', 'ValidSource', 'SourceType', 'FirstTime', 
 });
 mode('CounterRemoved', ['ValidCard', 'CounterType', 'NewCounterAmount'], 'CounterRemoved', (s, t, ev, ctx) => // once per counter (ops.js removeCounters)
   v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) && (t.NewCounterAmount == null || +t.NewCounterAmount === ev.left) ? { Card: [ev.card] } : null);
+mode('ManaExpend', ['Amount', 'Player'], 'ManaExpend', (s, t, ev, ctx) => (ev.before < +t.Amount && ev.after >= +t.Amount && v(s, playerRef(ev.player), t.Player, ctx) ? { Player: [playerRef(ev.player)] } : null)); // 700.14 "whenever you expend 4"
 mode('Taps', ['ValidCard'], 'Taps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('Untaps', ['ValidCard'], 'Untaps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('Unattached', ['ValidAttachment', 'ValidObject'], 'Unattached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidAttachment, ctx) && v(s, ev.object, t.ValidObject, ctx) ? { Attach: [ev.attachment], Object: [ev.object], Card: [ev.object] } : null));
