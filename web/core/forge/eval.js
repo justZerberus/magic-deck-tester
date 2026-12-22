@@ -811,7 +811,7 @@ function countBase(s, sa, e) {
   }
   if ((kind === 'Remembered' || kind === 'RememberedLKI') && /^Greatest(CardPower|CardToughness|CardManaCost)$/.test(what)) return Math.max(0, ...(sa.remembered || []).filter(r => !isPlayerRef(r)).map(r => cardStat(s, sa, [r], what.slice(8)))); // Shadowgrange Archfiend
   if ((kind === 'Remembered' || kind === 'RememberedLKI') && what === 'CardTypes') return new Set((sa.remembered || []).map(r => obj(s, r)).filter(Boolean).flatMap(o => view(s, o).types)).size; // "for each card type among them" (Kefka)
-  if (kind === 'Remembered' || kind === 'RememberedLKI') return what === 'Amount' ? (sa.remembered || []).filter(r => !isPlayerRef(r)).length : cardStat(s, sa, sa.remembered || [], what); // Forge: Amount counts cards
+  if (kind === 'Remembered' || kind === 'RememberedLKI') return what === 'Amount' ? (sa.remembered || []).filter(r => !isPlayerRef(r)).length : cardStat(s, sa, sa.remembered || [], what, arg); // Forge: Amount counts cards
   throw new Error(`${kind}$ nicht unterstützt`);
 }
 /** 700.11: how many times a permanent card was put into that player's graveyard from anywhere this turn. */

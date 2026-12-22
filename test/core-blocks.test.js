@@ -7746,3 +7746,16 @@ test('NonChosenPlayer and ActiveZones: Sower of Discord makes the other chosen p
   for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual(s.players.map(p => p.life), [40, 37, 37, 40]);
 });
+
+test('CantAttackUnless RememberingAttacker: Nils taxes each attacker {X}, X = the counters on it', () => {
+  const attack = forests => {
+    let s = table([{ battlefield: ['Grizzly Bears', 'Llanowar Elves', ...lands('Forest', forests)] }, { battlefield: ['Nils, Discipline Enforcer'] }], { step: 'begincombat' });
+    s.objs[find(s, 'Grizzly Bears')].counters = { P1P1: 2 };
+    s = passRound(s);
+    s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }, { id: find(s, 'Llanowar Elves'), target: 'p1' }]);
+    return settle(s);
+  };
+  assert.equal(Object.keys(attack(2).combat.attackers).length, 2, 'Bears {2}, Elves (no counters) free');
+  const one = attack(1);
+  assert.deepEqual(Object.keys(one.combat?.attackers || {}).map(id => ch(one, one.objs[id]).name), ['Llanowar Elves'], "can't pay {2} for the Bears");
+});
