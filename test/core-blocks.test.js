@@ -6319,3 +6319,31 @@ test("blocks: Dig ChangeNum$ All + Optional asks (Explorer's Scope: you may put 
   assert.ok(find(run(true), 'Forest').length !== 0 && run(true).objs[find(run(true), 'Forest')].tapped);
   assert.ok(find(run(false), 'Forest', 'library'), 'declined: stays on top');
 });
+
+test('blocks: valid CanEnchantEquippedBy (Mantle of the Ancients returns Auras and Equipment that fit the enchanted creature)', () => {
+  const s = table([{ battlefield: ['Grizzly Bears', 'Mantle of the Ancients'], graveyard: ['Bonesplitter', 'Rancor', 'Utopia Sprawl'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Mantle of the Ancients')].attachedTo = find(s, 'Grizzly Bears');
+  const sa = { ctrl: 0, src: find(s, 'Mantle of the Ancients'), svars: {} };
+  const ok = n => valid(s, find(s, n, 'graveyard'), 'Card.CanEnchantEquippedBy', sa);
+  assert.ok(ok('Bonesplitter') && ok('Rancor'));
+  assert.ok(!ok('Utopia Sprawl'), 'enchant Forest');
+});
+
+test("blocks: static AssignCombatDamageAsUnblocked (Thorn Elemental may hit the player though blocked)", () => {
+  const run = yes => {
+    let s = table([{ battlefield: ['Thorn Elemental'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+    s.objs[find(s, 'Thorn Elemental')].since = 0;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, 'Thorn Elemental'), target: 'p1' }]);
+    while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, 'Grizzly Bears'), attacker: find(s, 'Thorn Elemental') }]);
+    for (let i = 0; i < 20 && s.turn.step !== 'end'; i++) s = s.decision?.ask.kind === 'yesno' ? answer(s, yes) : s.decision ? answerDefault(s) : pass(s);
+    return s;
+  };
+  let s = run(true);
+  assert.equal(s.players[1].life, 33);
+  assert.ok(find(s, 'Grizzly Bears'), 'the blocker takes nothing');
+  s = run(false);
+  assert.equal(s.players[1].life, 40);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
+});

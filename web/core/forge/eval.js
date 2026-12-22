@@ -61,6 +61,11 @@ const PROPS = {
   manifested: (s, o) => !!o.hidden && !!o.manifested && o.def === '@facedown', cloaked: (s, o) => !!o.hidden && !!o.manifested && o.def === '@facedown-ward',
   IsImprinted: (s, o, c, sa) => (s.objs[sa.src]?.imprinted || []).includes(o.id),
   EffectSource: (s, o, c, sa) => s.objs[sa.src]?.host === o.id,
+  CanEnchantEquippedBy: (s, o, c, sa) => { // "Aura and Equipment cards that could be attached to enchanted creature" (Mantle of the Ancients); shortcut: protection not checked
+    const host = s.objs[s.objs[sa.src]?.attachedTo];
+    if (!host || host.zone !== 'battlefield') return false;
+    return c.subtypes.includes('Equipment') ? is(ch(s, host), 'Creature') : c.subtypes.includes('Aura') && enchantable(s, { ...o, attachedTo: host.id, ctrl: sa.ctrl }, c);
+  },
   CastSaSource: (s, o, c, sa) => o.id === sa.src || (o.card != null && o.card === obj(s, sa.src)?.card), // the spell itself ("other spells you've cast")
   RememberedPlayerCtrl: (s, o, c, sa) => (sa.remembered || []).includes(playerRef(o.ctrl)),
   RememberedPlayerOwn: (s, o, c, sa) => (sa.remembered || []).includes(playerRef(o.owner)),

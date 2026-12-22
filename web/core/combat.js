@@ -49,7 +49,7 @@ function goadTargets(s, id, targets) {
 
 /** The lowest MaxAttackers$/MaxBlockers$ of the AttackRestrict/BlockRestrict statics in play (Silent Arbiter), else Infinity. */
 const most = (s, mode, k) => Math.min(Infinity, ...activeStatics(s, mode).filter(({ st }) => !st.ValidDefender).map(({ st }) => +st[k]).filter(n => n >= 0));
-support('static:MustBlock', 'static:MustBlock.ValidCreature', 'static:AttackRestrict', 'static:AttackRestrict.MaxAttackers', 'static:AttackRestrict.ValidDefender', 'static:BlockRestrict', 'static:BlockRestrict.MaxBlockers', 'static:BlockRestrict.ValidDefender');
+support('static:MustBlock', 'static:MustBlock.ValidCreature', 'static:AttackRestrict', 'static:AttackRestrict.MaxAttackers', 'static:AttackRestrict.ValidDefender', 'static:BlockRestrict', 'static:BlockRestrict.MaxBlockers', 'static:BlockRestrict.ValidDefender', 'static:AssignCombatDamageAsUnblocked', 'static:AssignCombatDamageAsUnblocked.ValidCard', 'static:AssignCombatDamageAsUnblocked.Optional');
 
 /** 508.1: the active player declares attackers. */
 export function declareAttackers(s) {
@@ -240,6 +240,8 @@ export function combatDamage(s, first) {
     const blockers = a.blockers.filter(b => s.objs[b]);
     const trample = hasKw(oc, 'Trample');
     if (!a.blocked) { if (a.target != null) deals.push([id, a.target, power]); continue; } // 510.1a
+    const asUnblocked = activeStatics(s, 'AssignCombatDamageAsUnblocked').find(({ st, sa }) => { try { return valid(s, id, st.ValidCard, sa); } catch { return false; } }); // "you may have it assign its combat damage as though it weren't blocked" (Thorn Elemental)
+    if (asUnblocked && a.target != null && (asUnblocked.st.Optional !== 'True' || ask(s, { seat: o.ctrl, kind: 'yesno', prompt: `${oc.name}: Kampfschaden zuteilen, als wäre sie nicht geblockt?`, default: true }))) { deals.push([id, a.target, power]); continue; }
     if (!blockers.length) { if (trample && a.target != null) deals.push([id, a.target, power]); continue; } // 510.1c, 702.19e
     if (blockers.length === 1 && !trample) { deals.push([id, blockers[0], power]); continue; }
     const need = Object.fromEntries(blockers.map(b => [b, lethal(s, s.objs[b], o)]));
