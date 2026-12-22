@@ -366,6 +366,7 @@ function votesOf(s, seat) {
   const st = playerStatics(s, seat), sum = k => st.reduce((n, x) => n + (+x.st[k] || 0), 0), may = sum('AdditionalOptionalVote');
   return 1 + sum('AdditionalVote') + (may ? ask(s, { seat, kind: 'number', prompt: 'Wie viele zusätzliche Stimmen?', min: 0, max: may, default: may }) : 0);
 }
+support('static:CantBeCopied', 'static:CantBeCopied.ValidCard', 'static:CantBeCopied.EffectZone'); // CopySpellAbility: a spell that says so of itself
 support('static:Continuous.AdditionalVote', 'static:Continuous.AdditionalOptionalVote', 'static:Continuous.AdditionalVillainousChoice');
 
 // 701.38a: each player votes, starting with you and proceeding in turn order (Will of the Council, Council's dilemma)
@@ -809,7 +810,8 @@ effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'
   for (const id of affectedObjects(s, sa, p)) {
     const o = s.objs[id];
     if (o?.zone !== 'stack') continue;
-    if (treeOf(o)[0]?.p.CantCopy === 'True') { log(s, `${o.name || ch(s, o).name} kann nicht kopiert werden`); continue; } // "This ability can't be copied" (Gogo)
+    const cant = treeOf(o)[0]?.p.CantCopy === 'True' || (!o.ability && (def(o.def)?.faces[o.face || 0]?.statics || []).some(st => st.Mode === 'CantBeCopied')); // "This ability can't be copied" (Gogo), "This spell can't be copied" (See Double)
+    if (cant) { log(s, `${o.name || ch(s, o).name} kann nicht kopiert werden`); continue; }
     if (p.CopyForEachCanTarget) { // Zada: a copy for each other such object the spell could target, each copy targeting a different one
       const node = treeOf(o).find(x => x.p.ValidTgts && o.targets?.[x.key]?.length), osa = runtime(s, o);
       if (!node) continue;

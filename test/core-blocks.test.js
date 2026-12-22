@@ -8115,3 +8115,19 @@ test('repl GameLoss ReplaceWith: The Golden Throne is exiled instead and your li
   assert.equal(s.players[0].life, 1);
   assert.ok(find(s, 'The Golden Throne', 'exile'));
 });
+
+test('static CantBeCopied: Reverberate cannot copy See Double', () => {
+  let s = table([{ hand: ['Lightning Bolt', 'See Double', 'Reverberate'], battlefield: lands('Island', 4).concat(lands('Mountain', 3)) }, {}], { step: 'main1' });
+  const cast = (name, tgt) => {
+    s = act(s, 0, { type: 'cast', id: find(s, name, 'hand') });
+    for (let i = 0; i < 4 && s.decision; i++) s = s.decision.ask.kind === 'mode' ? answer(s, [0]) : s.decision.ask.options?.includes(tgt) ? answer(s, [tgt]) : answerDefault(s);
+  };
+  cast('Lightning Bolt', 'p1');
+  const bolt = s.stack[0];
+  cast('See Double', bolt);
+  const sd = s.stack.at(-1);
+  cast('Reverberate', sd);
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.log.some(l => /kann nicht kopiert werden/.test(l)));
+  assert.equal(s.players[1].life, 34, 'the Bolt and one copy of it');
+});
