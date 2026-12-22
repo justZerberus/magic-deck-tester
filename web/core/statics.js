@@ -341,6 +341,7 @@ export function convertMana(s, seat, ctx, mana) {
   const conv = activeStatics(s, 'ManaConvert').filter(({ st, sa }) => (!st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa))
     && (!st.ValidCard || (what != null && valid(s, what, st.ValidCard, sa))) && (!st.ValidSA || st.ValidSA.split(',').includes(kind))).flatMap(x => x.st.ManaConversion.split(' '))
     // "… has all activated abilities of … You may spend mana as though it were mana of any color to activate those abilities" (Drana and Linvala)
+    .concat(obj(s, what)?.manaConversion?.split(' ') || []) // a Play effect's conversion, on the spell (misc.js convWhile)
     .concat(kind === 'Activated' ? activeStatics(s, 'Continuous').filter(x => x.st.ManaConversion && x.st.GainsAbilitiesOf && x.src.id === what).flatMap(x => x.st.ManaConversion.split(' ')) : []); // shortcut: all its activated abilities, not only the gained ones; fine while such a card has none of its own
   if (!conv.length) return mana;
   const from = conv.map(c => c.match(/^(\w+)->(AnyColor|AnyType)$/)).filter(Boolean), only = conv.map(c => c.match(/^non(\w+)<-C$/)?.[1]).find(Boolean);

@@ -7377,3 +7377,17 @@ test('RepeatTypesFrom + ImprintRevealed: Atraxa, Grand Unifier takes one card of
   assert.equal(s.players[0].library.length, 5, 'the rest on the bottom');
   assert.equal(s.objs[s.players[0].library[0]].def, 'plains', 'the 11th card stays on top');
 });
+
+test('Play ManaConversion: Tinybones casts a permanent card from the damaged player\'s graveyard with mana of any type', () => {
+  let s = table([{ battlefield: ['Tinybones, the Pickpocket', 'Plains', 'Plains'] }, { graveyard: ['Kird Ape'] }], { step: 'main1' });
+  s.objs[find(s, 'Tinybones, the Pickpocket')].since = -5;
+  for (let i = 0; i < 6 && s.decision?.ask.kind !== 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Tinybones, the Pickpocket'), target: 'p1' }]);
+  for (let i = 0; i < 30 && s.turn.step !== 'main2'; i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.kind === 'choose' && q.options.includes(find(s, 'Kird Ape')) ? answer(s, [find(s, 'Kird Ape')]) : q.kind === 'yesno' ? answer(s, true) : answerDefault(s);
+  }
+  const ape = s.battlefield.find(id => s.objs[id].def === 'kird ape');
+  assert.ok(ape != null, 'the red Kird Ape cast with Plains mana');
+  assert.equal(s.objs[ape].ctrl, 0);
+});

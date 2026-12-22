@@ -603,6 +603,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   let face = def(o.def).faces[opt.face];
   const down = opt.alt && kwAltCosts(face.keywords).find(a => a.alt === opt.alt)?.faceDown ? (opt.alt === 'Disguise' ? '@facedown-ward' : '@facedown') : undefined; // 702.37c
   const sp = Object.assign(move(s, o.id, 'stack', { ctrl: seat, face: opt.face, faceDown: down }), extra); // 601.2a
+  if (o.manaConversion) sp.manaConversion = o.manaConversion; // Tinybones: mana of any type for this spell
   if (down) face = def(sp.def).faces[0];
   if (s.turn.active === seat && (s.turn.step === 'main1' || s.turn.step === 'main2')) sp.mainPhase = true; // "if you cast it during your main phase"
   Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });
