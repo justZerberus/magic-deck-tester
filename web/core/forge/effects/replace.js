@@ -8,6 +8,7 @@ import { isPlayerRef, seatOf } from '../../ops.js';
 effect('ReplaceEffect', ['VarName', 'VarValue', 'VarType'], (s, sa, p) => {
   if (sa.replacingLife && (p.VarName === 'LifeGained' || p.VarName === 'Amount')) { sa.replacingLife.n = Math.max(0, amount(s, sa, p.VarValue)); sa.replacingLife.updated = true; return; } // GainLife, LifeReduced
   if (sa.replacingNumber && (p.VarName === 'Number' || p.VarName === 'Num')) { sa.replacingNumber.n = Math.max(0, amount(s, sa, p.VarValue)); return; } // Mill, Proliferate
+  if (sa.replacingNumber && p.VarName === 'Ignore') { sa.replacingNumber.ignore = Math.max(0, amount(s, sa, p.VarValue)); return; } // RollDice: ignore the lowest rolls
   const d = sa.replacing;
   if (!d) throw new Error('ReplaceEffect nur für Schaden und Leben unterstützt');
   if (p.VarName === 'DamageAmount') d.n = Math.max(0, amount(s, sa, p.VarValue));

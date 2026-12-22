@@ -734,6 +734,7 @@ function countBase(s, sa, e) {
   if (kind === 'TriggerCount') return sa.trig?.[what] ?? 0;
   if (kind === 'ReplaceCount' && what === 'DamageAmount') return sa.replacing?.n ?? 0;
   if (kind === 'ReplaceCount' && what === 'CounterNum') return sa.replacingCounters?.n ?? 0;
+  if (kind === 'ReplaceCount' && what === 'Ignore') return sa.replacingNumber?.ignore ?? 0; // dice to ignore (Barbarian Class)
   if (kind === 'ReplaceCount' && (what === 'Number' || what === 'Num')) return sa.replacingNumber?.n ?? sa.replacingDraw?.n ?? 0; // DrawCards: how many would be drawn (Quantum Riddler)
   if (kind === 'ReplaceCount' && (what === 'LifeGained' || (what === 'Amount' && sa.replacingLife))) return sa.replacingLife?.n ?? 0;
   if (PLAYER_NUMS[what] && PLAYER_REFS.includes(kind)) { // "TriggeredTarget$LifeLostThisTurn", "TargetedPlayer$DamageThisTurn": summed over those players

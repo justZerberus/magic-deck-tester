@@ -540,13 +540,15 @@ effect('Clash', ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'], (s,
 });
 
 /** 706: roll dice; the result (natural result plus modifiers, 706.2) picks a line of the results table (706.3a). */
-effect('RollDice', ['Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'ResultSVar', 'Defined', 'SubsForEach', 'IgnoreLower', 'EvenOddResults'], (s, sa, p) => {
+effect('RollDice', ['Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'ResultSVar', 'Defined', 'SubsForEach', 'IgnoreLower', 'EvenOddResults', 'MaxRollsResults', 'ChosenSVar', 'OtherSVar', 'RememberHighestPlayer'], (s, sa, p) => {
   const sides = amount(s, sa, p.Sides ?? 6), n = amount(s, sa, p.Amount ?? 1), mod = amount(s, sa, p.Modifier ?? 0);
   const table = (p.ResultSubAbilities || '').split(',').filter(Boolean).map(x => x.trim().split(':'));
   const inRange = (k, r) => { const [a, b = a] = k.split('-'); return +a <= r && r <= +b; };
   const run = r => { const hit = table.find(([k]) => k !== 'Else' && inRange(k, r)) || table.find(([k]) => k === 'Else'); if (hit) runWith(s, sa, hit[1]); };
+  const totals = [];
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
-    const all = Array.from({ length: n }, () => 1 + int(s, sides)), low = [...all].sort((a, b) => a - b).slice(0, +(p.IgnoreLower || 0));
+    const more = { ignore: +(p.IgnoreLower || 0) }, k = zoneHooks.replacingNumber?.(s, 'RollDice', seat, n, more) ?? n; // 614.1: "roll that many dice plus one and ignore the lowest roll" (Barbarian Class)
+    const all = Array.from({ length: k }, () => 1 + int(s, sides)), low = [...all].sort((a, b) => a - b).slice(0, more.ignore);
     const rolls = all.filter(r => { const i = low.indexOf(r); return i < 0 || (low.splice(i, 1), false); }), total = rolls.reduce((a, b) => a + b, mod); // 706.6: an ignored roll never happened
     log(s, `${s.players[seat].name} würfelt (W${sides}): ${all.join(' + ')}${rolls.length < n ? `, zählt: ${rolls.join(' + ')}` : ''}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}` : ''}${rolls.length > 1 || mod ? ` = ${total}` : ''}`);
     // shortcut: a modifier counts toward a single die's result only; with several dice the triggers see natural results
@@ -554,8 +556,15 @@ effect('RollDice', ['Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'Result
     s.events.push({ type: 'RolledDieOnce', player: seat, result: total });
     if (p.ResultSVar) sa.svars = { ...sa.svars, [p.ResultSVar]: String(total) };
     if (p.EvenOddResults) sa.svars = { ...sa.svars, EvenResults: String(rolls.filter(r => r % 2 === 0).length), OddResults: String(rolls.filter(r => r % 2).length) }; // "for each odd result …" (Clown Car)
+    if (p.MaxRollsResults) sa.svars = { ...sa.svars, MaxRolls: String(rolls.filter(r => r === sides).length) }; // "if you rolled 6 on seven dice" (Luck Bobblehead)
+    if (p.ChosenSVar) { // "roll two d12 and choose one result" (Reckless Endeavor): the other result(s) go to OtherSVar$
+      const [i] = rolls.length > 1 ? ask(s, { seat, kind: 'mode', prompt: 'Welches Ergebnis wählen?', options: rolls.map((r, j) => ({ i: j, label: String(r) })), min: 1, max: 1, default: [rolls.indexOf(Math.max(...rolls))] }) : [0];
+      sa.svars = { ...sa.svars, [p.ChosenSVar]: String(rolls[i] ?? 0), ...(p.OtherSVar && { [p.OtherSVar]: String(rolls.reduce((a, r, j) => a + (j === i ? 0 : r), 0)) }) };
+    }
+    totals.push([seat, total]);
     if (p.SubsForEach) rolls.forEach(run); else run(total);
   }
+  if (p.RememberHighestPlayer) { const top = Math.max(...totals.map(([, t]) => t)); sa.remembered.push(...totals.filter(([, t]) => t === top).map(([seat]) => playerRef(seat))); } // Chaos Dragon
 });
 
 /** 705: flip coins. Calling heads or tails is no real choice (either call wins half the time), so the engine draws win or loss directly (705.2). */

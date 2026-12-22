@@ -358,8 +358,8 @@ support('repl:ProduceMana', ...['ActiveZones', 'ValidActivator', 'ValidCard', 'M
  * 614.1: a number about to be used for seat's event ('Mill': cards milled, 'Proliferate': times): the new number ("mill twice that many",
  * "proliferate twice instead"). Each applicable effect once, in the order the player chooses (616.1).
  */
-hooks.replacingNumber = (s, event, seat, n) => guard(s, { def: null }, () => {
-  const d = { seat, n }, done = new Set(), ref = playerRef(seat);
+hooks.replacingNumber = (s, event, seat, n, more = {}) => guard(s, { def: null }, () => {
+  const d = Object.assign(more, { seat, n }), done = new Set(), ref = playerRef(seat);
   const applies = c => { const sa = sourceSa(s, c); return (!c.r.ValidPlayer || valid(s, ref, c.r.ValidPlayer, sa)) && conditionsHold(s, sa, c.r); };
   while (d.n > 0) {
     const list = candidates(s, null, event).filter(c => !done.has(c.k) && !applied.has(c.k) && (guard(s, c.src, () => applies(c)) || (done.add(c.k), false)));
@@ -370,7 +370,7 @@ hooks.replacingNumber = (s, event, seat, n) => guard(s, { def: null }, () => {
   }
   return d.n;
 }) ?? n;
-support(...['Mill', 'Proliferate', 'Scry'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith'].map(p => `repl:${e}.${p}`)]), 'count:ReplaceCount.Number', 'count:ReplaceCount.Num');
+support(...['Mill', 'Proliferate', 'Scry', 'RollDice'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith'].map(p => `repl:${e}.${p}`)]), 'count:ReplaceCount.Number', 'count:ReplaceCount.Num', 'count:ReplaceCount.Ignore');
 
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */
 export function cantUntap(s, o) {

@@ -7151,3 +7151,40 @@ test('CopyForEachCanTarget, IsSingleTarget: Zada copies Giant Growth for each ot
   for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual(['Zada, Hedron Grinder', 'Grizzly Bears', 'Ornithopter', 'Hill Giant'].map(n => ch(s, s.objs[find(s, n)]).p), [6, 5, 3, 3], 'each of yours +3/+3, not the opponent\'s');
 });
+
+test('dice: Barbarian Class rolls one more and ignores the lowest; Reckless Endeavor chooses one result (ChosenSVar/OtherSVar)', () => {
+  let s = table([{ battlefield: ['Barbarian Class', ...lands('Mountain', 7)], hand: ['Reckless Endeavor'] }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Reckless Endeavor') });
+  let picked;
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q?.prompt === 'Welches Ergebnis wählen?') { picked = q.options.map(o => +o.label); s = answer(s, [0]); } else s = q ? answerDefault(s) : pass(s);
+  }
+  const line = s.log.find(l => /würfelt \(W12\)/.test(l));
+  assert.equal(line.split(':')[1].split(',')[0].split('+').length, 3, `three dice rolled: ${line}`);
+  assert.equal(picked.length, 2, 'two results count');
+  const wurm = s.objs[find(s, 'Craw Wurm')];
+  assert.equal(wurm?.zone === 'battlefield' ? wurm.damage : 6, wurm?.zone === 'battlefield' ? picked[0] : 6, 'damage = the chosen result');
+  assert.equal(all(s, 'Treasure').length, picked[1], 'treasures = the other result');
+});
+
+test('dice: Chaos Dragon remembers the highest rollers; Luck Bobblehead counts sixes (MaxRollsResults)', () => {
+  let s = table([{ battlefield: ['Chaos Dragon'] }, {}, {}], { step: 'main1' });
+  const dragon = find(s, 'Chaos Dragon');
+  s.objs[dragon].since = -5;
+  for (let i = 0; i < 10 && s.turn.step !== 'begincombat'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  for (let i = 0; i < 10 && s.decision?.ask.kind !== 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  const rolls = s.log.filter(l => /würfelt \(W20\)/.test(l)).map(l => +l.split(': ')[1]);
+  assert.equal(rolls.length, 3, 'each player rolls');
+  {
+    const top = Math.max(...rolls), blocked = rolls.map((r, i) => r === top && i > 0 ? `p${i}` : null).filter(Boolean);
+    const offered = s.decision.ask.options.find(o => o.id === dragon)?.targets || [];
+    assert.ok(blocked.every(r => !offered.includes(r)), 'cannot attack the opponents with the highest roll');
+  }
+  s = table([{ battlefield: ['Luck Bobblehead', 'Mountain'] }, {}], { step: 'main1' });
+  const a = legalActions(s, 0).filter(x => x.type === 'activate' && x.id === find(s, 'Luck Bobblehead')).find(x => !x.mana);
+  assert.ok(a, 'the roll ability is offered');
+  s = act(s, 0, a);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.log.some(l => /würfelt \(W6\)/.test(l)) && !s.over, 'one die (one Bobblehead): no win');
+});
