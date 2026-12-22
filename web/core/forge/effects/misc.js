@@ -17,14 +17,14 @@ import { support } from '../registry.js';
 
 // --- Animate ------------------------------------------------------------------------------------------------------
 const ANIMATE = ['Power', 'Toughness', 'Types', 'Colors', 'OverwriteColors', 'Keywords', 'RemoveKeywords', 'RemoveAllAbilities', 'OverwriteTypes',
-  'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveLandTypes', 'RemoveTypes', 'CantHaveKeyword', 'LeaveBattlefield', 'Duration', 'Triggers', 'Abilities', 'AtEOT', 'AddAllCreatureTypes', 'Replacements', 'staticAbilities'];
+  'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveLandTypes', 'RemoveTypes', 'CantHaveKeyword', 'LeaveBattlefield', 'Duration', 'Triggers', 'Abilities', 'AtEOT', 'AddAllCreatureTypes', 'Replacements', 'staticAbilities', 'Name'];
 /** Animate params -> layer modification (Power/Toughness set the base, 7b). */
 function animateMod(s, sa, p) {
   return modOf(s, sa, {
     SetPower: p.Power, SetToughness: p.Toughness, AddType: p.Types, AddKeyword: p.Keywords, RemoveKeyword: p.RemoveKeywords, CantHaveKeyword: p.CantHaveKeyword,
     RemoveAllAbilities: p.RemoveAllAbilities, RemoveCardTypes: p.OverwriteTypes === 'True' ? 'True' : p.RemoveCardTypes, RemoveCreatureTypes: p.RemoveCreatureTypes, RemoveLandTypes: p.RemoveLandTypes, RemoveType: p.RemoveTypes,
     [p.OverwriteColors === 'True' ? 'SetColor' : 'AddColor']: p.Colors, AddTrigger: p.Triggers?.replace(/\s*,\s*/g, ' & '), AddReplacementEffect: p.Replacements?.replace(/\s*,\s*/g, ' & '),
-    AddAbility: p.Abilities?.replace(/\s*,\s*/g, ' & '), AddAllCreatureTypes: p.AddAllCreatureTypes,
+    AddAbility: p.Abilities?.replace(/\s*,\s*/g, ' & '), AddAllCreatureTypes: p.AddAllCreatureTypes, SetName: p.Name,
   });
 }
 function animate(s, sa, p, ids) {
@@ -33,7 +33,10 @@ function animate(s, sa, p, ids) {
   if (p.LeaveBattlefield === 'Exile') for (const id of ids) s.objs[id].exileOnLeave = true; // "exile it if it would leave the battlefield" (Whip of Erebos)
   atEOT(s, sa, p.AtEOT, ids);
 }
-effect('Animate', ['Defined', 'RememberAnimated', ...ANIMATE], (s, sa, p) => { const ids = affectedObjects(s, sa, p, 'Self'); animate(s, sa, p, ids); if (p.RememberAnimated) sa.remembered.push(...ids.filter(id => s.objs[id]?.zone === 'battlefield')); }); // Rise and Shine
+effect('Animate', ['Defined', 'RememberAnimated', 'Optional', 'OptionQuestion', ...ANIMATE], (s, sa, p) => {
+  const ids = affectedObjects(s, sa, p, 'Self');
+  if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: (p.OptionQuestion || 'Ausführen?').replace('TARGETS', ids.map(id => ch(s, s.objs[id]).name).join(', ')), default: true })) return; // The Irencrag
+  animate(s, sa, p, ids); if (p.RememberAnimated) sa.remembered.push(...ids.filter(id => s.objs[id]?.zone === 'battlefield')); }); // Rise and Shine
 effect('AnimateAll', ['ValidCards', 'Defined', ...ANIMATE], (s, sa, p) => animate(s, sa, p, allValid(s, sa, p)));
 
 // --- Effect: an object in the command zone that carries static abilities (Forge "Effect") ----------------------------

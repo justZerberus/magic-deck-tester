@@ -166,10 +166,11 @@ function computeStatics(s, mode) {
   busy++;
   try {
     const out = [], granted = new Map(); // Animate staticAbilities$: "becomes a creature with 'during your turn, it has first strike'" (Restless Spire)
-    for (const e of s.effects) if (e.addStatic) for (const id of e.ids || []) granted.set(id, [...(granted.get(id) || []), ...e.addStatic]); // shortcut: the svars it reads come from the object itself, enough for the cards that animate themselves
+    for (const e of s.effects) if (e.addStatic) for (const id of e.ids || []) granted.set(id, [...(granted.get(id) || []), ...e.addStatic]);
+    const stripped = new Set(s.effects.filter(e => e.mod?.RemoveAllAbilities).flatMap(e => e.ids || [])); // 613.1f: "loses all abilities" by an effect; shortcut: statics granted by effects stay, whatever their timestamp // shortcut: the svars it reads come from the object itself, enough for the cards that animate themselves
     for (const id of [...s.battlefield, ...s.command]) {
       const o = s.objs[id], f = def(o.def)?.faces[o.face || 0];
-      for (const st of o.statics || (f ? [...f.statics, ...classStatics(f), ...[...(o.copyMod?.AddStatic || []), ...(granted.get(id) || [])].map(x => svarParams(x)).filter(Boolean)] : [])) { // effect objects (Forge "Effect") carry their own statics
+      for (const st of o.statics || (f ? [...(stripped.has(id) ? [] : [...f.statics, ...classStatics(f), ...(o.copyMod?.AddStatic || []).map(x => svarParams(x)).filter(Boolean)]), ...(granted.get(id) || []).map(x => svarParams(x)).filter(Boolean)] : [])) { // effect objects (Forge "Effect") carry their own statics
         if (st.Mode !== mode && !st.Mode?.split(',').includes(mode)) continue; // "CantAttack,CantBlock"
         const zone = st.EffectZone || 'Battlefield';
         if (!o.effect && (o.zone === 'command' ? !['Command', 'All'].includes(zone) : !['Battlefield', 'All'].includes(zone))) continue;

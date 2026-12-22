@@ -8304,3 +8304,25 @@ test('ReduceCost ValidSpell Static.Plotting: Doc Aurlock makes plotting cost {2}
   let t = table([{ hand: ['Brimstone Roundup'], battlefield: ['Mountain'] }, {}], { step: 'main1' });
   assert.ok(!legalActions(t, 0).some(a => a.type === 'plot'), 'without Doc Aurlock: not enough mana');
 });
+
+test('Animate Optional/Name, RemoveAllAbilities with staticAbilities: The Irencrag becomes Everflame and its equip bonus works', () => {
+  let s = table([{ hand: ['Isamaru, Hound of Konda'], battlefield: ['The Irencrag', 'Plains', ...lands('Mountain', 3)] }, {}], { step: 'main1' });
+  const ic = find(s, 'The Irencrag');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Isamaru, Hound of Konda', 'hand') });
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  const c = ch(s, s.objs[ic]);
+  assert.equal(c.name, "Everflame, Heroes' Legacy");
+  assert.ok(c.subtypes.includes('Equipment') && !c.types.includes('Land'));
+  s.objs[ic].attachedTo = find(s, 'Isamaru, Hound of Konda');
+  assert.equal(ch(s, s.objs[find(s, 'Isamaru, Hound of Konda')]).p, 5);
+});
+
+test('613.1f: a creature that loses all abilities by an effect (Turn to Frog) loses its static abilities too', () => {
+  let s = table([{ hand: ['Turn to Frog'], battlefield: lands('Island', 2) }, { battlefield: ['Benalish Marshal', 'Grizzly Bears'] }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears');
+  assert.equal(ch(s, s.objs[gb]).p, 3);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Turn to Frog', 'hand') });
+  if (s.decision) s = answer(s, [find(s, 'Benalish Marshal')]);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(ch(s, s.objs[gb]).p, 2);
+});
