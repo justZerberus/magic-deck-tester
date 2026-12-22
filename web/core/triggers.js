@@ -103,6 +103,7 @@ mode('RolledDie', ['ValidPlayer', 'ValidResult', 'ValidSides', 'Natural'], 'Roll
 mode('RolledDieOnce', ['ValidPlayer'], 'RolledDieOnce', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], Result: ev.result } : null));
 mode('FlippedCoin', ['ValidPlayer', 'ValidResult'], 'FlippedCoin', (s, t, ev, ctx) =>
   v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.ValidResult || t.ValidResult === ev.result) ? { Player: [playerRef(ev.player)] } : null);
+mode('Transformed', ['ValidCard'], 'Transformed', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null)); // 701.27f "whenever this transforms into …"
 mode('Clashed', ['ValidPlayer', 'Won'], 'Clashed', (s, t, ev, ctx) => v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (t.Won == null || (t.Won === 'True') === ev.won) ? { Player: [playerRef(ev.player)] } : null); // 701.30
 mode('FlippedCoinOnce', ['ValidPlayer'], 'FlippedCoinOnce', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
 mode('AttackerUnblockedOnce', ['ValidAttackingPlayer', 'ValidDefenders'], 'AttackerUnblockedOnce', (s, t, ev, ctx) =>
@@ -121,7 +122,8 @@ mode('AbilityCast', ['ValidCard', 'ValidActivatingPlayer', 'TargetsValid', 'Vali
     ? { Card: [ev.source], SpellAbility: [ev.ability], Activator: [playerRef(ev.player)] } : null);
 mode('DamageDone', ['ValidSource', 'ValidTarget', 'CombatDamage', 'DamageAmount'], 'DamageDone', (s, t, ev, ctx) => {
   if (t.CombatDamage === 'True' && !ev.combat) return null;
-  if (t.DamageAmount && !CMP[t.DamageAmount.slice(0, 2)](ev.amount, amount(s, ctx, t.DamageAmount.slice(2)))) return null; // "deals 5 or more damage"
+  const tough = () => { const o = !isPlayerRef(ev.target) && obj(s, ev.target); return o ? (o.lki ? o : ch(s, o)).t ?? 0 : NaN; }; // "damage equal to that creature's toughness" (Taii Wakeen)
+  if (t.DamageAmount && !CMP[t.DamageAmount.slice(0, 2)](ev.amount, t.DamageAmount.slice(2) === 'TargetToughness' ? tough() : amount(s, ctx, t.DamageAmount.slice(2)))) return null; // "deals 5 or more damage"
   if (t.CombatDamage === 'False' && ev.combat) return null;
   if (!v(s, ev.source, t.ValidSource, ctx) || !v(s, ev.target, t.ValidTarget, ctx)) return null;
   return { Source: [ev.source], SourceLKICopy: [ev.source], Target: [ev.target], Card: [ev.source], DamageAmount: ev.amount, Amount: ev.amount };

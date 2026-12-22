@@ -5975,3 +5975,20 @@ test('blocks: static MustBlock (Iron Golem blocks each combat if able: forced by
   assert.deepEqual(s.decision.ask.default.map(x => x.id), [find(s, 'Iron Golem')]);
   assert.throws(() => answer(s, []), /muss blocken/);
 });
+
+test('blocks: trigger Transformed (701.27f): Afflicted Deserter transforms into Werewolf Ransacker, which may destroy an artifact', () => {
+  let s = table([{ battlefield: ['Afflicted Deserter'] }, { battlefield: ['Sol Ring'] }], { step: 'main1' });
+  const wolf = find(s, 'Afflicted Deserter');
+  for (let i = 0; i < 80 && !s.players[1].graveyard.length; i++) s = s.decision ? answerDefault(s) : pass(s); // no spells this turn: it transforms in the next upkeep
+  assert.equal(ch(s, s.objs[wolf]).name, 'Werewolf Ransacker');
+  assert.ok(find(s, 'Sol Ring', 'graveyard'), 'destroyed by the transform trigger');
+});
+
+test("fuzz 63: DamageDone DamageAmount$ EQTargetToughness (Taii Wakeen: noncombat damage equal to the creature's toughness draws)", () => {
+  let s = table([{ battlefield: ['Taii Wakeen, Perfect Shot', 'Mountain'], hand: ['Shock'], library: ['Island'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const hand = s.players[0].hand.length;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Shock') });
+  if (s.decision) s = answer(s, [find(s, 'Grizzly Bears')]);
+  s = drain(s);
+  assert.equal(s.players[0].hand.length, hand, '2 damage to a 2/2: Shock left, a card came in');
+});
