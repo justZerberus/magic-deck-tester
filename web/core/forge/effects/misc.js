@@ -926,10 +926,11 @@ effect('Meld', ['Name', 'Primary', 'Secondary', 'SecondaryType', 'Tapped', 'Atta
 });
 support('mode:Meld');
 
-effect('SetState', ['Defined', 'Mode', 'Optional'], (s, sa, p) => {
+effect('SetState', ['Defined', 'Mode', 'Optional', 'Choices', 'ChoiceTitle'], (s, sa, p) => {
   if (!['Transform', 'TurnFaceDown', 'TurnFaceUp'].includes(p.Mode)) throw new Error(`SetState ${p.Mode} nicht unterstützt`);
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: { Transform: 'Verwandeln?', TurnFaceDown: 'Verdecken?', TurnFaceUp: 'Aufdecken?' }[p.Mode], default: true })) return; // "you may transform it"
-  for (const id of affectedObjects(s, sa, p)) {
+  const opts = p.Choices && s.battlefield.filter(id => valid(s, id, p.Choices, sa)); // "turn a face-down creature you control face up" (Ugin's Mastery)
+  for (const id of opts ? (opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: p.ChoiceTitle || 'Wählen', options: opts, min: 1, max: 1, default: [opts[0]] }) : []) : affectedObjects(s, sa, p)) {
     const o = s.objs[id];
     if (o?.zone !== 'battlefield') continue;
     if (p.Mode === 'TurnFaceDown') { // 708.2a: a 2/2 without name or text; same object, counters and attachments stay

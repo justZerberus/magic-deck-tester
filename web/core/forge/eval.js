@@ -410,6 +410,7 @@ function triggered(s, sa, d) {
 function definedOne(s, sa, d) {
   if (d.startsWith('Spawner>') && sa.trig?.spawner) return definedOne(s, { ...sa, trig: sa.trig.spawner }, d.slice(8)); // a delayed trigger: the trigger that made it
   if (d.startsWith('Spawner>')) d = d.slice(8); // an immediate trigger keeps its spawner's trigger data (ImmediateTrigger)
+  if (/^\.\w+,/.test(d)) return [...new Set(d.split(',').flatMap(x => definedOne(s, sa, x.startsWith('.') ? `Player${x}` : x)))]; // ".Chosen,You": the chosen player and you (Sylvan Offering)
   const tg = sa.targetsFor?.() || [];
   if (d.startsWith('Triggered') && d !== 'TriggeredSpellAbilityTargets') { const r = triggered(s, sa, d); if (r) return r; }
   const own = d.match(/^(Remembered|Targeted|Self|Card|Enchanted|Equipped|ParentTarget|ParentTargeted|Imprinted|OriginalHost)(Controller|Owner)$/);

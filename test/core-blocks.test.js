@@ -7986,3 +7986,39 @@ test("ChangesZone ExcludedDestinations: Mathas's bounty effect ends when the cre
   for (let i = 0; i < 8 && (s.decision || s.stack.length || s.events.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(!s.command.some(id => s.objs[id].effect), 'returned to hand: the effect is exiled');
 });
+
+test('TargetsWithEqualToughness: V.A.T.S. destroys only creatures with the same toughness', () => {
+  let s = table([{ hand: ['V.A.T.S.'], battlefield: lands('Swamp', 4) }, { battlefield: ['Grizzly Bears', 'Llanowar Elves', 'Runeclaw Bear'] }], { step: 'main1' });
+  const [gb, le, rb] = ['Grizzly Bears', 'Llanowar Elves', 'Runeclaw Bear'].map(n => find(s, n));
+  s = act(s, 0, { type: 'cast', id: find(s, 'V.A.T.S.', 'hand') });
+  assert.equal(s.decision.ask.kind, 'choose');
+  assert.throws(() => answer(s, [gb, le]), /gleiche Widerstandskraft/);
+  s = answer(s, [gb, rb]);
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard') && find(s, 'Runeclaw Bear', 'graveyard') && find(s, 'Llanowar Elves'));
+});
+
+test("SetState Choices: Ugin's Mastery turns a face-down creature face up when you attack with total power 6 or more", () => {
+  let s = table([{ hand: ['Exalted Angel'], battlefield: ["Ugin's Mastery", 'Craw Wurm', ...lands('Plains', 3)] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Morph'));
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const fd = s.battlefield.find(id => s.objs[id].hidden && def(s.objs[id].hidden.def).name === 'Exalted Angel'), wurm = find(s, 'Craw Wurm');
+  s.objs[wurm].since = -5;
+  s.turn.step = 'begincombat';
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: wurm, target: 'p1' }]);
+  assert.equal(s.battlefield.filter(id => s.objs[id].hidden).length, 2, 'casting the colorless morph also manifested a card');
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision?.ask.options?.includes(fd) ? answer(s, [fd]) : s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!s.objs[fd].hidden && ch(s, s.objs[fd]).name === 'Exalted Angel', 'the chosen one is turned face up');
+});
+
+test('Defined ".Chosen,You": Sylvan Offering gives you and the chosen opponent an X/X Treefolk and X Elves', () => {
+  let s = table([{ hand: ['Sylvan Offering'], battlefield: lands('Forest', 3) }, {}, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Sylvan Offering', 'hand') });
+  if (s.decision?.ask.kind === 'number') s = answer(s, 2);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision?.ask.options?.includes('p2') ? answer(s, ['p2']) : s.decision ? answerDefault(s) : pass(s);
+  const tokens = seat => s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === seat).map(id => ch(s, s.objs[id]).p).sort();
+  assert.deepEqual(tokens(0), [1, 1, 2]);
+  assert.deepEqual(tokens(2), [1, 1, 2], 'the chosen opponent');
+  assert.deepEqual(tokens(1), []);
+});
