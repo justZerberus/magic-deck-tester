@@ -6004,3 +6004,9 @@ test("blocks: ChooseCard DefinedCards$ Targeted (Barrin's Spite: their controlle
   s = drain(answer(s, [giant]));
   assert.ok(find(s, 'Hill Giant', 'graveyard') && find(s, 'Grizzly Bears', 'hand'));
 });
+
+test('blocks: MayPlayPlayer$ Player (Aluren: any player casts creatures with mana value 3 or less for free)', () => {
+  const s = table([{ battlefield: ['Aluren'] }, { hand: ['Grizzly Bears', 'Hill Giant'] }], { step: 'main1', active: 1 });
+  const casts = legalActions(s, 1).filter(a => a.type === 'cast').map(a => s.objs[a.id].def);
+  assert.deepEqual(casts, ['grizzly bears'], "the opponent may use it too, the Giant's 4 is too much");
+});

@@ -400,7 +400,8 @@ export function altCostUsable(s, seat, id, st) {
 // MayPlayDontGrantZonePermissions$ (dontGrant): only changes the cost of a spell castable from its zone anyway ("you may pay {0} rather than …")
 export function playPermission(s, seat, id, active = activeStatics(s, 'Continuous'), dontGrant = false) {
   const zone = s.objs[id]?.zone, used = thisTurn(s).mayPlayed || {};
-  return [...active, ...ownStatics(s, id, 'Continuous')].find(x => x.st.MayPlay === 'True' && x.sa.ctrl === seat && (x.st.MayPlayDontGrantZonePermissions === 'True') === dontGrant
+  const who = x => { const m = x.st.MayPlayPlayer; return !m ? x.sa.ctrl === seat : m === 'CardOwner' ? s.objs[id].owner === seat : m === 'Player' ? true : /^(ActivePlayer|Player\.Active)$/.test(m) ? s.turn.active === seat : valid(s, playerRef(seat), m, x.sa); }; // who may play it (Aluren: any player); shortcut: "Exiler" (Shared Fate) matches nobody, track who exiled a card when it matters
+  return [...active, ...ownStatics(s, id, 'Continuous')].find(x => x.st.MayPlay === 'True' && who(x) && (x.st.MayPlayDontGrantZonePermissions === 'True') === dontGrant
     && (x.st.AffectedZone || '').split(',').some(z => z.toLowerCase() === zone) && valid(s, id, x.st.Affected, x.sa)
     && !(x.st.MayPlayLimit && (used[permKey(x)] || 0) >= +x.st.MayPlayLimit)) || null;
 }
@@ -500,7 +501,7 @@ export const mustAttack = (s, id) => goadedBy(s, id).length > 0 || s.objs[id]?.a
 support('static:CantAttack', ...['ValidCard', 'Target', 'UnlessDefender'].map(p => `static:CantAttack.${p}`), 'static:CantBeCast', ...['ValidCard', 'Caster', 'Origin', 'cmcGT', 'NumLimitEachTurn', 'OnlySorcerySpeed'].map(p => `static:CantBeCast.${p}`),
   'static:RaiseCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:RaiseCost.${p}`));
 support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:ReduceCost.${p}`),
-  'static:Continuous.MayPlay', 'static:Continuous.EffectZone', 'static:CastWithFlash', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
+  'static:Continuous.MayPlay', 'static:Continuous.MayPlayPlayer', 'static:Continuous.EffectZone', 'static:CastWithFlash', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
   'static:AlternativeCost', ...['ValidSA', 'ValidCard', 'ValidPlayer', 'Cost'].map(p => `static:AlternativeCost.${p}`),
   'static:CantBlock', 'static:CantBlock.ValidCard', 'static:CantBlockBy', 'static:CantBlockBy.ValidAttacker', 'static:CantBlockBy.ValidBlocker',
   'static:MustAttack', 'static:MustAttack.ValidCreature', 'static:MustAttack.MustAttack', 'static:CantBeActivated', ...['ValidCard', 'ValidSA', 'Activator', 'AffectedZone'].map(k => `static:CantBeActivated.${k}`));
