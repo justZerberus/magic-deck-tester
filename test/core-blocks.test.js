@@ -7391,3 +7391,23 @@ test('Play ManaConversion: Tinybones casts a permanent card from the damaged pla
   assert.ok(ape != null, 'the red Kird Ape cast with Plains mana');
   assert.equal(s.objs[ape].ctrl, 0);
 });
+
+test('ChangesZoneAll ValidCause: Deep Gnome Terramancer triggers on an opponent\'s land put onto the battlefield, not on a land play', () => {
+  let s = table([{ battlefield: ['Deep Gnome Terramancer'], library: ['Plains', 'Island'] }, { hand: ['Forest', 'Rampant Growth'], battlefield: ['Forest', 'Forest'], library: ['Forest'] }], { step: 'main1', active: 1 });
+  s.turn.priority = 1;
+  s = act(s, 1, { type: 'play', id: find(s, 'Forest', 'hand') });
+  for (let i = 0; i < 4 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Plains')].zone, 'library', 'a land play: no trigger');
+  s.turn.priority = 1;
+  s = act(s, 1, { type: 'cast', id: find(s, 'Rampant Growth') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? pass(s) : q.kind === 'yesno' ? answer(s, true) : answerDefault(s); }
+  assert.equal(s.objs[find(s, 'Plains')].zone, 'battlefield', 'Mold Earth: a Plains');
+  assert.ok(s.objs[find(s, 'Plains')].tapped);
+});
+
+test('ChangesZoneAll ValidCause SpellAbility.YouCtrl: Hero of Bretagard counts permanents your spell exiles, not an opponent\'s', () => {
+  let s = table([{ battlefield: ['Hero of Bretagard', 'Plains'], hand: ['Swords to Plowshares'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Swords to Plowshares') });
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? pass(s) : q.options?.includes(find(s, 'Grizzly Bears')) ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s); }
+  assert.equal(s.objs[find(s, 'Hero of Bretagard')].counters?.P1P1, 1);
+});

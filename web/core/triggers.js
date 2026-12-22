@@ -61,8 +61,17 @@ mode('Exiled', ['ValidCard', 'Origin'], 'ChangesZone', (s, t, ev, ctx) => { // "
   const ref = ev.origin === 'battlefield' || ev.id == null ? ev.old : ev.id;
   return v(s, ref, t.ValidCard, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old ?? ev.id] } : null;
 });
-mode('ChangesZoneAll', ['ValidCards', 'Origin', 'Destination', 'FirstTime'], 'ChangesZoneAll', (s, t, ev, ctx) => {
-  const ids = ev.moves.filter(m => inZones(t.Origin, m.origin) && inZones(t.Destination, m.destination) && v(s, m.origin === 'battlefield' ? m.old : m.id ?? m.old, t.ValidCards, ctx));
+/** ValidCause$: "enter … without being played" (Deep Gnome Terramancer: LandAbility, inverted), "a spell or ability you control exiles …" (Hero of Bretagard: SpellAbility.YouCtrl, by its source's controller). */
+function causeOk(s, t, ev, m, ctx) {
+  if (!t.ValidCause || t.ValidCause === 'True') return true;
+  const hit = t.ValidCause === 'LandAbility' ? ev.played.includes(m.id)
+    : t.ValidCause === 'SpellAbility.YouCtrl' ? m.by != null && obj(s, m.by)?.ctrl === ctx.ctrl
+    : (() => { throw new Error(`ValidCause nicht unterstützt: ${t.ValidCause}`); })();
+  return hit !== (t.InvertValidCause === 'True');
+}
+mode('ChangesZoneAll', ['ValidCards', 'Origin', 'Destination', 'FirstTime', 'ValidCause', 'InvertValidCause'], 'ChangesZoneAll', (s, t, ev, ctx) => {
+  const ids = ev.moves.filter(m => inZones(t.Origin, m.origin) && inZones(t.Destination, m.destination) && v(s, m.origin === 'battlefield' ? m.old : m.id ?? m.old, t.ValidCards, ctx)
+    && causeOk(s, t, ev, m, ctx));
   if (ids.length && t.FirstTime === 'True') { // "for the first time each turn": no such card moved like this earlier this turn (Crawling Sensation)
     const now = new Set(ev.moves.map(m => m.id));
     if ((thisTurn(s).moved || []).some(([id, from, to]) => !now.has(id) && inZones(t.Origin, from) && inZones(t.Destination, to) && v(s, id, t.ValidCards, ctx))) return null;
@@ -284,7 +293,7 @@ function keywordTriggers(kws) {
   }
   return out;
 }
-support('kw:Ward', 'kw:Prowess', 'kw:Chapter', 'static:Panharmonicon', ...['ValidMode', 'ValidCard', 'ValidCause', 'ValidActivator', 'Origin', 'Destination', 'ValidZone'].map(p => `static:Panharmonicon.${p}`));
+support('valid:LandAbility', 'kw:Ward', 'kw:Prowess', 'kw:Chapter', 'static:Panharmonicon', ...['ValidMode', 'ValidCard', 'ValidCause', 'ValidActivator', 'Origin', 'Destination', 'ValidZone'].map(p => `static:Panharmonicon.${p}`));
 
 /** Triggers of an object (printed + keyword); each {key, t, svars}. */
 export function triggersOf(s, o) {
@@ -383,7 +392,7 @@ function collectNow(s) {
   s.events = [];
   const moved = events.filter(e => e.type === 'ChangesZone');
   // "one or more … enter/die" (Forge ChangesZoneAll). shortcut: all zone changes since the last check are one batch (Forge: per action), split when it matters
-  if (moved.length) events.push({ type: 'ChangesZoneAll', moves: moved });
+  if (moved.length) events.push({ type: 'ChangesZoneAll', moves: moved, played: events.filter(e => e.type === 'LandPlayed').map(e => e.card) }); // played: lands played as the special action (305.1)
   for (const player of new Set(events.filter(e => e.type === 'Discarded').map(e => e.player))) // "whenever you discard one or more cards" (same batch shortcut)
     events.push({ type: 'DiscardedAll', player, cards: events.filter(e => e.type === 'Discarded' && e.player === player).map(e => e.id) });
   const milled = events.filter(e => e.type === 'Milled'); // "whenever one or more cards are milled" (same batch shortcut)
