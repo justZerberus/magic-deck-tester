@@ -6457,3 +6457,13 @@ test('blocks: SkipPhase (Fatigue: target player skips their next draw step; Mome
   assert.equal(s.players[1].hand.length, 0);
   assert.equal(s.players[1].skips.length, 0, 'used up');
 });
+
+test('blocks: BecomesTarget Valiant$ (Heartfire Hero: only the first time each turn by your own spell)', () => {
+  let s = table([{ hand: ['Giant Growth', 'Giant Growth'], battlefield: ['Heartfire Hero', ...lands('Forest', 2)] }, {}], { step: 'main1' });
+  for (let i = 0; i < 2; i++) {
+    s = act(s, 0, { type: 'cast', id: find(s, 'Giant Growth', 'hand') });
+    if (s.decision) s = answer(s, [find(s, 'Heartfire Hero')]);
+    s = drain(s);
+  }
+  assert.equal(s.objs[find(s, 'Heartfire Hero')].counters.P1P1, 1);
+});

@@ -210,8 +210,9 @@ mode('LandPlayed', ['ValidCard', 'ValidSA', 'Origin'], 'LandPlayed', (s, t, ev, 
 mode('TokenCreated', ['ValidToken', 'ValidPlayer'], 'TokenCreated', (s, t, ev, ctx) => (v(s, ev.card, t.ValidToken, ctx) && (!t.ValidPlayer || (s.objs[ev.card] && v(s, playerRef(s.objs[ev.card].ctrl), t.ValidPlayer, ctx))) ? { Card: [ev.card] } : null));
 mode('Exerted', ['ValidCard', 'ValidPlayer'], 'Exerted', (s, t, ev, ctx) => // 701.43
   (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
-mode('BecomesTarget', ['ValidTarget', 'ValidSource', 'SourceType'], 'BecomesTarget', (s, t, ev, ctx) => {
+mode('BecomesTarget', ['ValidTarget', 'ValidSource', 'SourceType', 'FirstTime', 'Valiant'], 'BecomesTarget', (s, t, ev, ctx) => {
   if (!v(s, ev.target, t.ValidTarget, ctx) || !v(s, ev.source, t.ValidSource, ctx)) return null;
+  if ((t.FirstTime === 'True' && !ev.first) || (t.Valiant === 'True' && !ev.valiant)) return null;
   if (t.SourceType === 'Spell' && !ev.spell) return null;
   return { Target: [ev.target], Source: [ev.source], SourceSA: [ev.sa], SpellAbility: [ev.sa] };
 });

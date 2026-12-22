@@ -3,7 +3,7 @@
 import { svarParams } from './parse.js';
 import { support } from './registry.js';
 import { valid, amount, defined, conditionsHold, CMP } from './eval.js';
-import { ch, hasKw, log, living } from '../state.js';
+import { ch, hasKw, log, living, thisTurn } from '../state.js';
 import { obj } from '../zones.js';
 import { isPlayerRef, seatOf, playerRef, protectedFrom, hexproofFrom } from '../ops.js';
 import { ask, Ask, Illegal } from '../ask.js';
@@ -187,7 +187,12 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
   }
   sa.chain = [];
   const spell = sa.id != null && s.objs[sa.id] && !s.objs[sa.id].ability;
-  for (const r of new Set(Object.values(sa.targets).flat())) s.events.push({ type: 'BecomesTarget', target: r, source: sa.src, sa: sa.id, spell }); // 115.10, ward
+  const by = s.turn ? (thisTurn(s).targetedBy ||= {}) : {}; // "for the first time each turn" (FirstTime$), valiant: by a spell or ability you control
+  for (const r of new Set(Object.values(sa.targets).flat())) {
+    const before = by[r] || [];
+    by[r] = [...before, sa.ctrl];
+    s.events.push({ type: 'BecomesTarget', target: r, source: sa.src, sa: sa.id, spell, first: !before.length, valiant: !before.includes(sa.ctrl) }); // 115.10, ward
+  }
 }
 
 /** Do these objects share a creature type (changelings have all of them, 702.73a)? */
