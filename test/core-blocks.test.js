@@ -6670,3 +6670,19 @@ test('blocks: DeclaresBlockers (Odric and three others attack: you choose how th
   s = answer(s, [{ id: find(s, 'Wall of Omens'), attacker: find(s, 'Llanowar Elves') }]);
   assert.deepEqual(s.combat.attackers[find(s, 'Llanowar Elves')].blockers, [find(s, 'Wall of Omens')]);
 });
+
+test('blocks: OpponentTurn restriction (Take the Bait: cast only during an opponent\'s turn, in combat)', () => {
+  const s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: [...lands('Plains', 2), ...lands('Mountain', 2)], hand: ['Take the Bait'] }], { step: 'begincombat' });
+  s.turn.priority = 1;
+  assert.ok(legalActions(s, 1).some(a => a.type === 'cast'), 'opponent\'s turn, combat');
+  const own = table([{ battlefield: [...lands('Plains', 2), ...lands('Mountain', 2)], hand: ['Take the Bait'] }, {}], { step: 'begincombat' });
+  assert.ok(!legalActions(own, 0).some(a => a.type === 'cast'), 'not on your own turn');
+});
+
+test('blocks: CopyPermanent DefinedName (Mutable Explorer: a tapped Mutavault token)', () => {
+  let s = table([{ battlefield: lands('Forest', 3), hand: ['Mutable Explorer'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Mutable Explorer') });
+  s = drain(s);
+  const vault = s.battlefield.find(id => ch(s, s.objs[id]).name === 'Mutavault');
+  assert.ok(vault != null && s.objs[vault].token && s.objs[vault].tapped);
+});

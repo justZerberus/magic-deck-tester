@@ -7,6 +7,8 @@ import { enterAttacking, enterBlocking } from '../../combat.js';
 import { obj } from '../../zones.js';
 import { ask } from '../../ask.js';
 import { ch, is, living } from '../../state.js';
+import { def } from '../../db.js';
+import { key } from '../../../engine/deck.js';
 
 effect('Token', ['TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'ImprintTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
   'TokenAttacking', 'AtEOT', 'AttachedTo', 'RememberOriginalTokens', 'TokenBlocking'], (s, sa, p) => {
@@ -77,14 +79,15 @@ const inZone = (s, zone) => (['graveyard', 'hand'].includes(zone) ? s.players.fl
 const pick = (s, sa, ids, prompt, optional = false) => (ids.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt, options: ids, min: optional ? 0 : 1, max: 1, default: ids.slice(0, 1) })[0] : undefined);
 
 /** 111.10, 707.2: "create a token that's a copy of …"; Populate: of a creature token you control (701.36). */
-effect('CopyPermanent', ['Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'AtEOTTrig', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', 'Optional', ...EXCEPTIONS], (s, sa, p) => {
+effect('CopyPermanent', ['Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'AtEOTTrig', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', 'Optional', 'DefinedName', ...EXCEPTIONS], (s, sa, p) => {
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Kopie als Spielstein erschaffen?', default: true })) return;
   let from;
   if (p.Populate) from = [pick(s, sa, s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === sa.ctrl && ch(s, s.objs[id]).types.includes('Creature')), 'Spielstein zum Bevölkern')];
   else if (p.Choices) from = [pick(s, sa, s.battlefield.filter(id => valid(s, id, p.Choices, sa)), p.ChoiceTitle || 'Bleibende Karte zum Kopieren')];
   else from = affectedObjects(s, sa, p);
   const ctrls = p.Controller ? defined(s, sa, p.Controller).filter(isPlayerRef).map(seatOf) : [], n = amount(s, sa, p.NumCopies ?? 1), ex = exceptions(s, sa, p), made = [];
-  const vs = from.filter(x => x != null).map(id => copiable(s, id, ex)).filter(Boolean);
+  const named = p.DefinedName && def(key(p.DefinedName.trim())) ? { def: key(p.DefinedName.trim()), face: 0, copyMod: Object.keys(ex).length ? ex : undefined } : null; // "create a Mutavault token": a copy of a card by name (Mutable Explorer)
+  const vs = p.DefinedName ? [named].filter(Boolean) : from.filter(x => x != null).map(id => copiable(s, id, ex)).filter(Boolean);
   for (const ctrl of p.Controller ? ctrls : [sa.ctrl]) made.push(...createTokens(s, vs.map(v => ({ ...v, n })), ctrl, { tapped: p.TokenTapped === 'True', by: sa.def })); // "each player other than its controller" (Fractured Identity)
   if (made.length) created(s, sa, p, made);
 });

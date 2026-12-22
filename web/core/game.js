@@ -484,8 +484,9 @@ function castable(s, seat, o, opt, may) {
 }
 
 /** The "only if …" parts of an ability or spell (Forge restrictions): checked when casting or activating, not on resolution. */
+support('api:Effect.ExileOnLost'); // "exile the effect when its controller loses": leave() already removes what that player owns (800.4a)
 function restriction(p) {
-  return { IsPresent: p.IsPresent, PresentCompare: p.PresentCompare, PresentZone: p.PresentZone, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare, Condition: p.Activation }; // "Activation$ Threshold"
+  return { IsPresent: p.IsPresent, PresentCompare: p.PresentCompare, PresentZone: p.PresentZone, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare, Condition: p.Activation, OpponentTurn: p.OpponentTurn }; // "Activation$ Threshold", "cast only during an opponent's turn"
 }
 
 const treeFor = (face, ab) => nodes(face, ab);
@@ -907,6 +908,7 @@ function activatable(s, seat, o, x) {
   if (p.Planeswalker && (o.activated || 0) >= loyaltyLimit(s, o)) return false; // 606.3
   if (p.ActivationLimit && (o.activated || 0) >= +p.ActivationLimit) return false;
   if (p.PlayerTurn && s.turn.active !== seat) return false;
+  if (p.OpponentTurn === 'True' && s.turn.active === seat) return false; // "activate only during an opponent's turn"
   if (p.ActivationGameTypes && !p.ActivationGameTypes.split(',').includes('Commander')) return false; // this app only plays Commander (903)
   if (p.ActivationPhases && !inPhases(s.turn.step, p.ActivationPhases)) return false; // "activate only during combat"
   if (p.ActivationFirstCombat && (thisTurn(s).combats || 0) > 1) return false; // "… before the first combat damage step": not in a later combat
@@ -1274,7 +1276,7 @@ hooks.payOptional = (s, seat, costStr, src, what) => {
 
 support('static:NumLoyaltyAct', 'static:NumLoyaltyAct.ValidCard', 'static:NumLoyaltyAct.Twice', 'static:NumLoyaltyAct.Additional');
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Optional', 'api:*.NonBasicSpell', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum', 'api:Charm.CanRepeatModes',
-  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
+  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.OpponentTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 
 // ---------------------------------------------------------------------------------------------------------------
 // Costs (118, 601.2g–h)
