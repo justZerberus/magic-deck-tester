@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
-import { ch, thisTurn } from '../web/core/state.js';
+import { ch, thisTurn, hasKw } from '../web/core/state.js';
 import { gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, draw, becomeMonarch, mill, sacrifice, createToken } from '../web/core/ops.js';
 import { canBlock } from '../web/core/combat.js';
 import { sba } from '../web/core/sba.js';
@@ -6255,4 +6255,23 @@ test('blocks: PlayerCountOpponents$HasPropertycontrolsCreature.powerGE4 (Summon:
   const cf = find(s, 'Call Forth the Tempest');
   thisTurn(s).cast.push(cf);
   assert.equal(amount(s, { ctrl: 0, src: cf, svars: {} }, 'Count$ThisTurnCast_Card.YouCtrl+!CastSaSource$CardManaCost'), 1, 'the Bolt, not itself');
+});
+
+test('blocks: PumpAll SharedKeywordsZone (Odric, Lunarch Marshal shares the keywords your creatures have)', () => {
+  let s = table([{ battlefield: ['Odric, Lunarch Marshal', 'Serra Angel', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  for (let i = 0; i < 10 && s.turn.step !== 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  const c = ch(s, s.objs[find(s, 'Grizzly Bears')]);
+  assert.ok(hasKw(c, 'Flying') && hasKw(c, 'Vigilance'), 'from the Angel');
+  assert.ok(!hasKw(c, 'Trample'), 'nobody has trample');
+});
+
+test('blocks: ChooseCard WithTotalPower$ 4 (Slaughter the Strong: keep total power 4 or less, sacrifice the rest)', () => {
+  let s = table([{ hand: ['Slaughter the Strong'], battlefield: ['Hill Giant', 'Grizzly Bears', 'Llanowar Elves', ...lands('Plains', 3)] }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Slaughter the Strong') });
+  s = pass(pass(s));
+  assert.throws(() => answer(s, [find(s, 'Hill Giant'), find(s, 'Grizzly Bears')]), /höchstens Stärke 4/);
+  s = answer(s, [find(s, 'Hill Giant'), find(s, 'Llanowar Elves')]);
+  s = drain(s);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard') && find(s, 'Craw Wurm', 'graveyard'), 'the rest and the 6/4 go');
+  assert.ok(find(s, 'Hill Giant') && find(s, 'Llanowar Elves'));
 });

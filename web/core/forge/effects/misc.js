@@ -195,12 +195,20 @@ effect('ChoosePlayer', ['Defined', 'Choices', 'RememberChosen', 'ChoiceTitle', '
 });
 
 const ZONE = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
-effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen', 'DefinedCards', 'ForgetChosen'], (s, sa, p) => {
+effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen', 'DefinedCards', 'ForgetChosen', 'WithTotalPower', 'StartingWith', 'Optional'], (s, sa, p) => {
   const zones = (p.ChoiceZone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
   const all = (p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r) && s.objs[r]) // "choose one of them"
     : zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z]))).filter(id => !p.Choices || valid(s, id, p.Choices, sa));
   const n = amount(s, sa, p.Amount ?? 1), chosen = [];
-  for (const seat of affectedPlayers(s, sa, p)) {
+  const first = p.StartingWith ? defined(s, sa, p.StartingWith).filter(isPlayerRef).map(seatOf)[0] : null, seats = affectedPlayers(s, sa, p);
+  for (const seat of first == null ? seats : apnap(s, first).filter(x => seats.includes(x))) { // StartingWith$ You: in turn order from that player
+    if (p.WithTotalPower) { // "any number of creatures they control with total power 4 or less" (Slaughter the Strong)
+      const mine = s.battlefield.filter(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).types.includes('Creature')), cap = amount(s, sa, p.WithTotalPower), pw = v => v.reduce((n, id) => n + ch(s, s.objs[id]).p, 0);
+      const pick = mine.length ? ask(s, { seat, kind: 'choose', prompt: `Kreaturen mit zusammen höchstens Stärke ${cap} behalten`, options: mine, min: 0, max: mine.length, default: [], validate: v => (pw(v) > cap ? `zusammen höchstens Stärke ${cap}` : null) }) : [];
+      if (p.Reveal && pick.length) log(s, `${s.players[seat].name} wählt ${pick.map(id => ch(s, s.objs[id]).name).join(', ')}`);
+      chosen.push(...pick);
+      continue;
+    }
     const ctl = p.ControlledByPlayer === 'Chooser' ? [seat] : p.ControlledByPlayer === 'Left' ? [nextSeat(s, seat)] : p.ControlledByPlayer ? defined(s, sa, p.ControlledByPlayer).filter(isPlayerRef).map(seatOf) : null;
     const opts = all.filter(id => !ctl || ctl.includes(s.objs[id].ctrl ?? s.objs[id].owner)), max = Math.min(n, opts.length);
     if (!max) continue;

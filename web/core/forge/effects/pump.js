@@ -2,7 +2,7 @@
 import { effect, affectedObjects, affectedPlayers, atEOT, lasting } from '../ability.js';
 import { amount, valid, chosenOf } from '../eval.js';
 import { ask } from '../../ask.js';
-import { ch } from '../../state.js';
+import { ch, hasKw } from '../../state.js';
 
 const COLOR_WORD = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
 /** KW$ with DefinedKW$ ChosenColor/ChosenType: "hexproof from that color", "landwalk of the chosen type". */
@@ -28,7 +28,15 @@ effect('Pump', ['NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'At
   if (players.length && p.KW) s.effects.push({ ts: s.ts++, ids: [], players, mod: { AddKeyword: keywordsOf(s, sa, p) }, ...lasting(s, sa, p.Duration) });
   pump(s, sa, p, affectedObjects(s, sa, p));
 });
-effect('PumpAll', ['NumAtt', 'NumDef', 'KW', 'ValidCards', 'Duration', 'AtEOT'], (s, sa, p) => pump(s, sa, p, s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))));
+effect('PumpAll', ['NumAtt', 'NumDef', 'KW', 'ValidCards', 'Duration', 'AtEOT', 'SharedKeywordsZone', 'SharedRestrictions'], (s, sa, p) => {
+  if (p.SharedKeywordsZone && p.KW) { // "gain first strike if a creature you control has first strike; the same for flying, …" (Odric, Lunarch Marshal)
+    const have = s.battlefield.filter(id => !p.SharedRestrictions || valid(s, id, p.SharedRestrictions, sa)).map(id => ch(s, s.objs[id]));
+    const kw = p.KW.split(/\s*&\s*/).filter(k => have.some(c => hasKw(c, k))).join(' & ');
+    if (!kw && !p.NumAtt && !p.NumDef) return;
+    p = { ...p, KW: kw || undefined };
+  }
+  pump(s, sa, p, s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)));
+});
 
 /** "Target creature loses flying until end of turn" (Forge Debuff). */
 effect('Debuff', ['Keywords', 'Defined', 'Duration'], (s, sa, p) => {
