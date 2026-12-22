@@ -925,6 +925,7 @@ effect('SetState', ['Defined', 'Mode', 'Optional'], (s, sa, p) => {
       Object.assign(o, o.hidden);
       delete o.hidden;
       log(s, `${ch(s, o).name}: aufgedeckt`);
+      zoneHooks.turnedFaceUp?.(s, o);
       s.events.push({ type: 'TurnFaceUp', card: id });
       continue;
     }

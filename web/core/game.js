@@ -1083,6 +1083,7 @@ function turnUp(s, seat, a) {
   delete o.hidden;
   log(s, `${s.players[seat].name} deckt ${ch(s, o).name} auf`);
   if (up.mega) addCounters(s, o.id, 'P1P1', 1); // 702.37b
+  zoneHooks.turnedFaceUp?.(s, o);
   s.events.push({ type: 'TurnFaceUp', card: o.id }); // 708.8
   s.turn.passes = 0;
 }

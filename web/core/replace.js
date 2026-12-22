@@ -373,11 +373,13 @@ hooks.replacingNumber = (s, event, seat, n, more = {}) => guard(s, { def: null }
 }) ?? n;
 support(...['Mill', 'Proliferate', 'Scry', 'RollDice', 'CopySpell'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith'].map(p => `repl:${e}.${p}`)]), 'repl:CopySpell.ValidSpell', 'count:ReplaceCount.Amount', 'count:ReplaceCount.Number', 'count:ReplaceCount.Num', 'count:ReplaceCount.Ignore');
 
-/** 701.27: "As this creature transforms into …" (Sephiroth's emblem, "choose an opponent"): the new face's own replacement, applied as it turns over. */
-hooks.transformed = (s, o) => guard(s, o, () => {
-  for (const c of candidates(s, o, 'Transform').filter(c => c.src.id === o.id)) execute(s, sourceSa(s, c), nodes(sourceSa(s, c).face, c.r.ReplaceWith));
+/** 701.27, 708.8: "As this creature transforms into …" (Sephiroth's emblem), "As this is turned face up, put five +1/+1 counters on it" (Hooded Hydra): its own replacement, applied as it turns over. */
+const turning = event => (s, o) => guard(s, o, () => {
+  for (const c of candidates(s, o, event).filter(c => c.src.id === o.id)) execute(s, sourceSa(s, c), nodes(sourceSa(s, c).face, c.r.ReplaceWith));
 });
-support('repl:Transform', 'repl:Transform.ValidCard', 'repl:Transform.ReplaceWith');
+hooks.transformed = turning('Transform');
+hooks.turnedFaceUp = turning('TurnFaceUp');
+support(...['Transform', 'TurnFaceUp'].flatMap(e => [`repl:${e}`, `repl:${e}.ValidCard`, `repl:${e}.ReplaceWith`, `repl:${e}.ActiveZones`]));
 
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */
 export function cantUntap(s, o) {

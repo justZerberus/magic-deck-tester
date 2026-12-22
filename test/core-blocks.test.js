@@ -7470,3 +7470,16 @@ test('Fuzz 80: Turtles Forever — the search without a destination only reveals
   assert.ok(s.players[0].hand.every(id => ch(s, s.objs[id]).supertypes.includes('Legendary')));
   assert.equal(s.players[0].library.length, 4);
 });
+
+test('repl:TurnFaceUp: Hooded Hydra gets five +1/+1 counters as it is turned face up', () => {
+  let s = table([{ hand: ['Hooded Hydra'], battlefield: lands('Forest', 8) }, {}], { step: 'main1' });
+  const cast = legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Hooded Hydra') && a.alt === 'Morph');
+  assert.ok(cast, 'morph offered');
+  s = act(s, 0, cast);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const id = s.battlefield.find(x => s.objs[x].hidden);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'turnUp' && a.id === id));
+  for (let i = 0; i < 6 && s.decision; i++) s = answerDefault(s);
+  assert.equal(s.objs[id].counters?.P1P1, 5);
+  assert.equal(ch(s, s.objs[id]).p, 5);
+});
