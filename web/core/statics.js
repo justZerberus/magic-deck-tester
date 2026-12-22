@@ -237,6 +237,11 @@ layers.apply = (s, o, c) => {
       // AffectedX: an amount counted from the affected object ("+2/+0 for each Equipment attached to it")
       try { if (affects(s, x, s.objs[o.id] === o ? o.id : o)) mods.push({ ts: x.src.ts, mod: modOf(s, Object.values(x.st).includes('AffectedX') ? { ...x.sa, src: o.id } : x.sa, x.st) }); } catch { /* unsupported part: skipped */ } finally { busy--; }
     }
+    // 604.3: a characteristic-defining ability (no Affected$) defines the object itself, in every zone (Tarmogoyf, Cruel Somnophage)
+    for (const st of def(o.def)?.faces[o.face || 0]?.statics || []) if (st.Mode === 'Continuous' && st.CharacteristicDefining === 'True' && !st.Affected && !st.AffectedDefined) {
+      busy++;
+      try { mods.push({ ts: o.ts ?? 0, mod: modOf(s, runtime(s, { src: o.id, ctrl: o.ctrl ?? o.owner, def: o.def, face: o.face, ability: true }), st) }); } catch { /* unsupported amount: printed values */ } finally { busy--; }
+    }
   }
   for (const e of s.effects) if (e.ids.includes(o.id)) mods.push(e);
   const kwc = KEYWORD_COUNTERS.filter(k => o.counters?.[k] > 0);

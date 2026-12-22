@@ -6909,3 +6909,12 @@ test('blocks: RollDice EvenOddResults (Clown Car: a Clown per odd result, a coun
   assert.equal(all(s, 'Clown Robot', 'battlefield').length, rolls.filter(r => r % 2).length);
   assert.equal(s.objs[find(s, 'Clown Car', 'battlefield')].counters.P1P1 || 0, rolls.filter(r => r % 2 === 0).length);
 });
+
+test('user report: characteristic-defining P/T works in every zone (Cruel Somnophage died on cast; Tarmogoyf)', () => {
+  let s = table([{ battlefield: ['Swamp', 'Swamp'], hand: ['Cruel Somnophage', 'Tarmogoyf'], graveyard: ['Grizzly Bears', 'Hill Giant'] }, { graveyard: ['Llanowar Elves', 'Lightning Bolt'] }], { step: 'main1' });
+  assert.equal(ch(s, s.objs[find(s, 'Tarmogoyf')]).p, 2, 'in hand too (604.3): creature, instant');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Cruel Somnophage') });
+  s = resolve(s);
+  const c = ch(s, s.objs[find(s, 'Cruel Somnophage', 'battlefield')]);
+  assert.deepEqual([c.p, c.t], [3, 3], 'creature cards in all graveyards');
+});
