@@ -6,7 +6,7 @@ import { def } from './db.js';
 import { ch, log, thisTurn, probe } from './state.js';
 import { ask, Ask, Illegal } from './ask.js';
 import { valid, conditionsHold, ZONES, amount, CMP, defined } from './forge/eval.js';
-import { addCounters, isPlayerRef, seatOf, playerRef, mill, sacrifice } from './ops.js';
+import { addCounters, isPlayerRef, seatOf, playerRef, mill, sacrifice, prevent } from './ops.js';
 import { runtime, nodes, execute, paramsOf, apiOf } from './forge/ability.js';
 import { support } from './forge/registry.js';
 import { inPhases } from './triggers.js';
@@ -71,12 +71,13 @@ hooks.damage = (s, d) => guard(s, s.objs[d.src] || { def: null }, () => {
     if (!list.length) return;
     const c = pick(s, isPlayerRef(d.target) ? seatOf(d.target) : s.objs[d.target]?.ctrl ?? 0, list), name = def(c.src.def)?.name;
     done.add(c.k);
-    if (c.r.Prevent === 'True') { log(s, `${name}: ${d.n} Schaden verhindert`); d.n = 0; return; }
-    if (c.r.ShieldTarget != null) { const k = Math.min(d.n, c.src.shield); d.n -= k; c.src.shield -= k; log(s, `${name}: ${k} Schaden verhindert`); continue; } // 615.7
+    if (c.r.Prevent === 'True') { log(s, `${name}: ${d.n} Schaden verhindert`); prevent(d); return; }
+    if (c.r.ShieldTarget != null) { const k = Math.min(d.n, c.src.shield); prevent(d, k); c.src.shield -= k; log(s, `${name}: ${k} Schaden verhindert`); continue; } // 615.7
     const sa = sourceSa(s, c, { replacing: d }), before = d.n;
     d.updated = false;
     execute(s, sa, nodes(sa.face, c.r.ReplaceWith));
-    if (!d.updated && c.r.ReplacementResult !== 'Updated') { log(s, `${name}: Schaden ersetzt`); d.n = 0; return; }
+    if (c.r.PreventionEffect === 'True' && d.n < before) d.prevented = (d.prevented || 0) + before - Math.max(d.n, 0); // ReplaceDamage: "prevent N of that damage"
+    if (!d.updated && c.r.ReplacementResult !== 'Updated') { log(s, `${name}: Schaden ersetzt`); if (c.r.PreventionEffect === 'True') prevent(d); else d.n = 0; return; }
     if (d.n !== before) log(s, `${name}: Schaden ${before} → ${d.n}`);
   }
 });

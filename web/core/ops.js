@@ -64,6 +64,8 @@ export const dealDamage = (s, src, target, n, combat = false) => dealDamages(s, 
  * (702.16e) and the replacement and prevention effects (614, 615; replace.js), then all are dealt; lifelink gains
  * come after (702.15b). Returns the damage dealt per event.
  */
+/** 615: this much of the damage event is prevented (counted for "whenever damage … is prevented"). */
+export const prevent = (d, k = d.n) => { d.prevented = (d.prevented || 0) + k; d.n -= k; };
 export function dealDamages(s, list) {
   const ds = list.map(x => ({ ...x, dealt: 0 })), lifelink = new Map();
   for (const d of ds) {
@@ -71,14 +73,16 @@ export function dealDamages(s, list) {
     const t = isPlayerRef(d.target) ? null : s.objs[d.target];
     if (!t && !isPlayerRef(d.target)) { d.n = 0; continue; } // the object is gone: no damage (and not a player)
     const prevents = !cantPrevent(s, d); // 615.12: "damage can't be prevented"
-    if (prevents && t?.zone === 'battlefield' && protectedFrom(s, ch(s, t), sourceChars(s, d.src))) { d.n = 0; continue; } // 702.16e: damage is prevented
-    if (prevents && t?.zone === 'battlefield' && (hasKw(ch(s, t), 'Prevent all damage that would be dealt to CARDNAME.') || (d.combat && hasKw(ch(s, t), 'Prevent all combat damage that would be dealt to CARDNAME.')))) { d.n = 0; continue; } // 615
-    if (prevents && !t && zoneHooks.playerProtected?.(s, seatOf(d.target), d.src)) { d.n = 0; continue; } // a player with protection
+    if (prevents && t?.zone === 'battlefield' && protectedFrom(s, ch(s, t), sourceChars(s, d.src))) { prevent(d); continue; } // 702.16e: damage is prevented
+    if (prevents && t?.zone === 'battlefield' && (hasKw(ch(s, t), 'Prevent all damage that would be dealt to CARDNAME.') || (d.combat && hasKw(ch(s, t), 'Prevent all combat damage that would be dealt to CARDNAME.')))) { prevent(d); continue; } // 615
+    if (prevents && !t && zoneHooks.playerProtected?.(s, seatOf(d.target), d.src)) { prevent(d); continue; } // a player with protection
     const FOG = 'Prevent all combat damage that would be dealt to and dealt by CARDNAME.'; // Fog Bank
-    if (prevents && d.combat && (hasKw(sourceChars(s, d.src), FOG) || (t?.zone === 'battlefield' && hasKw(ch(s, t), FOG)))) { d.n = 0; continue; }
+    if (prevents && d.combat && (hasKw(sourceChars(s, d.src), FOG) || (t?.zone === 'battlefield' && hasKw(ch(s, t), FOG)))) { prevent(d); continue; }
     zoneHooks.damage?.(s, d); // may change amount and target (redirection), or replace the event (d.n = 0)
     if (d.split) { ds.push(...d.split.map(x => ({ ...x, dealt: 0 }))); delete d.split; } // part of it redirected (ReplaceSplitDamage): dealt at the same time, checked like the rest
   }
+  for (const t of new Set(ds.filter(d => d.prevented > 0).map(d => d.target))) // "whenever damage that would be dealt to you is prevented" (Selfless Squire)
+    s.events.push({ type: 'DamagePrevented', target: t, amount: ds.filter(d => d.target === t).reduce((a, d) => a + (d.prevented || 0), 0), sources: ds.filter(d => d.target === t && d.prevented > 0).map(d => d.src) });
   for (const d of ds) {
     if (!(d.n > 0)) continue;
     d.dealt = dealOne(s, d);

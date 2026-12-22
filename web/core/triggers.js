@@ -159,6 +159,8 @@ mode('DamageDoneOnce', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageBa
   const ds = batch(s, t, ev, ctx);
   return ds.length ? { Sources: [...new Set(ds.map(d => d.source))], Target: [ds[0].target], TargetLKICopy: [ds[0].target], DamageAmount: sum(ds), Amount: sum(ds) } : null;
 });
+mode('DamagePreventedOnce', ['ValidTarget', 'ValidSource'], 'DamagePrevented', (s, t, ev, ctx) => (v(s, ev.target, t.ValidTarget, ctx) && (!t.ValidSource || ev.sources.some(id => v(s, id, t.ValidSource, ctx)))
+  ? { Target: [ev.target], DamageAmount: ev.amount, Amount: ev.amount } : null)); // once per recipient and damage event (615)
 mode('DamageDealtOnce', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageDealtBatch', (s, t, ev, ctx) => { // once per source
   const ds = batch(s, t, ev, ctx);
   return ds.length ? { Source: [ds[0].source], SourceLKICopy: [ds[0].source], Card: [ds[0].source], Targets: ds.map(d => d.target), Target: ds.map(d => d.target), DamageAmount: sum(ds), Amount: sum(ds) } : null;

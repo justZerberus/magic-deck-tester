@@ -7411,3 +7411,14 @@ test('ChangesZoneAll ValidCause SpellAbility.YouCtrl: Hero of Bretagard counts p
   for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? pass(s) : q.options?.includes(find(s, 'Grizzly Bears')) ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s); }
   assert.equal(s.objs[find(s, 'Hero of Bretagard')].counters?.P1P1, 1);
 });
+
+test('DamagePreventedOnce: Selfless Squire gets +1/+1 counters for damage prevented that would be dealt to you', () => {
+  let s = table([{ hand: ['Selfless Squire'], battlefield: lands('Plains', 4) }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Selfless Squire') });
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  s.turn.priority = 1;
+  s = act(s, 1, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? pass(s) : q.options?.includes('p0') ? answer(s, ['p0']) : answerDefault(s); }
+  assert.equal(s.players[0].life, 40);
+  assert.equal(s.objs[find(s, 'Selfless Squire')].counters?.P1P1, 3);
+});
