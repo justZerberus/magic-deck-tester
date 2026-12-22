@@ -286,7 +286,7 @@ effect('Repeat', ['RepeatSubAbility', 'RepeatCheckSVar', 'RepeatSVarCompare', 'M
 });
 
 effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
-  'DamageMap', 'ChangeZoneTable', 'StartingWith', 'ChooseOrder', 'UseImprinted', 'RepeatTargeted'], (s, sa, p) => {
+  'DamageMap', 'ChangeZoneTable', 'StartingWith', 'ChooseOrder', 'UseImprinted', 'RepeatTargeted', 'RepeatTypesFrom'], (s, sa, p) => {
   const sub = nodes(sa.face, p.RepeatSubAbility), run = ref => {
     const host = s.objs[sa.src];
     if (p.UseImprinted === 'True' && host && !isPlayerRef(ref)) { // each card in turn is "Imprinted" (Curse of the Swine: ImprintedController)
@@ -307,6 +307,14 @@ effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'Defin
     : p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r)) : p.RepeatTargeted ? (sa.targets[sa.cur] || []).filter(r => !isPlayerRef(r)) : [];
   const ordered = p.ChooseOrder === 'True' && cards.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'order', prompt: 'Reihenfolge wählen', options: cards, default: cards }) : cards;
   for (const id of ordered) run(id);
+  if (p.RepeatTypesFrom) { // "for each card type, you may put a card of that type …" (Atraxa, Grand Unifier): each card type among those cards in turn is the chosen type (205.2a)
+    const [, zone, v] = p.RepeatTypesFrom.match(/^Valid(\w+) (.+)$/) || [], z = ZONE[zone] || 'battlefield';
+    const pool = (z === 'battlefield' || z === 'exile' ? s[z] : s.players.flatMap(pl => pl[z])).filter(id => v && valid(s, id, v, sa));
+    const types = [...new Set(pool.flatMap(id => ch(s, s.objs[id]).types))].sort();
+    const had = sa.chosen?.type;
+    for (const t of types) { setChosen(s, sa, 'type', t); execute(s, sa, sub); } // shortcut: a card picked for one type is offered again for its other types (picking it twice wastes a pick), until someone trips over it
+    setChosen(s, sa, 'type', had);
+  }
   if (p.RepeatPlayers || p.RepeatTargeted) { // RepeatTargeted$: once for each of this node's targets
     if (p.ClearRememberedBeforeLoop) sa.remembered = [];
     const first = p.StartingWith ? defined(s, sa, p.StartingWith).filter(isPlayerRef).map(seatOf)[0] : s.turn.active;

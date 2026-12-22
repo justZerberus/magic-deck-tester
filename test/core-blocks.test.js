@@ -7361,3 +7361,19 @@ test('Nicol Bolas, Dragon-God: has the loyalty abilities of other planeswalkers;
   for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual([s.players[1].lost, !!s.players[2].lost], [true, false], 'Isamaru (legendary) saves player 3');
 });
+
+test('RepeatTypesFrom + ImprintRevealed: Atraxa, Grand Unifier takes one card of each card type from the top ten', () => {
+  const lib = ['Grizzly Bears', 'Forest', 'Lightning Bolt', 'Ornithopter', 'Island', 'Pacifism', 'Divination', 'Shock', 'Hill Giant', 'Swamp', 'Plains'];
+  let s = table([{ hand: ['Atraxa, Grand Unifier'], battlefield: ['Forest', 'Island', 'Swamp', ...lands('Plains', 4)], library: lib }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Atraxa, Grand Unifier') });
+  const prompts = [];
+  for (let i = 0; i < 40 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q?.kind === 'choose' && q.options.length) prompts.push(q.options.map(id => s.objs[id].def));
+    s = q ? (q.kind === 'choose' && q.options.length ? answer(s, q.options.slice(0, 1)) : answerDefault(s)) : pass(s);
+  }
+  const hand = s.players[0].hand.map(id => s.objs[id].def).sort();
+  assert.deepEqual(hand, ['divination', 'forest', 'grizzly bears', 'lightning bolt', 'ornithopter', 'pacifism'].sort(), JSON.stringify(prompts)); // artifact, creature, enchantment, instant, land, sorcery
+  assert.equal(s.players[0].library.length, 5, 'the rest on the bottom');
+  assert.equal(s.objs[s.players[0].library[0]].def, 'plains', 'the 11th card stays on top');
+});

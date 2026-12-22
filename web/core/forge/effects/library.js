@@ -103,7 +103,7 @@ effect('RearrangeTopOfLibrary', ['NumCards', 'Defined', 'MayShuffle'], (s, sa, p
 });
 
 // RevealValid$: only matching cards may be revealed; RevealOptional$: the controller may decline (Herald's Horn)
-effect('PeekAndReveal', ['PeekAmount', 'Defined', 'RememberRevealed', 'NoPeek', 'NoReveal', 'RevealValid', 'RevealOptional', 'RememberPeeked'], (s, sa, p) => {
+effect('PeekAndReveal', ['PeekAmount', 'Defined', 'RememberRevealed', 'NoPeek', 'NoReveal', 'RevealValid', 'RevealOptional', 'RememberPeeked', 'ImprintRevealed'], (s, sa, p) => {
   const n = amount(s, sa, p.PeekAmount ?? 1);
   for (const seat of affectedPlayers(s, sa, p)) {
     const cards = top(s, seat, n), shown = p.RevealValid ? cards.filter(id => valid(s, id, p.RevealValid, sa)) : cards;
@@ -116,6 +116,7 @@ effect('PeekAndReveal', ['PeekAmount', 'Defined', 'RememberRevealed', 'NoPeek', 
       ask(s, { seat: sa.ctrl, kind: 'look', prompt: `Aufgedeckt (${obj(s, sa.src)?.lki ? obj(s, sa.src).name : ch(s, obj(s, sa.src)).name})`, options: shown, default: true });
     }
     if (p.RememberRevealed) sa.remembered.push(...shown);
+    if (p.ImprintRevealed === 'True' && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...shown); // Atraxa, Grand Unifier
   }
 });
 
