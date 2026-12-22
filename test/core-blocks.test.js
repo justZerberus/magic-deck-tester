@@ -5580,3 +5580,13 @@ test('blocks: counts and choices (Enchanted$CardPower, Remembered$CardTypes, Tar
   s = drain(act(s, 0, { type: 'play', id: find(s, 'Glacial Chasm') }));
   assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).types.includes('Land')).length, lands0, 'Glacial Chasm: one land sacrificed (ChangeNum$ 1)');
 });
+
+test('blocks: Lavinia (CantBeCast cmcGT$ Land), Cloudstone Curio (sharesPermanentTypeWith), Magewright\'s Stone (hasAbility Activated.hasTapCost)', () => {
+  let s = table([{ battlefield: ['Lavinia, Azorius Renegade', 'Llanowar Elves', 'Grizzly Bears', 'Sol Ring'] }, { hand: ['Divination', 'Shock'], battlefield: ['Island', 'Mountain'] }], { step: 'main1' });
+  const sa = { ctrl: 0, src: find(s, 'Grizzly Bears'), svars: {} };
+  s.turn.active = 1; s.turn.priority = 1;
+  const acts = legalActions(s, 1).filter(a => a.type === 'cast').map(a => ch(s, s.objs[a.id]).name);
+  assert.ok(!acts.includes('Divination') && acts.includes('Shock'), 'mana value 3 > 2 lands: not castable; 1 is');
+  assert.ok(valid(s, find(s, 'Llanowar Elves'), 'Creature.Other+sharesPermanentTypeWith', sa) && !valid(s, find(s, 'Sol Ring'), 'Permanent.sharesPermanentTypeWith', sa));
+  assert.ok(valid(s, find(s, 'Llanowar Elves'), 'Creature.hasAbility Activated.hasTapCost', sa) && !valid(s, find(s, 'Grizzly Bears'), 'Creature.hasAbility Activated.hasTapCost', sa));
+});

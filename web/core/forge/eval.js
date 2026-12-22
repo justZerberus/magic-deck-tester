@@ -35,6 +35,7 @@ const PROPS = {
   escaped: (s, o) => !!o.escaped, // 702.138c
   impending: (s, o) => !!o.impending, // 702.176a
   cmcEven: (s, o, c) => c.cmc % 2 === 0, cmcOdd: (s, o, c) => c.cmc % 2 === 1,
+  hasAbility: (s, o, c, sa, arg) => (def(o.def)?.faces[o.face || 0]?.abilities || []).some(a => a.AB && (!/hasTapCost/.test(arg || '') || /(^| )T( |$)/.test(a.Cost || ''))), // "Activated.hasTapCost" (Magewright's Stone); shortcut: printed abilities only
   hasManaAbility: (s, o) => (def(o.def)?.faces[o.face || 0]?.abilities || []).some(a => /^Mana/.test(a.AB || '')), // shortcut: printed mana abilities only, not granted ones
   foretold: (s, o) => o.foretold != null, // 702.143
   suspended: (s, o) => o.zone === 'exile' && (o.counters?.TIME || 0) > 0 && ch(s, o).keywords.some(k => k.startsWith('Suspend')), // 702.62b
@@ -242,6 +243,7 @@ function cardProp(s, o, c, sa, p) {
       r = refs.map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).colors.some(k => c.colors.includes(k)));
     }
   }
+  else if (/^sharesPermanentTypeWith( .+)?$/.test(p)) { const ref = p.split(' ').slice(1).join(' '), perm = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker']; r = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).types.some(t => perm.includes(t) && c.types.includes(t))); } // Cloudstone Curio
   else if (/^sharesCardTypeWith( .+)?$/.test(p)) { const ref = p.split(' ').slice(1).join(' '); r = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).types.some(t => c.types.includes(t))); }
   else if (/^ThisTurnEntered(From_\w+)?$/.test(p)) { const from = p.split('_')[1]; r = o.entered?.[0] === s.turn.n && (!from || o.entered[1] === ZONES[from]); } // "entered (from …) this turn"
   else if (/^Triggered[A-Z]\w*$/.test(p)) r = defined(s, sa, p).includes(o.id); // "!TriggeredAttacker": not that object
@@ -775,7 +777,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   'count:CardsInYourHand', 'count:ChosenNumber', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:RememberedLKI.Valid', 'count:NonCombatDamageThisTurn', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered', 'count:Morbid', 'count:Party', 'valid:DamagedBy', ...PLAYER_DAMAGE.map(p => `valid:${p}`), 'valid:OppNonTriggeredTarget');
 support(...['greatestPower', 'leastPower', 'leastToughness'].flatMap(x => ['', 'You', 'Remembered', 'Targeted', 'Opponent', 'TriggeredPlayer', 'TriggeredDefendingPlayer'].map(d => `valid:${x}${d && `ControlledBy${d}`}`)));
-support(...['Targeted', 'TriggeredAttacker', 'TriggeredCard', 'Remembered', 'Imprinted', 'ParentTarget'].map(d => `valid:NotDefined${d}`), 'valid:sharesCreatureTypeWith', 'valid:sharesCardTypeWith', 'valid:Blood', 'valid:sharesColorWith', 'valid:SharesColorWith', 'valid:sameName', 'valid:TargetedCard', 'valid:Targeted', 'valid:Remembered', 'valid:Triggered', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget', 'TriggeredDefender'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
+support(...['Targeted', 'TriggeredAttacker', 'TriggeredCard', 'Remembered', 'Imprinted', 'ParentTarget'].map(d => `valid:NotDefined${d}`), 'valid:sharesCreatureTypeWith', 'valid:sharesCardTypeWith', 'valid:sharesPermanentTypeWith', 'valid:hasAbility', 'valid:Blood', 'valid:sharesColorWith', 'valid:SharesColorWith', 'valid:sameName', 'valid:TargetedCard', 'valid:Targeted', 'valid:Remembered', 'valid:Triggered', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget', 'TriggeredDefender'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:power#cmp', 'valid:toughness#cmp',
   ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`), 'valid:ThisTurnEntered', 'valid:ThisTurnEnteredFrom', 'defined:Imprinted', 'defined:ExiledWith', 'defined:AttachedBy',
   ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`), ...Array.from({ length: 21 }, (_, n) => `count:Number.${n}`), ...['Active', 'IsRemembered', 'Chosen', 'EnchantedBy', 'isMonarch', 'IsPoisoned', 'TargetedPlayerOwn'].map(p => `valid:${p}`), 'count:Monarch');
 
