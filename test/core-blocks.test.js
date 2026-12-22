@@ -6837,3 +6837,17 @@ test('blocks: can only attack alone, AttackerUnblocked ValidDefender (Master of 
   s.turn.priority = 1;
   assert.ok(legalActions(s, 1).some(a => a.type === 'cast'), 'outside combat');
 });
+
+test('blocks: CantPutCounter (Solemnity: no counters on permanents or players; Darksteel Angel: only -1/-1)', () => {
+  let s = table([{ battlefield: ['Solemnity', 'Grizzly Bears', 'Glistener Elf'] }, { dummy: true }], { step: 'main1' });
+  for (const id of s.battlefield) s.objs[id].since = 0;
+  assert.equal(addCounters(s, find(s, 'Grizzly Bears'), 'P1P1', 2), 0);
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Glistener Elf'), target: 'p1' }]);
+  for (let i = 0; i < 30 && s.turn.step !== 'endcombat'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].poison, 0, 'infect damage gives no poison counters');
+  s = table([{ battlefield: ['Darksteel Angel', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const b = find(s, 'Grizzly Bears');
+  assert.equal(addCounters(s, b, 'M1M1', 1), 0);
+  assert.equal(addCounters(s, b, 'P1P1', 1), 1);
+});

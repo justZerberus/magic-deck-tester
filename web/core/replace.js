@@ -10,7 +10,7 @@ import { addCounters, isPlayerRef, seatOf, playerRef, mill, sacrifice } from './
 import { runtime, nodes, execute, paramsOf, apiOf } from './forge/ability.js';
 import { support } from './forge/registry.js';
 import { inPhases } from './triggers.js';
-import { cantPrevent, readOnly } from './statics.js';
+import { cantPrevent, readOnly, cantPutCounter } from './statics.js';
 
 const zoneOk = (v, zone) => !v || v === 'Any' || v === 'All' || v.split(',').some(z => ZONES[z.trim()] === zone);
 const applied = new Set(); // 614.5: a replacement effect applies to an event only once (per running replacement)
@@ -218,7 +218,7 @@ function runOnce(s, c, key, d, optionalSeat) {
  * player (the object's controller) chooses (616.1), checked again after each. EffectOnly$: not when counters are put as a cost.
  * ValidSource$: the player putting them (the resolving object's controller, else the object's controller, 122.6).
  */
-hooks.addingCounters = (s, ref, kind, n, opts) => guard(s, obj(s, ref) || { def: null }, () => {
+hooks.addingCounters = (s, ref, kind, n, opts) => (cantPutCounter(s, ref, kind) ? 0 : guard(s, obj(s, ref) || { def: null }, () => {
   const seat = isPlayerRef(ref) ? seatOf(ref) : obj(s, ref)?.ctrl ?? 0, d = { ref, kind, n, by: s.actor ?? seat }, done = new Set();
   const applies = c => {
     const r = c.r, sa = sourceSa(s, c);
@@ -237,7 +237,7 @@ hooks.addingCounters = (s, ref, kind, n, opts) => guard(s, obj(s, ref) || { def:
     if (runOnce(s, c, 'replacingCounters', d, seat) && !d.updated) d.n = 0; // replaced by something else entirely
   }
   return d.n;
-});
+}));
 
 /** 614.1: tokens about to be created (ops.js createTokens): batch {ctrl, items: [{def, face, copyMod, n}]} is changed in place (ReplaceToken). */
 hooks.creatingTokens = (s, batch) => guard(s, { def: null }, () => {

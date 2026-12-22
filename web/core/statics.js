@@ -498,6 +498,10 @@ export const cantPlayLand = (s, seat, id) => activeStatics(s, 'CantPlayLand').so
   try { return who(s, seat, sa, st.Player) && (!st.ValidCard || valid(s, id, st.ValidCard, sa)) && (!st.Origin || st.Origin.split(',').some(z => z.toLowerCase() === s.objs[id].zone)); } catch { return false; }
 });
 support('static:CantPlayLand', ...['Player', 'ValidCard', 'Origin'].map(p => `static:CantPlayLand.${p}`));
+/** "Players can't get counters", "creatures you control can't have -1/-1 counters put on them" (Solemnity, Darksteel Angel). AffectedZone$ Battlefield: ValidCard$ says it too. */
+export const cantPutCounter = (s, ref, kind) => activeStatics(s, 'CantPutCounter').some(({ st, sa }) => (!st.CounterType || st.CounterType.split(',').includes(kind))
+  && (isPlayerRef(ref) ? !!st.ValidPlayer && valid(s, ref, st.ValidPlayer, sa) : !!st.ValidCard && valid(s, ref, st.ValidCard, sa)));
+support('static:CantPutCounter', ...['ValidPlayer', 'ValidCard', 'CounterType', 'AffectedZone'].map(p => `static:CantPutCounter.${p}`));
 export const cantBeCast = (s, seat, id) => statics(s, 'CantBeCast', id).some(({ st, sa }) => {
   try {
     if (!who(s, seat, sa, st.Caster) || (st.ValidCard && !valid(s, id, st.ValidCard, sa))) return false;

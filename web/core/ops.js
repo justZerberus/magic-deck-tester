@@ -105,12 +105,12 @@ function dealOne(s, d) {
   if (isPlayerRef(target)) {
     const p = s.players[seatOf(target)];
     if (p.lost) return 0; // 800.4e
-    if (hasKw(sc, 'Infect')) p.poison += n; // 120.3b, 702.90b
+    if (hasKw(sc, 'Infect')) addPoison(s, p.seat, n); // 120.3b, 702.90b
     else if (!lifeLocked(s, p.seat, 'lose')) { // 120.3a; dealt, but no life lost (119.7)
       const lost = zoneHooks.lifeChanging?.(s, p.seat, n, 'LifeReduced', { damage: true, src: srcId }) ?? n;
       if (lost > 0) { p.life -= lost; p.lostLife = (p.lostLife || 0) + lost; s.events.push({ type: 'LifeLost', player: p.seat, amount: lost, first: p.lostLife === lost }); speedUp(s, p.seat); }
     }
-    if (combat) p.poison += sc.keywords.filter(k => k.startsWith('Toxic:')).reduce((a, k) => a + +k.slice(6), 0); // 702.164c
+    if (combat) addPoison(s, p.seat, sc.keywords.filter(k => k.startsWith('Toxic:')).reduce((a, k) => a + +k.slice(6), 0)); // 702.164c
     if (combat && src.card && s.cards[src.card]?.commander) p.cmdDamage[src.card] = (p.cmdDamage[src.card] || 0) + n; // 903.10a
     if (combat && p.monarch && src.ctrl !== p.seat) becomeMonarch(s, src.ctrl); // 724.2; shortcut: right away, not as a triggered ability
     if (combat && p.initiative && src.ctrl !== p.seat) takeInitiative(s, src.ctrl); // 727.2
@@ -328,6 +328,8 @@ export function removeCounters(s, id, kind, n) {
   for (let i = 0; i < n && o.counters?.[kind] > 0; i++) { o.counters[kind]--; s.events.push({ type: 'CounterRemoved', card: id, kind, amount: 1, left: o.counters[kind] }); }
 }
 
+/** Poison counters (122.1f), through replacement and "can't get counters" effects (Solemnity). */
+export function addPoison(s, seat, n) { if (n > 0) s.players[seat].poison += Math.max(0, zoneHooks.addingCounters?.(s, P(seat), 'POISON', n, {}) ?? n); }
 export function addCounters(s, id, kind, n, opts = {}) {
   const o = s.objs[id];
   if (!o || n <= 0) return 0;

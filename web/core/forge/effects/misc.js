@@ -4,7 +4,7 @@
 import { effect, affectedObjects, affectedPlayers, allValid, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf, targetOptions } from '../ability.js';
 import { amount, valid, defined, CMP, hasSubtype, chosenOf, ZONES } from '../eval.js';
 import { svarParams } from '../parse.js';
-import { createTokens, addCounters, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative } from '../../ops.js';
+import { createTokens, addCounters, addPoison, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
 import { ch, is, log, newObj, opponents, living, apnap, nextSeat, STEPS } from '../../state.js';
 import { leave } from '../../sba.js';
@@ -470,7 +470,7 @@ effect('RemoveFromCombat', ['Defined', 'RememberRemovedFromCombat'], (s, sa, p) 
   }
 });
 
-effect('Poison', ['Defined', 'Num'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) s.players[seat].poison += amount(s, sa, p.Num ?? 1); }); // 122.1f
+effect('Poison', ['Defined', 'Num'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) addPoison(s, seat, amount(s, sa, p.Num ?? 1)); }); // 122.1f
 
 effect('LosesGame', ['Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) if (!zoneHooks.cantLose?.(s, seat)) leave(s, seat, 'verliert das Spiel'); }); // 104.3
 // 104.2a: a player who wins makes every other player lose; "can't win" / "can't lose" (Platinum Angel) stop it
