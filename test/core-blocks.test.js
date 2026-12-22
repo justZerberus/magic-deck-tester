@@ -5446,3 +5446,23 @@ test('user report: cards playable from exile are marked with their source (view.
   s = toStep(s, 1, 'main1');
   assert.equal(view(s, 0).playFrom[s.exile.find(x => ch(s, s.objs[x]).name === 'Lightning Bolt')], 'The Temporal Anchor', 'still marked on an opponent\'s turn');
 });
+
+test('user report: "every creature type" is one phrase in the view, not ~290 names (Maskwood Nexus)', () => {
+  const s = table([{ battlefield: ['Maskwood Nexus', 'Grizzly Bears'] }, {}]);
+  const c = view(s, 0).objs[find(s, 'Grizzly Bears')].ch;
+  assert.ok(c.allCreatureTypes);
+  assert.deepEqual(c.subtypes, []);
+  assert.equal(view(s, 0).objs[find(s, 'Maskwood Nexus')].ch.allCreatureTypes, undefined);
+});
+
+test('user report: Spawning Kraken triggers for creatures typed by Maskwood Nexus and Leyline of Transformation; tapped Kenessos still activates', () => {
+  let s = table([{ battlefield: ['Spawning Kraken', 'Maskwood Nexus', 'Leyline of Transformation', 'Grizzly Bears', 'Fencing Ace', 'Kenessos, Priest of Thassa', ...lands('Island', 4)], library: ['Island', 'Island'] }, { library: lands('Island', 3) }], { step: 'begincombat' });
+  s.objs[find(s, 'Leyline of Transformation')].chosen = { type: 'Kraken' };
+  const atk = ['Spawning Kraken', 'Grizzly Bears', 'Fencing Ace', 'Kenessos, Priest of Thassa'].map(n => ({ id: find(s, n), target: 'p1' }));
+  s = answer(passRound(s), atk);
+  for (let n = 0; n < 40 && s.turn.step !== 'main2'; n++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.battlefield.filter(id => s.objs[id].token).length, 5, 'one 9/9 per damage event (double strike twice)');
+  const k = find(s, 'Kenessos, Priest of Thassa');
+  assert.ok(s.objs[k].tapped);
+  assert.ok(legalActions(s, 0).some(a => a.type === 'activate' && a.id === k), 'its ability has no {T}');
+});

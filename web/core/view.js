@@ -2,12 +2,13 @@
 import { ch } from './state.js';
 import { legalActions } from './game.js';
 import { readOnly, mayLookAt, playPermission } from './statics.js';
-import { def } from './db.js';
+import { def, creatureTypes, isCreatureType } from './db.js';
 import { manaSources } from './mana.js';
 
 export function chars(s, o) {
   const c = ch(s, o), gaps = (def(o.def)?.gaps || []).filter(g => g.face === (o.face || 0)).map(g => g.text); // M8: what is done by hand
-  return { name: c.name, types: c.types, subtypes: c.subtypes, supertypes: c.supertypes, colors: c.colors, p: c.p, t: c.t,
+  const all = c.subtypes.length > 20 && c.subtypes.filter(isCreatureType).length >= creatureTypes().length; // "is every creature type" (Maskwood Nexus): not ~290 names
+  return { name: c.name, types: c.types, subtypes: all ? c.subtypes.filter(t => !isCreatureType(t)) : c.subtypes, ...(all && { allCreatureTypes: true }), supertypes: c.supertypes, colors: c.colors, p: c.p, t: c.t,
     loyalty: c.loyalty, keywords: c.keywords.map(k => k.replace(/^HIDDEN /, '').replace(/CARDNAME/g, c.name)), cmc: c.cmc, cost: c.cost, text: c.face?.text || '', image: c.face?.image || null,
     ...(gaps.length && { gaps }) };
 }

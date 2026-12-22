@@ -286,7 +286,7 @@ function Sheet({ v, id, send, close, edit }) {
       ${c.image && html`<div class="faces"><img class="cardimg" src=${c.image} alt=${c.name} /></div>`}
       <div class="oracle">
         <div><b>${c.name}</b> <${Cost} cost=${syms(c.cost)} /></div>
-        <div class="muted">${[...c.supertypes, ...c.types].join(' ')}${c.subtypes.length ? ` – ${c.subtypes.join(' ')}` : ''}</div>
+        <div class="muted">${[...c.supertypes, ...c.types].join(' ')}${c.subtypes.length || c.allCreatureTypes ? ` – ${[...c.subtypes, ...(c.allCreatureTypes ? ['alle Kreaturentypen'] : [])].join(' ')}` : ''}</div>
         ${c.text.split('\n').map(l => html`<p><${Text} t=${l} /></p>`)}
         ${c.p != null && isCreature(o) && html`<p><b>${c.p}/${c.t}</b>${o.damage ? ` (${o.damage} Schaden)` : ''}</p>`}
         ${c.loyalty != null && html`<p>Loyalität ${c.loyalty}</p>`}
