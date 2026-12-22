@@ -8096,3 +8096,12 @@ test('FightOnce and BecomesTargetOnce: Neyith draws when your creature fights, P
   for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[0].hand.length, 1, 'Hojo: one card');
 });
+
+test('ReplaceToken TokenScript Chosen: Moonlit Meditation makes the first tokens each turn copies of the enchanted creature', () => {
+  let s = table([{ battlefield: ['Moonlit Meditation', 'Grizzly Bears', 'Plains', 'Plains'], hand: ['Raise the Alarm'], library: lands('Island', 3) }, {}], { step: 'main1' });
+  s.objs[find(s, 'Moonlit Meditation')].attachedTo = find(s, 'Grizzly Bears');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Raise the Alarm', 'hand') });
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const tokens = s.battlefield.filter(id => s.objs[id].token).map(id => ch(s, s.objs[id]).name);
+  assert.deepEqual(tokens, ['Grizzly Bears', 'Grizzly Bears']);
+});

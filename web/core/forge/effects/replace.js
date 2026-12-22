@@ -1,6 +1,7 @@
 // Replacement and prevention effects (614, 615): ReplaceEffect and ReplaceDamage change the event being replaced (sa.replacing, replace.js); Fog adds a prevention effect.
 import { effect, affected, share } from '../ability.js';
-import { amount, defined } from '../eval.js';
+import { amount, defined, valid } from '../eval.js';
+import { ask } from '../../ask.js';
 import { newObj } from '../../state.js';
 import { isPlayerRef, seatOf } from '../../ops.js';
 
@@ -28,11 +29,17 @@ effect('ReplaceCounter', ['Amount', 'ValidCounterType', 'ChooseCounter', 'ValidS
 });
 
 // 614.1: tokens about to be created (replace.js creatingTokens): twice that many, others instead, more besides, another controller
-effect('ReplaceToken', ['Type', 'Amount', 'TokenScript', 'NewController'], (s, sa, p) => {
+effect('ReplaceToken', ['Type', 'Amount', 'TokenScript', 'NewController', 'ValidChoices'], (s, sa, p) => {
   const { batch, items } = sa.replacingTokens || {};
   if (!batch) throw new Error('ReplaceToken ohne Spielsteine');
   const total = items.reduce((a, it) => a + it.n, 0), scripts = () => p.TokenScript.split(',').map(x => x.trim());
-  if (p.TokenScript === 'Chosen') throw new Error('ReplaceToken TokenScript$ Chosen nicht unterstützt');
+  if (p.TokenScript === 'Chosen') { // "that many tokens that are copies of …" (Moonlit Meditation, Mirrormind Crown): 707.2 copiable values of the chosen permanent
+    const opts = s.battlefield.filter(id => valid(s, id, p.ValidChoices || 'Card', sa));
+    const [id] = opts.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Kopien wovon?', options: opts, min: 1, max: 1, default: [opts[0]] }) : opts;
+    const o = s.objs[id];
+    if (o) batch.items = [...batch.items.filter(it => !items.includes(it)), { def: o.def, face: o.face || 0, copyMod: o.copyMod, n: total }];
+    return;
+  }
   if (p.Type === 'Amount') for (const it of items) it.n = TIMES[p.Amount ?? 'Twice'] ? TIMES[p.Amount ?? 'Twice'](it.n) : amount(s, sa, p.Amount);
   else if (p.Type === 'ReplaceToken') batch.items = [...batch.items.filter(it => !items.includes(it)), ...scripts().map(x => ({ def: `@${x}`, n: total }))]; // "that many … instead"
   else if (p.Type === 'AddToken') batch.items.push(...scripts().map(x => ({ def: `@${x}`, n: p.Amount != null ? amount(s, sa, p.Amount) : total }))); // "plus that many / plus one"
