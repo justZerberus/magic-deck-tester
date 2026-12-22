@@ -6364,3 +6364,19 @@ test('blocks: ReduceCost Relative$ reads the spell once its X is chosen (Gorex: 
   assert.equal(s.players[0].graveyard.length, 1, 'two creature cards exiled');
   assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 4, '6BB minus 4');
 });
+
+test("blocks: ProtectionAll (Akroma's Blessing: creatures you control gain protection from the chosen color)", () => {
+  let s = table([{ hand: ["Akroma's Blessing"], battlefield: ['Grizzly Bears', 'Craw Wurm', ...lands('Plains', 3)] }, { battlefield: ['Shivan Dragon'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, "Akroma's Blessing") });
+  s = pass(pass(s));
+  s = answer(s, [s.decision.ask.options.find(o => o.label === 'Rot').i]);
+  for (const n of ['Grizzly Bears', 'Craw Wurm']) assert.ok(hasKw(ch(s, s.objs[find(s, n)]), 'Protection from red'), n);
+  assert.ok(!hasKw(ch(s, s.objs[find(s, 'Shivan Dragon')]), 'Protection from red'));
+});
+
+test('blocks: trigger Proliferate (Ezuri, Stalker of Spheres: whenever you proliferate, draw a card)', () => {
+  let s = table([{ hand: ['Grim Affliction'], battlefield: ['Ezuri, Stalker of Spheres', ...lands('Swamp', 3)], library: ['Island', 'Island'] }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Grim Affliction') });
+  s = drain(s);
+  assert.equal(s.players[0].hand.length, 1, 'drew a card, though nothing was chosen (the default skips the opponent)');
+});

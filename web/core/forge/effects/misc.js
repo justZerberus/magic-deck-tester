@@ -423,6 +423,7 @@ function proliferate(s, sa, p) {
     ...s.players.filter(pl => !pl.lost && pl.poison > 0).map(pl => playerRef(pl.seat))];
   const mine = opts.filter(r => (isPlayerRef(r) ? seatOf(r) !== sa.ctrl : s.objs[r].ctrl === sa.ctrl && !s.objs[r].counters.M1M1));
   const pick = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Vermehren: beliebig viele wählen', options: opts, min: 0, max: opts.length, default: mine });
+  s.events.push({ type: 'Proliferate', player: sa.ctrl }); // "whenever you proliferate" (also with nothing chosen)
   for (const r of pick) {
     if (isPlayerRef(r)) { s.players[seatOf(r)].poison++; continue; }
     for (const [kind, n] of Object.entries(s.objs[r].counters)) if (n > 0) addCounters(s, r, kind, 1);
@@ -632,10 +633,11 @@ effect('Earthbend', ['Num'], (s, sa, p) => {
     svars: { EarthbendReturn: 'DB$ ChangeZone | Defined$ TriggeredNewCardLKICopy | Origin$ Graveyard,Exile | Destination$ Battlefield | Tapped$ True | GainControl$ True' }, remembered: [id], number: null });
 });
 
-/** "… gains protection from the color of your choice until end of turn" (702.16). */
-effect('Protection', ['Gains', 'Choices', 'Defined', 'Duration'], (s, sa, p) => {
+/** "… gains protection from the color of your choice until end of turn" (702.16); ProtectionAll: "creatures you control gain …" (those there now, 611.2c). */
+const protection = (s, sa, p) => {
   let qs = p.Gains.split(',').map(x => x.trim());
   if (p.Gains === 'ChosenColor') qs = [Object.keys(COLOR).find(k => COLOR[k] === chosenOf(s, sa).color)];
+  if (p.Gains === 'TargetedCardColor') qs = Object.keys(COLOR).filter(k => (sa.targetsFor() || []).some(r => !isPlayerRef(r) && s.objs[r] && ch(s, s.objs[r]).colors.includes(COLOR[k]))); // "protection from the colors of that spell" 
   if (p.Gains === 'Choice') {
     const opts = p.Choices.split(',').flatMap(c => (c.trim() === 'AnyColor' ? Object.keys(COLOR) : [c.trim()]));
     if (opts.includes('CardType')) throw new Error('Protection Choices$ CardType nicht unterstützt');
@@ -644,11 +646,13 @@ effect('Protection', ['Gains', 'Choices', 'Defined', 'Duration'], (s, sa, p) => 
       default: [Math.max(0, opts.findIndex(q => COLOR[q] === foe))] });
     qs = [opts[i]];
   }
-  const ids = affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield');
-  if (!ids.length) return;
+  const ids = p.ValidCards ? s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)) : affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield');
+  if (!ids.length || !qs.length) return;
   s.effects.push({ ts: s.ts++, ids, mod: { AddKeyword: qs.map(q => `Protection from ${q}`) }, ...lasting(s, sa, p.Duration) });
   log(s, `${ids.map(id => ch(s, s.objs[id]).name).join(', ')}: Schutz vor ${qs.map(q => (COLOR[q] ? COLOR_NAME[COLOR[q]] : q)).join(', ')}`);
-});
+};
+effect('Protection', ['Gains', 'Choices', 'Defined', 'Duration'], protection);
+effect('ProtectionAll', ['Gains', 'Choices', 'ValidCards', 'Duration'], protection); // shortcut: ValidPlayers$ (players gaining protection) not supported
 /** The most common color among opponents' permanents: a sensible default for "protection from a color". */
 function prominentFoe(s, seat) {
   const n = {};
