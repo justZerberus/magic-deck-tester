@@ -109,6 +109,7 @@ const PROPS = {
   Attached: (s, o, c, sa) => (o.attachedTo != null && o.attachedTo === sa.src) || (!s.objs[sa.src] && !!s.lki[sa.src]?.attachments?.includes(o.id)), // attached to the source, or was when it left (Zack Fair)
   equipped: (s, o) => s.battlefield.some(id => s.objs[id].attachedTo === o.id && ch(s, s.objs[id]).subtypes.includes('Equipment')),
   EnchantedBy: (s, o, c, sa, arg) => (arg ? (o.lki ? o.attachedBy || [] : Object.values(s.objs).filter(a => a.attachedTo === o.id && a.zone === 'battlefield').map(a => a.id)).some(a => valid(s, a, arg, sa)) : attachedBySrc(s, o, sa)), // "EnchantedBy Aura.YouCtrl": an Aura you control is (was) attached to it
+  withoutForetell: (s, o, c) => !hasKw(c, 'Foretell'), // Dream Devourer
   EquippedBy: (s, o, c, sa) => attachedBySrc(s, o, sa),
   AttachedBy: (s, o, c, sa) => attachedBySrc(s, o, sa),
   AttachedTo: (s, o, c, sa, arg) => o.attachedTo != null && (arg ? !isPlayerRef(o.attachedTo) && valid(s, o.attachedTo, arg, sa) : o.attachedTo === sa.src), // "AttachedTo Creature"
@@ -860,6 +861,7 @@ export function conditionsHold(s, sa, p) {
   if (p.Station != null && (obj(s, sa.src)?.counters?.CHARGE || 0) < +p.Station) return false; // 722.2a: "N+": N or more charge counters
   if (p.DayTime && (s.dayNight ?? 'neither') !== p.DayTime.toLowerCase()) return false; // 732.1: "if it's neither day nor night"
   if (p.ConditionPlayerTurn === 'True' && s.turn.active !== sa.ctrl) return false; // "if it's your turn"
+  if (p.ConditionOpponentTurn === 'True' && s.turn.active === sa.ctrl) return false; // "if it's an opponent's turn" (Fevered Visions)
   if ((p.PlayerTurn === 'True' || p.PlayerTurn === 'You') && p.Mode && s.turn.active !== sa.ctrl) return false; // a trigger or static: "during your turn"
   if (p.OpponentTurn === 'True' && s.turn.active === sa.ctrl) return false; // "during an opponent's turn"
   if (p.TopCardOfLibraryIs && !(s.players[sa.ctrl]?.library.length && valid(s, s.players[sa.ctrl].library[0], p.TopCardOfLibraryIs, sa))) return false; // "as long as the top card of your library is a creature card"
@@ -884,7 +886,7 @@ export function conditionsHold(s, sa, p) {
   }
   return true;
 }
-const CONDS = ['ConditionOptionalPaid', 'ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
+const CONDS = ['ConditionOpponentTurn', 'ConditionOptionalPaid', 'ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
 support(...['trig', 'static', 'api'].flatMap(k => ['CheckSecondSVar', 'SecondSVarCompare', 'CheckThirdSVar', 'ThirdSVarCompare', 'CheckFourthSVar', 'FourthSVarCompare'].map(p => `${k}:*.${p}`)));
 support(...['trig', 'static', 'api'].flatMap(k => [`${k}:*.PresentPlayer`, `${k}:*.PresentPlayer2`]));
 support('valid:ChosenMode#', 'count:TriggerObjectsCurrentCastSpells.Valid', 'valid:OpponentOf', 'trig:*.LifeTotal', 'trig:*.LifeAmount', 'static:*.LifeTotal', 'static:*.LifeAmount', 'count:RememberedNumber', 'trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'IsPresent2', 'PresentCompare2', 'PresentZone2'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),

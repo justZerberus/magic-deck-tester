@@ -6751,3 +6751,18 @@ test('blocks: Milled per card (Glowing One), Taps Attacker False (Verity Circle)
   s = resolve(s);
   assert.ok(!s.log.some(l => /Auslöser: Horn of the Mark/.test(l)), 'one creature at each player: no trigger');
 });
+
+test('blocks: CostContainsX (Elementalist\'s Palette), ConditionOpponentTurn, withoutForetell (Dream Devourer)', () => {
+  let s = table([{ battlefield: ["Elementalist's Palette"], hand: ['Mind Stone', 'Endless One'] }, {}], { step: 'main1' }); // its other ability gives one mana of any color
+  s.objs[find(s, "Elementalist's Palette")].counters.CHARGE = 2;
+  const casts = legalActions(s, 0).filter(a => a.type === 'cast').map(a => ch(s, s.objs[a.id]).name);
+  assert.deepEqual(casts, ['Endless One'], 'only a cost with {X}');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Endless One') });
+  if (s.decision?.ask.kind === 'number') { assert.equal(s.decision.ask.max, 2, 'X = 2 from the charge counters'); s = answer(s, 2); }
+  s = drain(s);
+  assert.equal(s.objs[find(s, 'Endless One')].counters.P1P1, 2);
+  assert.ok(!conditionsHold(s, { ctrl: 0, src: null, svars: {} }, { ConditionOpponentTurn: 'True' }) && conditionsHold(s, { ctrl: 1, src: null, svars: {} }, { ConditionOpponentTurn: 'True' }));
+  s = table([{ battlefield: ['Dream Devourer'], hand: ['Grizzly Bears', 'Forest'] }, {}], { step: 'main1' });
+  assert.ok(ch(s, s.objs[find(s, 'Grizzly Bears')]).keywords.some(k => k.startsWith('Foretell')));
+  assert.ok(!ch(s, s.objs[find(s, 'Forest')]).keywords.some(k => k.startsWith('Foretell')), 'not lands');
+});

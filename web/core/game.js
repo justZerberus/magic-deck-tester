@@ -543,7 +543,7 @@ const xTargets = p => p.ValidTgts && (X_TARGET.test(p.ValidTgts) || (p.TargetMin
 
 /** 107.3, 601.2b: the largest X the player can pay for (mana and X in other costs: sacrifice X, remove X counters …). */
 function xMax(s, seat, parts, src, spell = null) {
-  const mana = manaOf(parts), xParts = parts.filter(x => x.kind !== 'mana' && x.n === 'X'), ctx = payCtx(src, spell);
+  const mana = manaOf(parts), xParts = parts.filter(x => x.kind !== 'mana' && x.n === 'X'), ctx = payCtx(src, spell, parts);
   let max = mana.includes('X') ? maxX(poolFor(s, seat, ctx), convertMana(s, seat, ctx, mana), manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx)) : Infinity;
   for (const x of xParts) max = Math.min(max, x.kind === 'PayLife' ? s.players[seat].life : x.kind === 'SubCounter' ? s.objs[src]?.counters?.[x.counter] || 0
     : x.kind === 'PayEnergy' ? s.players[seat].counters?.ENERGY || 0 : COST_WORD[x.kind] ? costChoices(s, seat, x, src).length : 0);
@@ -1320,11 +1320,11 @@ function payable(s, seat, parts, src, spell) {
   const wb = Math.max(0, parts.reduce((n, x) => n + (x.kind === 'Waterbend' ? num(x.n) : 0), 0) - waterbenders(s, seat, src).length); // shortcut: counts every untapped artifact and creature, like convoke
   const mana = [...manaOf(parts).filter(c => c !== 'X'), ...(wb ? [String(wb)] : [])];
   if (!mana.length) return true;
-  const ctx = payCtx(src, spell);
+  const ctx = payCtx(src, spell, parts);
   return !!plan(poolFor(s, seat, ctx), convertMana(s, seat, ctx, mana), manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx));
 }
 /** What a payment is for (106.6 restricted mana): a spell (card or stack object) or an ability of src. */
-const payCtx = (src, spell) => (spell != null ? { spell } : { src });
+const payCtx = (src, spell, parts) => ({ ...(spell != null ? { spell } : { src }), ...(parts && manaOf(parts).includes('X') && { x: true }) }); // x: the cost contains {X} (Elementalist's Palette)
 
 const num = n => (typeof n === 'number' ? n : 0); // shortcut: X in non-mana costs counts as 0 for the check
 
@@ -1365,7 +1365,7 @@ const counterHolders = (s, seat, x, src) => (x.self ? [src].filter(id => s.objs[
 function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   if (!canPay(s, seat, parts, src, spell)) throw new Illegal(`${label}: Kosten können nicht bezahlt werden.`);
   const mana = [...withX(manaOf(parts), x), ...waterbend(s, seat, parts, { src, x, label, sa })];
-  const spent = mana.length ? payMana(s, seat, convertMana(s, seat, payCtx(src, spell), mana), tapsSelf(parts) && src != null ? [src] : [], label, payCtx(src, spell)) : null;
+  const spent = mana.length ? payMana(s, seat, convertMana(s, seat, payCtx(src, spell, parts), mana), tapsSelf(parts) && src != null ? [src] : [], label, payCtx(src, spell, parts)) : null;
   if (spent && spell != null && s.objs[spell]) { const so = s.objs[spell]; so.spent ||= {}; for (const [c, n] of Object.entries(spent)) so.spent[c] = (so.spent[c] || 0) + n; } // "mana spent to cast it"
   if (spent && spell != null) { // 700.14 expend: mana spent this turn to cast spells, before and after this cost
     const ex = thisTurn(s).expended ||= {}, before = ex[seat] || 0;

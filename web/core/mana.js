@@ -82,6 +82,7 @@ export function restrictionOk(s, seat, r, ctx) {
   if (!r.valid) return true; // only tagged (TriggersWhenSpent$, AddsCounters$ …): spendable on anything
   const sa = { ctrl: seat, src: r.src, svars: def(s.objs[r.src]?.def ?? s.lki[r.src]?.def)?.faces[0]?.svars || {} };
   return r.valid.split(',').some(v => {
+    if (v.trim() === 'CostContainsX') return !!ctx.x; // "spend this mana only on costs that contain {X}"
     if (v.trim() === 'CantCastNonArtifactSpells') return ctx.spell == null || restrictionOk(s, seat, { ...r, valid: 'Spell.Artifact' }, ctx); // Karn, Legacy Reforged: abilities or artifact spells
     const [head, ...rest] = v.trim().split('.'), what = ['Card', ...rest].join('.');
     try {
@@ -94,7 +95,7 @@ export function restrictionOk(s, seat, r, ctx) {
   });
 }
 
-support('valid:CantCastNonArtifactSpells');
+support('valid:CantCastNonArtifactSpells', 'valid:CostContainsX');
 
 /** Pool usable for ctx: free mana plus restricted mana that may pay for it. */
 export function poolFor(s, seat, ctx) {
@@ -158,11 +159,14 @@ function planWith(pool, cost, sources, phyLife) {
     const cands = [];
     for (const s of sources) {
       if (used.has(s.id)) continue;
+      const mine = [];
       s.options.forEach((o, i) => {
         if (!fits(o, r.need)) return;
         if (s.costs[i].length && (o.length <= s.costs[i].length && r.need === 'generic' || !pay(p, s.costs[i], 0).ok)) return;
-        cands.push({ s, i, pen: s.pen[i] + s.costs[i].length, colors: new Set(s.options.flat()).size, utility: s.utility || 0 });
+        mine.push({ s, i, n: o.length - s.costs[i].length, pen: s.pen[i] + s.costs[i].length, colors: new Set(s.options.flat()).size, utility: s.utility || 0 });
       });
+      const most = Math.max(0, ...mine.map(c => c.n)); // generic: a source's most productive option ({C}{C} rather than one colored mana, Elementalist's Palette)
+      cands.push(...(r.need === 'generic' ? mine.filter(c => c.n === most) : mine));
     }
     if (!cands.length) return null;
     cands.sort((a, b) => a.pen - b.pen || a.colors - b.colors || a.utility - b.utility);
