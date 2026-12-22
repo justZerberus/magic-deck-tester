@@ -71,7 +71,7 @@ function moveAll(s, sa, p, ids) {
   if (p.Duration && out.length) s.effects.push({ ts: s.ts++, ids: [], mod: {}, back: { cards: out.map((id, i) => ({ id, from: from[i] })) }, ...lasting(s, sa, p.Duration) }); // 610.3
   const live = out.filter(id => s.objs[id]?.zone === 'battlefield');
   atEOT(s, sa, p.AtEOT, live);
-  if (p.StaticEffect && live.length) s.effects.push({ ts: s.ts++, ids: live, mod: modOf(s, sa, svarParams(sa.svars[p.StaticEffect])), until: null }); // "that creature is a Vampire in addition …"
+  if (p.StaticEffect && live.length && (!p.StaticEffectCheckSVar || compare(s, sa, amount(s, sa, p.StaticEffectCheckSVar), p.StaticEffectSVarCompare || 'GE1'))) s.effects.push({ ts: s.ts++, ids: live, mod: modOf(s, sa, svarParams(sa.svars[p.StaticEffect])), until: null }); // "that creature is a Vampire in addition …"
   if (p.ForgetChanged) sa.remembered = sa.remembered.filter(r => !ids.includes(r));
   if (p.Ninjutsu && dest === 'battlefield') for (const id of live) enterAttacking(s, id, s.objs[id].ctrl, sa.returned?.[0]?.target, true); // 702.49c
   if (p.Attacking && p.Attacking !== 'False' && dest === 'battlefield') for (const id of live) // 508.4: attacking what the source attacks, or the player named
@@ -93,7 +93,7 @@ function moveAll(s, sa, p, ids) {
 
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'NoReveal', 'Reveal', 'Imprint',
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
-  'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
+  'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'StaticEffectCheckSVar', 'StaticEffectSVarCompare', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames', 'Exactly',
   'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'TargetsWithDefinedController', 'NoShuffle', 'WithMayLook', 'ThisDefinedAndTgts', 'WithTotalCMC', 'DestAltSVar', 'DestAltSVarCompare', 'Unimprint', 'ImprintLast', 'ChooseFromDefined',
   'NumCards', 'ChoiceZone', 'Amount'], (s, sa, p) => { // ImprintLast (merged cards), NumCards, ChoiceZone, Amount: Forge ignores them here

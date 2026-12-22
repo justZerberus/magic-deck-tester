@@ -7856,3 +7856,17 @@ test('SpellCast ActivatorThisTurnCastEach: Alania copies only the first instant 
   assert.equal(s.players[1].hand.length, 2, 'first sorcery triggers again');
   assert.equal(s.players[1].life, 26);
 });
+
+test('ChangeZone StaticEffectCheckSVar: Dance of the Manse animates the returned cards only if X is 6 or more', () => {
+  const dance = x => {
+    let s = table([{ hand: ['Dance of the Manse'], graveyard: ['Sol Ring'], battlefield: [...lands('Plains', 4), ...lands('Island', 4)] }, {}], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Dance of the Manse') });
+    if (s.decision?.ask.kind === 'number') s = answer(s, x);
+    while (s.decision?.ask.options?.includes(find(s, 'Sol Ring', 'graveyard'))) s = answer(s, [find(s, 'Sol Ring', 'graveyard')]);
+    for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return ch(s, s.objs[find(s, 'Sol Ring')]);
+  };
+  assert.ok(!dance(1).types.includes('Creature'), 'X = 1: just an artifact');
+  const big = dance(6);
+  assert.ok(big.types.includes('Creature') && big.p === 4, 'X = 6: a 4/4 creature');
+});
