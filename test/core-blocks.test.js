@@ -6347,3 +6347,12 @@ test("blocks: static AssignCombatDamageAsUnblocked (Thorn Elemental may hit the 
   assert.equal(s.players[1].life, 40);
   assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
 });
+
+test('blocks: TargetOnly ImprintCards + sharesControllerWith (Goblin Welder swaps an artifact for one in the same graveyard)', () => {
+  let s = table([{ battlefield: ['Goblin Welder', 'Ornithopter'], graveyard: ['Sol Ring'] }, { graveyard: ['Mind Stone'] }], { step: 'main1' });
+  s.objs[find(s, 'Goblin Welder')].since = 0;
+  s = act(s, 0, { type: 'activate', id: find(s, 'Goblin Welder'), ab: 'A0' });
+  assert.deepEqual(s.objs[s.stack.at(-1)].targets.DBTargetYard, [find(s, 'Sol Ring', 'graveyard')], "only that player's graveyard: the single choice is taken");
+  s = drain(s);
+  assert.ok(find(s, 'Sol Ring') && find(s, 'Ornithopter', 'graveyard'), 'swapped');
+});

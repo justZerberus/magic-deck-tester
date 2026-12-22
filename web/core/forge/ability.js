@@ -131,7 +131,7 @@ function optionsOf(s, sa, p, targeting) {
   return refs.filter(r => r !== sa.self && valid(s, r, p.ValidTgts, sa) && (!targeting || canTarget(s, r, sa))
     && (!p.TargetValidTargeting || Object.values(s.objs[r]?.targets || {}).flat().some(t => valid(s, t, p.TargetValidTargeting, sa))) // "target spell that targets you"
     && (!p.TargetsWithControllerProperty || ctrlProperty(s, r, p.TargetsWithControllerProperty))
-    && (!p.TargetsWithDefinedController || (!isPlayerRef(r) && definedSeats(s, sa, p.TargetsWithDefinedController).includes(s.objs[r].zone === 'battlefield' ? s.objs[r].ctrl : s.objs[r].owner))));
+    && (!p.TargetsWithDefinedController || (!isPlayerRef(r) && (seats => !seats.length && !sa.chain?.length || seats.includes(s.objs[r].zone === 'battlefield' ? s.objs[r].ctrl : s.objs[r].owner))(definedSeats(s, sa, p.TargetsWithDefinedController))))); // the precheck (no chain yet) doesn't know the parent's target
 }
 /** Seats named by a Defined$ (players, or the controllers of objects): "target creature that player controls". */
 const definedSeats = (s, sa, d) => defined(s, sa, d).map(r => (isPlayerRef(r) ? seatOf(r) : (obj(s, r) || s.lki[r])?.ctrl)).filter(x => x != null);

@@ -854,7 +854,9 @@ effect('ClassLevelUp', ['ClassLevelUp'], (s, sa, p) => { // 717.2a
 });
 effect('DayTime', ['Value'], (s, sa, p) => setDayTime(s, p.Value === 'Switch' ? 'Switch' : p.Value.toLowerCase())); // 732.1
 support('kw:Daybound', 'kw:Nightbound');
-effect('TargetOnly', [], () => {}); // only chooses targets; its sub-abilities use them (ParentTarget)
+effect('TargetOnly', ['ImprintCards'], (s, sa, p) => { // only chooses targets; its sub-abilities use them (ParentTarget)
+  if (p.ImprintCards && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...defined(s, sa, p.ImprintCards).filter(r => !isPlayerRef(r))); // Goblin Welder
+});
 
 /** 702.26: phase out (phaseOut in zones.js); they phase in during their controller's next untap step (502.1). */
 effect('Phases', ['Defined', 'AnyNumber', 'AllValid'], (s, sa, p) => {
