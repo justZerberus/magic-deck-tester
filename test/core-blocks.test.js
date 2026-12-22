@@ -7237,3 +7237,19 @@ test('Play WithTotalCMC: Invoke Calamity casts up to two instants or sorceries w
   assert.ok(seen, 'the choice was asked');
   assert.equal(s.players[1].life, 40 - 5, 'Bolt and Shock for free');
 });
+
+test('Fuzz 77: Fight or Flight — the pile answer is not changed by the effect (replay of later answers works)', () => {
+  let s = table([{ battlefield: ['Fight or Flight'] }, { battlefield: ["Hazoret's Favor", 'Grizzly Bears', 'Hill Giant'] }], { step: 'main1', active: 1, fullControl: false });
+  for (const id of [find(s, 'Grizzly Bears'), find(s, 'Hill Giant')]) s.objs[id].since = -5;
+  s.turn.priority = 1;
+  const bears = find(s, 'Grizzly Bears'), giant = find(s, 'Hill Giant');
+  for (let i = 0; i < 12 && s.decision?.ask.kind !== 'attackers'; i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : /Stapel 1/.test(q.prompt) ? answer(s, [bears]) : /Stapel wählen/.test(q.prompt) ? answer(s, [0]) : q.options?.includes(bears) ? answer(s, [bears]) : answerDefault(s);
+  }
+  assert.deepEqual(s.decision.journal.answers.map(a => a.value), [[bears], [bears], [0]], 'the journal keeps the answers as given');
+  assert.deepEqual(s.decision.ask.options.map(o => o.id), [bears], 'only the chosen pile can attack');
+  s = answer(s, [{ id: bears, target: 'p0' }]);
+  for (let i = 0; i < 10 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].life, 40 - 4, 'the Bears with +2/+0 hit; the Giant stayed home');
+});

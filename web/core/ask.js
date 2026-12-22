@@ -42,9 +42,9 @@ export function ask(s, q) {
     const a = rt.answers[rt.i++];
     if (a.seat !== q.seat) throw new Illegal(`Antwort von Platz ${a.seat}, gefragt ist Platz ${q.seat}`);
     check(q, a.value);
-    return a.value;
+    return Array.isArray(a.value) ? [...a.value] : a.value; // a copy: engine code may change it (TwoPiles remembered a pile, Fuzz 77), the journal must stay as answered
   }
-  if (rt.auto) { rt.answers.push({ seat: q.seat, value: q.default }); rt.i++; return q.default; }
+  if (rt.auto) { rt.answers.push({ seat: q.seat, value: q.default }); rt.i++; return Array.isArray(q.default) ? [...q.default] : q.default; }
   throw new Ask(q);
 }
 
