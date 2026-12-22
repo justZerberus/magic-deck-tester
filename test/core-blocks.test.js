@@ -7840,3 +7840,19 @@ test('Defined TriggeredSpellAbilityTargets: Vesuvan Duplimancy copies the creatu
   const bears = s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Grizzly Bears');
   assert.equal(bears.length, 2, 'a token copy');
 });
+
+test('SpellCast ActivatorThisTurnCastEach: Alania copies only the first instant and the first sorcery of the turn', () => {
+  let s = table([{ battlefield: ['Alania, Divergent Storm', ...lands('Mountain', 4)], hand: ['Lightning Bolt', 'Shock', 'Lava Spike'] }, {}], { step: 'main1' });
+  const cast = name => {
+    s = act(s, 0, { type: 'cast', id: find(s, name) });
+    for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  };
+  cast('Lightning Bolt');
+  assert.equal(s.players[1].hand.length, 1, 'first instant: the opponent draws');
+  assert.equal(s.players[1].life, 34, 'and the Bolt is copied');
+  cast('Shock');
+  assert.equal(s.players[1].life, 32, 'second instant: no copy');
+  cast('Lava Spike');
+  assert.equal(s.players[1].hand.length, 2, 'first sorcery triggers again');
+  assert.equal(s.players[1].life, 26);
+});

@@ -129,10 +129,14 @@ const targetsOk = (s, id, tv, ctx) => !tv || Object.values(s.objs[id]?.targets |
 /** "a spell with a mana cost that contains {X}" / "an ability whose activation cost contains {X}" (Unbound Flourishing). */
 const oneTarget = (s, id) => new Set(Object.values(s.objs[id]?.targets || {}).flat()).size === 1; // "that targets only a single …" (Zada, Bill Potts)
 const xCost = (s, id) => { const o = s.objs[id]; return !!o && (o.ability ? /(^| )X( |$)/.test(paramsOf(def(o.def)?.faces[o.face || 0], o.ab)?.Cost || '') : !!ch(s, o).cost?.includes('X')); };
+/** ActivatorThisTurnCastEach$: for some ValidCard alternative the spell is, the number of such spells its caster cast this turn compares. */
+const castEach = (s, t, ev, ctx) => (t.ValidCard || 'Card').split(',').filter(alt => v(s, ev.card, alt, ctx)).some(alt =>
+  CMP[t.ActivatorThisTurnCastEach.slice(0, 2)]((thisTurn(s).cast || []).filter(id => obj(s, id)?.ctrl === ev.player && v(s, id, alt, ctx)).length, +t.ActivatorThisTurnCastEach.slice(2)));
 for (const m of ['SpellCast', 'SpellCastOrCopy']) {
-  mode(m, ['ValidCard', 'ValidSA', 'ValidSAonCard', 'ValidActivatingPlayer', 'ActivatorThisTurnCast', 'TargetsValid', 'HasXManaCost', 'IsSingleTarget'], 'SpellCast', (s, t, ev, ctx) =>
+  mode(m, ['ValidCard', 'ValidSA', 'ValidSAonCard', 'ValidActivatingPlayer', 'ActivatorThisTurnCast', 'ActivatorThisTurnCastEach', 'TargetsValid', 'HasXManaCost', 'IsSingleTarget'], 'SpellCast', (s, t, ev, ctx) =>
     (t.HasXManaCost !== 'True' || xCost(s, ev.card)) && (t.IsSingleTarget !== 'True' || oneTarget(s, ev.card)) && v(s, ev.card, t.ValidCard, ctx) && v(s, ev.card, t.ValidSA?.replace(/^Spell\b/, 'Card'), ctx) && v(s, ev.card, t.ValidSAonCard?.replace(/^Spell\b/g, 'Card').replace(/,Spell\b/g, ',Card'), ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.card, t.TargetsValid, ctx)
     && (!t.ActivatorThisTurnCast || CMP[t.ActivatorThisTurnCast.slice(0, 2)](ev.nth, +t.ActivatorThisTurnCast.slice(2))) // "your second spell each turn"
+    && (!t.ActivatorThisTurnCastEach || castEach(s, t, ev, ctx)) // "the first instant, the first sorcery or the first Otter spell you've cast this turn" (Alania)
       ? { Card: [ev.card], SpellAbility: [ev.card], Activator: [playerRef(ev.player)], Player: [playerRef(ev.player)] } : null);
 }
 /** "Whenever you cast a spell or activate an ability" (Unbound Flourishing, Grip of Chaos): ValidSA$ Activated matches abilities, the rest spells. */
