@@ -7783,3 +7783,19 @@ test('ChooseNumber Secretly with Highest and NotLowest: Wheel of Misfortune', ()
   assert.deepEqual(s.players.map(p => p.life), [37, 40, 40], 'the highest number deals that much damage to its chooser');
   assert.deepEqual(s.players.map(p => p.hand.length), [7, 7, 1], 'all but the lowest wheel');
 });
+
+test('PlayerCountDefinedNonTriggeredTarget Highest…: Battle Angels of Tyr draws, makes a Treasure and gains life only where the damaged player has more', () => {
+  const hit = (me, opp) => {
+    let s = table([{ battlefield: ['Battle Angels of Tyr', ...lands('Plains', me.lands)], hand: Array(me.hand).fill('Forest'), library: lands('Island', 3) },
+      { battlefield: lands('Forest', opp.lands), hand: Array(opp.hand).fill('Forest') }], { step: 'begincombat' });
+    s.players[1].life = opp.life;
+    const ang = find(s, 'Battle Angels of Tyr');
+    s.objs[ang].since = -5;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: ang, target: 'p1' }]);
+    for (let i = 0; i < 20 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return [s.players[0].hand.length - me.hand, s.battlefield.filter(id => s.objs[id].token).length, s.players[0].life];
+  };
+  assert.deepEqual(hit({ lands: 1, hand: 1 }, { lands: 3, hand: 4, life: 50 }), [1, 1, 43], 'they have more of everything');
+  assert.deepEqual(hit({ lands: 5, hand: 6 }, { lands: 3, hand: 4, life: 20 }), [0, 0, 40], 'they have less');
+});

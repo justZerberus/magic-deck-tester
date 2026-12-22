@@ -431,6 +431,7 @@ function definedOne(s, sa, d) {
     case 'EffectSource': { const h = s.objs[sa.src]?.host; return h != null ? [h] : []; } // the card that made this effect
     case 'Remembered': return (sa.remembered || []).map(r => (isPlayerRef(r) ? r : current(s, r)));
     case 'RememberedLKI': return [...(sa.remembered || [])]; // ids stay readable via LKI
+    case 'NonTriggeredTarget': case 'NonTriggeredPlayer': { const tg = new Set(triggered(s, sa, d.slice(3)) || []); return living(s).map(playerRef).filter(r => !tg.has(r)); } // "each other player"
     case 'NonTriggeredCardController': { const c = new Set((triggered(s, sa, 'TriggeredCardController') || []).map(seatOf)); return living(s).filter(x => !c.has(x)).map(playerRef); } // Zenith Chronicler
     case 'OppNonRememberedController': { const ctrls = new Set((sa.remembered || []).map(r => obj(s, r)?.ctrl)); return living(s).filter(x => x !== sa.ctrl && !ctrls.has(x)).map(playerRef); } // Fandaniel
     case 'NextPlayerToYourRight': { const l = living(s), i = l.indexOf(sa.ctrl); return l.length > 1 ? [playerRef(l[(i - 1 + l.length) % l.length])] : []; } // turns pass to the left (101.4): the player to your right goes before you
@@ -500,6 +501,7 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'ChosenCard', 'ChosenCardController', 'ChosenPlayer', 'NonRememberedController', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'ThisTargetedController', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'DirectRemembered', 'ParentTargetedController', 'TopOfLibrary', 'Commander', 'Sacrificed', 'Collected', 'Discarded', 'Convoked', 'Enchanted', 'Equipped', 'Player', 'Opponent', 'TriggeredCardOpponent'].map(d => `defined:${d}`));
 support('defined:ExiledCards', 'count:ExiledCards.Amount', 'count:ExiledCards.CardManaCost', 'defined:DiscardedCards', 'count:Enchanted.CardPower', 'count:Enchanted.CardToughness', 'count:Remembered.CardTypes', 'count:TargetedPlayer.Valid');
 support('count:ThisTurnCast.CardManaCost', 'valid:CastSaSource', 'count:PlayerCountOpponents.HasPropertycontrolsCreature', 'count:PlayerCountPlayers.HasPropertycontrolsCreature', 'count:ExiledWith.Colors', 'count:TriggerObjectsCards.CardPower', 'count:TriggerRemembered.CastTotalManaSpent', 'count:FinishedEndOfTurnsThisTurn', 'count:PlayerCountRegisteredOpponents.HasPropertywasDealtCombatDamageThisTurnBy', 'count:PlayerCountDefinedRegistered.HasPropertywasDealtCombatDamageThisTurnBy', 'count:PlayerCountDefinedTriggeredAttackedTarget.HasPropertylifeGTX', 'count:PlayerCount.HasPropertyHasCardsInHand_Card_LE1', 'count:PlayerCountRemembered.Counters', 'count:PlayerCountRememberedOwner.Amount', 'defined:NonTriggeredCardController', 'defined:OppNonRememberedController', 'defined:NextPlayerToYourRight', 'defined:CorrectedSelf', 'valid:TriggeredActivator', 'count:Equipped.CardCounters', 'count:TriggeredCard.CommanderCastFromCommandZone', 'count:CostCountersRemoved', 'valid:TriggeredSources', 'valid:milledThisTurn', 'defined:CardController', 'defined:CardOwner', 'defined:NonTargetedController', 'defined:TriggeredTargets', 'defined:TriggeredSourcesController', 'count:TriggerRemembered.Amount', 'count:RememberedLKI.GreatestCardPower', 'count:Remembered.GreatestCardPower', 'valid:withMoreLandsThanYou', 'count:Revealed.CardManaCost');
+support(...['HighestCardsInHand', 'HighestValid', 'HighestLifeTotal'].map(w => `count:PlayerCountDefinedNonTriggeredTarget.${w}`), 'count:PlayerCountDefinedNonTriggeredPlayer.HighestValid', 'count:TriggeredTarget.Valid'); // eval.js: PlayerCount groups of defined players
 support('valid:SharesColorWithOther', 'count:Foretold', 'count:TriggeredSource.Valid', 'count:SVar', 'count:TriggeredAttacker.Valid', 'count:TriggeredObject.Valid', 'count:TriggeredCardLKI.Valid'); // eval.js: any Triggered…$Valid of objects
 support('defined:True', 'defined:DefendingPlayer', 'defined:TriggeredAttackedTarget', 'count:TopOfLibraryCMC', 'count:ChosenCard.CardManaCost', 'count:Revealed.CardPower', 'valid:LostLifeThisTurn', 'valid:attackedYouTheirLastTurn'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
 
@@ -748,6 +750,7 @@ function countBase(s, sa, e) {
   }
   if (kind.startsWith('Triggered')) {
     const refs = triggered(s, sa, kind) || [];
+    if (what === 'Valid' && refs.length && refs.every(isPlayerRef)) return refs.reduce((n, r) => n + zoneCount(s, { ...sa, ctrl: seatOf(r) }, 'battlefield', arg.trim()), 0); // "TriggeredTarget$Valid Land.YouCtrl": counted as that player
     if (what === 'Valid') return refs.filter(r => obj(s, r) && valid(s, r, arg.trim(), sa)).length; // "TriggeredCard$Valid Card.greatestPower"
     if (what === 'CardsInHand') return refs.filter(isPlayerRef).reduce((n, r) => n + s.players[seatOf(r)].hand.length, 0);
     if (what === 'LifeTotal') return refs.filter(isPlayerRef).reduce((n, r) => n + s.players[seatOf(r)].life, 0);
@@ -777,19 +780,20 @@ function countBase(s, sa, e) {
     if (what === 'Valid' && named) return done.filter(k => def(k).faces[0].name === named).length;
   }
   if (kind === 'PlayerCountDefinedRegistered' && what === 'HighestLifeLostThisTurn') return Math.max(0, ...s.players.map(p => p.lostLife || 0)); // "if a player lost 4 or more life this turn" (Knight of the Ebon Legion)
-  if (/^PlayerCount(Opponents|Players)$/.test(kind)) {
-    const lives = (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).map(seat => s.players[seat].life);
+  if (/^PlayerCount(Opponents|Players|Defined(?!Registered)\w+)$/.test(kind)) {
+    const grp = kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : kind === 'PlayerCountPlayers' ? living(s) : defined(s, sa, kind.slice(18)).filter(isPlayerRef).map(seatOf); // "PlayerCountDefinedNonTriggeredTarget$HighestCardsInHand" (Battle Angels of Tyr)
+    const lives = grp.map(seat => s.players[seat].life);
     const cond = what.match(/^Condition(EQ|NE|LT|LE|GT|GE)(\w+)$/); // "ConditionGE3 SpellsCastThisTurn": players whose number compares
     // "ConditionGE2 ThisTurnEntered_Battlefield_Land.YouCtrl" (Smuggler's Share): any Count$ seen from that player ("You" is that player)
     const per = seat => (PLAYER_NUMS[arg.trim()] ? playerNum(s, seat, arg.trim()) : amount(s, { ...sa, ctrl: seat }, `Count$${arg.trim()}`));
-    if (cond) return (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).filter(seat => CMP[cond[1]](per(seat), amount(s, sa, cond[2]))).length;
+    if (cond) return grp.filter(seat => CMP[cond[1]](per(seat), amount(s, sa, cond[2]))).length;
     if (what === 'Amount') return lives.length;
     if (what === 'HasPropertyisMonarch') return s.players.filter(p => !p.lost && p.monarch).length;
-    if (what.startsWith('HasProperty')) return (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).filter(seat => playerMatch(s, seat, sa, 'Player', [what.slice(11)])).length;
+    if (what.startsWith('HasProperty')) return grp.filter(seat => playerMatch(s, seat, sa, 'Player', [what.slice(11)])).length;
     if (what === 'LowestLifeTotal') return lives.length ? Math.min(...lives) : 0;
-    const hands = (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).map(seat => s.players[seat].hand.length);
+    const hands = grp.map(seat => s.players[seat].hand.length);
     if (what === 'HighestCardsInHand') return hands.length ? Math.max(...hands) : 0;
-    const group = kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s);
+    const group = grp;
     if (what === 'HighestCardsInGraveyard') return Math.max(0, ...group.map(seat => s.players[seat].graveyard.length));
     if (what === 'HighestCounters') { const k = arg.replace(/^\./, ''); return Math.max(0, ...group.map(seat => (k === 'Poison' ? s.players[seat].poison : s.players[seat].counters?.[k.toUpperCase()]) || 0)); } // "HighestCounters.Poison"
     if (what === 'LowestCardsInHand') return hands.length ? Math.min(...hands) : 0;
@@ -797,7 +801,7 @@ function countBase(s, sa, e) {
     const hv = what.match(/^(Highest|Lowest)Valid(Graveyard|Hand|Library|)$/); // "HighestValid Land.YouCtrl": "You" is each player in turn
     if (hv) {
       const [, more = '', expr] = arg.trim().match(/^((?:,\w+)*)\s*(.*)$/), zs = [hv[2] || 'Battlefield', ...more.split(',').filter(Boolean)].map(z => z.toLowerCase()); // "HighestValidGraveyard,Library,Exile Card…"
-      const ns = (kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : living(s)).map(seat => zs.reduce((n, z) => n + zoneCount(s, { ...sa, ctrl: seat }, z, expr), 0));
+      const ns = grp.map(seat => zs.reduce((n, z) => n + zoneCount(s, { ...sa, ctrl: seat }, z, expr), 0));
       return ns.length ? Math[hv[1] === 'Highest' ? 'max' : 'min'](...ns) : 0;
     }
   }
