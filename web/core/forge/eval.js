@@ -346,6 +346,7 @@ function playerMatch(s, seat, sa, head, props) {
     else if (pr === 'attackedBySourceThisTurn') { if (!(thisTurn(s).attacked || []).some(([id, , d]) => id === sa.src && d === seat)) return false; } // Angel of Destiny
     else if (pr === 'IsTriggerRemembered') { if (!(sa.remembered || []).includes(`p${seat}`)) return false; } // "at the beginning of that player's next end step" (a delayed trigger's remembered player)
     else if (pr === 'Allies') return false; // 810: no teams in free-for-all Commander
+    else if (/^NotedFor[A-Z]/.test(pr)) { if (!p.noted?.[pr.slice(8)]?.length) return false; } // Bookkeeping: "each player who chose money" (Master of Ceremonies)
     else if (/^controls[A-Z]/.test(pr)) { // "controlsElf_EQ0", "controlsCreature.powerGE4_GE1": how many such permanents this player controls
       const [what, cmp = 'GE1'] = pr.slice(8).split('_'), m = cmp.match(/^(EQ|NE|LT|LE|GT|GE)(\w+)$/);
       if (!m) throw new Error(`Spieler-Eigenschaft nicht unterstützt: ${pr}`);

@@ -8418,3 +8418,28 @@ test('ValidAfterStack checked on the card: Thundermane Dragon offers only creatu
   };
   assert.deepEqual([offered('Grizzly Bears'), offered('Hill Giant'), offered('Shivan Dragon')], [false, false, true]);
 });
+
+test('Bookkeeping NoteCards/NoteCardsFor, NotedFor<word>: Prisoner\'s Dilemma and Master of Ceremonies', () => {
+  const dilemma = picks => {
+    let s = table([{ hand: ["Prisoner's Dilemma"], battlefield: lands('Mountain', 5) }, {}, {}], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, "Prisoner's Dilemma", 'hand') });
+    for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'mode' ? answer(s, [picks[s.decision.seat - 1]]) : answerDefault(s)) : pass(s);
+    return [s.players[1].life, s.players[2].life, s.players.some(p => p.noted && Object.keys(p.noted).length)];
+  };
+  assert.deepEqual(dilemma([0, 0]), [36, 36, false], 'all silence: 4 each, notes cleared');
+  assert.deepEqual(dilemma([1, 1]), [32, 32, false], 'all snitch: 8 each');
+  assert.deepEqual(dilemma([0, 1]), [28, 40, false], 'mixed: 12 to those who chose silence');
+  let s = table([{ battlefield: ['Master of Ceremonies'], library: lands('Island', 3) }, { library: lands('Island', 3) }, { library: lands('Island', 3) }], { step: 'untap' });
+  for (let i = 0; i < 12 && s.turn.step !== 'draw'; i++) s = s.decision ? (s.decision.ask.kind === 'mode' ? answer(s, [s.decision.seat === 1 ? 0 : 2]) : answerDefault(s)) : pass(s);
+  const tokens = seat => s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === seat).length;
+  assert.deepEqual([tokens(0), tokens(1), s.players[2].hand.length], [1, 1, 1], 'money: a Treasure each for you and P2; secrets: P3 draws');
+});
+
+test('GainControl Choices: Seize the Spotlight, fame takes a creature of that player until end of turn', () => {
+  let s = table([{ hand: ['Seize the Spotlight'], battlefield: lands('Mountain', 3) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Seize the Spotlight', 'hand') });
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'mode' ? answer(s, [0]) : answerDefault(s)) : pass(s);
+  const gb = find(s, 'Grizzly Bears');
+  assert.equal(s.objs[gb].ctrl, 0);
+  assert.ok(hasKw(ch(s, s.objs[gb]), 'Haste'));
+});
