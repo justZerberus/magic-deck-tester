@@ -675,6 +675,10 @@ function countBase(s, sa, e) {
   if (kind === 'ReplaceCount' && what === 'CounterNum') return sa.replacingCounters?.n ?? 0;
   if (kind === 'ReplaceCount' && (what === 'Number' || what === 'Num')) return sa.replacingNumber?.n ?? 0;
   if (kind === 'ReplaceCount' && (what === 'LifeGained' || (what === 'Amount' && sa.replacingLife))) return sa.replacingLife?.n ?? 0;
+  if (PLAYER_NUMS[what] && PLAYER_REFS.includes(kind)) { // "TriggeredTarget$LifeLostThisTurn", "TargetedPlayer$DamageThisTurn": summed over those players
+    const refs = (kind === 'TargetedPlayer' ? sa.targetsFor?.() || [] : defined(s, sa, kind)).filter(isPlayerRef);
+    if (refs.length || kind !== 'TriggeredTarget') return refs.reduce((n, r) => n + PLAYER_NUMS[what](s.players[seatOf(r)], s), 0);
+  }
   if (kind.startsWith('Triggered')) {
     const refs = triggered(s, sa, kind) || [];
     if (what === 'Valid') return refs.filter(r => obj(s, r) && valid(s, r, arg.trim(), sa)).length; // "TriggeredCard$Valid Card.greatestPower"
@@ -686,9 +690,11 @@ function countBase(s, sa, e) {
   if (kind === 'ParentTargeted') return cardStat(s, sa, sa.parentTargets?.() || [], what);
   if (kind === 'Sacrificed') return cardStat(s, sa, sa.sacrificed || [], what); // sacrificed as a cost, read via LKI
   if (kind === 'SVar') return amount(s, sa, what); // "SVar$X/Twice"
-  const group = kind === 'PlayerCountPropertyYou' ? [sa.ctrl] : PLAYER_GROUPS.includes(kind.slice(11)) && defined(s, sa, kind.slice(11)).filter(isPlayerRef).map(seatOf);
+  const group = kind === 'PlayerCountPropertyYou' ? [sa.ctrl] : kind === 'PlayerCountOpponents' ? opponents(s, sa.ctrl) : kind === 'PlayerCountPlayers' ? living(s) : kind === 'PlayerCountRegisteredOpponents' ? s.players.filter(p => p.seat !== sa.ctrl).map(p => p.seat) // registered: also those who left
+    : PLAYER_GROUPS.includes(kind.slice(11)) && defined(s, sa, kind.slice(11)).filter(isPlayerRef).map(seatOf);
   if (group && what === 'Amount') return group.length; // "PlayerCountRemembered$LifeLostThisTurn": summed over those players
-  if (group && PLAYER_NUMS[what]) return group.reduce((n, seat) => n + PLAYER_NUMS[what](s.players[seat]), 0);
+  if (group && PLAYER_NUMS[what]) return group.reduce((n, seat) => n + PLAYER_NUMS[what](s.players[seat], s), 0);
+  if (kind === 'PlayerCountRegisteredOpponents' && what.startsWith('HasProperty')) return group.filter(seat => playerMatch(s, seat, sa, 'Player', [what.slice(11)])).length; // Tymna
   if (kind === 'PlayerCountPropertyYou' && what === 'OpponentsAttackedThisTurn') return new Set((thisTurn(s).attacked || []).filter(([, seat, d]) => seat === sa.ctrl && d != null && d !== sa.ctrl).map(([, , d]) => d)).size;
   if (kind === 'PlayerCountPropertyYou' && what === 'SacrificedThisTurn') return (thisTurn(s).sacrificed || []).filter(([seat, id]) => seat === sa.ctrl && valid(s, id, arg.trim() || 'Card', sa)).length; // "for each permanent you sacrificed this turn" (last known information)
   if (kind === 'PlayerCountPropertyYou' && what === 'RingTemptedYou') return s.players[sa.ctrl].ring || 0;
@@ -738,12 +744,14 @@ const descended = (s, seat) => (thisTurn(s).moved || []).filter(([id, , to]) => 
   return o && o.owner === seat && o.card != null && (o.lki ? o : ch(s, o)).types.some(x => ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker'].includes(x));
 }).length;
 const PLAYER_NUMS = { SpellsCastThisTurn: p => p.spells || 0, CardsDrawn: p => p.drawn || 0, LifeTotal: p => p.life, LifeLostThisTurn: p => p.lostLife || 0, LifeGainedThisTurn: p => p.gained || 0,
-  CardsDiscardedThisTurn: p => p.discards || 0, CardsInHand: p => p.hand.length, CardsInGraveyard: p => p.graveyard.length, CardsInLibrary: p => p.library.length }; // "CardsDrawn": this turn (Forge's getNumDrawnThisTurn)
+  CardsDiscardedThisTurn: p => p.discards || 0, CardsInHand: p => p.hand.length, CardsInGraveyard: p => p.graveyard.length, CardsInLibrary: p => p.library.length, // "CardsDrawn": this turn (Forge's getNumDrawnThisTurn)
+  DamageThisTurn: (p, s) => damageTo(s, playerRef(p.seat)).reduce((n, d) => n + d[3], 0), NonCombatDamageDealtThisTurn: (p, s) => damageTo(s, playerRef(p.seat)).filter(d => !d[2]).reduce((n, d) => n + d[3], 0) };
+const PLAYER_REFS = ['TargetedPlayer', 'TriggeredTarget', 'TriggeredPlayer', 'TriggeredDefendingPlayer', 'TriggeredActivator', 'TriggeredAttackedTarget', 'ChosenPlayer', 'RememberedController', 'Opponent', 'Player'];
 const PLAYER_GROUPS = ['Remembered', 'Targeted', 'RememberedController', 'TargetedController', 'TriggeredPlayer'];
-support(...[...PLAYER_GROUPS, 'PropertyYou'].flatMap(g => ['Amount', ...Object.keys(PLAYER_NUMS)].map(w => `count:PlayerCount${g}.${w}`)));
+support(...[...PLAYER_GROUPS, 'PropertyYou', 'Opponents', 'Players', 'RegisteredOpponents'].flatMap(g => ['Amount', ...Object.keys(PLAYER_NUMS)].map(w => `count:PlayerCount${g}.${w}`)), ...PLAYER_REFS.flatMap(k => Object.keys(PLAYER_NUMS).map(w => `count:${k}.${w}`)), ...PLAYER_DAMAGE.slice(0, 3).map(p => `count:PlayerCountRegisteredOpponents.HasProperty${p}`));
 function playerNum(s, seat, what) {
   if (!PLAYER_NUMS[what]) throw new Error(`Spielerzahl ${what} nicht unterstützt`);
-  return PLAYER_NUMS[what](s.players[seat]);
+  return PLAYER_NUMS[what](s.players[seat], s);
 }
 support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower', 'count:Sacrificed.CardToughness', 'count:Sacrificed.CardManaCost', 'count:Compare', ...['DamageAmount', 'LifeAmount', 'Amount', 'Result', 'ScryBottom', 'ScryNum'].map(w => `count:TriggerCount.${w}`),
   ...['CardPower', 'CardToughness', 'CardManaCost', 'CardManaCostLKI', 'CardNumColors'].flatMap(w => ['TriggeredCard', 'TriggeredAttacker', 'TriggeredSpellAbility', 'TriggeredSource', 'TriggeredBlocker'].map(k => `count:${k}.${w}`)),

@@ -5402,3 +5402,17 @@ test('blocks: "a creature card and/or a land card from among them" (DigMultiple;
   assert.deepEqual(s.players[0].hand.map(id => ch(s, s.objs[id]).name).sort(), ['Forest', 'Hill Giant']);
   assert.equal(ch(s, s.objs[s.players[0].library[0]]).name, 'Island', 'the rest on the bottom');
 });
+
+test('blocks: player counts over any player reference (Tymna, Chandra\'s Incinerator, Sword of War and Peace, Lolth)', () => {
+  const s = table([{ battlefield: ['Grizzly Bears'] }, { hand: ['Forest', 'Island'] }, {}, {}]);
+  const bears = find(s, 'Grizzly Bears');
+  dealDamage(s, bears, 'p1', 2, true);
+  dealDamage(s, bears, 'p2', 3);
+  const sa = { ctrl: 0, svars: {} };
+  assert.equal(amount(s, sa, 'PlayerCountRegisteredOpponents$HasPropertywasDealtCombatDamageThisTurn'), 1, 'Tymna: one opponent dealt combat damage');
+  assert.equal(amount(s, sa, 'PlayerCountRegisteredOpponents$NonCombatDamageDealtThisTurn'), 3, 'Chandra\'s Incinerator');
+  const trig = { ...sa, trig: { Target: ['p1'] } };
+  assert.equal(amount(s, trig, 'TriggeredTarget$CardsInHand'), 2, 'Sword of War and Peace');
+  assert.equal(amount(s, trig, 'TriggeredTarget$LifeLostThisTurn'), 2, 'Lolth');
+  assert.equal(amount(s, { ...sa, targetsFor: () => ['p2'] }, 'TargetedPlayer$DamageThisTurn'), 3, 'Knollspine Dragon');
+});
