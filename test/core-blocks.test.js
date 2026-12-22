@@ -5556,3 +5556,27 @@ test('blocks: decayed (702.147a): can\'t block; sacrificed at end of combat afte
   assert.equal(s.players[1].life, 38);
   assert.equal(s.objs[z], undefined, 'sacrificed at end of combat');
 });
+
+test('blocks: counts and choices (Enchanted$CardPower, Remembered$CardTypes, TargetedPlayer$Valid; Primal Amulet may remove its counters, Glacial Chasm)', () => {
+  let s = table([{ battlefield: ['Hill Giant', 'Grizzly Bears', 'Primal Amulet', ...lands('Island', 2)], hand: ['Opt', 'Glacial Chasm'], graveyard: ['Shock', 'Grizzly Bears'], library: lands('Island', 3) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const giant = find(s, 'Hill Giant'), amulet = find(s, 'Primal Amulet'), sa = { ctrl: 0, src: amulet, svars: {}, remembered: [] };
+  s.objs[amulet].attachedTo = giant; // as if it enchanted the giant (Pain for All)
+  assert.equal(amount(s, sa, 'Enchanted$CardPower'), 3);
+  s.objs[amulet].attachedTo = null;
+  assert.equal(amount(s, { ...sa, remembered: [...s.players[0].graveyard] }, 'Remembered$CardTypes'), 2, 'instant and creature (Kefka)');
+  assert.equal(amount(s, { ...sa, targetsFor: () => ['p1'] }, 'TargetedPlayer$Valid Creature.YouCtrl'), 1, 'creatures that player controls (Pact of the Serpent)');
+  assert.equal(amount(s, { ...sa, targetsFor: () => ['p0'] }, 'TargetedPlayer$Valid Creature.YouCtrl'), 2);
+  s.objs[amulet].counters = { CHARGE: 3 };
+  s = act(s, 0, { type: 'cast', id: find(s, 'Opt') });
+  let asked = 0;
+  while (s.stack.length || s.decision) {
+    const q = s.decision?.ask;
+    if (q?.kind === 'yesno' && /CHARGE/.test(q.prompt)) { asked++; s = answer(s, true); }
+    else s = q ? answerDefault(s) : pass(s);
+  }
+  assert.equal(asked, 1, 'you may remove the counters');
+  assert.equal(ch(s, s.objs[current(s, amulet)]).name, 'Primal Wellspring', 'removed: it transforms');
+  const lands0 = s.battlefield.filter(id => ch(s, s.objs[id]).types.includes('Land')).length;
+  s = drain(act(s, 0, { type: 'play', id: find(s, 'Glacial Chasm') }));
+  assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).types.includes('Land')).length, lands0, 'Glacial Chasm: one land sacrificed (ChangeNum$ 1)');
+});

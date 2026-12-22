@@ -64,8 +64,9 @@ function chosen(s, sa, p) {
   return ask(s, { seat, kind: 'choose', prompt: `${max === 1 ? 'Eine Karte' : `${max} Karten`} für die Marken wählen`, options: opts, min, max, default: opts.slice(0, max) });
 }
 
-effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined', 'RememberRemoved', 'UpTo', 'Choices', 'ChoiceZone', 'ChoiceOptional', 'RememberAmount'], (s, sa, p) => {
+effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined', 'RememberRemoved', 'UpTo', 'Choices', 'ChoiceZone', 'ChoiceOptional', 'RememberAmount', 'Optional'], (s, sa, p) => {
   let ids = affectedObjects(s, sa, p), total = 0;
+  if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${p.CounterType || ''}-Marken entfernen?`, default: true })) ids = []; // "you may remove …" (Primal Amulet)
   if (p.Choices) { // "from each of any number of Sagas you control" (ChoiceOptional: any number, else one)
     const zone = ZONES[p.ChoiceZone || 'Battlefield'], opts = (zone === 'battlefield' || zone === 'exile' ? s[zone] : s.players.flatMap(pl => pl[zone])).filter(id => valid(s, id, p.Choices, sa));
     const max = p.ChoiceOptional ? opts.length : Math.min(1, opts.length);
@@ -80,7 +81,7 @@ effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined', 'RememberRemove
       total += n;
     }
   }
-  if (p.RememberAmount) sa.rememberedNumber = total;
+  if (p.RememberAmount) { sa.rememberedNumber = total; if (total) sa.rememberedAmount = true; } // Forge remembers the number itself, once (Count$RememberedSize: Primal Amulet)
 });
 
 /** Which counters to take off a (CounterType$ Any: one kind chosen; All: every kind. CounterNum$ Any: as many as chosen; All: all): [[kind, n]] with n > 0. */

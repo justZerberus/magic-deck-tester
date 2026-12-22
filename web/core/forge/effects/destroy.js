@@ -28,8 +28,8 @@ const shield = (s, ids) => { for (const id of ids) if (s.objs[id]?.zone === 'bat
 effect('Regenerate', ['Defined'], (s, sa, p) => shield(s, affectedObjects(s, sa, p, 'Self')));
 effect('RegenerateAll', ['ValidCards'], (s, sa, p) => shield(s, s.battlefield.filter(id => valid(s, id, p.ValidCards, sa))));
 
-effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional', 'Exploit'], (s, sa, p) => {
-  const n = amount(s, sa, p.Amount ?? 1), out = [];
+effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional', 'Exploit', 'ChangeNum'], (s, sa, p) => {
+  const n = amount(s, sa, p.Amount ?? p.ChangeNum ?? 1), out = []; // ChangeNum$: Forge's older spelling of Amount$ (Glacial Chasm)
   const may = seat => !p.Optional || ask(s, { seat, kind: 'yesno', prompt: `${p.SacMessage || p.SacValid || 'Diese Karte'} opfern?`, default: true });
   if ((p.SacValid || 'Self') === 'Self' || p.SacValid === 'Card.Self') {
     if (!may(sa.ctrl)) return;
