@@ -5300,3 +5300,25 @@ test('blocks: "cast as though it had flash if you pay {2} more" (kw:MayFlashCost
   s = drain(act(s, 0, { type: 'cast', id: find(s, 'Rout') }));
   assert.ok(s.battlefield.every(id => ch(s, s.objs[id]).name === 'Plains' && s.objs[id].tapped), 'seven lands paid, the Bears destroyed');
 });
+
+test('blocks: phasing (702.26a; Sandbar Crocodile): out in its controller\'s untap step, back in the next one', () => {
+  let s = table([{ battlefield: ['Sandbar Crocodile'] }, {}]);
+  s = toStep(toStep(s, 1, 'main1'), 0, 'main1');
+  assert.equal(s.phased.length, 1, 'phased out');
+  assert.ok(!s.battlefield.some(id => ch(s, s.objs[id]).name === 'Sandbar Crocodile'));
+  s = toStep(toStep(s, 1, 'main1'), 0, 'main1');
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Sandbar Crocodile'), 'phased in again (not out again the same step)');
+});
+
+test('blocks: an effect\'s own imprinted cards (Effect.ImprintCards; Dazzling Reflection): the next damage of that creature is prevented', () => {
+  let s = table([{ hand: ['Dazzling Reflection'], battlefield: lands('Plains', 2) }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Dazzling Reflection') });
+  s = drain(answer(s, [find(s, 'Grizzly Bears')]));
+  assert.equal(s.players[0].life, 42);
+  dealDamage(s, find(s, 'Hill Giant'), 'p0', 3);
+  assert.equal(s.players[0].life, 39, 'another creature: not prevented');
+  dealDamage(s, find(s, 'Grizzly Bears'), 'p0', 2);
+  assert.equal(s.players[0].life, 39, 'prevented');
+  dealDamage(s, find(s, 'Grizzly Bears'), 'p0', 2);
+  assert.equal(s.players[0].life, 37, 'only the next time');
+});

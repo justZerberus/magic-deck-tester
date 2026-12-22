@@ -3,7 +3,7 @@
 import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTurn, opponents, newObj } from './state.js';
 import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
-import { move, vanish, phaseIn, hooks as zoneHooks } from './zones.js';
+import { move, vanish, phaseIn, phaseOut, hooks as zoneHooks } from './zones.js';
 import { draw, mill, radiation, shuffleLibrary, loseLife, dealDamage, playerRef, sacrifice, canSacrifice, discard, addCounters, attach, dayNight, setDayTime, tap, untap, venture } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
@@ -204,7 +204,9 @@ function nextStep(s) {
   const a = t.active;
   switch (t.step) {
     case 'untap': { // 502.3
+      const phasing = s.battlefield.filter(id => s.objs[id].ctrl === a && hasKw(ch(s, s.objs[id]), 'Phasing')); // 702.26a: at the same time as the others phase in
       phaseIn(s, a); // 502.1
+      for (const id of phasing) phaseOut(s, id);
       const others = untapsInOtherStep(s);
       let ids = s.battlefield.filter(id => (s.objs[id].ctrl === a || others.has(id)) && !cantUntap(s, s.objs[id]) && (s.objs[id].ctrl !== a || !skipsUntap(s, id)));
       for (const k of playerKeywords(s, a)) { // "can't untap more than one land during their untap steps" (Winter Orb): the player chooses which
@@ -866,7 +868,7 @@ function lifeFor(s, seat, parts) {
   const colors = playerKeywords(s, seat).filter(k => k.startsWith('PayLifeInsteadOf:')).map(k => k.split(':')[1]);
   return colors.length ? parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(x => (colors.includes(x) ? `${x}/P` : x)) } : p)) : parts;
 }
-support('kw:PayLifeInsteadOf', 'kw:MayFlashSac', 'kw:MayFlashCost');
+support('kw:PayLifeInsteadOf', 'kw:MayFlashSac', 'kw:MayFlashCost', 'kw:Phasing');
 
 /** 702.193a, b: a power-up ability costs less by the permanent's mana cost the turn it entered: each colored symbol pays the same symbol, the rest generic mana (118.7). */
 function powerUp(s, o, x, parts) {
