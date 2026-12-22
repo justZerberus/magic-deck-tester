@@ -5123,3 +5123,9 @@ test('blocks: "put an Aura card from your hand onto the battlefield attached to 
   assert.equal(s.objs[pac].attachedTo, find(s, 'Academy Researchers'));
   assert.equal(s.objs[find(s, 'Wild Growth')].zone, 'hand');
 });
+
+test('blocks: "for each opponent who has more cards in hand than you" (HasPropertyHasCardsInHand_Card_GTY; Wojek Investigator)', () => {
+  const s = table([{ hand: ['Island'], battlefield: ['Wojek Investigator'] }, { hand: ['Island', 'Island'] }, { hand: ['Island'] }, { hand: ['Island', 'Island', 'Island'] }]);
+  const sa = { ctrl: 0, src: find(s, 'Wojek Investigator'), svars: { Y: 'Count$CardsInYourHand' } };
+  assert.equal(amount(s, sa, 'PlayerCountOpponents$HasPropertyHasCardsInHand_Card_GTY'), 2);
+});
