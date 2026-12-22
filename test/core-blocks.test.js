@@ -7460,3 +7460,13 @@ test('repl:Transform: Sephiroth transforms after the fourth death and you get th
   for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? pass(s) : q.options?.includes('p1') ? answer(s, ['p1']) : answerDefault(s); }
   assert.equal(s.players[1].life, 35, 'only the emblem: the back face has no death trigger');
 });
+
+test('Fuzz 80: Turtles Forever — the search without a destination only reveals; an opponent picks two for your hand, the rest go back', () => {
+  let s = table([{ hand: ['Turtles Forever'], battlefield: lands('Plains', 4), library: ['Isamaru, Hound of Konda', 'Grizzly Bears', 'Kiki-Jiki, Mirror Breaker', 'Ragavan, Nimble Pilferer', 'Thalia, Guardian of Thraben', 'Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Turtles Forever') });
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(invariants(s), []);
+  assert.equal(s.players[0].hand.length, 2, 'two legends in hand');
+  assert.ok(s.players[0].hand.every(id => ch(s, s.objs[id]).supertypes.includes('Legendary')));
+  assert.equal(s.players[0].library.length, 4);
+});

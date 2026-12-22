@@ -147,7 +147,7 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
     const searched = origins.includes('library') && p.Shuffle !== 'False' && !p.NoShuffle; // 701.23a
     if (searched && Z[p.Destination] === 'library') shuffleLibrary(s, seat); // "then shuffle and put that card on top": shuffle first
     s.searching = searching; // the cards found: FoundSearchingLibrary$ replacements
-    try { moveAll(s, sa, p, pick); } finally { delete s.searching; }
+    try { if (Z[p.Destination]) moveAll(s, sa, p, pick); else if (p.RememberChanged) sa.remembered.push(...pick); } finally { delete s.searching; } // no Destination$: found and revealed only, they stay (Turtles Forever; Fuzz 80)
     if (searched && Z[p.Destination] !== 'library') shuffleLibrary(s, seat);
   }
 });
