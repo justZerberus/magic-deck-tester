@@ -491,6 +491,23 @@ function runWith(s, sa, key, svar, n) {
   if (key) execute(s, sa, nodes(sa.face, key));
 }
 
+/** 701.30: clash with an opponent: both reveal their top card, each may put it on the bottom (APNAP), the higher mana value wins. */
+effect('Clash', ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'], (s, sa, p) => {
+  const opps = opponents(s, sa.ctrl);
+  if (!opps.length) return;
+  const [opp] = opps.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Abwägen: mit welchem Gegner?', options: opps.map(playerRef), min: 1, max: 1, default: [playerRef(opps[0])] }).map(seatOf) : opps;
+  const seats = apnap(s).filter(x => x === sa.ctrl || x === opp), top = Object.fromEntries(seats.map(x => [x, s.players[x].library[0]]));
+  const mv = x => (top[x] != null ? ch(s, s.objs[top[x]]).cmc : -1), name = x => (top[x] != null ? ch(s, s.objs[top[x]]).name : 'nichts');
+  log(s, `Abwägen: ${seats.map(x => `${s.players[x].name} deckt ${name(x)} auf`).join(', ')}`);
+  const bottom = seats.filter(x => top[x] != null && ask(s, { seat: x, kind: 'yesno', prompt: `Abwägen: ${name(x)} (Manawert ${mv(x)}) unter deine Bibliothek legen?`, default: false }));
+  for (const x of bottom) move(s, top[x], 'library', { pos: 'bottom' }); // 701.30c: at the same time
+  const won = mv(sa.ctrl) > mv(opp); // 701.30d: higher than all other revealed cards
+  for (const x of seats) s.events.push({ type: 'Clashed', player: x, won: x === sa.ctrl ? won : mv(opp) > mv(sa.ctrl) });
+  log(s, won ? `${s.players[sa.ctrl].name} gewinnt das Abwägen` : `${s.players[sa.ctrl].name} gewinnt das Abwägen nicht`);
+  if (p.RememberClasher) sa.remembered.push(playerRef(opp)); // "that opponent"
+  runWith(s, sa, won ? p.WinSubAbility : p.OtherwiseSubAbility);
+});
+
 /** 706: roll dice; the result (natural result plus modifiers, 706.2) picks a line of the results table (706.3a). */
 effect('RollDice', ['Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'ResultSVar', 'Defined', 'SubsForEach'], (s, sa, p) => {
   const sides = amount(s, sa, p.Sides ?? 6), n = amount(s, sa, p.Amount ?? 1), mod = amount(s, sa, p.Modifier ?? 0);

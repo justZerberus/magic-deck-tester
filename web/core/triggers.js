@@ -103,6 +103,7 @@ mode('RolledDie', ['ValidPlayer', 'ValidResult', 'ValidSides', 'Natural'], 'Roll
 mode('RolledDieOnce', ['ValidPlayer'], 'RolledDieOnce', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], Result: ev.result } : null));
 mode('FlippedCoin', ['ValidPlayer', 'ValidResult'], 'FlippedCoin', (s, t, ev, ctx) =>
   v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.ValidResult || t.ValidResult === ev.result) ? { Player: [playerRef(ev.player)] } : null);
+mode('Clashed', ['ValidPlayer', 'Won'], 'Clashed', (s, t, ev, ctx) => v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (t.Won == null || (t.Won === 'True') === ev.won) ? { Player: [playerRef(ev.player)] } : null); // 701.30
 mode('FlippedCoinOnce', ['ValidPlayer'], 'FlippedCoinOnce', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
 mode('AttackerUnblockedOnce', ['ValidAttackingPlayer', 'ValidDefenders'], 'AttackerUnblockedOnce', (s, t, ev, ctx) =>
   v(s, playerRef(ev.player), t.ValidAttackingPlayer, ctx) && ev.targets.some(x => v(s, x, t.ValidDefenders, ctx)) ? { AttackingPlayer: [playerRef(ev.player)], Attackers: ev.attackers } : null);

@@ -5907,3 +5907,20 @@ test('user report: Yorion exiles any number (nothing chosen = nothing exiled); t
   s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
   assert.match(s.decision.ask.about?.text || '', /Lightning Bolt: .*3 damage/, 'a spell too');
 });
+
+test('blocks: clash (701.30): higher mana value wins; a tie or a lower one does not; Clashed triggers (Sylvan Echoes)', () => {
+  const run = (mine, theirs, bottom = false) => {
+    let s = table([{ hand: ['Adder-Staff Boggart'], battlefield: ['Mountain', 'Mountain', 'Sylvan Echoes'], library: [mine, 'Island'] }, { library: [theirs] }], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Adder-Staff Boggart') });
+    for (let i = 0; i < 40 && (s.decision || s.stack.length); i++) s = s.decision ? answer(s, s.decision.ask.kind === 'yesno' && /unter deine Bibliothek/.test(s.decision.ask.prompt) ? bottom && s.decision.seat === 0 : s.decision.ask.default) : pass(s);
+    return s;
+  };
+  let s = run('Craw Wurm', 'Grizzly Bears');
+  assert.equal(s.objs[find(s, 'Adder-Staff Boggart')].counters?.P1P1, 1, 'won: 6 > 2');
+  assert.ok(s.log.some(l => /gewinnt das Abwägen$/.test(l)));
+  assert.ok(s.players[0].hand.some(id => ch(s, s.objs[id]).name === 'Craw Wurm'), 'Sylvan Echoes: may draw (the Wurm stayed on top)');
+  s = run('Grizzly Bears', 'Grizzly Bears');
+  assert.ok(!s.objs[find(s, 'Adder-Staff Boggart')].counters?.P1P1, 'a tie is no win');
+  s = run('Craw Wurm', 'Grizzly Bears', true);
+  assert.equal(ch(s, s.objs[s.players[0].library.at(-1)]).name, 'Craw Wurm', 'put on the bottom (701.30a)');
+});
