@@ -5771,3 +5771,11 @@ test('blocks: offering (702.48a): sacrifice a Fox, pay the difference, at instan
   assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Patron of the Kitsune'));
   assert.ok(s.players[0].graveyard.some(id => ch(s, s.objs[id]).name === 'Eight-and-a-Half-Tails'), 'the Fox was sacrificed');
 });
+
+test('fuzz 59: a target-dependent cost offers only targets it can pay for (Ghostfire Blade: equip {1} to a colorless creature)', () => {
+  let s = table([{ battlefield: ['Ghostfire Blade', 'Ornithopter', 'Grizzly Bears', 'Wastes'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Ghostfire Blade')));
+  if (s.decision) assert.deepEqual(s.decision.ask.options, [find(s, 'Ornithopter')], 'not the Bears: {3} is too much');
+  s = drain(s);
+  assert.equal(s.objs[find(s, 'Ghostfire Blade')].attachedTo, find(s, 'Ornithopter'));
+});

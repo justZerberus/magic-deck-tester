@@ -151,6 +151,7 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
     const free = opts.filter(o => !used.includes(String(o)));
     if (free.length < min) throw new Illegal(`Keine gültigen Ziele (${p.TgtPrompt || p.ValidTgts})`);
     const ok = payable ? free.filter(t => payable([t])) : free;
+    const shown = payable && max === 1 && ok.length >= min ? ok : free; // one target and a cost that depends on it: only the ones you can pay for (Ghostfire Blade)
     const old = keep?.[key]?.filter(r => free.some(o => String(o) === String(r)));
     const ctrls = v => v.map(r => (isPlayerRef(r) ? seatOf(r) : s.objs[r]?.zone === 'battlefield' ? s.objs[r].ctrl : s.objs[r]?.owner)); // "controlled by / in the graveyard of the same / different players"
     const cmcs = v => v.map(r => (isPlayerRef(r) ? null : ch(s, s.objs[r]).cmc)); // "each with a different mana value" (Agadeem's Awakening)
@@ -165,7 +166,7 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
       for (const r of [...v, ...free]) if (out.length < v.length && !out.includes(r) && !together([...out, r])) out.push(r);
       return out;
     };
-    sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: `${srcName(s, sa)}${p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`}${may ? ' – keins: verzichten' : ''}`, options: free, min: may ? 0 : min, max: Math.min(max, free.length), target: true, harmful: harmful(p),
+    sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: `${srcName(s, sa)}${p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`}${may ? ' – keins: verzichten' : ''}`, options: shown, min: may ? 0 : min, max: Math.min(max, shown.length), target: true, harmful: harmful(p),
       default: fit(old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min)),
       validate: v => together(v) || (payable && !payable(v) ? 'Mit diesem Ziel sind die Kosten nicht bezahlbar' : null) });
     if (may && !sa.targets[key].length) { sa.declined = true; break; }

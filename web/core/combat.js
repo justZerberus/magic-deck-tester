@@ -144,8 +144,8 @@ export function declareBlockers(s) {
   for (const d of apnap(s).filter(x => x !== s.turn.active)) {
     const mine = Object.entries(s.combat.attackers).filter(([, a]) => defenderOf(s, a.target) === d).map(([id]) => +id);
     if (!mine.length) continue;
-    const opts = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === d)
-      .map(o => ({ id: o.id, attackers: mine.filter(a => canBlock(s, o, s.objs[a])), max: Math.min(99, 1 + (ch(s, o).extraBlocks || 0)) })).filter(o => o.attackers.length); // max: how many it may block
+    const opts = readOnly(s, () => s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === d) // reading only: characteristics once for all pairs
+      .map(o => ({ id: o.id, attackers: mine.filter(a => canBlock(s, o, s.objs[a])), max: Math.min(99, 1 + (ch(s, o).extraBlocks || 0)) })).filter(o => o.attackers.length)); // max: how many it may block
     if (!opts.length) continue;
     const req = requirements(s, opts, mine), max = most(s, 'BlockRestrict', 'MaxBlockers') - Object.keys(s.combat.blockers).length;
     const need = Object.fromEntries(mine.map(a => [a, blockerLimits(s, a).min ?? 99]).filter(([, n]) => n > 1)); // attackers that need several blockers (bots skip them)
