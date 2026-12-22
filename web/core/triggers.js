@@ -114,7 +114,7 @@ mode('Clashed', ['ValidPlayer', 'Won'], 'Clashed', (s, t, ev, ctx) => v(s, playe
 mode('FlippedCoinOnce', ['ValidPlayer'], 'FlippedCoinOnce', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
 mode('AttackerUnblockedOnce', ['ValidAttackingPlayer', 'ValidDefenders'], 'AttackerUnblockedOnce', (s, t, ev, ctx) =>
   v(s, playerRef(ev.player), t.ValidAttackingPlayer, ctx) && ev.targets.some(x => v(s, x, t.ValidDefenders, ctx)) ? { AttackingPlayer: [playerRef(ev.player)], Attackers: ev.attackers } : null);
-mode('AttackerUnblocked', ['ValidCard'], 'AttackerUnblocked', (s, t, ev, ctx) => (v(s, ev.attacker, t.ValidCard, ctx) ? { Attacker: [ev.attacker], Card: [ev.attacker], Defender: [ev.target] } : null));
+mode('AttackerUnblocked', ['ValidCard', 'ValidDefender'], 'AttackerUnblocked', (s, t, ev, ctx) => (v(s, ev.attacker, t.ValidCard, ctx) && v(s, ev.target, t.ValidDefender, ctx) ? { Attacker: [ev.attacker], Card: [ev.attacker], Defender: [ev.target] } : null)); // ValidDefender$ Player: "attacks a player and isn't blocked" (Master of Cruelties)
 /** "that targets …": one of the stack object's targets matches. */
 const targetsOk = (s, id, tv, ctx) => !tv || Object.values(s.objs[id]?.targets || {}).flat().some(x => v(s, x, tv, ctx));
 for (const m of ['SpellCast', 'SpellCastOrCopy']) {

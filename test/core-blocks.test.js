@@ -6819,3 +6819,21 @@ test('blocks: trigger conditions read StoreSVar values (Desert Were-Worm: one ex
   }
   assert.equal(combats, 2, 'power 12 attacks once more, but only once');
 });
+
+test('blocks: can only attack alone, AttackerUnblocked ValidDefender (Master of Cruelties); CantBeCast Phases (Marisi)', () => {
+  let s = table([{ battlefield: ['Master of Cruelties', 'Grizzly Bears'] }, { dummy: true }], { step: 'main1' });
+  for (const id of s.battlefield) s.objs[id].since = 0;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  const both = [{ id: find(s, 'Master of Cruelties'), target: 'p1' }, { id: find(s, 'Grizzly Bears'), target: 'p1' }];
+  assert.throws(() => answer(s, both), /allein/);
+  s = answer(s, both.slice(0, 1));
+  for (let i = 0; i < 30 && s.turn.step !== 'endcombat'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 1, 'life becomes 1, no combat damage');
+
+  s = table([{ battlefield: ['Marisi, Breaker of the Coil'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { step: 'begincombat' });
+  s.turn.priority = 1;
+  assert.ok(!legalActions(s, 1).some(a => a.type === 'cast'), 'no spells during combat');
+  s = table([{ battlefield: ['Marisi, Breaker of the Coil'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { step: 'main1' });
+  s.turn.priority = 1;
+  assert.ok(legalActions(s, 1).some(a => a.type === 'cast'), 'outside combat');
+});

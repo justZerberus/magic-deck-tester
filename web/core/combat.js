@@ -46,6 +46,8 @@ export function enterAttacking(s, id, seat, prefer, same = false) {
   s.combat.attackers[id] = { target: t, blockers: [], blocked: false };
 }
 
+const ALONE = 'CARDNAME can only attack alone.';
+support(`kw:${ALONE}`);
 /** 701.15b: a goaded creature attacks a player other than the goading players if able (508.1d: the most requirements). */
 function goadTargets(s, id, targets) {
   const only = s.objs[id].attacksIfAble; // 702.141a encore: that opponent, if able
@@ -86,6 +88,7 @@ export function declareAttackers(s) {
       : v.some(x => !cands.find(o => String(o.id) === String(x.id))?.targets.map(String).includes(String(x.target))) ? 'ungültiger Angreifer oder ungültiges Ziel'
       : new Set(v.map(x => String(x.id))).size !== v.length ? 'doppelt'
       : v.length > max ? `Höchstens ${max} Angreifer`
+      : v.length > 1 && v.some(x => hasKw(ch(s, s.objs[x.id]), ALONE)) ? 'Diese Kreatur kann nur allein angreifen' // 506.5, 508.1c
       : Object.entries(caps).some(([t, n]) => v.filter(x => String(x.target) === t).length > n) ? 'Zu viele Angreifer gegen diesen Spieler'
       : v.length < max && must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich' : null) }).filter(Boolean);
   const mark = s.events.length, tapAll = () => decl.filter(d => !hasKw(ch(s, s.objs[d.id]), 'Vigilance')).map(d => (tap(s, +d.id, true), +d.id)); // 508.1f

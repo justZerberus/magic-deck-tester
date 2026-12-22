@@ -10,6 +10,7 @@ import { playerRef, isPlayerRef, seatOf, protectedFrom } from './ops.js';
 import { support } from './forge/registry.js';
 import { classStatics } from './keywords.js';
 import { parseCost } from './costs.js';
+import { inPhases } from './triggers.js';
 
 const CARD_TYPES = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'];
 const SUPERTYPES = ['Basic', 'Legendary', 'Snow', 'World'];
@@ -501,6 +502,7 @@ export const cantBeCast = (s, seat, id) => statics(s, 'CantBeCast', id).some(({ 
   try {
     if (!who(s, seat, sa, st.Caster) || (st.ValidCard && !valid(s, id, st.ValidCard, sa))) return false;
     if (st.Origin && !st.Origin.split(',').some(z => z.toLowerCase() === s.objs[id].zone)) return false;
+    if (st.Phases && !inPhases(s.turn.step, st.Phases)) return false; // "during combat" (Marisi)
     if (st.cmcGT === 'Land' && !(ch(s, s.objs[id]).cmc > s.battlefield.filter(x => s.objs[x].ctrl === seat && is(ch(s, s.objs[x]), 'Land')).length)) return false; // "mana value greater than the number of lands that player controls" (Lavinia)
     if (st.OnlySorcerySpeed === 'True') return !(s.turn.active === seat && ['main1', 'main2'].includes(s.turn.step) && !s.stack.length); // "only any time they could cast a sorcery" (307.1)
     return !st.NumLimitEachTurn || (thisTurn(s).cast || []).filter(c => obj(s, c)?.ctrl === seat).length >= +st.NumLimitEachTurn;
@@ -526,7 +528,7 @@ export const mustAttackRefs = (s, id) => activeStatics(s, 'MustAttack').filter((
   .map(({ st, sa }) => (/^(Player|Opponent)\b/.test(st.MustAttack) ? s.players.filter(p => !p.lost).map(p => playerRef(p.seat)).filter(r => valid(s, r, st.MustAttack, sa)) : defined(s, sa, st.MustAttack)).map(String));
 export const mustAttack = (s, id) => goadedBy(s, id).length > 0 || s.objs[id]?.attacksIfAble != null || activeStatics(s, 'MustAttack').some(({ st, sa }) => valid(s, id, st.ValidCreature, sa)); // 701.15b
 
-support('static:CantAttack', ...['ValidCard', 'Target', 'UnlessDefender'].map(p => `static:CantAttack.${p}`), 'static:CantBeCast', ...['ValidCard', 'Caster', 'Origin', 'cmcGT', 'NumLimitEachTurn', 'OnlySorcerySpeed'].map(p => `static:CantBeCast.${p}`),
+support('static:CantAttack', ...['ValidCard', 'Target', 'UnlessDefender'].map(p => `static:CantAttack.${p}`), 'static:CantBeCast', ...['ValidCard', 'Caster', 'Origin', 'Phases', 'cmcGT', 'NumLimitEachTurn', 'OnlySorcerySpeed'].map(p => `static:CantBeCast.${p}`),
   'static:RaiseCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:RaiseCost.${p}`));
 support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:ReduceCost.${p}`),
   'static:Continuous.MayPlay', 'static:Continuous.MayPlayPlayer', 'static:Continuous.EffectZone', 'static:CastWithFlash', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
