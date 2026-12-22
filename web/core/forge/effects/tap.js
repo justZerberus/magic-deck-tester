@@ -33,7 +33,7 @@ effect('PutCounter', ['CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt'
   for (const r of p.Choices || p.Bolster ? chosen(s, sa, p) : affected(s, sa, p, 'Self')) {
     if (isPlayerRef(r)) { // 122.1; replacement effects may change how many (614.1)
       const pl = s.players[seatOf(r)], k = hooks.addingCounters?.(s, r, type, n, {}) ?? n;
-      if (k > 0) { if (type === 'POISON') pl.poison += k; else (pl.counters ||= {})[type] = (pl.counters[type] || 0) + k; }
+      if (k > 0) { if (type === 'POISON') pl.poison += k; else (pl.counters ||= {})[type] = (pl.counters[type] || 0) + k; s.events.push({ type: 'CounterAdded', card: r, kind: type, amount: k, by: s.actor ?? sa.ctrl }); }
       continue;
     }
     if (p.Adapt && s.objs[r]?.counters?.P1P1 > 0) continue; // 701.46a adapt: only without +1/+1 counters

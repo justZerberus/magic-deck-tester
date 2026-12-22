@@ -5322,3 +5322,18 @@ test('blocks: an effect\'s own imprinted cards (Effect.ImprintCards; Dazzling Re
   dealDamage(s, find(s, 'Grizzly Bears'), 'p0', 2);
   assert.equal(s.players[0].life, 37, 'only the next time');
 });
+
+test('blocks: "whenever you put one or more counters on a permanent or player" (trig:CounterPlayerAddedAll; All Will Be One, Generous Patron)', () => {
+  let s = table([{ hand: ['Aether Hub'], battlefield: ['All Will Be One'] }, {}]);
+  s = act(s, 0, { type: 'play', id: find(s, 'Aether Hub') });
+  s = drain(s);
+  assert.equal(s.players[0].counters.ENERGY, 1);
+  assert.equal(s.players[1].life, 39, 'one energy counter on a player: 1 damage');
+  s = table([{ hand: ['Generous Patron'], battlefield: lands('Forest', 3), library: lands('Island', 3) }, { battlefield: ['Grizzly Bears'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Generous Patron') });
+  s = passRound(s);
+  s = answer(s, [find(s, 'Grizzly Bears')]);
+  s = drain(s);
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.P1P1, 1);
+  assert.equal(s.players[0].hand.length, 1, 'a counter on a creature you don\'t control: draw');
+});
