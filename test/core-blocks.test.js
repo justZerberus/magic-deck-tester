@@ -7816,3 +7816,18 @@ test("repl:TurnFaceUp Layer CantHappen: a face-down creature enchanted with Unab
   s.turn.priority = 0;
   assert.ok(!legalActions(s, 0).some(a => a.type === 'turnUp'), 'no longer');
 });
+
+test('FlippedCoin ValidResult Win: Tavern Scoundrel makes two Treasures for each won flip', () => {
+  let wins = 0;
+  for (let seed = 1; seed <= 10; seed++) {
+    let s = table([{ battlefield: ['Tavern Scoundrel', 'Ornithopter', 'Island'] }, {}], { step: 'main1', seed });
+    const ts = find(s, 'Tavern Scoundrel');
+    s.objs[ts].since = -5;
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === ts));
+    for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    const won = s.log.some(l => /gewinnt/.test(l)), treasures = s.battlefield.filter(id => s.objs[id].token).length;
+    assert.equal(treasures, won ? 2 : 0, `seed ${seed}`);
+    wins += won;
+  }
+  assert.ok(wins > 0 && wins < 10, 'both outcomes seen');
+});
