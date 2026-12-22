@@ -11,7 +11,7 @@ import { valid, amount, defined } from '../web/core/forge/eval.js';
 import { view } from '../web/core/view.js';
 import { cantAttack, goadedBy, maxHandSize, convertMana } from '../web/core/statics.js';
 import { leaks, invariants } from '../web/core/invariants.js';
-import { move } from '../web/core/zones.js';
+import { move, current } from '../web/core/zones.js';
 import { manaSources, restrictionOk } from '../web/core/mana.js';
 
 const lands = (name, n) => Array(n).fill(name);
@@ -5500,4 +5500,15 @@ test('blocks: "if mana from a Treasure / three mana from creatures was spent to 
   s = drain(s);
   assert.equal(s.objs[find(s, 'Hill Giant')]?.zone, 'battlefield');
   assert.equal(s.players[0].hand.length - hand, 0, 'three or more mana from creatures: the giant left, a card drawn');
+});
+
+test('blocks: the cards exiled as a cost (Defined$ ExiledCards; Jhoira of the Ghitu suspends a card from hand)', () => {
+  let s = table([{ hand: ['Hill Giant'], battlefield: ['Jhoira of the Ghitu', ...lands('Mountain', 2)] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Jhoira of the Ghitu')));
+  s = drain(s);
+  const g = s.exile.find(id => ch(s, s.objs[id]).name === 'Hill Giant');
+  assert.equal(s.objs[g].counters.TIME, 4);
+  assert.ok(ch(s, s.objs[g]).keywords.some(k => k.startsWith('Suspend')), 'it gains suspend');
+  s = drain(toStep(s, 0, 'draw'));
+  assert.equal(s.objs[current(s, g)].counters.TIME, 3, 'a time counter off in your upkeep');
 });

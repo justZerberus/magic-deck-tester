@@ -400,6 +400,7 @@ function definedOne(s, sa, d) {
     case 'TopOfLibrary': return s.players[sa.ctrl].library.slice(0, 1);
     case 'Commander': return Object.values(s.objs).filter(o => !o.ability && !o.copy && !o.token && s.players[sa.ctrl].commanders.includes(o.card)).map(o => o.id); // 903.3: your commanders, wherever they are
     case 'Sacrificed': return [...(sa.sacrificed || [])]; // sacrificed as a cost (LKI)
+    case 'ExiledCards': return (sa.exiled || []).map(id => current(s, id)); // exiled as a cost, where they are now (Lamplight Phoenix, Jhoira)
     case 'Collected': return [...(sa.collected || [])]; // 701.59a: exiled to collect evidence
     case 'Discarded': return [...(sa.discarded || [])]; // discarded as a cost (also an unless cost), read via LKI
     case 'Convoked': return (obj(s, sa.src)?.convoked || []).map(r => current(s, r)); // 702.51: tapped to pay for the spell
@@ -452,6 +453,7 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'TriggeredDefendingPlayer', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSourceSAController', 'TriggeredSpellAbilityController',
   'ChosenCard', 'ChosenCardController', 'ChosenPlayer', 'NonRememberedController', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'ThisTargetedController', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'DirectRemembered', 'ParentTargetedController', 'TopOfLibrary', 'Commander', 'Sacrificed', 'Collected', 'Discarded', 'Convoked', 'Enchanted', 'Equipped', 'Player', 'Opponent', 'TriggeredCardOpponent'].map(d => `defined:${d}`));
+support('defined:ExiledCards', 'count:ExiledCards.Amount', 'count:ExiledCards.CardManaCost');
 support('defined:True'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
 
 /** "Count$Valid Creature.YouCtrl[$Fn]": how many match, or Fn over them (sum of power, greatest power, different names). */
@@ -659,8 +661,8 @@ function countBase(s, sa, e) {
   const zoneOf = what.match(/^CardsIn(Hand|Library|Graveyard)$/); // "TargetedPlayer$CardsInLibrary", "TargetedController$CardsInGraveyard"
   if (zoneOf && (kind === 'TargetedPlayer' || kind === 'TargetedController'))
     return defined(s, sa, kind).filter(isPlayerRef).reduce((n, r) => n + s.players[seatOf(r)][zoneOf[1].toLowerCase()].length, 0);
-  if (['Imprinted', 'ExiledWith', 'Sacrificed', 'Exiled', 'Convoked', 'Discarded', 'Emerged', 'Collected'].includes(kind) && ['Amount', 'Valid', 'CardManaCost', 'CardPower', 'CardToughness'].includes(what)) { // "Imprinted$CardManaCost": of all of them
-    const refs = kind === 'Sacrificed' ? sa.sacrificed || [] : kind === 'Exiled' ? sa.exiled || [] : kind === 'Discarded' ? sa.discarded || [] : kind === 'Emerged' ? obj(s, sa.src)?.emerged || [] : kind === 'Collected' ? sa.collected || [] : defined(s, sa, kind);
+  if (['Imprinted', 'ExiledWith', 'Sacrificed', 'Exiled', 'ExiledCards', 'Convoked', 'Discarded', 'Emerged', 'Collected'].includes(kind) && ['Amount', 'Valid', 'CardManaCost', 'CardPower', 'CardToughness'].includes(what)) { // "Imprinted$CardManaCost": of all of them
+    const refs = kind === 'Sacrificed' ? sa.sacrificed || [] : kind === 'Exiled' || kind === 'ExiledCards' ? sa.exiled || [] : kind === 'Discarded' ? sa.discarded || [] : kind === 'Emerged' ? obj(s, sa.src)?.emerged || [] : kind === 'Collected' ? sa.collected || [] : defined(s, sa, kind);
     if (what === 'Amount') return refs.length;
     if (what === 'Valid') return refs.filter(r => obj(s, r) && valid(s, r, arg.trim(), sa)).length;
     return refs.reduce((n, r) => n + cardStat(s, sa, [r], what), 0);
