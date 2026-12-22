@@ -739,7 +739,7 @@ function prepare(s, o, on) {
   log(s, `${ch(s, o).name} ist vorbereitet`);
 }
 support('attr:Prepared', 'attr:Suspected', 'attr:Solved', 'attr:Harnessed', 'attr:Plotted');
-support('trig:Phase.ThisTurn', 'definedkw:ChosenColor', 'definedkw:ChosenType'); // the delayed trigger of an extra turn (AddTurn) watches that turn only
+support('trig:Phase.ThisTurn', 'definedkw:ChosenColor', 'definedkw:ChosenType', 'definedkw:ChosenPlayer', 'definedkw:TargetedPlayer', 'definedkw:Opponent', 'definedkw:You', 'definedkw:RememberedController.Opponent'); // the delayed trigger of an extra turn (AddTurn) watches that turn only
 
 effect('TapOrUntap', ['Defined'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p)) {

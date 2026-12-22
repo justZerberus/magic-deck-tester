@@ -1,13 +1,16 @@
 // Pump / PumpAll: +N/+N and keywords until end of turn (layer 6 and 7c, 613; 611.2c locks the affected set).
 import { effect, affectedObjects, affectedPlayers, atEOT, lasting, allValid } from '../ability.js';
-import { amount, valid, chosenOf } from '../eval.js';
+import { amount, valid, chosenOf, defined } from '../eval.js';
+import { isPlayerRef, seatOf } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch, hasKw } from '../../state.js';
 
 const COLOR_WORD = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
 /** KW$ with DefinedKW$ ChosenColor/ChosenType: "hexproof from that color", "landwalk of the chosen type". */
-const keywordsOf = (s, sa, p) => p.KW.split(/\s*&\s*/).map(k => (p.DefinedKW === 'ChosenColor' ? k.replace(/ChosenColor/g, COLOR_WORD[chosenOf(s, sa).color] ?? 'ChosenColor')
-  : p.DefinedKW === 'ChosenType' ? k.replace(/ChosenType/g, chosenOf(s, sa).type ?? 'ChosenType') : k));
+const keywordsOf = (s, sa, p) => p.KW.split(/\s*&\s*/).flatMap(k => (p.DefinedKW === 'ChosenColor' ? k.replace(/ChosenColor/g, COLOR_WORD[chosenOf(s, sa).color] ?? 'ChosenColor')
+  : p.DefinedKW === 'ChosenType' ? k.replace(/ChosenType/g, chosenOf(s, sa).type ?? 'ChosenType')
+  : p.DefinedKW && /PlayerUID_ChosenPlayerUID/.test(k) ? defined(s, sa, p.DefinedKW).filter(isPlayerRef).map(r => k.replace('PlayerUID_ChosenPlayerUID', r).replace('ChosenPlayerName', s.players[seatOf(r)].name)) // "protection from each of those opponents" (702.16i)
+  : k));
 
 function pump(s, sa, p, ids) {
   const zone = (p.PumpZone || 'Battlefield').toLowerCase();

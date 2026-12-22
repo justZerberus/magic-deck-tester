@@ -7697,3 +7697,24 @@ test('fuzz 83: Count$wasCastFromYourHandByYou in an etbCounter condition (Myojin
   assert.equal(t.objs[find(t, 'Myojin of Cleansing Fire')].zone, 'battlefield');
   assert.equal(t.objs[find(t, 'Myojin of Cleansing Fire')].counters?.DIVINITY || 0, 0, 'not cast');
 });
+
+test('Protection from a player (702.16k, DefinedKW RememberedController.Opponent): Noble Heritage protects you from each opponent who put counters', () => {
+  let s = table([{ hand: ['Noble Heritage'], battlefield: lands('Plains', 4), commander: 'Isamaru, Hound of Konda' }, { battlefield: ['Llanowar Elves'], hand: ['Lightning Bolt'] }, { battlefield: ['Grizzly Bears', 'Mountain'], hand: ['Lightning Bolt'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Noble Heritage') });
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const isa = find(s, 'Isamaru, Hound of Konda');
+  s = act(s, 0, { type: 'cast', id: isa });
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q && s.decision.seat === 2 && q.options?.includes(find(s, 'Grizzly Bears'))) { s = answer(s, [find(s, 'Grizzly Bears')]); continue; }
+    if (q && s.decision.seat === 1 && q.options?.includes(find(s, 'Llanowar Elves'))) { s = answer(s, []); continue; }
+    s = q ? answerDefault(s) : pass(s);
+  }
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters?.P1P1, 2, 'P3 put counters on the Bears');
+  const kws = s.effects.filter(e => e.players?.includes(0)).flatMap(e => e.mod.AddKeyword || []);
+  assert.deepEqual(kws.map(k => k.split(':').slice(0, 2).join(':')), ['Protection:Player.p2'], 'protection from P3 only');
+  s.turn.priority = 2;
+  s = act(s, 2, { type: 'cast', id: s.players[2].hand[0] });
+  const q = s.decision?.ask;
+  assert.ok(q && !q.options.includes('p0'), "P3's Bolt can't target you");
+});

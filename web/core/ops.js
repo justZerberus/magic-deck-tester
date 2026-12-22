@@ -97,7 +97,7 @@ export function dealDamages(s, list) {
   return ds.map(d => d.dealt);
 }
 
-const sourceChars = (s, id) => (s.objs[id] ? ch(s, s.objs[id]) : obj(s, id));
+const sourceChars = (s, id) => (s.objs[id] ? { ...ch(s, s.objs[id]), ctrl: s.objs[id].ctrl } : obj(s, id));
 
 /** 702.179d: an opponent of the active player lost life; once each turn their speed goes up (to 4). shortcut: at once, not as a triggered ability */
 function speedUp(s, seat) {
@@ -154,6 +154,10 @@ export function protectedFrom(s, tc, sc) {
     m = k.match(/^Protection:([^:]+)/);
     if (!m) continue;
     for (const alt of m[1].split(',')) {
+      const pl = alt.match(/^Player\.p(\d+)$/); // 702.16k "protection from [a player]": what that player controls; shortcut: not what they own and nobody else controls
+      if (pl) { if (sc.ctrl != null && sc.ctrl === +pl[1]) return true; continue; }
+      const opp = alt.match(/^Player\.OpponentOf p(\d+)$/); // "protection from each of your opponents" (Courageous Resolve)
+      if (opp) { if (sc.ctrl != null && sc.ctrl !== +opp[1]) return true; continue; }
       const [head, ...props] = alt.split(/[.+]/);
       if (!['Card', 'Spell', 'Permanent'].includes(head) && !has(head)) continue;
       const ok = props.every(p => (p === 'MultiColor' ? sc.colors?.length > 1 : p === 'MonoColor' ? sc.colors?.length === 1

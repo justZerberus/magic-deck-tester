@@ -273,7 +273,7 @@ export function playerProtected(s, seat, sc, srcCtrl) {
     if (/^Protection from everything$/i.test(k)) return true;
     const m = k.match(/^Protection:Player\.(Opponent|You)\b/); // "protection from each of your opponents"
     if (m && srcCtrl != null && (m[1] === 'Opponent' ? srcCtrl !== seat : srcCtrl === seat)) return true;
-    if (!m && protectedFrom(s, { keywords: [k] }, sc)) return true;
+    if (!m && protectedFrom(s, { keywords: [k] }, { ...sc, ctrl: srcCtrl })) return true;
   }
   return false;
 }

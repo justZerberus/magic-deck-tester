@@ -87,7 +87,7 @@ export function treeOf(so) {
 /** Characteristics of the source for protection/hexproof checks: the spell itself or the ability's source (LKI). */
 function sourceChars(s, sa) {
   const o = obj(s, sa.src);
-  return !o ? { colors: [], types: [], keywords: [] } : s.objs[sa.src] ? ch(s, o) : o;
+  return !o ? { colors: [], types: [], keywords: [] } : s.objs[sa.src] ? { ...ch(s, o), ctrl: o.ctrl } : o;
 }
 
 /** 115, 702.11 hexproof, 702.18 shroud, 702.16b protection: can sa target ref? */

@@ -148,7 +148,7 @@ export function canBlock(s, b, a) {
   if (hasKw(ac, 'Fear') && !is(bc, 'Artifact') && !bc.colors.includes('B')) return false; // 702.36b
   if (hasKw(ac, 'Intimidate') && !is(bc, 'Artifact') && !bc.colors.some(x => ac.colors.includes(x))) return false; // 702.13b
   if (hasKw(ac, 'Skulk') && (bc.p ?? 0) > (ac.p ?? 0)) return false; // 702.118b
-  if (protectedFrom(s, ac, bc)) return false;
+  if (protectedFrom(s, ac, { ...bc, ctrl: b.ctrl })) return false;
   if (hasKw(ac, 'Unblockable') || hasKw(ac, "CARDNAME can't be blocked.")) return false;
   const basics = () => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].filter(t => s.battlefield.some(id => s.objs[id].ctrl === a.ctrl && ch(s, s.objs[id]).subtypes.includes(t))); // domain: its controller's basic land types
   for (const k of ac.keywords.filter(x => x.startsWith('Landwalk:'))) // 702.14c
