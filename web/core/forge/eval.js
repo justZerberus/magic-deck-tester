@@ -383,7 +383,7 @@ function definedOne(s, sa, d) {
     case 'ThisTargetedController': return [...new Set((sa.targets?.[sa.cur] || []).filter(r => !isPlayerRef(r)).map(r => obj(s, r)).filter(Boolean).map(o => playerRef(o.ctrl)))];
     case 'TargetedController': return [...new Set(tg.filter(r => !isPlayerRef(r)).map(r => obj(s, r)).filter(Boolean).map(o => playerRef(o.ctrl)))];
     case 'TargetedOwner': return [...new Set(tg.filter(r => !isPlayerRef(r)).map(r => obj(s, r)).filter(Boolean).map(o => playerRef(o.owner)))];
-    case 'ParentTarget': case 'ParentTargeted': return [...(sa.parentTargets?.() || [])];
+    case 'ParentTarget': case 'ParentTargeted': return (sa.parentTargets?.() || []).map(r => (isPlayerRef(r) || s.objs[r] ? r : current(s, r))); // "return target card … it gains": the card where the parent moved it (illegal targets are gone already, 608.2b)
     case 'ThisTargetedPlayer': return (sa.targets?.[sa.cur] || []).filter(isPlayerRef);
     case 'EffectSource': { const h = s.objs[sa.src]?.host; return h != null ? [h] : []; } // the card that made this effect
     case 'Remembered': return (sa.remembered || []).map(r => (isPlayerRef(r) ? r : current(s, r)));

@@ -5143,3 +5143,23 @@ test('blocks: "you may play that card until you exile another card with it" (api
   assert.ok(playable(s, 'Swamp'));
   assert.ok(!playable(s, 'Island'), 'the first card is no longer playable');
 });
+
+test('blocks: granted replacement effects (Animate Replacements$, Continuous AddReplacementEffect; Can\'t Stay Away)', () => {
+  let s = table([{ hand: ["Can't Stay Away", 'Lightning Bolt'], graveyard: ['Grizzly Bears'], battlefield: ['Plains', 'Swamp', 'Mountain'] }, {}]);
+  s = act(s, 0, { type: 'cast', id: find(s, "Can't Stay Away") });
+  s = drain(s); // the only target
+  const bears = find(s, 'Grizzly Bears', 'battlefield');
+  assert.ok(bears != null);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  s = drain(s.decision ? answer(s, [bears]) : s);
+  assert.equal(all(s, 'Grizzly Bears', 'exile').length, 1, 'it dies: exiled instead');
+  assert.equal(all(s, 'Grizzly Bears', 'graveyard').length, 0);
+});
+
+test('blocks: static grants "you can\'t lose the game" (Continuous AddReplacementEffect; Cloudsteel Kirin equipped)', () => {
+  let s = table([{ battlefield: ['Cloudsteel Kirin', 'Grizzly Bears'] }, {}]);
+  s.objs[find(s, 'Cloudsteel Kirin')].attachedTo = find(s, 'Grizzly Bears');
+  s.players[0].life = 0;
+  s = settle(pass(s));
+  assert.ok(!s.players[0].lost, 'the equipped creature has the replacement');
+});

@@ -16,25 +16,29 @@ const zoneOk = (v, zone) => !v || v === 'Any' || v === 'All' || v.split(',').som
 const applied = new Set(); // 614.5: a replacement effect applies to an event only once (per running replacement)
 
 /** Replacement effects of one object for an event: a card's R: lines (none if it lost its abilities), an effect's own. */
-function replacementsOf(s, o, event) {
-  const list = o.effect ? o.replacements || [] : def(o.def)?.faces[o.face || 0]?.replacements || [];
-  return list.some(r => r.Event === event) && (o.effect || !ch(s, o).noAbilities) ? list : [];
+function replacementsOf(s, o, event, granted) {
+  if (o.effect) return (o.replacements || []).some(r => r.Event === event) ? o.replacements : [];
+  const own = def(o.def)?.faces[o.face || 0]?.replacements || [], c = (own.length || granted) && ch(s, o);
+  const list = [...(c && !c.noAbilities ? own : []), ...(c?.grantedReplacements || [])]; // "Enchanted creature has 'If this creature would …'" (613.1f)
+  return list.some(r => r.Event === event) ? list : [];
 }
+/** Whether anything grants replacement effects (AddReplacementEffect, Animate Replacements$); skips computing characteristics otherwise. */
+const granting = s => s.effects.some(e => e.mod?.AddReplacementEffect) || s.battlefield.some(id => def(s.objs[id].def)?.faces.some(f => f.statics?.some(st => st.AddReplacementEffect)));
 
 /** Replacement effects for an event that could apply to o: its own (614.12, from wherever it is), those of permanents and of effects. */
 function candidates(s, o, event) {
   const out = [];
-  const add = (src, self) => replacementsOf(s, src, event).forEach((r, i) => {
+  const g = granting(s), add = (src, self) => replacementsOf(s, src, event, g).forEach((r, i) => {
     if (r.Event !== event || (!src.effect && /Card\.Self\b/.test(r.ValidCard || '') !== self)) return;
     if (!self && !src.effect && r.ActiveZones && !zoneOk(r.ActiveZones, 'battlefield')) return; // shortcut: replacements active outside the battlefield only for the card itself
-    out.push({ src, r, k: `${src.id}:${i}` });
+    out.push({ src, r, k: `${src.id}:${i}`, svars: r.grantSvars });
   });
   if (o) add(o, true);
   for (const id of [...s.battlefield, ...s.command.filter(id => s.objs[id].effect)]) if (id !== o?.id) add(s.objs[id], false);
   return out;
 }
 
-const sourceSa = (s, c, extra) => Object.assign(runtime(s, { src: c.src.id, ctrl: c.src.ctrl ?? c.src.owner, def: c.src.def, face: c.src.face, ab: c.r.ReplaceWith,
+const sourceSa = (s, c, extra) => Object.assign(runtime(s, { src: c.src.id, ctrl: c.src.ctrl ?? c.src.owner, def: c.src.def, face: c.src.face, ab: c.r.ReplaceWith, extraSvars: c.svars,
   ability: true, remembered: c.src.remembered }), extra);
 
 /** 616.1: if several apply, the affected player (or the affected object's controller) chooses one. */
