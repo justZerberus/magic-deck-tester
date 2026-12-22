@@ -319,7 +319,7 @@ export function valid(s, ref, expr, sa) {
       continue;
     }
     if (['Player', 'Opponent', 'You', 'OppNonTriggeredTarget'].includes(head)) continue;
-    if (DEFINED_HEADS[head] && !(head === 'Triggered' && s.objs[ref]?.ability)) { // "Remembered.sameName": a card with the same name as that one; "Targeted.Equipment": that object, if it is one
+    if (DEFINED_HEADS[head] && !(head === 'Triggered' && (s.objs[ref]?.ability || !sa.trig))) { // outside a trigger "Triggered" means a triggered ability (Summary Dismissal) // "Remembered.sameName": a card with the same name as that one; "Targeted.Equipment": that object, if it is one
       const [lki, now] = DEFINED_HEADS[head], rest = props.filter(p => p !== 'sameName' && p !== '');
       const ok = props.includes('sameName') ? valid(s, ref, `Card.${[`sameName ${lki}`, ...rest].join('+')}`, sa)
         : defined(s, sa, now).map(String).includes(String(ref)) && valid(s, ref, rest.length ? `Card.${rest.join('+')}` : 'Card', sa);

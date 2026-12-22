@@ -5058,3 +5058,16 @@ test('blocks: copy of a creature spell that isn\'t legendary (CopySpellAbility.N
   s = drain(passRound(settle(s)));
   assert.equal(all(s, 'Thalia, Guardian of Thraben', 'battlefield').length, 2, 'both stay: the copy is no legend (704.5j)');
 });
+
+test('blocks: "exile all other spells and counter all abilities" (Summary Dismissal; fuzz 54: abilities were exiled as cards, then the counter failed)', () => {
+  let s = table([{ hand: ['Lightning Bolt', 'Summary Dismissal'], battlefield: ['Blood Artist', 'Grizzly Bears', 'Mountain', ...lands('Island', 4)] }, { battlefield: ['Hill Giant'] }]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') });
+  s = settle(passRound(answer(s, [find(s, 'Grizzly Bears')])));
+  assert.equal(s.stack.length, 1, 'Blood Artist triggered');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Summary Dismissal') });
+  s = settle(passRound(settle(s)));
+  assert.equal(s.stack.length, 0);
+  assert.equal(all(s, 'Blood Artist', 'exile').length, 0, 'the ability is no card in exile');
+  assert.ok(!s.log.some(l => l.startsWith('Nicht automatisch')), s.log.join('\n'));
+  assert.deepEqual([s.players[0].life, s.players[1].life], [40, 40], 'the trigger was countered');
+});

@@ -179,7 +179,7 @@ effect('ChangeZoneAll', ['Origin', 'Destination', 'ChangeType', 'Defined', 'Shuf
   const origins = zones(p.Origin), whose = (p.Defined || p.ValidTgts) && !p.UseAllOriginZones ? affectedPlayers(s, sa, p) : null; // "target player's graveyard"
   let ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.filter(pl => !whose || whose.includes(pl.seat)).flatMap(pl => pl[z])
     : s[z].filter(id => !whose || whose.includes(s.objs[id].ctrl))))
-    .filter(id => !p.ChangeType || valid(s, id, p.ChangeType, sa));
+    .filter(id => !s.objs[id].ability && (!p.ChangeType || valid(s, id, p.ChangeType, sa))); // abilities on the stack are no cards (113.7): they don't move
   if (p.RandomOrder) ids = shuffle(s, [...ids]); // "in a random order" (401.4)
   shuffleInto(s, sa, p, moveAll(s, sa, p, ids));
   if (origins.includes('library') && p.Shuffle === 'True') for (const pl of s.players) if (!pl.lost) shuffleLibrary(s, pl.seat);
