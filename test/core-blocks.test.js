@@ -5954,3 +5954,24 @@ test('blocks: static CantTarget (Ground Seal: graveyards; Canopy Cover: not by o
   assert.ok(!canTarget(s, bears, sa(1)), "an opponent's Bolt can't");
   assert.ok(canTarget(s, bears, sa(0)), 'your own can');
 });
+
+test('blocks: static AssignNoCombatDamage (Carrion Rats: a player exiles a card from a graveyard, it deals no combat damage)', () => {
+  const run = grave => {
+    let s = table([{ battlefield: ['Carrion Rats'] }, { graveyard: grave }], { step: 'main1' });
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, 'Carrion Rats'), target: 'p1' }]);
+    for (let i = 0; i < 60 && s.turn.step !== 'end'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.players[1].life;
+  };
+  assert.equal(run(['Island']), 40, 'paid: no combat damage');
+  assert.equal(run([]), 38, 'nobody can pay: 2 damage');
+});
+
+test('blocks: static MustBlock (Iron Golem blocks each combat if able: forced by default, an empty block is refused)', () => {
+  let s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: ['Iron Golem'] }], { step: 'main1' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision.ask.default.map(x => x.id), [find(s, 'Iron Golem')]);
+  assert.throws(() => answer(s, []), /muss blocken/);
+});

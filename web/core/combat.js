@@ -49,7 +49,7 @@ function goadTargets(s, id, targets) {
 
 /** The lowest MaxAttackers$/MaxBlockers$ of the AttackRestrict/BlockRestrict statics in play (Silent Arbiter), else Infinity. */
 const most = (s, mode, k) => Math.min(Infinity, ...activeStatics(s, mode).filter(({ st }) => !st.ValidDefender).map(({ st }) => +st[k]).filter(n => n >= 0));
-support('static:AttackRestrict', 'static:AttackRestrict.MaxAttackers', 'static:AttackRestrict.ValidDefender', 'static:BlockRestrict', 'static:BlockRestrict.MaxBlockers');
+support('static:MustBlock', 'static:MustBlock.ValidCreature', 'static:AttackRestrict', 'static:AttackRestrict.MaxAttackers', 'static:AttackRestrict.ValidDefender', 'static:BlockRestrict', 'static:BlockRestrict.MaxBlockers');
 
 /** 508.1: the active player declares attackers. */
 export function declareAttackers(s) {
@@ -200,11 +200,14 @@ function requirements(s, opts, mine) {
     const o = free.find(o => o.attackers.includes(a) && !forced.some(x => same(x.id, o.id)));
     if (o) forced.push({ id: o.id, attacker: a });
   }
+  const musts = activeStatics(s, 'MustBlock'), mustBlock = o => musts.some(({ st, sa }) => { try { return valid(s, o.id, st.ValidCreature, sa); } catch { return false; } }); // "blocks this turn if able" (509.1c): any attacker
+  for (const o of free.filter(o => mustBlock(o) && !forced.some(x => same(x.id, o.id)))) forced.push({ id: o.id, attacker: o.attackers[0] });
   const error = v => {
     const blocks = id => v.find(x => same(x.id, id));
     for (const o of opts) if (lures(o).length && !lures(o).some(a => same(blocks(o.id)?.attacker, a))) return `${name(o.id)} muss ${name(lures(o)[0])} blocken`;
     const spare = (o, a) => o.attackers.includes(a) && !(blocks(o.id) && kw(blocks(o.id).attacker, MUST)); // not busy with another such attacker
     for (const a of mine) if (kw(a, MUST) && free.some(o => spare(o, a)) && !v.some(x => same(x.attacker, a))) return `${name(a)} muss geblockt werden`;
+    for (const o of free) if (mustBlock(o) && !blocks(o.id)) return `${name(o.id)} muss blocken`;
     return null;
   };
   return { forced, error };

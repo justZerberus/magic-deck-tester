@@ -205,9 +205,10 @@ support('static:CanAttackDefender', 'static:CanAttackDefender.ValidCard');
 /** 510.1a: the combat damage a creature assigns: its power, or its toughness ("assigns combat damage equal to its toughness", CombatDamageToughness). */
 export function combatPower(s, id) {
   const c = ch(s, s.objs[id]);
+  if (activeStatics(s, 'AssignNoCombatDamage').some(({ st, sa }) => { try { return !st.ValidCard || valid(s, id, st.ValidCard, sa); } catch { return false; } })) return 0; // "assigns no combat damage this turn" (Carrion Rats)
   return activeStatics(s, 'CombatDamageToughness').some(({ st, sa }) => { try { return !st.ValidCard || valid(s, id, st.ValidCard, sa); } catch { return false; } }) ? c.t : c.p;
 }
-support('static:CombatDamageToughness', 'static:CombatDamageToughness.ValidCard');
+support('static:CombatDamageToughness', 'static:CombatDamageToughness.ValidCard', 'static:AssignNoCombatDamage', 'static:AssignNoCombatDamage.ValidCard');
 
 /** Does a Continuous static affect object id? AffectedZone$ (default Battlefield; All = every zone): "spells you cast have cascade" (Abaddon), "creature cards you own that aren't on the battlefield" (Leyline of Transformation). */
 function affects(s, { st, sa }, id) { // id: an object id, or an object that isn't in the state (a card as the spell it would be)
