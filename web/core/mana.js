@@ -6,6 +6,7 @@ import { parseCost } from './costs.js';
 import { readOnly, cantActivate, tapSick } from './statics.js';
 import { valid, defined, amount } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
+import { support } from './forge/registry.js';
 import { hooks as zoneHooks } from './zones.js';
 
 const BASIC = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
@@ -80,6 +81,7 @@ export function restrictionOk(s, seat, r, ctx) {
   if (!r.valid) return true; // only tagged (TriggersWhenSpent$, AddsCounters$ …): spendable on anything
   const sa = { ctrl: seat, src: r.src, svars: def(s.objs[r.src]?.def ?? s.lki[r.src]?.def)?.faces[0]?.svars || {} };
   return r.valid.split(',').some(v => {
+    if (v.trim() === 'CantCastNonArtifactSpells') return ctx.spell == null || restrictionOk(s, seat, { ...r, valid: 'Spell.Artifact' }, ctx); // Karn, Legacy Reforged: abilities or artifact spells
     const [head, ...rest] = v.trim().split('.'), what = ['Card', ...rest].join('.');
     try {
       const o = s.objs[ctx.spell];
@@ -90,6 +92,8 @@ export function restrictionOk(s, seat, r, ctx) {
     return false;
   });
 }
+
+support('valid:CantCastNonArtifactSpells');
 
 /** Pool usable for ctx: free mana plus restricted mana that may pay for it. */
 export function poolFor(s, seat, ctx) {

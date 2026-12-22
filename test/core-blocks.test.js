@@ -12,7 +12,7 @@ import { view } from '../web/core/view.js';
 import { cantAttack, goadedBy, maxHandSize, convertMana } from '../web/core/statics.js';
 import { leaks, invariants } from '../web/core/invariants.js';
 import { move } from '../web/core/zones.js';
-import { manaSources } from '../web/core/mana.js';
+import { manaSources, restrictionOk } from '../web/core/mana.js';
 
 const lands = (name, n) => Array(n).fill(name);
 const settle = s => { while (s.decision) s = answerDefault(s); return s; };
@@ -5004,4 +5004,24 @@ test('blocks: token copy with "at the beginning of the end step, exile this" (Co
   s = toStep(s, 0, 'end');
   s = drain(s);
   assert.equal(all(s, 'Hill Giant', 'battlefield').length, 1, 'the copy is exiled at the end step');
+});
+
+test('blocks: "if no mana was spent to cast it" on the spell it was cast as (valid:CastSa; Satoru, the Infiltrator)', () => {
+  const enter = card => {
+    let s = table([{ hand: [card], battlefield: ['Satoru, the Infiltrator', ...lands('Forest', 2)], library: lands('Island', 5) }, {}]);
+    const hand = s.players[0].hand.length;
+    s = act(s, 0, { type: 'cast', id: find(s, card) });
+    s = drain(passRound(settle(s)));
+    return s.players[0].hand.length - (hand - 1);
+  };
+  assert.equal(enter('Grizzly Bears'), 0, 'cast with mana: no card');
+  assert.equal(enter('Ornithopter'), 1, 'cast for {0}: draw');
+});
+
+test('blocks: mana that can\'t be spent to cast nonartifact spells (valid:CantCastNonArtifactSpells; Karn, Legacy Reforged)', () => {
+  const s = table([{ hand: ['Sol Ring', 'Grizzly Bears'], battlefield: ['Karn, Legacy Reforged'] }, {}]);
+  const r = { c: 'C', src: find(s, 'Karn, Legacy Reforged'), valid: 'CantCastNonArtifactSpells' };
+  assert.equal(restrictionOk(s, 0, r, { spell: find(s, 'Sol Ring') }), true, 'an artifact spell');
+  assert.equal(restrictionOk(s, 0, r, { spell: find(s, 'Grizzly Bears') }), false, 'a nonartifact spell');
+  assert.equal(restrictionOk(s, 0, r, { src: find(s, 'Karn, Legacy Reforged') }), true, 'an activated ability');
 });

@@ -105,6 +105,7 @@ const PROPS = {
   Equipped: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Equipment')),
   Paired: (s, o) => o.pairedWith != null, // 702.95
   MayPlaySource: (s, o, c, sa) => o.mayPlayVia != null && o.mayPlayVia === sa.src, // cast (or played) with a play permission of the source
+  CastSa: (s, o, c, sa, arg) => !!castInfo(o) && valid(s, o.id, arg.replace(/^Spell\b/, 'Card'), sa), // "CastSa Spell.ManaSpent EQ0": about the spell it was cast as (Satoru, Urabrask)
   PairedWith: (s, o, c, sa) => o.pairedWith != null && o.pairedWith === sa.src,
   Enchanted: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Aura')),
   IsTriggerRemembered: (s, o, c, sa) => (sa.remembered || []).some(r => String(r) === String(o.id)), // a delayed trigger's remembered objects (its ctx)
