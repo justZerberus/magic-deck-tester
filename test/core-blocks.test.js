@@ -8247,3 +8247,15 @@ test('ChangeCombatants: Misleading Signpost makes an attacker attack another pla
   }
   assert.equal(s.combat.attackers[gb].target, 'p2');
 });
+
+test('kw "can\'t cause you to search your library": Ashiok, Dream Render stops an opponent\'s Rampant Growth', () => {
+  const run = ashiok => {
+    let s = table([{ hand: ['Rampant Growth'], battlefield: lands('Forest', 2), library: ['Island', 'Forest', 'Plains'] }, { battlefield: ashiok ? ['Ashiok, Dream Render'] : [] }], { step: 'main1' });
+    if (ashiok) s.objs[find(s, 'Ashiok, Dream Render')].counters = { LOYALTY: 5 };
+    s = act(s, 0, { type: 'cast', id: find(s, 'Rampant Growth', 'hand') });
+    for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.battlefield.filter(id => s.objs[id].ctrl === 0).length;
+  };
+  assert.equal(run(false), 3);
+  assert.equal(run(true), 2);
+});

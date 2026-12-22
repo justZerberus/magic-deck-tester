@@ -112,6 +112,8 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
   const seats = targetsPlayers ? sa.targets[sa.cur].filter(isPlayerRef).map(seatOf) : p.DefinedPlayer ? defined(s, sa, p.DefinedPlayer).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
   for (const seat of seats) {
     if (p.Optional && p.DefinedPlayer && !ask(s, { seat, kind: 'yesno', prompt: 'Bibliothek durchsuchen?', default: true })) continue; // "each opponent may search"
+    // Ashiok, Dream Render; shortcut: with a second origin (library or graveyard) the library is still searched, add a per-player origin list if a card needs it
+    if (origins.length === 1 && origins[0] === 'library' && seat === sa.ctrl && playerKeywords(s, seat).includes(NO_SEARCH)) { log(s, `${s.players[seat].name} darf die Bibliothek nicht durchsuchen`); continue; }
     if (p.RememberSearcher) sa.remembered.push(playerRef(seat));
     // shortcut: "an opponent chooses" (Chooser$ Opponent): the first opponent in turn order, not one the caster picks
     let chooser = p.Chooser ? defined(s, sa, p.Chooser).filter(isPlayerRef).map(seatOf)[0] ?? seat : seat;
@@ -212,6 +214,8 @@ effect('Discover', ['Num', 'Defined', 'RememberDiscovered'], (s, sa, p) => {
   for (const id of rest) move(s, id, 'library', { pos: 'bottom' });
 });
 
+const NO_SEARCH = "Spells and abilities you control can't cause you to search your library.";
+support(`kw:${NO_SEARCH}`);
 effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
   'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed', 'Tapped', 'MinTotalCMC', 'ImprintFound', 'OptionalFoundMove', 'OptionalNoDestination', 'Attacking', 'GainControl'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
