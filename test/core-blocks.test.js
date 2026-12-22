@@ -8078,3 +8078,21 @@ test('count BloodthirstAmount: Notorious Throng makes a token for each damage de
   assert.equal(s.battlefield.filter(id => s.objs[id].token).length, 3);
   assert.equal(s.extraTurns?.length || 0, 0, 'not prowled: no extra turn');
 });
+
+test('FightOnce and BecomesTargetOnce: Neyith draws when your creature fights, Professor Hojo when an activated ability targets your creatures', () => {
+  let s = table([{ battlefield: ['Neyith of the Dire Hunt', 'Grizzly Bears', 'Forest'], hand: ['Prey Upon'], library: lands('Island', 4) }, { battlefield: ['Llanowar Elves'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Prey Upon', 'hand') });
+  for (let i = 0; i < 6 && s.decision; i++) s = s.decision.ask.options?.includes(find(s, 'Grizzly Bears')) ? answer(s, [find(s, 'Grizzly Bears')]) : s.decision.ask.options?.includes(find(s, 'Llanowar Elves')) ? answer(s, [find(s, 'Llanowar Elves')]) : answerDefault(s);
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Llanowar Elves', 'graveyard'), 'they fought');
+  assert.equal(s.players[0].hand.length, 1, 'Neyith: one card');
+
+  s = table([{ battlefield: ['Professor Hojo', 'Grizzly Bears'], library: lands('Island', 4) }, { battlefield: ['Prodigal Sorcerer'] }], { step: 'main1', active: 1 });
+  const ps = find(s, 'Prodigal Sorcerer');
+  s.objs[ps].since = -5;
+  s.turn.priority = 1;
+  s = act(s, 1, legalActions(s, 1).find(a => a.id === ps));
+  while (s.decision?.ask.options?.includes(find(s, 'Grizzly Bears'))) s = answer(s, [find(s, 'Grizzly Bears')]);
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].hand.length, 1, 'Hojo: one card');
+});

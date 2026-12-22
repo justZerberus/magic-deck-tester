@@ -265,12 +265,19 @@ mode('LandPlayed', ['ValidCard', 'ValidSA', 'Origin', 'ValidActivatingPlayer'], 
 mode('TokenCreated', ['ValidToken', 'ValidPlayer'], 'TokenCreated', (s, t, ev, ctx) => (v(s, ev.card, t.ValidToken, ctx) && (!t.ValidPlayer || (s.objs[ev.card] && v(s, playerRef(s.objs[ev.card].ctrl), t.ValidPlayer, ctx))) ? { Card: [ev.card] } : null));
 mode('Exerted', ['ValidCard', 'ValidPlayer'], 'Exerted', (s, t, ev, ctx) => // 701.43
   (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
+/** ValidSource$ of a targeting trigger: "Activated"/"Triggered" is about the ability on the stack, the rest about its source card. */
+const targetSource = (s, t, ev, ctx) => (/^(Activated|Triggered)\b/.test(t.ValidSource || '') ? v(s, ev.sa, t.ValidSource, ctx) : v(s, ev.source, t.ValidSource, ctx));
 mode('BecomesTarget', ['ValidTarget', 'ValidSource', 'SourceType', 'FirstTime', 'Valiant'], 'BecomesTarget', (s, t, ev, ctx) => {
-  if (!v(s, ev.target, t.ValidTarget, ctx) || !v(s, ev.source, t.ValidSource, ctx)) return null;
+  if (!v(s, ev.target, t.ValidTarget, ctx) || !targetSource(s, t, ev, ctx)) return null;
   if ((t.FirstTime === 'True' && !ev.first) || (t.Valiant === 'True' && !ev.valiant)) return null;
   if (t.SourceType === 'Spell' && !ev.spell) return null;
   return { Target: [ev.target], Source: [ev.source], SourceSA: [ev.sa], SpellAbility: [ev.sa] };
 });
+mode('BecomesTargetOnce', ['ValidTarget', 'ValidSource'], 'BecomesTargetOnce', (s, t, ev, ctx) => { // "whenever one or more … become the target of …"
+  const ids = ev.targets.filter(r => v(s, r, t.ValidTarget, ctx));
+  return ids.length && targetSource(s, t, ev, ctx) ? { Targets: ids, Source: [ev.source], SourceSA: [ev.sa], SpellAbility: [ev.sa] } : null;
+});
+for (const [m, key] of [['FightOnce', 'Fighters'], ['AttackerBlockedOnce', 'Attackers']]) mode(m, ['ValidCard'], m, (s, t, ev, ctx) => { const ids = ev.cards.filter(id => v(s, id, t.ValidCard, ctx)); return ids.length ? { [key]: ids, Cards: ids } : null; });
 mode('CounterRemoved', ['ValidCard', 'CounterType', 'NewCounterAmount'], 'CounterRemoved', (s, t, ev, ctx) => // once per counter (ops.js removeCounters)
   v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) && (t.NewCounterAmount == null || +t.NewCounterAmount === ev.left) ? { Card: [ev.card] } : null);
 mode('ManaExpend', ['Amount', 'Player'], 'ManaExpend', (s, t, ev, ctx) => (ev.before < +t.Amount && ev.after >= +t.Amount && v(s, playerRef(ev.player), t.Player, ctx) ? { Player: [playerRef(ev.player)] } : null)); // 700.14 "whenever you expend 4"
@@ -420,6 +427,9 @@ function collectNow(s) {
   for (const e of events.filter(x => x.type === 'SpellCast' || x.type === 'AbilityCast')) events.push({ ...e, type: 'SpellAbilityCast' });
   for (const step of new Set(of('Untaps').map(e => e.step))) events.push({ type: 'UntapAll', step, cards: of('Untaps').filter(e => e.step === step).map(e => e.card) });
   if (of('Sacrificed').length) events.push({ type: 'SacrificedOnce', sacs: of('Sacrificed') });
+  if (of('Fight').length) events.push({ type: 'FightOnce', cards: [...new Set(of('Fight').flatMap(e => e.cards))] });
+  if (of('AttackerBlocked').length) events.push({ type: 'AttackerBlockedOnce', cards: of('AttackerBlocked').map(e => e.attacker) });
+  for (const sa of new Set(of('BecomesTarget').map(e => e.sa))) { const es = of('BecomesTarget').filter(e => e.sa === sa); events.push({ type: 'BecomesTargetOnce', sa, source: es[0].source, targets: es.map(e => e.target) }); } // once per spell or ability
   if (of('LifeLost').length) events.push({ type: 'LifeLostAll', losses: of('LifeLost') });
   for (const card of new Set(of('CounterAdded').map(e => e.card))) { // "whenever one or more counters are put on …" (for the first time each turn)
     const seen = s.turn ? (thisTurn(s).countersPut ||= {}) : {}, first = !seen[card];

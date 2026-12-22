@@ -78,5 +78,6 @@ effect('Fight', ['Defined', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => 
   const ok = id => s.objs[id]?.zone === 'battlefield' && is(ch(s, s.objs[id]), 'Creature');
   if (a == null || b == null || !ok(a) || !ok(b)) return; // 701.14b
   const pw = id => Math.max(0, ch(s, s.objs[id]).p ?? 0);
+  s.events.push({ type: 'Fight', cards: a === b ? [a] : [a, b] }); // "whenever one or more creatures you control fight" (Neyith)
   dealNoting(s, sa, p, a === b ? [{ src: a, target: a, n: 2 * pw(a) }] : [{ src: a, target: b, n: pw(a) }, { src: b, target: a, n: pw(b) }]); // 701.14c, d: not combat damage
 });
