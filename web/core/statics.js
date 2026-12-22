@@ -398,6 +398,7 @@ function costApplies(s, seat, id, st, sa, spell, params, targets) {
     return true;
   } catch { return false; } // unsupported part: no change
 }
+support('static:CantRegenerate', 'static:CantRegenerate.ValidCard'); // checked in ops.js destroy
 support('static:ReduceCost.Relative', 'static:ReduceCost.OnlyFirstSpell', 'static:RaiseCost.Cost', 'static:RaiseCost.Relative', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone');
 
 /** 601.3e, 702.8: "you may cast … as though it had flash". */
@@ -488,6 +489,11 @@ function defenderHas(s, seat, prop, sa) {
   return !!m[1] !== s.battlefield.some(id => s.objs[id].ctrl === seat && valid(s, id, m[2], sa));
 }
 /** 101.2: "… can't cast …" (Forge CantBeCast): Caster, the spell, the zone it is cast from, a limit per turn. */
+/** 305.2a "can't play lands" (Aggressive Mining), also limited to some lands or zones ("lands from graveyards"). */
+export const cantPlayLand = (s, seat, id) => activeStatics(s, 'CantPlayLand').some(({ st, sa }) => {
+  try { return who(s, seat, sa, st.Player) && (!st.ValidCard || valid(s, id, st.ValidCard, sa)) && (!st.Origin || st.Origin.split(',').some(z => z.toLowerCase() === s.objs[id].zone)); } catch { return false; }
+});
+support('static:CantPlayLand', ...['Player', 'ValidCard', 'Origin'].map(p => `static:CantPlayLand.${p}`));
 export const cantBeCast = (s, seat, id) => statics(s, 'CantBeCast', id).some(({ st, sa }) => {
   try {
     if (!who(s, seat, sa, st.Caster) || (st.ValidCard && !valid(s, id, st.ValidCard, sa))) return false;

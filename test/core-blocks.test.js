@@ -6426,3 +6426,18 @@ test('blocks: ReplaceSplitDamage (Nomads en-Kor: the next 1 damage to it is deal
   dealDamage(s, find(s, 'Mountain'), find(s, 'Nomads en-Kor'), 1);
   assert.equal(s.objs[find(s, 'Craw Wurm')].damage, 1, 'the effect is used up');
 });
+
+test("blocks: static CantRegenerate (Incinerate: it can't be regenerated this turn)", () => {
+  let s = table([{ hand: ['Incinerate'], battlefield: lands('Mountain', 2) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s.objs[find(s, 'Grizzly Bears')].regen = 1;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Incinerate') });
+  if (s.decision) s = answer(s, [find(s, 'Grizzly Bears')]);
+  s = drain(s);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'), 'the regeneration shield does nothing');
+});
+
+test("blocks: static CantPlayLand (Aggressive Mining: you can't play lands)", () => {
+  let s = table([{ hand: ['Forest'], battlefield: ['Aggressive Mining'] }, {}], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'play'));
+  assert.throws(() => act(s, 0, { type: 'play', id: find(s, 'Forest', 'hand') }), /nicht spielen/);
+});

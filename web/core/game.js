@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
 import { cantUntap, skipsStep, skipsExtraTurn, lostManaBecomes } from './replace.js';
-import { activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, relativeReduction, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
+import { activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, relativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -1077,6 +1077,7 @@ function playLand(s, seat, a) {
   const opt = o && spellOptions(s, o).find(x => x.type === 'play' && x.face === (a.face ?? 0));
   if (!opt || !(ownLand(s, seat, o) || o.zone !== 'hand' && mayPlay(s, seat, o.id)) || !sorceryTime(s, seat)) throw new Illegal('Land kann jetzt nicht gespielt werden.');
   if (s.players[seat].landsPlayed >= landLimit(s, seat)) throw new Illegal('Du hast in diesem Zug schon ein Land gespielt.'); // 305.2
+  if (cantPlayLand(s, seat, o.id)) throw new Illegal('Du kannst dieses Land nicht spielen.');
   const perm = ownLand(s, seat, o) ? null : playPermission(s, seat, o.id);
   usePermission(s, perm);
   s.players[seat].landsPlayed++;
@@ -1556,7 +1557,7 @@ function actionsOf(s, seat) {
     for (const opt of spellOptions(s, o)) {
       const name = def(o.def).faces[opt.face].name;
       if (opt.type === 'play') {
-        if ((ownLand(s, seat, o) || o.zone !== 'hand' && mayPlay(s, seat, id, may)) && sorceryTime(s, seat) && p.landsPlayed < landLimit(s, seat)) out.push({ type: 'play', id, face: opt.face, label: `${name} spielen` });
+        if ((ownLand(s, seat, o) || o.zone !== 'hand' && mayPlay(s, seat, id, may)) && sorceryTime(s, seat) && p.landsPlayed < landLimit(s, seat) && !cantPlayLand(s, seat, id)) out.push({ type: 'play', id, face: opt.face, label: `${name} spielen` });
       } else if (safe(() => castable(s, seat, o, opt, may))) {
         const f = def(o.def).faces[opt.face], alt = opt.alt ? altCostsOf(s, o, f).find(a => a.alt === opt.alt) : null; // disturb: the front face's keyword
         const free = opt.alt === 'Airbend' ? 'für {2}' : opt.alt === 'MayPlay' && (playPermission(s, seat, id, may, true).st.MayPlayWithoutManaCost === 'True' ? 'ohne Manakosten' : 'alternative Kosten');

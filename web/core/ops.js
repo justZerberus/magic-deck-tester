@@ -184,7 +184,8 @@ export function destroy(s, id, noRegen = false) {
   if (hasKw(ch(s, o), 'Indestructible')) return null;
   const umbra = s.battlefield.find(a => s.objs[a].attachedTo === id && hasKw(ch(s, s.objs[a]), 'Umbra armor')); // shortcut: with several replacements the first applies (616.1 lets the controller choose)
   if (umbra != null) { o.damage = 0; delete o.deathtouched; destroy(s, umbra); return null; } // 702.89a
-  if (o.regen > 0 && !noRegen) { // 701.19a: instead remove all damage, tap it, remove it from combat
+  const cantRegen = () => activeStatics(s, 'CantRegenerate').some(({ st, sa }) => { try { return valid(s, id, st.ValidCard, sa); } catch { return false; } }); // "it can't be regenerated this turn" (Carbonize)
+  if (o.regen > 0 && !noRegen && !cantRegen()) { // 701.19a: instead remove all damage, tap it, remove it from combat
     o.regen--; o.damage = 0; tap(s, id); delete o.deathtouched;
     removeFromCombat(s, id);
     log(s, `${ch(s, o).name} wird regeneriert`);
