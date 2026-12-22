@@ -96,7 +96,7 @@ export function applyMods(c, mods, counters) {
     if (m.AddAbility) c.grantedAbilities = [...(c.grantedAbilities || []), ...m.AddAbility];
     if (m.CanBlockAmount) c.extraBlocks = (c.extraBlocks || 0) + m.CanBlockAmount;
     if (m.CanBlockAny) c.extraBlocks = Infinity;
-    if (m.AddTrigger) c.grantedTriggers = [...(c.grantedTriggers || []), ...m.AddTrigger.map(g => ({ key: g.key, t: g.params, svars: g.svars }))];
+    if (m.AddTrigger) c.grantedTriggers = [...(c.grantedTriggers || []), ...m.AddTrigger.map(g => ({ key: g.key, t: g.params, svars: g.svars, host: g.src }))];
     if (m.AddReplacementEffect) c.grantedReplacements = [...(c.grantedReplacements || []), ...m.AddReplacementEffect.map(g => ({ ...g.params, grantSvars: g.svars }))];
   }
   const cant = mods.flatMap(x => x.mod.CantHaveKeyword || []); // "can't have hexproof": also those granted later (Arcane Lighthouse)

@@ -7968,3 +7968,21 @@ test("UntapOtherPlayer ValidPlayer: Teferi's emblem untaps your permanents in ea
   for (let i = 0; i < 30 && !(m.turn.active === 1 && m.turn.step === 'main1'); i++) m = m.decision ? answerDefault(m) : pass(m);
   assert.equal(m.objs[find(m, 'Forest')].tapped, false, 'untapped in the opponent\'s untap step');
 });
+
+test("ChangesZone ExcludedDestinations: Mathas's bounty effect ends when the creature leaves other than by dying", () => {
+  const bounty = () => {
+    let s = table([{ battlefield: ['Mathas, Fiend Seeker'], hand: ['Unsummon'], library: lands('Island', 3) }, { battlefield: ['Grizzly Bears'], library: lands('Island', 3) }], { step: 'main2' });
+    for (let i = 0; i < 12 && !s.command.some(id => s.objs[id].effect); i++) s = s.decision ? answerDefault(s) : pass(s);
+    assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.BOUNTY, 1);
+    return s;
+  };
+  let s = bounty(), life = s.players[0].life;
+  destroy(s, find(s, 'Grizzly Bears'));
+  for (let i = 0; i < 8 && (s.decision || s.stack.length || s.events.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].life, life + 2, 'it died: the opponent of its controller gains 2');
+  assert.ok(!s.command.some(id => s.objs[id].effect), 'and the effect is gone');
+  s = bounty();
+  move(s, find(s, 'Grizzly Bears'), 'hand');
+  for (let i = 0; i < 8 && (s.decision || s.stack.length || s.events.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!s.command.some(id => s.objs[id].effect), 'returned to hand: the effect is exiled');
+});

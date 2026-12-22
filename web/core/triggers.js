@@ -429,7 +429,7 @@ function collectNow(s) {
     // 603.10a looks back only at leaving; a permanent that left doesn't see what entered after it (a flickered Be'lakor its new self)
     const leftAt = o.lki ? events.findIndex(e => e.type === 'ChangesZone' && e.old === o.id && e.origin === 'battlefield') : null;
     const late = m => leftAt != null && m.destination === 'battlefield' && events.indexOf(m) > leftAt;
-    for (const { key, t, svars } of triggersOf(s, o)) {
+    for (const { key, t, svars, host } of triggersOf(s, o)) {
       const m = MODES[t.Mode];
       if (!m || (t.Static === 'True' && (t.Mode === 'TapsForMana' || t.Mode === 'ManaAdded'))) continue; // those resolve as the mana is made (tappedForMana)
       if (!o.effect && !homeZones(t).includes(zone)) continue;
@@ -459,7 +459,7 @@ function collectNow(s) {
         if (limitKey && (thisTurn(s).resolvedTriggers?.[limitKey] || 0) >= +t.ResolvedLimit) continue;
         if (t.ActivationLimit) { const n = (thisTurn(s).triggered ||= {}), tk = `${o.id}:${key}`; if ((n[tk] || 0) >= +t.ActivationLimit) continue; n[tk] = (n[tk] || 0) + 1; } // "triggers only once each turn"
         for (let k = 1 + extraTriggers(s, o, t, ev); k > 0; k--)
-          s.pending.push({ src: o.id, ctrl: t.TriggerController === 'TriggeredOriginalController' && data.OriginalController ? +data.OriginalController[0].slice(1) : o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) || o.svars ? svars : null, data, remembered: o.remembered && [...o.remembered], // keyword and granted triggers bring their svars; an effect its remembered objects // ctrl: TriggerController (Khârn: the player who lost control draws)
+          s.pending.push({ src: o.id, ctrl: t.TriggerController === 'TriggeredOriginalController' && data.OriginalController ? +data.OriginalController[0].slice(1) : o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) || o.svars ? svars : null, data, host, remembered: o.remembered && [...o.remembered], // keyword and granted triggers bring their svars; an effect its remembered objects // ctrl: TriggerController (Khârn: the player who lost control draws)
             optional: t.OptionalDecider || null, desc: t.TriggerDescription, cause: { mode: t.Mode, cards: data.Attacker || data.Attackers || data.Card || data.Cards || [], dest: ev.destination ?? t.Destination }, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null, ...(limitKey && { limitKey, limit: +t.ResolvedLimit }) });
       }
     }
@@ -561,7 +561,7 @@ export const kwName = key => /^K:([^:#]+)/.exec(key || '')?.[1] ?? null;
 function stackTrigger(s, p) {
   const name = def(p.def)?.faces[p.face]?.name ?? '?';
   const so = { id: s.nextId++, ts: s.ts++, ability: true, trigger: true, src: p.src, def: p.def, face: p.face, ab: p.exec, tkey: p.key, ctrl: p.ctrl, owner: p.ctrl,
-    zone: 'stack', targets: {}, x: p.x || 0, name, card: null, data: p.data, optional: p.optional, extraSvars: p.svars, remembered: p.remembered || [], recheck: p.recheck, rememberedNumber: p.number ?? null, stateKey: p.stateKey, ...(p.limitKey && { limitKey: p.limitKey, limit: p.limit }) };
+    zone: 'stack', targets: {}, x: p.x || 0, name, card: null, data: p.data, optional: p.optional, extraSvars: p.svars, remembered: p.remembered || [], recheck: p.recheck, rememberedNumber: p.number ?? null, stateKey: p.stateKey, ...(p.host != null && { host: p.host }), ...(p.limitKey && { limitKey: p.limitKey, limit: p.limit }) }; // host: OriginalHost of a granted trigger (613.1f)
   s.objs[so.id] = so;
   s.stack.push(so.id);
   s.turn.passes = 0;
