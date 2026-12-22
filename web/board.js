@@ -4,13 +4,13 @@ import { html, useState, useEffect, useRef } from './vendor/preact-htm.js';
 import { Sym, Text, Cost, useTokenImage } from './ui.js';
 import { TOKENS } from './core/manual.js';
 import { kwName } from './core/triggers.js';
+import { STOP_STEPS } from './core/state.js';
 
 export const STEP_NAMES = {
   mulligan: 'Mulligan', untap: 'Enttappen', upkeep: 'Versorgung', draw: 'Ziehen', main1: 'Hauptphase 1', begincombat: 'Kampfbeginn',
   attackers: 'Angreifer', blockers: 'Blocker', firststrike: 'Erstschlagschaden', damage: 'Kampfschaden', endcombat: 'Kampfende',
   main2: 'Hauptphase 2', end: 'Endsegment', cleanup: 'Aufräumen',
 };
-const STOP_STEPS = ['upkeep', 'draw', 'main1', 'begincombat', 'attackers', 'blockers', 'damage', 'endcombat', 'main2', 'end']; // steps with priority
 const COUNTER_NAMES = { P1P1: '+1/+1', M1M1: '−1/−1', LOYALTY: '◆' };
 const PLAYER_COUNTERS = { ENERGY: '⚡', RAD: '☢', EXPERIENCE: '✦', TICKET: '🎟' };
 const playerCounters = p => Object.entries(p.counters || {}).filter(([, n]) => n > 0).map(([k, n]) => ` ${PLAYER_COUNTERS[k] || k}${n}`).join('') + (p.speed ? ` 🏁${p.speed}` : ''); // 702.179: speed
@@ -328,7 +328,7 @@ function Settings({ me, send, close }) {
     <label class="check"><input type="checkbox" checked=${st.confirmPay} onChange=${() => set({ confirmPay: !st.confirmPay })} />
       Manaquellen beim Bezahlen selbst wählen</label>
     <h3>Anhalten in diesen Schritten</h3>
-    <p class="muted small">Sonst passt die App automatisch, wenn du nichts tun kannst oder willst. Bei Zaubern auf dem Stapel hältst du immer an.</p>
+    <p class="muted small">Wo du nur Mana erzeugen kannst, passt die App von selbst. Auf gegnerische Zauber und Fähigkeiten kannst du immer antworten.</p>
     <table class="stops"><tr><th></th><th>Eigener Zug</th><th>Gegnerzug</th></tr>
       ${STOP_STEPS.map(step => html`<tr><td>${STEP_NAMES[step]}</td>
         ${['own', 'opp'].map(side => html`<td><input type="checkbox" checked=${st.stops[side].includes(step)} onChange=${() => stop(side, step)} /></td>`)}</tr>`)}

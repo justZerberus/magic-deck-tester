@@ -320,8 +320,11 @@ test('core: auto-pass skips steps where nobody can act; stops and full control h
   assert.equal(s.turn.active, 1);
   s = table([{ battlefield: ['Forest'] }, { hand: ['Giant Growth'], battlefield: ['Forest', 'Grizzly Bears'] }, {}, {}], { fullControl: false });
   s = pass(s);
-  assert.equal(s.turn.active, 1, 'player 2 has an instant but no stop on the opponent\'s turn');
-  assert.equal(s.turn.step, 'main1');
+  assert.deepEqual([s.turn.active, s.turn.step, s.turn.priority], [0, 'main1', 1], 'player 2 holds an instant: by default people get priority in the opponent\'s steps too');
+  s = table([{ battlefield: ['Forest'] }, { battlefield: ['Evolving Wilds', 'Grizzly Bears'], library: ['Forest'] }, {}, {}], { fullControl: false });
+  const steps = [];
+  for (s = pass(s); s.turn.active === 0; s = pass(s)) steps.push(s.turn.priority === 1 && s.turn.step);
+  assert.deepEqual(steps, ['main1', 'begincombat', 'attackers', 'endcombat', 'main2', 'end'], 'Evolving Wilds: a priority round in every step of the opponent\'s turn (reported)');
   s = table([{ battlefield: ['Forest'] }, { hand: ['Giant Growth'], battlefield: ['Forest', 'Grizzly Bears'] }, {}, {}], { fullControl: false });
   s = act(s, 1, { type: 'settings', settings: { stops: { own: ['main1', 'main2'], opp: ['end'] } } });
   assert.equal(s.turn.priority, 1, 'player 1 had nothing to do; player 2 stops in the end step');

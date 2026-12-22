@@ -10,10 +10,12 @@ export const PRIVATE_ZONES = ['library', 'hand', 'graveyard'];
  * Settings a player can change at any time; stops: steps where auto-pass halts with an empty stack.
  * Bots above 'easy' also stop where they use instants: attackers and blockers (removal, tricks), an opponent's end step.
  */
+export const STOP_STEPS = ['upkeep', 'draw', 'main1', 'begincombat', 'attackers', 'blockers', 'damage', 'endcombat', 'main2', 'end']; // steps with priority
 export const defaultSettings = bot => ({
   fullControl: false,
   confirmPay: !bot,
-  stops: !bot || bot === 'easy' ? { own: ['main1', 'main2'], opp: [] } : { own: ['main1', 'blockers', 'main2'], opp: ['attackers', 'blockers', 'end'] },
+  // people get every priority round in which they can do more than make mana (instants, Evolving Wilds); autoPass skips the rest
+  stops: !bot ? { own: [...STOP_STEPS], opp: [...STOP_STEPS] } : bot === 'easy' ? { own: ['main1', 'main2'], opp: [] } : { own: ['main1', 'blockers', 'main2'], opp: ['attackers', 'blockers', 'end'] },
 });
 
 /**
