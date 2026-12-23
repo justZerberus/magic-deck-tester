@@ -638,8 +638,8 @@ effect('RollDice', ['ETB', 'Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 
 });
 
 /** 705: flip coins. Calling heads or tails is no real choice (either call wins half the time), so the engine draws win or loss directly (705.2). */
-effect('FlipCoin', ['Flipper', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'FlipUntilYouLose', 'RememberWinner', 'RememberLoser', 'RememberNumber'], (s, sa, p) => {
-  const flippers = p.Flipper ? defined(s, sa, p.Flipper).filter(isPlayerRef).map(seatOf) : [sa.ctrl], n = amount(s, sa, p.Amount ?? 1);
+effect('FlipCoin', ['Flipper', 'Defined', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'FlipUntilYouLose', 'RememberWinner', 'RememberLoser', 'RememberNumber'], (s, sa, p) => {
+  const flippers = p.Flipper || p.Defined ? defined(s, sa, p.Flipper || p.Defined).filter(isPlayerRef).map(seatOf) : [sa.ctrl], n = amount(s, sa, p.Amount ?? 1);
   for (const seat of flippers) {
     let wins = 0, losses = 0;
     // Krark's Thumb (614.1a): "instead flip two coins and ignore one"; each more Thumb doubles again
@@ -1113,7 +1113,9 @@ effect('Enlist', [], (s, sa) => {
 });
 
 // 723.1: end the turn: exile every spell on the stack (abilities cease to exist), no more combat, straight on to the cleanup step (Sundial of the Infinite, Time Stop)
-effect('EndTurn', [], s => {
+effect('EndTurn', ['Defined', 'Optional'], (s, sa, p) => {
+  const who = p.Defined ? defined(s, sa, p.Defined).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl; // "the player whose turn it is may end the turn" (Obeka)
+  if (p.Optional === 'True' && !ask(s, { seat: who, kind: 'yesno', prompt: 'Den Zug beenden?', default: true })) return;
   for (const id of [...s.stack].reverse()) { if (!s.objs[id]) continue; if (s.objs[id].ability) { s.stack.splice(s.stack.indexOf(id), 1); delete s.objs[id]; } else move(s, id, 'exile'); } // 723.1a
   s.combat = null; // 723.1b
   Object.assign(s.turn, { queue: [], added: [], resume: STEPS.indexOf('cleanup'), ending: true }); // 723.1d: no one gets priority; also no added phases

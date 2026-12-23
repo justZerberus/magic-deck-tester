@@ -10964,3 +10964,18 @@ test('LethalDamageByPower (Zilortha): a 0/3 dies to 2 damage, the 7/3 survives 3
   zap('Lightning Bolt', z);
   assert.equal(s.objs[z].zone, 'battlefield', 'lethal for a 7/3 is 7');
 });
+
+test('EndTurn Defined + Optional (Obeka): the active player decides whether the turn ends', () => {
+  const run = yes => {
+    let s = table([{ battlefield: ['Island'] }, { battlefield: ['Obeka, Brute Chronologist'] }], { step: 'main1' });
+    s.objs[find(s, 'Obeka, Brute Chronologist')].since = -1;
+    s = pass(s);
+    s = act(s, 1, legalActions(s, 1).find(a => a.type === 'activate'));
+    for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) {
+      if (s.decision?.ask.kind === 'yesno') { assert.equal(s.decision.seat, 0); s = answer(s, yes); } else s = s.decision ? answerDefault(s) : passRound(s);
+    }
+    return [s.turn.n, s.turn.step];
+  };
+  assert.deepEqual(run(true), [2, 'upkeep'], 'the turn ended');
+  assert.deepEqual(run(false), [1, 'main1']);
+});
