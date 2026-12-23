@@ -10889,3 +10889,17 @@ test('AlterAttribute Saddled (Guidelight Matrix): the target Mount becomes saddl
   for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
   assert.equal(valid(s, ox, 'Creature.IsSaddled', { ctrl: 0, src: ox, svars: {}, remembered: [], targets: {}, chain: [] }), true);
 });
+
+test('small props: Remembered$DifferentCardManaCost (Atemsis), Count$CardBasePower (Curie), Player.!CardOwner (Crown of Doom), powerNOTbasePower (Jason Bright), ChosenType Nonland (Gollum)', () => {
+  const s = table([{ battlefield: ['Curie, Emergent Intelligence', 'Grizzly Bears', 'Hill Giant'], hand: ['Memnite', 'Llanowar Elves', 'Ornithopter'] }, {}], { step: 'main1' });
+  const curie = find(s, 'Curie, Emergent Intelligence'), bears = find(s, 'Grizzly Bears');
+  const sa = { ctrl: 0, src: curie, svars: {}, remembered: s.players[0].hand.slice(), targets: {}, chain: [] };
+  assert.equal(amount(s, sa, 'Remembered$DifferentCardManaCost'), 2, 'mana values 0, 1, 0');
+  s.objs[curie].counters = { P1P1: 2 };
+  assert.equal(amount(s, sa, 'Count$CardBasePower'), 1);
+  assert.deepEqual(['p0', 'p1'].map(p => valid(s, p, 'Player.!CardOwner', sa)), [false, true]);
+  s.objs[bears].counters = { P1P1: 1 };
+  assert.deepEqual([bears, find(s, 'Hill Giant')].map(id => valid(s, id, 'Creature.powerNOTbasePower', sa)), [true, false]);
+  (s.objs[curie].chosen ||= {}).type = 'Nonland';
+  assert.deepEqual([bears, s.players[0].hand[0]].map(id => valid(s, id, 'Card.ChosenType', sa)), [true, true]);
+});
