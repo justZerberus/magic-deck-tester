@@ -10,6 +10,7 @@ export function parseCost(str) {
     const m = tok.match(/^(\w+)<([^>]*)>$/);
     if (!m) {
       if (tok === 'T' || tok === 'Q' || tok === 'XMin1' || tok === 'Forage') parts.push({ kind: tok }); // XMin1: "X can't be 0"
+      else if (tok === 'LifeTotalHalfUp') parts.push({ kind: 'PayLife', n: 'Count$YourLifeTotal/HalfUp', valid: '', desc: '', label: 'die Hälfte des Lebens (aufgerundet)' }); // "pay half their life, rounded up" (Temporal Extortion)
       else mana.push(...forgeCost(tok));
       continue;
     }
@@ -30,4 +31,4 @@ export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q
 
 // Cost parts the engine pays (game.js payCost).
 export const COST_KINDS = ['ExileFromStack', 'PutCardToLibFromGrave', 'PutCardToLibFromHand', 'AddMana', 'BeholdExile', 'Saddle', 'ExileCtrlOrGrave', 'Forage', 'GainLife', 'Unattach', 'Waterbend', 'ExileAnyGrave', 'ExiledMoveToGrave', 'T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'untapYType', 'Blight', 'DamageYou', 'CollectEvidence', 'Behold', 'XMin1', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert', 'Mill', 'ExileFromTop'];
-support('cost:Mana', 'cost:X', 'cost:Mandatory', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost');
+support('cost:Mana', 'cost:X', 'cost:Mandatory', 'cost:LifeTotalHalfUp', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost');

@@ -10084,3 +10084,18 @@ test('PutCounter RandomType UniqueType (Crystalline Giant): ten combats give all
   assert.equal(Object.keys(c).filter(k => c[k] > 0).length, 10);
   assert.ok(Object.values(c).every(n => n <= 1));
 });
+
+test('cost:LifeTotalHalfUp, UnlessPayer$ Player (Temporal Extortion): the caster declines by default, an opponent who pays counters it', () => {
+  const run = oppPays => {
+    let s = table([{ hand: ['Temporal Extortion'], battlefield: ['Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp'] }, {}], { step: 'main1' });
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+    for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.seat === 1 && s.decision.ask.kind === 'yesno' ? answer(s, oppPays) : answerDefault(s)) : passRound(s);
+    return s;
+  };
+  let s = run(true);
+  assert.deepEqual(s.players.map(p => p.life), [40, 20]);
+  assert.equal((s.extraTurns || []).length, 0);
+  s = run(false);
+  assert.deepEqual(s.players.map(p => p.life), [40, 40]);
+  assert.deepEqual(s.extraTurns, [0]);
+});

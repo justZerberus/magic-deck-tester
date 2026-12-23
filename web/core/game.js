@@ -511,7 +511,7 @@ function withCost(parts, extra) {
   for (const part of parseCost(extra)) { const m = out.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms.push(...part.syms); else out.push(part); }
   return out;
 }
-const costLabel = cost => parseCost(cost).map(p => (p.kind === 'mana' ? p.syms.map(x => `{${x}}`).join('') : `${p.n} ${p.desc || p.valid} ${COST_WORD[p.kind] || p.kind}`)).join(', ');
+const costLabel = cost => parseCost(cost).map(p => (p.label || (p.kind === 'mana' ? p.syms.map(x => `{${x}}`).join('') : `${p.n} ${p.desc || p.valid} ${COST_WORD[p.kind] || p.kind}`))).join(', ');
 /** Cast from elsewhere only by a permission (601.3b): not the card's own zone for this option. */
 const permissionFor = (s, seat, o, opt, may) => (opt.alt === 'MayPlay' ? playPermission(s, seat, o.id, may, true) : o.zone === 'command' || (o.owner === seat && o.zone === opt.zone) ? null : playPermission(s, seat, o.id, may));
 /** 601.2f: the total cost of casting o with this option, after reductions and what a permission changes. */
@@ -1365,7 +1365,7 @@ hooks.payUnless = (s, seat, costStr, sa, p) => {
   if (!canPay(s, seat, parts, null)) return false;
   const what = p.SpellDescription || p.StackDescription || (p.ETB ? 'kommt getappt ins Spiel' : apiOf(p));
   const shown = costLabel(str);
-  if (!ask(s, { seat, kind: 'yesno', prompt: `${shown} bezahlen? (${p.UnlessSwitched === 'True' ? 'dann' : 'sonst'}: ${what})`, default: true })) return false;
+  if (!ask(s, { seat, kind: 'yesno', prompt: `${shown} bezahlen? (${p.UnlessSwitched === 'True' ? 'dann' : 'sonst'}: ${what})`, default: p.UnlessAI !== 'Never' })) return false; // UnlessAI$ Never: the script's hint never to pay by default
   payCost(s, seat, parts, { src: null, x: 0, label: `${def(sa.def).name}`, sa });
   log(s, `${s.players[seat].name} bezahlt ${shown}`);
   return true;
