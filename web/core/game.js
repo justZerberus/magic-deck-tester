@@ -811,7 +811,8 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   const nm = so.name || face.name;
   sa.about = { src: src ?? so.id, text: `${nm}: ${(so.ab && paramsOf(face, so.ab)?.SpellDescription) || face.text || ''}`.replace(/CARDNAME|NICKNAME/g, nm) }; // shown while choosing targets
   const striven = ts => { let c = parts; for (let i = 1; i < new Set(ts.map(String)).size; i++) c = withCost(c, strive); return c; };
-  const fits = adjust ? (ts => canPay(s, seat, adjust(ts), src)) : strive ? (ts => canPay(s, seat, striven(ts), src, so.id)) : null;
+  const paid = new Map(), once = (c, f) => { const k = JSON.stringify(c); if (!paid.has(k)) paid.set(k, f(c)); return paid.get(k); }; // the cost rarely depends on the target: one check per distinct cost (Fuzz 130: minutes per target choice on a large board)
+  const fits = adjust ? (ts => once(adjust(ts), c => canPay(s, seat, c, src))) : strive ? (ts => once(striven(ts), c => canPay(s, seat, c, src, so.id))) : null;
   if (so.alt !== 'Overload') chooseTargets(s, sa, treeOf(so), seat, fits); // 601.2c; 702.96a: overload has no targets
   for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: sc.face || 0, ab: sc.ab, modes: undefined, targets: {} }, sa2 = runtime(s, one); chooseTargets(s, sa2, treeOf(one), seat); sc.targets = sa2.targets; } // 702.47b
   if (strive) parts = striven(Object.values(sa.targets).flat());

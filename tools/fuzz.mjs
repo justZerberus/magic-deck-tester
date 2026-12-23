@@ -50,7 +50,7 @@ for (let g = 0; g < games; g++) {
   let s = newGame({ players, seed: seed0 * 1000 + g }), last = s;
   try {
     const memos = [{}, {}, {}, {}];
-    for (let i = 0; i < 20000 && !s.over; i++) {
+    for (let i = 0; i < 20000 && !s.over && s.battlefield.length <= 400; i++) { // more permanents: a runaway board (Fuzz 130: tokens doubling each turn), every new one recomputes all statics
       const seat = s.decision ? s.decision.seat : s.turn.priority, v = view(s, seat), prev = s;
       const a = botAction(v, 'hard', memos[seat]);
       if (process.env.FUZZ_TRACE) console.error(i, seat, s.turn.n, s.turn.step, JSON.stringify(a).slice(0, 200));
@@ -70,12 +70,12 @@ for (let g = 0; g < games; g++) {
       }
       for (const bad of invariants(s)) note(`Invariante: ${bad}`, null, g);
     }
-    if (!s.over) note(`kein Ende nach ${s.turn.n} Zügen (${s.turn.step})`, null, g);
+    if (!s.over && s.battlefield.length <= 400) note(`kein Ende nach ${s.turn.n} Zügen (${s.turn.step})`, null, g);
   } catch (e) {
     if (process.env.FUZZ_STACK) console.error(e.stack);
     note(`Ausnahme: ${e.message} @ ${(e.stack || '').split('\n')[1]?.trim()}`, last.stack.map(id => last.objs[id]?.name || def(last.objs[id]?.def)?.name).join(', ') || null, g);
   }
-  process.stdout.write(`Partie ${g + 1}/${games}: Zug ${(s.over ? s : last).turn.n}${s.over ? '' : ' (abgebrochen)'}\n`);
+  process.stdout.write(`Partie ${g + 1}/${games}: Zug ${(s.over ? s : last).turn.n}${s.over ? '' : s.battlefield.length > 400 ? ` (abgebrochen: ${s.battlefield.length} bleibende Karten)` : ' (abgebrochen)'}\n`);
 }
 console.log(`\n${casts} Zauber gewirkt, ${found.size} verschiedene Probleme in ${((Date.now() - t0) / 1000).toFixed(0)} s:`);
 for (const [m, e] of [...found].sort((a, b) => b[1].n - a[1].n)) console.log(`${String(e.n).padStart(4)}× ${m}${e.cards.size ? `  [${[...e.cards].slice(0, 5).join('; ')}]` : ''}  (Partie ${e.game + 1})`);
