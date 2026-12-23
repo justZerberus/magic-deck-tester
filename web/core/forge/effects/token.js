@@ -115,12 +115,13 @@ effect('Encore', [], (s, sa) => {
 
 /** 707.2: an object becomes a copy of another ("enter as a copy of", "becomes a copy of … until end of turn"). */
 // AddSVars$: the gained ability brings the svars of its card anyway
-effect('Clone', ['Defined', 'Choices', 'ChoiceZone', 'ChoiceTitle', 'CloneTarget', 'Duration', 'Optional', 'IntoPlayTapped', 'GainThisAbility', 'AddSVars', 'ChoiceOptional', 'ExcludeChosen', 'Embalm', ...EXCEPTIONS], (s, sa, p) => {
+effect('Clone', ['RememberCloneOrigin', 'AiChoiceLogic', 'Defined', 'Choices', 'ChoiceZone', 'ChoiceTitle', 'CloneTarget', 'Duration', 'Optional', 'IntoPlayTapped', 'GainThisAbility', 'AddSVars', 'ChoiceOptional', 'ExcludeChosen', 'Embalm', ...EXCEPTIONS], (s, sa, p) => {
   if (p.Embalm === 'True' && !s.objs[sa.src]?.copyMod?.Embalmed) p = Object.fromEntries(Object.entries(p).filter(([k]) => !EXCEPTIONS.includes(k))); // "except if it was embalmed, …"
   const from = p.Choices ? pick(s, sa, inZone(s, ZONE[p.ChoiceZone || 'Battlefield']).filter(id => id !== sa.src && valid(s, id, p.Choices, sa)), p.ChoiceTitle || 'Karte zum Kopieren', p.ChoiceOptional === 'True')
     : affectedObjects(s, sa, p, 'Targeted')[0];
   if (from == null) return;
   if (p.Optional && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `Kopie von ${ch(s, obj(s, from)).name} werden?`, default: true })) return;
+  if (p.RememberCloneOrigin) sa.remembered.push(from); // "if a creature you control was copied this way" (Undercover Operative)
   const last = p.Duration ? lasting(s, sa, p.Duration) : {}, ends = last.until != null || last.dependsOn != null; // without Duration$: for good
   const into = (p.CloneTarget ? defined(s, sa, p.CloneTarget) : p.Choices && p.ValidTgts ? sa.targets[sa.cur] || [] : [sa.src]).filter(id => !p.ExcludeChosen || id !== from); // "each other token becomes a copy" (Brudiclad)
   const v = copiable(s, from, exceptions(s, sa, p));

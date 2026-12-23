@@ -10124,3 +10124,26 @@ test('count:DifferentCounterKinds_ (Blitzball Stadium), PlayerCountPropertywithA
   assert.equal(amount(s, sa, 'PlayerCountPropertywithAtLeast2MoreLandsThanYou$Amount'), 1);
   assert.equal(valid(s, 'p2', 'Player.withMoreLandsThanYou', sa), true, 'plain "more" still means one more');
 });
+
+test('ExchangeLife RememberDifference (Profane Transfusion): an X/X Horror, X the difference', () => {
+  let s = table([{ hand: ['Profane Transfusion'], battlefield: Array(9).fill('Swamp') }, {}], { step: 'main1' });
+  s.players[1].life = 10;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  while (s.decision) s = answerDefault(s);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.deepEqual(s.players.map(p => p.life), [10, 40]);
+  const h = s.battlefield.find(id => ch(s, s.objs[id]).name === 'Horror');
+  assert.equal(ch(s, s.objs[h]).p, 30);
+});
+
+test('Clone RememberCloneOrigin (Undercover Operative): a shield counter only when it copies a creature you control', () => {
+  for (const own of [true, false]) {
+    let s = table([{ hand: ['Undercover Operative'], battlefield: ['Grizzly Bears', 'Island', 'Island', 'Island', 'Island'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+    const bears = find(s, 'Grizzly Bears'), pickId = own ? bears : find(s, 'Hill Giant');
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+    for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.kind === 'choose' ? answer(s, [pickId]) : answerDefault(s)) : passRound(s);
+    const copy = s.battlefield.find(id => s.objs[id].ctrl === 0 && id !== bears && ch(s, s.objs[id]).types.includes('Creature'));
+    assert.equal(ch(s, s.objs[copy]).name, own ? 'Grizzly Bears' : 'Hill Giant');
+    assert.equal(s.objs[copy].counters.SHIELD || 0, own ? 1 : 0);
+  }
+});

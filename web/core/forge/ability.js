@@ -358,7 +358,7 @@ support(...Object.keys(DURATIONS).map(d => `duration:${d}`));
 export const hooks = { payUnless: null, castNow: null };
 function optionalYes(s, sa, p) {
   const seat = defined(s, sa, p.OptionalDecider).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl;
-  return ask(s, { seat, kind: 'yesno', prompt: `${def(sa.def).name}: ${p.OptionQuestion || p.SpellDescription || apiOf(p)}?`, default: true });
+  return ask(s, { seat, kind: 'yesno', prompt: `${def(sa.def).name}: ${(p.OptionQuestion || p.SpellDescription || apiOf(p)).replace(/CARDNAME|NICKNAME/g, def(sa.def).name)}?`, default: true });
 }
 function unlessPaid(s, sa, p) {
   const payers = p.UnlessPayer ? defined(s, sa, p.UnlessPayer).filter(isPlayerRef).map(seatOf) : (sa.targetsFor().length ? defined(s, sa, 'TargetedController') : [playerRef(sa.ctrl)]).map(r => (isPlayerRef(r) ? seatOf(r) : r));
