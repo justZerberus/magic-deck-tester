@@ -10547,3 +10547,17 @@ test("Mana Each$ (Brigid, Doun's Mind): X {G} or X {W}, X = the other creatures 
   assert.deepEqual(brigid([]), [[[['G', 'G', 'G'], ['W', 'W', 'W']]], false], '{2}{W}{W}: three is not enough');
   assert.equal(brigid(['Plains'])[1], true, 'three W and a Plains');
 });
+
+test("Gollum, Obsessed Stalker: a unique note in the command zone (Effect Unique, HasCardsInCommand), names with ';' for ','", () => {
+  let s = table([{ hand: ['Memnite'], battlefield: ['Gollum, Obsessed Stalker', 'Soul Warden'], library: Array(5).fill('Plains') }, { library: Array(5).fill('Island') }, { library: Array(5).fill('Island') }], { step: 'main1' });
+  const g = find(s, 'Gollum, Obsessed Stalker');
+  let cast = false;
+  for (let i = 0; i < 100 && s.turn.n === 1; i++) {
+    const d = s.decision;
+    if (d?.ask.kind === 'attackers') { s = answer(s, [{ id: g, target: 'p1' }]); continue; }
+    if (s.turn.step === 'main2' && !s.stack.length && !d && !cast) { cast = true; s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')); continue; }
+    s = d ? answerDefault(s) : pass(s);
+  }
+  assert.deepEqual(s.players.map(p => p.life), [41, 38, 40], 'P2: 1 combat damage, then the 1 life you gained; P3 was never hit');
+  assert.deepEqual(s.command.map(id => [s.objs[id].effectName, s.objs[id].owner]), [['Damaged by Gollum, Obsessed Stalker', 1]]);
+});
