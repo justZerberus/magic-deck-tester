@@ -171,13 +171,14 @@ effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes', 'ETB'], (
   log(s, `${s.players[seat].name} wählt ${opts[i]}`);
 });
 
-effect('ChooseColor', ['Defined', 'Exclude'], (s, sa, p) => {
+effect('ChooseColor', ['Defined', 'Exclude', 'OrColors'], (s, sa, p) => {
   const excl = (p.Exclude || '').split(',').map(x => COLOR[x.trim().toLowerCase()]);
   const opts = ['W', 'U', 'B', 'R', 'G'].filter(c => !excl.includes(c));
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
-  const [i] = ask(s, { seat, kind: 'mode', prompt: 'Farbe wählen', options: opts.map((c, i) => ({ i, label: COLOR_NAME[c] })), min: 1, max: 1, default: [prominent(s, seat, opts, c => c.colors)] });
-  setChosen(s, sa, 'color', opts[i]);
-  log(s, `${s.players[seat].name} wählt ${COLOR_NAME[opts[i]]}`);
+  const is = ask(s, { seat, kind: 'mode', prompt: p.OrColors ? 'Farbe oder Farben wählen' : 'Farbe wählen', options: opts.map((c, i) => ({ i, label: COLOR_NAME[c] })), min: 1, max: p.OrColors ? opts.length : 1, default: [prominent(s, seat, opts, c => c.colors)] });
+  setChosen(s, sa, 'color', opts[is[0]]);
+  setChosen(s, sa, 'colors', p.OrColors ? is.map(i => opts[i]) : undefined); // "the color or colors of your choice": ChosenColor sets them all (statics.js modOf)
+  log(s, `${s.players[seat].name} wählt ${is.map(i => COLOR_NAME[opts[i]]).join(', ')}`);
 });
 
 /** "Choose a card name" (201.3). shortcut: with no visible name to suggest (and default to) nothing is named, until bots know a card list. */
@@ -806,11 +807,11 @@ function convWhile(s, id, conv, fn) {
   s.objs[id].manaConversion = conv;
   try { return fn(); } finally { if (s.objs[id]) delete s.objs[id].manaConversion; }
 }
-effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ForgetPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'CopyCard', 'ShowCardToActivator', 'ForgetRemembered', 'ShowCards', 'AllowRepeats', 'WithTotalCMC', 'ManaConversion'], (s, sa, p) => { // ShowCards$: the choice shows the options already // ShowCardToActivator$: the exiled card is visible anyway
+effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ForgetPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'CopyCard', 'ShowCardToActivator', 'ForgetRemembered', 'ShowCards', 'AllowRepeats', 'WithTotalCMC', 'ManaConversion', 'PlayCost'], (s, sa, p) => { // ShowCards$: the choice shows the options already // ShowCardToActivator$: the exiled card is visible anyway
   const seat = playerOf(s, sa, p.Controller), free = p.WithoutManaCost === 'True', zones = (p.ValidZone || 'Hand').split(',').map(z => z.trim().toLowerCase()); // "from your graveyard and/or hand"
   const pool = p.Defined ? defined(s, sa, p.Defined).filter(r => typeof r === 'number') : p.ValidTgts ? sa.targets[sa.cur] || [] : zones.flatMap(zone => (zone === 'exile' ? s.exile : s.players.flatMap(pl => pl[zone] || [])));
   const ok = pool.filter(id => s.objs[id] && (!p.Valid || valid(s, id, p.Valid, sa)) && (!p.ValidSA || valid(s, id, p.ValidSA.replace(/\bSpell\b/g, 'Card'), sa))
-    && convWhile(s, id, p.ManaConversion, () => hooks.castNow(s, seat, id, { free, check: true })));
+    && convWhile(s, id, p.ManaConversion, () => hooks.castNow(s, seat, id, { free, check: true, cost: p.PlayCost })));
   const cap = p.WithTotalCMC != null ? amount(s, sa, p.WithTotalCMC) : null, mv = ids => ids.reduce((a, id) => a + (ch(s, s.objs[id]).cmc || 0), 0);
   const repeats = p.AllowRepeats === 'True' && p.CopyCard === 'True'; // the same card may be copied again (Mnemonic Deluge: three copies)
   const n = p.Amount === 'All' ? ok.length : repeats ? (ok.length ? amount(s, sa, p.Amount ?? 1) : 0) : Math.min(amount(s, sa, p.Amount ?? 1), ok.length);
@@ -818,7 +819,7 @@ effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'C
   const pick = repeats ? Array.from({ length: n }, (_, i) => ask(s, { seat, kind: 'choose', prompt: `Kopie ${i + 1} von ${n} wirken${free ? ' (ohne Manakosten)' : ''}`, options: ok, min: p.Optional === 'True' ? 0 : 1, max: 1, default: ok.slice(0, 1), none: 'Nicht wirken' })).flat()
     : ask(s, { seat, kind: 'choose', prompt: `Karte wirken${free ? ' (ohne Manakosten)' : ''}${cap != null ? ` (zusammen Manawert ≤ ${cap})` : ''}`, options: ok, min: p.Optional === 'True' ? 0 : n, max: n, none: 'Nicht wirken',
       default: cap == null ? ok.slice(0, n) : ok.slice(0, n).reduce((out, id) => (mv([...out, id]) <= cap ? [...out, id] : out), []), validate: v => (cap != null && mv(v) > cap ? `Zusammen höchstens Manawert ${cap}` : null) }); // Invoke Calamity
-  for (const orig of pick) if (s.objs[orig] && (c => convWhile(s, c, p.ManaConversion, () => hooks.castNow(s, seat, c, { free, extra: { ...(p.Suspended === 'True' && { suspended: true }), ...(p.ReplaceGraveyard === 'Exile' && { exileInstead: true }) } })))(p.CopyCard === 'True' ? cardCopy(s, orig, seat) : orig)) { // the spell just cast
+  for (const orig of pick) if (s.objs[orig] && (c => convWhile(s, c, p.ManaConversion, () => hooks.castNow(s, seat, c, { free, cost: p.PlayCost, extra: { ...(p.Suspended === 'True' && { suspended: true }), ...(p.ReplaceGraveyard === 'Exile' && { exileInstead: true }) } })))(p.CopyCard === 'True' ? cardCopy(s, orig, seat) : orig)) { // the spell just cast
     if (p.RememberPlayed) sa.remembered.push(s.stack.at(-1));
     if (p.ForgetRemembered) sa.remembered = []; // only once a card was played (Forge)
     if (p.ForgetPlayed) sa.remembered = sa.remembered.filter(r => r !== orig); // Commander Spock: a cast card isn't drawn or put onto the battlefield too

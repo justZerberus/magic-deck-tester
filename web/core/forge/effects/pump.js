@@ -19,6 +19,7 @@ function pump(s, sa, p, ids) {
   const n = (v, id, stat) => (v === 'Double' ? ch(s, s.objs[id])[stat] ?? 0 : amount(s, sa, v ?? 0)); // "double its power": +X where X is its power (701.10)
   const mod = { AddPower: n(p.NumAtt, ids[0], 'p'), AddToughness: n(p.NumDef, ids[0], 't') };
   if (p.KW) mod.AddKeyword = keywordsOf(s, sa, p);
+  if (p.CanBlockAmount) mod.CanBlockAmount = amount(s, sa, p.CanBlockAmount); // "can block an additional creature this turn" (509.1a)
   if (p.KWChoice) { const ks = p.KWChoice.split(','); mod.AddKeyword = [...(mod.AddKeyword || []), ks[ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Fähigkeit wählen', options: ks.map((k, i) => ({ i, label: k })), min: 1, max: 1, default: [0] })[0]]]; }
   const last = lasting(s, sa, p.Duration);
   if (p.NumAtt === 'Double' || p.NumDef === 'Double') for (const id of ids) s.effects.push({ ts: s.ts++, ids: [id], mod: { ...mod, AddPower: n(p.NumAtt, id, 'p'), AddToughness: n(p.NumDef, id, 't') }, ...last });
@@ -26,7 +27,7 @@ function pump(s, sa, p, ids) {
   atEOT(s, sa, p.AtEOT, ids);
 }
 
-effect('Pump', ['NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW'], (s, sa, p) => {
+effect('Pump', ['NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount'], (s, sa, p) => {
   const players = affectedPlayers(s, sa, p, 'Self'); // "you gain protection from everything": keywords of players (statics.js playerKeywords)
   if (players.length && p.KW) s.effects.push({ ts: s.ts++, ids: [], players, mod: { AddKeyword: keywordsOf(s, sa, p) }, ...lasting(s, sa, p.Duration) });
   pump(s, sa, p, affectedObjects(s, sa, p));

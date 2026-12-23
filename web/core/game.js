@@ -591,12 +591,12 @@ function castSpell(s, seat, a) {
 }
 
 /** Cast a spell while another resolves (Forge Play$, 608.2g): timing doesn't matter; free: without paying its mana cost (118.9). */
-hooks.castNow = (s, seat, id, { free = false, check = false, extra = {}, alt = undefined } = {}) => {
+hooks.castNow = (s, seat, id, { free = false, check = false, extra = {}, alt = undefined, cost = null } = {}) => { // cost: paid instead of its mana cost (Play PlayCost$)
   const o = faceUp(s.objs[id]);
   for (const opt of spellOptions(s, o, free).filter(x => x.type === 'cast' && x.alt === alt)) {
     const face = def(o.def).faces[opt.face];
     let parts = spellCost(s, o, face, opt.ab, o.zone, alt);
-    parts = free ? parts.filter(x => x.kind !== 'mana') : spellReduction(s, seat, o.id, parts);
+    parts = free ? parts.filter(x => x.kind !== 'mana') : cost ? spellReduction(s, seat, o.id, [...parts.filter(x => x.kind !== 'mana'), ...parseCost(cost.replace(/ConvertedManaCost/g, ch(s, o).cmc || 0))]) : spellReduction(s, seat, o.id, parts);
     const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
     if (!safe(() => canPay(s, seat, withExtraCosts(s, seat, o.id, parts, opt.ab ? paramsOf(face, opt.ab) : {}), null, o.id) && targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : []))) continue;
     if (!check) cast(s, seat, o, opt, parts, extra);
@@ -1480,8 +1480,8 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         const pick = ask(s, { seat, kind: 'choose', prompt: `${label}: Kreaturen mit Stärke ${n} oder mehr tappen`, options: opts, min: 1, max: opts.length,
           default: crewDefault(s, seat, src, opts, n), validate: v => (crewPower(s, seat, src, v) >= n ? null : `Zusammen mindestens Stärke ${n}`) });
         for (const id of pick) tap(s, id);
-        if (part.kind === 'Saddle') { const t = (thisTurn(s).saddlers ||= {}); t[src] = [...(t[src] || []), ...pick]; } // 702.171c: they saddled it (SaddledThisTurn)
-        else s.events.push({ type: 'Crewed', vehicle: src, crew: pick });
+        const t = (thisTurn(s)[part.kind === 'Saddle' ? 'saddlers' : 'crewers'] ||= {}); t[src] = [...(t[src] || []), ...pick]; // 702.171c, 702.122: they saddled (crewed) it this turn
+        if (part.kind === 'Crew') s.events.push({ type: 'Crewed', vehicle: src, crew: pick });
         break;
       }
       case 'Sac': case 'Exile': case 'Return': case 'Discard': case 'tapXType': case 'untapYType': case 'ExileFromHand': case 'Reveal': case 'ExileFromGrave': case 'ExileAnyGrave': case 'ExiledMoveToGrave': case 'ExileCtrlOrGrave': {

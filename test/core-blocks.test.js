@@ -8674,3 +8674,46 @@ test('MaxTotalTargetPower: Nethroi returns creature cards with total power 10 or
   s = drain(answer(s, [cw, hg]));
   assert.deepEqual(s.players[0].graveyard.map(id => ch(s, s.objs[id]).name), ['Grizzly Bears']);
 });
+
+test('counts: NumDamageThisTurn counts sources (Inferno Trap), TotalOppPoisonCounters; CrewedThisTurn; Pump CanBlockAmount', () => {
+  let s = table([{ battlefield: ['Golden Argosy', 'Grizzly Bears', 'Anurid Swarmsnapper', ...lands('Forest', 2)] }, { battlefield: ['Hill Giant', 'Craw Wurm'] }], { step: 'main1' });
+  const [hg, cw, gb, ga, an] = ['Hill Giant', 'Craw Wurm', 'Grizzly Bears', 'Golden Argosy', 'Anurid Swarmsnapper'].map(n => find(s, n));
+  const X = (v, src = gb) => amount(s, { src, ctrl: 0, svars: { X: v } }, 'X');
+  dealDamage(s, hg, 'p0', 1); dealDamage(s, hg, 'p0', 1);
+  assert.equal(X('Count$NumDamageThisTurn Creature You'), 1);
+  dealDamage(s, cw, 'p0', 1);
+  assert.equal(X('Count$NumDamageThisTurn Creature You'), 2);
+  s.players[1].poison = 3;
+  assert.equal(X('Count$TotalOppPoisonCounters'), 3);
+  s = settle(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === ga)));
+  assert.ok(valid(s, gb, 'Creature.CrewedThisTurn', { src: ga, ctrl: 0 }) !== valid(s, an, 'Creature.CrewedThisTurn', { src: ga, ctrl: 0 }));
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === an)));
+  assert.equal(ch(s, s.objs[an]).extraBlocks, 1);
+});
+
+test('ChangeZoneAll Duration UntilHostLeavesPlay: Aligned Hedron Network exiles power 5+ creatures until it leaves', () => {
+  let s = table([{ hand: ['Aligned Hedron Network'], battlefield: [...lands('Plains', 5)] }, { battlefield: ['Craw Wurm', 'Grizzly Bears'] }], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Aligned Hedron Network', 'hand') }));
+  const names = () => s.battlefield.map(id => ch(s, s.objs[id]).name).filter(n => /Wurm|Bears/.test(n)).sort();
+  assert.deepEqual(names(), ['Grizzly Bears']);
+  destroy(s, find(s, 'Aligned Hedron Network')); s = drain(s);
+  assert.deepEqual(names(), ['Craw Wurm', 'Grizzly Bears']);
+});
+
+test('ChooseColor OrColors: Prismatic Lace makes a permanent the colors of your choice', () => {
+  let s = table([{ hand: ['Prismatic Lace'], battlefield: ['Island'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Prismatic Lace', 'hand') });
+  for (let i = 0; i < 6 && s.decision?.ask.kind !== 'mode'; i++) s = s.decision?.ask.kind === 'choose' ? answer(s, [gb]) : s.decision ? answerDefault(s) : passRound(s);
+  s = drain(answer(s, [0, 3])); // white and red
+  assert.deepEqual(ch(s, s.objs[find(s, 'Grizzly Bears')]).colors.sort(), ['R', 'W']);
+});
+
+test('Play PlayCost: Anrakyr casts an artifact from the graveyard by paying life equal to its mana value', () => {
+  let s = table([{ battlefield: ['Anrakyr the Traveller'], graveyard: ['Mind Stone'] }, {}], { step: 'main1' });
+  const an = find(s, 'Anrakyr the Traveller');
+  for (let i = 0; i < 10 && s.decision?.ask.kind !== 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: an, target: 'p1' }]);
+  for (let i = 0; i < 12 && !s.battlefield.some(id => ch(s, s.objs[id]).name === 'Mind Stone'); i++) s = s.decision?.ask.kind === 'choose' && /wirken/.test(s.decision.ask.prompt) ? answer(s, s.decision.ask.options.slice(0, 1)) : s.decision ? answerDefault(s) : passRound(s);
+  assert.deepEqual([s.battlefield.some(id => ch(s, s.objs[id]).name === 'Mind Stone'), s.players[0].life], [true, 38]);
+});
