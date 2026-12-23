@@ -10925,3 +10925,17 @@ test('Count$YouCastThisGame (Once Upon a Time): free only as the first spell of 
   const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {}, chain: [] };
   assert.deepEqual(['Anje Falkenrath', 'Fiery Temper'].map(n => valid(s, find(s, n, 'hand'), 'Card.withMadness', sa)), [false, true]);
 });
+
+test('Duration UntilNextEndStep (Niko, Light of Hope): the Shards are copies of the exiled creature until the next end step', () => {
+  let s = table([{ hand: ['Niko, Light of Hope'], battlefield: ['Grizzly Bears', 'Island', 'Island', ...Array(4).fill('Plains')] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  s.battlefield.forEach(id => s.objs[id].since = -1);
+  const shards = () => s.battlefield.filter(id => s.objs[id].token).map(id => ch(s, s.objs[id]).name);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Niko, Light of Hope')));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.deepEqual(shards(), ['Grizzly Bears', 'Grizzly Bears']);
+  for (let i = 0; i < 30 && s.turn.n === 1; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(shards(), ['Shard', 'Shard']);
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'battlefield', 'returned at the end step');
+});

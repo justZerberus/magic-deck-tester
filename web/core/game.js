@@ -231,7 +231,7 @@ function nextStep(s) {
     case 'damage': combatDamage(s, false); break;
     case 'cleanup': cleanup(s); break;
     case 'upkeep': endEffects(s, `upkeep:${a}`); if (s.players[a].initiative) venture(s, a, true); break; // 727.2; shortcut: as the step begins, not as a triggered ability
-    case 'end': endEffects(s, `end:${a}`); if (s.players[a].monarch) draw(s, a, 1); break; // 724.2; shortcut: drawn as the step begins, not as a triggered ability
+    case 'end': endEffects(s, `end:${a}`); endEffects(s, 'anyend'); if (s.players[a].monarch) draw(s, a, 1); break; // 724.2; shortcut: drawn as the step begins, not as a triggered ability
   }
   const pc = thisTurn(s).phaseCount ||= {}, pk = t.step.startsWith('main') ? 'main' : t.step; // "your second main phase" (505.1)
   pc[pk] = (pc[pk] || 0) + 1;
