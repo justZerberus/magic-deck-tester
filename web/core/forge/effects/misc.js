@@ -900,24 +900,30 @@ effect('ChangeX', ['Defined', 'Value'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p)) { const o = s.objs[id]; if (o?.zone === 'stack') o.x = amount(s, { ...sa, src: id, x: o.x }, expr); }
 });
 /** "Gain control of target spell" (Commandeer, Spelljack-style, Invert Polarity): the spell's controller changes; a permanent spell enters under that player (608.3). */
+/** Spells and abilities these effects act on: "Targeted" is the targeted spell anywhere in the chain, as Forge reads it (Sudden Substitution also targets a creature after it). */
+const stackTargets = (s, sa, p) => {
+  const near = affectedObjects(s, sa, p, 'Targeted').filter(id => s.objs[id]?.zone === 'stack');
+  return near.length || (p.Defined && p.Defined !== 'Targeted') ? near : Object.values(sa.targets).flat().filter(r => !isPlayerRef(r) && s.objs[r]?.zone === 'stack');
+};
 effect('ControlSpell', ['Defined', 'Mode', 'NewController'], (s, sa, p) => {
   if (p.Mode !== 'Gain') throw new Error(`ControlSpell ${p.Mode} nicht unterstützt`); // shortcut: Exchange (1 card) is logged and skipped
   const to = p.NewController ? defined(s, sa, p.NewController).filter(isPlayerRef).map(seatOf)[0] : sa.ctrl;
-  for (const id of affectedObjects(s, sa, p, 'Targeted')) if (s.objs[id]?.zone === 'stack' && to != null) { s.objs[id].ctrl = to; log(s, `${s.players[to].name} übernimmt ${s.objs[id].name || ch(s, s.objs[id]).name}`); }
+  for (const id of stackTargets(s, sa, p)) if (to != null) { s.objs[id].ctrl = to; log(s, `${s.players[to].name} übernimmt ${s.objs[id].name || ch(s, s.objs[id]).name}`); }
 });
 /**
  * 115.7: choose new targets for a spell or ability on the stack; the player of this effect chooses, the old targets are preselected.
  * shortcut: "change the target" (without Optional$) may also keep it (115.7a wants a different one if possible); upgrade with a validate
  */
-effect('ChangeTargets', ['Defined', 'Optional', 'TargetType', 'DefinedMagnet', 'ChangeSingleTarget'], (s, sa, p) => {
-  for (const id of affectedObjects(s, sa, p, 'Targeted')) {
+effect('ChangeTargets', ['Chooser', 'Defined', 'Optional', 'TargetType', 'DefinedMagnet', 'ChangeSingleTarget'], (s, sa, p) => {
+  const who = (p.Chooser && defined(s, sa, p.Chooser).filter(isPlayerRef).map(seatOf)[0]) ?? sa.ctrl; // "the spell's controller may choose new targets" (Sudden Substitution)
+  for (const id of stackTargets(s, sa, p)) {
     const o = s.objs[id];
     if (o?.zone !== 'stack' || !Object.keys(o.targets || {}).length) continue;
     if (p.DefinedMagnet) { magnet(s, sa, o, defined(s, sa, p.DefinedMagnet)[0]); continue; }
-    if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `Neue Ziele für ${o.ability ? o.name : ch(s, o).name} wählen?`, default: true })) continue;
+    if (p.Optional === 'True' && !ask(s, { seat: who, kind: 'yesno', prompt: `Neue Ziele für ${o.ability ? o.name : ch(s, o).name} wählen?`, default: true })) continue;
     const osa = runtime(s, o), keep = o.targets;
     osa.targets = {};
-    try { chooseTargets(s, osa, treeOf(o), sa.ctrl, null, keep); o.targets = osa.targets; } catch (e) { if (!(e instanceof Illegal) || e instanceof BadAnswer) throw e; }
+    try { chooseTargets(s, osa, treeOf(o), who, null, keep); o.targets = osa.targets; } catch (e) { if (!(e instanceof Illegal) || e instanceof BadAnswer) throw e; }
   }
 });
 

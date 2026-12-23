@@ -10484,3 +10484,17 @@ test('AbilityResolves SpellAbility.ManaAbility, TriggeredSpellAbility$AmountMana
   assert.equal(s.players[0].pool.C, 2, 'the trigger resolved, the mana is still there');
   assert.deepEqual(s.objs[find(s, 'Llanowar Elves')].counters, {});
 });
+
+test('Sudden Substitution: exchange control of a spell and a creature, then the new controller retargets it (Targeted = the targeted spell in the chain, ChangeTargets.Chooser)', () => {
+  let s = table([{ hand: ['Sudden Substitution'], battlefield: ['Island', 'Island', 'Island', 'Island', 'Grizzly Bears'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { step: 'main1', active: 1 });
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  s = answer(s, ['p0']);
+  s = pass(s);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) {
+    const d = s.decision;
+    s = !d ? passRound(s) : d.ask.kind === 'choose' && d.ask.options?.includes?.('p1') ? (assert.equal(d.seat, 0), answer(s, ['p1'])) : answerDefault(s);
+  }
+  assert.deepEqual(s.players.map(p => p.life), [40, 37]);
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].ctrl, 1);
+});
