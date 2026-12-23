@@ -10681,3 +10681,15 @@ test('TriggerObjectsCards$CardTypes (Polluted Cistern) and CastWithFlash Affecte
   if (t.turn.priority !== 0) t = pass(t);
   assert.equal(cast(), true, 'as though it had flash');
 });
+
+test('card-group functions: ExiledWith$DifferentCardManaCost (Azor\'s Gateway), TriggerObjectsCards$GreatestCardManaCost (Amzu), TriggeredAttacker$CardCounters', () => {
+  const s = table([{ battlefield: ["Azor's Gateway // Sanctum of the Sun", 'Grizzly Bears'], graveyard: ['Memnite', 'Llanowar Elves', 'Hill Giant', 'Grizzly Bears', 'Serra Angel'] }, {}], { step: 'main1' });
+  const gate = find(s, "Azor's Gateway"), bears = find(s, 'Grizzly Bears');
+  for (const id of [...s.players[0].graveyard]) { s.players[0].graveyard = s.players[0].graveyard.filter(x => x !== id); s.exile.push(id); Object.assign(s.objs[id], { zone: 'exile', exiledWith: gate }); }
+  s.objs[s.exile[2]].exiledWith = null;
+  const sa = { ctrl: 0, src: gate, svars: {}, remembered: [], targets: {}, chain: [] };
+  assert.equal(amount(s, sa, 'ExiledWith$DifferentCardManaCost'), 4, 'mana values 0, 1, 2, 5; the Hill Giant is not exiled with it');
+  assert.equal(amount(s, { ...sa, trig: { Cards: s.exile } }, 'TriggerObjectsCards$GreatestCardManaCost'), 5);
+  s.objs[bears].counters = { P1P1: 2 };
+  assert.equal(amount(s, { ...sa, trig: { Attacker: [bears] } }, 'TriggeredAttacker$CardCounters.P1P1'), 2);
+});
