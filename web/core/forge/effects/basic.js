@@ -70,9 +70,9 @@ effect('Mill', ['NumCards', 'Defined', 'RememberMilled', 'Optional', 'Mode', 'Im
 });
 
 // Mana abilities resolve immediately (605.3); sa.manaSyms is the option picked by the payment plan.
-effect('Mana', ['Produced', 'Amount', 'RestrictValid', 'Defined', 'AddsNoCounter', 'TriggersWhenSpent', 'AddsCounters', 'CombatMana', 'InstantSpeed', 'AddsKeywords', 'AddsKeywordsValid', 'AddsKeywordsUntil', 'PersistentMana'], (s, sa, p) => {
+effect('Mana', ['Chooser', 'Produced', 'Amount', 'RestrictValid', 'Defined', 'AddsNoCounter', 'TriggersWhenSpent', 'AddsCounters', 'CombatMana', 'InstantSpeed', 'AddsKeywords', 'AddsKeywordsValid', 'AddsKeywordsUntil', 'PersistentMana'], (s, sa, p) => {
   // "its controller adds an additional {G}"; Defined$ before targets (Forge getDefinedPlayersOrTargeted: Jeska's Will targets an opponent, you add the mana)
-  const seat = p.Defined ? defined(s, sa, p.Defined).filter(isPlayerRef).map(seatOf).find(x => !s.players[x].lost) ?? sa.ctrl : sa.ctrl;
+  const seat = (p.Defined ? defined(s, sa, p.Defined) : p.ValidTgts ? sa.targets[sa.cur] || [] : []).filter(isPlayerRef).map(seatOf).find(x => !s.players[x].lost) ?? sa.ctrl; // ValidTgts$ Player: "target player adds" (Radiant Lotus)
   // 106.6; AddsNoCounter$, TriggersWhenSpent$, AddsCounters$: what happens when it is spent travels with the mana (game.js payMana)
   const tags = { ...(p.AddsNoCounter && { noCounter: p.AddsNoCounter }), ...(p.TriggersWhenSpent && { whenSpent: p.TriggersWhenSpent }), ...(p.AddsCounters && { addsCounters: p.AddsCounters }), ...(p.CombatMana && { combat: true }), ...(p.PersistentMana && { eot: true }),
     ...(p.AddsKeywords && { addsKeywords: { kw: p.AddsKeywords.split(/\s*&\s*/), valid: p.AddsKeywordsValid || 'Card', eot: p.AddsKeywordsUntil === 'UntilEOT' } }) }; // Arena of Glory // combat: kept until end of combat
@@ -81,7 +81,7 @@ effect('Mana', ['Produced', 'Amount', 'RestrictValid', 'Defined', 'AddsNoCounter
   const opts = produced(s, seat, { ...p, Amount: String(amount(s, sa, p.Amount ?? 1)) }, chosenOf(s, sa)) || [];
   let i = 0;
   if (opts.length > 1) {
-    [i] = ask(s, { seat, kind: 'mode', prompt: 'Welches Mana?', options: opts.map((o, j) => ({ i: j, label: o.map(c => `{${c}}`).join('') })), min: 1, max: 1, default: [0] });
+    [i] = ask(s, { seat: p.Chooser === 'You' ? sa.ctrl : seat, kind: 'mode', prompt: 'Welches Mana?', options: opts.map((o, j) => ({ i: j, label: o.map(c => `{${c}}`).join('') })), min: 1, max: 1, default: [0] });
   }
   for (const c of opts[i] || []) add(c);
 });

@@ -9890,3 +9890,27 @@ test('static:SurveilNum (Enhanced Surveillance): surveil 1 looks at three cards'
   for (let i = 0; i < 10 && !s.decision; i++) s = passRound(s);
   assert.equal(s.decision.ask.options.length, 3);
 });
+
+test('The Tarrasque: whenever it attacks, it fights target creature defending player controls', () => {
+  let s = table([{ battlefield: ['The Tarrasque'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const t = find(s, 'The Tarrasque'), bears = find(s, 'Grizzly Bears');
+  s.objs[t].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: t, target: 'p1' }]);
+  for (let i = 0; i < 20 && s.objs[bears]?.zone === 'battlefield'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.notEqual(s.objs[bears]?.zone, 'battlefield');
+});
+
+test('Mana with ValidTgts$ Player and Chooser$ You (Radiant Lotus): the target player adds the mana, you choose its color', () => {
+  let s = table([{ battlefield: ['Radiant Lotus', 'Sol Ring'] }, {}], { step: 'main1' });
+  const lotus = find(s, 'Radiant Lotus');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === lotus));
+  let chooser = null;
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) {
+    if (s.decision?.ask.target) s = answer(s, ['p1']);
+    else if (s.decision?.ask.prompt === 'Welches Mana?') { chooser = s.decision.seat; s = answer(s, [s.decision.ask.options.findIndex(o => o.label.startsWith('{G}'))]); }
+    else if (s.decision?.ask.kind === 'number') s = answer(s, 1);
+    else s = s.decision ? answerDefault(s) : passRound(s);
+  }
+  assert.deepEqual([chooser, s.players[1].pool.G, s.players[0].pool.G], [0, 3, 0]);
+});
