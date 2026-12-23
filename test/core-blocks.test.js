@@ -9548,3 +9548,15 @@ test('Bands with other (702.22c): Old Fogey bands with any number of other attac
   s = answer(s, [raptor]);
   assert.deepEqual([s.combat.attackers[fogey].band, s.combat.attackers[raptor].band, s.combat.attackers[bears].band], [fogey, fogey, undefined]);
 });
+
+test("TwoPiles FaceDown$ One: Fortune's Favor shows the face-down pile only as a count; the chosen pile goes to hand", () => {
+  let s = table([{ hand: ["Fortune's Favor"], battlefield: [...lands('Island', 4)], library: ['Forest', 'Mountain', 'Plains', 'Swamp', 'Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, "Fortune's Favor", 'hand') });
+  let labels;
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) {
+    if (s.decision?.ask.prompt === 'Stapel wählen') { labels = s.decision.ask.options.map(o => o.label); s = answer(s, [1]); continue; }
+    s = s.decision ? answerDefault(s) : passRound(s);
+  }
+  assert.match(labels[0], /^1 verdeckte Karte/);
+  assert.equal(s.players[0].hand.length, 3);
+});

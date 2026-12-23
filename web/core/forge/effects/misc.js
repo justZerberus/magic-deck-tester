@@ -435,7 +435,7 @@ effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random', 'ChooseAnyNumber', 'S
  * Fact or Fiction: a separator splits the cards, the chooser picks a pile (ChosenPile/UnchosenPile run on the piles). ValidCards$ + Zone$: all such
  * cards of the defined (or targeted) player, who chooses by default ("separate all permanents target player controls …", Liliana of the Veil).
  */
-effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'ValidCards', 'Zone'], (s, sa, p) => {
+effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'ValidCards', 'Zone', 'FaceDown', 'RememberChosen'], (s, sa, p) => {
   const [owner = sa.ctrl] = affectedPlayers(s, sa, p);
   const zone = ZONES[p.Zone || 'Battlefield'];
   const cards = p.ValidCards ? (zone === 'battlefield' ? s.battlefield.filter(id => s.objs[id].ctrl === owner) : s.players[owner][zone]).filter(id => valid(s, id, p.ValidCards, sa))
@@ -446,7 +446,8 @@ effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPi
   const sep = seatFor(p.Separator, sa.ctrl, 'teilt die Karten'), chooser = seatFor(p.Chooser, owner, 'wählt den Stapel');
   const pile1 = ask(s, { seat: sep, kind: 'choose', prompt: 'Stapel 1 bilden (der Rest ist Stapel 2)', options: cards, min: 0, max: cards.length, default: cards.slice(0, 1) });
   const pile2 = cards.filter(id => !pile1.includes(id));
-  const name = ids => ids.map(id => ch(s, s.objs[id]).name).join(', ') || '(leer)';
+  // FaceDown$ True: both piles face down, One: the first (Fortune's Favor); the chooser sees only how many cards a face-down pile has
+  const name = ids => ((p.FaceDown === 'True' || (p.FaceDown === 'One' && ids === pile1)) ? `${ids.length} verdeckte Karte(n)` : ids.map(id => ch(s, s.objs[id]).name).join(', ') || '(leer)');
   log(s, `Stapel 1: ${name(pile1)} · Stapel 2: ${name(pile2)}`);
   const [i] = ask(s, { seat: chooser, kind: 'mode', prompt: 'Stapel wählen', options: [{ i: 0, label: name(pile1) }, { i: 1, label: name(pile2) }], min: 1, max: 1, default: [pile1.length >= pile2.length ? 0 : 1] });
   const [chosen, other] = i === 0 ? [pile1, pile2] : [pile2, pile1];
@@ -457,6 +458,7 @@ effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPi
     execute(s, sa, nodes(sa.face, key));
     sa.remembered = keep;
   }
+  if (p.RememberChosen === 'True') sa.remembered.push(...chosen);
 });
 
 // --- counters, tokens, players ------------------------------------------------------------------------------------
