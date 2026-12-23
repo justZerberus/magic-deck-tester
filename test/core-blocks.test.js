@@ -9203,3 +9203,19 @@ test('cost ExileFromStack<1/Card.Self> in an unless cost: Dragon\'s Approach exi
   const names = z => z.map(id => ch(s, s.objs[id]).name);
   assert.deepEqual([names(s.exile).length, s.players[0].graveyard.length, s.battlefield.some(id => ch(s, s.objs[id]).name === 'Shivan Dragon'), s.players[1].life], [5, 0, true, 37]);
 });
+
+test('ChangeCombatants Attacking$ <players>: Capricopian is moved by the attacked player to another opponent of its controller', () => {
+  let s = table([{ battlefield: ['Capricopian'] }, { battlefield: ['Forest', 'Forest'] }, {}], { step: 'main1' });
+  const cap = find(s, 'Capricopian');
+  s.objs[cap].counters = { P1P1: 2 };
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: cap, target: 'p1' }]);
+  while (s.decision) s = answerDefault(s);
+  s = pass(s);
+  const ab = legalActions(s, 1).find(a => a.type === 'activate' && a.id === cap);
+  assert.ok(ab, 'the attacked player may pay {2}');
+  s = act(s, 1, ab);
+  while (s.decision) s = answerDefault(s);
+  for (let i = 0; i < 6 && s.stack.length; i++) s = s.decision?.ask.kind === 'choose' ? answer(s, ['p2']) : s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([s.combat.attackers[cap].target, s.objs[cap].counters.P1P1], ['p2', 3]);
+});

@@ -1056,10 +1056,12 @@ effect('EndTurn', [], s => {
 });
 
 /** "You may reselect which player or planeswalker target attacking creature is attacking" (Misleading Signpost). */
-effect('ChangeCombatants', ['Attacking'], (s, sa, p) => {
+effect('ChangeCombatants', ['Attacking', 'Defined'], (s, sa, p) => { // 506.4: the creature stays attacking, now another player or planeswalker
+  const allowed = p.Attacking && p.Attacking !== 'True' ? defined(s, sa, p.Attacking).map(String) : null; // "Attacking$ Player.OpponentOf CardController", "RememberedPlayer"
   for (const id of affectedObjects(s, sa, p)) {
-    const a = s.combat?.attackers[id], opts = a ? attackTargets(s, s.objs[id].ctrl) : [];
-    if (opts.length > 1) a.target = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `Was greift ${ch(s, s.objs[id]).name} jetzt an?`, options: opts, min: 1, max: 1, card: id, default: [a.target] })[0];
+    const a = s.combat?.attackers[id], opts = a ? attackTargets(s, s.objs[id].ctrl).filter(t => !allowed || allowed.includes(String(t))) : [];
+    if (opts.length > 1) a.target = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `Was greift ${ch(s, s.objs[id]).name} jetzt an?`, options: opts, min: 1, max: 1, card: id, default: [opts.includes(a.target) ? a.target : opts[0]] })[0];
+    else if (opts.length === 1) a.target = opts[0];
   }
 });
 
