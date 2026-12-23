@@ -10432,3 +10432,14 @@ test("RestrictValid CantPayGenericCosts (Jegantha, the Wellspring): its mana pay
   assert.equal(s.objs[find(s, 'Forest')].tapped, false, 'Helix paid with its R and W');
   assert.equal(can('Grizzly Bears'), true, '{1}{G}: G from Jegantha, the Forest for {1}');
 });
+
+test("AbilityTriggered ValidSpellAbility Triggered.LastChapter (Historian's Boon): an Angel only for a Saga's final chapter", () => {
+  const angels = lore => {
+    let s = table([{ battlefield: ["Historian's Boon", 'History of Benalia'], library: ['Plains', 'Plains'] }, {}], { step: 'draw' });
+    s.objs[find(s, 'History of Benalia')].counters = { LORE: lore };
+    for (let i = 0; i < 30 && !(s.turn.step === 'main1' && !s.stack.length && !s.decision && i > 2); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.battlefield.filter(id => s.objs[id].token && ch(s, s.objs[id]).name === 'Angel').length;
+  };
+  assert.equal(angels(1), 0, 'chapter II');
+  assert.equal(angels(2), 1, 'chapter III');
+});

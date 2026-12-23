@@ -151,7 +151,8 @@ mode('AbilityCast', ['ValidCard', 'ValidActivatingPlayer', 'TargetsValid', 'Vali
   v(s, ev.source, t.ValidCard, ctx) && (!t.ValidSA || t.ValidSA.split(',').some(a => !/^Spell\b/.test(a) && v(s, ev.ability, a.replace(/^(SpellAbility|Activated)/, 'Card'), ctx))) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.ability, t.TargetsValid, ctx)
     ? { Card: [ev.source], SpellAbility: [ev.ability], Activator: [playerRef(ev.player)] } : null);
 // shortcut: the event is the ability going on the stack (Forge does the same), so a trigger whose targets can't be chosen never counts
-mode('AbilityTriggered', ['ValidMode', 'ValidSource', 'TriggeredOwnAbility', 'ValidDestination'], 'AbilityTriggered', (s, t, ev, ctx) => {
+mode('AbilityTriggered', ['ValidSpellAbility', 'ValidMode', 'ValidSource', 'TriggeredOwnAbility', 'ValidDestination'], 'AbilityTriggered', (s, t, ev, ctx) => {
+  if (t.ValidSpellAbility === 'Triggered.LastChapter' && !ev.lastChapter) return null; // the only form in use (Historian's Boon)
   if (t.ValidMode && !t.ValidMode.split(',').includes(ev.mode)) return null;
   if (t.ValidDestination && !t.ValidDestination.toLowerCase().split(',').includes(String(ev.dest).toLowerCase())) return null;
   const causes = ev.cards.filter(c => (t.TriggeredOwnAbility !== 'True' || obj(s, c)?.id === obj(s, ev.source)?.id || c === ev.source) && v(s, c, t.ValidSource, ctx));
@@ -643,7 +644,7 @@ function stackTrigger(s, p) {
     so.divided = sa.divided;
     crime(s, p.ctrl, Object.values(so.targets).flat());
     log(s, `Auslöser: ${name}${kwName(p.key) ? ` (${kwName(p.key)})` : ''}`);
-    if (p.cause) s.events.push({ type: 'AbilityTriggered', ability: so.id, source: p.src, ...p.cause }); // "whenever … causes a triggered ability to trigger" (Firebender Ascension)
+    if (p.cause) s.events.push({ type: 'AbilityTriggered', ability: so.id, source: p.src, ...p.cause, lastChapter: !!p.lastChapter }); // "whenever … causes a triggered ability to trigger" (Firebender Ascension)
   } catch (e) {
     if (!(e instanceof Illegal) || e instanceof BadAnswer) throw e;
     s.stack.splice(s.stack.indexOf(so.id), 1); // 603.3d: no legal targets -> removed from the stack
