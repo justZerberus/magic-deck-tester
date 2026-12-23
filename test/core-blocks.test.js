@@ -10071,3 +10071,16 @@ test('trig:SpellCopy and SpellCastOrCopy (Leonin Lightscribe, Magecraft): copyin
   assert.equal(c.p - c.baseP, 3, 'Bolt, Twincast and the copy');
   assert.equal(s.players[1].life, 34);
 });
+
+test('PutCounter RandomType UniqueType (Crystalline Giant): ten combats give all ten kinds, never one twice', () => {
+  let s = table([{ battlefield: ['Crystalline Giant'] }, {}], { step: 'main1' });
+  const g = find(s, 'Crystalline Giant');
+  for (let i = 0; i < 12; i++) {
+    s.turn.step = 'main1';
+    s = pass(s); s = pass(s); // to beginning of combat
+    for (let j = 0; j < 10 && (s.stack.length || s.decision); j++) s = s.decision ? answerDefault(s) : passRound(s);
+  }
+  const c = s.objs[g].counters;
+  assert.equal(Object.keys(c).filter(k => c[k] > 0).length, 10);
+  assert.ok(Object.values(c).every(n => n <= 1));
+});

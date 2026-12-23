@@ -8,6 +8,7 @@ import { support } from '../registry.js';
 support('static:CanAdapt', 'static:CanAdapt.ValidCard');
 import { addCounters, removeCounters, isPlayerRef, seatOf, tap, untap } from '../../ops.js';
 import { ask } from '../../ask.js';
+import { int } from '../../rng.js';
 
 effect('Tap', ['Defined', 'ETB'], (s, sa, p) => { for (const id of affectedObjects(s, sa, p)) tap(s, id); });
 effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount', 'ETB', 'UntapExactly'], (s, sa, p) => { // UntapExactly ("untap a creature"): picking an untapped one does nothing, so the tapped ones are the choices
@@ -31,7 +32,7 @@ effect('TapOrUntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Turnabout:
   for (const id of ids) how ? untap(s, id) : tap(s, id);
 });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
+effect('PutCounter', ['RandomType', 'UniqueType', 'Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
   if (p.ForColor === 'True') { // "for each color, put a +1/+1 counter on a Dragon you control of that color" (Call the Spirit Dragons): each color in turn is the chosen one
     const had = sa.chosen, before = sa.remembered.length;
     for (const color of ['W', 'U', 'B', 'R', 'G']) { sa.chosen = { ...had, color }; putCounter(s, sa, { ...p, ForColor: undefined }); }
@@ -78,7 +79,9 @@ effect('PutCounter', ['Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExist
     const each = p.UpTo === 'True' && most > 0 ? ask(s, { seat: sa.ctrl, kind: 'number', prompt: `Wie viele ${type}-Marken auf ${ch(s, s.objs[r]).name}?`, min: 0, max: most, default: most }) : most; // "up to three lore counters" (Terra)
     let put = 0;
     const fromList = () => { const kinds = p.TypeList.split(','); return kinds[ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Welche Marke?', options: kinds.map((k, i) => ({ i, label: k })), min: 1, max: 1, default: [0] })[0]]; }; // TypeList$ (Elspeth Resplendent)
-    try { for (const k of p.CounterTypes?.split(',').map(x => x.trim()) ?? [type]) put += addCounters(s, r, k === 'ChosenFromList' ? fromList() : k, share(sa, p, r, each)); } finally { s.actor = actor; if (s.actor === undefined) delete s.actor; }
+    let kinds = p.CounterTypes?.split(',').map(x => x.trim()) ?? [type];
+    if (p.RandomType) { const opts = type.split(',').filter(k => !(p.UniqueType && s.objs[r]?.counters?.[k] > 0)); kinds = opts.length ? [opts[int(s, opts.length)]] : []; } // "a kind of counter at random that it doesn't have" (Crystalline Giant)
+    try { for (const k of kinds) put += addCounters(s, r, k === 'ChosenFromList' ? fromList() : k, share(sa, p, r, each)); } finally { s.actor = actor; if (s.actor === undefined) delete s.actor; }
     placed += put;
     if (p.Evolves && put > 0) s.events.push({ type: 'Evolved', card: r }); // 702.100b: it evolves (Evolve$: keywords.js)
     if (p.RememberCards || (p.RememberPut && put > 0)) sa.remembered.push(r); // RememberPut: "each creature that had a counter put on it this way"
