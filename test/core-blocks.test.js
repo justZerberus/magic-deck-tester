@@ -11001,3 +11001,25 @@ test('EquippedByValid (Kassandra) and EnchantedPlayerCtr (Curse of Clinging Webs
   s.objs[curse].attachedTo = 'p1';
   assert.deepEqual([find(s, 'Memnite'), bears].map(id => valid(s, id, 'Creature.EnchantedPlayerCtr', sa)), [true, false]);
 });
+
+test('DelayedTrigger Stackable False (Narset Transcendent): the next instant or sorcery gains rebound at once', () => {
+  let s = table([{ hand: ['Divination'], battlefield: ['Narset Transcendent', 'Island', 'Island', 'Island'], library: Array(8).fill('Island') }, {}], { step: 'main1' });
+  const n = find(s, 'Narset Transcendent');
+  s.objs[n].counters = { LOYALTY: 6 };
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === n && /rebound/i.test(a.label)));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  assert.equal(s.stack.length, 1, 'no trigger on the stack');
+  assert.equal(hasKw(ch(s, s.objs[s.stack[0]]), 'Rebound'), true);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.objs[find(s, 'Divination', 'exile')].zone, 'exile', 'rebound');
+});
+
+test('RepeatEach RepeatTargeted over creatures and players, Dig ImprintRevealed (Soulfire Eruption)', () => {
+  let s = table([{ hand: ['Soulfire Eruption'], battlefield: Array(9).fill('Mountain'), library: ['Hill Giant', 'Serra Angel', 'Island'] }, { battlefield: ['Grizzly Bears'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = answer(s, ['p1', find(s, 'Grizzly Bears')]);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.players[1].life, 35, 'the player too: the Serra Angel’s mana value');
+  assert.equal(s.objs[find(s, 'Grizzly Bears', 'graveyard')].zone, 'graveyard', 'the Hill Giant’s mana value');
+});

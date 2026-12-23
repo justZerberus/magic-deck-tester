@@ -326,10 +326,11 @@ effect('RepeatEach', ['RepeatSpellAbilities', 'LoseLifeMap', 'RepeatSubAbility',
     sa.remembered = [...others, ...sa.remembered.filter(r => r !== ref)];
   };
   if (p.DamageMap) sa.damageMap = []; // the damage of all rounds is dealt at once (120.3)
+  const tg = [...(sa.targets[sa.cur] || [])]; // read before the rounds: running a sub ability moves sa.cur (Soulfire Eruption: creatures, then players)
   const zones = (p.Zone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
   const cards = p.RepeatCards ? zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z])).filter(id => valid(s, id, p.RepeatCards, sa))
     : p.RepeatSpellAbilities ? s.stack.filter(id => id !== sa.id && p.RepeatSpellAbilities.split(',').some(v => valid(s, id, v.trim(), sa))) // "for each spell and ability your opponents control" (Whirlwind Denial)
-    : p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r)) : p.RepeatTargeted ? (sa.targets[sa.cur] || []).filter(r => !isPlayerRef(r)) : [];
+    : p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r)) : p.RepeatTargeted ? tg.filter(r => !isPlayerRef(r)) : [];
   const ordered = p.ChooseOrder === 'True' && cards.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'order', prompt: 'Reihenfolge wählen', options: cards, default: cards }) : cards;
   for (const id of ordered) run(id);
   if (p.RepeatTypesFrom) { // "for each card type, you may put a card of that type …" (Atraxa, Grand Unifier): each card type among those cards in turn is the chosen type (205.2a)
@@ -343,7 +344,7 @@ effect('RepeatEach', ['RepeatSpellAbilities', 'LoseLifeMap', 'RepeatSubAbility',
   if (p.RepeatPlayers || p.RepeatTargeted) { // RepeatTargeted$: once for each of this node's targets
     if (p.ClearRememberedBeforeLoop) sa.remembered = [];
     const first = p.StartingWith ? defined(s, sa, p.StartingWith).filter(isPlayerRef).map(seatOf)[0] : s.turn.active;
-    const order = apnap(s, first ?? s.turn.active), refs = p.RepeatPlayers ? defined(s, sa, p.RepeatPlayers).filter(isPlayerRef) : (sa.targets[sa.cur] || []).filter(isPlayerRef);
+    const order = apnap(s, first ?? s.turn.active), refs = p.RepeatPlayers ? defined(s, sa, p.RepeatPlayers).filter(isPlayerRef) : tg.filter(isPlayerRef);
     for (const seat of order.filter(x => refs.includes(playerRef(x)))) { // 101.4: APNAP
       if (p.RepeatOptionalForEachPlayer && !ask(s, { seat, kind: 'yesno', prompt: p.RepeatOptionalMessage || 'Ausführen?', default: true })) continue;
       run(playerRef(seat));

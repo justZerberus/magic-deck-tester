@@ -62,7 +62,7 @@ function chooserOf(s, sa, p) {
   if (seats.length < 2) return seats[0] ?? sa.ctrl;
   return seatOf(ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Welcher Spieler wählt?', options: seats.map(x => `p${x}`), min: 1, max: 1, default: [`p${seats[0]}`] })[0]);
 }
-effect('Dig', ['WithCounters', 'Choser', 'SetChosenPlayer', 'ExileWithCounters', 'DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
+effect('Dig', ['ImprintRevealed', 'WithCounters', 'Choser', 'SetChosenPlayer', 'ExileWithCounters', 'DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
   'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'DestZone2Optional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed', 'WithTotalCMC', 'GainControl', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness'], (s, sa, p) => dig(s, sa, p));
 /** "You may put a creature card and/or a land card from among them into your hand": at most one card for each ChangeValid$ part; each player picks their own. */
 effect('DigMultiple', ['DigNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Reveal', 'Defined', 'Optional', 'RestRandomOrder', 'SourceZone'], (s, sa, p) => dig(s, sa, p, true));
@@ -98,7 +98,7 @@ function dig(s, sa, p, multi = false) {
       if (o && dest === 'battlefield' && p.Attacking === 'True') enterAttacking(s, o.id, o.ctrl, s.combat?.attackers[sa.src]?.target); // "tapped and attacking" (Winota, 508.4)
     }
     if (p.RememberChanged || p.RememberMovedToZone === '1') sa.remembered.push(...moved);
-    if (p.Imprint && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...moved);
+    if ((p.Imprint || p.ImprintRevealed === 'True') && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...moved); // ImprintRevealed: shortcut: the revealed cards that moved, upgrade if one stays put (Soulfire Eruption)
     const rest = cards.filter(id => !pick.includes(id)), dest2 = ZONES[p.DestinationZone2 || 'Library'];
     if (dest2 !== 'library' && p.DestZone2Optional === 'True' && rest.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, rest)}: ${p.DestinationZone2 === 'Graveyard' ? 'auf den Friedhof legen' : 'bewegen'}?`, default: true })) continue; // "otherwise, you may put it into your graveyard" (Nylea)
     if (dest2 !== 'library') { for (const id of rest) { const o = move(s, id, dest2, { by: sa.src }); if (o && dest2 === 'exile' && p.ExileWithCounters) addCounters(s, o.id, p.ExileWithCounters, 1); if (o && p.RememberMovedToZone === '2') sa.remembered.push(o.id); } continue; }
