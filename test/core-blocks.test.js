@@ -10272,3 +10272,19 @@ test('valid:TopGraveyardN (Phyrexian Grimoire, fuzz 129): an opponent exiles one
   assert.equal(s.players[0].hand.length + s.exile.length, 2);
   assert.ok(!s.log.some(l => /nicht unterstützt/.test(l)));
 });
+
+test('trig:BecomesCrewed ValidCrewAmount (Mighty Servant of Leuk-o): only crewed by exactly two creatures', () => {
+  for (const crew of [['Hill Giant', 'Grizzly Bears'], ['Hill Giant', 'Grizzly Bears', 'Llanowar Elves']]) {
+    let s = table([{ battlefield: ['Mighty Servant of Leuk-o', ...crew], library: Array(5).fill('Island') }, {}], { step: 'begincombat' });
+    const m = find(s, 'Mighty Servant of Leuk-o');
+    for (const id of s.battlefield) s.objs[id].since = -1;
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === m));
+    s = answer(s, crew.map(n => find(s, n)));
+    for (let i = 0; i < 10 && s.stack.length; i++) s = s.decision ? answerDefault(s) : passRound(s);
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    const hand = s.players[0].hand.length;
+    s = answer(s, [{ id: m, target: 'p1' }]);
+    for (let i = 0; i < 40 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    assert.equal(s.players[0].hand.length - hand, crew.length === 2 ? 2 : 0);
+  }
+});

@@ -1288,7 +1288,7 @@ function resolveTop(s) {
   // 702.47b: then the spliced cards' effects, in order. shortcut: their targets don't count toward "all targets illegal" (608.2b); add if a deck needs it
   for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: sc.face || 0, ab: sc.ab, modes: undefined, targets: sc.targets }; execute(s, runtime(s, one), treeOf(one)); }
   const crewed = so.ability && /^Crew</.test(tree[0]?.p?.Cost || '') && s.objs[so.src]?.zone === 'battlefield' ? s.objs[so.src] : null; // 702.122e: "becomes crewed" means its crew ability resolves
-  if (crewed) { s.events.push({ type: 'BecomesCrewed', card: crewed.id, first: crewed.crewedTurn !== s.turn.n }); crewed.crewedTurn = s.turn.n; }
+  if (crewed) { s.events.push({ type: 'BecomesCrewed', card: crewed.id, first: crewed.crewedTurn !== s.turn.n, crew: (so.tapped || []).length }); crewed.crewedTurn = s.turn.n; }
   if (so.ability) { s.events.push({ type: 'AbilityResolves', card: so.src, trigger: !!so.trigger, lastChapter: !!so.lastChapter }); removeAbility(); }
   else if (s.objs[id]?.zone === 'stack') { // 608.2n
     so.resolved = true; // "as it resolves" replacements (Fizzle$ False): not when countered or all its targets are illegal
@@ -1556,7 +1556,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         const opts = costChoices(s, seat, part, src);
         const pick = ask(s, { seat, kind: 'choose', prompt: `${label}: Kreaturen mit Stärke ${n} oder mehr tappen`, options: opts, min: 1, max: opts.length,
           default: crewDefault(s, seat, src, opts, n), validate: v => (crewPower(s, seat, src, v) >= n ? null : `Zusammen mindestens Stärke ${n}`) });
-        for (const id of pick) tap(s, id);
+        for (const id of pick) { tap(s, id); if (sa) (sa.tapped ||= []).push(id); } // "crewed by exactly two creatures" (Mighty Servant of Leuk-o)
         const t = (thisTurn(s)[part.kind === 'Saddle' ? 'saddlers' : 'crewers'] ||= {}); t[src] = [...(t[src] || []), ...pick]; // 702.171c, 702.122: they saddled (crewed) it this turn
         if (part.kind === 'Crew') s.events.push({ type: 'Crewed', vehicle: src, crew: pick });
         break;
