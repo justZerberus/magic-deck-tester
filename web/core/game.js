@@ -1387,7 +1387,7 @@ function payable(s, seat, parts, src, spell) {
       case 'T': if (!o || o.tapped || tapSick(s, o)) return false; break; // 302.6
       case 'XMin1': if (xMax(s, seat, parts, src, spell) < 1) return false; break; // 107.3: X must be at least 1
       case 'Q': if (!o || !o.tapped || tapSick(s, o)) return false; break;
-      case 'PayLife': { const n = amount(s, { ctrl: seat, svars: {} }, x.n); if (p.life < n || (n > 0 && zoneHooks.lifeLocked?.(s, seat, 'lose'))) return false; break; } // 119.4, 119.8
+      case 'PayLife': { const n = amount(s, { ctrl: seat, svars: {} }, x.n); if (p.life < n || (n > 0 && (zoneHooks.lifeLocked?.(s, seat, 'lose') || ((spell ?? src) != null && zoneHooks.cantPayLife?.(s, seat))))) return false; break; } // 119.4, 119.8; Angel of Jubilation: not to cast or activate (payUnless passes neither)
       case 'PayEnergy': if ((p.counters?.ENERGY || 0) < num(x.n)) return false; break; // 107.14
       case 'Sac': if (!x.self && (distinctNames(s, x, costChoices(s, seat, x, me)) ?? costChoices(s, seat, x, me)).length < num(x.n)) return false; if (x.self && (!o || !canSacrifice(s, src))) return false; break;
       case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, me).length < num(x.n)) return false; break;

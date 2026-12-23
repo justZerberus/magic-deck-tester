@@ -539,7 +539,8 @@ support('static:CantAttackUnless', ...['ValidCard', 'Target', 'Cost', 'Rememberi
  * or a static lets its abilities be activated "as though it had haste"). */
 export const tapSick = (s, o) => is(ch(s, o), 'Creature') && sick(s, o) && !hasKw(ch(s, o), 'Haste')
   && !activeStatics(s, 'ActivateAbilityAsIfHaste').some(({ st, sa }) => !st.ValidCard || valid(s, o.id, st.ValidCard, sa));
-support('static:CanAttackIfHaste', 'static:CanAttackIfHaste.ValidCard', 'static:WitherDamage'); // combat.js canAttack; ops.js dealOne
+// Continuous Duration$: only in Cosima's Effect static, where the Effect's own Duration$ decides
+support('static:Continuous.Duration', 'static:CanAttackIfHaste', 'static:CanAttackIfHaste.ValidCard', 'static:WitherDamage'); // combat.js canAttack; ops.js dealOne
 support('static:ActivateAbilityAsIfHaste', 'static:ActivateAbilityAsIfHaste.ValidCard');
 
 export const untapsInOtherStep = s => readOnly(s, () => new Set(activeStatics(s, 'UntapOtherPlayer').filter(({ st, sa }) => sa.ctrl !== s.turn.active && (!st.ValidPlayer || valid(s, playerRef(s.turn.active), st.ValidPlayer, sa)))
@@ -692,6 +693,10 @@ zoneHooks.lifeLocked = (s, seat, dir) => readOnly(s, () => ['CantChangeLife', di
   try { return !st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa); } catch { return false; }
 })));
 support(...['CantChangeLife', 'CantGainLife', 'CantLoseLife'].flatMap(m => [`static:${m}`, `static:${m}.ValidPlayer`]));
+/** "Players can't pay life … to cast spells or activate abilities" (Angel of Jubilation): PayLife costs (game.js payable).
+ * shortcut: Phyrexian symbols may still be paid with life (mana.js plan), and ValidCause$ is read as both spells and activated abilities */
+zoneHooks.cantPayLife = (s, seat) => readOnly(s, () => activeStatics(s, 'CantPayLife').some(({ st, sa }) => !st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa)));
+support('static:CantPayLife', ...['ValidPlayer', 'ValidCause', 'ForCost'].map(p => `static:CantPayLife.${p}`));
 /** "can't be sacrificed" (Alexios): not chosen, not sacrificed (701.21). */
 // ValidCause$ with ForCost$ False: only the spell or ability that is resolving; shortcut: a cost paid while it resolves counts as caused by it
 const causedBy = (s, st, sa) => !st.ValidCause || (s.cause != null && !!s.objs[s.cause] && valid(s, s.cause, st.ValidCause, sa));

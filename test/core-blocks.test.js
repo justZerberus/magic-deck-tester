@@ -9732,3 +9732,11 @@ test("AttackRequirement (War's Toll): if one creature attacks, all of that playe
   assert.deepEqual(Object.keys(ok.combat.attackers).map(Number).sort((a, b) => a - b), [bears, giant].sort((a, b) => a - b));
   assert.doesNotThrow(() => answer(s, []));
 });
+
+test("CantPayLife (Angel of Jubilation): Arid Mesa's ability (pay 1 life) can't be activated", () => {
+  const s = table([{ battlefield: ['Angel of Jubilation', 'Arid Mesa'] }, {}], { step: 'main1' });
+  const mesa = find(s, 'Arid Mesa');
+  assert.equal(legalActions(s, 0).some(a => a.type === 'activate' && a.id === mesa), false);
+  const t = table([{ battlefield: ['Arid Mesa'] }, {}], { step: 'main1' });
+  assert.equal(legalActions(t, 0).some(a => a.type === 'activate' && a.id === find(t, 'Arid Mesa')), true);
+});
