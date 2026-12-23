@@ -59,7 +59,7 @@ function chooserOf(s, sa, p) {
   if (seats.length < 2) return seats[0] ?? sa.ctrl;
   return seatOf(ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Welcher Spieler wählt?', options: seats.map(x => `p${x}`), min: 1, max: 1, default: [`p${seats[0]}`] })[0]);
 }
-effect('Dig', ['Choser', 'SetChosenPlayer', 'ExileWithCounters', 'DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
+effect('Dig', ['WithCounters', 'Choser', 'SetChosenPlayer', 'ExileWithCounters', 'DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
   'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'DestZone2Optional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed', 'WithTotalCMC', 'GainControl', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness'], (s, sa, p) => dig(s, sa, p));
 /** "You may put a creature card and/or a land card from among them into your hand": at most one card for each ChangeValid$ part; each player picks their own. */
 effect('DigMultiple', ['DigNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Reveal', 'Defined', 'Optional', 'RestRandomOrder', 'SourceZone'], (s, sa, p) => dig(s, sa, p, true));
@@ -88,6 +88,7 @@ function dig(s, sa, p, multi = false) {
     for (const id of pick) {
       if (dest === 'library') { place(s, seat, [id], (p.LibraryPosition ?? '-1') === '-1' ? 'bottom' : 'top'); continue; } // Forge: bottom unless given
       const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src, exiler: exiler(s, sa, p), ctrl: p.GainControl === 'True' && dest === 'battlefield' ? sa.ctrl : undefined,
+        ...(p.WithCounters && dest === 'battlefield' && { carry: { extraCounters: { [p.WithCounters.toUpperCase()]: 1 } } }), // "with a shield counter on it" (Elspeth Resplendent)
         faceDown: p.FaceDown === 'True' && dest === 'battlefield' ? faceDownKey(p) : p.ExileFaceDown === 'True' && dest === 'exile' ? '@facedown' : undefined, lookers: p.WithMayLook === 'True' ? [sa.ctrl] : undefined }); // 406.3
       if (o) moved.push(o.id);
       if (o && dest === 'exile' && p.ExileWithCounters) addCounters(s, o.id, p.ExileWithCounters, 1); // "exile it with a silver counter on it" (Karn, Scion of Urza)

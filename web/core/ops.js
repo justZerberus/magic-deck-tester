@@ -67,7 +67,7 @@ export const dealDamage = (s, src, target, n, combat = false) => dealDamages(s, 
 /** 615: this much of the damage event is prevented (counted for "whenever damage … is prevented"). */
 export const prevent = (d, k = d.n) => { d.prevented = (d.prevented || 0) + k; d.n -= k; };
 export function dealDamages(s, list) {
-  const ds = list.map(x => ({ ...x, dealt: 0 })), lifelink = new Map();
+  const ds = list.map(x => ({ ...x, dealt: 0 })), lifelink = new Map(), shielded = new Set();
   for (const d of ds) {
     if (!(d.n > 0) || !obj(s, d.src)) { d.n = 0; continue; }
     const t = isPlayerRef(d.target) ? null : s.objs[d.target];
@@ -76,6 +76,10 @@ export function dealDamages(s, list) {
     if (prevents && t?.zone === 'battlefield' && protectedFrom(s, ch(s, t), sourceChars(s, d.src))) { prevent(d); continue; } // 702.16e: damage is prevented
     if (prevents && t?.zone === 'battlefield' && (hasKw(ch(s, t), 'Prevent all damage that would be dealt to CARDNAME.') || (d.combat && hasKw(ch(s, t), 'Prevent all combat damage that would be dealt to CARDNAME.')))) { prevent(d); continue; } // 615
     if (prevents && !t && zoneHooks.playerProtected?.(s, seatOf(d.target), d.src)) { prevent(d); continue; } // a player with protection
+    if (prevents && t?.zone === 'battlefield' && (shielded.has(t.id) || t.counters?.SHIELD > 0)) { // 122.1c: prevent that damage, remove a shield counter (once for damage dealt at the same time)
+      if (!shielded.has(t.id)) { shielded.add(t.id); removeCounters(s, t.id, 'SHIELD', 1); log(s, `${ch(s, t).name}: Schildmarke verhindert den Schaden`); }
+      prevent(d); continue;
+    }
     const FOG = 'Prevent all combat damage that would be dealt to and dealt by CARDNAME.', ALL = 'Prevent all damage that would be dealt to and dealt by CARDNAME.'; // Fog Bank
     if (prevents && d.combat && (hasKw(sourceChars(s, d.src), FOG) || (t?.zone === 'battlefield' && hasKw(ch(s, t), FOG)))) { prevent(d); continue; }
     if (prevents && (hasKw(sourceChars(s, d.src), ALL) || (t?.zone === 'battlefield' && hasKw(ch(s, t), ALL)))) { prevent(d); continue; }
@@ -208,6 +212,7 @@ export function destroy(s, id, noRegen = false, causer = null) { // causer: seat
   const o = s.objs[id];
   if (!o || o.zone !== 'battlefield') return null;
   if (hasKw(ch(s, o), 'Indestructible')) return null;
+  if (causer != null && o.counters?.SHIELD > 0) { removeCounters(s, id, 'SHIELD', 1); log(s, `${ch(s, o).name}: Schildmarke statt zerstört`); return null; } // 122.1c: destroyed by an effect (not 704.5g); shortcut: before regeneration and umbra armor, not by the controller's choice (616.1)
   const umbra = s.battlefield.find(a => s.objs[a].attachedTo === id && hasKw(ch(s, s.objs[a]), 'Umbra armor')); // shortcut: with several replacements the first applies (616.1 lets the controller choose)
   if (umbra != null) { o.damage = 0; delete o.deathtouched; destroy(s, umbra); return null; } // 702.89a
   const cantRegen = () => activeStatics(s, 'CantRegenerate').some(({ st, sa }) => { try { return valid(s, id, st.ValidCard, sa); } catch { return false; } }); // "it can't be regenerated this turn" (Carbonize)

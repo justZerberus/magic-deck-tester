@@ -9754,3 +9754,39 @@ test('AbilityResolves LastChapter: chapter I resolving does not trigger Tom Bomb
   for (let i = 0; i < 40 && !(s.turn.step === 'main1' && !s.stack.length && !s.decision); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.battlefield.some(id => ch(s, s.objs[id]).name === 'The Eldest Reborn'), false);
 });
+
+test('Shield counters (122.1c): prevent damage and replace destruction by an effect, one counter for damage dealt at the same time', () => {
+  const bolt = target => {
+    let s = table([{ hand: [target], battlefield: ['Mountain', 'Swamp', 'Swamp'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+    const b = find(s, 'Grizzly Bears'); s.objs[b].counters = { SHIELD: 1 };
+    s = act(s, 0, { type: 'cast', id: find(s, target, 'hand') }); if (s.decision?.ask.target) s = answer(s, [b]);
+    for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+    return [s.objs[b]?.zone, s.objs[b]?.counters?.SHIELD || 0, s.objs[b]?.damage || 0];
+  };
+  assert.deepEqual(bolt('Lightning Bolt'), ['battlefield', 0, 0]);
+  assert.deepEqual(bolt('Murder'), ['battlefield', 0, 0]);
+  // two blockers deal damage at the same time: all of it prevented, one counter removed
+  let s = table([{ battlefield: ['Craw Wurm'] }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+  const wurm = find(s, 'Craw Wurm'), [bears, giant] = ['Grizzly Bears', 'Hill Giant'].map(n => find(s, n));
+  s.objs[wurm].counters = { SHIELD: 2 };
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: wurm, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bears, attacker: wurm }, { id: giant, attacker: wurm }]);
+  for (let i = 0; i < 30 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([s.objs[wurm]?.zone, s.objs[wurm]?.counters.SHIELD, s.objs[wurm]?.damage || 0], ['battlefield', 1, 0]);
+});
+
+test('Elspeth Resplendent: +1 puts a +1/+1 counter and a chosen keyword counter (TypeList); -3 digs a permanent onto the battlefield with a shield counter (Dig WithCounters)', () => {
+  let s = table([{ battlefield: ['Elspeth Resplendent', 'Grizzly Bears'], library: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Llanowar Elves'] }, {}], { step: 'main1' });
+  const els = find(s, 'Elspeth Resplendent'), bears = find(s, 'Grizzly Bears');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === els));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.target ? answer(s, [bears]) : s.decision.ask.prompt === 'Welche Marke?' ? answer(s, [1]) : answerDefault(s)) : passRound(s);
+  assert.deepEqual([s.objs[bears].counters.P1P1, s.objs[bears].counters['First Strike']], [1, 1]);
+  s = table([{ battlefield: ['Elspeth Resplendent'], library: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Llanowar Elves'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Elspeth Resplendent')].counters.LOYALTY = 9;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Elspeth Resplendent') && /Look at the top seven/.test(a.label)));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const found = s.battlefield.find(id => ch(s, s.objs[id]).name !== 'Elspeth Resplendent'); // the default pick (any permanent card with mana value 3 or less)
+  assert.equal(s.objs[found]?.counters?.SHIELD, 1);
+});
