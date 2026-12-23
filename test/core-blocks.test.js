@@ -9944,3 +9944,23 @@ test('count:SearchedLibrary (Archive Trap): free once an opponent searched their
   s.turn.active = 0; s.turn.priority = 0;
   assert.equal(offered(), true);
 });
+
+test("count:Initiative (Sarevok's Tome): {C}, or {C}{C} with the initiative", () => {
+  const s = table([{ battlefield: ["Sarevok's Tome"] }, {}], { step: 'main1' });
+  const sa = { ctrl: 0, src: find(s, "Sarevok's Tome"), svars: { X: 'Count$Initiative.2.1' } };
+  const before = amount(s, sa, 'X');
+  s.players[0].initiative = true;
+  assert.deepEqual([before, amount(s, sa, 'X')], [1, 2]);
+});
+
+test('repl:CreateToken PlayerTurn$ (Esix, Fractal Bloom): the first token you create on your turn may be a copy of another creature you control, not on an opponent\'s turn', () => {
+  const run = active => {
+    let s = table([{ hand: ['Raise the Alarm'], battlefield: ['Esix, Fractal Bloom', 'Hill Giant', 'Plains', 'Plains'] }, {}], { step: 'main1', active });
+    s.turn.priority = 0;
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Raise the Alarm', 'hand')));
+    for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : passRound(s);
+    return s.battlefield.filter(id => s.objs[id].token).map(id => ch(s, s.objs[id]).name).sort();
+  };
+  assert.deepEqual(run(0), ['Hill Giant', 'Hill Giant']);
+  assert.deepEqual(run(1), ['Soldier', 'Soldier']);
+});

@@ -264,7 +264,7 @@ hooks.creatingTokens = (s, batch) => guard(s, { def: null }, () => {
   const done = new Set();
   const matching = c => {
     const r = c.r, sa = sourceSa(s, c);
-    if ((r.ValidPlayer && !valid(s, playerRef(batch.ctrl), r.ValidPlayer, sa)) || !conditionsHold(s, sa, r)) return [];
+    if ((r.ValidPlayer && !valid(s, playerRef(batch.ctrl), r.ValidPlayer, sa)) || (r.PlayerTurn === 'True' && s.turn.active !== sa.ctrl) || !conditionsHold(s, sa, r)) return []; // PlayerTurn$: "during each of your turns" (Esix)
     return r.ValidToken ? batch.items.filter(it => probe(s, { card: null, def: it.def, face: it.face || 0, copyMod: it.copyMod, owner: batch.ctrl, ctrl: batch.ctrl, zone: 'battlefield', token: true, counters: {}, damage: 0 },
       id => valid(s, id, r.ValidToken, sa))) : batch.items;
   };
@@ -457,7 +457,7 @@ support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'Condition'].map(c => `repl:*.${c}`),
   'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional', 'ValidSource'].map(p => `repl:AddCounter.${p}`),
-  'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'ReplaceWith', 'EffectOnly', 'Optional', 'Layer'].map(p => `repl:CreateToken.${p}`),
+  'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'PlayerTurn', 'ReplaceWith', 'EffectOnly', 'Optional', 'Layer'].map(p => `repl:CreateToken.${p}`),
   'repl:Draw', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Optional', 'NotFirstCardInDrawStep', 'Prevent'].map(p => `repl:Draw.${p}`), 'kw:Dredge',
   'repl:DrawCards', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Number'].map(p => `repl:DrawCards.${p}`),
   ...['GainLife', 'LifeReduced'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'PlayerTurn', 'IsDamage', 'ValidSource', 'Prevent', 'Result'].map(p => `repl:${e}.${p}`)]));
