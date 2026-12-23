@@ -827,6 +827,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;
   if (sa.costMana) so.costMana = sa.costMana;
+  if (sa.manaFrom && so.ability) so.manaFrom = sa.manaFrom;
   if (sa.discarded) so.discarded = sa.discarded;
   if (sa.exiled) so.exiled = sa.exiled;
   if (sa.tapped) so.tapped = sa.tapped;
@@ -1479,8 +1480,8 @@ const counterHolders = (s, seat, x, src) => (x.self ? [src].filter(id => s.objs[
 function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   if (!canPay(s, seat, parts, src, spell)) throw new Illegal(`${label}: Kosten können nicht bezahlt werden.`);
   const mana = [...withX(manaOf(parts), x, xColorOf(parts)), ...waterbend(s, seat, parts, { src, x, label, sa })];
-  const spent = mana.length ? payMana(s, seat, convertMana(s, seat, payCtx(src, spell, parts), mana), tapsSelf(parts) && src != null ? [src] : [], label, payCtx(src, spell, parts)) : null;
-  if (spent && sa) sa.costMana = spent; // "note the type of mana spent to pay this activation cost" (Jeweled Amulet)
+  const pc = payCtx(src, spell, parts), spent = mana.length ? payMana(s, seat, convertMana(s, seat, pc, mana), tapsSelf(parts) && src != null ? [src] : [], label, pc) : null;
+  if (spent && sa) { sa.costMana = spent; if (pc.manaFrom) sa.manaFrom = pc.manaFrom; } // "note the type of mana spent to pay this activation cost" (Jeweled Amulet)
   if (spent && spell != null && s.objs[spell]) { const so = s.objs[spell]; so.spent ||= {}; for (const [c, n] of Object.entries(spent)) so.spent[c] = (so.spent[c] || 0) + n; } // "mana spent to cast it"
   if (spent && spell != null) { // 700.14 expend: mana spent this turn to cast spells, before and after this cost
     const ex = thisTurn(s).expended ||= {}, before = ex[seat] || 0;
@@ -1621,10 +1622,10 @@ function payMana(s, seat, cost, except, label, ctx) {
   if (!r.ok) throw new Illegal(`${label}: nicht genug Mana.`);
   const spentR = settlePool(s, seat, ctx, r.pool), so = ctx?.spell != null ? s.objs[ctx.spell] : null;
   // which sources the mana came from ("if mana from a Treasure was spent"); shortcut: what was tapped for this payment plus restricted mana, not unrestricted mana floating from before
-  if (so) {
+  if (ctx) {
     const restricted = spentR.map(m => m.src), left = [...restricted]; // restricted mana knows its source; don't count a tapped source twice for it
     const tapped = steps.flatMap(({ src, opt }) => Array(src.options[opt].length).fill(src.id)).filter(id => { const i = left.indexOf(id); return i < 0 || !left.splice(i, 1); });
-    (so.manaFrom ||= []).push(...restricted, ...tapped);
+    (so ?? ctx).manaFrom = [...((so ?? ctx).manaFrom || []), ...restricted, ...tapped]; // an ability's: payCost hands it to sa ("mana from a Treasure spent to activate", Forsworn Paladin)
   }
   if (so && spentR.some(m => m.noCounter && (m.noCounter === 'True' || valid(s, so.id, `Card.${m.noCounter}`, { ctrl: seat, src: m.src, svars: {} })))) so.noCounter = true; // Cavern of Souls
   for (const m of so ? spentR.filter(m => m.whenSpent || m.addsCounters) : []) { // "when that mana is spent to cast …" (Path of Ancestry), "… it enters with counters" (Opal Palace)

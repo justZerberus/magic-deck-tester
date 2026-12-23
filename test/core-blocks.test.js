@@ -10099,3 +10099,17 @@ test('cost:LifeTotalHalfUp, UnlessPayer$ Player (Temporal Extortion): the caster
   assert.deepEqual(s.players.map(p => p.life), [40, 40]);
   assert.deepEqual(s.extraTurns, [0]);
 });
+
+test('count:TotalManaSpent Treasure (Forsworn Paladin): mana from a Treasure spent to activate this ability', () => {
+  for (const viaTreasure of [false, true]) {
+    let s = table([{ battlefield: ['Forsworn Paladin', 'Swamp', 'Swamp', 'Swamp', 'Swamp', ...(viaTreasure ? [] : ['Swamp'])] }, {}], { step: 'main1' });
+    const pal = find(s, 'Forsworn Paladin');
+    s.objs[pal].since = -1;
+    for (const re of [/Treasure/, /\+2/]) {
+      s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === pal && re.test(a.label)));
+      while (s.decision) s = answerDefault(s);
+      for (let i = 0; i < 10 && s.stack.length; i++) s = s.decision ? answerDefault(s) : passRound(s);
+    }
+    assert.equal(hasKw(ch(s, s.objs[pal]), 'Deathtouch'), viaTreasure);
+  }
+});
