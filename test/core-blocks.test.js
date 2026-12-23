@@ -10316,3 +10316,24 @@ test('DealDamage CardChoices/PlayerChoices (Comet, Stellar Pup on 4 or 5): a cre
   }
   assert.ok(done, 'some seed rolls a 4 or 5');
 });
+
+test('defined:Top_N_OfLibrary (Sauron\'s Ransom): an opponent splits the top four, you take one pile', () => {
+  let s = table([{ hand: ["Sauron's Ransom"], battlefield: ['Island', 'Island', 'Swamp', 'Swamp'], library: ['Memnite', 'Grizzly Bears', 'Hill Giant', 'Llanowar Elves', 'Island', 'Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const p = s.players[0];
+  assert.equal(p.hand.length + p.graveyard.length - 1, 4, 'the four cards went to hand or graveyard');
+  assert.equal(p.library.length, 2);
+});
+
+test('defined:OppNonTriggeredDefender (Shredder, Shadow Master): a token copy attacks each other opponent, sacrificed after combat', () => {
+  let s = table([{ battlefield: ['Shredder, Shadow Master'] }, {}, {}, {}], { step: 'begincombat' });
+  const sh = find(s, 'Shredder, Shadow Master'); s.objs[sh].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: sh, target: 'p1' }]);
+  for (let i = 0; i < 6 && s.turn.step === 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(Object.values(s.combat.attackers).map(a => a.target).sort(), ['p1', 'p2', 'p3']);
+  for (let i = 0; i < 40 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(new Set(s.players.slice(1).map(p => p.life)).size, 1, 'each opponent was hit the same way');
+  assert.deepEqual(s.battlefield, [sh]);
+});
