@@ -9983,3 +9983,10 @@ test('repl:GameLoss ValidLoseReason$ LifeReachedZero (Transcendence): no loss fo
   s = passRound(s);
   assert.equal(s.players[0].lost, true);
 });
+
+test('fuzz 124: Inquisitor Eisenhorn, the first drawn card already discarded by the same effect: no error (Faithless Looting)', () => {
+  let s = table([{ hand: ['Faithless Looting'], battlefield: ['Inquisitor Eisenhorn', 'Mountain'], library: ['Lightning Bolt', 'Forest', 'Forest'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Faithless Looting', 'hand')));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.ok(!s.log.some(l => l.startsWith('Nicht automatisch')), s.log.filter(l => l.startsWith('Nicht automatisch')).join('; '));
+});

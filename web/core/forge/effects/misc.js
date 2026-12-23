@@ -8,7 +8,7 @@ import { createTokens, addCounters, removeCounters, addPoison, playerRef, isPlay
 import { ask, Illegal, BadAnswer } from '../../ask.js';
 import { ch, is, hasKw, log, newObj, opponents, living, apnap, nextSeat, seatInDirection, STEPS, thisTurn } from '../../state.js';
 import { leave } from '../../sba.js';
-import { phaseOut, phaseInObj, removeFromCombat, move, vanish, current, hooks as zoneHooks } from '../../zones.js';
+import { phaseOut, phaseInObj, removeFromCombat, move, vanish, current, obj, hooks as zoneHooks } from '../../zones.js';
 import { enterAttacking, attackTargets } from '../../combat.js';
 import { modOf, tapSick, playerStatics, endEffects, activeStatics } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
@@ -551,13 +551,13 @@ effect('Reveal', ['Defined', 'RevealValid', 'RevealDefined', 'RevealAllValid', '
     if (!hand.length) continue;
     let shown;
     if (p.Random) { const left = [...ok]; shown = Array.from({ length: Math.min(n, left.length) }, () => left.splice(int(s, left.length), 1)[0]); }
-    else if (p.RevealDefined) shown = defined(s, sa, p.RevealDefined).filter(r => !isPlayerRef(r));
+    else if (p.RevealDefined) shown = defined(s, sa, p.RevealDefined).filter(r => !isPlayerRef(r) && obj(s, r)); // fuzz 124: the drawn card may already be gone (Inquisitor Eisenhorn)
     else if (p.RevealAllValid) shown = hand.filter(id => valid(s, id, p.RevealAllValid, sa));
     else {
       const max = p.AnyNumber ? ok.length : Math.min(n, ok.length), min = p.AnyNumber || p.Optional ? 0 : max;
       shown = max ? ask(s, { seat, kind: 'choose', prompt: p.RevealTitle || 'Karte(n) aufdecken', options: ok, min, max, default: ok.slice(0, max) }) : [];
     }
-    log(s, `${s.players[seat].name} zeigt: ${shown.map(id => ch(s, s.objs[id]).name).join(', ') || '(nichts)'}`);
+    log(s, `${s.players[seat].name} zeigt: ${shown.map(id => ch(s, obj(s, id)).name).join(', ') || '(nichts)'}`);
     if (p.RememberRevealed) sa.remembered.push(...shown);
   }
 });
