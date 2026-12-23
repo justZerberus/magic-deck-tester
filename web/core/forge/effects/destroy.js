@@ -36,7 +36,7 @@ effect('Regenerate', ['Defined', 'RegenerationAbility'], (s, sa, p) => {
 });
 effect('RegenerateAll', ['ValidCards'], (s, sa, p) => shield(s, allValid(s, sa, p)));
 
-effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional', 'Exploit', 'ChangeNum', 'StrictAmount', 'SacEachValid', 'Destroy', 'Mandatory'], (s, sa, p) => {
+effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional', 'Exploit', 'ChangeNum', 'StrictAmount', 'SacEachValid', 'Destroy', 'Mandatory', 'Mode'], (s, sa, p) => { // Mode$ TgtChoose: each player chooses their own (the default)
   const n = amount(s, sa, p.Amount ?? p.ChangeNum ?? 1), out = []; // ChangeNum$: Forge's older spelling of Amount$ (Glacial Chasm)
   const may = seat => !p.Optional || ask(s, { seat, kind: 'yesno', prompt: `${p.SacMessage || p.SacValid || 'Diese Karte'} opfern?`, default: true });
   if ((p.SacValid || 'Self') === 'Self' || p.SacValid === 'Card.Self') {

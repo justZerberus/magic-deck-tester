@@ -9452,3 +9452,16 @@ test('Pump RandomKeyword: Blitzwing, Adaptive Assailant gains flying or indestru
   const kws = ch(s, s.objs[id]).keywords.filter(k => k === 'Flying' || k === 'Indestructible');
   assert.equal(kws.length, 1);
 });
+
+test('Counter DestroyPermanent: Green Slime (flash) counters the Rod of Ruin ability and destroys the Rod', () => {
+  let s = table([{ hand: ['Green Slime'], battlefield: [...lands('Forest', 3)] }, { battlefield: ['Rod of Ruin', ...lands('Mountain', 3)] }], { step: 'main1', active: 1 });
+  const rod = find(s, 'Rod of Ruin');
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'activate' && a.id === rod));
+  if (s.decision?.ask.kind === 'choose') s = answer(s, ['p0']);
+  while (s.decision) s = answerDefault(s);
+  s = pass(s);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Green Slime', 'hand') });
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.players[0].life, 40, 'the ability was countered');
+  assert.ok(s.players[1].graveyard.some(id => ch(s, s.objs[id]).name === 'Rod of Ruin'));
+});
