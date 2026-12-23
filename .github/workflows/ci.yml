@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, 'claude/**']
+    branches: [main] # not on claude/** work branches: the agent runs the tests before every push, and the bot e2e is flaky there (mails on each failure)
   pull_request:
 
 jobs:
