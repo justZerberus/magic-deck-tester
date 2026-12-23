@@ -33,7 +33,7 @@ function prop(p, types) {
 }
 
 export function validFeats(v, types, out) {
-  for (const alt of v.split(/[,&]/)) {
+  for (const alt of v.replace(/~/g, '+').split(/[,&]/)) { // '~' is '+' inside a nested Valid ("IsTargeting Valid Permanent.YouCtrl~Other", Orvar)
     const parts = alt.trim().split(/[.+]/), head = parts[0];
     if (head === 'Player' || head === 'Opponent' || head === 'You') { // players: split once after the type, then by '+' (eval.js splitValid); "controlsLegendary.Creature_EQ0" checks its own Valid
       for (const p of alt.trim().slice(head.length + 1).split('+').filter(Boolean)) {

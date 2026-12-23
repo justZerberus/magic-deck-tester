@@ -9686,3 +9686,15 @@ test('CanAttackIfHaste (Instill Energy) and withProtection (Akroma, Vision of Ix
   assert.equal(canAttack(s, s.objs[bears]), true);
   assert.deepEqual([valid(s, knight, 'Creature.withProtection', { ctrl: 0 }), valid(s, bears, 'Creature.withProtection', { ctrl: 0 })], [true, false]);
 });
+
+test("Nested Valid with '~' (Orvar, the All-Form): a spell targeting another permanent you control", () => {
+  const run = target => {
+    let s = table([{ hand: ['Giant Growth'], battlefield: ['Orvar, the All-Form', 'Grizzly Bears', 'Forest'] }, {}], { step: 'main1' });
+    const orvar = find(s, 'Orvar, the All-Form');
+    s = act(s, 0, { type: 'cast', id: find(s, 'Giant Growth', 'hand') });
+    s = answer(s, [find(s, target)]);
+    while (s.decision) s = answerDefault(s);
+    return s.stack.some(id => s.objs[id].ability && s.objs[id].src === orvar); // "whenever you cast an instant or sorcery spell, if it targets one or more other permanents you control"
+  };
+  assert.deepEqual([run('Grizzly Bears'), run('Orvar, the All-Form')], [true, false]);
+});
