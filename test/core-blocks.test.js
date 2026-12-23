@@ -9611,3 +9611,16 @@ test('Panharmonicon ValidSource/ValidTarget/CombatDamage: with Felix Five-Boots,
   };
   assert.deepEqual([drawn(false), drawn(true)], [1, 2]);
 });
+
+test("FlipCoinDoubler: with Krark's Thumb, two coins are flipped and the player keeps one (asked when they differ); without it, never asked", () => {
+  const run = (thumb, seed) => {
+    let s = table([{ hand: ['Stitch in Time'], battlefield: [...(thumb ? ["Krark's Thumb"] : []), ...lands('Island', 2), 'Mountain'] }, {}], { step: 'main1', seed });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Stitch in Time', 'hand') });
+    let asked = 0;
+    for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? (/Münzen/.test(s.decision.ask.prompt) ? (asked++, answer(s, true)) : answerDefault(s)) : passRound(s);
+    return asked;
+  };
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+  assert.ok(seeds.some(x => run(true, x) === 1));
+  assert.ok(seeds.every(x => run(false, x) === 0));
+});

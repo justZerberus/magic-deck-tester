@@ -10,7 +10,7 @@ import { ch, is, hasKw, log, newObj, opponents, living, apnap, nextSeat, seatInD
 import { leave } from '../../sba.js';
 import { phaseOut, phaseInObj, removeFromCombat, move, vanish, current, hooks as zoneHooks } from '../../zones.js';
 import { enterAttacking, attackTargets } from '../../combat.js';
-import { modOf, tapSick, playerStatics, endEffects } from '../../statics.js';
+import { modOf, tapSick, playerStatics, endEffects, activeStatics } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
 import { int } from '../../rng.js';
 import { support } from '../registry.js';
@@ -388,6 +388,7 @@ function votesOf(s, seat) {
 }
 support('static:CantBeCopied', 'static:CantBeCopied.ValidCard', 'static:CantBeCopied.EffectZone'); // CopySpellAbility: a spell that says so of itself
 support('static:Continuous.AdditionalVote', 'static:Continuous.AdditionalOptionalVote', 'static:Continuous.AdditionalVillainousChoice');
+support('static:FlipCoinDoubler', 'static:FlipCoinDoubler.ValidPlayer'); // Krark's Thumb: FlipCoin
 
 // 701.38a: each player votes, starting with you and proceeding in turn order (Will of the Council, Council's dilemma)
 effect('Vote', ['Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility'], (s, sa, p) => {
@@ -624,8 +625,12 @@ effect('FlipCoin', ['Flipper', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbil
   const flippers = p.Flipper ? defined(s, sa, p.Flipper).filter(isPlayerRef).map(seatOf) : [sa.ctrl], n = amount(s, sa, p.Amount ?? 1);
   for (const seat of flippers) {
     let wins = 0, losses = 0;
+    // Krark's Thumb (614.1a): "instead flip two coins and ignore one"; each more Thumb doubles again
+    const coins = 2 ** activeStatics(s, 'FlipCoinDoubler').filter(({ st, sa: x }) => !st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, x)).length;
     for (let i = 0; i < n || (p.FlipUntilYouLose && !losses); i++) { // "flip until you lose a flip"
-      const won = int(s, 2) === 0;
+      const flips = Array.from({ length: coins }, () => int(s, 2) === 0);
+      const won = flips.every(x => x === flips[0]) ? flips[0]
+        : ask(s, { seat, kind: 'yesno', prompt: `${coins} Münzen: ${p.NoCall ? 'Kopf' : 'gewonnenen Wurf'} behalten? (sonst ${p.NoCall ? 'Zahl' : 'verlorenen'})`, default: true });
       if (won) wins++; else losses++;
       s.events.push({ type: 'FlippedCoin', player: seat, result: p.NoCall ? (won ? 'Heads' : 'Tails') : won ? 'Win' : 'Lose' }); // 705.2: no call, nobody wins
     }
