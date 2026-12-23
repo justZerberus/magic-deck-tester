@@ -1348,6 +1348,12 @@ function payable(s, seat, parts, src, spell) {
   for (const x of parts) {
     switch (x.kind) {
       case 'mana': break;
+      case 'Mana': { // "exile a creature card from your graveyard and pay its mana cost" (Back from the Brink); "pay enchanted creature's mana cost" (Merseine)
+        const ex = parts.find(y => y.kind === 'ExileFromGrave'), costOf = id => [{ kind: 'mana', syms: ch(s, s.objs[id]).cost || [] }], ref = String(x.n).split('\\')[1];
+        if (ref === 'Exiled' ? !ex || !costChoices(s, seat, ex, me).some(id => payable(s, seat, costOf(id), src, spell)) : ref === 'EnchantedCost' ? o?.attachedTo == null || !payable(s, seat, costOf(o.attachedTo), src, spell) : true) return false;
+        if (ref !== 'Exiled' && ref !== 'EnchantedCost') return false;
+        break;
+      }
       case 'T': if (!o || o.tapped || tapSick(s, o)) return false; break; // 302.6
       case 'XMin1': if (xMax(s, seat, parts, src, spell) < 1) return false; break; // 107.3: X must be at least 1
       case 'Q': if (!o || !o.tapped || tapSick(s, o)) return false; break;
@@ -1438,12 +1444,17 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   }
   const o = src != null ? s.objs[src] : null;
   for (const part of parts) {
-    const n = typeof part.n === 'number' || part.kind === 'Unattach' ? part.n : part.n === 'All' && part.kind === 'SubCounter' ? o?.counters?.[part.counter] || 0 : part.n === 'All' ? costChoices(s, seat, part, src ?? spell).length : amount(s, sa, part.n); // "sacrifice all creatures you control" (Soulblast)
+    const n = typeof part.n === 'number' || part.kind === 'Unattach' || part.kind === 'Mana' ? part.n : part.n === 'All' && part.kind === 'SubCounter' ? o?.counters?.[part.counter] || 0 : part.n === 'All' ? costChoices(s, seat, part, src ?? spell).length : amount(s, sa, part.n); // "sacrifice all creatures you control" (Soulblast)
     switch (part.kind) {
       case 'T': tap(s, o.id); break;
       case 'Q': untap(s, o.id); break;
       case 'PayLife': loseLife(s, seat, n); break; // 119.4
       case 'AddMana': for (let i = 0; i < n; i++) s.players[seat].pool[part.valid]++; break; // "cumulative upkeep — add {R}" (Braid of Fire)
+      case 'Mana': { // the mana cost of the card just exiled for this cost, or of the enchanted creature; paid after the other parts; shortcut: an unpayable card can still be picked (the action is then refused), filter the choice if it confuses players
+        const of = String(part.n).endsWith('\\Exiled') ? obj(s, (sa?.exiled || []).at(-1)) : s.objs[o?.attachedTo], syms = (of && ch(s, of).cost) || [];
+        if (syms.length) payMana(s, seat, convertMana(s, seat, payCtx(src, spell, parts), syms), [], label, payCtx(src, spell, parts));
+        break;
+      }
       case 'DamageYou': dealDamage(s, src ?? spell ?? sa?.src, playerRef(seat), n); break; // "this deals N damage to you" as a cost
       case 'Blight': { // 701.68a: blight N = put N -1/-1 counters on a creature you control
         const opts = costChoices(s, seat, part, src ?? spell);

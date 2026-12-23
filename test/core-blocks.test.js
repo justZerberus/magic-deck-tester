@@ -8961,3 +8961,16 @@ test('ImmediateTrigger Announce NumTimes: Intrepid Adversary pays {1}{W} any num
   const ia = find(s, 'Intrepid Adversary');
   assert.deepEqual([s.objs[ia].counters.VALOR, ch(s, s.objs[find(s, 'Grizzly Bears')]).p], [2, 4]);
 });
+
+test("cost Mana<0\\Exiled>: Back from the Brink exiles a creature card and pays its mana cost for a token copy", () => {
+  let s = table([{ battlefield: ['Back from the Brink', 'Forest', 'Forest'], graveyard: ['Grizzly Bears', 'Hill Giant'] }, {}], { step: 'main1' });
+  const acts = legalActions(s, 0).filter(a => a.type === 'activate' && a.id === find(s, 'Back from the Brink'));
+  assert.equal(acts.length, 1, 'payable: Bears cost {1}{G}');
+  s = act(s, 0, acts[0]);
+  for (let i = 0; i < 4 && s.decision; i++) s = s.decision.ask.kind === 'choose' ? answer(s, [find(s, 'Grizzly Bears', 'graveyard')]) : answerDefault(s);
+  assert.ok(s.battlefield.every(id => s.objs[id].def !== 'forest' || s.objs[id].tapped), 'both Forests paid the Bears\' cost');
+  s = drain(s);
+  assert.ok(s.battlefield.some(id => s.objs[id].token && ch(s, s.objs[id]).name === 'Grizzly Bears'));
+  const t = table([{ battlefield: ['Back from the Brink', 'Forest'], graveyard: ['Hill Giant'] }, {}], { step: 'main1' });
+  assert.ok(!legalActions(t, 0).some(a => a.type === 'activate' && a.id === find(t, 'Back from the Brink') && !a.manual), "Hill Giant's {3}{R} can't be paid");
+});
