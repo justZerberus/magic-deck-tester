@@ -243,7 +243,10 @@ mode('RingTemptsYou', ['ValidCard', 'ValidPlayer'], 'RingTemptsYou', (s, t, ev, 
 mode('Connives', ['ValidCard'], 'Connives', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('Explores', ['ValidCard', 'ValidExplored'], 'Explores', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.ValidExplored || (ev.explored != null && v(s, ev.explored, t.ValidExplored, ctx)))
   ? { Card: [ev.card], Explored: ev.explored != null ? [ev.explored] : [], Player: [playerRef(ev.player)] } : null));
-mode('Discarded', ['ValidCard', 'ValidPlayer'], 'Discarded', (s, t, ev, ctx) => (v(s, ev.id, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id], Player: [playerRef(ev.player)] } : null));
+mode('Discarded', ['ValidCard', 'ValidPlayer', 'ValidCause'], 'Discarded', (s, t, ev, ctx) => {
+  if (t.ValidCause && (t.ValidCause !== 'SpellAbility.OppCtrl' ? (() => { throw new Error(`ValidCause nicht unterstützt: ${t.ValidCause}`); })() : ev.by == null || ev.by === ctx.ctrl)) return null; // "when a spell or ability an opponent controls causes you to discard this card" (Orvar)
+  return v(s, ev.id, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id], Player: [playerRef(ev.player)] } : null;
+});
 mode('DiscardedAll', ['ValidPlayer', 'ValidCard'], 'DiscardedAll', (s, t, ev, ctx) => {
   const ids = v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? ev.cards.filter(id => v(s, id, t.ValidCard, ctx)) : [];
   return ids.length ? { Cards: ids, Amount: ids.length, Player: [playerRef(ev.player)] } : null;
@@ -333,7 +336,8 @@ export function triggersOf(s, o) {
 export const conditionHolds = (s, t, sa) => conditionsHold(s, sa, t);
 
 /** Zones a trigger works from: TriggerZones$, else the battlefield; "when you cast this spell" works on the stack (601.2i). */
-const homeZones = t => (t.TriggerZones || t.ActiveZones ? zonesOf(t.TriggerZones || t.ActiveZones) : /^SpellCast/.test(t.Mode) && /Card\.Self/.test(t.ValidCard || '') ? ['stack'] : ['battlefield']);
+const homeZones = t => (t.TriggerZones || t.ActiveZones ? zonesOf(t.TriggerZones || t.ActiveZones) : /^SpellCast/.test(t.Mode) && /Card\.Self/.test(t.ValidCard || '') ? ['stack']
+  : t.Mode === 'Discarded' && t.ValidCard === 'Card.Self' ? ['graveyard', 'exile'] : ['battlefield']); // "when you discard this card": seen where it went (madness: exile; Metrognome)
 
 /** Objects whose triggers can see the current events: battlefield, objects that just left it (LKI), other zones on request. */
 function candidates(s) {

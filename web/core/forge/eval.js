@@ -1,6 +1,6 @@
 // Evaluating Forge expressions against the game state: Valid$ filters (CardProperty.java), Defined$ references,
 // amounts (SVar "Count$…", AbilityUtils.calculateAmount). sa = the running spell/ability (see ability.js).
-import { ch, is, hasKw, opponents, living, isCommander, thisTurn } from '../state.js';
+import { ch, is, hasKw, opponents, living, isCommander, thisTurn, sick } from '../state.js';
 import { obj, current } from '../zones.js';
 import { inPhases } from '../triggers.js';
 import { isPlayerRef, seatOf, playerRef } from '../ops.js';
@@ -84,6 +84,8 @@ const PROPS = {
   YouCtrl: (s, o, c, sa) => o.ctrl === sa.ctrl,
   attackedThisTurn: (s, o) => (thisTurn(s).attacked || []).some(([id]) => id === o.id),
   YourTeamCtrl: (s, o, c, sa) => o.ctrl === sa.ctrl, // 810: no teams in Commander
+  firstTurnControlled: (s, o) => o.zone === 'battlefield' && sick(s, o), // not controlled continuously since the controller's most recent turn began (302.6; Total War)
+  ActivePlayerCtrl: (s, o) => o.ctrl === s.turn.active, // "creature the active player controls" (Delirium, Total War)
   OppCtrl: (s, o, c, sa) => o.ctrl !== sa.ctrl,
   YouOwn: (s, o, c, sa) => o.owner === sa.ctrl,
   YouDontOwn: (s, o, c, sa) => o.owner !== sa.ctrl,

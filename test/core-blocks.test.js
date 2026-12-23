@@ -8461,3 +8461,34 @@ test('activatable checks a target-dependent reduction: Ghostfire Blade with 2 ma
   };
   assert.deepEqual([offered(['Grizzly Bears']), offered(['Ornithopter'])], [false, true]);
 });
+
+test('ChangeZoneAll ExileFaceDown: Memory Jar exiles hands face down, returns them at the end step', () => {
+  let s = table([{ battlefield: ['Memory Jar'], hand: ['Grizzly Bears'], library: lands('Island', 10) }, { hand: ['Hill Giant'], library: lands('Forest', 10) }], { step: 'main1' });
+  s = act(s, 0, { type: 'activate', id: find(s, 'Memory Jar'), ab: 'A0' });
+  while (s.stack.length) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([s.players[0].hand.length, s.players[1].hand.length], [7, 7]);
+  assert.ok(s.exile.length === 2 && s.exile.every(id => s.objs[id].hidden), 'face down in exile');
+  for (let i = 0; i < 20 && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.players[0].hand.map(id => ch(s, s.objs[id]).name), ['Grizzly Bears']);
+  assert.deepEqual(s.players[1].hand.map(id => ch(s, s.objs[id]).name), ['Hill Giant']);
+});
+
+test('ActivePlayerCtrl, firstTurnControlled: Total War destroys the untapped creatures that did not attack, except new ones', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves', 'Wall of Wood'] }, { battlefield: ['Total War'] }], { step: 'main1' });
+  const [gb, hg, le] = ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves'].map(n => find(s, n));
+  s.objs[le].since = s.turn.n; // came under control this turn
+  for (let i = 0; i < 20 && s.turn.step !== 'blockers'; i++) s = s.decision?.ask.kind === 'attackers' ? answer(s, [{ id: gb, target: 'p1' }]) : s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(['Grizzly Bears', 'Hill Giant', 'Llanowar Elves', 'Wall of Wood'].map(n => s.battlefield.some(id => ch(s, s.objs[id]).name === n)), [true, false, true, true]);
+  assert.ok(hg);
+});
+
+test('Discarded ValidCause SpellAbility.OppCtrl: Metrognome makes Gnomes only when an opponent makes you discard it', () => {
+  const gnomes = (caster) => {
+    let s = table([{ hand: ['Metrognome', 'Mind Rot'], battlefield: lands('Swamp', 3) }, { hand: ['Mind Rot'], battlefield: lands('Swamp', 3) }], { step: 'main1', active: caster });
+    s = act(s, caster, { type: 'cast', id: find(s, 'Mind Rot', 'hand') && s.players[caster].hand.find(id => ch(s, s.objs[id]).name === 'Mind Rot') });
+    for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'target' || s.decision.ask.kind === 'choose' && s.decision.ask.options.includes('p0') ? answer(s, ['p0']) : answerDefault(s)) : pass(s);
+    return s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === 0).length;
+  };
+  assert.equal(gnomes(1), 4);
+  assert.equal(gnomes(0), 0);
+});
