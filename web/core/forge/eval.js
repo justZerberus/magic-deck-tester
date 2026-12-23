@@ -108,6 +108,8 @@ const PROPS = {
   TopGraveyard: (s, o) => o.zone === 'graveyard' && s.players[o.owner].graveyard.at(-1) === o.id, // "the top card of your graveyard"
   TopGraveyardCreature: (s, o) => o.zone === 'graveyard' && s.players[o.owner].graveyard.findLast(id => is(ch(s, s.objs[id]), 'Creature')) === o.id, // the newest creature card (graveyards keep their order here; last is the top)
   TopLibrary: (s, o) => o.zone === 'library' && s.players[o.owner].library[0] === o.id,
+  BottomLibrary: (s, o) => o.zone === 'library' && s.players[o.owner].library.at(-1) === o.id, // "all but the bottom card" (Jace, Reality Sculptor)
+  DiscardedThisTurn: (s, o) => o.discarded != null && o.discarded === s.turn?.n && o.zone === 'graveyard', // "the cards you discarded this turn" (Shadow of the Grave)
   Historic: (s, o, c) => c.supertypes.includes('Legendary') || c.types.includes('Artifact') || c.subtypes.includes('Saga'), // 700.6
   ControlledBy: (s, o, c, sa, arg) => controllers(s, sa, arg).includes(o.ctrl),
   OwnedBy: (s, o, c, sa, arg) => valid(s, playerRef(o.owner), arg, sa), // "Card.OwnedBy Opponent.!Active"

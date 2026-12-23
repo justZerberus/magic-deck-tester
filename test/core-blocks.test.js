@@ -10903,3 +10903,13 @@ test('small props: Remembered$DifferentCardManaCost (Atemsis), Count$CardBasePow
   (s.objs[curie].chosen ||= {}).type = 'Nonland';
   assert.deepEqual([bears, s.players[0].hand[0]].map(id => valid(s, id, 'Card.ChosenType', sa)), [true, true]);
 });
+
+test('BottomLibrary (Jace, Reality Sculptor) and DiscardedThisTurn (Shadow of the Grave)', () => {
+  let s = table([{ hand: ['Shadow of the Grave', 'Memnite', 'Ornithopter'], battlefield: ['Swamp', 'Swamp'], graveyard: ['Hill Giant'], library: ['Island', 'Forest'] }, {}], { step: 'main1' });
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {}, chain: [] };
+  assert.deepEqual(s.players[0].library.map(id => valid(s, id, 'Card.BottomLibrary', sa)), [false, true]);
+  discard(s, find(s, 'Memnite', 'hand'));
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.deepEqual(s.players[0].hand.map(id => s.objs[id].def).sort(), ['memnite', 'ornithopter'], 'the Memnite comes back, not the Hill Giant');
+});
