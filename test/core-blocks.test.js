@@ -9482,3 +9482,13 @@ test('ThisTargetedPlayer$: Rush of Dread makes the target opponent lose half the
   const sa = { ctrl: 0, svars: {}, src: null, targets: { DBLoseLife: ['p1'] }, cur: 'DBLoseLife' };
   assert.equal(amount(s, sa, 'ThisTargetedPlayer$LifeTotal/HalfUp'), 4);
 });
+
+test('TimeTravel Amount$: The Tenth Doctor time travels three times (a permanent with 3 time counters loses all of them)', () => {
+  let s = table([{ battlefield: ['The Tenth Doctor', 'Grizzly Bears', ...lands('Mountain', 7)] }, {}], { step: 'main1' });
+  const doc = find(s, 'The Tenth Doctor'), bears = find(s, 'Grizzly Bears');
+  s.objs[bears].counters = { TIME: 3 };
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === doc));
+  let asked = 0;
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (/^Zeitreise/.test(s.decision.ask.prompt) ? (asked++, answer(s, [0])) : answerDefault(s)) : passRound(s);
+  assert.deepEqual([asked, s.objs[bears].counters.TIME || 0], [3, 0]);
+});

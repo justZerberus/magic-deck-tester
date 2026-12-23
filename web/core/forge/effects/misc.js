@@ -41,10 +41,10 @@ effect('AnimateAll', ['ValidCards', 'Defined', ...ANIMATE], (s, sa, p) => animat
 
 // --- Effect: an object in the command zone that carries static abilities (Forge "Effect") ----------------------------
 // ForgetOnMoved$: an object that moves is a new object (400.7), so remembered ids are forgotten by themselves; Name$/Stackable$: display only
-effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Abilities', 'OneOff', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable', 'ForgetOnCast', 'SetChosenNumber', 'ForgetCounter', 'EffectOwner', 'ImprintOnHost', 'ImprintCards', 'Defined', 'ForgetOnPhasedIn'], (s, sa, p) => { // ForgetOnPhasedIn$: shortcut: kept, enough when the object only phases in through this effect (Oubliette) // Defined$: names what the effect is about (Vines: Targeted); RememberObjects$ carries it, nothing else to do
+effect('Effect', ['RememberLKI', 'StaticAbilities', 'ReplacementEffects', 'Triggers', 'Abilities', 'OneOff', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable', 'ForgetOnCast', 'SetChosenNumber', 'ForgetCounter', 'EffectOwner', 'ImprintOnHost', 'ImprintCards', 'Defined', 'ForgetOnPhasedIn'], (s, sa, p) => { // ForgetOnPhasedIn$: shortcut: kept, enough when the object only phases in through this effect (Oubliette) // Defined$: names what the effect is about (Vines: Targeted); RememberObjects$ carries it, nothing else to do
   const list = k => (p[k] || '').split(',').map(x => svarParams(sa.svars[x.trim()])).filter(Boolean);
   const statics = list('StaticAbilities'), replacements = list('ReplacementEffects'), triggers = list('Triggers'); // statics.js, replace.js, triggers.js find these on the effect
-  const remembered = p.RememberObjects ? defined(s, sa, p.RememberObjects) : [], imprinted = p.ImprintCards ? defined(s, sa, p.ImprintCards).filter(r => !isPlayerRef(r)) : undefined; // the effect's own "Imprinted"
+  const remembered = [...(p.RememberObjects ? defined(s, sa, p.RememberObjects) : []), ...(p.RememberLKI ? defined(s, sa, p.RememberLKI) : [])], imprinted = p.ImprintCards ? defined(s, sa, p.ImprintCards).filter(r => !isPlayerRef(r)) : undefined; // the effect's own "Imprinted"
   const owners = p.EffectOwner ? defined(s, sa, p.EffectOwner).filter(isPlayerRef).map(seatOf) : [sa.ctrl]; // "each opponent gets an emblem": one effect per player, who controls it
   for (const seat of owners) {
     const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: seat, ctrl: seat, zone: 'command', effect: true, statics, replacements, triggers, remembered, ...(imprinted && { imprinted: [...imprinted] }),
@@ -527,7 +527,7 @@ effect('WinsGame', ['Defined'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) if (!s.players[seat].lost && !zoneHooks.cantWin?.(s, seat)) for (const o of living(s)) if (o !== seat && !s.over && !zoneHooks.cantLose?.(s, o)) leave(s, o, `${s.players[seat].name} gewinnt das Spiel`);
 });
 
-effect('RevealHand', ['Defined', 'Look', 'RememberRevealed'], (s, sa, p) => {
+effect('RevealHand', ['Defined', 'Look', 'RememberRevealed', 'ImprintRevealed'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     const hand = s.players[seat].hand;
     if (p.Look !== 'True') log(s, `${s.players[seat].name} zeigt: ${hand.map(id => ch(s, s.objs[id]).name).join(', ') || '(leer)'}`);
@@ -536,6 +536,7 @@ effect('RevealHand', ['Defined', 'Look', 'RememberRevealed'], (s, sa, p) => {
       ask(s, { seat: sa.ctrl, kind: 'look', prompt: `Hand von ${s.players[seat].name}`, options: [...hand], default: true });
     }
     if (p.RememberRevealed) sa.remembered.push(...hand);
+    if (p.ImprintRevealed === 'True' && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...hand);
   }
 });
 
@@ -617,7 +618,7 @@ effect('RollDice', ['Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'Result
 });
 
 /** 705: flip coins. Calling heads or tails is no real choice (either call wins half the time), so the engine draws win or loss directly (705.2). */
-effect('FlipCoin', ['Flipper', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'FlipUntilYouLose', 'RememberWinner', 'RememberLoser'], (s, sa, p) => {
+effect('FlipCoin', ['Flipper', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'FlipUntilYouLose', 'RememberWinner', 'RememberLoser', 'RememberNumber'], (s, sa, p) => {
   const flippers = p.Flipper ? defined(s, sa, p.Flipper).filter(isPlayerRef).map(seatOf) : [sa.ctrl], n = amount(s, sa, p.Amount ?? 1);
   for (const seat of flippers) {
     let wins = 0, losses = 0;
@@ -635,6 +636,7 @@ effect('FlipCoin', ['Flipper', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbil
       if (losses) runWith(s, sa, p.TailsSubAbility, p.Amount && 'X', losses);
       continue;
     }
+    if (p.RememberNumber) sa.rememberedNumber = p.RememberNumber === 'Wins' ? wins : losses; // "for each flip you won": Count$RememberedNumber
     if (wins) { if (p.RememberWinner) sa.remembered.push(playerRef(seat)); runWith(s, sa, p.WinSubAbility, 'Wins', wins); }
     if (losses) { if (p.RememberLoser) sa.remembered.push(playerRef(seat)); runWith(s, sa, p.LoseSubAbility, 'Losses', losses); }
   }
@@ -1005,12 +1007,12 @@ effect('ClassLevelUp', ['ClassLevelUp'], (s, sa, p) => { // 717.2a
 });
 effect('DayTime', ['Value'], (s, sa, p) => setDayTime(s, p.Value === 'Switch' ? 'Switch' : p.Value.toLowerCase())); // 732.1
 support('kw:Daybound', 'kw:Nightbound');
-effect('TargetOnly', ['ImprintCards'], (s, sa, p) => { // only chooses targets; its sub-abilities use them (ParentTarget)
+effect('TargetOnly', ['ImprintCards', 'Origin'], (s, sa, p) => { // Origin$: where the targets are (TgtZone$ chooses them) // only chooses targets; its sub-abilities use them (ParentTarget)
   if (p.ImprintCards && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...defined(s, sa, p.ImprintCards).filter(r => !isPlayerRef(r))); // Goblin Welder
 });
 
 /** 702.26: phase out (phaseOut in zones.js); they phase in during their controller's next untap step (502.1). */
-effect('Phases', ['Defined', 'AnyNumber', 'AllValid', 'WontPhaseInNormal', 'Tapped', 'PhaseInOrOut'], (s, sa, p) => {
+effect('Phases', ['Defined', 'AnyNumber', 'AllValid', 'WontPhaseInNormal', 'Tapped', 'PhaseInOrOut', 'RememberAffected'], (s, sa, p) => {
   if (p.PhaseInOrOut === 'True') { // Oubliette: what it phased out phases in (tapped), what is on the battlefield phases out
     for (const id of affectedObjects(s, sa, p)) if (s.objs[id]?.zone === 'phased') { phaseInObj(s, id); if (p.Tapped === 'True') s.objs[id].tapped = true; } else if (s.objs[id]?.zone === 'battlefield') phaseOut(s, id);
     return;
@@ -1019,6 +1021,7 @@ effect('Phases', ['Defined', 'AnyNumber', 'AllValid', 'WontPhaseInNormal', 'Tapp
   if (p.AnyNumber === 'True') ids = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Beliebig viele ausphasen', options: ids, min: 0, max: ids.length, default: ids });
   if (ids.length) log(s, `Phasen aus: ${ids.map(id => ch(s, s.objs[id]).name).join(', ')}`);
   for (const id of ids.filter(id => !ids.includes(s.objs[id].attachedTo))) { phaseOut(s, id); if (p.WontPhaseInNormal === 'True') s.objs[id].noPhaseIn = true; } // 702.26h: with what it's attached to, only indirectly
+  if (p.RememberAffected === 'True') sa.remembered.push(...ids);
 });
 
 support('mode:DoubleFaced', 'mode:Flip', 'setstate:Flip', 'setstate:Transform', 'setstate:TurnFaceDown', 'setstate:TurnFaceUp');
@@ -1103,11 +1106,12 @@ effect('Haunt', [], (s, sa) => {
 });
 
 /** 701.56a: time travel: for each permanent you control and each suspended card you own in exile with a time counter, add or remove one. */
-effect('TimeTravel', [], (s, sa) => {
+effect('TimeTravel', ['Amount'], (s, sa, p) => { for (let k = amount(s, sa, p.Amount ?? 1); k > 0; k--) timeTravel(s, sa); }); // "time travel, then time travel"
+function timeTravel(s, sa) {
   const ids = [...s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl), ...s.exile.filter(id => s.objs[id].owner === sa.ctrl && hasKw(ch(s, s.objs[id]), 'Suspend'))].filter(id => s.objs[id].counters?.TIME > 0);
   for (const id of ids) {
     const o = s.objs[id], closer = o.zone === 'exile' || o.impending; // suspended or impending: removing brings it closer
     const [i] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: `Zeitreise: ${ch(s, o).name} (${o.counters.TIME} Zeitmarken)`, options: [{ i: 0, label: 'Zeitmarke entfernen' }, { i: 1, label: 'Zeitmarke hinzufügen' }, { i: 2, label: 'Nichts' }], min: 1, max: 1, default: [closer ? 0 : 2] });
     if (i === 0) removeCounters(s, id, 'TIME', 1); else if (i === 1) addCounters(s, id, 'TIME', 1);
   }
-});
+}

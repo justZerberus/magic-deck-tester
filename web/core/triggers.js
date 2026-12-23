@@ -51,8 +51,8 @@ function mode(name, params, event, match) {
 const v = (s, ref, expr, ctx) => !expr || (ref != null && valid(s, ref, expr, ctx));
 const isRef = r => r != null;
 
-mode('ChangesZone', ['ValidCard', 'Origin', 'Destination', 'ExcludedDestinations'], 'ChangesZone', (s, t, ev, ctx) => {
-  if (!inZones(t.Origin, ev.origin) || !inZones(t.Destination, ev.destination) || (t.ExcludedDestinations && inZones(t.ExcludedDestinations, ev.destination))) return null; // "leaves the battlefield other than to the graveyard"
+mode('ChangesZone', ['ValidCard', 'Origin', 'Destination', 'ExcludedDestinations', 'ExcludedOrigins'], 'ChangesZone', (s, t, ev, ctx) => {
+  if (!inZones(t.Origin, ev.origin) || !inZones(t.Destination, ev.destination) || (t.ExcludedDestinations && inZones(t.ExcludedDestinations, ev.destination)) || (t.ExcludedOrigins && inZones(t.ExcludedOrigins, ev.origin))) return null; // "leaves the battlefield other than to the graveyard"
   const ref = ev.origin === 'battlefield' || ev.id == null ? ev.old : ev.id; // 603.10a: leaving objects as they last existed
   if (!v(s, ref, t.ValidCard, ctx)) return null;
   return { Card: [ev.id ?? ev.old], CardLKICopy: [ev.destination === 'battlefield' ? ref : ev.old ?? ev.id], NewCardLKICopy: [ev.id ?? ev.old], CardController: [playerRef(obj(s, ref)?.ctrl ?? 0)] };
