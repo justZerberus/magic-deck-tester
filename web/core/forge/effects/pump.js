@@ -4,13 +4,16 @@ import { amount, valid, chosenOf, defined } from '../eval.js';
 import { isPlayerRef, seatOf } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch, hasKw } from '../../state.js';
+import { int } from '../../rng.js';
 
 const COLOR_WORD = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
 /** KW$ with DefinedKW$ ChosenColor/ChosenType: "hexproof from that color", "landwalk of the chosen type". */
-const keywordsOf = (s, sa, p) => p.KW.split(/\s*&\s*/).flatMap(k => (p.DefinedKW === 'ChosenColor' ? k.replace(/ChosenColor/g, COLOR_WORD[chosenOf(s, sa).color] ?? 'ChosenColor')
+const keywordsOf = (s, sa, p) => atRandom(s, p, p.KW.split(/\s*&\s*/).flatMap(k => (p.DefinedKW === 'ChosenColor' ? k.replace(/ChosenColor/g, COLOR_WORD[chosenOf(s, sa).color] ?? 'ChosenColor')
   : p.DefinedKW === 'ChosenType' ? k.replace(/ChosenType/g, chosenOf(s, sa).type ?? 'ChosenType')
   : p.DefinedKW && /PlayerUID_ChosenPlayerUID/.test(k) ? defined(s, sa, p.DefinedKW).filter(isPlayerRef).map(r => k.replace('PlayerUID_ChosenPlayerUID', r).replace('ChosenPlayerName', s.players[seatOf(r)].name)) // "protection from each of those opponents" (702.16i)
-  : k));
+  : k)));
+/** RandomKeyword$: "gains one of those at random" (seeded); RandomKWNum$ of them, all different. */
+const atRandom = (s, p, kws) => { if (p.RandomKeyword !== 'True') return kws; const pool = [...kws]; return Array.from({ length: Math.min(+(p.RandomKWNum || 1), pool.length) }, () => pool.splice(int(s, pool.length), 1)[0]); };
 
 function pump(s, sa, p, ids) {
   const zone = (p.PumpZone || 'Battlefield').toLowerCase();
@@ -27,7 +30,7 @@ function pump(s, sa, p, ids) {
   atEOT(s, sa, p.AtEOT, ids);
 }
 
-effect('Pump', ['NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'ReplaceDyingDefined', 'RememberPumped'], (s, sa, p) => {
+effect('Pump', ['NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'ReplaceDyingDefined', 'RememberPumped', 'RandomKeyword', 'RandomKWNum'], (s, sa, p) => {
   const players = affectedPlayers(s, sa, p, 'Self'); // "you gain protection from everything": keywords of players (statics.js playerKeywords)
   if (players.length && p.KW) s.effects.push({ ts: s.ts++, ids: [], players, mod: { AddKeyword: keywordsOf(s, sa, p) }, ...lasting(s, sa, p.Duration) });
   const pumped = affectedObjects(s, sa, p);

@@ -9443,3 +9443,12 @@ test('More Than Meets the Eye (702.162a) and Living metal (702.161a): Goldbug ca
   s.turn.active = 1;
   assert.equal(ch(s, s.objs[id]).types.includes('Creature'), false);
 });
+
+test('Pump RandomKeyword: Blitzwing, Adaptive Assailant gains flying or indestructible at random at the beginning of combat', () => {
+  let s = table([{ battlefield: ['Blitzwing, Cruel Tormentor'] }, {}], { step: 'main1' });
+  const id = find(s, 'Blitzwing, Cruel Tormentor');
+  s.objs[id].face = 1;
+  for (let i = 0; i < 12 && s.turn.step !== 'declareAttackers' && s.decision?.ask.kind !== 'attackers'; i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const kws = ch(s, s.objs[id]).keywords.filter(k => k === 'Flying' || k === 'Indestructible');
+  assert.equal(kws.length, 1);
+});
