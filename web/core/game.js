@@ -1341,7 +1341,7 @@ hooks.canPayUnless = (s, seat, costStr, sa) => !s.players[seat].lost && canPay(s
 hooks.payUnless = (s, seat, costStr, sa, p) => {
   if (s.players[seat].lost) return false;
   const str = unlessStr(s, sa, costStr);
-  const parts = parseCost(str).map(x => ({ ...x, trig: sa.trig })); // "tapXType<1/Card.TriggeredCard/that card>" (Charismatic Conqueror)
+  const parts = parseCost(str).map(x => ({ ...x, trig: sa.trig, host: sa.src })); // "tapXType<1/Card.TriggeredCard/that card>" (Charismatic Conqueror); host: "exile this spell" (Dragon's Approach)
   if (!canPay(s, seat, parts, null)) return false;
   const what = p.SpellDescription || p.StackDescription || (p.ETB ? 'kommt getappt ins Spiel' : apiOf(p));
   const shown = costLabel(str);
@@ -1388,7 +1388,7 @@ function payable(s, seat, parts, src, spell) {
       case 'Crew': case 'Saddle': if (crewPower(s, seat, src, costChoices(s, seat, x, me)) < num(x.n)) return false; break; // 702.122a, 702.171a
       case 'ExileFromGrave': case 'PutCardToLibFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'PutCardToLibFromHand': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
-      case 'ExileCtrlOrGrave': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
+      case 'ExileCtrlOrGrave': case 'ExileFromStack': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'ExileAnyGrave': case 'ExiledMoveToGrave': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
       case 'Blight': if (!costChoices(s, seat, x, me).length) return false; break;
@@ -1440,6 +1440,7 @@ function costChoices(s, seat, x, src) {
   if (x.kind === 'tapXType') return s.battlefield.filter(id => s.objs[id].ctrl === seat && !s.objs[id].tapped && valid(s, id, v, sa));
   if (x.kind === 'Crew' || x.kind === 'Saddle') return s.battlefield.filter(id => id !== src && s.objs[id].ctrl === seat && !s.objs[id].tapped && is(ch(s, s.objs[id]), 'Creature')); // summoning sick ones too (702.122c)
   if (x.kind === 'ExileFromGrave' || x.kind === 'PutCardToLibFromGrave') return s.players[seat].graveyard.filter(id => id !== src && valid(s, id, v, sa));
+  if (x.kind === 'ExileFromStack') return s.stack.filter(id => !s.objs[id].ability && s.objs[id].ctrl === seat && valid(s, id, v, { ...sa, src: x.host ?? src })); // a spell (not an ability); Card.Self: the resolving spell (Dragon's Approach)
   if (x.kind === 'ExileCtrlOrGrave') return [...s.battlefield.filter(id => s.objs[id].ctrl === seat), ...s.players[seat].graveyard].filter(id => id !== src && valid(s, id, v, sa)); // 702.167b: a permanent of that type or such a card
   if (x.kind === 'ExileAnyGrave') return s.players.flatMap(pl => pl.graveyard).filter(id => valid(s, id, v, sa)); // "exile it" (Academy Rector): from any graveyard
   if (x.kind === 'ExiledMoveToGrave') return s.exile.filter(id => valid(s, id, v, sa)); // "put a card an opponent owns from exile into that player's graveyard"
@@ -1539,7 +1540,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         if (part.kind === 'Crew') s.events.push({ type: 'Crewed', vehicle: src, crew: pick });
         break;
       }
-      case 'Sac': case 'Exile': case 'Return': case 'Discard': case 'tapXType': case 'untapYType': case 'ExileFromHand': case 'Reveal': case 'ExileFromGrave': case 'ExileAnyGrave': case 'ExiledMoveToGrave': case 'ExileCtrlOrGrave': case 'PutCardToLibFromGrave': case 'PutCardToLibFromHand': {
+      case 'Sac': case 'Exile': case 'Return': case 'Discard': case 'tapXType': case 'untapYType': case 'ExileFromHand': case 'Reveal': case 'ExileFromGrave': case 'ExileAnyGrave': case 'ExiledMoveToGrave': case 'ExileCtrlOrGrave': case 'PutCardToLibFromGrave': case 'PutCardToLibFromHand': case 'ExileFromStack': {
         let ids;
         if (part.self) ids = [o.id];
         else if (part.valid === 'Hand') ids = [...s.players[seat].hand];
@@ -1550,7 +1551,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         }
         for (const id of ids) {
           if (part.kind === 'Sac') { sacrifice(s, id); if (sa) (sa.sacrificed ||= []).push(id); } // old id stays readable via LKI
-          else if (part.kind === 'Exile' || part.kind === 'ExileFromHand' || part.kind === 'ExileFromGrave' || part.kind === 'ExileAnyGrave' || part.kind === 'ExileCtrlOrGrave') { move(s, id, 'exile'); if (sa) (sa.exiled ||= []).push(id); } // "the exiled creature's mana value" (Food Chain), via LKI
+          else if (part.kind === 'Exile' || part.kind === 'ExileFromHand' || part.kind === 'ExileFromGrave' || part.kind === 'ExileAnyGrave' || part.kind === 'ExileCtrlOrGrave' || part.kind === 'ExileFromStack') { move(s, id, 'exile'); if (sa) (sa.exiled ||= []).push(id); } // "the exiled creature's mana value" (Food Chain), via LKI
           else if (part.kind === 'ExiledMoveToGrave') move(s, id, 'graveyard');
           else if (part.pos) move(s, id, 'library', { pos: part.pos }); // "put a card from your hand on top of your library" (PutCardToLib…)
           else if (part.kind === 'Reveal') { log(s, `${s.players[seat].name} deckt ${ch(s, s.objs[id]).name} auf`); if (sa) (sa.revealed ||= []).push(id); } // "the revealed card's power" (Titan's Presence)
@@ -1582,7 +1583,7 @@ const crewDefault = (s, seat, src, opts, n) => {
   for (const id of [...opts].sort((a, b) => crewPower(s, seat, src, [a]) - crewPower(s, seat, src, [b])).reverse()) { if (crewPower(s, seat, src, pick) >= n) break; pick.push(id); }
   return pick;
 };
-const COST_WORD = { PutCardToLibFromGrave: 'aus dem Friedhof unter die Bibliothek', PutCardToLibFromHand: 'aus der Hand auf die Bibliothek', ExileCtrlOrGrave: 'als Material ins Exil', untapYType: 'enttappen', ExileFromGrave: 'aus dem Friedhof ins Exil', ExileAnyGrave: 'aus einem Friedhof ins Exil', ExiledMoveToGrave: 'aus dem Exil in den Friedhof', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken', Mill: 'millen' };
+const COST_WORD = { ExileFromStack: 'vom Stapel verbannen', PutCardToLibFromGrave: 'aus dem Friedhof unter die Bibliothek', PutCardToLibFromHand: 'aus der Hand auf die Bibliothek', ExileCtrlOrGrave: 'als Material ins Exil', untapYType: 'enttappen', ExileFromGrave: 'aus dem Friedhof ins Exil', ExileAnyGrave: 'aus einem Friedhof ins Exil', ExiledMoveToGrave: 'aus dem Exil in den Friedhof', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken', Mill: 'millen' };
 
 /** Tap sources (automatic plan, or the player's choice in the payment dialog) and pay `cost` from the pool. */
 function payMana(s, seat, cost, except, label, ctx) {

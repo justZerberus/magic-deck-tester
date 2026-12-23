@@ -9183,3 +9183,23 @@ test('state trigger with ResolvingCheck: Hidden Predators becomes a 4/4 Beast on
   };
   assert.deepEqual([run('Hill Giant'), run('Craw Wurm')], [[false, null], [true, 4]]);
 });
+
+test('cost ExileFromStack: Nivmagus Elemental exiles your instant spell from the stack for two +1/+1 counters', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Nivmagus Elemental', 'Mountain'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt', 'hand') });
+  while (s.decision) s = answerDefault(s);
+  const ab = legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Nivmagus Elemental'));
+  assert.ok(ab);
+  s = act(s, 0, ab);
+  while (s.decision) s = answerDefault(s);
+  s = drain(s);
+  assert.deepEqual([s.objs[find(s, 'Nivmagus Elemental')].counters?.P1P1, s.players[1].life, s.exile.map(id => ch(s, s.objs[id]).name)], [2, 40, ['Lightning Bolt']]);
+});
+
+test('cost ExileFromStack<1/Card.Self> in an unless cost: Dragon\'s Approach exiles itself and four from the graveyard to fetch a Dragon', () => {
+  let s = table([{ hand: ["Dragon's Approach"], graveyard: Array(4).fill("Dragon's Approach"), library: ['Shivan Dragon', 'Forest'], battlefield: [...lands('Mountain', 3)] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, "Dragon's Approach", 'hand') });
+  for (let i = 0; i < 12 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const names = z => z.map(id => ch(s, s.objs[id]).name);
+  assert.deepEqual([names(s.exile).length, s.players[0].graveyard.length, s.battlefield.some(id => ch(s, s.objs[id]).name === 'Shivan Dragon'), s.players[1].life], [5, 0, true, 37]);
+});
