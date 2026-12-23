@@ -11068,3 +11068,12 @@ test('Crewed$Valid (Adrestia): draw only if an Assassin crewed it this turn', ()
   assert.equal(run('Changeling Outcast'), 1, 'a changeling is an Assassin');
   assert.equal(run('Hill Giant'), 0);
 });
+
+test('Count$DistinctUnlockedDoors (Promising Stairs): different names among unlocked doors', () => {
+  const s = table([{ battlefield: ['Central Elevator // Promising Stairs', 'Central Elevator // Promising Stairs'] }, { battlefield: ['Central Elevator // Promising Stairs'] }], { step: 'main1' });
+  const [a, b] = s.battlefield.filter(id => s.objs[id].ctrl === 0), sa = { ctrl: 0, src: a, svars: {}, remembered: [], targets: {}, chain: [] };
+  s.objs[a].face = 3; s.objs[b].face = 3;
+  assert.equal(amount(s, sa, 'Count$DistinctUnlockedDoors'), 0, 'locked doors do not count');
+  s.objs[a].face = 2; s.objs[b].face = 1;
+  assert.equal(amount(s, sa, 'Count$DistinctUnlockedDoors'), 2, 'the same name twice counts once, the opponent’s room not at all');
+});
