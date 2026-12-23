@@ -8547,3 +8547,12 @@ test('TopGraveyardCreature: Corpse Dance returns the topmost creature card of yo
   assert.ok(find(s, 'Hill Giant', 'battlefield'));
   assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
 });
+
+test('TimeTravel (701.56a): Wibbly-wobbly, Timey-wimey removes a time counter from a suspended card', () => {
+  let s = table([{ hand: ['Wibbly-wobbly, Timey-wimey', 'Rift Bolt', 'Grizzly Bears'], battlefield: ['Island', 'Island'] }, {}], { step: 'main1' });
+  const exile = (name, n) => { const id = find(s, name, 'hand'), pl = s.players[0]; pl.hand.splice(pl.hand.indexOf(id), 1); Object.assign(s.objs[id], { zone: 'exile', counters: { TIME: n } }); s.exile.push(id); return id; };
+  const rb = exile('Rift Bolt', 3), gb = exile('Grizzly Bears', 3);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Wibbly-wobbly, Timey-wimey', 'hand') });
+  s = drain(s);
+  assert.deepEqual([s.objs[rb].counters.TIME, s.objs[gb].counters.TIME], [2, 3], 'only the suspended card (Grizzly Bears has no suspend)');
+});

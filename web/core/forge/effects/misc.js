@@ -4,9 +4,9 @@
 import { effect, affectedObjects, affectedPlayers, allValid, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf, targetOptions } from '../ability.js';
 import { amount, valid, defined, CMP, hasSubtype, chosenOf, ZONES, conditionsHold } from '../eval.js';
 import { svarParams } from '../parse.js';
-import { createTokens, addCounters, addPoison, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative } from '../../ops.js';
+import { createTokens, addCounters, removeCounters, addPoison, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative } from '../../ops.js';
 import { ask, Illegal } from '../../ask.js';
-import { ch, is, log, newObj, opponents, living, apnap, nextSeat, seatInDirection, STEPS, thisTurn } from '../../state.js';
+import { ch, is, hasKw, log, newObj, opponents, living, apnap, nextSeat, seatInDirection, STEPS, thisTurn } from '../../state.js';
 import { leave } from '../../sba.js';
 import { phaseOut, phaseInObj, removeFromCombat, move, vanish, current, hooks as zoneHooks } from '../../zones.js';
 import { enterAttacking, attackTargets } from '../../combat.js';
@@ -1089,4 +1089,14 @@ effect('Haunt', [], (s, sa) => {
   if (s.objs[id]?.zone !== 'graveyard' || tgt == null) return;
   const n = move(s, id, 'exile', { by: sa.src });
   if (n) n.haunting = +tgt;
+});
+
+/** 701.56a: time travel: for each permanent you control and each suspended card you own in exile with a time counter, add or remove one. */
+effect('TimeTravel', [], (s, sa) => {
+  const ids = [...s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl), ...s.exile.filter(id => s.objs[id].owner === sa.ctrl && hasKw(ch(s, s.objs[id]), 'Suspend'))].filter(id => s.objs[id].counters?.TIME > 0);
+  for (const id of ids) {
+    const o = s.objs[id], closer = o.zone === 'exile' || o.impending; // suspended or impending: removing brings it closer
+    const [i] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: `Zeitreise: ${ch(s, o).name} (${o.counters.TIME} Zeitmarken)`, options: [{ i: 0, label: 'Zeitmarke entfernen' }, { i: 1, label: 'Zeitmarke hinzufügen' }, { i: 2, label: 'Nichts' }], min: 1, max: 1, default: [closer ? 0 : 2] });
+    if (i === 0) removeCounters(s, id, 'TIME', 1); else if (i === 1) addCounters(s, id, 'TIME', 1);
+  }
 });
