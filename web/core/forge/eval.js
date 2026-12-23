@@ -363,6 +363,7 @@ function playerMatch(s, seat, sa, head, props) {
     else if (pr === 'targetedBy') { if (!Object.values(sa.targets || {}).flat().includes(playerRef(seat))) return false; }
     else if (pr === 'Active') { if (seat !== s.turn.active) return false; }
     else if (pr === 'IsRemembered') { if (!(sa.remembered || []).includes(playerRef(seat))) return false; }
+    else if (pr === 'TriggeredTarget') { if (!(triggered(s, sa, 'TriggeredTarget') || []).map(String).includes(playerRef(seat))) return false; } // "creatures that player controls" (Fuzz 132: the goad of a damage trigger)
     else if (pr === 'Chosen') { if (chosenOf(s, sa).player !== playerRef(seat)) return false; }
     else if (pr === 'committedCrimeThisTurn') { if (!thisTurn(s).crimes?.[seat]) return false; } // 700.13
     else if (pr === 'descended') { if (!descended(s, seat)) return false; } // 700.11: "if you descended this turn"
@@ -984,7 +985,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
 support(...['greatestPower', 'leastPower', 'leastToughness'].flatMap(x => ['', 'You', 'Remembered', 'Targeted', 'Opponent', 'TriggeredPlayer', 'TriggeredDefendingPlayer', 'CardController'].map(d => `valid:${x}${d && `ControlledBy${d}`}`)));
 support(...['Targeted', 'TriggeredAttacker', 'TriggeredCard', 'Remembered', 'Imprinted', 'ParentTarget'].map(d => `valid:NotDefined${d}`), 'valid:sharesCreatureTypeWith', 'valid:sharesControllerWith', 'valid:sharesCardTypeWith', 'valid:sharesPermanentTypeWith', 'valid:hasAbility', 'valid:Blood', 'valid:sharesColorWith', 'valid:SharesColorWith', 'valid:sameName', 'valid:TargetedCard', 'valid:Targeted', 'valid:Remembered', 'valid:Triggered', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget', 'TriggeredDefender'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:MostProminentColor', 'valid:totalPT', 'valid:SharesCMCWith', 'valid:numColors#cmp', 'valid:IsCorrupted', 'count:PlayerCountOpponents.HasPropertyIsCorrupted', 'valid:power#cmp', 'valid:toughness#cmp', 'valid:basePower#cmp', 'valid:baseToughness#cmp',
   ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`), 'valid:ThisTurnEntered', 'valid:ThisTurnEnteredFrom', 'defined:Imprinted', 'defined:ExiledWith', 'defined:AttachedBy',
-  ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`), ...Array.from({ length: 21 }, (_, n) => `count:Number.${n}`), ...['Active', 'IsRemembered', 'Chosen', 'EnchantedBy', 'isMonarch', 'IsPoisoned', 'TargetedPlayerOwn'].map(p => `valid:${p}`), 'count:Monarch');
+  ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`), ...Array.from({ length: 21 }, (_, n) => `count:Number.${n}`), ...['Active', 'IsRemembered', 'TriggeredTarget', 'Chosen', 'EnchantedBy', 'isMonarch', 'IsPoisoned', 'TargetedPlayerOwn'].map(p => `valid:${p}`), 'count:Monarch');
 
 // --- conditions ----------------------------------------------------------------------------------------------------
 export const ZONES = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };

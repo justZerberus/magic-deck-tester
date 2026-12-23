@@ -10561,3 +10561,16 @@ test("Gollum, Obsessed Stalker: a unique note in the command zone (Effect Unique
   assert.deepEqual(s.players.map(p => p.life), [41, 38, 40], 'P2: 1 combat damage, then the 1 life you gained; P3 was never hit');
   assert.deepEqual(s.command.map(id => [s.objs[id].effectName, s.objs[id].owner]), [['Damaged by Gollum, Obsessed Stalker', 1]]);
 });
+
+test('Player.TriggeredTarget (Marisi, Breaker of the Coil): goad each creature the damaged player controls (Fuzz 132)', () => {
+  let s = table([{ battlefield: ['Marisi, Breaker of the Coil'] }, { battlefield: ['Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const m = find(s, 'Marisi, Breaker of the Coil'), bears = find(s, 'Grizzly Bears'), giant = find(s, 'Hill Giant');
+  s.objs[bears].tapped = true;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: m, target: 'p1' }]);
+  for (let i = 0; i < 30 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 35);
+  const goaded = id => s.effects.some(e => e.goad != null && e.ids?.includes(id));
+  assert.equal(goaded(bears), true);
+  assert.equal(goaded(giant), false);
+});
