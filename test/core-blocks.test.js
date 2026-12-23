@@ -10418,3 +10418,17 @@ test("PlayerCount SacrificedThisTurn (The Balrog, Durin's Bane): {1} less for ea
   }
   assert.equal(castable(), true, 'two sacrificed: 5 mana');
 });
+
+test("RestrictValid CantPayGenericCosts (Jegantha, the Wellspring): its mana pays only colored symbols, the rest stays", () => {
+  let s = table([{ hand: ['Lightning Helix', 'Grizzly Bears', 'Fervor'], battlefield: ['Jegantha, the Wellspring', 'Forest'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.id === find(s, 'Jegantha, the Wellspring') && a.mana));
+  while (s.decision) s = answerDefault(s);
+  const can = n => legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, n, 'hand'));
+  assert.equal(can('Fervor'), false, '{2}{R}: only the Forest for generic');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Lightning Helix', 'hand')));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.deepEqual(s.players.map(p => p.life), [43, 37]);
+  assert.equal(s.players[0].restricted.map(r => r.c).join(''), 'UBG');
+  assert.equal(s.objs[find(s, 'Forest')].tapped, false, 'Helix paid with its R and W');
+  assert.equal(can('Grizzly Bears'), true, '{1}{G}: G from Jegantha, the Forest for {1}');
+});

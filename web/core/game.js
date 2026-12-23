@@ -944,7 +944,7 @@ export function activatedAbilities(s, o) {
     ...(c.grantedAbilities || []).map(g => ({ ab: g.key, params: g.params, svars: g.svars, host: g.src }))] // 613.1f: svars of the granting card
     .filter(x => x.params.AB && (x.params.ActivationZone || (x.params.Forecast ? 'Hand' : 'Battlefield')).toLowerCase() === o.zone) // 702.57a: forecast from the hand
     .map(x => ({ ...x, cost: xColored(onlyChosenColor(parseCost(x.params.Cost || ''), x.params.ManaRestriction, o), x.params.XColor) }))
-    .filter(x => !isManaAbility(x.params) || !simpleCost(x.cost) || o.zone !== 'battlefield')
+    .filter(x => !isManaAbility(x.params) || !simpleCost(x.cost) || o.zone !== 'battlefield' || /CantPayGenericCosts/.test(x.params.RestrictValid || '')) // Jegantha: automatic payment leaves it out (mana.js)
     .map(x => (isManaAbility(x.params) ? { ...x, mana: true } : x));
 }
 /** "Spend only mana of the chosen color to activate this ability": its generic mana becomes that color's (Throne of Eldraine). */
@@ -1440,7 +1440,8 @@ function payable(s, seat, parts, src, spell, skip = []) {
   return !!plan(poolFor(s, seat, ctx), convertMana(s, seat, ctx, mana), manaSources(s, seat, [...(tapsSelf(parts) && src != null ? [src] : []), ...skip], ctx));
 }
 /** What a payment is for (106.6 restricted mana): a spell (card or stack object) or an ability of src. */
-const payCtx = (src, spell, parts) => ({ ...(spell != null ? { spell } : { src }), ...(parts && manaOf(parts).includes('X') && { x: true }) }); // x: the cost contains {X} (Elementalist's Palette)
+const payCtx = (src, spell, parts) => ({ ...(spell != null ? { spell } : { src }), ...(parts && manaOf(parts).includes('X') && { x: true }),
+  colored: Object.fromEntries('WUBRG'.split('').map(c => [c, manaOf(parts || []).filter(y => String(y).split('/').includes(c)).length])) }); // colored symbols (Jegantha's mana) // x: the cost contains {X} (Elementalist's Palette)
 
 const num = n => (typeof n === 'number' ? n : 0); // shortcut: X in non-mana costs counts as 0 for the check
 

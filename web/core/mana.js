@@ -85,6 +85,7 @@ export function restrictionOk(s, seat, r, ctx) {
   if (!r.valid) return true; // only tagged (TriggersWhenSpent$, AddsCounters$ …): spendable on anything
   const sa = { ctrl: seat, src: r.src, svars: def(s.objs[r.src]?.def ?? s.lki[r.src]?.def)?.faces[0]?.svars || {} };
   return r.valid.split(',').some(v => {
+    if (v.trim() === 'CantPayGenericCosts') return true; // capped by offered()
     if (v.trim() === 'CostContainsX') return !!ctx.x; // "spend this mana only on costs that contain {X}"
     if (v.trim() === 'CantCastSpellFromHand') { const o = s.objs[ctx.spell]; return ctx.spell == null || (!!o && (o.zone === 'stack' ? o.from : o.zone) !== 'hand'); } // "can't be spent to cast spells from your hand" (Archaeomancer's Spade)
     if (v.trim() === 'CantCastNonArtifactSpells') return ctx.spell == null || restrictionOk(s, seat, { ...r, valid: 'Spell.Artifact' }, ctx); // Karn, Legacy Reforged: abilities or artifact spells
@@ -99,18 +100,24 @@ export function restrictionOk(s, seat, r, ctx) {
   });
 }
 
-support('valid:CantCastSpellFromHand', 'valid:CantCastNonArtifactSpells', 'valid:CostContainsX');
+support('valid:CantPayGenericCosts', 'valid:CantCastSpellFromHand', 'valid:CantCastNonArtifactSpells', 'valid:CostContainsX');
+
+/** Restricted mana that may pay for ctx; "can't be spent to pay generic mana costs" (Jegantha): at most the cost's symbols of that color. */
+function offered(s, seat, ctx) {
+  const used = {};
+  return ctx ? (s.players[seat].restricted || []).filter(r => restrictionOk(s, seat, r, ctx) && (!/CantPayGenericCosts/.test(r.valid || '') || (used[r.c] = (used[r.c] || 0) + 1) <= (ctx.colored?.[r.c] || 0))) : [];
+}
 
 /** Pool usable for ctx: free mana plus restricted mana that may pay for it. */
 export function poolFor(s, seat, ctx) {
-  const p = s.players[seat], pool = { ...p.pool };
-  if (ctx) for (const r of p.restricted || []) if (restrictionOk(s, seat, r, ctx)) pool[r.c]++;
+  const pool = { ...s.players[seat].pool };
+  for (const r of offered(s, seat, ctx)) pool[r.c]++;
   return pool;
 }
 
 /** After paying from poolFor(…): keep `after`, spending restricted mana first. Returns the restricted mana spent. */
 export function settlePool(s, seat, ctx, after) {
-  const p = s.players[seat], had = p.restricted || [], use = ctx ? had.filter(r => restrictionOk(s, seat, r, ctx)) : [], left = {}, pool = {};
+  const p = s.players[seat], had = p.restricted || [], use = offered(s, seat, ctx), left = {}, pool = {};
   for (const c of Object.keys(after)) { pool[c] = Math.min(after[c], p.pool[c] ?? 0); left[c] = after[c] - pool[c]; }
   p.restricted = had.filter(r => !use.includes(r) || left[r.c]-- > 0);
   p.pool = pool;
@@ -133,6 +140,7 @@ function sourcesOf(s, seat, except, ctx) {
     for (const a of manaAbilities(s, o)) {
       if (!a.cost.some(x => x.kind === 'T') || !simpleCost(a.cost) || a.params.InstantSpeed) continue; // "activate only as an instant": not while paying (Lion's Eye Diamond)
       if (a.params.RestrictValid && ctx && !restrictionOk(s, seat, { valid: a.params.RestrictValid, src: id }, ctx)) continue;
+      if (/CantPayGenericCosts/.test(a.params.RestrictValid || '')) continue; // shortcut: not used by automatic payment (it can't keep it off generic costs), tap it by hand first
       const mana = a.cost.filter(x => x.kind === 'mana').flatMap(x => x.syms);
       for (let opt of a.opts) {
         src.own.push(opt);
