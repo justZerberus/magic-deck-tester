@@ -10624,3 +10624,13 @@ test('TriggeredNewCard (Colfenor, the Last Yew) and NotDefinedTriggeredAttackers
   assert.equal(jin(['p1', 'p2']), 2, 'each attacks a player alone');
   assert.equal(jin(['p1', 'p1']), 0);
 });
+
+test("Equipped$CardPower (Glamdring, Foe-hammer): instants and sorceries cost {X} less, X = the equipped creature's power", () => {
+  const can = attached => {
+    const s = table([{ hand: ['Divination'], battlefield: ['Glamdring, Foe-hammer', 'Hill Giant', 'Island'] }, {}], { step: 'main1' });
+    if (attached) s.objs[find(s, 'Glamdring, Foe-hammer')].attachedTo = find(s, 'Hill Giant');
+    return legalActions(s, 0).some(a => a.type === 'cast');
+  };
+  assert.equal(can(false), false);
+  assert.equal(can(true), true, '{2}{U} less {3}: one Island');
+});
