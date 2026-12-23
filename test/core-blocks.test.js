@@ -10939,3 +10939,18 @@ test('Duration UntilNextEndStep (Niko, Light of Hope): the Shards are copies of 
   assert.deepEqual(shards(), ['Shard', 'Shard']);
   assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'battlefield', 'returned at the end step');
 });
+
+test('DamageDoneOnce DamageAmount (Spinneret and Spiderling): only 4 or more damage at once triggers', () => {
+  const run = p => {
+    let s = table([{ battlefield: ['Spinneret and Spiderling'], library: ['Island', 'Island', 'Island'] }, {}, {}], { step: 'main1' });
+    const sp = find(s, 'Spinneret and Spiderling');
+    s.objs[sp].since = -1;
+    if (p) s.objs[sp].counters = { P1P1: p };
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: sp, target: 'p1' }]);
+    for (let i = 0; i < 30 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.exile.length;
+  };
+  assert.equal(run(0), 0);
+  assert.equal(run(4), 1);
+});

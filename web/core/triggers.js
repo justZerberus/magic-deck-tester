@@ -191,8 +191,9 @@ mode('ExcessDamageAll', ['ValidTarget', 'CombatDamage'], 'ExcessDamageAll', (s, 
 });
 const batch = (s, t, ev, ctx) => ev.deals.filter(d => (t.CombatDamage !== 'True' || d.combat) && (t.CombatDamage !== 'False' || !d.combat) && v(s, d.source, t.ValidSource, ctx) && v(s, d.target, t.ValidTarget, ctx));
 const sum = ds => ds.reduce((n, d) => n + d.amount, 0);
-mode('DamageDoneOnce', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageBatch', (s, t, ev, ctx) => { // once per recipient
+mode('DamageDoneOnce', ['ValidSource', 'ValidTarget', 'CombatDamage', 'DamageAmount'], 'DamageBatch', (s, t, ev, ctx) => { // once per recipient
   const ds = batch(s, t, ev, ctx);
+  if (t.DamageAmount && ds.length && !CMP[t.DamageAmount.slice(0, 2)](sum(ds), amount(s, ctx, t.DamageAmount.slice(2)))) return null; // "deals 4 or more damage" (Spinneret and Spiderling)
   return ds.length ? { Sources: [...new Set(ds.map(d => d.source))], Target: [ds[0].target], TargetLKICopy: [ds[0].target], DamageAmount: sum(ds), Amount: sum(ds) } : null;
 });
 mode('DamagePreventedOnce', ['ValidTarget', 'ValidSource'], 'DamagePrevented', (s, t, ev, ctx) => (v(s, ev.target, t.ValidTarget, ctx) && (!t.ValidSource || ev.sources.some(id => v(s, id, t.ValidSource, ctx)))
