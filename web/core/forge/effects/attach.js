@@ -16,7 +16,7 @@ effect('Attach', ['Object', 'Defined', 'Optional', 'Choices', 'ChoiceTitle', 'Re
     if (!what && to == null) return;
     const opts = s.battlefield.filter(id => valid(s, id, p.Choices, sa) && (what ? what.every(a => fits(s, a, id) && !(p.Move && s.objs[a].attachedTo === id)) : fits(s, id, to))); // Move$: onto another one
     const [c] = opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: p.ChoiceTitle || (what ? 'Woran anlegen?' : 'Was anlegen?'), options: opts, min: p.Optional === 'True' ? 0 : 1, max: 1,
-      default: what && p.Optional === 'True' ? [] : opts.slice(0, 1) }) : [];
+      default: what && p.Optional === 'True' ? [] : what ? opts.slice(0, 1) : [opts.find(id => s.objs[id].attachedTo == null) ?? opts[0]] }) : []; // an unattached one first (Reckless Crew)
     if (c != null) for (const a of what || [c]) did(a, what ? c : to);
     return;
   }

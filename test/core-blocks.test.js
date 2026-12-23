@@ -8811,3 +8811,29 @@ test('Attach Move: Crown of the Ages moves an Aura onto another creature', () =>
   s = drain(answer(s, [hg]));
   assert.equal(s.objs[ra].attachedTo, hg);
 });
+
+test('RepeatEach ClearRemembered: Reckless Crew attaches an Equipment to each token, one at a time', () => {
+  let s = table([{ hand: ['Reckless Crew'], battlefield: [...lands('Mountain', 4), 'Bonesplitter', 'Short Sword'] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Reckless Crew', 'hand') }));
+  const tokens = s.battlefield.filter(id => s.objs[id].token);
+  const on = ['Bonesplitter', 'Short Sword'].map(n => s.objs[find(s, n)].attachedTo);
+  assert.deepEqual([tokens.length, new Set(on).size, on.every(t => tokens.includes(t))], [2, 2, true]);
+});
+
+test('valid TopGraveyard: Alms exiles the top card of your graveyard as its cost', () => {
+  let s = table([{ battlefield: ['Alms', 'Plains', 'Grizzly Bears'], graveyard: ['Hill Giant', 'Forest'] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Alms'))));
+  assert.deepEqual(s.exile.map(id => ch(s, s.objs[id]).name), ['Forest']);
+});
+
+test('Dig Choser and ExileWithCounters: Karn +1 — an opponent chooses the card for your hand, the other is exiled with a silver counter', () => {
+  let s = table([{ battlefield: ['Karn, Scion of Urza'], library: ['Hill Giant', 'Forest', 'Island'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Karn, Scion of Urza')].counters = { LOYALTY: 5 };
+  const plus = legalActions(s, 0).filter(a => a.type === 'activate' && a.id === find(s, 'Karn, Scion of Urza'))[0];
+  s = act(s, 0, plus);
+  for (let i = 0; i < 6 && s.decision?.ask.kind !== 'choose'; i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.decision.seat, 1, 'the opponent chooses');
+  s = drain(answer(s, [find(s, 'Forest', 'library')]));
+  const ex = s.exile.map(id => s.objs[id]);
+  assert.deepEqual([s.players[0].hand.map(id => ch(s, s.objs[id]).name), ex.map(o => [ch(s, o).name, o.counters.SILVER])], [['Forest'], [['Hill Giant', 1]]]);
+});

@@ -50,7 +50,15 @@ const exiler = (s, sa, p) => { const r = p.DefinedExiler ? defined(s, sa, p.Defi
 const totalMv = (s, ids) => ids.reduce((n, id) => n + (ch(s, s.objs[id]).cmc || 0), 0);
 /** The first cards (in order) that fit under a total mana value. */
 const underCap = (s, ids, cap) => ids.reduce((out, id) => (totalMv(s, [...out, id]) <= cap ? [...out, id] : out), []);
-effect('Dig', ['DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
+/** Choser$: who picks the cards (an opponent: Fact or Fiction-like); with several, the controller names one.
+ * shortcut: a bot that picks for an opponent takes the first card, not the worst for them; upgrade when bots evaluate cards */
+function chooserOf(s, sa, p) {
+  if (!p.Choser) return sa.ctrl;
+  const seats = defined(s, sa, p.Choser).filter(isPlayerRef).map(seatOf).filter(x => !s.players[x].lost);
+  if (seats.length < 2) return seats[0] ?? sa.ctrl;
+  return seatOf(ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Welcher Spieler wählt?', options: seats.map(x => `p${x}`), min: 1, max: 1, default: [`p${seats[0]}`] })[0]);
+}
+effect('Dig', ['Choser', 'ExileWithCounters', 'DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
   'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'DestZone2Optional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed', 'WithTotalCMC', 'GainControl', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness'], (s, sa, p) => dig(s, sa, p));
 /** "You may put a creature card and/or a land card from among them into your hand": at most one card for each ChangeValid$ part; each player picks their own. */
 effect('DigMultiple', ['DigNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Reveal', 'Defined', 'Optional', 'RestRandomOrder', 'SourceZone'], (s, sa, p) => dig(s, sa, p, true));
@@ -71,7 +79,7 @@ function dig(s, sa, p, multi = false) {
     // ChangeNum$ All + Optional: "you may put it onto the battlefield" (Explorer's Scope), all or none; the controller sees them
     const pick = multi ? ask(s, { seat, kind: 'choose', prompt: `Je eine Karte: ${parts.join(', ')}`, options: ok, min: p.Optional === 'True' ? 0 : best.length, max: best.length, default: best,
       validate: v => (assignable(s, sa, v, parts) ? null : 'Höchstens eine Karte jeder Art') })
-      : p.ChangeNum === 'All' ? (p.Optional === 'True' && ok.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, ok)}: ${p.OptionalAbilityPrompt || 'nehmen?'}`, default: true }) ? [] : ok) : ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `${k} Karte(n) wählen`, options: ok,
+      : p.ChangeNum === 'All' ? (p.Optional === 'True' && ok.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, ok)}: ${p.OptionalAbilityPrompt || 'nehmen?'}`, default: true }) ? [] : ok) : ask(s, { seat: chooserOf(s, sa, p), kind: 'choose', prompt: `${k} Karte(n) wählen`, options: ok,
         min: p.Optional === 'True' || p.AnyNumber === 'True' || any ? 0 : k, max: k, default: cap == null ? ok.slice(0, k) : underCap(s, ok.slice(0, k), cap),
         ...(cap != null && { validate: v => (totalMv(s, v) > cap ? `Zusammen höchstens Manawert ${cap}` : null) }) }); // "with total mana value 4 or less" (Ao)
     const dest = ZONES[p.DestinationZone || 'Hand'], moved = [];
@@ -80,13 +88,14 @@ function dig(s, sa, p, multi = false) {
       const o = move(s, id, dest, { tapped: p.Tapped === 'True', by: sa.src, exiler: exiler(s, sa, p), ctrl: p.GainControl === 'True' && dest === 'battlefield' ? sa.ctrl : undefined,
         faceDown: p.FaceDown === 'True' && dest === 'battlefield' ? faceDownKey(p) : p.ExileFaceDown === 'True' && dest === 'exile' ? '@facedown' : undefined, lookers: p.WithMayLook === 'True' ? [sa.ctrl] : undefined }); // 406.3
       if (o) moved.push(o.id);
+      if (o && dest === 'exile' && p.ExileWithCounters) addCounters(s, o.id, p.ExileWithCounters, 1); // "exile it with a silver counter on it" (Karn, Scion of Urza)
       if (o && dest === 'battlefield' && p.Attacking === 'True') enterAttacking(s, o.id, o.ctrl, s.combat?.attackers[sa.src]?.target); // "tapped and attacking" (Winota, 508.4)
     }
     if (p.RememberChanged || p.RememberMovedToZone === '1') sa.remembered.push(...moved);
     if (p.Imprint && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...moved);
     const rest = cards.filter(id => !pick.includes(id)), dest2 = ZONES[p.DestinationZone2 || 'Library'];
     if (dest2 !== 'library' && p.DestZone2Optional === 'True' && rest.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, rest)}: ${p.DestinationZone2 === 'Graveyard' ? 'auf den Friedhof legen' : 'bewegen'}?`, default: true })) continue; // "otherwise, you may put it into your graveyard" (Nylea)
-    if (dest2 !== 'library') { for (const id of rest) { const o = move(s, id, dest2, { by: sa.src }); if (o && p.RememberMovedToZone === '2') sa.remembered.push(o.id); } continue; }
+    if (dest2 !== 'library') { for (const id of rest) { const o = move(s, id, dest2, { by: sa.src }); if (o && dest2 === 'exile' && p.ExileWithCounters) addCounters(s, o.id, p.ExileWithCounters, 1); if (o && p.RememberMovedToZone === '2') sa.remembered.push(o.id); } continue; }
     if (p.RememberMovedToZone === '2') sa.remembered.push(...rest); // Kenessos: the card left on top may go to the bottom
     const where = (p.LibraryPosition2 ?? '-1') === '-1' ? 'bottom' : 'top';
     if (p.RestRandomOrder === 'True') shuffle(s, rest);

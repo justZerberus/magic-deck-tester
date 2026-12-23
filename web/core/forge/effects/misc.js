@@ -302,7 +302,7 @@ effect('Repeat', ['RepeatSubAbility', 'RepeatCheckSVar', 'RepeatSVarCompare', 'M
   for (let n = 0; n < max && (n === 0 || again()); n++) execute(s, sa, sub);
 });
 
-effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
+effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'ClearRemembered', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
   'DamageMap', 'ChangeZoneTable', 'StartingWith', 'ChooseOrder', 'UseImprinted', 'RepeatTargeted', 'RepeatTypesFrom'], (s, sa, p) => {
   const sub = nodes(sa.face, p.RepeatSubAbility), run = ref => {
     const host = s.objs[sa.src];
@@ -313,6 +313,7 @@ effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'Defin
       if (s.objs[sa.src]) s.objs[sa.src].imprinted = had;
       return;
     }
+    if (p.ClearRemembered === 'True') { const had = sa.remembered; sa.remembered = [ref]; execute(s, sa, sub); sa.remembered = had; return; } // only this one is "Remembered" in its round
     const others = isPlayerRef(ref) ? sa.remembered.filter(isPlayerRef) : []; // swap out other remembered players (Forge)
     sa.remembered = [...sa.remembered.filter(r => !others.includes(r)), ref];
     execute(s, sa, sub);
