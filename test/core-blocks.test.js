@@ -9924,3 +9924,23 @@ test('Shadow the Hedgehog: a spell you cast with mana from an artifact has split
   };
   assert.deepEqual([run(['Sol Ring', 'Mountain', 'Mountain']), run(['Mountain', 'Mountain', 'Mountain', 'Mountain'])], [true, false]);
 });
+
+test('Great Unclean One: at your end step each opponent loses 2 life, then a Plaguebearer token for each opponent with less life than you (lifeLTCount$)', () => {
+  let s = table([{ battlefield: ['Great Unclean One'] }, {}, {}], { step: 'main2' });
+  s.players[2].life = 50;
+  for (let i = 0; i < 30 && s.turn.step !== 'cleanup' && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([s.players[1].life, s.players[2].life], [38, 48]);
+  assert.equal(s.battlefield.filter(id => s.objs[id].token).length, 1);
+});
+
+test('count:SearchedLibrary (Archive Trap): free once an opponent searched their library this turn', () => {
+  let s = table([{ hand: ['Archive Trap'] }, { hand: ['Evolving Wilds'], library: ['Forest', 'Island', 'Plains'] }], { step: 'main1' });
+  const offered = () => legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Archive Trap', 'hand'));
+  assert.equal(offered(), false);
+  s.turn.active = 1; s.turn.priority = 1;
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'play'));
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'activate'));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  s.turn.active = 0; s.turn.priority = 0;
+  assert.equal(offered(), true);
+});
