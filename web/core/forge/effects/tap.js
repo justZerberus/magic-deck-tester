@@ -20,7 +20,7 @@ effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount', 'ETB', 'UntapExa
   }
   for (const id of affectedObjects(s, sa, p)) untap(s, id);
 });
-effect('TapAll', ['ValidCards', 'Defined'], (s, sa, p) => { for (const id of allValid(s, sa, p)) tap(s, id); });
+effect('TapAll', ['ValidCards', 'Defined', 'RememberTapped'], (s, sa, p) => { for (const id of allValid(s, sa, p)) { const was = s.objs[id].tapped; tap(s, id); if (p.RememberTapped === 'True' && !was) sa.remembered.push(id); } }); // Monsoon: "damage equal to the number tapped this way"
 effect('UntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Defined$: only those players' permanents (Reins of Power)
   for (const id of allValid(s, sa, p)) untap(s, id);
 });

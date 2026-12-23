@@ -8858,3 +8858,18 @@ test('defined AttachedTo (via LKI): Fumble bounces a creature, steals its Equipm
   s = drain(s);
   assert.deepEqual([s.objs[bs].ctrl, s.objs[bs].attachedTo, s.players[1].hand.length], [0, find(s, 'Grizzly Bears'), 1]);
 });
+
+test('trigger params: Taps.ValidPlayer (Hylda), CounterAddedOnce.ValidPlayer (Aether Revolt), TapAll.RememberTapped (Monsoon)', () => {
+  let s = table([{ battlefield: ['Monsoon'] }, { battlefield: ['Island', 'Island', 'Forest'] }], { step: 'end', active: 1 });
+  s.turn.step = 'main2';
+  s = drain(passRound(s)); // P2's end step: Monsoon taps the two untapped Islands and deals that much
+  assert.equal(s.players[1].life, 38);
+  let t = table([{ battlefield: ['Aether Revolt', 'Mountain', 'Mountain'], hand: ['Harnessed Lightning'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  t = act(t, 0, { type: 'cast', id: find(t, 'Harnessed Lightning', 'hand') });
+  for (let i = 0; i < 4 && t.stack.length && !t.stack.some(id => t.objs[id].ability && t.objs[id].src === find(t, 'Aether Revolt')); i++) t = t.decision ? answerDefault(t) : passRound(t);
+  assert.ok(t.stack.some(id => t.objs[id].src === find(t, 'Aether Revolt')), 'getting {E} triggers Aether Revolt');
+  let u = table([{ battlefield: ['Hylda of the Icy Crown', 'Plains', 'Plains'], hand: ['Pressure Point'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  u = act(u, 0, { type: 'cast', id: find(u, 'Pressure Point', 'hand') });
+  for (let i = 0; i < 4 && !u.stack.some(id => u.objs[id].src === find(u, 'Hylda of the Icy Crown')); i++) u = u.decision ? answerDefault(u) : passRound(u);
+  assert.ok(u.stack.some(id => u.objs[id].src === find(u, 'Hylda of the Icy Crown')), 'tapping an opposing creature triggers Hylda');
+});
