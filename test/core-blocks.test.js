@@ -10913,3 +10913,15 @@ test('BottomLibrary (Jace, Reality Sculptor) and DiscardedThisTurn (Shadow of th
   for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
   assert.deepEqual(s.players[0].hand.map(id => s.objs[id].def).sort(), ['memnite', 'ornithopter'], 'the Memnite comes back, not the Hill Giant');
 });
+
+test('Count$YouCastThisGame (Once Upon a Time): free only as the first spell of the game; withMadness (Anje Falkenrath)', () => {
+  let s = table([{ hand: ['Once Upon a Time', 'Once Upon a Time', 'Anje Falkenrath', 'Fiery Temper'], library: ['Forest', 'Island', 'Island', 'Island', 'Island', 'Island'] }, {}], { step: 'main1' });
+  const free = () => legalActions(s, 0).some(a => a.type === 'cast' && s.objs[a.id].def === 'once upon a time');
+  assert.equal(free(), true, 'no lands: castable only for free');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && s.objs[a.id].def === 'once upon a time'));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.players[0].spellsGame, 1);
+  assert.equal(free(), false, 'the second one is not the first spell');
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {}, chain: [] };
+  assert.deepEqual(['Anje Falkenrath', 'Fiery Temper'].map(n => valid(s, find(s, n, 'hand'), 'Card.withMadness', sa)), [false, true]);
+});
