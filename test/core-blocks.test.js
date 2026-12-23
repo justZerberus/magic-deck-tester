@@ -9568,3 +9568,12 @@ test('ChangeZone SameNameAsEach: Doubling Chant finds one Grizzly Bears per Griz
   const names = s.battlefield.map(id => ch(s, s.objs[id]).name);
   assert.deepEqual([names.filter(n => n === 'Grizzly Bears').length, names.filter(n => n === 'Hill Giant').length, s.players[0].library.length], [2, 1, 2]);
 });
+
+test('ask: a player who has lost, or anyone after the game is over, is not asked (the default is taken)', async () => {
+  const { ask } = await import('../web/core/ask.js');
+  const s = table([{}, {}], { step: 'main1' });
+  s.players[1].lost = true;
+  assert.equal(ask(s, { seat: 1, kind: 'yesno', prompt: '?', default: false }), false);
+  s.over = true;
+  assert.equal(ask(s, { seat: 0, kind: 'yesno', prompt: '?', default: true }), true);
+});
