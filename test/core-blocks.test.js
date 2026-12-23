@@ -9155,3 +9155,13 @@ test('AlternativeCost with Announce X: Blazing Shoal exiles a red card with mana
   s = drain(s);
   assert.deepEqual([ch(s, s.objs[find(s, 'Grizzly Bears')]).p, s.exile.map(id => ch(s, s.objs[id]).name)], [8, ['Shivan Dragon']]);
 });
+
+test('Activated.Cycling: Stabilizer stops cycling; ForReveal: Primitive Etchings reveals the first draw and draws again for a creature', () => {
+  const s = table([{ hand: ['Lonely Sandbar'], battlefield: [...lands('Island', 2)] }, { battlefield: ['Stabilizer'] }], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'Lonely Sandbar', 'hand')));
+  const t = table([{ hand: ['Lonely Sandbar'], battlefield: [...lands('Island', 2)] }, {}], { step: 'main1' });
+  assert.ok(legalActions(t, 0).some(a => a.type === 'activate' && a.id === find(t, 'Lonely Sandbar', 'hand')), 'without Stabilizer it can cycle');
+  let u = table([{ battlefield: ['Primitive Etchings'], library: ['Grizzly Bears', 'Forest', 'Island'] }, {}], { step: 'upkeep' });
+  for (let i = 0; i < 10 && u.turn.step !== 'main1'; i++) u = u.decision ? answerDefault(u) : pass(u);
+  assert.deepEqual(u.players[0].hand.map(id => ch(u, u.objs[id]).name).sort(), ['Forest', 'Grizzly Bears']);
+});
