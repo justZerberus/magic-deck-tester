@@ -10362,3 +10362,15 @@ test('cost:PutCardToLibFromBattlefield (Timestream Navigator): put it on the bot
   assert.equal(ch(s, s.objs[s.players[0].library.at(-1)]).name, 'Timestream Navigator');
   assert.deepEqual(s.extraTurns, [0]);
 });
+
+test('CopyPermanent TokenRemembered (Hofri Ghostforge): the Spirit copy returns the exiled card when it leaves (LKI keeps remembered)', () => {
+  let s = table([{ battlefield: ['Hofri Ghostforge', 'Grizzly Bears'] }, { hand: ['Murder', 'Murder'], battlefield: Array(6).fill('Swamp') }], { step: 'main1', active: 1 });
+  const kill = id => { s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast')); if (s.decision) s = answer(s, [id]); for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s); };
+  kill(find(s, 'Grizzly Bears'));
+  const tok = s.battlefield.find(id => s.objs[id].token);
+  assert.ok(ch(s, s.objs[tok]).subtypes.includes('Spirit'));
+  assert.equal(ch(s, s.objs[s.exile[0]]).name, 'Grizzly Bears');
+  kill(tok);
+  assert.equal(s.exile.length, 0);
+  assert.deepEqual(s.players[0].graveyard.map(id => ch(s, s.objs[id]).name), ['Grizzly Bears']);
+});

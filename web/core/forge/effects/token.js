@@ -31,6 +31,7 @@ effect('Token', ['TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 
 function created(s, sa, p, made) {
   for (const id of made) {
     if (p.RememberTokens) sa.remembered.push(id);
+    if (p.TokenRemembered) s.objs[id].remembered = [...defined(s, sa, p.TokenRemembered)]; // the token remembers the exiled card (Hofri Ghostforge)
     if (p.ImprintTokens && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(id); // "when that token leaves the battlefield" (Ugin, the Ineffable)
     if (p.TokenAttacking && p.TokenAttacking !== 'False') // 508.4: attacking the given player, else what the source attacks
       enterAttacking(s, id, s.objs[id].ctrl, p.TokenAttacking === 'True' ? s.combat?.attackers[sa.src]?.target : defined(s, sa, p.TokenAttacking)[0]);
@@ -82,7 +83,7 @@ const inZone = (s, zone) => (['graveyard', 'hand'].includes(zone) ? s.players.fl
 const pick = (s, sa, ids, prompt, optional = false) => (ids.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt, options: ids, min: optional ? 0 : 1, max: 1, default: ids.slice(0, 1) })[0] : undefined);
 
 /** 111.10, 707.2: "create a token that's a copy of …"; Populate: of a creature token you control (701.36). */
-effect('CopyPermanent', ['WithCountersType', 'WithCountersAmount', 'Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'AtEOTCondition', 'ImprintTokens', 'AtEOTTrig', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', 'Optional', 'DefinedName', ...EXCEPTIONS], (s, sa, p) => {
+effect('CopyPermanent', ['TokenRemembered', 'WithCountersType', 'WithCountersAmount', 'Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'AtEOTCondition', 'ImprintTokens', 'AtEOTTrig', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', 'Optional', 'DefinedName', ...EXCEPTIONS], (s, sa, p) => {
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Kopie als Spielstein erschaffen?', default: true })) return;
   let from;
   if (p.Populate) from = [pick(s, sa, s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === sa.ctrl && ch(s, s.objs[id]).types.includes('Creature')), 'Spielstein zum Bevölkern')];
