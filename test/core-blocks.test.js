@@ -10,7 +10,7 @@ import { sba } from '../web/core/sba.js';
 import { valid, amount, defined, conditionsHold } from '../web/core/forge/eval.js';
 import { def } from '../web/core/db.js';
 import { view } from '../web/core/view.js';
-import { cantAttack, goadedBy, maxHandSize, convertMana } from '../web/core/statics.js';
+import { cantAttack, goadedBy, maxHandSize, convertMana, playerKeywords } from '../web/core/statics.js';
 import { leaks, invariants } from '../web/core/invariants.js';
 import { move, current, hooks as zoneHooks } from '../web/core/zones.js';
 import { manaSources, restrictionOk } from '../web/core/mana.js';
@@ -9358,4 +9358,19 @@ test('TargetsAtRandom: Goblin Test Pilot deals 2 damage to a creature or player 
   assert.notEqual(s.decision?.ask.kind, 'choose', 'no target question');
   const so = s.objs[s.stack.at(-1)];
   assert.equal(Object.values(so.targets).flat().length, 1);
+});
+
+test('Counter DestinationChoice (Hinder: bottom of the library) and ProtectionAll ValidPlayers (Faith\'s Shield at 5 life: you gain protection from a color)', () => {
+  let s = table([{ hand: ['Hinder'], battlefield: [...lands('Island', 3)] }, { hand: ['Grizzly Bears'], battlefield: [...lands('Forest', 2)], library: ['Forest', 'Forest'] }], { step: 'main1', active: 1 });
+  s = act(s, 1, { type: 'cast', id: find(s, 'Grizzly Bears', 'hand') });
+  s = pass(s);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Hinder', 'hand') });
+  if (s.decision?.ask.kind === 'choose') s = answer(s, [s.stack[0]]);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(ch(s, s.objs[s.players[1].library.at(-1)]).name, 'Grizzly Bears');
+  let t = table([{ hand: ['Faith\'s Shield'], battlefield: ['Plains'] }, {}], { step: 'main1' });
+  t.players[0].life = 5;
+  t = act(t, 0, { type: 'cast', id: find(t, 'Faith\'s Shield', 'hand') });
+  for (let i = 0; i < 10 && (t.stack.length || t.decision); i++) t = t.decision ? answerDefault(t) : passRound(t);
+  assert.ok(playerKeywords(t, 0).some(k => /^Protection from /.test(k)));
 });

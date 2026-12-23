@@ -734,12 +734,14 @@ const protection = (s, sa, p) => {
     qs = [opts[i]];
   }
   const ids = p.ValidCards ? s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)) : affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield');
+  const players = p.ValidPlayers ? defined(s, sa, p.ValidPlayers).filter(isPlayerRef).map(seatOf) : []; // "you and permanents you control gain protection" (Faith's Shield): statics.js playerKeywords
+  if (players.length && qs.length) s.effects.push({ ts: s.ts++, ids: [], players, mod: { AddKeyword: qs.map(q => `Protection from ${q}`) }, ...lasting(s, sa, p.Duration) });
   if (!ids.length || !qs.length) return;
   s.effects.push({ ts: s.ts++, ids, mod: { AddKeyword: qs.map(q => `Protection from ${q}`) }, ...lasting(s, sa, p.Duration) });
   log(s, `${ids.map(id => ch(s, s.objs[id]).name).join(', ')}: Schutz vor ${qs.map(q => (COLOR[q] ? COLOR_NAME[COLOR[q]] : TYPE_NAME[q] || q)).join(', ')}`);
 };
 effect('Protection', ['Gains', 'Choices', 'Defined', 'Duration', 'Choser'], protection);
-effect('ProtectionAll', ['Gains', 'Choices', 'ValidCards', 'Duration'], protection); // shortcut: ValidPlayers$ (players gaining protection) not supported
+effect('ProtectionAll', ['Gains', 'Choices', 'ValidCards', 'Duration', 'ValidPlayers'], protection);
 /** The most common color among opponents' permanents: a sensible default for "protection from a color". */
 function prominentFoe(s, seat) {
   const n = {};
