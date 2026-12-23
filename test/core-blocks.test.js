@@ -10771,3 +10771,16 @@ test('Count$FatefulHour.5.2 (Gather the Townsfolk): five tokens at 5 or less lif
   s.players[0].life = 5;
   assert.equal(amount(s, sa, 'Count$FatefulHour.5.2'), 5);
 });
+
+test('AllTargeted$Valid in an ability ReduceCost (Wayta, Trainer Prodigy): {2} less if both targets are yours', () => {
+  const run = other => {
+    let s = table([{ battlefield: ['Wayta, Trainer Prodigy', 'Forest', 'Forest', 'Forest', 'Grizzly Bears', 'Hill Giant'] }, { battlefield: ['Runeclaw Bear'] }], { step: 'main1' });
+    s.battlefield.forEach(id => s.objs[id].since = -1);
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Wayta, Trainer Prodigy')));
+    s = answer(s, [find(s, 'Grizzly Bears')]);
+    s = answer(s, [find(s, other)]);
+    return s.battlefield.filter(id => s.objs[id].ctrl === 0 && s.objs[id].tapped).length;
+  };
+  assert.equal(run('Hill Giant'), 2, 'Wayta and one Forest');
+  assert.equal(run('Runeclaw Bear'), 4);
+});
