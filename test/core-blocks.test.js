@@ -10113,3 +10113,14 @@ test('count:TotalManaSpent Treasure (Forsworn Paladin): mana from a Treasure spe
     assert.equal(hasKw(ch(s, s.objs[pal]), 'Deathtouch'), viaTreasure);
   }
 });
+
+test('count:DifferentCounterKinds_ (Blitzball Stadium), PlayerCountPropertywithAtLeastNMoreLandsThanYou (Oreskos Explorer, Surveyor\'s Scope)', () => {
+  const s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant', 'Plains'] }, { battlefield: ['Plains', 'Plains', 'Plains'] }, { battlefield: ['Plains', 'Plains'] }], { step: 'main1' });
+  const [b, h] = [find(s, 'Grizzly Bears'), find(s, 'Hill Giant')], sa = { ctrl: 0, src: b, svars: {} };
+  s.objs[b].counters = { P1P1: 2, SHIELD: 1 }; s.objs[h].counters = { P1P1: 1, Flying: 1, STUN: 0 };
+  assert.equal(amount(s, sa, 'Count$DifferentCounterKinds_Permanent.YouCtrl'), 3);
+  assert.equal(amount(s, sa, 'Count$DifferentCounterKinds_Card.Self'), 2);
+  assert.equal(amount(s, sa, 'PlayerCountPropertywithAtLeast1MoreLandsThanYou$Amount'), 2);
+  assert.equal(amount(s, sa, 'PlayerCountPropertywithAtLeast2MoreLandsThanYou$Amount'), 1);
+  assert.equal(valid(s, 'p2', 'Player.withMoreLandsThanYou', sa), true, 'plain "more" still means one more');
+});
