@@ -9577,3 +9577,16 @@ test('ask: a player who has lost, or anyone after the game is over, is not asked
   s.over = true;
   assert.equal(ask(s, { seat: 0, kind: 'yesno', prompt: '?', default: true }), true);
 });
+
+test('blockedValidThisTurn / blockedByValidThisTurn: Grizzly Bears was blocked by a Zombie; the Zombie blocked a green creature', () => {
+  let s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: ['Gravedigger'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears'), zombie = find(s, 'Gravedigger');
+  s.objs[bears].sick = false;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bears, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: zombie, attacker: bears }]);
+  const sa = { ctrl: 0, src: bears };
+  assert.deepEqual([valid(s, bears, 'Creature.blockedByValidThisTurn Zombie', sa), valid(s, zombie, 'Creature.blockedValidThisTurn Zombie', sa),
+    valid(s, zombie, 'Creature.blockedValidThisTurn Creature.Green', sa), valid(s, zombie, 'Creature.blockedByValidThisTurn Creature', sa)], [true, false, true, false]);
+});

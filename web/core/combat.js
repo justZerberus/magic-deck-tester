@@ -34,7 +34,7 @@ export function enterBlocking(s, id, attacker) {
   s.combat.blockers[id] ??= +attacker;
   a.blockers.push(+id);
   a.blocked = true;
-  s.events.push({ type: 'Blocks', blocker: +id, attacker: +attacker }); (thisTurn(s).blocked ||= []).push(+id);
+  s.events.push({ type: 'Blocks', blocker: +id, attacker: +attacker }); (thisTurn(s).blocked ||= []).push(+id); (thisTurn(s).blocks ||= []).push([+id, +attacker]);
   bandBlocks(s);
 }
 
@@ -232,7 +232,7 @@ export function declareBlockers(s) {
       s.combat.blockers[id] ??= +attacker; // the first one; all of them are in the attackers' lists (blocked())
       s.combat.attackers[attacker].blockers.push(+id);
       s.combat.attackers[attacker].blocked = true; // 509.1h
-      s.events.push({ type: 'Blocks', blocker: +id, attacker: +attacker }); (thisTurn(s).blocked ||= []).push(+id); // 509.1i
+      s.events.push({ type: 'Blocks', blocker: +id, attacker: +attacker }); (thisTurn(s).blocked ||= []).push(+id); (thisTurn(s).blocks ||= []).push([+id, +attacker]); // 509.1i
     }
   }
   bandBlocks(s);
