@@ -9407,3 +9407,13 @@ test('attackersBandedWith: Icatian Skirmishers give the creatures banded with it
   const fs = id => ch(s, s.objs[id]).keywords.includes('First Strike');
   assert.deepEqual([fs(bears), fs(elves)], [true, false]);
 });
+
+test('Beam me up (702.196a): Energize is cast from the graveyard for {3}{U} and returning a creature you control; then it is exiled', () => {
+  let s = table([{ graveyard: ['Energize'], battlefield: ['Llanowar Elves', ...lands('Island', 4)] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const cast = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Beam me up');
+  assert.ok(cast);
+  s = act(s, 0, cast);
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const where = n => Object.values(s.objs).filter(o => ch(s, o).name === n).map(o => o.zone);
+  assert.deepEqual([where('Llanowar Elves'), where('Hill Giant'), where('Energize')], [['hand'], ['hand'], ['exile']]);
+});
