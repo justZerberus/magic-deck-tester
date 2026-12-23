@@ -27,10 +27,12 @@ function pump(s, sa, p, ids) {
   atEOT(s, sa, p.AtEOT, ids);
 }
 
-effect('Pump', ['NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'ReplaceDyingDefined'], (s, sa, p) => {
+effect('Pump', ['NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'ReplaceDyingDefined', 'RememberPumped'], (s, sa, p) => {
   const players = affectedPlayers(s, sa, p, 'Self'); // "you gain protection from everything": keywords of players (statics.js playerKeywords)
   if (players.length && p.KW) s.effects.push({ ts: s.ts++, ids: [], players, mod: { AddKeyword: keywordsOf(s, sa, p) }, ...lasting(s, sa, p.Duration) });
-  pump(s, sa, p, affectedObjects(s, sa, p));
+  const pumped = affectedObjects(s, sa, p);
+  pump(s, sa, p, pumped);
+  if (p.RememberPumped === 'True') sa.remembered.push(...pumped);
   const dying = p.ReplaceDyingDefined && defined(s, sa, p.ReplaceDyingDefined).filter(r => !isPlayerRef(r)); // "if that creature would die this turn, exile it instead" (614.1a, zones.js); before the SBA that kills it
   if (dying?.length) s.effects.push({ ts: s.ts++, ids: [], mod: {}, until: 'eot', exileIfDies: dying });
 });

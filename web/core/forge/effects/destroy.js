@@ -36,7 +36,7 @@ effect('Regenerate', ['Defined', 'RegenerationAbility'], (s, sa, p) => {
 });
 effect('RegenerateAll', ['ValidCards'], (s, sa, p) => shield(s, allValid(s, sa, p)));
 
-effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional', 'Exploit', 'ChangeNum', 'StrictAmount'], (s, sa, p) => {
+effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional', 'Exploit', 'ChangeNum', 'StrictAmount', 'SacEachValid', 'Destroy', 'Mandatory'], (s, sa, p) => {
   const n = amount(s, sa, p.Amount ?? p.ChangeNum ?? 1), out = []; // ChangeNum$: Forge's older spelling of Amount$ (Glacial Chasm)
   const may = seat => !p.Optional || ask(s, { seat, kind: 'yesno', prompt: `${p.SacMessage || p.SacValid || 'Diese Karte'} opfern?`, default: true });
   if ((p.SacValid || 'Self') === 'Self' || p.SacValid === 'Card.Self') {
@@ -44,15 +44,19 @@ effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'Sac
     const n2 = sacrifice(s, sa.src);
     if (n2) out.push(n2.id);
   } else {
-    for (const seat of affectedPlayers(s, sa, p)) {
-      const opts = s.battlefield.filter(id => s.objs[id].ctrl === seat && canSacrifice(s, id) && valid(s, id, p.SacValid, { ...sa, ctrl: seat }));
-      if (p.StrictAmount === 'True' && opts.length < n) continue; // "you may sacrifice two Foods": all of them or none
-      if (opts.length && !may(seat)) continue;
-      const k = Math.min(n, opts.length);
-      const pick = ask(s, { seat, kind: 'choose', prompt: `${k} opfern (${p.SacValid})`, options: opts, min: k, max: k,
-        default: [...opts].sort((a, b) => (ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc)).slice(0, k) });
+    const kill = p.Destroy === 'True' ? id => destroy(s, id, false, sa.ctrl) : id => sacrifice(s, id); // "chooses a creature they control. Destroy that creature." (Imperial Edict)
+    seats: for (const seat of affectedPlayers(s, sa, p)) {
+      const pick = [];
+      for (const [i, v] of (p.SacEachValid === 'True' ? p.SacValid.split(' & ') : [p.SacValid]).entries()) { // "sacrifices an artifact and a land": a different permanent for each
+        const opts = s.battlefield.filter(id => !pick.includes(id) && s.objs[id].ctrl === seat && (p.Destroy === 'True' || canSacrifice(s, id)) && valid(s, id, v, { ...sa, ctrl: seat }));
+        if (p.StrictAmount === 'True' && opts.length < n) continue seats; // "you may sacrifice two Foods": all of them or none
+        if (i === 0 && opts.length && !may(seat)) continue seats;
+        const k = Math.min(n, opts.length);
+        pick.push(...ask(s, { seat, kind: 'choose', prompt: `${k} ${p.Destroy === 'True' ? 'zerstören' : 'opfern'} (${v})`, options: opts, min: k, max: k,
+          default: [...opts].sort((a, b) => (ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc)).slice(0, k) }));
+      }
       for (const id of pick) {
-        const o = sacrifice(s, id);
+        const o = kill(id);
         if (o) out.push(o.id);
         if (o && p.Exploit) s.events.push({ type: 'Exploited', card: id, source: sa.src }); // 702.110b: "when it exploits a creature"; id stays readable as LKI
       }

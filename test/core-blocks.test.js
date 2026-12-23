@@ -9335,3 +9335,17 @@ test('conditions: Timely Reinforcements (ConditionLifeTotal, ConditionLifeAmount
   s.turn.base = 1;
   assert.equal(conditionsHold(s, sa, { Condition: 'ExtraTurn' }), true);
 });
+
+test('Sacrifice SacEachValid (Structural Collapse: an artifact and a land, two different permanents) and Destroy (Imperial Edict)', () => {
+  let s = table([{ hand: ['Structural Collapse', 'Imperial Edict'], battlefield: [...lands('Mountain', 6), ...lands('Swamp', 2)] }, { battlefield: ['Ornithopter', 'Forest', 'Island', 'Drudge Skeletons'] }], { step: 'main1' });
+  s = answer(act(s, 0, { type: 'cast', id: find(s, 'Structural Collapse', 'hand') }), ['p1']);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const names = () => s.battlefield.filter(id => s.objs[id].ctrl === 1).map(id => ch(s, s.objs[id]).name).sort();
+  assert.equal(names().length, 2, 'Ornithopter and one land are gone');
+  assert.ok(!names().includes('Ornithopter'));
+  s = act(s, 0, { type: 'cast', id: find(s, 'Imperial Edict', 'hand') });
+  if (s.decision?.ask.kind === 'targets') s = answer(s, ['p1']);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.ok(!names().includes('Drudge Skeletons'), 'destroyed, not sacrificed');
+  assert.ok(s.players[1].graveyard.some(id => ch(s, s.objs[id]).name === 'Drudge Skeletons'));
+});

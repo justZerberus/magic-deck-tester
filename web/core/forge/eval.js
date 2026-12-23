@@ -521,6 +521,7 @@ function definedOne(s, sa, d) {
     case 'Player': return living(s).map(playerRef);
     case 'TriggeredCardOpponent': return [...new Set(defined(s, sa, 'TriggeredCardController').flatMap(r => opponents(s, seatOf(r)).map(playerRef)))]; // "each of that player's opponents"
     case 'Opponent': case 'Player.Opponent': return opponents(s, sa.ctrl).map(playerRef);
+    case 'ActivePlayer': return [playerRef(s.turn.active)]; // 102.1: whose turn it is
     case 'Player.Other': case 'Player.NonYou': return opponents(s, sa.ctrl).map(playerRef);
     default: {
       const zoned = d.match(/^Valid(\w*) (.+)$/); // "Valid Creature.YouCtrl", "ValidGraveyard Creature.YouOwn"
@@ -547,7 +548,7 @@ support('valid:blockingValid');
 support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedPlayer', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount', 'count:ReplaceCount.CounterNum', 'count:ReplaceCount.LifeGained', 'count:ReplaceCount.Amount');
 support('valid:cmcM');
 support('valid:ManaFromTreasure', 'valid:ManaFromCard', 'valid:ManaFromCreature'); // ManaFrom<Valid>[_N] in cardProp
-support(...['SourceController', 'EnchantedPlayer', 'ImprintedLKI', 'RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'ReplacedNewCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
+support('count:EnchantedControllerCreatures', ...['ActivePlayer', 'SourceController', 'EnchantedPlayer', 'ImprintedLKI', 'RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'ReplacedNewCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredSpellAbilityTargets', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredCauser', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSourceSAController', 'TriggeredSpellAbilityController',
@@ -700,6 +701,7 @@ function countBase(s, sa, e) {
       case 'MaxOppDamageThisTurn': return Math.max(0, ...opponents(s, sa.ctrl).map(o => (thisTurn(s).damage || []).filter(d => d[1] === playerRef(o)).reduce((n, d) => n + (d[3] || 0), 0))); // the most damage one opponent was dealt
       case 'CardsInYourHand': case 'InYourHand': return s.players[sa.ctrl].hand.length;
       case 'YourLifeTotal': return s.players[sa.ctrl].life;
+      case 'EnchantedControllerCreatures': { const at = obj(s, obj(s, sa.src)?.attachedTo), c = at && !isPlayerRef(at.id) ? at.ctrl : null; return c == null ? 0 : s.battlefield.filter(id => s.objs[id].ctrl === c && is(ch(s, s.objs[id]), 'Creature')).length; } // "creatures its controller controls"
       case 'CountersAddedThisTurn': { // "Count$CountersAddedThisTurn P1P1 You Card.Self": counters of a kind put by those players on those objects this turn
         const [kind, who, ...v] = arg.trim().split(' ');
         return (thisTurn(s).counters || []).filter(([id, k, , by]) => (kind === 'Any' || k === kind) && (who === 'Player' || (who === 'You' ? by === sa.ctrl : who === 'Opponent' && by !== sa.ctrl))
