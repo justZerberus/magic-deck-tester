@@ -10164,3 +10164,11 @@ test('defined:OppNonRememberedOwner (Kynaios and Tiro): opponents who put no lan
   for (let i = 0; i < 40 && s.turn.step !== 'cleanup' && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual(s.players.map((p, i) => p.hand.length - hands[i]), [1, -1, 1], 'Kynaios draws, P2 plays the Forest, P3 draws');
 });
+
+test('repl:LifeReduced Monarch, CantHappen (Archon of Coronation): no life lost to damage while monarch', () => {
+  let s = table([{ battlefield: ['Archon of Coronation'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { step: 'main1', active: 1 });
+  const bolt = () => { let t = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast')); if (t.decision?.ask.target) t = answer(t, ['p0']); for (let i = 0; i < 10 && (t.stack.length || t.decision); i++) t = t.decision ? answerDefault(t) : passRound(t); return t; };
+  assert.equal(bolt().players[0].life, 37, 'not the monarch');
+  s.players[0].monarch = true;
+  assert.equal(bolt().players[0].life, 40);
+});
