@@ -5,7 +5,7 @@ import { effect, affectedObjects, affectedPlayers, allValid, atEOT, lasting, exe
 import { amount, valid, defined, CMP, hasSubtype, chosenOf, ZONES, conditionsHold } from '../eval.js';
 import { svarParams } from '../parse.js';
 import { createTokens, addCounters, removeCounters, addPoison, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative } from '../../ops.js';
-import { ask, Illegal } from '../../ask.js';
+import { ask, Illegal, BadAnswer } from '../../ask.js';
 import { ch, is, hasKw, log, newObj, opponents, living, apnap, nextSeat, seatInDirection, STEPS, thisTurn } from '../../state.js';
 import { leave } from '../../sba.js';
 import { phaseOut, phaseInObj, removeFromCombat, move, vanish, current, hooks as zoneHooks } from '../../zones.js';
@@ -859,7 +859,7 @@ effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'
       if (!ask(s, { seat: to, kind: 'yesno', prompt: 'Neue Ziele für die Kopie wählen?', default: false })) continue;
       const csa = runtime(s, c), keep = c.targets; // 707.10c: the old targets are preselected, any of them may stay
       csa.targets = {};
-      try { chooseTargets(s, csa, treeOf(c), to, null, keep); c.targets = csa.targets; } catch (e) { if (!(e instanceof Illegal)) throw e; }
+      try { chooseTargets(s, csa, treeOf(c), to, null, keep); c.targets = csa.targets; } catch (e) { if (!(e instanceof Illegal) || e instanceof BadAnswer) throw e; }
     }
   }
 });
@@ -887,7 +887,7 @@ effect('ChangeTargets', ['Defined', 'Optional', 'TargetType', 'DefinedMagnet', '
     if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `Neue Ziele für ${o.ability ? o.name : ch(s, o).name} wählen?`, default: true })) continue;
     const osa = runtime(s, o), keep = o.targets;
     osa.targets = {};
-    try { chooseTargets(s, osa, treeOf(o), sa.ctrl, null, keep); o.targets = osa.targets; } catch (e) { if (!(e instanceof Illegal)) throw e; }
+    try { chooseTargets(s, osa, treeOf(o), sa.ctrl, null, keep); o.targets = osa.targets; } catch (e) { if (!(e instanceof Illegal) || e instanceof BadAnswer) throw e; }
   }
 });
 

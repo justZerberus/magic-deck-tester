@@ -8664,3 +8664,13 @@ test('702.140e: Gemrazer mutated under Grizzly Bears keeps its trample and its "
   const c = ch(s, s.objs[gb]);
   assert.deepEqual([c.name, c.p, hasKw(c, 'Trample'), s.battlefield.some(id => ch(s, s.objs[id]).name === 'Sol Ring')], ['Grizzly Bears', 2, true, false]);
 });
+
+test('MaxTotalTargetPower: Nethroi returns creature cards with total power 10 or less', () => {
+  let s = table([{ hand: ['Nethroi, Apex of Death'], graveyard: ['Craw Wurm', 'Hill Giant', 'Grizzly Bears'], battlefield: ['Llanowar Elves', ...lands('Forest', 5), ...lands('Swamp', 2)] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Mutate'));
+  for (let i = 0; i < 8 && s.decision?.ask.kind !== 'choose'; i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const [cw, hg, gb] = ['Craw Wurm', 'Hill Giant', 'Grizzly Bears'].map(n => find(s, n, 'graveyard'));
+  assert.throws(() => answer(s, [cw, hg, gb]), /höchstens Stärke 10/);
+  s = drain(answer(s, [cw, hg]));
+  assert.deepEqual(s.players[0].graveyard.map(id => ch(s, s.objs[id]).name), ['Grizzly Bears']);
+});

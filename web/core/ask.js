@@ -6,6 +6,8 @@ export class Ask extends Error {
   constructor(q) { super(`decision: ${q.kind}`); this.q = q; }
 }
 export class Illegal extends Error {}
+/** An answer the question doesn't allow: the action is rejected, never read as "no legal choice". */
+export class BadAnswer extends Illegal {}
 
 const rt = { answers: [], i: 0, auto: false };
 
@@ -40,7 +42,7 @@ export function ask(s, q) {
   if (q.kind === 'choose' && q.max === 0) return [];
   if (rt.i < rt.answers.length) {
     const a = rt.answers[rt.i++];
-    if (a.seat !== q.seat) throw new Illegal(`Antwort von Platz ${a.seat}, gefragt ist Platz ${q.seat}`);
+    if (a.seat !== q.seat) throw new BadAnswer(`Antwort von Platz ${a.seat}, gefragt ist Platz ${q.seat}`);
     check(q, a.value);
     return Array.isArray(a.value) ? [...a.value] : a.value; // a copy: engine code may change it (TwoPiles remembered a pile, Fuzz 77), the journal must stay as answered
   }
@@ -52,7 +54,7 @@ const same = (a, b) => String(a) === String(b);
 const inOpts = (opts, v) => opts.some(o => same(o.i ?? o, v));
 
 function check(q, v) {
-  const bad = msg => { throw new Illegal(`${q.prompt || q.kind}: ${msg}`); };
+  const bad = msg => { throw new BadAnswer(`${q.prompt || q.kind}: ${msg}`); };
   switch (q.kind) {
     case 'choose': case 'mode':
       if (!Array.isArray(v) || v.length < q.min || v.length > q.max) bad(`${q.min}–${q.max} wählen`);

@@ -28,7 +28,7 @@ export function current(s, id) {
  * The top component gives the characteristics; o.merged lists every component, top first: {card, def, face, token}.
  */
 export function merge(s, so, t, top) {
-  const o = s.objs[t], me = { card: so.card, def: so.def, face: so.face || 0, token: !!so.token };
+  const o = s.objs[t], me = { card: so.card, def: so.def, face: so.face || 0, token: !!so.token }, onto = ch(s, o).name;
   o.merged ||= [{ card: o.card, def: o.def, face: o.face || 0, token: !!o.token }];
   if (top) { o.merged.unshift(me); Object.assign(o, { card: me.card, def: me.def, face: me.face, token: me.token || undefined }); } // 731.2d: a token only if the top is one
   else o.merged.push(me);
@@ -36,7 +36,7 @@ export function merge(s, so, t, top) {
   unlink(s, so);
   s.lki[so.id] = { ...snapshot(s, so), next: o.id };
   delete s.objs[so.id];
-  log(s, `${def(so.def)?.name} mutiert ${top ? 'auf' : 'unter'} ${ch(s, o).name}`);
+  log(s, `${def(so.def)?.name} mutiert ${top ? 'auf' : 'unter'} ${onto}`);
   s.events.push({ type: 'Mutates', card: o.id, mutator: so.id }); // 702.140d
 }
 

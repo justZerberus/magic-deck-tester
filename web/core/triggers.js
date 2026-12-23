@@ -5,7 +5,7 @@
 // check (s.left, with their last known information) still see the events.
 import { ch, hasKw, apnap, log, living, is, thisTurn, STEPS } from './state.js';
 import { def } from './db.js';
-import { ask, Illegal } from './ask.js';
+import { ask, Illegal, BadAnswer } from './ask.js';
 import { shuffle } from './rng.js';
 import { obj, hooks } from './zones.js';
 import { valid, amount, conditionsHold, CMP, chosenOf, defined } from './forge/eval.js';
@@ -609,7 +609,7 @@ function stackTrigger(s, p) {
     log(s, `Auslöser: ${name}${kwName(p.key) ? ` (${kwName(p.key)})` : ''}`);
     if (p.cause) s.events.push({ type: 'AbilityTriggered', ability: so.id, source: p.src, ...p.cause }); // "whenever … causes a triggered ability to trigger" (Firebender Ascension)
   } catch (e) {
-    if (!(e instanceof Illegal)) throw e;
+    if (!(e instanceof Illegal) || e instanceof BadAnswer) throw e;
     s.stack.splice(s.stack.indexOf(so.id), 1); // 603.3d: no legal targets -> removed from the stack
     delete s.objs[so.id];
     log(s, `${name}: Auslöser ohne gültige Ziele`);
