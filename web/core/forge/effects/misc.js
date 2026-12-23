@@ -861,6 +861,7 @@ effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'
         const { id: _, ts: __, ...rest } = structuredClone(o);
         const c = newObj(s, { ...rest, card: null, ctrl: to, owner: to, copy: !o.ability, ts: s.ts++, targets: { ...rest.targets, [node.key]: [t] } });
         s.stack.push(c.id);
+        if (!o.ability) s.events.push({ type: 'SpellCopy', card: c.id, player: to }); // 707.10: copied, not cast (Magecraft)
         log(s, `${s.players[to].name} kopiert ${o.ability ? o.name : ch(s, o).name} → ${ch(s, s.objs[t]).name}`);
       }
       continue;
@@ -870,6 +871,7 @@ effect('CopySpellAbility', ['Defined', 'Amount', 'MayChooseTarget', 'Controller'
       const { id: _, ts: __, ...rest } = structuredClone(o);
       const c = newObj(s, { ...rest, card: null, ctrl: to, owner: to, copy: !o.ability, ts: s.ts++, ...(p.NonLegendary === 'True' && { copyMod: { ...rest.copyMod, NonLegendary: true } }) }); // 707.10: "except it isn't legendary"
       s.stack.push(c.id);
+      if (!o.ability) s.events.push({ type: 'SpellCopy', card: c.id, player: to }); // 707.10: copied, not cast (Magecraft)
       if (p.RememberCopies === 'True' || p.RememberNewCard === 'True') sa.remembered.push(c.id);
       log(s, `${s.players[to].name} kopiert ${o.ability ? o.name : ch(s, o).name}`);
       if (p.MayChooseTarget !== 'True' || !Object.keys(c.targets || {}).length) continue;

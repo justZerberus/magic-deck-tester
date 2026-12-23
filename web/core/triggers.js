@@ -133,8 +133,8 @@ const xCost = (s, id) => { const o = s.objs[id]; return !!o && (o.ability ? /(^|
 /** ActivatorThisTurnCastEach$: for some ValidCard alternative the spell is, the number of such spells its caster cast this turn compares. */
 const castEach = (s, t, ev, ctx) => (t.ValidCard || 'Card').split(',').filter(alt => v(s, ev.card, alt, ctx)).some(alt =>
   CMP[t.ActivatorThisTurnCastEach.slice(0, 2)]((thisTurn(s).cast || []).filter(id => obj(s, id)?.ctrl === ev.player && v(s, id, alt, ctx)).length, +t.ActivatorThisTurnCastEach.slice(2)));
-for (const m of ['SpellCast', 'SpellCastOrCopy']) {
-  mode(m, ['ValidCard', 'ValidSA', 'ValidSAonCard', 'ValidActivatingPlayer', 'ActivatorThisTurnCast', 'ActivatorThisTurnCastEach', 'TargetsValid', 'HasXManaCost', 'IsSingleTarget'], 'SpellCast', (s, t, ev, ctx) =>
+for (const [m, event] of [['SpellCast', 'SpellCast'], ['SpellCopy', 'SpellCopy'], ['SpellCastOrCopy', ['SpellCast', 'SpellCopy']]]) {
+  mode(m, ['ValidCard', 'ValidSA', 'ValidSAonCard', 'ValidActivatingPlayer', 'ActivatorThisTurnCast', 'ActivatorThisTurnCastEach', 'TargetsValid', 'HasXManaCost', 'IsSingleTarget'], event, (s, t, ev, ctx) =>
     (t.HasXManaCost !== 'True' || xCost(s, ev.card)) && (t.IsSingleTarget !== 'True' || oneTarget(s, ev.card)) && v(s, ev.card, t.ValidCard, ctx) && v(s, ev.card, t.ValidSA?.replace(/^Spell\b/, 'Card'), ctx) && v(s, ev.card, t.ValidSAonCard?.replace(/^Spell\b/g, 'Card').replace(/,Spell\b/g, ',Card'), ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.card, t.TargetsValid, ctx)
     && (!t.ActivatorThisTurnCast || CMP[t.ActivatorThisTurnCast.slice(0, 2)](ev.nth, +t.ActivatorThisTurnCast.slice(2))) // "your second spell each turn"
     && (!t.ActivatorThisTurnCastEach || castEach(s, t, ev, ctx)) // "the first instant, the first sorcery or the first Otter spell you've cast this turn" (Alania)
@@ -485,7 +485,7 @@ function collectNow(s) {
       if (key.startsWith('K:Ward') && dis.some(({ st, sa }) => { try { return st.ValidTrigger === 'Triggered.Ward' && (!st.ValidCard || valid(s, o.id, st.ValidCard, sa)); } catch { return false; } })) continue; // "ward abilities of those creatures don't trigger" (Nowhere to Run)
       const ctx = { src: o.id, ctrl: o.ctrl, svars, remembered: o.remembered || [] };
       for (const ev0 of events) {
-        if (ev0.type !== m.event) continue;
+        if (![m.event].flat().includes(ev0.type)) continue;
         if (late(ev0)) continue;
         const ev = unblocked(s, o, t, ev0.type === 'ChangesZoneAll' && ev0.moves.some(late) ? { ...ev0, moves: ev0.moves.filter(m => !late(m)) } : ev0, dis);
         if (!ev || ev.moves?.length === 0) continue;
@@ -524,7 +524,7 @@ function collectNow(s) {
     if (d.after != null && s.turn.n <= d.after || d.extraSlot != null) continue; // "next turn's …"; an extra turn's trigger waits for that turn
     if (d.afterPostMain && !thisTurn(s).postMainsDone) continue; // "at the beginning of that combat" after the first postcombat main phase (World at War)
     for (const ev of events) {
-      if (!m || ev.type !== m.event) continue;
+      if (!m || ![m.event].flat().includes(ev.type)) continue;
       const ctx = { src: d.src, ctrl: d.ctrl, svars: d.svars, remembered: d.remembered };
       const data = m.match(s, d.t, ev, ctx);
       if (!data) continue;

@@ -10062,3 +10062,12 @@ test('player props wasDealtCombatDamageThisTurnBy <Valid> GE3 (Admiral Beckett B
   assert.equal(valid(s, 'p1', 'Player.wasAttackedThisTurnBy Creature.YouCtrl', sa), true);
   assert.equal(valid(s, 'p1', 'Player.wasAttackedThisTurnBy Pirate.YouCtrl', sa), false);
 });
+
+test('trig:SpellCopy and SpellCastOrCopy (Leonin Lightscribe, Magecraft): copying a spell triggers too (707.10)', () => {
+  let s = table([{ hand: ['Lightning Bolt', 'Twincast'], battlefield: ['Leonin Lightscribe', 'Island', 'Island', 'Mountain'] }, {}], { step: 'main1' });
+  for (const n of ['Lightning Bolt', 'Twincast']) { s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, n, 'hand'))); while (s.decision) s = answerDefault(s); }
+  for (let i = 0; i < 30 && s.stack.length; i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const c = ch(s, s.objs[find(s, 'Leonin Lightscribe')]);
+  assert.equal(c.p - c.baseP, 3, 'Bolt, Twincast and the copy');
+  assert.equal(s.players[1].life, 34);
+});
