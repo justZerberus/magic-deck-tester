@@ -5,15 +5,16 @@ import { draw, gainLife, loseLife, mill, addCounters, sacrifice, isPlayerRef, se
 import { produced, reflected } from '../../mana.js';
 import { ask } from '../../ask.js';
 import { def } from '../../db.js';
-import { ch } from '../../state.js';
+import { ch, log } from '../../state.js';
 import { move, hooks as zoneHooks } from '../../zones.js';
 
-effect('Draw', ['NumCards', 'Defined', 'Upto', 'RememberDrawn'], (s, sa, p) => {
+effect('Draw', ['NumCards', 'Defined', 'Upto', 'RememberDrawn', 'Reveal'], (s, sa, p) => {
   const n = amount(s, sa, p.NumCards ?? 1);
   for (const seat of affectedPlayers(s, sa, p)) { // 121; "up to N": the drawing player chooses
     if (p.OptionalDecider === 'True' && !ask(s, { seat, kind: 'yesno', prompt: `${def(sa.def)?.name}: ${n === 1 ? 'eine Karte' : `${n} Karten`} ziehen?`, default: true })) continue; // "each player may draw"
     const got = draw(s, seat, p.Upto === 'True' ? ask(s, { seat, kind: 'number', prompt: `Bis zu ${n} Karten ziehen`, min: 0, max: n, default: n }) : n);
     if (p.RememberDrawn) sa.remembered.push(...got);
+    if (p.Reveal === 'True' && got.length) log(s, `${s.players[seat].name} zeigt ${got.map(id => ch(s, s.objs[id]).name).join(', ')}`); // "draw a card and reveal it" (Pact Weapon)
   }
 });
 

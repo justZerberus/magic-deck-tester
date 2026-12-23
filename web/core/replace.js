@@ -429,8 +429,8 @@ support('repl:BeginTurn', ...['ActiveZones', 'ValidPlayer', 'ExtraTurn', 'Skip']
 support('repl:BeginPhase', ...['ActiveZones', 'ValidPlayer', 'Phase', 'Skip'].map(p => `repl:BeginPhase.${p}`));
 
 /** 104.3, 104.2: "you can't lose the game", "your opponents can't win the game" (Event$ GameLoss/GameWin | Layer$ CantHappen). Conceding still works (104.3a). */
-const cantHappen = (s, seat, ev) => candidates(s, null, ev).some(c => c.r.Layer === 'CantHappen' && v(s, playerRef(seat), c.r.ValidPlayer, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
-hooks.cantLose = (s, seat) => cantHappen(s, seat, 'GameLoss');
+const cantHappen = (s, seat, ev, why) => candidates(s, null, ev).some(c => c.r.Layer === 'CantHappen' && (!c.r.ValidLoseReason || c.r.ValidLoseReason === why) && v(s, playerRef(seat), c.r.ValidPlayer, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
+hooks.cantLose = (s, seat, why) => cantHappen(s, seat, 'GameLoss', why); // why: "for having 0 or less life" (ValidLoseReason$ LifeReachedZero, Pact Weapon)
 hooks.cantWin = (s, seat) => cantHappen(s, seat, 'GameWin');
 /** "Stun counters can't be removed from permanents your opponents control" (Event$ RemoveCounter | Layer$ CantHappen). */
 hooks.cantRemoveCounter = (s, id, kind) => !!s.objs[id] && candidates(s, s.objs[id], 'RemoveCounter').some(c => c.r.Layer === 'CantHappen' && (!c.r.ValidCounterType || c.r.ValidCounterType === kind)
@@ -442,6 +442,7 @@ hooks.replacingLoss = (s, seat) => guard(s, { def: null }, () => {
   return list.length > 0 && runOnce(s, pick(s, seat, list), 'replacingLoss', { player: seat }, seat);
 });
 for (const e of ['GameLoss', 'GameWin']) support(`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'Layer', 'Secondary'].map(p => `repl:${e}.${p}`));
+support('repl:GameLoss.ValidLoseReason', 'valid:LifeReachedZero', 'valid:Milled');
 support('repl:GameLoss.ReplaceWith');
 
 /** "This spell can't be countered" (Event$ Counter | Layer$ CantHappen). */

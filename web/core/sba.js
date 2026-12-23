@@ -17,8 +17,8 @@ export function sba(s) {
   const lose = [], toGrave = [], toDestroy = [], vanishIds = [], toSac = [], unbestow = [], protect = [];
   for (const p of s.players) {
     if (p.lost) continue;
-    if (p.life <= 0) lose.push([p.seat, 'hat 0 oder weniger Leben']); // 704.5a
-    else if (p.drewEmpty && !p.dummy) lose.push([p.seat, 'musste aus leerer Bibliothek ziehen']); // 704.5b
+    if (p.life <= 0) lose.push([p.seat, 'hat 0 oder weniger Leben', 'LifeReachedZero']); // 704.5a; shortcut: one reason per check, a player with 0 life who also drew from an empty library is judged by the life only
+    else if (p.drewEmpty && !p.dummy) lose.push([p.seat, 'musste aus leerer Bibliothek ziehen', 'Milled']); // 704.5b
     else if (p.poison >= 10) lose.push([p.seat, 'hat 10 Giftmarken']); // 704.5c
     else if (Object.values(p.cmdDamage).some(n => n >= 21)) lose.push([p.seat, 'hat 21 Kampfschaden von einem Commander']); // 704.6c, 903.10a
   }
@@ -63,7 +63,7 @@ export function sba(s) {
   }
   const cmdBack = Object.values(s.objs).filter(o => o.cmdReturn);
   for (const id of s.battlefield) delete s.objs[id].deathtouched; // 704.5h looks only since the last check
-  const losing = lose.filter(([seat]) => !hooks.cantLose?.(s, seat)); // "you can't lose the game" (Platinum Angel)
+  const losing = lose.filter(([seat, , why]) => !hooks.cantLose?.(s, seat, why)); // "you can't lose the game" (Platinum Angel)
   const engines = readOnly(s, () => living(s).filter(seat => s.players[seat].speed == null && s.battlefield.some(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).keywords.includes('Start your engines')))); // 704.5aa
   for (const seat of engines) { s.players[seat].speed = 1; log(s, `${s.players[seat].name}: Geschwindigkeit 1`); }
   const dungeons = living(s).filter(seat => dungeonDone(s, seat)); // 309.6

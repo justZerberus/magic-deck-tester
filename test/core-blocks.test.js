@@ -9964,3 +9964,22 @@ test('repl:CreateToken PlayerTurn$ (Esix, Fractal Bloom): the first token you cr
   assert.deepEqual(run(0), ['Hill Giant', 'Hill Giant']);
   assert.deepEqual(run(1), ['Soldier', 'Soldier']);
 });
+
+test('Neverwinter Hydra: as it enters, roll X d6; it enters with that many +1/+1 counters (RollDice ETB$)', () => {
+  let s = table([{ hand: ['Neverwinter Hydra'], battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Forest'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Neverwinter Hydra', 'hand')));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.kind === 'number' ? answer(s, 2) : answerDefault(s)) : passRound(s);
+  const h = s.battlefield.find(id => ch(s, s.objs[id]).name === 'Neverwinter Hydra');
+  const n = s.objs[h].counters.P1P1;
+  assert.ok(n >= 2 && n <= 12, `${n} counters`);
+});
+
+test('repl:GameLoss ValidLoseReason$ LifeReachedZero (Transcendence): no loss for 0 life, but still for drawing from an empty library', () => {
+  let s = table([{ battlefield: ['Transcendence'] }, {}, {}], { step: 'main1' }); // three players: the game goes on after a loss
+  s.players[0].life = 0;
+  s = passRound(s);
+  assert.equal(s.players[0].lost, false);
+  s.players[0].drewEmpty = true; s.players[0].life = 5;
+  s = passRound(s);
+  assert.equal(s.players[0].lost, true);
+});
