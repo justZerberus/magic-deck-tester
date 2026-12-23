@@ -11120,3 +11120,14 @@ test('ReplacedCardLKIController (Ugin\u2019s Nexus): exiled instead, its control
   assert.equal(s.objs[find(s, 'Ugin\'s Nexus', 'exile')].zone, 'exile');
   assert.equal((s.extraTurns || []).filter(t => (t.seat ?? t) === 0).length, 1, JSON.stringify(s.extraTurns));
 });
+
+test('UnlessCost DefinedCost_Self (Essence Leak): sacrifice unless you pay its mana cost', () => {
+  const run = lands => {
+    let s = table([{ battlefield: ['Hill Giant', ...lands] }, { battlefield: ['Essence Leak'] }, {}], { step: 'untap' });
+    s.objs[find(s, 'Essence Leak')].attachedTo = find(s, 'Hill Giant');
+    for (let i = 0; i < 20 && s.turn.step !== 'draw'; i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+    return s.battlefield.some(id => s.objs[id].def === 'hill giant');
+  };
+  assert.equal(run(['Mountain', 'Mountain', 'Mountain', 'Mountain']), true, '{3}{R} paid');
+  assert.equal(run(['Mountain']), false, 'cannot pay: sacrificed');
+});

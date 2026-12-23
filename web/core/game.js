@@ -1362,8 +1362,10 @@ function triggerStillApplies(s, so, sa) {
 
 /** "… unless [player] pays [cost]": offered to the payer if they can pay. */
 /** An unless cost with its amounts filled in ("X" from an svar, "Sac<X/…>"). */
-const unlessStr = (s, sa, costStr) => (/^[A-Z]\w*$/.test(costStr) && sa.svars[costStr] ? String(amount(s, sa, costStr)) : costStr).replace(/<([A-Za-z]\w*)(?=[>/])/g, (m, v) => `<${amount(s, sa, v)}`);
+const unlessStr = (s, sa, costStr) => (costStr === 'DefinedCost_Self' ? (s.objs[sa.src] ? ch(s, s.objs[sa.src]).cost.join(' ') || '0' : '0') // "unless you pay its mana cost" (Essence Leak)
+  : /^[A-Z]\w*$/.test(costStr) && sa.svars[costStr] ? String(amount(s, sa, costStr)) : costStr).replace(/<([A-Za-z]\w*)(?=[>/])/g, (m, v) => `<${amount(s, sa, v)}`);
 /** Could seat pay this unless cost now? (GenericChoice drops choices whose cost can't be paid) */
+support('cost:DefinedCost_Self');
 hooks.canPayUnless = (s, seat, costStr, sa) => !s.players[seat].lost && canPay(s, seat, parseCost(unlessStr(s, sa, costStr)), null);
 hooks.payUnless = (s, seat, costStr, sa, p) => {
   if (s.players[seat].lost) return false;
