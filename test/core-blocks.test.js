@@ -10646,3 +10646,23 @@ test('Surveil RememberKept (Starving Revenant): draw a card and lose 3 life for 
   assert.equal(s.players[0].hand.length, 1);
   assert.equal(s.players[0].graveyard.length, 1);
 });
+
+test('numTypes#cmp (Rendmaw, Creaking Nest): a spell with two or more card types makes each player a token, a plain creature does not', () => {
+  let s = table([{ hand: ['Grizzly Bears', 'Memnite'], battlefield: ['Rendmaw, Creaking Nest', 'Forest', 'Forest'] }, {}], { step: 'main1' });
+  const toks = () => s.battlefield.filter(id => s.objs[id].token).length;
+  const cast = n => { s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, n, 'hand'))); for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s); };
+  cast('Grizzly Bears');
+  assert.equal(toks(), 0);
+  cast('Memnite');
+  assert.equal(toks(), 2, 'artifact creature');
+});
+
+test('Clash Defined (Marvo, Deep Operative): clash with the defending player', () => {
+  let s = table([{ battlefield: ['Marvo, Deep Operative'], library: ['Serra Angel', 'Island'] }, { library: ['Island'] }, { library: ['Emrakul, the Aeons Torn'] }], { step: 'main1' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Marvo, Deep Operative'), target: 'p1' }]);
+  let asked = false;
+  for (let i = 0; i < 20 && s.turn.step !== 'blockers'; i++) { if (/Abwägen: mit welchem/.test(s.decision?.ask.prompt || '')) asked = true; s = s.decision ? answerDefault(s) : pass(s); }
+  assert.equal(asked, false, 'no choice of opponent: the defending player');
+  assert.ok(s.log.some(l => /Abwägen: .*P2 deckt Island auf/.test(l)));
+});

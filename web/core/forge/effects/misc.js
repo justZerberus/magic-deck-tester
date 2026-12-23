@@ -588,8 +588,8 @@ function runWith(s, sa, key, svar, n) {
 }
 
 /** 701.30: clash with an opponent: both reveal their top card, each may put it on the bottom (APNAP), the higher mana value wins. */
-effect('Clash', ['WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'], (s, sa, p) => {
-  const opps = opponents(s, sa.ctrl);
+effect('Clash', ['Defined', 'WinSubAbility', 'OtherwiseSubAbility', 'RememberClasher'], (s, sa, p) => {
+  const opps = p.Defined ? defined(s, sa, p.Defined).filter(isPlayerRef).map(seatOf).filter(x => x !== sa.ctrl && !s.players[x].lost) : opponents(s, sa.ctrl); // "clash with defending player" (Marvo)
   if (!opps.length) return;
   const [opp] = opps.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Abwägen: mit welchem Gegner?', options: opps.map(playerRef), min: 1, max: 1, default: [playerRef(opps[0])] }).map(seatOf) : opps;
   const seats = apnap(s).filter(x => x === sa.ctrl || x === opp), top = Object.fromEntries(seats.map(x => [x, s.players[x].library[0]]));
