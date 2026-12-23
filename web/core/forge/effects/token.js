@@ -44,10 +44,11 @@ function created(s, sa, p, made) {
 }
 
 // --- copies (707) -------------------------------------------------------------------------------------------------
-const EXCEPTIONS = ['AddStaticAbilities', 'AddTriggers', 'AddAbilities', 'AddColors', 'AddTypes', 'AddKeywords', 'SetPower', 'SetToughness', 'SetColor', 'SetCreatureTypes', 'NewName', 'SetLoyalty', 'NonLegendary', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCost'];
+// RemoveKeywords: "loses soulbond" (Mirage Phalanx)
+const EXCEPTIONS = ['RemoveKeywords', 'AddStaticAbilities', 'AddTriggers', 'AddAbilities', 'AddColors', 'AddTypes', 'AddKeywords', 'SetPower', 'SetToughness', 'SetColor', 'SetCreatureTypes', 'NewName', 'SetLoyalty', 'NonLegendary', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCost'];
 /** 707.9: "except it's …": the exceptions become part of the copy's copiable values. */
 function exceptions(s, sa, p) {
-  const m = modOf(s, sa, { AddType: [p.AddTypes, p.SetCreatureTypes].filter(Boolean).join(' & ') || undefined, AddKeyword: p.AddKeywords, SetPower: p.SetPower, SetToughness: p.SetToughness,
+  const m = modOf(s, sa, { AddType: [p.AddTypes, p.SetCreatureTypes].filter(Boolean).join(' & ') || undefined, AddKeyword: p.AddKeywords, RemoveKeyword: p.RemoveKeywords?.replace(/\s*,\s*/g, ' & '), SetPower: p.SetPower, SetToughness: p.SetToughness,
     AddTrigger: p.AddTriggers?.replace(/\s*,\s*/g, ' & '), AddAbility: p.AddAbilities?.replace(/\s*,\s*/g, ' & '), SetColor: p.SetColor, AddColor: p.AddColors, RemoveCardTypes: p.RemoveCardTypes, RemoveCreatureTypes: p.SetCreatureTypes ? 'True' : undefined, RemoveSubTypes: p.RemoveSubTypes });
   if (p.NewName) m.SetName = p.NewName;
   if (p.SetLoyalty) m.SetLoyalty = +p.SetLoyalty;

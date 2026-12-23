@@ -10597,3 +10597,11 @@ test('TriggeredCard$TotalDamageThisTurn (Grothama, All-Devouring): when it leave
   }
   assert.deepEqual(s.players.map(p => p.hand.length), [1, 3], 'P1: Grothama back in hand, draws 0; P2: 3 from the Bolt');
 });
+
+test('CopyPermanent RemoveKeywords (Mirage Phalanx): paired, each makes a hasty token copy that loses soulbond', () => {
+  let s = table([{ battlefield: ['Mirage Phalanx', 'Grizzly Bears'] }, {}, {}], { step: 'main1' });
+  const m = find(s, 'Mirage Phalanx'), b = find(s, 'Grizzly Bears');
+  s.objs[m].pairedWith = b; s.objs[b].pairedWith = m;
+  for (let i = 0; i < 20 && s.turn.step !== 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.battlefield.filter(id => s.objs[id].token).map(id => [ch(s, s.objs[id]).name, ch(s, s.objs[id]).keywords]).sort(), [['Grizzly Bears', ['Haste']], ['Mirage Phalanx', ['Haste']]]);
+});
