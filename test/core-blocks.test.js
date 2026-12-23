@@ -10880,3 +10880,12 @@ test('RollDice DifferentResults (Circuits Act): one Clown Robot for each differe
   assert.equal(rolls.length, 3);
   assert.equal(s.battlefield.filter(id => s.objs[id].token).length, new Set(rolls).size);
 });
+
+test('AlterAttribute Saddled (Guidelight Matrix): the target Mount becomes saddled until end of turn', () => {
+  let s = table([{ battlefield: ['Guidelight Matrix', 'Bulwark Ox', 'Plains', 'Plains'] }, {}], { step: 'main1' });
+  s.battlefield.forEach(id => s.objs[id].since = -1);
+  const ox = find(s, 'Bulwark Ox');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Guidelight Matrix') && /saddled/.test(a.label)));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(valid(s, ox, 'Creature.IsSaddled', { ctrl: 0, src: ox, svars: {}, remembered: [], targets: {}, chain: [] }), true);
+});

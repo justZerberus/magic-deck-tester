@@ -802,6 +802,7 @@ effect('AlterAttribute', ['Attributes', 'Defined', 'Activate'], (s, sa, p) => {
         if (on !== had) log(s, `${ch(s, o).name} ist ${on ? 'verdächtig' : 'nicht mehr verdächtig'}`);
       } else if (a === 'Solved') { if (on && !o.solved) log(s, `${ch(s, o).name} ist gelöst`); o.solved = on; }
       else if (a === 'Harnessed') { if (on && !o.harnessed) log(s, `${ch(s, o).name} ist entfesselt`); o.harnessed = on; } // Infinity Stones: its ∞ ability is active
+      else if (a === 'Saddled') { if (!on) delete o.saddled; else { const first = o.saddled !== s.turn.n; o.saddled = s.turn.n; s.events.push({ type: 'BecomesSaddled', card: o.id, first }); } } // 702.171b: "becomes saddled until end of turn" (Guidelight Matrix)
       else throw new Error(`AlterAttribute ${a} nicht unterstützt`);
     }
   }
@@ -815,7 +816,7 @@ function prepare(s, o, on) {
   o.prepared = c.id;
   log(s, `${ch(s, o).name} ist vorbereitet`);
 }
-support('attr:Prepared', 'attr:Suspected', 'attr:Solved', 'attr:Harnessed', 'attr:Plotted');
+support('attr:Prepared', 'attr:Suspected', 'attr:Solved', 'attr:Harnessed', 'attr:Saddled', 'attr:Plotted');
 support('trig:Phase.ThisTurn', 'definedkw:ChosenColor', 'definedkw:ChosenType', 'definedkw:ChosenPlayer', 'definedkw:TargetedPlayer', 'definedkw:Opponent', 'definedkw:You', 'definedkw:RememberedController.Opponent'); // the delayed trigger of an extra turn (AddTurn) watches that turn only
 
 effect('TapOrUntap', ['Defined'], (s, sa, p) => {
