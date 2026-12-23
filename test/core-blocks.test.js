@@ -8567,3 +8567,12 @@ test('UntilTheEndOfYourNextUntap, Player.Activator: Cloudcrest Lake stays tapped
   toMain(0); assert.ok(s.objs[id].tapped, 'not in your next untap step');
   toMain(1); toMain(0); assert.ok(!s.objs[id].tapped, 'the one after: untaps');
 });
+
+test('count Valid$CreatureType: Valiant Changeling costs {1} less per creature type among your creatures (changeling: all, max 5)', () => {
+  const offered = (bf, n) => {
+    const s = table([{ hand: ['Valiant Changeling'], battlefield: [...bf, ...lands('Plains', n)] }, {}], { step: 'main1' });
+    return legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Valiant Changeling', 'hand'));
+  };
+  assert.deepEqual([offered(['Grizzly Bears', 'Hill Giant'], 4), offered(['Grizzly Bears', 'Hill Giant'], 5)], [false, true], 'Bear, Giant: 2 less');
+  assert.equal(offered(['Changeling Outcast'], 2), true, 'a changeling: 5 less');
+});
