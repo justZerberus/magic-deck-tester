@@ -545,7 +545,7 @@ function attackingYourSide(s, o, sa) {
 }
 const zoneCount = (s, sa, zone, expr) => {
   const [v, fn] = expr.split('$');
-  const ids = (zone === 'battlefield' ? s.battlefield : zone === 'exile' ? s.exile : zone === 'stack' ? s.stack.filter(id => !s.objs[id].ability) : zone === 'command' ? s.command : s.players.flatMap(p => p[zone])).filter(id => valid(s, id, v, sa));
+  const ids = [].concat(zone).flatMap(zone => (zone === 'battlefield' ? s.battlefield : zone === 'exile' ? s.exile : zone === 'stack' ? s.stack.filter(id => !s.objs[id].ability) : zone === 'command' ? s.command : s.players.flatMap(p => p[zone]))).filter(id => valid(s, id, v, sa));
   if (!fn) return ids.length;
   const cs = ids.map(id => view(s, s.objs[id]));
   if (fn === 'CardPower') return cs.reduce((n, c) => n + (c.p ?? 0), 0);
@@ -628,6 +628,8 @@ function countBase(s, sa, e) {
     return amount(s, sa, yes ? a : b);
   }
   if (kind === 'Count') {
+    const zs = /^Valid\w*$/.test(what) && arg.match(/^((?:,\w+)+)\s+(.*)$/); // "ValidGraveyard,Exile Instant.YouOwn": several zones together
+    if (zs) return zoneCount(s, sa, [what.slice(5) || 'Battlefield', ...zs[1].split(',').filter(Boolean)].map(z => ZONES[z]), zs[2]);
     switch (what) {
       case 'Devotion': case 'DevotionDual': { // 700.5: mana symbols of the color(s) among the mana costs of permanents you control
         const cols = arg.replace(/^\./, '').split('.').map(w => (w === 'Chosen' ? chosenOf(s, sa).color : COLORS[w])).filter(Boolean);

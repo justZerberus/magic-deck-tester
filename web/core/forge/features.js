@@ -67,7 +67,9 @@ function countFeats(v, types, out, svars = {}, seen = new Set()) {
   if (['Remembered', 'Targeted', 'Imprinted', 'ExiledWith', 'Sacrificed', 'Discarded'].includes(m[1]) && m[2] === 'Valid') validFeats(v.slice(m[0].length).split('/')[0].trim(), types, out);
   if (/^PlayerCount\w+$/.test(m[1]) && /Valid/.test(m[2])) validFeats(v.slice(m[0].length).split('/')[0].trim().replace(/^(,\w+)+\s+/, ''), types, out); // "HighestValid Land.YouCtrl", "…Graveyard,Library,Exile Card…"
   if (m[1] === 'Count' && /^(Valid|LastStateBattlefieldWithFallback|CreaturesAttackedThisTurn)/.test(m[2])) {
-    const [expr, fn] = v.slice(m[0].length).split('/')[0].trim().split('$');
+    const more = v.slice(m[0].length).match(/^((?:,\w+)+)\s+/); // "ValidGraveyard,Exile …": more zones (eval.js zoneCount)
+    if (more) for (const z of more[1].split(',').filter(Boolean)) if (!['Battlefield', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack', 'Command'].includes(z)) out.add(`count:Valid.${z}`);
+    const [expr, fn] = v.slice(m[0].length).replace(/^(,\w+)+\s+/, '').split('/')[0].trim().split('$');
     validFeats(expr, types, out);
     if (fn) out.add(`count:Valid$${fn}`);
   }

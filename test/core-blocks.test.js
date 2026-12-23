@@ -8892,3 +8892,12 @@ test("Protection Choices AnyColor,Artifact: Apostle's Blessing can give protecti
   s = drain(answer(s, [art.i]));
   assert.ok(ch(s, s.objs[find(s, 'Grizzly Bears')]).keywords.includes('Protection from Artifact'));
 });
+
+test('Count Valid over several zones: Beacon Bolt counts instants and sorceries in your graveyard and in exile', () => {
+  let s = table([{ hand: ['Beacon Bolt', 'Shock', 'Grizzly Bears'], battlefield: ['Mountain', 'Mountain', 'Island'], graveyard: ['Opt', 'Forest'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  for (const n of ['Shock', 'Grizzly Bears']) { const id = find(s, n, 'hand'), pl = s.players[0]; pl.hand.splice(pl.hand.indexOf(id), 1); s.objs[id].zone = 'exile'; s.exile.push(id); }
+  s = act(s, 0, { type: 'cast', id: find(s, 'Beacon Bolt', 'hand') });
+  for (let i = 0; i < 4 && s.decision; i++) s = s.decision.ask.kind === 'choose' ? answer(s, [find(s, 'Hill Giant')]) : answerDefault(s);
+  s = drain(s);
+  assert.equal(s.objs[find(s, 'Hill Giant')].damage, 2); // Opt + Shock (Beacon Bolt itself is on the stack while it counts)
+});
