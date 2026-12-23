@@ -690,8 +690,10 @@ function countBase(s, sa, e) {
     switch (what) {
       case 'Devotion': case 'DevotionDual': { // 700.5: mana symbols of the color(s) among the mana costs of permanents you control
         const cols = arg.replace(/^\./, '').split('.').map(w => (w === 'Chosen' ? chosenOf(s, sa).color : COLORS[w])).filter(Boolean);
-        return s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl).flatMap(id => ch(s, s.objs[id]).face?.cost || []).filter(sym => sym.split('/').some(x => cols.includes(x))).length
-          + activeStatics(s, 'Devotion').filter(({ st, sa: x }) => valid(s, playerRef(sa.ctrl), st.ValidPlayer || 'You', x)).length; // 700.5a: "your devotion … is increased by one" (Altar of the Pantheon)
+        const faces = s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl).map(id => ch(s, s.objs[id]).face).filter(Boolean);
+        return faces.flatMap(f => f.cost || []).filter(sym => sym.split('/').some(x => cols.includes(x))).length
+          + (faces.some(f => f.statics?.some(st => st.Mode === 'Devotion')) // only then: a god's condition counts devotion on every static pass (Fuzz 130)
+            ? activeStatics(s, 'Devotion').filter(({ st, sa: x }) => valid(s, playerRef(sa.ctrl), st.ValidPlayer || 'You', x)).length : 0); // 700.5a: "your devotion … is increased by one" (Altar of the Pantheon); shortcut: only your own permanents' statics, the one card that has it says "You"
       }
       case 'ManaPool': { const pool = s.players[sa.ctrl].pool, c = arg.replace(/^:/, ''); return c === 'All' ? Object.values(pool).reduce((a, b) => a + b, 0) : pool[COLORS[c[0].toUpperCase() + c.slice(1)]] || 0; } // shortcut: mana with spending restrictions isn't counted (Omnath: green mana)
       case 'xPaid': return sa.x || obj(s, sa.src)?.x || 0; // a trigger reads its source's X (Forge: the host card)
