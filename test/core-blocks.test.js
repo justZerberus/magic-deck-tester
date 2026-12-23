@@ -9523,3 +9523,16 @@ test('PutCounter EachExistingCounter: Skyship Plunderer gives the damaged player
   for (let i = 0; i < 30 && s.turn.step !== 'main2'; i++) s = s.decision ? (s.decision.ask.kind === 'choose' && s.decision.ask.options.includes('p1') ? answer(s, ['p1']) : answerDefault(s)) : pass(s);
   assert.deepEqual([s.players[1].poison, s.players[1].counters.ENERGY], [3, 2]);
 });
+
+test('EndCombatPhase (725.2): Mandate of Peace during declare blockers ends combat, no combat damage, the spell is exiled, the game goes on in main 2', () => {
+  let s = table([{ battlefield: ['Hill Giant'] }, { hand: ['Mandate of Peace'], battlefield: [...lands('Plains', 2)] }], { step: 'main1' });
+  const giant = find(s, 'Hill Giant');
+  s.objs[giant].sick = false;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: giant, target: 'p1' }]);
+  for (let i = 0; i < 10 && s.turn.priority !== 1; i++) s = s.decision ? answerDefault(s) : pass(s);
+  s = act(s, 1, { type: 'cast', id: find(s, 'Mandate of Peace', 'hand') });
+  for (let i = 0; i < 10 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([s.turn.step, s.players[1].life, s.combat], ['main2', 40, null]);
+  assert.ok(s.exile.some(id => ch(s, s.objs[id]).name === 'Mandate of Peace'));
+});

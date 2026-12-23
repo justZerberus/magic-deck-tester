@@ -10,7 +10,7 @@ import { ch, is, hasKw, log, newObj, opponents, living, apnap, nextSeat, seatInD
 import { leave } from '../../sba.js';
 import { phaseOut, phaseInObj, removeFromCombat, move, vanish, current, hooks as zoneHooks } from '../../zones.js';
 import { enterAttacking, attackTargets } from '../../combat.js';
-import { modOf, tapSick, playerStatics } from '../../statics.js';
+import { modOf, tapSick, playerStatics, endEffects } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
 import { int } from '../../rng.js';
 import { support } from '../registry.js';
@@ -1059,6 +1059,17 @@ effect('EndTurn', [], s => {
   s.combat = null; // 723.1b
   Object.assign(s.turn, { queue: [], added: [], resume: STEPS.indexOf('cleanup'), ending: true }); // 723.1d: no one gets priority; also no added phases
   log(s, 'Der Zug endet.');
+});
+
+/** 725.2: end the combat phase (Mandate of Peace): pending triggers vanish, the stack is exiled, combat ends without its end step, then the next phase. */
+effect('EndCombatPhase', [], s => {
+  const combat = ['begincombat', 'attackers', 'blockers', 'firststrike', 'damage', 'endcombat'];
+  if (!combat.includes(s.turn.step)) return; // 725.2g
+  s.pending.length = 0; // 725.2a
+  for (const id of [...s.stack].reverse()) { if (!s.objs[id]) continue; if (s.objs[id].ability) { s.stack.splice(s.stack.indexOf(id), 1); delete s.objs[id]; } else move(s, id, 'exile'); } // 725.2b
+  s.combat = null; endEffects(s, 'combat'); // 725.2d
+  Object.assign(s.turn, { queue: (s.turn.queue || []).filter(x => !combat.includes(x)), resume: STEPS.indexOf('main2'), ending: true }); // 725.2c, e; shortcut: an added combat phase queued later is dropped too
+  log(s, 'Die Kampfphase endet.');
 });
 
 /** "You may reselect which player or planeswalker target attacking creature is attacking" (Misleading Signpost). */
