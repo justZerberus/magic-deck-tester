@@ -925,18 +925,32 @@ effect('ControlSpell', ['Remember', 'Defined', 'Mode', 'NewController'], (s, sa,
  * 115.7: choose new targets for a spell or ability on the stack; the player of this effect chooses, the old targets are preselected.
  * shortcut: "change the target" (without Optional$) may also keep it (115.7a wants a different one if possible); upgrade with a validate
  */
-effect('ChangeTargets', ['Chooser', 'Defined', 'Optional', 'TargetType', 'DefinedMagnet', 'ChangeSingleTarget'], (s, sa, p) => {
+effect('ChangeTargets', ['RandomTarget', 'RandomTargetRestriction', 'Chooser', 'Defined', 'Optional', 'TargetType', 'DefinedMagnet', 'ChangeSingleTarget'], (s, sa, p) => {
   const who = (p.Chooser && defined(s, sa, p.Chooser).filter(isPlayerRef).map(seatOf)[0]) ?? sa.ctrl; // "the spell's controller may choose new targets" (Sudden Substitution)
   for (const id of stackTargets(s, sa, p)) {
     const o = s.objs[id];
     if (o?.zone !== 'stack' || !Object.keys(o.targets || {}).length) continue;
     if (p.DefinedMagnet) { magnet(s, sa, o, defined(s, sa, p.DefinedMagnet)[0]); continue; }
+    if (p.RandomTarget === 'True') { randomTargets(s, sa, o, p.RandomTargetRestriction); continue; }
     if (p.Optional === 'True' && !ask(s, { seat: who, kind: 'yesno', prompt: `Neue Ziele für ${o.ability ? o.name : ch(s, o).name} wählen?`, default: true })) continue;
     const osa = runtime(s, o), keep = o.targets;
     osa.targets = {};
     try { chooseTargets(s, osa, treeOf(o), who, null, keep); o.targets = osa.targets; } catch (e) { if (!(e instanceof Illegal) || e instanceof BadAnswer) throw e; }
   }
 });
+
+/** "Choose a new target for the copy at random from among other players and permanents you don't control" (Chef's Kiss): each target anew, from the legal ones. */
+function randomTargets(s, sa, o, restriction) {
+  const osa = runtime(s, o), targets = { ...o.targets };
+  for (const { key, p } of treeOf(o)) {
+    if (!o.targets[key]?.length) continue;
+    osa.chain = [key];
+    const opts = targetOptions(s, osa, p).filter(r => !restriction || restriction.split(',').some(v => valid(s, r, v.trim(), sa)));
+    if (opts.length) targets[key] = o.targets[key].map(() => opts[int(s, opts.length)]); // shortcut: two targets of one slot may land on the same, upgrade for a card with TargetMax > 1
+  }
+  o.targets = targets;
+  log(s, `${o.name || ch(s, o).name}: neue Ziele zufällig`);
+}
 
 /** 115.7d "change a target of target spell or ability to this": one target becomes it, if it could be that target; else nothing changes. */
 function magnet(s, sa, o, to) {

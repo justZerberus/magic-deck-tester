@@ -10525,3 +10525,14 @@ test('RepeatEach RepeatSpellAbilities (Whirlwind Denial): counters each opposing
   assert.deepEqual(s.players.map(p => p.life), [40, 40], 'no mana left to pay: both countered');
   assert.ok(s.players[1].graveyard.includes(find(s, 'Lightning Bolt', 'graveyard')));
 });
+
+test("ChangeTargets RandomTarget/RandomTargetRestriction (Chef's Kiss): the stolen spell and its copy get random targets among others", () => {
+  let s = table([{ hand: ["Chef's Kiss"], battlefield: ['Mountain', 'Mountain', 'Mountain', 'Grizzly Bears'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { step: 'main1', active: 1 });
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  s = answer(s, ['p0']);
+  s = pass(s);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.deepEqual(s.players.map(p => p.life), [40, 34], 'only P2 is another player, its Mountain is no legal target, the Bears are yours');
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'battlefield');
+});
