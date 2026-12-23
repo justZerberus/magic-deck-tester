@@ -39,7 +39,7 @@ Der Spieler trifft nur echte Entscheidungen (Ziele, Modi, welche Karte, „may�
 - Kein Build-Schritt, keine Laufzeit-Abhängigkeiten außer `web/vendor/`. Reine ES-Module, der Kern (`web/core/`) ohne DOM, damit er in Node läuft.
 - Im Kern kein `Math.random`/`Date.now`: Zufall nur über den Seed im Zustand (Wiederholbarkeit, Netzwerk).
 - Abkürzungen mit bekannter Grenze bekommen einen Kommentar `// shortcut: <Grenze>, <wann ausbauen>`.
-- Kleine Commits, Tests zuerst oder gleichzeitig. Branch `claude/…`, CI läuft auf `main` und `claude/**`.
+- Kleine Commits, Tests zuerst oder gleichzeitig. Branch `claude/…`; die CI läuft nur auf `main` und in Pull Requests (nicht auf `claude/**`, Nutzerwunsch), also vor jedem Push `npm test` lokal.
 - README-Texte: kurz, Deutsch, keine Werbesprache.
 
 ## Befehle
