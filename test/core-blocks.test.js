@@ -8780,3 +8780,34 @@ test('701.59a: Incinerator of the Guilty collects evidence X (X announced; 0 exi
   };
   assert.deepEqual([run(0), run(2)], [[1, true], [0, false]]);
 });
+
+test("cost ExileFromTop: Phyrexian Devourer exiles the top card and gets counters equal to its mana value", () => {
+  let s = table([{ battlefield: ['Phyrexian Devourer'], library: ['Hill Giant', 'Forest'] }, {}], { step: 'main1' });
+  const pd = find(s, 'Phyrexian Devourer');
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === pd)));
+  assert.deepEqual([s.objs[pd].counters.P1P1, s.exile.map(id => ch(s, s.objs[id]).name), s.players[0].library.length], [4, ['Hill Giant'], 1]);
+});
+
+test('MayPlayWithFlash: with Aluren a 2-drop is castable in the upkeep, without it is not', () => {
+  const can = extra => { const s = table([{ hand: ['Grizzly Bears'], battlefield: [...extra, 'Forest', 'Forest'] }, {}], { step: 'upkeep' });
+    return legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Grizzly Bears', 'hand')); };
+  assert.deepEqual([can([]), can(['Aluren'])], [false, true]);
+});
+
+test('Attach RememberAttached: Magitek Scythe attached as it enters, the creature gets first strike ("if you do")', () => {
+  let s = table([{ hand: ['Magitek Scythe'], battlefield: ['Grizzly Bears', ...lands('Forest', 4)] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Magitek Scythe', 'hand') }));
+  const c = ch(s, s.objs[find(s, 'Grizzly Bears')]);
+  assert.deepEqual([s.objs[find(s, 'Magitek Scythe')].attachedTo, c.p, hasKw(c, 'First Strike')], [find(s, 'Grizzly Bears'), 4, true]);
+});
+
+test('Attach Move: Crown of the Ages moves an Aura onto another creature', () => {
+  let s = table([{ battlefield: ['Crown of the Ages', ...lands('Island', 4), 'Grizzly Bears', 'Hill Giant', 'Craw Wurm', 'Rancor'] }, {}], { step: 'main1' });
+  const [gb, hg, ra] = ['Grizzly Bears', 'Hill Giant', 'Rancor'].map(n => find(s, n));
+  s.objs[ra].attachedTo = gb;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Crown of the Ages')));
+  for (let i = 0; i < 6 && !(s.decision?.ask.kind === 'choose' && s.decision.ask.options.includes(hg)); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.ok(!s.decision.ask.options.includes(gb), 'not onto the same creature');
+  s = drain(answer(s, [hg]));
+  assert.equal(s.objs[ra].attachedTo, hg);
+});

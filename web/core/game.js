@@ -421,7 +421,8 @@ function timingOk(s, seat, o, face) {
   if (splitSecond(s)) return false;
   return instantSpeed(s, seat, o, face) || !!flashCost(face) || sorceryTime(s, seat);
 }
-const instantSpeed = (s, seat, o, face) => face.types.includes('Instant') || hasKw({ keywords: face.keywords }, 'Flash') || face.keywords.includes('MayFlashSac') || castWithFlash(s, seat, o.id);
+const instantSpeed = (s, seat, o, face) => face.types.includes('Instant') || hasKw({ keywords: face.keywords }, 'Flash') || face.keywords.includes('MayFlashSac') || castWithFlash(s, seat, o.id)
+  || [false, true].some(d => playPermission(s, seat, o.id, undefined, d)?.st.MayPlayWithFlash === 'True'); // "you may cast it as though it had flash" (Mystic Forge-like permissions); shortcut: also when cast another way from that zone
 /** "You may cast this spell as though it had flash if you pay {2} more" (Forge MayFlashCost): the extra cost only when nothing else allows it now. */
 const flashCost = face => face.keywords.find(k => k.startsWith('MayFlashCost:'))?.slice(13);
 const flashTax = (s, seat, o, face, parts) => (flashCost(face) && !sorceryTime(s, seat) && !instantSpeed(s, seat, o, face) ? withCost(parts, flashCost(face)) : parts);
@@ -1358,7 +1359,7 @@ function payable(s, seat, parts, src, spell) {
       case 'tapXType': if (costChoices(s, seat, x, me).filter(id => id !== src || !parts.some(c => c.kind === 'T')).length < num(x.n)) return false; break; // {T} taps the source already (Heap Gate)
       case 'ExileFromHand': case 'Reveal': if (x.self ? o?.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'Draw': case 'Waterbend': break; // 119? drawing from an empty library is allowed (704.5b later); waterbend: with the mana below
-      case 'Mill': if (p.library.length < num(x.n)) return false; break; // 701.17b: not with fewer cards in the library
+      case 'Mill': case 'ExileFromTop': if (p.library.length < num(x.n)) return false; break; // 701.17b: not with fewer cards in the library
       case 'SubCounter': if (!o || (o.counters?.[x.counter] || 0) < num(x.n)) return false; break;
       case 'RemoveAnyCounter': if (counterHolders(s, seat, x, src).reduce((a, id) => a + counterKinds(s, id, x.counter).reduce((b, k) => b + s.objs[id].counters[k], 0), 0) < num(x.n)) return false; break;
       case 'AddCounter': case 'Exert': if (!o) return false; break;
@@ -1478,6 +1479,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
       case 'AddCounter': addCounters(s, o.id, part.counter, n, { cost: true }); break;
       case 'Draw': draw(s, seat, n); break;
       case 'Mill': mill(s, seat, n); break;
+      case 'ExileFromTop': for (const id of s.players[seat].library.slice(0, n)) { move(s, id, 'exile'); if (sa) (sa.exiled ||= []).push(id); } break; // "exile the top card of your library": the exiled card's mana value via LKI
       case 'Exert': exert(s, o.id); break;
       case 'Unattach': { const id = unattachable(s, part, src); s.events.push({ type: 'Unattached', attachment: id, object: src }); s.objs[id].attachedTo = null; break; }
       case 'Crew': case 'Saddle': {

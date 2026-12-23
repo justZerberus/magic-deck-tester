@@ -8,15 +8,16 @@ import { ch, is } from '../../state.js';
 
 /** 701.3b: an Aura only onto what it can enchant, an Equipment only onto a creature. */
 const fits = (s, a, to) => { const o = s.objs[a], c = ch(s, o); return a !== to && (is(c, 'Aura') ? enchantable(s, { ...o, attachedTo: to }, c) : !is(c, 'Equipment') || is(ch(s, s.objs[to]), 'Creature')); };
-effect('Attach', ['Object', 'Defined', 'Optional', 'Choices', 'ChoiceTitle'], (s, sa, p) => {
+effect('Attach', ['Object', 'Defined', 'Optional', 'Choices', 'ChoiceTitle', 'RememberAttached', 'Move'], (s, sa, p) => {
+  const did = (a, to) => { attach(s, a, to); if (p.RememberAttached && s.objs[a]?.attachedTo === to) sa.remembered.push(a); }; // "if you do": what got attached
   if (p.Choices) { // with Object$: choose where it goes (Inventory Management); else choose what goes onto Defined$ (Zack Fair, Gilgamesh)
     const what = p.Object ? defined(s, sa, p.Object).filter(id => s.objs[id]?.zone === 'battlefield') : null;
     const to = what ? null : affected(s, sa, p, 'Self').find(r => typeof r === 'number' && s.objs[r]?.zone === 'battlefield');
     if (!what && to == null) return;
-    const opts = s.battlefield.filter(id => valid(s, id, p.Choices, sa) && (what ? what.every(a => fits(s, a, id)) : fits(s, id, to)));
+    const opts = s.battlefield.filter(id => valid(s, id, p.Choices, sa) && (what ? what.every(a => fits(s, a, id) && !(p.Move && s.objs[a].attachedTo === id)) : fits(s, id, to))); // Move$: onto another one
     const [c] = opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: p.ChoiceTitle || (what ? 'Woran anlegen?' : 'Was anlegen?'), options: opts, min: p.Optional === 'True' ? 0 : 1, max: 1,
       default: what && p.Optional === 'True' ? [] : opts.slice(0, 1) }) : [];
-    if (c != null) for (const a of what || [c]) attach(s, a, what ? c : to);
+    if (c != null) for (const a of what || [c]) did(a, what ? c : to);
     return;
   }
   let what = (p.Object ? defined(s, sa, p.Object) : [sa.src]).filter(id => s.objs[id]?.zone === 'battlefield');
@@ -24,7 +25,7 @@ effect('Attach', ['Object', 'Defined', 'Optional', 'Choices', 'ChoiceTitle'], (s
   if (to == null) return;
   if (p.Optional === 'True' && what.length) what = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Beliebig viele anlegen', options: what, min: 0, max: what.length, // "attach any number of …"
     default: s.objs[to].ctrl === sa.ctrl ? what.filter(id => is(ch(s, s.objs[id]), 'Equipment') && s.objs[id].attachedTo !== to) : [] });
-  for (const id of what) if (id !== to) attach(s, id, to); // 301.5c: an Equipment can't equip itself
+  for (const id of what) if (id !== to) did(id, to); // 301.5c: an Equipment can't equip itself
 });
 
 // 701.3d: unattach (reconfigure 702.151a, "unattach Equipment")
