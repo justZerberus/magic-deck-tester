@@ -11051,3 +11051,20 @@ test('HasPropertyMaxSpeed (Hazoret, Godseeker) and BeenDealtCombatDamageSinceLas
   for (let i = 0; i < 60 && s.turn.active === 1; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(hit(), 0, 'cleared as their turn ended');
 });
+
+test('Crewed$Valid (Adrestia): draw only if an Assassin crewed it this turn', () => {
+  const run = crew => {
+    let s = table([{ battlefield: ['Adrestia', crew], library: ['Island', 'Island'] }, {}, {}], { step: 'main1' });
+    s.battlefield.forEach(id => s.objs[id].since = -1);
+    const a = find(s, 'Adrestia'), hand = s.players[0].hand.length;
+    s = act(s, 0, legalActions(s, 0).find(x => x.id === a && x.type === 'activate'));
+    while (s.decision) s = answer(s, [find(s, crew)]);
+    for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: a, target: 'p1' }]);
+    for (let i = 0; i < 10 && s.turn.step === 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.players[0].hand.length - hand;
+  };
+  assert.equal(run('Changeling Outcast'), 1, 'a changeling is an Assassin');
+  assert.equal(run('Hill Giant'), 0);
+});

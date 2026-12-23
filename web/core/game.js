@@ -1294,7 +1294,7 @@ function resolveTop(s) {
   // 702.47b: then the spliced cards' effects, in order. shortcut: their targets don't count toward "all targets illegal" (608.2b); add if a deck needs it
   for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: sc.face || 0, ab: sc.ab, modes: undefined, targets: sc.targets }; execute(s, runtime(s, one), treeOf(one)); }
   const crewed = so.ability && /^Crew</.test(tree[0]?.p?.Cost || '') && s.objs[so.src]?.zone === 'battlefield' ? s.objs[so.src] : null; // 702.122e: "becomes crewed" means its crew ability resolves
-  if (crewed) { s.events.push({ type: 'BecomesCrewed', card: crewed.id, first: crewed.crewedTurn !== s.turn.n, crew: (so.tapped || []).length }); crewed.crewedTurn = s.turn.n; (thisTurn(s).crewed ||= []).push(...(so.tapped || []).map(id => [crewed.id, id])); } // "each creature that crewed it this turn" (Luxurious Locomotive)
+  if (crewed) { s.events.push({ type: 'BecomesCrewed', card: crewed.id, first: crewed.crewedTurn !== s.turn.n, crew: (so.tapped || []).length }); crewed.crewedTurn = s.turn.n; }
   if (so.ability) { s.events.push({ type: 'AbilityResolves', card: so.src, trigger: !!so.trigger, lastChapter: !!so.lastChapter }); removeAbility(); }
   else if (s.objs[id]?.zone === 'stack') { // 608.2n
     so.resolved = true; // "as it resolves" replacements (Fizzle$ False): not when countered or all its targets are illegal
