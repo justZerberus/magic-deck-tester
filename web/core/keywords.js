@@ -236,7 +236,7 @@ export function kwTriggers(k) {
   if (name === 'Mobilize') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'MobilizeTokens' }, // 702.181a
     svars: { MobilizeTokens: `DB$ Token | TokenAmount$ ${n} | TokenScript$ r_1_1_warrior | TokenTapped$ True | TokenAttacking$ True | AtEOT$ Sacrifice` } };
   if (name === 'Evolve') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Creature.Other+YouCtrl+evolves', TriggerZones: 'Battlefield', Execute: 'EvolveCounter' }, // 702.100a
-    svars: { EvolveCounter: 'DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1 | ConditionDefined$ TriggeredCard | ConditionPresent$ Card.evolves' } }; // 702.100b: checked again
+    svars: { EvolveCounter: 'DB$ PutCounter | Defined$ Self | CounterType$ P1P1 | CounterNum$ 1 | Evolves$ True | ConditionDefined$ TriggeredCard | ConditionPresent$ Card.evolves' } }; // 702.100b: checked again
   if (name === 'Offspring') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self+offspring', Execute: 'OffspringCopy' }, // 702.175a
     svars: { OffspringCopy: 'DB$ CopyPermanent | Defined$ TriggeredCardLKICopy | SetPower$ 1 | SetToughness$ 1' } };
   if (name === 'Myriad') return { t: { Mode: 'Attacks', ValidCard: 'Card.Self', TriggerZones: 'Battlefield', Execute: 'MyriadCopies' }, svars: { MyriadCopies: 'DB$ Myriad' } }; // 702.116a

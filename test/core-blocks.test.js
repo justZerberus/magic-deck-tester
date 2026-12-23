@@ -10027,3 +10027,26 @@ test('Ravenloft Adventurer: attacking after a completed dungeon, the defending p
   for (let i = 0; i < 10 && s.turn.step === 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[1].life, 38);
 });
+
+test('trig:Evolved (Watchful Radstag): whenever it evolves, create a token copy of it', () => {
+  let s = table([{ hand: ['Hill Giant'], battlefield: ['Watchful Radstag', 'Mountain', 'Mountain', 'Mountain', 'Mountain'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Hill Giant', 'hand')));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Watchful Radstag').length, 2);
+});
+
+test('valid:withDevoid (Corrupted Crossroads)', () => {
+  const s = table([{ battlefield: ['Corrupted Crossroads'], hand: ['Forerunner of Slaughter', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  assert.equal(valid(s, find(s, 'Forerunner of Slaughter', 'hand'), 'Card.withDevoid', { ctrl: 0, svars: {} }), true);
+  assert.equal(valid(s, find(s, 'Grizzly Bears', 'hand'), 'Card.withDevoid', { ctrl: 0, svars: {} }), false);
+});
+
+test('Phase FirstCombat (Zariel\'s emblem): one additional combat after the first, not after each', () => {
+  let s = table([{ battlefield: ['Zariel, Archduke of Avernus', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const z = find(s, 'Zariel, Archduke of Avernus');
+  s.objs[z].counters.LOYALTY = 7;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === z && /emblem|Emblem/.test(a.label)) || legalActions(s, 0).filter(a => a.type === 'activate' && a.id === z).at(-1));
+  for (let i = 0; i < 10 && s.stack.length; i++) s = s.decision ? answerDefault(s) : passRound(s);
+  for (let i = 0; i < 200 && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.turn.active, 1, 'the turn ends');
+});

@@ -31,7 +31,7 @@ effect('TapOrUntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Turnabout:
   for (const id of ids) how ? untap(s, id) : tap(s, id);
 });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
+effect('PutCounter', ['Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
   if (p.ForColor === 'True') { // "for each color, put a +1/+1 counter on a Dragon you control of that color" (Call the Spirit Dragons): each color in turn is the chosen one
     const had = sa.chosen, before = sa.remembered.length;
     for (const color of ['W', 'U', 'B', 'R', 'G']) { sa.chosen = { ...had, color }; putCounter(s, sa, { ...p, ForColor: undefined }); }
@@ -80,6 +80,7 @@ effect('PutCounter', ['TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter'
     const fromList = () => { const kinds = p.TypeList.split(','); return kinds[ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Welche Marke?', options: kinds.map((k, i) => ({ i, label: k })), min: 1, max: 1, default: [0] })[0]]; }; // TypeList$ (Elspeth Resplendent)
     try { for (const k of p.CounterTypes?.split(',').map(x => x.trim()) ?? [type]) put += addCounters(s, r, k === 'ChosenFromList' ? fromList() : k, share(sa, p, r, each)); } finally { s.actor = actor; if (s.actor === undefined) delete s.actor; }
     placed += put;
+    if (p.Evolves && put > 0) s.events.push({ type: 'Evolved', card: r }); // 702.100b: it evolves (Evolve$: keywords.js)
     if (p.RememberCards || (p.RememberPut && put > 0)) sa.remembered.push(r); // RememberPut: "each creature that had a counter put on it this way"
     if (p.RememberAmount) sa.rememberedNumber = placed;
     if (p.Adapt) s.events.push({ type: 'Adapt', card: r }); // "the next time it adapts"

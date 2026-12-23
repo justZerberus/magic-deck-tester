@@ -10,7 +10,8 @@ import { identity } from '../mana.js';
 import { enchantable } from '../sba.js';
 
 const COLORS = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
-const OBJECT_WORDS = { Card: () => true, Object: () => true, Any: () => true, SpellAbility: () => true, // "a spell or ability": the object it comes from (BecomesTarget ValidSource$)
+// All: any card, as in "ExileFromHand<1/All>" (Herigast, Erupting Nullkite)
+const OBJECT_WORDS = { Card: () => true, Object: () => true, All: () => true, Any: () => true, SpellAbility: () => true, // "a spell or ability": the object it comes from (BecomesTarget ValidSource$)
   Permanent: (o, c) => o.zone === 'battlefield' || ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker'].some(t => c.types.includes(t)), Spell: o => o.zone === 'stack' && !o.ability, Effect: o => !!o.effect,
   Activated: o => !!o.ability && !o.trigger, Triggered: o => !!o.trigger, Ability: o => !!o.ability }; // abilities on the stack (Summary Dismissal: "counter all abilities") // Permanent elsewhere: a permanent card (110.4)
 export const CMP = { EQ: (a, b) => a === b, NE: (a, b) => a !== b, LT: (a, b) => a < b, LE: (a, b) => a <= b, GT: (a, b) => a > b, GE: (a, b) => a >= b };
@@ -223,7 +224,7 @@ function controllers(s, sa, d) {
   return refs.map(r => (isPlayerRef(r) ? seatOf(r) : obj(s, r)?.ctrl)).filter(x => x != null);
 }
 for (const [n, c] of Object.entries(COLORS)) { PROPS[n] = PROPS[`${n}Source`] = (s, o, cc) => cc.colors.includes(c); PROPS[`non${n}`] = (s, o, cc) => !cc.colors.includes(c); }
-const KW = ['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender', 'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Suspend',
+const KW = ['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender', 'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Suspend', 'Skulk', 'Phasing', 'Foretell', 'Fading', 'Eternalize', 'Emerge', 'Embalm', 'Devoid', 'Warp',
   'Flanking', 'Shadow', 'Toxic', 'Infect', 'Cycling', 'TypeCycling', 'Flashback', 'Morph', 'Megamorph', 'Kicker', 'Multikicker', 'Fear', 'Intimidate', 'Horsemanship', 'Prowess', 'Ward',
   'Changeling', 'Undying', 'Persist', 'Wither', 'Decayed', 'Bushido', 'Exalted', 'Convoke', 'Cascade', 'Storm', 'Rampage', 'Partner', 'Unearth', 'Escape', 'Disguise', 'Mutate', 'Ninjutsu', 'Bestow', 'Disturb', 'Freerunning'];
 for (const k of KW) { const n = k.replace(' ', ''); PROPS[`with${n}`] = PROPS[`hasKeyword${n}`] = (s, o, c) => hasKw(c, k); PROPS[`without${n}`] = (s, o, c) => !hasKw(c, k); }

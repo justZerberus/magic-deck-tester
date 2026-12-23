@@ -81,7 +81,7 @@ mode('ChangesZoneAll', ['ValidCards', 'Origin', 'Destination', 'FirstTime', 'Val
 });
 const lastTurnOk = (s, t) => (!t.WerewolfTransformCondition || s.turn.lastSpells?.every(n => n === 0)) // "if no spells were cast last turn"
   && (!t.WerewolfUntransformCondition || s.turn.lastSpells?.some(n => n >= 2)); // "if a player cast two or more spells last turn"
-mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep', 'PhaseCount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition'], 'Phase', (s, t, ev, ctx) => !(t.FirstUpkeep === 'True' && ev.extra) && lastTurnOk(s, t) &&
+mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep', 'FirstCombat', 'PhaseCount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition'], 'Phase', (s, t, ev, ctx) => !(t.FirstUpkeep === 'True' && ev.extra) && !(t.FirstCombat === 'True' && ev.count !== 1) && lastTurnOk(s, t) && // FirstCombat: "at the end of the first combat phase" (Zariel)
   !(t.PhaseCount && ev.count !== +t.PhaseCount) &&
   (t.Phase || 'Upkeep').split(',').some(p => PHASES[ev.step].includes(p.trim())) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
 mode('Attacks', ['ValidCard', 'Attacked', 'Alone', 'FirstAttack', 'FirstCombat', 'ValidSource', 'TargetMin', 'TargetMax'], 'Attacks', // TargetMin/Max: written on the trigger, its Execute targets one creature anyway (The Tarrasque). ValidSource: unused by Forge's Attacks trigger (Tectonic Giant shares it with its BecomesTarget twin)
@@ -312,6 +312,7 @@ mode('Taps', ['ValidCard', 'Attacker', 'ValidActivatingPlayer', 'ValidPlayer'], 
   && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) ? { Card: [ev.card] } : null)); // Attacker$ False: "if it isn't being declared as an attacker" (Verity Circle)
 mode('Regenerated', ['ValidCard', 'Shield'], 'Regenerated', (s, t, ev, ctx) => (t.Shield != null ? ev.shield === t.Shield : v(s, ev.card, t.ValidCard, ctx)) ? { Card: [ev.card], Regenerated: true } : null); // 701.19; Shield: a RegenerationAbility's delayed trigger
 mode('Adapt', ['ValidCard'], 'Adapt', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null)); // 701.46
+mode('Evolved', ['ValidCard'], 'Evolved', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null)); // 702.100b: "whenever this creature evolves" (Watchful Radstag)
 mode('BecomesCrewed', ['ValidCard', 'FirstTimeCrewed'], 'BecomesCrewed', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (t.FirstTimeCrewed !== 'True' || ev.first) ? { Card: [ev.card], Vehicle: [ev.card] } : null)); // 702.122e
 mode('BecomesSaddled', ['ValidSaddled', 'FirstTimeSaddled'], 'BecomesSaddled', (s, t, ev, ctx) => (v(s, ev.card, t.ValidSaddled, ctx) && (t.FirstTimeSaddled !== 'True' || ev.first) ? { Card: [ev.card] } : null));
 mode('Untaps', ['ValidCard'], 'Untaps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
