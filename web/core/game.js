@@ -18,7 +18,7 @@ import { manual, editError, applyEdits } from './manual.js';
 import { runtime, nodes, modeNodes, repeatModes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf, atEOT, usedModes, noteModes } from './forge/ability.js';
 export { treeOf };
 import { defined, conditionsHold } from './forge/eval.js';
-import { valid, amount } from './forge/eval.js';
+import { valid, amount, asCast } from './forge/eval.js';
 import { svarParams } from './forge/parse.js';
 import { support } from './forge/registry.js';
 import { emptyPool, COLORS } from '../engine/mana.js';
@@ -516,7 +516,7 @@ const permissionFor = (s, seat, o, opt, may) => (opt.alt === 'MayPlay' ? playPer
 /** 601.2f: the total cost of casting o with this option, after reductions and what a permission changes. */
 /** For legality checks: a spell's cost plus the extra costs that don't depend on targets (Alabaster Leech); announce adds them for real (601.2f). */
 const withExtraCosts = (s, seat, id, parts, params) => extraCosts(s, seat, id, { spell: true, params, targets: null }).reduce(withCost, parts);
-const spellParts = (s, seat, o, face, opt, may) => lifeFor(s, seat, permittedCost(spellReduction(s, seat, o.id, flashTax(s, seat, o, face, spellCost(s, o, face, opt.ab, o.zone, opt.alt))), permissionFor(s, seat, o, opt, may), face.cmc, o.zone === 'command' && opt.alt === 'MayPlay' ? 2 * s.cards[o.card].tax : 0));
+const spellParts = (s, seat, o, face, opt, may) => asCast(o.id, seat, () => lifeFor(s, seat, permittedCost(spellReduction(s, seat, o.id, flashTax(s, seat, o, face, spellCost(s, o, face, opt.ab, o.zone, opt.alt))), permissionFor(s, seat, o, opt, may), face.cmc, o.zone === 'command' && opt.alt === 'MayPlay' ? 2 * s.cards[o.card].tax : 0)));
 /** 601.2f: a spell's cost with generic and colored reductions (and generic increases). */
 // shortcut: X counts as 0 and a hybrid or Phyrexian symbol as 1 for the floor; relative reductions applied once targets are known (601.2f) are not raised again, add it when a card needs it
 const raiseTo = (s, seat, id, ps) => {

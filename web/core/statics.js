@@ -2,7 +2,7 @@
 // ch() in state.js calls applyLayers for objects on the battlefield.
 import { layers, ch, thisTurn, is, sick, hasKw, seatInDirection } from './state.js';
 import { def, isLandType, creatureTypes } from './db.js';
-import { amount, valid, defined, conditionsHold, chosenOf, ZONES } from './forge/eval.js';
+import { amount, valid, defined, conditionsHold, chosenOf, ZONES, isCasting } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
 import { svarParams } from './forge/parse.js';
 import { move, obj, hooks as zoneHooks } from './zones.js';
@@ -325,10 +325,10 @@ support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 
 // --- statics outside the layer system ----------------------------------------------------------------------------
 /** A card's own statics of a mode that work from any zone (EffectZone$ All), e.g. "this spell costs {1} less". */
 function ownStatics(s, id, mode) {
-  const o = s.objs[id];
-  if (!o || o.zone === 'battlefield' || o.zone === 'command') return []; // those are in activeStatics
-  const f = def(o.def)?.faces[o.face || 0];
-  return (f?.statics || []).filter(st => st.Mode === mode && (st.EffectZone || '').split(',').some(z => z === 'All' || z.toLowerCase() === o.zone))
+  const o = s.objs[id], cast = isCasting(id), inActive = o && (o.zone === 'battlefield' || o.zone === 'command'); // those are in activeStatics
+  if (!o || (inActive && !cast)) return [];
+  const f = def(o.def)?.faces[o.face || 0], at = z => (!inActive && (z === 'All' || z.toLowerCase() === o.zone)) || (cast && z === 'Stack'); // EffectZone$ Stack: while this spell is cast (Liesa)
+  return (f?.statics || []).filter(st => st.Mode === mode && (st.EffectZone || '').split(',').some(at))
     .map(st => ({ src: o, st, sa: runtime(s, { src: id, ctrl: o.ctrl ?? o.owner, def: o.def, face: o.face, ability: true }) }))
     .filter(x => { try { return conditionsHold(s, x.sa, x.st); } catch { return false; } });
 }
@@ -437,12 +437,14 @@ support('static:SetCost', ...['ValidCard', 'Type', 'Amount', 'RaiseTo'].map(p =>
 support('static:RaiseCost.Amount', 'static:ReduceCost.Color', 'static:ReduceCost.IgnoreGeneric', 'valid:Static', 'valid:Plotting', 'valid:Unlock'); // ValidSpell$ Static.Plotting: read in costApplies, never by valid()
 
 /** 601.2f: additional costs other than generic mana from RaiseCost statics (Cost$ PayLife<3>, Cost$ B …), as cost strings; only once targets are known. */
+/** "PayLife<X>" with X a count the game knows (Liesa: Count$CommanderCastFromCommandZone), not a value announced while casting. */
+const counted = (sa, cost) => { const v = cost.match(/<([A-Za-z]\w*)[/>]/)?.[1]; return !!v && /^Count\$(?!xPaid)/.test(sa.svars?.[v] || ''); };
 export const extraCosts = (s, seat, id, { spell, params = {}, targets }) =>
   statics(s, 'RaiseCost', spell ? id : null).filter(({ st, sa }) => st.Cost && costApplies(s, seat, id, st, sa, spell, params, targets))
     .map(({ st, sa }) => {
-      const c = s.objs[id]?.announced ? st.Cost.replace(/<([A-Za-z]\w*)\//g, (m, v) => `<${amount(s, sa, v)}/`) : st.Cost; // "ExileFromHand<Y/Card.White>": Y as announced (March of Otherworldly Light)
+      const c = s.objs[id]?.announced || counted(sa, st.Cost) ? st.Cost.replace(/<([A-Za-z]\w*)([/>])/g, (m, v, e) => `<${amount(s, sa, v)}${e}`) : st.Cost; // "ExileFromHand<Y/Card.White>": Y as announced (March of Otherworldly Light)
       return st.Amount ? Array(amount(s, sa, st.Amount)).fill(c).join(' ') : c; // Amount$: "pay {1}{G} any number of times" (Announce$, 601.2b)
-    }).filter(c => c && !/<0\//.test(c));
+    }).filter(c => c && !/<0[/>]/.test(c));
 
 function costApplies(s, seat, id, st, sa, spell, params, targets) {
   const forSpells = st.ValidSpell ? /^Spell/.test(st.ValidSpell) : !st.Type || st.Type === 'Spell', vs = st.ValidSpell;
@@ -455,7 +457,7 @@ function costApplies(s, seat, id, st, sa, spell, params, targets) {
     if (st.OnlyFirstSpell === 'True' && (thisTurn(s).cast || []).some(c => c !== id && obj(s, c)?.ctrl === seat && (!st.ValidCard || valid(s, c, st.ValidCard, sa)))) return false; // "the first creature spell you cast each turn"
     if (st.AffectedZone && s.objs[id]?.zone !== st.AffectedZone.toLowerCase()) return false; // "activated abilities of creatures you control" (on the battlefield)
     if (st.ValidTarget && (targets || st.Cost) && !(targets || []).some(t => valid(s, t, st.ValidTarget, sa))) return false; // extra costs need a matching target
-    if (st.Cost && /X|Y/.test(st.Cost) && !s.objs[id]?.announced) return false; // shortcut: variable extra costs (PayLife<X>, Discard<X/…>) are skipped unless announced (601.2b), add them with cards that need them
+    if (st.Cost && /X|Y/.test(st.Cost) && !s.objs[id]?.announced && !counted(sa, st.Cost)) return false; // shortcut: variable extra costs (PayLife<X>, Discard<X/…>) are skipped unless announced (601.2b), add them with cards that need them
     return true;
   } catch { return false; } // unsupported part: no change
 }

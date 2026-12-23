@@ -9822,3 +9822,20 @@ test('XColor (Crypt Rats): X of an activated ability can be paid only with black
   assert.deepEqual([t.players[0].life, t.players[1].life, t.objs[find(s, 'Craw Wurm')].damage], [38, 38, 2]);
   assert.equal(['Mountain', 'Mountain'].every((n, i) => !t.objs[s.battlefield.filter(id => ch(s, s.objs[id]).name === n)[i]].tapped), true);
 });
+
+test('Liesa, Shroud of Dusk: instead of {2} of commander tax for each previous cast from the command zone, pay 2 life (valid:wasCastFromCommand)', () => {
+  let s = table([{ battlefield: ['Plains', 'Plains', 'Swamp', 'Swamp', 'Swamp'], commander: 'Liesa, Shroud of Dusk' }, {}], { step: 'main1' });
+  const liesa = s.command.find(id => s.objs[id].owner === 0);
+  s.cards[s.objs[liesa].card].tax = 1; // cast once before: {2} more, paid as 2 life
+  const a = legalActions(s, 0).find(x => x.type === 'cast' && x.id === liesa);
+  assert.ok(a, 'castable with five lands');
+  s = act(s, 0, a);
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.players[0].life, 38);
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Liesa, Shroud of Dusk'));
+});
+
+test('601.2f: cost statics read the spell as cast (Savvy Trader: "spells you cast from anywhere other than your hand cost {1} less" does not reduce a spell from hand)', () => {
+  const s = table([{ hand: ['Hill Giant'], battlefield: ['Savvy Trader', 'Mountain', 'Mountain', 'Mountain'] }, {}], { step: 'main1' });
+  assert.equal(legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Hill Giant', 'hand')), false); // {3}{R} from hand: four mana, three lands
+});

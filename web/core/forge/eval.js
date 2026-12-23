@@ -203,8 +203,12 @@ const PROPS = {
   'numColors#cmp': null, 'cmc#cmp': null, 'power#cmp': null, 'toughness#cmp': null, 'basePower#cmp': null, 'baseToughness#cmp': null, // handled below
 };
 // "was cast (from your hand) (by you)": spells on the stack, and permanents that resolved from a cast spell (o.cast)
-const castInfo = o => o.cast ?? (o.zone === 'stack' && !o.ability && !o.copy && o.from ? { by: o.ctrl, from: o.from } : null);
-for (const z of ['', 'Hand', 'Graveyard', 'Exile', 'Library']) for (const w of z ? ['', 'Your', 'Their'] : ['']) for (const b of ['', 'ByYou']) {
+const castInfo = o => o.cast ?? (o.zone === 'stack' && !o.ability && !o.copy && o.from ? { by: o.ctrl, from: o.from } : casting?.id === o.id ? { by: casting.by, from: o.zone } : null);
+/** 601.2f: the total cost is determined with the spell already on the stack; game.js finds it before moving the card, as this spell would be ("spells you cast from exile cost less"). */
+let casting = null;
+export const isCasting = id => casting?.id === id;
+export function asCast(id, by, fn) { const was = casting; casting = { id, by }; try { return fn(); } finally { casting = was; } }
+for (const z of ['', 'Hand', 'Graveyard', 'Exile', 'Library', 'Command']) for (const w of z ? ['', 'Your', 'Their'] : ['']) for (const b of ['', 'ByYou']) {
   PROPS[`wasCast${z && `From${w}${z}`}${b}`] = (s, o, c, sa) => {
     const k = castInfo(o);
     return !!k && (!z || k.from === z.toLowerCase()) && (w !== 'Your' || o.owner === sa.ctrl) && (w !== 'Their' || o.owner === k.by) && (!b || k.by === sa.ctrl);
