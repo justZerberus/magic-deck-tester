@@ -10,7 +10,13 @@ import { addCounters, removeCounters, isPlayerRef, seatOf, tap, untap } from '..
 import { ask } from '../../ask.js';
 import { int } from '../../rng.js';
 
-effect('Tap', ['Defined', 'ETB'], (s, sa, p) => { for (const id of affectedObjects(s, sa, p)) tap(s, id); });
+effect('Tap', ['Tapper', 'Defined', 'ETB'], (s, sa, p) => {
+  const by = p.Tapper ? defined(s, sa, p.Tapper).filter(isPlayerRef).map(seatOf)[0] : undefined, was = s.actor; // "that player taps" (Tangle Wire): they tap them, for "whenever a player taps"
+  const ids = affectedObjects(s, sa, p);
+  if (by == null) { for (const id of ids) tap(s, id); return; }
+  s.actor = by;
+  try { for (const id of ids) tap(s, id); } finally { if (was == null) delete s.actor; else s.actor = was; }
+});
 effect('Untap', ['Defined', 'UntapUpTo', 'UntapType', 'Amount', 'ETB', 'UntapExactly'], (s, sa, p) => { // UntapExactly ("untap a creature"): picking an untapped one does nothing, so the tapped ones are the choices
   if (p.UntapType) { // "untap up to N lands": each defined player chooses among their tapped ones (Forge UntapEffect)
     for (const seat of affectedPlayers(s, sa, p, 'You')) {

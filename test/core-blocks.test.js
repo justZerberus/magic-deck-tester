@@ -10724,3 +10724,14 @@ test('AddTurn SkipUntap (Savor the Moment): an extra turn without its untap step
   next(); next();
   assert.deepEqual([s.turn.active, tapped()], [0, 0]);
 });
+
+test("Tap Tapper (Tangle Wire): on each player's upkeep that player taps one of their permanents per fade counter", () => {
+  let s = table([{ battlefield: ['Tangle Wire'], library: ['Island'] }, { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Grizzly Bears'], library: ['Island', 'Island'] }], { step: 'end' });
+  s.objs[find(s, 'Tangle Wire')].counters = { FADE: 3 };
+  let tapper = null;
+  for (let i = 0; i < 40 && !(s.turn.active === 1 && s.turn.step === 'draw'); i++) {
+    s = s.decision ? answerDefault(s) : pass(s);
+    tapper ??= s.events?.find?.(e => e.type === 'Taps')?.by ?? null;
+  }
+  assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 1 && s.objs[id].tapped).length, 3);
+});
