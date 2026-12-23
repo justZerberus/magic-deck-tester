@@ -1274,7 +1274,7 @@ function resolveTop(s) {
   if (so.ability && s.objs[so.src]?.zone === 'battlefield') s.objs[so.src].remembered = sa.remembered; // Forge: a permanent's abilities share what it remembers (Planetarium: once each turn)
   // 702.47b: then the spliced cards' effects, in order. shortcut: their targets don't count toward "all targets illegal" (608.2b); add if a deck needs it
   for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: sc.face || 0, ab: sc.ab, modes: undefined, targets: sc.targets }; execute(s, runtime(s, one), treeOf(one)); }
-  if (so.ability) removeAbility();
+  if (so.ability) { s.events.push({ type: 'AbilityResolves', card: so.src, trigger: !!so.trigger, lastChapter: !!so.lastChapter }); removeAbility(); }
   else if (s.objs[id]?.zone === 'stack') { // 608.2n
     so.resolved = true; // "as it resolves" replacements (Fizzle$ False): not when countered or all its targets are illegal
     const as = so.copy || !so.face ? null : d.mode; // a copy is an Adventure/Omen too, but ceases to exist (704.5e)

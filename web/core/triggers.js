@@ -165,6 +165,16 @@ mode('DamageDone', ['ValidSource', 'ValidTarget', 'CombatDamage', 'DamageAmount'
   if (!v(s, ev.source, t.ValidSource, ctx) || !v(s, ev.target, t.ValidTarget, ctx)) return null;
   return { Source: [ev.source], SourceLKICopy: [ev.source], Target: [ev.target], Card: [ev.source], DamageAmount: ev.amount, Amount: ev.amount };
 });
+/** 715.2d: a Saga's final chapter number, the greatest among its chapter abilities (Forge K:Chapter:N:…). */
+const finalChapter = (s, o) => +(ch(s, o).keywords.find(k => k.startsWith('Chapter:'))?.split(':')[1] || 0);
+/** "Whenever the final chapter ability of a Saga you control resolves" (Tom Bombadil, Narci): game.js resolveTop. shortcut: ValidSpellAbility$ reads Ability/Triggered/Activated and LastChapter only */
+mode('AbilityResolves', ['ValidSource', 'ValidSpellAbility'], 'AbilityResolves', (s, t, ev, ctx) => {
+  const [head, ...props] = (t.ValidSpellAbility || 'Ability').split(/[.+]/);
+  if ((head === 'Triggered' && !ev.trigger) || (head === 'Activated' && ev.trigger) || !['Ability', 'Triggered', 'Activated'].includes(head)) return null;
+  if (props.some(x => x !== 'LastChapter') || (props.includes('LastChapter') && !ev.lastChapter) || !v(s, ev.card, t.ValidSource, ctx)) return null;
+  return { Card: [ev.card], Source: [ev.card] };
+});
+support('valid:LastChapter');
 /** 120.10: "whenever a creature … is dealt excess damage" (Toralf, God of Fury); ops.js dealDamages */
 mode('ExcessDamage', ['ValidTarget', 'ValidSource', 'CombatDamage'], 'ExcessDamage', (s, t, ev, ctx) => {
   if ((t.CombatDamage === 'True' && !ev.combat) || (t.CombatDamage === 'False' && ev.combat)) return null;
@@ -500,7 +510,7 @@ function collectNow(s) {
         if (limitKey && (thisTurn(s).resolvedTriggers?.[limitKey] || 0) >= +t.ResolvedLimit) continue;
         if (t.ActivationLimit) { const n = (thisTurn(s).triggered ||= {}), tk = `${o.id}:${key}`; if ((n[tk] || 0) >= +t.ActivationLimit) continue; n[tk] = (n[tk] || 0) + 1; } // "triggers only once each turn"
         for (let k = 1 + extraTriggers(s, o, t, ev); k > 0; k--)
-          s.pending.push({ src: o.id, ctrl: t.TriggerController === 'TriggeredOriginalController' && data.OriginalController ? +data.OriginalController[0].slice(1) : o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) || o.svars ? svars : null, data, host, remembered: o.remembered && [...o.remembered], // keyword and granted triggers bring their svars; an effect its remembered objects // ctrl: TriggerController (Khârn: the player who lost control draws)
+          s.pending.push({ ...(t.Chapter && +t.Chapter === finalChapter(s, o) && { lastChapter: true }), src: o.id, ctrl: t.TriggerController === 'TriggeredOriginalController' && data.OriginalController ? +data.OriginalController[0].slice(1) : o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: /^[KG]:/.test(key) || o.svars ? svars : null, data, host, remembered: o.remembered && [...o.remembered], // keyword and granted triggers bring their svars; an effect its remembered objects // ctrl: TriggerController (Khârn: the player who lost control draws)
             optional: t.OptionalDecider || null, desc: t.TriggerDescription, cause: { mode: t.Mode, cards: data.Attacker || data.Attackers || data.Card || data.Cards || [], dest: ev.destination ?? t.Destination }, recheck: (t.CheckSVar || t.IsPresent) && t.NoResolvingCheck !== 'True' ? key : null, ...(limitKey && { limitKey, limit: +t.ResolvedLimit }) });
       }
     }
@@ -601,7 +611,7 @@ export const kwName = key => /^K:([^:#]+)/.exec(key || '')?.[1] ?? null;
 /** 603.3: the ability goes on the stack; its controller chooses modes and targets now (603.3c–d). */
 function stackTrigger(s, p) {
   const name = def(p.def)?.faces[p.face]?.name ?? '?';
-  const so = { id: s.nextId++, ts: s.ts++, ability: true, trigger: true, src: p.src, def: p.def, face: p.face, ab: p.exec, tkey: p.key, ctrl: p.ctrl, owner: p.ctrl,
+  const so = { ...(p.lastChapter && { lastChapter: true }), id: s.nextId++, ts: s.ts++, ability: true, trigger: true, src: p.src, def: p.def, face: p.face, ab: p.exec, tkey: p.key, ctrl: p.ctrl, owner: p.ctrl,
     zone: 'stack', targets: {}, x: p.x || 0, name, card: null, data: p.data, optional: p.optional, extraSvars: p.svars, remembered: p.remembered || [], recheck: p.recheck, rememberedNumber: p.number ?? null, stateKey: p.stateKey, ...(p.host != null && { host: p.host }), ...(p.limitKey && { limitKey: p.limitKey, limit: p.limit }) }; // host: OriginalHost of a granted trigger (613.1f)
   s.objs[so.id] = so;
   s.stack.push(so.id);

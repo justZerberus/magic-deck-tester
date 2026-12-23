@@ -9740,3 +9740,17 @@ test("CantPayLife (Angel of Jubilation): Arid Mesa's ability (pay 1 life) can't 
   const t = table([{ battlefield: ['Arid Mesa'] }, {}], { step: 'main1' });
   assert.equal(legalActions(t, 0).some(a => a.type === 'activate' && a.id === find(t, 'Arid Mesa')), true);
 });
+
+test('AbilityResolves LastChapter (Tom Bombadil): when chapter III of History of Benalia resolves, Tom reveals until a Saga and puts it onto the battlefield', () => {
+  let s = table([{ battlefield: ['Tom Bombadil', 'History of Benalia'], library: ['Forest', 'Plains', 'The Eldest Reborn', 'Island'] }, {}], { step: 'draw' });
+  const hob = find(s, 'History of Benalia');
+  s.objs[hob].counters = { LORE: 2 };
+  for (let i = 0; i < 40 && !(s.turn.step === 'main1' && !s.stack.length && !s.decision && s.objs[hob] == null); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'The Eldest Reborn'), 'the revealed Saga enters');
+});
+
+test('AbilityResolves LastChapter: chapter I resolving does not trigger Tom Bombadil', () => {
+  let s = table([{ battlefield: ['Tom Bombadil', 'History of Benalia'], library: ['Forest', 'Plains', 'The Eldest Reborn', 'Island'] }, {}], { step: 'draw' });
+  for (let i = 0; i < 40 && !(s.turn.step === 'main1' && !s.stack.length && !s.decision); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.battlefield.some(id => ch(s, s.objs[id]).name === 'The Eldest Reborn'), false);
+});
