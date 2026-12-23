@@ -8883,3 +8883,12 @@ test('trigger CheckOnTriggeredCard: Rushing-Tide Zubera draws only if 4+ damage 
   };
   assert.deepEqual([run('Lightning Bolt'), run('Flame Slash')], [0, 3]); // dies to 3 damage: no draw; to 4: draw three
 });
+
+test("Protection Choices AnyColor,Artifact: Apostle's Blessing can give protection from artifacts", () => {
+  let s = table([{ hand: ["Apostle's Blessing"], battlefield: ['Plains', 'Plains', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, "Apostle's Blessing", 'hand') });
+  for (let i = 0; i < 6 && s.decision?.ask.kind !== 'mode'; i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const art = s.decision.ask.options.find(o => o.label === 'Artefakt' || /rtefakt/.test(o.label));
+  s = drain(answer(s, [art.i]));
+  assert.ok(ch(s, s.objs[find(s, 'Grizzly Bears')]).keywords.includes('Protection from Artifact'));
+});
