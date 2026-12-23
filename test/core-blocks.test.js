@@ -9281,3 +9281,11 @@ test('Sacrifice StrictAmount: Giant Opportunity sacrifices two Foods for a 7/7 o
   };
   assert.deepEqual([run(1), run(2)], [[4, 0], [0, 1]]);
 });
+
+test('ForgetOtherRemembered: Primal Surge keeps putting permanent cards onto the battlefield until a nonpermanent is exiled', () => {
+  let s = table([{ hand: ['Primal Surge'], battlefield: [...lands('Forest', 10)], library: ['Grizzly Bears', 'Llanowar Elves', 'Lightning Bolt', 'Hill Giant'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Primal Surge', 'hand') });
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const on = n => s.battlefield.some(id => ch(s, s.objs[id]).name === n);
+  assert.deepEqual([on('Grizzly Bears'), on('Llanowar Elves'), on('Hill Giant'), s.exile.map(id => ch(s, s.objs[id]).name)], [true, true, false, ['Lightning Bolt']]);
+});

@@ -295,7 +295,9 @@ export function execute(s, sa, tree) {
       if (p.Optional === 'True' && !p.OptionalDecider && !SUPPORTED.has(`api:${api}.Optional`) && !optionalYes(s, sa, { ...p, OptionalDecider: 'You' })) continue; // "you may …" where the effect has no Optional$ of its own
       if (p.ForgetOtherTargets === 'True') sa.remembered.length = 0; // only these targets are remembered
       if (p.RememberTargets === 'True') sa.remembered.push(...(sa.targets[key] || [])); // before fn: the old ids stay readable as LKI
+      const kept = sa.remembered.length;
       fn(s, sa, p);
+      if (p.ForgetOtherRemembered === 'True' && !SUPPORTED.has(`api:${api}.ForgetOtherRemembered`)) sa.remembered.splice(0, Math.min(kept, sa.remembered.length)); // only what this effect remembered stays
       if (p.RememberObjects) sa.remembered.push(...defined(s, sa, p.RememberObjects));
       if (last) break;
     } catch (e) {
@@ -359,7 +361,7 @@ function unlessPaid(s, sa, p) {
   for (const seat of payers) if (hooks.payUnless(s, seat, p.UnlessCost, sa, p)) return true;
   return false;
 }
-support('api:*.Optional', 'api:*.OptionQuestion', 'api:*.Announce', 'api:*.AnnounceTitle', 'api:Charm.Announce', 'api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.UnlessSwitched', 'api:*.UnlessResolveSubs', 'api:*.OptionalDecider');
+support('api:*.ForgetOtherRemembered', 'api:*.Optional', 'api:*.OptionQuestion', 'api:*.Announce', 'api:*.AnnounceTitle', 'api:Charm.Announce', 'api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.UnlessSwitched', 'api:*.UnlessResolveSubs', 'api:*.OptionalDecider');
 
 /** Helpers for effects: players and objects a node acts on (targets, else Defined, else a default). */
 export function affected(s, sa, p, dflt = 'You') {
