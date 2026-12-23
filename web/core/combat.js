@@ -120,15 +120,22 @@ export function declareAttackers(s) {
 }
 
 const banding = (s, id) => hasKw(ch(s, s.objs[id]), 'Banding');
-/** 702.22c, d: as attackers are declared, a creature with banding may form a band with other attackers of the same player, planeswalker or battle (at most one without banding). shortcut: no "bands with other" */
+/** "Bands with other <Valid>[:text]" (702.22b): the qualities this creature bands with. */
+const bandsWith = (s, id) => ch(s, s.objs[id]).keywords.filter(k => k.startsWith('Bands with other:')).map(k => k.split(':')[1]);
+/** 702.22j, k: these creatures (blockers of one attacker, or attackers one creature blocks) use banding: one has banding, or one "bands with other Q" and another is Q. */
+const bandsAgainst = (s, ids) => ids.some(id => banding(s, id) || bandsWith(s, id).some(q => ids.some(x => x !== id && valid(s, x, q, { ctrl: s.objs[id].ctrl, src: id }))));
+/** 702.22c, d: as attackers are declared, a creature with banding may form a band with other attackers of the same player, planeswalker or battle (at most one without banding);
+ * one with "bands with other Q" with any number of other Q attackers. */
 function formBands(s, a, decl) {
   const A = s.combat.attackers;
   for (const { id } of decl) {
-    if (A[id].band != null || !banding(s, id)) continue;
-    const opts = decl.map(d => +d.id).filter(x => x !== +id && A[x].band == null && A[x].target === A[id].target);
+    const q = bandsWith(s, id);
+    if (A[id].band != null || (!banding(s, id) && !q.length)) continue;
+    const isQ = x => q.some(v => valid(s, x, v, { ctrl: a, src: +id }));
+    const opts = decl.map(d => +d.id).filter(x => x !== +id && A[x].band == null && A[x].target === A[id].target && (banding(s, id) || isQ(x)));
     if (!opts.length) continue;
     const pick = ask(s, { seat: a, kind: 'choose', prompt: `${ch(s, s.objs[id]).name}: Gruppe bilden mit … (Banding; keine: greift allein an)`, options: opts, min: 0, max: opts.length, default: [],
-      validate: v => (v.filter(x => !banding(s, +x)).length > 1 ? 'Höchstens eine Kreatur ohne Banding in der Gruppe' : null) });
+      validate: v => (banding(s, id) && v.filter(x => !banding(s, +x)).length > 1 ? 'Höchstens eine Kreatur ohne Banding in der Gruppe' : null) });
     if (pick.length) for (const x of [+id, ...pick.map(Number)]) A[x].band = +id; // 702.22e: lasts for the rest of combat
   }
 }
@@ -303,7 +310,7 @@ export function combatDamage(s, first) {
     if (left > 0) { if (trample && a.target != null) dflt[a.target] = left; else dflt[blockers.at(-1)] += left; }
     const recipients = [...blockers, ...(trample && a.target != null ? [a.target] : [])];
     // 702.22j: blocked by a creature with banding, the defending player divides it
-    const split = ask(s, { seat: blockers.some(b => banding(s, b)) ? s.objs[blockers[0]].ctrl : o.ctrl, kind: 'damage', prompt: `Schaden von ${oc.name} verteilen (${power})`, attacker: id, amount: power, recipients, lethal: need, default: dflt,
+    const split = ask(s, { seat: bandsAgainst(s, blockers) ? s.objs[blockers[0]].ctrl : o.ctrl, kind: 'damage', prompt: `Schaden von ${oc.name} verteilen (${power})`, attacker: id, amount: power, recipients, lethal: need, default: dflt,
       validate: v => {
         const keys = Object.keys(v || {});
         if (keys.some(k => !recipients.map(String).includes(k))) return 'ungültiger Empfänger';
@@ -320,7 +327,7 @@ export function combatDamage(s, first) {
     if (them.length === 1) { deals.push([id, them[0], p]); continue; } // 510.1d
     const dflt = { [them[0]]: p }; // 510.1d: a creature blocking several attackers divides its damage among them
     // 702.22k: blocking a creature with banding, the active player divides it
-    const split = ask(s, { seat: them.some(a => banding(s, a)) ? s.turn.active : s.objs[id].ctrl, kind: 'damage', prompt: `Schaden von ${ch(s, s.objs[id]).name} verteilen (${p})`, attacker: id, amount: p, recipients: them,
+    const split = ask(s, { seat: bandsAgainst(s, them) ? s.turn.active : s.objs[id].ctrl, kind: 'damage', prompt: `Schaden von ${ch(s, s.objs[id]).name} verteilen (${p})`, attacker: id, amount: p, recipients: them,
       lethal: Object.fromEntries(them.map(a => [a, lethal(s, s.objs[a], s.objs[id])])), default: dflt,
       validate: v => (Object.keys(v || {}).some(k => !them.map(String).includes(k)) ? 'ungültiger Empfänger'
         : Object.values(v).some(n => !Number.isInteger(n) || n < 0) ? 'ungültige Zahl' : Object.values(v).reduce((x, y) => x + y, 0) !== p ? `genau ${p} Schaden verteilen` : null) });
@@ -329,4 +336,4 @@ export function combatDamage(s, first) {
   dealDamages(s, deals.map(([src, target, n]) => ({ src, target, n, combat: true }))); // 510.2: all at once
   if (first) c.dealtFirst = [...new Set(deals.map(d => d[0]))];
 }
-support('kw:Banding', 'static:OptionalAttackCost', ...['ValidCard', 'Cost', 'Trigger'].map(k => `static:OptionalAttackCost.${k}`));
+support('kw:Banding', 'kw:Bands with other', 'static:OptionalAttackCost', ...['ValidCard', 'Cost', 'Trigger'].map(k => `static:OptionalAttackCost.${k}`));

@@ -9536,3 +9536,15 @@ test('EndCombatPhase (725.2): Mandate of Peace during declare blockers ends comb
   assert.deepEqual([s.turn.step, s.players[1].life, s.combat], ['main2', 40, null]);
   assert.ok(s.exile.some(id => ch(s, s.objs[id]).name === 'Mandate of Peace'));
 });
+
+test('Bands with other (702.22c): Old Fogey bands with any number of other attacking Dinosaurs, not with other creatures', () => {
+  let s = table([{ battlefield: ['Old Fogey', 'Ripjaw Raptor', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const [fogey, raptor, bears] = ['Old Fogey', 'Ripjaw Raptor', 'Grizzly Bears'].map(n => find(s, n));
+  for (const id of [fogey, raptor, bears]) s.objs[id].sick = false;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: fogey, target: 'p1' }, { id: raptor, target: 'p1' }, { id: bears, target: 'p1' }]);
+  while (s.decision && s.decision.ask.kind !== 'choose') s = answerDefault(s);
+  assert.deepEqual(s.decision?.ask.options, [raptor]);
+  s = answer(s, [raptor]);
+  assert.deepEqual([s.combat.attackers[fogey].band, s.combat.attackers[raptor].band, s.combat.attackers[bears].band], [fogey, fogey, undefined]);
+});
