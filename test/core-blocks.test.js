@@ -10000,3 +10000,17 @@ test('TargetsWithDifferentNames (Behold the Sinister Six!): two cards with the s
   for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
   assert.deepEqual(s.battlefield.map(id => ch(s, s.objs[id]).name).filter(n => n !== 'Swamp').sort(), ['Grizzly Bears', 'Hill Giant']);
 });
+
+test('Sauron, the Necromancer: the attacking Wraith copy is exiled at the end step unless Sauron is your Ring-bearer (AtEOTCondition$)', () => {
+  const run = ring => {
+    let s = table([{ battlefield: ['Sauron, the Necromancer'], graveyard: ['Hill Giant'] }, {}], { step: 'main1' });
+    const sauron = find(s, 'Sauron, the Necromancer');
+    s.objs[sauron].since = -1;
+    if (ring) s.players[0].ringBearer = sauron;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: sauron, target: 'p1' }]);
+    for (let i = 0; i < 60 && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.battlefield.filter(id => s.objs[id].token).length;
+  };
+  assert.deepEqual([run(false), run(true)], [0, 1]);
+});

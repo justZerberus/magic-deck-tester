@@ -37,7 +37,7 @@ function created(s, sa, p, made) {
     if (p.TokenBlocking) enterBlocking(s, id, defined(s, sa, p.TokenBlocking)[0]); // "that's blocking that creature" (Brimaz)
   }
   if (p.PumpKeywords) s.effects.push({ ts: s.ts++, ids: made, mod: modOf(s, sa, { AddKeyword: p.PumpKeywords }), ...lasting(s, sa, p.PumpDuration) });
-  atEOT(s, sa, p.AtEOT, made); // 603.7
+  atEOT(s, sa, p.AtEOT, made, p.AtEOTCondition); // 603.7
   // shortcut: AtEOTTrig$ gives the token its own end-step trigger (707.9b: copies of it keep it); done as a delayed trigger, upgrade when a card copies such a token
   atEOT(s, sa, p.AtEOTTrig, made);
 }
@@ -81,7 +81,7 @@ const inZone = (s, zone) => (['graveyard', 'hand'].includes(zone) ? s.players.fl
 const pick = (s, sa, ids, prompt, optional = false) => (ids.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt, options: ids, min: optional ? 0 : 1, max: 1, default: ids.slice(0, 1) })[0] : undefined);
 
 /** 111.10, 707.2: "create a token that's a copy of …"; Populate: of a creature token you control (701.36). */
-effect('CopyPermanent', ['Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'AtEOTTrig', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', 'Optional', 'DefinedName', ...EXCEPTIONS], (s, sa, p) => {
+effect('CopyPermanent', ['Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'AtEOTCondition', 'ImprintTokens', 'AtEOTTrig', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', 'Optional', 'DefinedName', ...EXCEPTIONS], (s, sa, p) => {
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Kopie als Spielstein erschaffen?', default: true })) return;
   let from;
   if (p.Populate) from = [pick(s, sa, s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === sa.ctrl && ch(s, s.objs[id]).types.includes('Creature')), 'Spielstein zum Bevölkern')];
