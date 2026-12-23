@@ -354,10 +354,12 @@ effect('RepeatEach', ['RepeatSpellAbilities', 'LoseLifeMap', 'RepeatSubAbility',
 
 // Forge ChooseGenericEffect: each defined player chooses; choices with an unless cost they can't pay drop out, then the fallback
 effect('Nothing', [], () => {}); // a choice that only names something (GenericChoice SetChosenMode$)
-effect('GenericChoice', ['Defined', 'Choices', 'TempRemember', 'FallbackAbility', 'SetChosenMode', 'ShowChoice', 'ShowCurrentCard'], (s, sa, p) => {
+// DamageMap$: shortcut: each player's damage is dealt as they choose, not all at once, upgrade if a card triggers on "dealt damage at the same time"
+effect('GenericChoice', ['Defined', 'Choices', 'TempRemember', 'FallbackAbility', 'SetChosenMode', 'ShowChoice', 'ShowCurrentCard', 'DamageMap'], (s, sa, p) => {
   const choices = p.Choices.split(',').map(c => c.trim());
   for (const seat of affectedPlayers(s, sa, p)) {
-    const opts = choices.map((c, i) => ({ i, q: paramsOf(sa.face, c) })).filter(({ q }) => !q?.UnlessCost || hooks.canPayUnless(s, seat, q.UnlessCost, sa))
+    const all = choices.map((c, i) => ({ i, q: paramsOf(sa.face, c) })), payable = all.filter(({ q }) => !q?.UnlessCost || hooks.canPayUnless(s, seat, q.UnlessCost, sa));
+    const opts = (payable.length || p.FallbackAbility ? payable : all) // none payable: the "unless" part happens anyway (Zoyowa: 3 damage to a player with nothing to discard or sacrifice)
       .map(({ i, q }) => ({ i, label: q?.SpellDescription || choices[i], does: (() => { try { return !q || conditionsHold(s, sa, q); } catch { return true; } })() }));
     const first = (opts.find(o => o.does) || opts[0])?.i; // the default does something (Ghostly Dancers with no enchantment card in the graveyard)
     const old = sa.remembered;

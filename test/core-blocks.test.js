@@ -10850,3 +10850,11 @@ test('ImmediateTrigger RememberEach (Dáin Ironfoot): the Axe token is attached 
   const axes = s.battlefield.filter(id => s.objs[id].token).map(id => s.objs[id].attachedTo);
   assert.deepEqual(axes, [find(s, 'Grizzly Bears'), undefined], 'only the original token: the one Parallel Lives added stays unattached');
 });
+
+test('GenericChoice with "unless" choices (Zoyowa Lava-Tongue): a player who can pay neither takes the damage', () => {
+  let s = table([{ hand: ['Shock'], battlefield: ['Zoyowa Lava-Tongue', 'Mountain', 'Grizzly Bears'] }, { hand: ['Island'], battlefield: ['Plains'] }, {}], { step: 'main2' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision?.ask.target ? answer(s, [find(s, 'Grizzly Bears')]) : s.decision ? answerDefault(s) : passRound(s);
+  for (let i = 0; i < 20 && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.players.map(p => p.life), [40, 40, 37], 'P2 sacrificed the Plains, P3 had nothing');
+});
