@@ -10212,3 +10212,20 @@ test('CopyPermanent WithCountersType/Amount, TriggerRemembered$CardCounters (Och
   assert.ok(j != null && s.objs[j].token);
   assert.equal(s.objs[j].counters.P1P1, 2);
 });
+
+test('static:Devotion (Altar of the Pantheon): devotion to each color is increased by one (700.5a)', () => {
+  const s = table([{ battlefield: ['Altar of the Pantheon', 'Grizzly Bears'] }, { battlefield: ['Altar of the Pantheon'] }], { step: 'main1' });
+  const sa = { ctrl: 0, src: find(s, 'Grizzly Bears'), svars: {} };
+  assert.equal(amount(s, sa, 'Count$Devotion.Green'), 2, 'one {G} and one from the own Altar, not the opponent\'s');
+  assert.equal(amount(s, sa, 'Count$Devotion.Blue'), 1);
+});
+
+test('CopySpellAbility DefinedTarget$ Self (Ivy, Gleeful Spellthief): the copy targets Ivy', () => {
+  let s = table([{ battlefield: ['Ivy, Gleeful Spellthief'] }, { hand: ['Giant Growth'], battlefield: ['Forest', 'Grizzly Bears'] }], { step: 'main1', active: 1 });
+  const ivy = find(s, 'Ivy, Gleeful Spellthief'), base = ch(s, s.objs[ivy]).p;
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  if (s.decision?.ask.target) s = answer(s, [find(s, 'Grizzly Bears')]);
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(ch(s, s.objs[ivy]).p, base + 3);
+  assert.equal(ch(s, s.objs[find(s, 'Grizzly Bears')]).p, 5);
+});

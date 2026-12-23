@@ -700,7 +700,7 @@ support(...['StaticAbilities', 'Duration', 'ExileOnMoved'].map(p => `api:Effect.
 zoneHooks.lifeLocked = (s, seat, dir) => readOnly(s, () => ['CantChangeLife', dir === 'gain' ? 'CantGainLife' : 'CantLoseLife'].some(m => activeStatics(s, m).some(({ st, sa }) => {
   try { return !st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa); } catch { return false; }
 })));
-support(...['CantChangeLife', 'CantGainLife', 'CantLoseLife'].flatMap(m => [`static:${m}`, `static:${m}.ValidPlayer`]));
+support(...['CantChangeLife', 'CantGainLife', 'CantLoseLife', 'Devotion'].flatMap(m => [`static:${m}`, `static:${m}.ValidPlayer`]));
 /** "Players can't pay life … to cast spells or activate abilities" (Angel of Jubilation): PayLife costs (game.js payable).
  * shortcut: Phyrexian symbols may still be paid with life (mana.js plan), and ValidCause$ is read as both spells and activated abilities */
 zoneHooks.cantPayLife = (s, seat) => readOnly(s, () => activeStatics(s, 'CantPayLife').some(({ st, sa }) => !st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa)));

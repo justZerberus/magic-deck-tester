@@ -8,6 +8,7 @@ import { support } from './registry.js';
 import { isTypeWord, isCreatureType, creatureTypes, def } from '../db.js';
 import { identity } from '../mana.js';
 import { enchantable } from '../sba.js';
+import { activeStatics } from '../statics.js';
 
 const COLORS = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
 // All: any card, as in "ExileFromHand<1/All>" (Herigast, Erupting Nullkite)
@@ -682,7 +683,8 @@ function countBase(s, sa, e) {
     switch (what) {
       case 'Devotion': case 'DevotionDual': { // 700.5: mana symbols of the color(s) among the mana costs of permanents you control
         const cols = arg.replace(/^\./, '').split('.').map(w => (w === 'Chosen' ? chosenOf(s, sa).color : COLORS[w])).filter(Boolean);
-        return s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl).flatMap(id => ch(s, s.objs[id]).face?.cost || []).filter(sym => sym.split('/').some(x => cols.includes(x))).length;
+        return s.battlefield.filter(id => s.objs[id].ctrl === sa.ctrl).flatMap(id => ch(s, s.objs[id]).face?.cost || []).filter(sym => sym.split('/').some(x => cols.includes(x))).length
+          + activeStatics(s, 'Devotion').filter(({ st, sa: x }) => valid(s, playerRef(sa.ctrl), st.ValidPlayer || 'You', x)).length; // 700.5a: "your devotion … is increased by one" (Altar of the Pantheon)
       }
       case 'ManaPool': { const pool = s.players[sa.ctrl].pool, c = arg.replace(/^:/, ''); return c === 'All' ? Object.values(pool).reduce((a, b) => a + b, 0) : pool[COLORS[c[0].toUpperCase() + c.slice(1)]] || 0; } // shortcut: mana with spending restrictions isn't counted (Omnath: green mana)
       case 'xPaid': return sa.x || obj(s, sa.src)?.x || 0; // a trigger reads its source's X (Forge: the host card)
