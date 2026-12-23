@@ -9512,3 +9512,14 @@ test('CantBlockUnless Attacker$: Hipparion pays {1} only to block a creature wit
   const [giant, bears, hip] = ['Hill Giant', 'Grizzly Bears', 'Hipparion'].map(n => find(s, n));
   assert.deepEqual([blockTaxes(s, hip, [giant]).length, blockTaxes(s, hip, [bears]).length], [1, 0]);
 });
+
+test('PutCounter EachExistingCounter: Skyship Plunderer gives the damaged player another poison counter and another energy counter', () => {
+  let s = table([{ battlefield: ['Skyship Plunderer'] }, {}], { step: 'main1' });
+  const id = find(s, 'Skyship Plunderer');
+  s.objs[id].sick = false;
+  s.players[1].poison = 2; s.players[1].counters = { ENERGY: 1 };
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id, target: 'p1' }]);
+  for (let i = 0; i < 30 && s.turn.step !== 'main2'; i++) s = s.decision ? (s.decision.ask.kind === 'choose' && s.decision.ask.options.includes('p1') ? answer(s, ['p1']) : answerDefault(s)) : pass(s);
+  assert.deepEqual([s.players[1].poison, s.players[1].counters.ENERGY], [3, 2]);
+});
