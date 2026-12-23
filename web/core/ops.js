@@ -130,7 +130,7 @@ function dealOne(s, d) {
   if (isPlayerRef(target)) {
     const p = s.players[seatOf(target)];
     if (p.lost) return 0; // 800.4e
-    if (hasKw(sc, 'Infect')) addPoison(s, p.seat, n); // 120.3b, 702.90b
+    if (hasKw(sc, 'Infect') || activeStatics(s, 'InfectDamage').some(({ st, sa }) => valid(s, target, st.ValidTarget || 'You', sa))) addPoison(s, p.seat, n); // 120.3b, 702.90b; "as though its source had infect" (Phyrexian Unlife)
     else if (!lifeLocked(s, p.seat, 'lose')) { // 120.3a; dealt, but no life lost (119.7)
       const lost = zoneHooks.lifeChanging?.(s, p.seat, n, 'LifeReduced', { damage: true, src: srcId }) ?? n;
       if (lost > 0) { p.life -= lost; p.lostLife = (p.lostLife || 0) + lost; s.events.push({ type: 'LifeLost', player: p.seat, amount: lost, first: p.lostLife === lost }); speedUp(s, p.seat); }

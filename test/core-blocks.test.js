@@ -10337,3 +10337,16 @@ test('defined:OppNonTriggeredDefender (Shredder, Shadow Master): a token copy at
   assert.equal(new Set(s.players.slice(1).map(p => p.life)).size, 1, 'each opponent was hit the same way');
   assert.deepEqual(s.battlefield, [sh]);
 });
+
+test('static:InfectDamage (Phyrexian Unlife): at 0 or less life, damage to you gives poison counters', () => {
+  let s = table([{ battlefield: ['Phyrexian Unlife'] }, { hand: ['Lightning Bolt', 'Lightning Bolt'], battlefield: ['Mountain', 'Mountain'] }, {}], { step: 'main1', active: 1 });
+  s.players[0].life = 2;
+  for (let k = 0; k < 2; k++) {
+    s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+    if (s.decision?.ask.target) s = answer(s, ['p0']);
+    for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  }
+  assert.equal(s.players[0].life, -1, 'the first Bolt: life, the game goes on');
+  assert.equal(s.players[0].poison, 3, 'the second: poison');
+  assert.ok(!s.players[0].lost);
+});
