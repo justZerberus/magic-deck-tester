@@ -9839,3 +9839,18 @@ test('601.2f: cost statics read the spell as cast (Savvy Trader: "spells you cas
   const s = table([{ hand: ['Hill Giant'], battlefield: ['Savvy Trader', 'Mountain', 'Mountain', 'Mountain'] }, {}], { step: 'main1' });
   assert.equal(legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, 'Hill Giant', 'hand')), false); // {3}{R} from hand: four mana, three lands
 });
+
+test('trig:PayLife (119.4, Font of Agonies): paying life for a cost or Phyrexian mana puts that many blood counters, losing life does not', () => {
+  let s = table([{ hand: ['Gitaxian Probe', 'Sign in Blood'], battlefield: ['Font of Agonies', "Arguel's Blood Fast", 'Swamp', 'Swamp', 'Swamp', 'Swamp'], library: ['Forest', 'Forest', 'Forest', 'Forest'] }, {}], { step: 'main1' });
+  const font = find(s, 'Font of Agonies');
+  const settle = () => { for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s); };
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, "Arguel's Blood Fast")));
+  settle();
+  assert.equal(s.objs[font].counters?.BLOOD, 2);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Gitaxian Probe', 'hand')));
+  settle();
+  assert.equal(s.objs[font].counters?.BLOOD, 4);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Sign in Blood', 'hand'))); // "target player draws two cards and loses 2 life": not paid
+  settle();
+  assert.equal(s.objs[font].counters?.BLOOD, 4);
+});

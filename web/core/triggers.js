@@ -240,6 +240,7 @@ mode('Proliferate', ['ValidPlayer'], 'Proliferate', (s, t, ev, ctx) => (v(s, pla
 mode('Surveil', ['ValidPlayer'], 'Surveil', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], Amount: ev.amount } : null));
 mode('LifeGained', ['ValidPlayer', 'FirstTime'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.FirstTime || ev.first) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('LosesGame', ['ValidPlayer'], 'LosesGame', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, { ...ctx, lookBack: true }) ? { Player: [playerRef(ev.player)] } : null));
+mode('PayLife', ['ValidPlayer'], 'PayLife', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null)); // 119.4
 mode('LifeLost', ['ValidPlayer', 'FirstTime'], 'LifeLost', (s, t, ev, ctx) => ((!t.FirstTime || ev.first) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('DungeonCompleted', ['ValidPlayer'], 'DungeonCompleted', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null)); // 309.7
 // Origin$ Any | Destination$ Battlefield on four cards (Trail of Crumbs) mean nothing here: a sacrificed permanent always goes from the battlefield to the graveyard (701.21a)

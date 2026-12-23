@@ -891,6 +891,8 @@ const emergeFodder = (s, seat, face) => { const type = face.keywords.find(k => k
 /** The emerge sacrifice with the highest mana value that still leaves the cost payable (a mana creature can't tap for it once sacrificed). */
 const emergeChoice = (s, seat, face, parts, spell) => emergeFodder(s, seat, face).sort((a, b) => ch(s, s.objs[b]).cmc - ch(s, s.objs[a]).cmc)
   .find(id => canPay(s, seat, reduceGeneric(parts, ch(s, s.objs[id]).cmc), null, spell, [id])) ?? null;
+/** 119.4: "whenever you pay life" (Font of Agonies): triggers.js PayLife */
+const paidLife = (s, seat, n) => { if (n > 0) s.events.push({ type: 'PayLife', player: seat, amount: n }); };
 /** "Spend only black mana on X" (XColor$, Crypt Rats): the color X must be paid with, kept on the mana part. */
 const X_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
 const xColored = (parts, c) => (c ? parts.map(p => (p.kind === 'mana' ? { ...p, xColor: X_COLOR[c] || c } : p)) : parts);
@@ -1488,7 +1490,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
     switch (part.kind) {
       case 'T': tap(s, o.id); break;
       case 'Q': untap(s, o.id); break;
-      case 'PayLife': loseLife(s, seat, n); break; // 119.4
+      case 'PayLife': paidLife(s, seat, loseLife(s, seat, n)); break; // 119.4
       case 'AddMana': for (let i = 0; i < n; i++) s.players[seat].pool[part.valid]++; break; // "cumulative upkeep — add {R}" (Braid of Fire)
       case 'Mana': { // the mana cost of the card just exiled for this cost, or of the enchanted creature; paid after the other parts; shortcut: an unpayable card can still be picked (the action is then refused), filter the choice if it confuses players
         const of = String(part.n).endsWith('\\Exiled') ? obj(s, (sa?.exiled || []).at(-1)) : s.objs[o?.attachedTo], syms = (of && ch(s, of).cost) || [];
@@ -1630,7 +1632,7 @@ function payMana(s, seat, cost, except, label, ctx) {
     if (num && valid(s, so.id, who, sa)) (so.manaCounters ||= []).push({ kind, num, src: m.src, def: d }); // counted as it enters
   }
   for (const m of so ? spentR.filter(m => m.addsKeywords && valid(s, so.id, m.addsKeywords.valid.replace(/^Spell\b/, 'Card'), { ctrl: seat, src: m.src, svars: {} })) : []) if (!(so.manaKeywords ||= []).some(x => x.src === m.src)) so.manaKeywords.push({ ...m.addsKeywords, src: m.src }); // "it gains haste": as it enters, once per source
-  if (r.life) { loseLife(s, seat, r.life); if (so) so.phyrexianLife = (so.phyrexianLife || 0) + r.life / 2; } // 107.4f Phyrexian mana; compleated counts it
+  if (r.life) { paidLife(s, seat, loseLife(s, seat, r.life)); if (so) so.phyrexianLife = (so.phyrexianLife || 0) + r.life / 2; } // 107.4f Phyrexian mana; compleated counts it
   return Object.fromEntries(Object.keys(before).map(c => [c, before[c] - r.pool[c]]).filter(([, n]) => n > 0)); // what was spent, per color
 }
 
