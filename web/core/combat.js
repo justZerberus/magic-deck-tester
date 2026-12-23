@@ -302,7 +302,8 @@ export function combatDamage(s, first) {
     for (const b of blockers) { const n = Math.min(left, need[b]); dflt[b] = n; left -= n; }
     if (left > 0) { if (trample && a.target != null) dflt[a.target] = left; else dflt[blockers.at(-1)] += left; }
     const recipients = [...blockers, ...(trample && a.target != null ? [a.target] : [])];
-    const split = ask(s, { seat: blockers.some(b => banding(s, b)) ? s.objs[blockers[0]].ctrl : o.ctrl, kind: 'damage', prompt: `Schaden von ${oc.name} verteilen (${power})`, // 702.22j: blocked by a creature with banding, the defending player divides it attacker: id, amount: power, recipients, lethal: need, default: dflt,
+    // 702.22j: blocked by a creature with banding, the defending player divides it
+    const split = ask(s, { seat: blockers.some(b => banding(s, b)) ? s.objs[blockers[0]].ctrl : o.ctrl, kind: 'damage', prompt: `Schaden von ${oc.name} verteilen (${power})`, attacker: id, amount: power, recipients, lethal: need, default: dflt,
       validate: v => {
         const keys = Object.keys(v || {});
         if (keys.some(k => !recipients.map(String).includes(k))) return 'ungültiger Empfänger';
@@ -318,7 +319,8 @@ export function combatDamage(s, first) {
     if (p <= 0 || !them.length) continue;
     if (them.length === 1) { deals.push([id, them[0], p]); continue; } // 510.1d
     const dflt = { [them[0]]: p }; // 510.1d: a creature blocking several attackers divides its damage among them
-    const split = ask(s, { seat: them.some(a => banding(s, a)) ? s.turn.active : s.objs[id].ctrl, kind: 'damage', prompt: `Schaden von ${ch(s, s.objs[id]).name} verteilen (${p})`, // 702.22k: blocking a creature with banding, the active player divides it attacker: id, amount: p, recipients: them,
+    // 702.22k: blocking a creature with banding, the active player divides it
+    const split = ask(s, { seat: them.some(a => banding(s, a)) ? s.turn.active : s.objs[id].ctrl, kind: 'damage', prompt: `Schaden von ${ch(s, s.objs[id]).name} verteilen (${p})`, attacker: id, amount: p, recipients: them,
       lethal: Object.fromEntries(them.map(a => [a, lethal(s, s.objs[a], s.objs[id])])), default: dflt,
       validate: v => (Object.keys(v || {}).some(k => !them.map(String).includes(k)) ? 'ungültiger Empfänger'
         : Object.values(v).some(n => !Number.isInteger(n) || n < 0) ? 'ungültige Zahl' : Object.values(v).reduce((x, y) => x + y, 0) !== p ? `genau ${p} Schaden verteilen` : null) });
