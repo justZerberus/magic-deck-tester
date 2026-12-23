@@ -215,7 +215,7 @@ effect('ChoosePlayer', ['ChooseSubAbility', 'CantChooseSubAbility', 'Defined', '
 });
 
 const ZONE = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
-effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen', 'DefinedCards', 'ForgetChosen', 'WithTotalPower', 'StartingWith', 'Optional'], (s, sa, p) => {
+effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen', 'DefinedCards', 'ForgetChosen', 'WithTotalPower', 'WithDifferentPowers', 'StartingWith', 'Optional'], (s, sa, p) => {
   const zones = (p.ChoiceZone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
   const all = (p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r) && s.objs[r]) // "choose one of them"
     : zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z]))).filter(id => !p.Choices || valid(s, id, p.Choices, sa));
@@ -246,7 +246,9 @@ effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount',
     else if (p.AtRandom) { const left = [...opts]; pick = Array.from({ length: max }, () => left.splice(int(s, left.length), 1)[0]); }
     else {
       const min = p.Mandatory ? Math.min(p.MinAmount != null ? +p.MinAmount : n, max) : 0;
-      pick = ask(s, { seat, kind: 'choose', prompt: p.ChoiceTitle || `${max} Karte(n) wählen`, options: opts, min, max, default: opts.slice(0, max) });
+      const pw = id => ch(s, s.objs[id]).p, distinct = p.WithDifferentPowers ? opts.filter((id, i) => opts.findIndex(x => pw(x) === pw(id)) === i) : opts; // "creatures with different powers" (Sigarda's Vanguard)
+      pick = ask(s, { seat, kind: 'choose', prompt: p.ChoiceTitle || `${max} Karte(n) wählen`, options: opts, min, max, default: distinct.slice(0, max),
+        ...(p.WithDifferentPowers && { validate: v => (new Set(v.map(pw)).size < v.length ? 'verschiedene Stärken' : null) }) });
     }
     if (p.Reveal) log(s, `${s.players[seat].name} wählt ${pick.map(id => ch(s, s.objs[id]).name).join(', ')}`);
     chosen.push(...pick);

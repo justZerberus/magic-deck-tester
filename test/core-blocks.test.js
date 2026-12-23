@@ -10750,3 +10750,16 @@ test('ChangeZone DifferentCMC (Seasons Past) and DifferentPower (Threats Undetec
   assert.equal(s.players[0].hand.length, 3, 'one of the two bears, Memnite, Hill Giant');
   assert.equal(s.players[0].library.at(-1), find(s, 'Seasons Past', 'library'), 'goes to the bottom of the library');
 });
+
+test("ChooseCard WithDifferentPowers (Sigarda's Vanguard) and TriggeredPlayersAttackedTarget (Commander Liara Portyr)", () => {
+  let s = table([{ hand: ["Sigarda's Vanguard"], battlefield: [...Array(5).fill('Plains'), 'Grizzly Bears', 'Runeclaw Bear', 'Memnite'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && !/verschiedene|wählen/.test(s.decision?.ask.prompt || ''); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.throws(() => answer(s, [find(s, 'Grizzly Bears'), find(s, 'Runeclaw Bear')]), /verschiedene Stärken/);
+  s = answerDefault(s);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const ds = ['Grizzly Bears', 'Runeclaw Bear', 'Memnite', "Sigarda's Vanguard"].map(n => hasKw(ch(s, s.objs[find(s, n)]), 'Double Strike'));
+  assert.equal(ds.filter(Boolean).length, 3, 'powers 2, 2, 1, 3: one bear is left out');
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {}, chain: [], trig: { PlayersAttackedTarget: ['p1', 'p2'] } };
+  assert.equal(amount(s, sa, 'TriggeredPlayersAttackedTarget$Amount'), 2);
+});
