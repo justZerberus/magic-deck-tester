@@ -9165,3 +9165,21 @@ test('Activated.Cycling: Stabilizer stops cycling; ForReveal: Primitive Etchings
   for (let i = 0; i < 10 && u.turn.step !== 'main1'; i++) u = u.decision ? answerDefault(u) : pass(u);
   assert.deepEqual(u.players[0].hand.map(id => ch(u, u.objs[id]).name).sort(), ['Forest', 'Grizzly Bears']);
 });
+
+test('PlayerCountRemembered$Valid: Pox makes each player sacrifice a third of their creatures, rounded up', () => {
+  let s = table([{ hand: ['Pox'], battlefield: [...lands('Swamp', 3), 'Grizzly Bears', 'Hill Giant', 'Memnite', 'Ornithopter'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Pox', 'hand') });
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const creatures = q => s.battlefield.filter(id => s.objs[id].ctrl === q && ch(s, s.objs[id]).types.includes('Creature')).length;
+  assert.deepEqual([creatures(0), creatures(1), s.players[0].life, s.players[1].life], [2, 0, 26, 26]);
+});
+
+test('state trigger with ResolvingCheck: Hidden Predators becomes a 4/4 Beast once an opponent controls a creature with power 4 or greater', () => {
+  const run = opp => {
+    let s = table([{ battlefield: ['Hidden Predators'] }, { battlefield: [opp] }], { step: 'main1' });
+    for (let i = 0; i < 6 && s.turn.step === 'main1'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    const c = ch(s, s.objs[find(s, 'Hidden Predators')]);
+    return [c.types.includes('Creature'), c.p];
+  };
+  assert.deepEqual([run('Hill Giant'), run('Craw Wurm')], [[false, null], [true, 4]]);
+});

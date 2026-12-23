@@ -1319,7 +1319,8 @@ function cipher(s, so, id) {
 function triggerStillApplies(s, so, sa) {
   if (so.recheck) {
     const src = s.objs[so.src] || s.lki[so.src];
-    const t = src && triggersOf(s, src).find(x => x.key === so.recheck)?.t;
+    const t0 = src && triggersOf(s, src).find(x => x.key === so.recheck)?.t, only = t0?.ResolvingCheck?.split(',').flatMap(n => [n, ...['Zone', 'Compare', 'Player'].map(k => `Present${k}${n.slice(9)}`)]);
+    const t = only ? Object.fromEntries(Object.entries(t0).filter(([k]) => only.includes(k))) : t0; // ResolvingCheck$ IsPresent2: only that part again
     if (t && !conditionHolds(s, t, sa)) { log(s, `${so.name}: Bedingung nicht mehr erfüllt`); return false; }
   }
   const done = so.limitKey ? (thisTurn(s).resolvedTriggers ||= {}) : null;

@@ -400,7 +400,7 @@ support('static:DisableTriggers', ...['ValidCause', 'ValidMode', 'Origin', 'Dest
 export const collect = s => readOnly(s, () => collectNow(s));
 hooks.collect = collect;
 
-mode('Always', [], null, () => null); // state triggers: see stateTriggers
+mode('Always', ['ResolvingCheck'], null, () => null); // state triggers: see stateTriggers
 /** 603.8: a state trigger checks the game state, not events; it doesn't trigger again while it waits or is on the stack. */
 function stateTriggers(s) {
   let live = null;
@@ -413,7 +413,7 @@ function stateTriggers(s) {
       const stateKey = `${id}:${key}`, ctx = { src: id, ctrl: o.ctrl, svars, remembered: o.remembered || [] };
       if (live.has(stateKey)) continue;
       try { if (!conditionHolds(s, t, ctx)) continue; } catch (e) { if (e instanceof Illegal || e.q) throw e; continue; }
-      s.pending.push({ src: id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: null, data: {}, optional: t.OptionalDecider || null, stateKey });
+      s.pending.push({ src: id, ctrl: o.ctrl, def: o.def, face: o.face || 0, key, exec: t.Execute, svars: null, data: {}, optional: t.OptionalDecider || null, stateKey, recheck: t.ResolvingCheck ? key : null }); // ResolvingCheck$ IsPresent2: that part is an intervening "if" (603.4)
       live.add(stateKey);
     }
   }
