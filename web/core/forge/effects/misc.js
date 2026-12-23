@@ -905,8 +905,18 @@ const stackTargets = (s, sa, p) => {
   const near = affectedObjects(s, sa, p, 'Targeted').filter(id => s.objs[id]?.zone === 'stack');
   return near.length || (p.Defined && p.Defined !== 'Targeted') ? near : Object.values(sa.targets).flat().filter(r => !isPlayerRef(r) && s.objs[r]?.zone === 'stack');
 };
-effect('ControlSpell', ['Defined', 'Mode', 'NewController'], (s, sa, p) => {
-  if (p.Mode !== 'Gain') throw new Error(`ControlSpell ${p.Mode} nicht unterstützt`); // shortcut: Exchange (1 card) is logged and skipped
+effect('ControlSpell', ['Remember', 'Defined', 'Mode', 'NewController'], (s, sa, p) => {
+  if (p.Mode === 'Exchange') { // "exchange control of CARDNAME and that spell" (Perplexing Chimera)
+    const [sp] = stackTargets(s, sa, p), me = s.objs[sa.src];
+    if (!sp || me?.zone !== 'battlefield' || s.objs[sp].ctrl === me.ctrl) return;
+    const theirs = s.objs[sp].ctrl;
+    s.objs[sp].ctrl = me.ctrl;
+    gainControl(s, sa, {}, me.id, theirs);
+    log(s, `${s.players[s.objs[sp].ctrl].name} übernimmt ${ch(s, s.objs[sp]).name}`);
+    if (p.Remember) sa.remembered.push(me.id, sp); // "if you do"
+    return;
+  }
+  if (p.Mode !== 'Gain') throw new Error(`ControlSpell ${p.Mode} nicht unterstützt`);
   const to = p.NewController ? defined(s, sa, p.NewController).filter(isPlayerRef).map(seatOf)[0] : sa.ctrl;
   for (const id of stackTargets(s, sa, p)) if (to != null) { s.objs[id].ctrl = to; log(s, `${s.players[to].name} übernimmt ${s.objs[id].name || ch(s, s.objs[id]).name}`); }
 });

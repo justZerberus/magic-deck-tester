@@ -10498,3 +10498,15 @@ test('Sudden Substitution: exchange control of a spell and a creature, then the 
   assert.deepEqual(s.players.map(p => p.life), [40, 37]);
   assert.equal(s.objs[find(s, 'Grizzly Bears')].ctrl, 1);
 });
+
+test('ControlSpell Exchange Remember (Perplexing Chimera): trade the Chimera for an opponent\'s spell, then retarget it', () => {
+  let s = table([{ battlefield: ['Perplexing Chimera'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { step: 'main1', active: 1 });
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  s = answer(s, ['p0']);
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) {
+    const d = s.decision;
+    s = !d ? pass(s) : d.ask.kind === 'yesno' ? answer(s, d.seat === 0) : d.ask.kind === 'choose' && d.ask.options?.includes?.('p1') ? answer(s, ['p1']) : answerDefault(s);
+  }
+  assert.deepEqual(s.players.map(p => p.life), [40, 37]);
+  assert.equal(s.objs[find(s, 'Perplexing Chimera')].ctrl, 1);
+});
