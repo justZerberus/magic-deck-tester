@@ -8510,3 +8510,14 @@ test('Haunt (702.55): Blind Hunter drains on entering and when the creature it h
   assert.equal(s.players[1].hand.length, 0, 'the spell: target player discards');
   assert.equal(s.objs[find(s, 'Cry of Contrition', 'exile')].haunting, find(s, 'Grizzly Bears'));
 });
+
+test('Flip cards (710): Budoka Gardener flips into Dokai with ten lands; mana cost stays, leaving resets', () => {
+  let s = table([{ battlefield: ['Budoka Gardener // Dokai, Weaver of Life', ...lands('Forest', 9)], hand: ['Forest'] }, {}], { step: 'main1' });
+  const id = find(s, 'Budoka Gardener');
+  s = act(s, 0, { type: 'activate', id, ab: 'A0' });
+  s = drain(s);
+  const c = ch(s, s.objs[id]);
+  assert.deepEqual([c.name, c.p, c.t, c.supertypes.includes('Legendary'), c.cmc], ['Dokai, Weaver of Life', 3, 3, true, 2]);
+  destroy(s, id);
+  assert.equal(ch(s, s.objs[find(s, 'Budoka Gardener', 'graveyard')]).name, 'Budoka Gardener', '710.4: no memory after leaving');
+});

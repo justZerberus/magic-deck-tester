@@ -93,6 +93,7 @@ export function ch(s, o) {
   if (typeof c.p === 'string') c.p = 0;
   if (typeof c.t === 'string') c.t = 0;
   if (o.face > 0 && d.mode === 'DoubleFaced') c.cmc = d.faces[0].cmc; // 712.6d
+  if (o.face > 0 && d.mode === 'Flip') Object.assign(c, { cost: d.faces[0].cost, cmc: d.faces[0].cmc, colors: [...d.faces[0].colors] }); // 710.1c: color and mana cost don't change
   if (o.melded) c.cmc = d.faces[0].cmc + (def(s.cards[o.melded]?.def)?.faces[0].cmc || 0); // 713.5c
   if (o.zone === 'stack' && o.x) c.cmc += o.x * (c.cost || []).filter(y => y === 'X').length; // 202.3e: X on the stack
   if (o.bestowed) Object.assign(c, { types: [...c.types.filter(x => x !== 'Creature' && x !== 'Enchantment'), 'Enchantment'], subtypes: ['Aura'], keywords: [...c.keywords, 'Enchant:Creature'], p: null, t: null }); // 702.103b
