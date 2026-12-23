@@ -2,14 +2,21 @@
 import { effect, affected } from '../ability.js';
 import { defined, valid } from '../eval.js';
 import { enchantable } from '../../sba.js';
-import { attach } from '../../ops.js';
+import { attach, playerRef, seatOf } from '../../ops.js';
 import { ask } from '../../ask.js';
-import { ch, is } from '../../state.js';
+import { ch, is, living } from '../../state.js';
 
 /** 701.3b: an Aura only onto what it can enchant, an Equipment only onto a creature. */
 const fits = (s, a, to) => { const o = s.objs[a], c = ch(s, o); return a !== to && (is(c, 'Aura') ? enchantable(s, { ...o, attachedTo: to }, c) : !is(c, 'Equipment') || is(ch(s, s.objs[to]), 'Creature')); };
-effect('Attach', ['Object', 'Defined', 'Optional', 'Choices', 'ChoiceTitle', 'RememberAttached', 'Move'], (s, sa, p) => {
+effect('Attach', ['Object', 'Defined', 'Optional', 'Choices', 'PlayerChoices', 'ChoiceTitle', 'RememberAttached', 'Move'], (s, sa, p) => {
   const did = (a, to) => { attach(s, a, to); if (p.RememberAttached && s.objs[a]?.attachedTo === to) sa.remembered.push(a); }; // "if you do": what got attached
+  if (p.PlayerChoices) { // "attach it to a player" (Curse of Leeches)
+    const what = defined(s, sa, p.Object || 'Self').filter(id => s.objs[id]?.zone === 'battlefield');
+    const opts = living(s).map(playerRef).filter(r => valid(s, r, p.PlayerChoices, sa) && what.every(a => fits(s, a, r)));
+    const [c] = opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: p.ChoiceTitle || 'An welchen Spieler anlegen?', options: opts, min: 1, max: 1, default: [opts.find(r => seatOf(r) !== sa.ctrl) ?? opts[0]] }) : [];
+    if (c != null) for (const a of what) did(a, c);
+    return;
+  }
   if (p.Choices) { // with Object$: choose where it goes (Inventory Management); else choose what goes onto Defined$ (Zack Fair, Gilgamesh)
     const what = p.Object ? defined(s, sa, p.Object).filter(id => s.objs[id]?.zone === 'battlefield') : null;
     const to = what ? null : affected(s, sa, p, 'Self').find(r => typeof r === 'number' && s.objs[r]?.zone === 'battlefield');

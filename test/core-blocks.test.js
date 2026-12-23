@@ -11144,3 +11144,16 @@ test('ReplacedSource$Valid (Shadowbane): prevented damage from a black source ga
   assert.equal(run('Hypnotic Specter'), 43, 'black: prevented and gained');
   assert.equal(run('Hill Giant'), 40, 'red: only prevented');
 });
+
+test('Attach PlayerChoices (Curse of Leeches): as it transforms into the Curse, attach it to a player', () => {
+  let s = table([{ battlefield: ['Curse of Leeches'], hand: ['Ornithopter', 'Ornithopter'] }, {}, {}], { step: 'main1' });
+  const c = find(s, 'Curse of Leeches');
+  s.objs[c].face = 1; s.dayNight = 'night';
+  for (const id of s.players[0].hand.slice()) s = drain(act(s, 0, { type: 'cast', id }));
+  s = toStep(s, 1, 'main1');
+  assert.equal(s.dayNight, 'day');
+  const o = Object.values(s.objs).find(x => x.def === 'curse of leeches' && x.zone === 'battlefield');
+  assert.ok(o, 'still on the battlefield');
+  assert.equal(ch(s, o).name, 'Curse of Leeches');
+  assert.equal(o.attachedTo, 'p1', 'an opponent by default');
+});
