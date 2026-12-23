@@ -76,8 +76,10 @@ export function dealDamages(s, list) {
     if (prevents && t?.zone === 'battlefield' && protectedFrom(s, ch(s, t), sourceChars(s, d.src))) { prevent(d); continue; } // 702.16e: damage is prevented
     if (prevents && t?.zone === 'battlefield' && (hasKw(ch(s, t), 'Prevent all damage that would be dealt to CARDNAME.') || (d.combat && hasKw(ch(s, t), 'Prevent all combat damage that would be dealt to CARDNAME.')))) { prevent(d); continue; } // 615
     if (prevents && !t && zoneHooks.playerProtected?.(s, seatOf(d.target), d.src)) { prevent(d); continue; } // a player with protection
-    const FOG = 'Prevent all combat damage that would be dealt to and dealt by CARDNAME.'; // Fog Bank
+    const FOG = 'Prevent all combat damage that would be dealt to and dealt by CARDNAME.', ALL = 'Prevent all damage that would be dealt to and dealt by CARDNAME.'; // Fog Bank
     if (prevents && d.combat && (hasKw(sourceChars(s, d.src), FOG) || (t?.zone === 'battlefield' && hasKw(ch(s, t), FOG)))) { prevent(d); continue; }
+    if (prevents && (hasKw(sourceChars(s, d.src), ALL) || (t?.zone === 'battlefield' && hasKw(ch(s, t), ALL)))) { prevent(d); continue; }
+    if (prevents && (hasKw(sourceChars(s, d.src), 'Prevent all damage that would be dealt by CARDNAME.') || (d.combat && hasKw(sourceChars(s, d.src), 'Prevent all combat damage that would be dealt by CARDNAME.')))) { prevent(d); continue; } // 615: granted to a source (Chain of Silence, Temporal Isolation)
     zoneHooks.damage?.(s, d); // may change amount and target (redirection), or replace the event (d.n = 0)
     if (d.split) { ds.push(...d.split.map(x => ({ ...x, dealt: 0 }))); delete d.split; } // part of it redirected (ReplaceSplitDamage): dealt at the same time, checked like the rest
   }

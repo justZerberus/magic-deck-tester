@@ -93,7 +93,7 @@ function moveAll(s, sa, p, ids) {
 
 effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'NoReveal', 'Reveal', 'Imprint',
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
-  'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'SelectPrompt', 'StaticEffect', 'StaticEffectCheckSVar', 'StaticEffectSVarCompare', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
+  'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'AlreadyRevealed', 'SelectPrompt', 'StaticEffect', 'StaticEffectCheckSVar', 'StaticEffectSVarCompare', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames', 'Exactly',
   'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'TargetsWithDefinedController', 'NoShuffle', 'WithMayLook', 'ThisDefinedAndTgts', 'WithTotalCMC', 'DestAltSVar', 'DestAltSVarCompare', 'Unimprint', 'ImprintLast', 'ChooseFromDefined',
   'NumCards', 'ChoiceZone', 'Amount'], (s, sa, p) => { // ImprintLast (merged cards), NumCards, ChoiceZone, Amount: Forge ignores them here

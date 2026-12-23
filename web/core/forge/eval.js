@@ -98,6 +98,7 @@ const PROPS = {
   Other: (s, o, c, sa) => o.id !== sa.src,
   otherAbility: (s, o, c, sa) => o.id !== sa.id, // "all other activated and triggered abilities": not the resolving one (Ulalek)
   StrictlyOther: (s, o, c, sa) => o.id !== sa.src, // ids change with zones (400.7), so "other" never matches an older self
+  TopGraveyardCreature: (s, o) => o.zone === 'graveyard' && s.players[o.owner].graveyard.findLast(id => is(ch(s, s.objs[id]), 'Creature')) === o.id, // the newest creature card (graveyards keep their order here; last is the top)
   TopLibrary: (s, o) => o.zone === 'library' && s.players[o.owner].library[0] === o.id,
   Historic: (s, o, c) => c.supertypes.includes('Legendary') || c.types.includes('Artifact') || c.subtypes.includes('Saga'), // 700.6
   ControlledBy: (s, o, c, sa, arg) => controllers(s, sa, arg).includes(o.ctrl),

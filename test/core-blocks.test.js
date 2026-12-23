@@ -8521,3 +8521,29 @@ test('Flip cards (710): Budoka Gardener flips into Dokai with ten lands; mana co
   destroy(s, id);
   assert.equal(ch(s, s.objs[find(s, 'Budoka Gardener', 'graveyard')]).name, 'Budoka Gardener', '710.4: no memory after leaving');
 });
+
+test('kw "Prevent all damage that would be dealt by CARDNAME.": Chain of Silence', () => {
+  let s = table([{ hand: ['Chain of Silence'], battlefield: ['Plains', 'Plains'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Chain of Silence', 'hand') });
+  s = drain(s);
+  const gb = find(s, 'Grizzly Bears');
+  dealDamage(s, gb, 'p0', 2);
+  assert.equal(s.players[0].life, 40);
+});
+
+test('ChangeZone AlreadyRevealed: Appetite for Brains exiles a card with mana value 4 or more from the revealed hand', () => {
+  let s = table([{ hand: ['Appetite for Brains'], battlefield: ['Swamp'] }, { hand: ['Hill Giant', 'Shivan Dragon', 'Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Appetite for Brains', 'hand') });
+  s = drain(s);
+  assert.equal(s.players[1].hand.length, 2);
+  assert.ok(find(s, 'Grizzly Bears', 'hand'), 'mana value 2 stays');
+  assert.ok(s.exile.length === 1 && ch(s, s.objs[s.exile[0]]).cmc >= 4);
+});
+
+test('TopGraveyardCreature: Corpse Dance returns the topmost creature card of your graveyard', () => {
+  let s = table([{ hand: ['Corpse Dance'], battlefield: lands('Swamp', 3), graveyard: ['Grizzly Bears', 'Hill Giant', 'Forest'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Corpse Dance', 'hand') });
+  s = drain(s);
+  assert.ok(find(s, 'Hill Giant', 'battlefield'));
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
+});
