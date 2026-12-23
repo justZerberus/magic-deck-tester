@@ -9864,3 +9864,14 @@ test('AffectedX cost statics count from the spell: Cemetery Prowler (types share
   let l = table([{ hand: ['Hill Giant'], battlefield: ['Locket of Yesterdays', 'Mountain', 'Mountain'], graveyard: ['Hill Giant', 'Hill Giant'] }, {}], { step: 'main1' });
   assert.equal(castable(l, 'Hill Giant'), true); // {1} less for each card named Hill Giant in your graveyard
 });
+
+test('count:LastTurnEntered (Ephara, God of the Polis): at the next upkeep, draw if another creature entered under your control last turn', () => {
+  const run = cast => {
+    let s = table([{ hand: ['Grizzly Bears'], battlefield: ['Ephara, God of the Polis', 'Forest', 'Forest'], library: ['Island', 'Island', 'Island'] }, { library: ['Island', 'Island'] }], { step: 'main1' });
+    if (cast) { s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Grizzly Bears', 'hand'))); for (let i = 0; i < 10 && s.stack.length; i++) s = passRound(s); }
+    const n = s.players[0].hand.length;
+    for (let i = 0; i < 80 && !(s.turn.active === 1 && s.turn.step === 'main1'); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.players[0].hand.length - n;
+  };
+  assert.deepEqual([run(true), run(false)], [1, 0]);
+});
