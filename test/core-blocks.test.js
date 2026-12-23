@@ -9651,3 +9651,19 @@ test('SetCost RaiseTo (Trinisphere): with three Mountains, Lightning Bolt is cas
   for (let i = 0; i < 5 && s.decision; i++) s = answerDefault(s);
   assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Mountain' && s.objs[id].tapped).length, 3);
 });
+
+test('ExcessDamage (120.10): Toralf, God of Fury: Lightning Bolt on a 2/2 the opponent controls deals 1 excess damage, Toralf deals 1 to the opponent', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Toralf, God of Fury', 'Mountain'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt', 'hand') });
+  s = answer(s, [bears]);
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.target && s.decision.ask.options.includes('p1') ? answer(s, ['p1']) : answerDefault(s)) : passRound(s);
+  assert.deepEqual([s.players[1].life, s.objs[bears]?.zone ?? 'gone'], [39, 'gone']);
+});
+
+test('ExcessDamageAll: Magmatic Galleon deals 5 to a 2/2 on entering (excess noncombat damage), a Treasure is created', () => {
+  let s = table([{ hand: ['Magmatic Galleon'], battlefield: [...lands('Mountain', 5)] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Magmatic Galleon', 'hand') });
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Treasure').length, 1);
+});

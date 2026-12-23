@@ -85,6 +85,11 @@ export function dealDamages(s, list) {
   }
   for (const t of new Set(ds.filter(d => d.prevented > 0).map(d => d.target))) // "whenever damage that would be dealt to you is prevented" (Selfless Squire)
     s.events.push({ type: 'DamagePrevented', target: t, amount: ds.filter(d => d.target === t).reduce((a, d) => a + (d.prevented || 0), 0), sources: ds.filter(d => d.target === t && d.prevented > 0).map(d => d.src) });
+  const before = new Map(); // 120.10: lethal damage, loyalty and defense before the damage, for "is dealt excess damage"
+  for (const d of ds) if (d.n > 0 && !isPlayerRef(d.target) && s.objs[d.target] && !before.has(d.target)) {
+    const o = s.objs[d.target], c = ch(s, o);
+    before.set(d.target, [is(c, 'Creature') ? Math.max(0, c.t - (o.damage || 0)) : null, is(c, 'Planeswalker') ? o.counters?.LOYALTY || 0 : null, is(c, 'Battle') ? o.counters?.DEFENSE || 0 : null]);
+  }
   for (const d of ds) {
     if (!(d.n > 0)) continue;
     d.dealt = dealOne(s, d);
@@ -96,6 +101,15 @@ export function dealDamages(s, list) {
   for (const t of new Set(done.map(d => d.target))) s.events.push({ type: 'DamageBatch', deals: done.filter(d => d.target === t) }); // "is dealt damage by one or more sources"
   for (const src of new Set(done.map(d => d.source))) s.events.push({ type: 'DamageDealtBatch', deals: done.filter(d => d.source === src) }); // "deals damage to one or more …"
   if (done.length) s.events.push({ type: 'DamageAll', deals: done }); // "whenever one or more … deal damage to one or more …"
+  const excess = [];
+  for (const [t, [left, loyalty, defense]] of before) { // 120.10: the greatest excess over the permanent's types; deathtouch makes 1 lethal (702.2b)
+    const deals = done.filter(d => d.target === t), n = deals.reduce((a, d) => a + d.amount, 0);
+    const lethal = left != null && deals.some(d => hasKw(sourceChars(s, d.source), 'Deathtouch')) ? Math.min(1, left) : left;
+    const ex = Math.max(...[lethal, loyalty, defense].filter(x => x != null).map(x => n - x));
+    if (n > 0 && ex > 0) excess.push({ type: 'ExcessDamage', target: t, amount: ex, combat: deals.some(d => d.combat), sources: deals.map(d => d.source) });
+  }
+  s.events.push(...excess);
+  if (excess.length) s.events.push({ type: 'ExcessDamageAll', excess }); // "whenever one or more creatures … are dealt excess damage" (Magmatic Galleon)
   return ds.map(d => d.dealt);
 }
 

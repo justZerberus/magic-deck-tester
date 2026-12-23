@@ -165,6 +165,16 @@ mode('DamageDone', ['ValidSource', 'ValidTarget', 'CombatDamage', 'DamageAmount'
   if (!v(s, ev.source, t.ValidSource, ctx) || !v(s, ev.target, t.ValidTarget, ctx)) return null;
   return { Source: [ev.source], SourceLKICopy: [ev.source], Target: [ev.target], Card: [ev.source], DamageAmount: ev.amount, Amount: ev.amount };
 });
+/** 120.10: "whenever a creature … is dealt excess damage" (Toralf, God of Fury); ops.js dealDamages */
+mode('ExcessDamage', ['ValidTarget', 'ValidSource', 'CombatDamage'], 'ExcessDamage', (s, t, ev, ctx) => {
+  if ((t.CombatDamage === 'True' && !ev.combat) || (t.CombatDamage === 'False' && ev.combat)) return null;
+  if (!v(s, ev.target, t.ValidTarget, ctx) || (t.ValidSource && !ev.sources.some(x => v(s, x, t.ValidSource, ctx)))) return null;
+  return { Target: [ev.target], Card: [ev.target], Source: ev.sources, DamageAmount: ev.amount, Amount: ev.amount };
+});
+mode('ExcessDamageAll', ['ValidTarget', 'CombatDamage'], 'ExcessDamageAll', (s, t, ev, ctx) => {
+  const hit = ev.excess.filter(e => (t.CombatDamage !== 'True' || e.combat) && (t.CombatDamage !== 'False' || !e.combat) && v(s, e.target, t.ValidTarget, ctx));
+  return hit.length ? { Targets: hit.map(e => e.target), DamageAmount: hit.reduce((a, e) => a + e.amount, 0) } : null;
+});
 const batch = (s, t, ev, ctx) => ev.deals.filter(d => (t.CombatDamage !== 'True' || d.combat) && (t.CombatDamage !== 'False' || !d.combat) && v(s, d.source, t.ValidSource, ctx) && v(s, d.target, t.ValidTarget, ctx));
 const sum = ds => ds.reduce((n, d) => n + d.amount, 0);
 mode('DamageDoneOnce', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageBatch', (s, t, ev, ctx) => { // once per recipient
