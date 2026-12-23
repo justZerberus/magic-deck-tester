@@ -192,6 +192,8 @@ function computeStatics(s, mode) {
           remembered: o.forgetCounter ? o.remembered?.filter(r => s.objs[r]?.counters?.[o.forgetCounter] > 0) : o.remembered });
         try { if (conditionsHold(s, sa, st)) out.push({ src: o, st, sa }); } catch { /* unsupported condition: inactive */ }
       }
+      if (mode === 'Continuous' && o.counters?.HONE > 0 && o.attachedTo != null) // 122.1j: "a hone counter on an Equipment gives +1/+0 to any creature that Equipment is attached to"
+        out.push({ src: o, st: { Mode: 'Continuous', Affected: 'Creature.AttachedBy', AddPower: String(o.counters.HONE) }, sa: runtime(s, { src: id, ctrl: o.ctrl, def: o.def, face: o.face, ability: true }) });
       if (o.merged && !stripped.has(id)) for (const x of o.merged.slice(1)) for (const st of def(x.def)?.faces[x.face || 0]?.statics || []) { // 702.140e: statics of the lower components, with their svars
         if (st.Mode !== mode && !st.Mode?.split(',').includes(mode)) continue;
         if (!['Battlefield', 'All'].includes(st.EffectZone || 'Battlefield')) continue;

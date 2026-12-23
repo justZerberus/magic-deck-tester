@@ -9790,3 +9790,11 @@ test('Elspeth Resplendent: +1 puts a +1/+1 counter and a chosen keyword counter 
   const found = s.battlefield.find(id => ch(s, s.objs[id]).name !== 'Elspeth Resplendent'); // the default pick (any permanent card with mana value 3 or less)
   assert.equal(s.objs[found]?.counters?.SHIELD, 1);
 });
+
+test('Hone counters (122.1j): an Equipment with two hone counters gives the equipped creature +2/+0', () => {
+  const s = table([{ battlefield: ['Grizzly Bears', 'Bonesplitter'] }, {}], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears'), eq = find(s, 'Bonesplitter');
+  s.objs[eq].attachedTo = bears;
+  s.objs[eq].counters = { HONE: 2 };
+  assert.deepEqual([ch(s, s.objs[bears]).p, ch(s, s.objs[bears]).t], [2 + 2 + 2, 2]);
+});
