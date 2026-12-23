@@ -9722,3 +9722,13 @@ test('PutCounter UpTo / MaxFromEffect (Clockwork Beast): X=5 with five +1/+0 cou
   }
   assert.deepEqual([max, s.objs[beast].counters.P1P0], [2, 7]);
 });
+
+test("AttackRequirement (War's Toll): if one creature attacks, all of that player's creatures must attack", () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant'] }, { battlefield: ["War's Toll"] }], { step: 'main1' });
+  const [bears, giant] = ['Grizzly Bears', 'Hill Giant'].map(n => find(s, n));
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.throws(() => answer(s, [{ id: bears, target: 'p1' }]), /greifen alle an/);
+  const ok = answer(s, [{ id: bears, target: 'p1' }, { id: giant, target: 'p1' }]);
+  assert.deepEqual(Object.keys(ok.combat.attackers).map(Number).sort((a, b) => a - b), [bears, giant].sort((a, b) => a - b));
+  assert.doesNotThrow(() => answer(s, []));
+});

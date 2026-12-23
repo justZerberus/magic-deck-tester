@@ -83,6 +83,10 @@ export function declareAttackers(s) {
     return { cands, must, max, caps };
   });
   if (!cands.length) return;
+  // 508.1d: "if a creature [ValidCard] attacks, all creatures [ValidAttacker] attack if able" (War's Toll, Viashino Bey, Ekundu Cyclops, Magnetic Web)
+  // shortcut: bots don't know it, a declaration it rejects falls back to the default (no attack), teach bot.js attackers when a deck needs it
+  const ifAny = activeStatics(s, 'AttackRequirement').filter(({ st }) => st.ValidCard && st.ValidAttacker);
+  const unmet = v => ifAny.some(({ st, sa }) => v.some(x => valid(s, +x.id, st.ValidCard, sa)) && cands.some(c => !v.some(x => String(x.id) === String(c.id)) && valid(s, c.id, st.ValidAttacker, sa)));
   // shortcut: with more requirements than the limit allows, any attackers up to the limit are accepted
   const by = playerStatics(s, a).find(x => x.st.DeclaresAttackers), seat = by ? by.sa.ctrl : a; // "you choose which creatures attack this turn" (Master Warcraft)
   const decl = ask(s, { seat, kind: 'attackers', prompt: seat === a ? 'Angreifer bestimmen' : `Angreifer für ${s.players[a].name} bestimmen`, options: cands.map(x => ({ ...x, must: must.includes(x.id) })), limit: max === Infinity ? null : max, ...(Object.keys(caps).length && { caps }),
@@ -94,7 +98,8 @@ export function declareAttackers(s) {
       : v.length > 1 && v.some(x => hasKw(ch(s, s.objs[x.id]), ALONE)) ? 'Diese Kreatur kann nur allein angreifen' // 506.5, 508.1c
       : v.length === 1 && notAlone(s, v[0].id, NOT_ALONE_A) ? 'Diese Kreatur kann nicht allein angreifen' // 506.5
       : Object.entries(caps).some(([t, n]) => v.filter(x => String(x.target) === t).length > n) ? 'Zu viele Angreifer gegen diesen Spieler'
-      : v.length < max && must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich' : null) }).filter(Boolean);
+      : v.length < max && must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich'
+      : v.length < max && unmet(v) ? 'Greift eine dieser Kreaturen an, greifen alle an, falls möglich' : null) }).filter(Boolean);
   const mark = s.events.length, tapAll = () => decl.filter(d => !hasKw(ch(s, s.objs[d.id]), 'Vigilance')).map(d => (tap(s, +d.id, true), +d.id)); // 508.1f
   let tapped = tapAll();
   if (!payAttackTaxes(s, a, decl)) { // 508.1h: not paid, undone; the others attack
@@ -336,4 +341,4 @@ export function combatDamage(s, first) {
   dealDamages(s, deals.map(([src, target, n]) => ({ src, target, n, combat: true }))); // 510.2: all at once
   if (first) c.dealtFirst = [...new Set(deals.map(d => d[0]))];
 }
-support('kw:Banding', 'kw:Bands with other', 'static:OptionalAttackCost', ...['ValidCard', 'Cost', 'Trigger'].map(k => `static:OptionalAttackCost.${k}`));
+support('static:AttackRequirement', 'static:AttackRequirement.ValidCard', 'static:AttackRequirement.ValidAttacker', 'kw:Banding', 'kw:Bands with other', 'static:OptionalAttackCost', ...['ValidCard', 'Cost', 'Trigger'].map(k => `static:OptionalAttackCost.${k}`));
