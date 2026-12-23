@@ -85,6 +85,7 @@ export function applyMods(c, mods, counters) {
   mods.sort((a, b) => a.ts - b.ts);
   for (const { mod: m } of mods) { // layer 1 (copy exceptions, 707.9b) and 4: type
     if (m.SetName) c.name = m.SetName;
+    if (m.SetLoyalty != null && counters?.LOYALTY == null) c.loyalty = m.SetLoyalty; // "except it has loyalty 1" (Jace, Mirror Mage; 707.9b); on the battlefield its counters count
     if (m.NonLegendary) c.supertypes = c.supertypes.filter(t => t !== 'Legendary');
     if (m.RemoveCost) { c.cost = null; c.cmc = 0; }
     if (m.RemoveCardTypes) c.types = [];

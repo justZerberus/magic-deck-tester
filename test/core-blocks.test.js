@@ -10172,3 +10172,29 @@ test('repl:LifeReduced Monarch, CantHappen (Archon of Coronation): no life lost 
   s.players[0].monarch = true;
   assert.equal(bolt().players[0].life, 40);
 });
+
+test('Counter RememberCounteredSA (Glen Elendra\'s Answer): a Faerie for each spell and ability countered, none for an uncounterable one', () => {
+  let s = table([{ hand: ['Lightning Bolt', 'Abrupt Decay'], battlefield: ['Mountain', 'Swamp', 'Forest', 'Grizzly Bears'] }, { hand: ["Glen Elendra's Answer"], battlefield: ['Island', 'Island', 'Island', 'Island'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Lightning Bolt', 'hand')));
+  if (s.decision?.ask.target) s = answer(s, ['p1']);
+  while (s.decision) s = answerDefault(s);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Abrupt Decay', 'hand')));
+  while (s.decision) s = answerDefault(s);
+  s = pass(s);
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  while (s.decision) s = answerDefault(s);
+  for (let i = 0; i < 6 && s.objs[s.stack.at(-1)] && ch(s, s.objs[s.stack.at(-1)]).name === "Glen Elendra's Answer"; i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Faerie').length, 1, 'Bolt countered, Abrupt Decay can\'t be');
+});
+
+test('CopyPermanent SetLoyalty (Jace, Mirror Mage kicked): the token copy enters with loyalty 1, not legendary', () => {
+  let s = table([{ hand: ['Jace, Mirror Mage'], battlefield: Array(6).fill('Island') }, {}], { step: 'main1' });
+  const kicked = legalActions(s, 0).filter(a => a.type === 'cast').find(a => /Kicker|kick/i.test(JSON.stringify(a))) || legalActions(s, 0).find(a => a.type === 'cast');
+  s = act(s, 0, kicked);
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : passRound(s);
+  const jaces = s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Jace, Mirror Mage');
+  assert.equal(jaces.length, 2);
+  const tok = jaces.find(id => s.objs[id].token);
+  assert.equal(s.objs[tok].counters.LOYALTY, 1);
+  assert.ok(!ch(s, s.objs[tok]).supertypes.includes('Legendary'));
+});

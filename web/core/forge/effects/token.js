@@ -43,12 +43,13 @@ function created(s, sa, p, made) {
 }
 
 // --- copies (707) -------------------------------------------------------------------------------------------------
-const EXCEPTIONS = ['AddStaticAbilities', 'AddTriggers', 'AddAbilities', 'AddColors', 'AddTypes', 'AddKeywords', 'SetPower', 'SetToughness', 'SetColor', 'SetCreatureTypes', 'NewName', 'NonLegendary', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCost'];
+const EXCEPTIONS = ['AddStaticAbilities', 'AddTriggers', 'AddAbilities', 'AddColors', 'AddTypes', 'AddKeywords', 'SetPower', 'SetToughness', 'SetColor', 'SetCreatureTypes', 'NewName', 'SetLoyalty', 'NonLegendary', 'RemoveCardTypes', 'RemoveSubTypes', 'RemoveCost'];
 /** 707.9: "except it's …": the exceptions become part of the copy's copiable values. */
 function exceptions(s, sa, p) {
   const m = modOf(s, sa, { AddType: [p.AddTypes, p.SetCreatureTypes].filter(Boolean).join(' & ') || undefined, AddKeyword: p.AddKeywords, SetPower: p.SetPower, SetToughness: p.SetToughness,
     AddTrigger: p.AddTriggers?.replace(/\s*,\s*/g, ' & '), AddAbility: p.AddAbilities?.replace(/\s*,\s*/g, ' & '), SetColor: p.SetColor, AddColor: p.AddColors, RemoveCardTypes: p.RemoveCardTypes, RemoveCreatureTypes: p.SetCreatureTypes ? 'True' : undefined, RemoveSubTypes: p.RemoveSubTypes });
   if (p.NewName) m.SetName = p.NewName;
+  if (p.SetLoyalty) m.SetLoyalty = +p.SetLoyalty;
   if (p.NonLegendary === 'True') m.NonLegendary = true;
   if (p.RemoveCost === 'True') m.RemoveCost = true; // "with no mana cost" (embalm 702.128a, eternalize 702.129a)
   if (p.Embalmed === 'True') m.Embalmed = true; // marks the embalm token (Vizier of Many Faces)
