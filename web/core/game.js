@@ -263,9 +263,10 @@ function beginTurn(s) {
   while (s.extraTurns?.length && (s.players[s.extraTurns.at(-1)].lost || skipsExtraTurn(s, s.extraTurns.at(-1)))) {
     const seat = s.extraTurns.pop();
     armExtra(s, false);
+    s.extraSkipUntap = s.extraSkipUntap?.filter(i => i < s.extraTurns.length);
     if (!s.players[seat].lost) log(s, `${s.players[seat].name} überspringt den zusätzlichen Zug`);
   }
-  if (t.n > 0 && s.extraTurns?.length) { t.base ??= t.active; t.active = s.extraTurns.pop(); armExtra(s, true); } // 500.7: the most recently created extra turn first
+  if (t.n > 0 && s.extraTurns?.length) { t.base ??= t.active; t.active = s.extraTurns.pop(); armExtra(s, true); if (s.extraSkipUntap?.includes(s.extraTurns.length)) (s.players[t.active].skips ||= []).push({ steps: ['untap'] }); s.extraSkipUntap = s.extraSkipUntap?.filter(i => i < s.extraTurns.length); } // 500.7: the most recently created extra turn first
   else if (t.n > 0) {
     t.active = t.base ?? t.active; delete t.base;
     const was = t.active, rel = x => (x - t.first + s.players.length) % s.players.length;

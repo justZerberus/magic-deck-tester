@@ -10712,3 +10712,15 @@ test('Count$CrewSize (Luxurious Locomotive) and CastWithFlash Phases (Final-Word
   if (t.turn.priority !== 0) t = pass(t);
   assert.equal(can(), true, "opponent's end step");
 });
+
+test('AddTurn SkipUntap (Savor the Moment): an extra turn without its untap step; the next normal turn untaps', () => {
+  let s = table([{ hand: ['Savor the Moment'], battlefield: ['Island', 'Island', 'Island'], library: Array(5).fill('Island') }, { library: Array(5).fill('Island') }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const tapped = () => s.battlefield.filter(id => s.objs[id].ctrl === 0 && s.objs[id].tapped).length;
+  const next = () => { const n = s.turn.n; for (let i = 0; i < 60 && s.turn.n === n; i++) s = s.decision ? answerDefault(s) : pass(s); };
+  next();
+  assert.deepEqual([s.turn.active, tapped()], [0, 3], 'extra turn: still tapped');
+  next(); next();
+  assert.deepEqual([s.turn.active, tapped()], [0, 0]);
+});

@@ -715,12 +715,13 @@ effect('Bookkeeping', ['Defined', 'ImprintCards', 'ForgetObjects', 'ForgetImprin
 });
 
 /** 500.7: extra turns directly after this one; the most recently created is taken first (see beginTurn). */
-effect('AddTurn', ['NumTurns', 'Defined', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], (s, sa, p) => {
+effect('AddTurn', ['SkipUntap', 'NumTurns', 'Defined', 'ExtraTurnDelayedTrigger', 'ExtraTurnDelayedTriggerExecute'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     if (s.players[seat].dummy) continue; // dummies take no turns
     const n = amount(s, sa, p.NumTurns ?? 1);
     for (let i = 0; i < n; i++) {
       (s.extraTurns ||= []).push(seat);
+      if (p.SkipUntap === 'True') (s.extraSkipUntap ||= []).push(s.extraTurns.length - 1); // "skip the untap step of that turn" (Savor the Moment)
       if (!p.ExtraTurnDelayedTrigger) continue;
       const t = { ...svarParams(sa.svars[p.ExtraTurnDelayedTrigger]) }; // "at the beginning of that turn's end step …": armed when that turn begins (beginTurn)
       if (p.ExtraTurnDelayedTriggerExecute) t.Execute = p.ExtraTurnDelayedTriggerExecute;
