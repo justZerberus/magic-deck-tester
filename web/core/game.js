@@ -782,6 +782,15 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
     }
     noteModes(s, src ?? so.id, root, so.modes);
   }
+  if (!so.ability && root?.Announce && root.Announce !== 'X') { // 601.2b: "you may pay … any number of times", "exile any number of white cards": how many, before X
+    const o = s.objs[so.id], total = () => withExtraCosts(s, seat, so.id, reduceGeneric(parts, relativeReduction(s, seat, so.id, [])), root);
+    for (const name of root.Announce.split(',')) {
+      const fits = n => { o.announced = { ...o.announced, [name]: String(n) }; try { return canPay(s, seat, total(), src, so.id); } catch { return false; } };
+      let max = 0; while (max < 20 && fits(max + 1)) max++;
+      const n = ask(s, { seat, kind: 'number', prompt: `${face.name}: ${root.AnnounceTitle ? `wie viele? (${root.AnnounceTitle})` : 'wie oft die Zusatzkosten bezahlen?'}`, min: 0, max, default: 0 });
+      o.announced = { ...o.announced, [name]: String(n) };
+    }
+  }
   askX();
   const sa = runtime(s, so), strive = so.ability ? null : face.keywords.find(k => k.startsWith('Strive:'))?.slice(7); // 207.2c strive: more for each target beyond the first
   const nm = so.name || face.name;
@@ -795,7 +804,10 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   so.divided = sa.divided;
   crime(s, seat, Object.values(so.targets).flat());
   if (adjust) parts = adjust(Object.values(so.targets).flat()); // 601.2f: reductions that depend on the targets
-  else if (!so.ability) parts = reduceGeneric(parts, relativeReduction(s, seat, so.id, Object.values(so.targets).flat()));
+  else if (!so.ability) { // 601.2f: X's value is part of the total cost the reduction applies to
+    const r = relativeReduction(s, seat, so.id, Object.values(so.targets).flat());
+    parts = reduceGeneric(r > 0 && so.x ? parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(y => (y === 'X' ? String(so.x) : y)) } : p)) : parts, r);
+  }
   for (const c of extraCosts(s, seat, so.ability ? src : so.id, { spell: !so.ability, params: root ?? {}, targets: Object.values(so.targets).flat() })) parts = withCost(parts, c); // 601.2f
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;

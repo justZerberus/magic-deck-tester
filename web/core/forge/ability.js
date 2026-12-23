@@ -59,7 +59,7 @@ export function nodes(face, rootKey, root = paramsOf(face, rootKey)) {
 export function runtime(s, so) {
   const d = def(so.def);
   let face = d.faces[so.face || 0];
-  const stored = s.objs[so.src ?? so.id]?.stored; // values the card noted (StoreSVar)
+  const o0 = s.objs[so.src ?? so.id], stored = o0?.announced ? { ...o0.stored, ...o0.announced } : o0?.stored; // values the card noted (StoreSVar) or announced as it was cast (601.2b)
   if (so.extraSvars || stored) face = { ...face, svars: { ...face.svars, ...so.extraSvars, ...stored } }; // keyword abilities bring their own svars
   const sa = {
     src: so.src ?? so.id, ctrl: so.ctrl, def: so.def, face, faceIndex: so.face || 0, svars: face.svars, extraSvars: so.extraSvars || null, ab: so.ab, trig: so.data || null, id: so.id,
@@ -358,7 +358,7 @@ function unlessPaid(s, sa, p) {
   for (const seat of payers) if (hooks.payUnless(s, seat, p.UnlessCost, sa, p)) return true;
   return false;
 }
-support('api:Charm.Announce', 'api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.UnlessSwitched', 'api:*.UnlessResolveSubs', 'api:*.OptionalDecider');
+support('api:*.Announce', 'api:*.AnnounceTitle', 'api:Charm.Announce', 'api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.UnlessSwitched', 'api:*.UnlessResolveSubs', 'api:*.OptionalDecider');
 
 /** Helpers for effects: players and objects a node acts on (targets, else Defined, else a default). */
 export function affected(s, sa, p, dflt = 'You') {

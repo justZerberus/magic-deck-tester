@@ -9096,3 +9096,24 @@ test('FirstTime counted per trigger: Erdwal Illuminator adds one Clue only on th
   u = drain(answer(u, [{ id: find(u, 'Grizzly Bears'), target: 'p1' }]));
   assert.deepEqual([u.objs[find(u, 'Grizzly Bears')].counters?.P1P1, u.objs[find(u, 'Llanowar Elves')].counters?.P1P1], [1, undefined]);
 });
+
+test('Announce on spells: Primitive Justice pays {1}{R} twice for two more artifacts; March of Otherworldly Light exiles white cards to cost {2} less each', () => {
+  let s = table([{ hand: ['Primitive Justice'], battlefield: [...lands('Mountain', 6), 'Forest'] }, { battlefield: ['Sol Ring', 'Mind Stone', 'Arcane Signet', 'Fellwar Stone'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Primitive Justice', 'hand') });
+  assert.equal(s.decision.ask.kind, 'number');
+  assert.equal(s.decision.ask.max, 2, 'six Mountains and a Forest: {1}{R} base plus two more {1}{R}, or one {1}{G}');
+  s = answer(s, 2);
+  for (let i = 0; i < 6 && s.decision; i++) s = answerDefault(s);
+  s = drain(s);
+  assert.equal(s.players[1].graveyard.length, 3);
+  let t = table([{ hand: ['March of Otherworldly Light', 'Savannah Lions', 'Elite Vanguard'], battlefield: [...lands('Plains', 3)] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  t = act(t, 0, { type: 'cast', id: find(t, 'March of Otherworldly Light', 'hand') });
+  assert.equal(t.decision.ask.max, 2, 'two white cards in hand');
+  t = answer(t, 2);
+  while (t.decision?.ask.kind !== 'number') t = answerDefault(t);
+  t = answer(t, 2);
+  for (let i = 0; i < 6 && t.decision; i++) t = answerDefault(t);
+  t = drain(t);
+  assert.deepEqual([0, 1].map(q => t.exile.filter(id => t.objs[id].owner === q).length).concat(t.players[0].hand.length), [2, 1, 0]);
+  assert.equal(t.battlefield.filter(id => t.objs[id].tapped).length, 1, 'X=2 and {2}{W} minus {4}: only {W}');
+});

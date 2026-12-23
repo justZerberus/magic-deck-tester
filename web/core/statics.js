@@ -399,14 +399,14 @@ export function costReduction(s, seat, id, { spell, params = {}, targets = null 
  * shortcut: Gorex (X, several targets) needs its full cost in mana to be offered, estimate the best case when a card needs it.
  */
 export function relativeReduction(s, seat, id, targets) {
-  const o = s.objs[id], keep = { x: o.x, optionalPaid: o.optionalPaid };
+  const o = s.objs[id], keep = { x: o.x, optionalPaid: o.optionalPaid }, zero = Object.fromEntries(Object.keys(o.announced || {}).map(k => [k, '0'])); // the base counts announced values as 0 (601.2b)
   const at = (sa, st, tg) => amount(s, { ...sa, ctrl: seat, targetsFor: () => tg }, st.Amount ?? 1);
   let n = 0;
   for (const [mode, sign] of [['ReduceCost', 1], ['RaiseCost', -1]]) for (const { st, sa } of statics(s, mode, id)) if (st.Relative === 'True' && !st.Cost && !st.Color && costApplies(s, seat, id, st, sa, true, {}, targets)) {
     try {
       const pos = v => (sign < 0 ? Math.max(0, v) : v), full = pos(at(sa, st, targets)); // RaiseCost: "{1} more for each target beyond the first" (Fireball)
       Object.assign(o, { x: 0, optionalPaid: undefined });
-      n += sign * (full - pos(at(sa, st, [])));
+      n += sign * (full - pos(at({ ...sa, svars: { ...sa.svars, ...zero } }, st, [])));
     } catch { /* unsupported amount: no change */ } finally { Object.assign(o, keep); }
   }
   return n;
@@ -429,11 +429,15 @@ export function colorReduction(s, seat, id) {
     for (let i = amount(s, sa, st.Amount ?? 1); i > 0; i--) for (const c of st.Color.split(/\s+/)) out.push({ c, spill: st.IgnoreGeneric !== 'True' });
   return out;
 }
-support('static:ReduceCost.Color', 'static:ReduceCost.IgnoreGeneric', 'valid:Static', 'valid:Plotting', 'valid:Unlock'); // ValidSpell$ Static.Plotting: read in costApplies, never by valid()
+support('static:RaiseCost.Amount', 'static:ReduceCost.Color', 'static:ReduceCost.IgnoreGeneric', 'valid:Static', 'valid:Plotting', 'valid:Unlock'); // ValidSpell$ Static.Plotting: read in costApplies, never by valid()
 
 /** 601.2f: additional costs other than generic mana from RaiseCost statics (Cost$ PayLife<3>, Cost$ B …), as cost strings; only once targets are known. */
 export const extraCosts = (s, seat, id, { spell, params = {}, targets }) =>
-  statics(s, 'RaiseCost', spell ? id : null).filter(({ st, sa }) => st.Cost && costApplies(s, seat, id, st, sa, spell, params, targets)).map(({ st }) => st.Cost);
+  statics(s, 'RaiseCost', spell ? id : null).filter(({ st, sa }) => st.Cost && costApplies(s, seat, id, st, sa, spell, params, targets))
+    .map(({ st, sa }) => {
+      const c = s.objs[id]?.announced ? st.Cost.replace(/<([A-Za-z]\w*)\//g, (m, v) => `<${amount(s, sa, v)}/`) : st.Cost; // "ExileFromHand<Y/Card.White>": Y as announced (March of Otherworldly Light)
+      return st.Amount ? Array(amount(s, sa, st.Amount)).fill(c).join(' ') : c; // Amount$: "pay {1}{G} any number of times" (Announce$, 601.2b)
+    }).filter(c => c && !/<0\//.test(c));
 
 function costApplies(s, seat, id, st, sa, spell, params, targets) {
   const forSpells = st.ValidSpell ? /^Spell/.test(st.ValidSpell) : !st.Type || st.Type === 'Spell', vs = st.ValidSpell;
@@ -446,7 +450,7 @@ function costApplies(s, seat, id, st, sa, spell, params, targets) {
     if (st.OnlyFirstSpell === 'True' && (thisTurn(s).cast || []).some(c => c !== id && obj(s, c)?.ctrl === seat && (!st.ValidCard || valid(s, c, st.ValidCard, sa)))) return false; // "the first creature spell you cast each turn"
     if (st.AffectedZone && s.objs[id]?.zone !== st.AffectedZone.toLowerCase()) return false; // "activated abilities of creatures you control" (on the battlefield)
     if (st.ValidTarget && (targets || st.Cost) && !(targets || []).some(t => valid(s, t, st.ValidTarget, sa))) return false; // extra costs need a matching target
-    if (st.Cost && /X|Y/.test(st.Cost)) return false; // shortcut: variable extra costs (PayLife<X>, Discard<X/…>) are skipped, add them with cards that need them
+    if (st.Cost && /X|Y/.test(st.Cost) && !s.objs[id]?.announced) return false; // shortcut: variable extra costs (PayLife<X>, Discard<X/…>) are skipped unless announced (601.2b), add them with cards that need them
     return true;
   } catch { return false; } // unsupported part: no change
 }
