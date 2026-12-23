@@ -9219,3 +9219,17 @@ test('ChangeCombatants Attacking$ <players>: Capricopian is moved by the attacke
   for (let i = 0; i < 6 && s.stack.length; i++) s = s.decision?.ask.kind === 'choose' ? answer(s, ['p2']) : s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual([s.combat.attackers[cap].target, s.objs[cap].counters.P1P1], ['p2', 3]);
 });
+
+test('turn counts: LeftBattlefieldThisTurn, CountersRemovedThisTurn (paid energy), PlayerCountOpponents$HighestCardsDrawn', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Mountain', 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt', 'hand') });
+  s = drain(answer(s, [find(s, 'Grizzly Bears')]));
+  const sa = { ctrl: 0, svars: {}, src: null };
+  assert.equal(amount(s, sa, 'Count$LeftBattlefieldThisTurn Creature.YouCtrl'), 1);
+  assert.equal(amount(s, { ...sa, ctrl: 1 }, 'Count$LeftBattlefieldThisTurn Creature.YouCtrl'), 0);
+  s.players[0].counters = { ENERGY: 5 };
+  thisTurn(s).countersRemoved = [['p0', 'ENERGY', 3]];
+  assert.equal(amount(s, sa, 'Count$CountersRemovedThisTurn ENERGY You'), 3);
+  s.players[1].drawn = 2;
+  assert.equal(amount(s, sa, 'PlayerCountOpponents$HighestCardsDrawn'), 2);
+});

@@ -340,7 +340,9 @@ export function attach(s, id, to) {
 export function removeCounters(s, id, kind, n) {
   const o = s.objs[id];
   if (zoneHooks.cantRemoveCounter?.(s, id, kind)) return; // "stun counters can't be removed from …" (Fear of Sleep Paralysis)
-  for (let i = 0; i < n && o.counters?.[kind] > 0; i++) { o.counters[kind]--; s.events.push({ type: 'CounterRemoved', card: id, kind, amount: 1, left: o.counters[kind] }); }
+  let k = 0;
+  for (; k < n && o.counters?.[kind] > 0; k++) { o.counters[kind]--; s.events.push({ type: 'CounterRemoved', card: id, kind, amount: 1, left: o.counters[kind] }); }
+  if (k && s.turn) (thisTurn(s).countersRemoved ||= []).push([id, kind, k]); // Count$CountersRemovedThisTurn
 }
 
 /** Poison counters (122.1f), through replacement and "can't get counters" effects (Solemnity). */

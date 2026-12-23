@@ -1516,7 +1516,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         }
         break;
       }
-      case 'PayEnergy': { const c = (s.players[seat].counters ||= {}); c.ENERGY = (c.ENERGY || 0) - n; break; } // paying {E}0 without any energy
+      case 'PayEnergy': { const c = (s.players[seat].counters ||= {}); c.ENERGY = (c.ENERGY || 0) - n; if (n > 0) (thisTurn(s).countersRemoved ||= []).push([`p${seat}`, 'ENERGY', n]); break; } // paying {E}0 without any energy
       case 'SubCounter': removeCounters(s, o.id, part.counter, n); if (sa) sa.costCounters = (sa.costCounters || 0) + n; break; // "X is the number of counters removed" (Geometric Nexus)
       case 'RemoveAnyCounter': for (let i = 0; i < n; i++) { // one at a time: from which permanent, then which kind
         const opts = counterHolders(s, seat, part, src);
