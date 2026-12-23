@@ -29,7 +29,7 @@ support('api:*.XMin'); // "X can't be 0" (Katara): the lowest X to announce (gam
 support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsWithEqualToughness', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsWithSameCardType', 'MaxTotalTargetCMC', 'MaxTotalTargetPower', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription', 'XMax']
   .map(p => `api:*.${p}`));
 
-export const apiOf = p => p.SP || p.AB || p.DB || null;
+export const apiOf = p => p.SP || p.AB || p.DB || p.ST || null; // ST$: an effect's ability (game.js activatedAbilities)
 
 /** Params of an ability key on a face: 'A2' -> face.abilities[2]; svar name -> parsed svar. */
 export function paramsOf(face, k) {

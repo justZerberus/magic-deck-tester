@@ -68,7 +68,7 @@ effect('ReplaceDamage', ['Amount'], (s, sa, p) => {
 });
 
 // 615.7: "prevent the next N damage that would be dealt to any target this turn": a shield per target, used up as it prevents
-effect('PreventDamage', ['Amount', 'Defined', 'DividedAsYouChoose'], (s, sa, p) => {
+effect('PreventDamage', ['Amount', 'Defined', 'DividedAsYouChoose', 'InstantSpeed'], (s, sa, p) => { // InstantSpeed$: an activated ability's timing anyway (Guardian Angel)
   for (const t of affected(s, sa, p, 'Self')) {
     const n = share(sa, p, t, amount(s, sa, p.Amount ?? 1));
     const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: sa.ctrl, ctrl: sa.ctrl, zone: 'command', effect: true, statics: [], remembered: [], shield: n,

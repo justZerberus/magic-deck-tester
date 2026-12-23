@@ -469,6 +469,7 @@ export function Board({ v, send, onExit, onRestart, bots }) {
           <button class="small" onClick=${() => graveyard(me)}>Friedhof ${me.graveyard.length}</button>
           ${v.exile.length > 0 && html`<button class="small" onClick=${() => setZone({ title: 'Exil', ids: [...v.exile].reverse() })}>Exil ${v.exile.length}</button>`}
           ${commanders(me.seat).map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${setSheet} sel=${v.actions.some(a => same(a.id, id))} />`)}
+          ${v.command.filter(id => v.objs[id].effect && v.actions.some(a => same(a.id, id))).map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${setSheet} sel />`)}
           ${v.exile.some(id => v.playFrom?.[id]) && html`<span class="muted small">aus dem Exil:</span>`}
           ${v.exile.filter(id => v.playFrom?.[id]).map(id => html`<${CardView} key=${id} v=${v} id=${id} onClick=${setSheet} sel=${v.actions.some(a => same(a.id, id))} />`)}
         </div>

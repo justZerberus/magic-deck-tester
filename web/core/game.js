@@ -898,6 +898,8 @@ const isManaAbility = p => ['Mana', 'ManaReflected'].includes(p.AB) && !p.ValidT
 export function activatedAbilities(s, o) {
   const c = ch(s, o);
   if (c.noAbilities) return []; // 613.1f
+  if (o.effect) return (o.done ? [] : o.abilities || []).map(k => ({ ab: k, params: paramsOf(c.face, k) })).filter(x => x.params) // an effect's own abilities (Forge Effect Abilities$)
+    .map(x => ({ ...x, params: { ...x.params, AB: x.params.AB || x.params.ST }, cost: parseCost(x.params.Cost || '') })); // shortcut: ST$ (no stack in Forge) uses the stack here, upgrade when a card's timing depends on it
   return [...c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p })), ...kwActivated(c.keywords, o.zone),
     ...(c.grantedAbilities || []).map(g => ({ ab: g.key, params: g.params, svars: g.svars, host: g.src }))] // 613.1f: svars of the granting card
     .filter(x => x.params.AB && (x.params.ActivationZone || 'Battlefield').toLowerCase() === o.zone)
@@ -920,7 +922,7 @@ function loyaltyLimit(s, o) {
 }
 function activatable(s, seat, o, x) {
   const p = x.params;
-  if (p.Activator ? !(o.zone === 'battlefield' && valid(s, playerRef(seat), p.Activator.replace(/\.$/, ''), { ctrl: o.ctrl, src: o.id, svars: {} })) // 602.2: "any player may activate this ability"
+  if (p.Activator ? !((o.zone === 'battlefield' || o.effect) && valid(s, playerRef(seat), p.Activator.replace(/\.$/, ''), { ctrl: o.ctrl, src: o.id, svars: {}, remembered: o.remembered || [] })) // 602.2: "any player may activate this ability"
     : o.zone === 'battlefield' ? o.ctrl !== seat : o.owner !== seat) return false;
   if (cantActivate(s, seat, o.id, p) || splitSecond(s)) return false; // 602.5, 702.61a
   if ((p.SorcerySpeed || p.Planeswalker) && !sorceryTime(s, seat)) return false; // 602.5d, 606.3
@@ -1658,8 +1660,8 @@ function actionsOf(s, seat) {
   for (const id of p.hand) { const x = safe(() => exileActionFor(s, seat, s.objs[id])); if (x) out.push({ type: x.kind, id, label: `${def(s.objs[id].def).name} ${x.label}` }); }
   for (const id of s.battlefield) for (const door of safe(() => unlockable(s, seat, s.objs[id])) || []) out.push({ type: 'unlock', id, door, label: `${def(s.objs[id].def).faces[door].name} aufschließen ({${def(s.objs[id].def).faces[door].cost.join('}{')}})` });
   for (const id of s.battlefield) { const up = s.objs[id].hidden && safe(() => unmorphable(s, seat, s.objs[id])); if (up) out.push({ type: 'turnUp', id, label: `${def(s.objs[id].hidden.def).name} aufdecken (${up.cost})` }); }
-  for (const id of [...s.battlefield, ...p.hand, ...p.graveyard]) { // abilities of cards in hand/graveyard: ActivationZone$
-    const o = s.objs[id], theirs = o.zone === 'battlefield' && o.ctrl !== seat;
+  for (const id of [...s.battlefield, ...p.hand, ...p.graveyard, ...s.command.filter(id => s.objs[id].abilities?.length)]) { // abilities of cards in hand/graveyard: ActivationZone$; of effects
+    const o = s.objs[id], theirs = (o.zone === 'battlefield' || o.effect) && o.ctrl !== seat;
     for (const x of theirs ? activatedAbilities(s, o).filter(x => x.params.Activator) : activatedAbilities(s, o)) {
       const label = `${ch(s, o).name}: ${x.params.SpellDescription || x.params.AB}`;
       if (safe(() => activatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, label, ...(x.mana && { mana: true }) });

@@ -8901,3 +8901,26 @@ test('Count Valid over several zones: Beacon Bolt counts instants and sorceries 
   s = drain(s);
   assert.equal(s.objs[find(s, 'Hill Giant')].damage, 2); // Opt + Shock (Beacon Bolt itself is on the stack while it counts)
 });
+
+test('Effect Abilities: after Nafs Asp hits, the damaged player may pay {1} from the command zone to avoid the life loss', () => {
+  let s = table([{ battlefield: ['Nafs Asp'] }, { battlefield: ['Forest'] }], { step: 'main1' });
+  s.objs[find(s, 'Nafs Asp')].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Nafs Asp'), target: 'p1' }]);
+  for (let i = 0; i < 20 && s.turn.step !== 'end'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  const eff = s.command.find(id => s.objs[id].abilities?.length);
+  assert.ok(eff != null, 'the effect waits in the command zone');
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === eff), 'the attacker may not');
+  s = pass(s); // priority to the damaged player
+  const pay = legalActions(s, 1).find(a => a.type === 'activate' && a.id === eff);
+  assert.ok(pay, 'the damaged player may activate it');
+  s = drain(act(s, 1, pay));
+  assert.ok(!s.command.some(id => s.objs[id].abilities?.length), 'paying ends the effect');
+  let u = table([{ battlefield: ['Nafs Asp'] }, {}], { step: 'main1' });
+  u.objs[find(u, 'Nafs Asp')].since = -1;
+  while (u.decision?.ask.kind !== 'attackers') u = u.decision ? answerDefault(u) : pass(u);
+  u = answer(u, [{ id: find(u, 'Nafs Asp'), target: 'p1' }]);
+  for (let i = 0; i < 60 && !(u.turn.active === 1 && u.turn.step === 'main1'); i++) u = u.decision ? answerDefault(u) : pass(u);
+  assert.equal(u.players[1].life, 38, 'unpaid: 1 combat damage and 1 life lost in the draw step');
+  assert.ok(!legalActions(u, 1).some(a => a.type === 'activate' && u.objs[a.id]?.effect), 'the used-up effect offers no payment');
+});
