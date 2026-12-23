@@ -950,6 +950,11 @@ export function conditionsHold(s, sa, p) {
     const [x, cmp] = p.CheckOnTriggeredCard.split(' '), card = (sa.trig.CardLKICopy || sa.trig.Card || [])[0], at = { ...sa, src: card, ctrl: obj(s, card)?.ctrl ?? sa.ctrl };
     if (card == null || !compare(s, at, amount(s, at, x), cmp)) return false;
   }
+  for (const [k, want] of [['ConditionManaSpent', true], ['ManaSpent', true], ['ConditionManaNotSpent', false], ['ManaNotSpent', false]]) { // "if {R}{G} was spent to cast this spell" (Mythos), "unless {W} was spent to cast it" (Court Hussar)
+    if (!p[k] || /\$/.test(p[k])) continue;
+    const spent = obj(s, sa.src)?.spent || {};
+    if (p[k].trim().split(/\s+/).every(c => (spent[c] || 0) > 0) !== want) return false;
+  }
   const chk = p.ConditionCheckSVar ?? p.CheckSVar;
   if (chk != null && !compare(s, sa, amount(s, sa, chk), p.ConditionSVarCompare ?? p.SVarCompare ?? 'GE1')) return false;
   for (const k of ['Second', 'Third', 'Fourth']) if (p[`Check${k}SVar`] != null && !compare(s, sa, amount(s, sa, p[`Check${k}SVar`]), p[`${k}SVarCompare`] ?? 'GE1')) return false; // "… and you control a Plains"
@@ -969,7 +974,7 @@ export function conditionsHold(s, sa, p) {
   }
   return true;
 }
-const CONDS = ['ConditionOpponentTurn', 'ConditionOptionalPaid', 'ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionPresent2', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
+const CONDS = ['ConditionManaSpent', 'ConditionManaNotSpent', 'ConditionOpponentTurn', 'ConditionOptionalPaid', 'ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionPresent2', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
 support(...['trig', 'static', 'api'].flatMap(k => ['CheckSecondSVar', 'SecondSVarCompare', 'CheckThirdSVar', 'ThirdSVarCompare', 'CheckFourthSVar', 'FourthSVarCompare'].map(p => `${k}:*.${p}`)));
 support(...['trig', 'static', 'api'].flatMap(k => [`${k}:*.PresentPlayer`, `${k}:*.PresentPlayer2`]));
 support('valid:ChosenMode#', 'count:TriggerObjectsCurrentCastSpells.Valid', 'valid:OpponentOf', 'valid:NonChosenPlayer', 'trig:*.ActiveZones', 'trig:*.LifeTotal', 'trig:*.LifeAmount', 'static:*.LifeTotal', 'static:*.LifeAmount', 'count:RememberedNumber', 'trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'IsPresent2', 'PresentCompare2', 'PresentZone2'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),

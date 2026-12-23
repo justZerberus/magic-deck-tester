@@ -9007,3 +9007,20 @@ test('Regenerate RegenerationAbility: Debt of Loyalty steals the creature once i
   assert.deepEqual([s.objs[hg].zone, s.objs[hg].ctrl, s.objs[hg].tapped], ['battlefield', 0, true]);
   assert.ok(!s.delayed.some(d => d.t.Mode === 'Regenerated'));
 });
+
+test('mana-spent conditions: Court Hussar stays only if {W} was spent; Firespout deals damage by the colors spent', () => {
+  const hussar = lands => {
+    let s = table([{ hand: ['Court Hussar'], battlefield: lands, library: ['Forest', 'Forest', 'Forest'] }, {}], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Court Hussar', 'hand') });
+    for (let i = 0; i < 8 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+    return s.battlefield.some(id => ch(s, s.objs[id]).name === 'Court Hussar');
+  };
+  assert.deepEqual([hussar(['Island', 'Island', 'Plains']), hussar(['Island', 'Island', 'Island'])], [true, false]);
+  const spout = lands => {
+    let s = table([{ hand: ['Firespout'], battlefield: lands }, { battlefield: ['Grizzly Bears', 'Birds of Paradise'] }], { step: 'main1' });
+    s = drain(act(s, 0, { type: 'cast', id: find(s, 'Firespout', 'hand') }));
+    return ['Grizzly Bears', 'Birds of Paradise'].map(n => s.battlefield.some(id => ch(s, s.objs[id]).name === n));
+  };
+  assert.deepEqual(spout(['Mountain', 'Mountain', 'Island']), [false, true]); // {R} spent: 3 to each creature without flying
+  assert.deepEqual(spout(['Forest', 'Forest', 'Island']), [true, false]); // {G} spent: 3 to each creature with flying
+});
