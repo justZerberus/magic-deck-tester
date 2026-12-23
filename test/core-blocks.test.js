@@ -8597,3 +8597,29 @@ test('prop blockedThisTurn: a creature that blocked this turn is recorded', () =
   }
   assert.deepEqual([valid(s, hg, 'Creature.blockedThisTurn', { ctrl: 0 }), valid(s, le, 'Creature.blockedThisTurn', { ctrl: 0 })], [true, false]);
 });
+
+test('count Landfall: Groundswell gives +4/+4 after a land entered under your control this turn, else +2/+2', () => {
+  const pump = playLand => {
+    let s = table([{ hand: ['Groundswell', 'Forest'], battlefield: ['Forest', 'Grizzly Bears'] }, {}], { step: 'main1' });
+    if (playLand) s = act(s, 0, { type: 'play', id: find(s, 'Forest', 'hand') });
+    s = drain(act(s, 0, { type: 'cast', id: find(s, 'Groundswell', 'hand') }));
+    return ch(s, s.objs[find(s, 'Grizzly Bears')]).p;
+  };
+  assert.deepEqual([pump(false), pump(true)], [4, 6]);
+});
+
+test('Animate HiddenKeywords: Elemental Uprising\'s land must be blocked if able', () => {
+  let s = table([{ hand: ['Elemental Uprising'], battlefield: ['Forest', 'Forest'] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Elemental Uprising', 'hand') }));
+  const c = ch(s, s.objs[s.battlefield.find(id => ch(s, s.objs[id]).types.includes('Creature'))]);
+  assert.ok(hasKw(c, 'CARDNAME must be blocked if able.') && hasKw(c, 'Haste') && c.p === 4);
+});
+
+test("506.5: Bonded Horncrest can't attack or block alone", () => {
+  let s = table([{ battlefield: ['Bonded Horncrest', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const bh = find(s, 'Bonded Horncrest'), gb = find(s, 'Grizzly Bears');
+  for (let i = 0; i < 10 && s.decision?.ask.kind !== 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.throws(() => answer(s, [{ id: bh, target: 'p1' }]), /nicht allein angreifen/);
+  s = answer(s, [{ id: bh, target: 'p1' }, { id: gb, target: 'p1' }]);
+  assert.equal(Object.keys(s.combat.attackers).length, 2);
+});

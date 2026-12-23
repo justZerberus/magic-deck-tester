@@ -46,7 +46,9 @@ export function enterAttacking(s, id, seat, prefer, same = false) {
   s.combat.attackers[id] = { target: t, blockers: [], blocked: false };
 }
 
-const ALONE = 'CARDNAME can only attack alone.';
+const ALONE = 'CARDNAME can only attack alone.', NOT_ALONE_A = ['CARDNAME can\'t attack alone.', 'CARDNAME can\'t attack or block alone.'], NOT_ALONE_B = ['CARDNAME can\'t block alone.', 'CARDNAME can\'t attack or block alone.'];
+const notAlone = (s, id, kws) => kws.some(k => hasKw(ch(s, s.objs[id]), k)); // 506.5: it can't be the only creature declared as an attacker (or blocker)
+support(...[...new Set([...NOT_ALONE_A, ...NOT_ALONE_B])].map(k => `kw:${k}`));
 support(`kw:${ALONE}`, 'kw:MustBeBlockedBy'); // "must be blocked by a … if able": requirements()
 /** 701.15b: a goaded creature attacks a player other than the goading players if able (508.1d: the most requirements). */
 function goadTargets(s, id, targets) {
@@ -89,6 +91,7 @@ export function declareAttackers(s) {
       : new Set(v.map(x => String(x.id))).size !== v.length ? 'doppelt'
       : v.length > max ? `Höchstens ${max} Angreifer`
       : v.length > 1 && v.some(x => hasKw(ch(s, s.objs[x.id]), ALONE)) ? 'Diese Kreatur kann nur allein angreifen' // 506.5, 508.1c
+      : v.length === 1 && notAlone(s, v[0].id, NOT_ALONE_A) ? 'Diese Kreatur kann nicht allein angreifen' // 506.5
       : Object.entries(caps).some(([t, n]) => v.filter(x => String(x.target) === t).length > n) ? 'Zu viele Angreifer gegen diesen Spieler'
       : v.length < max && must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich' : null) }).filter(Boolean);
   const mark = s.events.length, tapAll = () => decl.filter(d => !hasKw(ch(s, s.objs[d.id]), 'Vigilance')).map(d => (tap(s, +d.id, true), +d.id)); // 508.1f
@@ -178,6 +181,7 @@ export function declareBlockers(s) {
         for (const id of new Set(v.map(x => String(x.id)))) if (v.filter(x => String(x.id) === id).length > 1 + (ch(s, s.objs[id]).extraBlocks || 0)) return 'Jeder Blocker blockt nur eine Kreatur'; // 509.1a, unless it can block more
         if (v.some(x => !opts.some(o => String(o.id) === String(x.id) && o.attackers.map(String).includes(String(x.attacker))))) return 'ungültiger Block';
         if (new Set(v.map(x => String(x.id))).size > max) return `Höchstens ${max} Blocker`; // 509.1b "no more than one creature can block each combat"
+        if (new Set(v.map(x => String(x.id))).size === 1 && notAlone(s, v[0].id, NOT_ALONE_B)) return 'Diese Kreatur kann nicht allein blocken'; // 506.5
         for (const a of mine) { // 702.111b menace
           const n = v.filter(x => String(x.attacker) === String(a)).length;
           if (n === 1 && hasKw(ch(s, s.objs[a]), 'Menace')) return `${ch(s, s.objs[a]).name} hat Bedrohlichkeit`;

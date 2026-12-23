@@ -116,6 +116,7 @@ export function move(s, id, to, opts = {}) {
   if (to === 'battlefield') hooks.entering?.(s, n, o.zone); // 614.12
   s.events.push({ type: 'ChangesZone', id: n.id, old: id, origin: o.zone, destination: to, ...(opts.by != null && { by: opts.by }) }); // by: the source of the spell or ability that moved it
   if (o.zone === 'battlefield') { s.left.push(id); const t = thisTurn(s); if (!(t.leftCtrl ||= []).includes(o.ctrl)) t.leftCtrl.push(o.ctrl); if (!ch(s, o).types.includes('Land')) t.leftNonland = true; } // 603.10a look-back; revolt, void
+  if (to === 'battlefield' && s.turn && ch(s, n).types.includes('Land')) { const t = thisTurn(s); if (!(t.landfall ||= []).includes(n.ctrl)) t.landfall.push(n.ctrl); } // landfall: "if you had a land enter the battlefield under your control this turn"
   const list = zoneOf(s, to, n.owner);
   if (to === 'library' && typeof opts.pos === 'number') list.splice(opts.pos, 0, n.id); // "seventh from the top": LibraryPosition$ 6
   else if (to === 'library' && opts.pos !== 'bottom') list.unshift(n.id); // index 0 is the top
