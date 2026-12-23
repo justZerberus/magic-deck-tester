@@ -10587,3 +10587,13 @@ test('Player.HasCardsInExile (Unidentified Hovership): when it leaves, the owner
   assert.deepEqual(s.battlefield.filter(id => s.objs[id].ctrl === 1).map(id => s.objs[id].def), ['@facedown']);
   assert.equal(s.players[1].graveyard.length, 1, 'the other card of the two');
 });
+
+test('TriggeredCard$TotalDamageThisTurn (Grothama, All-Devouring): when it leaves, each player draws for the damage their sources dealt it this turn', () => {
+  let s = table([{ battlefield: ['Grothama, All-Devouring'], library: Array(4).fill('Plains') }, { hand: ['Lightning Bolt', 'Boomerang'], battlefield: ['Mountain', 'Island', 'Island'], library: Array(5).fill('Island') }], { step: 'main1', active: 1 });
+  for (const n of ['Lightning Bolt', 'Boomerang']) {
+    s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast' && a.id === find(s, n, 'hand')));
+    if (s.decision) s = answer(s, [find(s, 'Grothama, All-Devouring')]);
+    for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  }
+  assert.deepEqual(s.players.map(p => p.hand.length), [1, 3], 'P1: Grothama back in hand, draws 0; P2: 3 from the Bolt');
+});
