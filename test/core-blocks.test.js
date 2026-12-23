@@ -11131,3 +11131,16 @@ test('UnlessCost DefinedCost_Self (Essence Leak): sacrifice unless you pay its m
   assert.equal(run(['Mountain', 'Mountain', 'Mountain', 'Mountain']), true, '{3}{R} paid');
   assert.equal(run(['Mountain']), false, 'cannot pay: sacrificed');
 });
+
+test('ReplacedSource$Valid (Shadowbane): prevented damage from a black source gains that much life', () => {
+  const run = name => {
+    let s = table([{ hand: ['Shadowbane'], battlefield: ['Plains', 'Plains'] }, { battlefield: [name] }, {}], { step: 'main1' });
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+    for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.kind === 'choose' ? answer(s, [find(s, name)]) : answerDefault(s)) : passRound(s);
+    dealDamage(s, find(s, name), 'p0', 3);
+    s = drain(s);
+    return s.players[0].life;
+  };
+  assert.equal(run('Hypnotic Specter'), 43, 'black: prevented and gained');
+  assert.equal(run('Hill Giant'), 40, 'red: only prevented');
+});
