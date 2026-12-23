@@ -10574,3 +10574,16 @@ test('Player.TriggeredTarget (Marisi, Breaker of the Coil): goad each creature t
   assert.equal(goaded(bears), true);
   assert.equal(goaded(giant), false);
 });
+
+test('Player.HasCardsInExile (Unidentified Hovership): when it leaves, the owner of the card it exiled manifests dread', () => {
+  let s = table([{ hand: ['Unidentified Hovership', 'Boomerang'], battlefield: ['Plains', 'Plains', 'Plains', 'Island', 'Island'] }, { battlefield: ['Grizzly Bears'], library: ['Island', 'Island', 'Island'] }], { step: 'main1' });
+  const run = () => { for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) { const d = s.decision; s = !d ? passRound(s) : d.ask.target ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s); } };
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Unidentified Hovership', 'hand')));
+  run();
+  assert.equal(s.objs[s.exile[0]].owner, 1);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Boomerang', 'hand')));
+  if (s.decision) s = answer(s, [find(s, 'Unidentified Hovership')]);
+  run();
+  assert.deepEqual(s.battlefield.filter(id => s.objs[id].ctrl === 1).map(id => s.objs[id].def), ['@facedown']);
+  assert.equal(s.players[1].graveyard.length, 1, 'the other card of the two');
+});
