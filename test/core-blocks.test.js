@@ -11023,3 +11023,13 @@ test('RepeatEach RepeatTargeted over creatures and players, Dig ImprintRevealed 
   assert.equal(s.players[1].life, 35, 'the player too: the Serra Angel’s mana value');
   assert.equal(s.objs[find(s, 'Grizzly Bears', 'graveyard')].zone, 'graveyard', 'the Hill Giant’s mana value');
 });
+
+test('Spawner>TriggeredTarget (Ezio Auditore da Firenze): pay WUBRG and the damaged player at 10 or less life loses', () => {
+  let s = table([{ battlefield: ['Ezio Auditore da Firenze', 'Plains', 'Island', 'Swamp', 'Mountain', 'Forest'] }, {}, {}], { step: 'main1' });
+  s.objs[find(s, 'Ezio Auditore da Firenze')].since = -1;
+  s.players[1].life = 12;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Ezio Auditore da Firenze'), target: 'p1' }]);
+  for (let i = 0; i < 40 && s.turn.step !== 'main2'; i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  assert.equal(s.players[1].lost, true);
+});
