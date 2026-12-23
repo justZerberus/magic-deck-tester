@@ -79,11 +79,13 @@ function countFeats(v, types, out, svars = {}, seen = new Set()) {
   for (const w of v.slice(m[0].length).split(/[^A-Za-z0-9_]+|(?<=[a-z])(?:EQ|NE|LT|LE|GT|GE)/)) if (w in svars && !seen.has(w) && !svarParams(svars[w])) { seen.add(w); countFeats(svars[w], types, out, svars, seen); }
 }
 
-export function costFeats(v, out, types = null) {
+export function costFeats(v, out, types = null, announced = null) { // announced: the ability's Announce$ ("pay {1}{W} any number of times")
   for (const part of v.trim().split(/\s+(?![^<]*>)/)) {
     if (!part) continue;
     if (/^(?:\d+|X+|[WUBRGCS]|[WUBRG2C]\/[WUBRGP]|[WUBRG]P|[WUBRGC]{2})$/.test(part)) out.add('cost:Mana');
     else out.add(`cost:${part.replace(/<.*$/, '')}`);
+    const pay = part.match(/^Mana<[^\\>]*\\(\w+)>$/); // "Mana<0\Exiled>": whose mana cost (game.js payable); NumTimes only in a trigger's cost there
+    if (pay && !['Exiled', 'EnchantedCost', announced].includes(pay[1])) out.add(`cost:Mana.${pay[1]}`);
     const m = types && part.match(/^(Sac|Exile|ExileFromGrave|ExileFromHand|Discard|Return|tapXType|Reveal)<[^/>]*\/([^/>]+)/); // "Sac<1/Permanent.Other+NotDefinedTriggeredAttacker/…>": the choice must be evaluable
     if (m && !/^(CARDNAME|NICKNAME|Hand|Random)$/.test(m[2])) validFeats(m[2].replace(/;/g, ','), types, out);
   }
@@ -144,7 +146,7 @@ function walk(p, kind, face, types, out, seen) {
     else if (pk === 'AddHiddenKeyword') for (const k of v.split(/\s*&\s*/)) out.add(`kw:HIDDEN ${k.trim()}`);
     else if (pk === 'AddKeyword' || pk === 'KW') for (const k of v.split(/\s*&\s*/)) { if (/^MustBeBlockedBy /.test(k)) { out.add('kw:MustBeBlockedBy'); validFeats(k.slice(16).trim(), types, out); } else out.add(`kw:${k.split(':')[0].replace(/ from .*$/, '')}`); } // granted keywords must work too
     else if (COST.test(pk)) {
-      costFeats(v, out, types);
+      costFeats(v, out, types, p.AB && p.Announce);
       for (const [, r] of v.matchAll(/<([A-Za-z]\w*)[/>]/g)) if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out, face.svars, seen); } // "Draw<X/You>": X is an amount
     }
   }

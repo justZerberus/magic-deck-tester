@@ -25,7 +25,15 @@ effect('DestroyAll', ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Zone', 'Hid
 
 // 701.19: a regeneration shield for this turn (used by destroy in ops.js; cleared in cleanup)
 const shield = (s, ids) => { for (const id of ids) if (s.objs[id]?.zone === 'battlefield') s.objs[id].regen = (s.objs[id].regen || 0) + 1; };
-effect('Regenerate', ['Defined'], (s, sa, p) => shield(s, affectedObjects(s, sa, p, 'Self')));
+effect('Regenerate', ['Defined', 'RegenerationAbility'], (s, sa, p) => {
+  const ids = affectedObjects(s, sa, p, 'Self');
+  shield(s, ids);
+  if (p.RegenerationAbility) for (const id of ids.filter(id => s.objs[id]?.zone === 'battlefield')) { // "you gain control of that creature if it regenerates this way" (Debt of Loyalty): runs as this shield is used
+    const tag = s.ts++;
+    (s.objs[id].regenTags ||= []).push(tag);
+    s.delayed.push({ t: { Mode: 'Regenerated', Shield: tag, Execute: p.RegenerationAbility, Static: 'True' }, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, svars: sa.extraSvars, remembered: [...sa.remembered] });
+  }
+});
 effect('RegenerateAll', ['ValidCards'], (s, sa, p) => shield(s, allValid(s, sa, p)));
 
 effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional', 'Exploit', 'ChangeNum'], (s, sa, p) => {

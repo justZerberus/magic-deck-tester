@@ -302,7 +302,8 @@ function cleanup(s) {
     for (const id of pick) discard(s, id, false);
   }
   const keep = new Set(s.battlefield.filter(id => keepsDamage(s, id)));
-  for (const id of s.battlefield) { if (!keep.has(id)) s.objs[id].damage = 0; delete s.objs[id].deathtouched; delete s.objs[id].regen; } // 514.2: also "this turn" shields (701.19a)
+  for (const id of s.battlefield) { if (!keep.has(id)) s.objs[id].damage = 0; delete s.objs[id].deathtouched; delete s.objs[id].regen; delete s.objs[id].regenTags; } // 514.2: also "this turn" shields (701.19a)
+  s.delayed = s.delayed.filter(d => d.t.Mode !== 'Regenerated'); // their shields are gone
   endEffects(s, 'eot');
   endEffects(s, `eot:${t.active}`); // "until the end of your next turn"
   s.delayed = s.delayed.filter(d => !d.thisTurn);

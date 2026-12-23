@@ -8987,3 +8987,23 @@ test('repl DamageDone PlayerTurn: Gideon Blackblade is protected from damage onl
   };
   assert.deepEqual([run(0), run(1)], [4, 2]);
 });
+
+test("Pump ReplaceDyingDefined: Ob Nixilis's Cruelty exiles the creature it kills", () => {
+  let s = table([{ hand: ["Ob Nixilis's Cruelty"], battlefield: [...lands('Swamp', 4)] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, "Ob Nixilis's Cruelty", 'hand') }));
+  assert.deepEqual([s.players[1].graveyard.length, s.exile.map(id => ch(s, s.objs[id]).name)], [0, ['Hill Giant']]);
+});
+
+test('Regenerate RegenerationAbility: Debt of Loyalty steals the creature once it regenerates, and its trigger goes with the shield', () => {
+  let s = table([{ hand: ['Debt of Loyalty', 'Murder'], battlefield: [...lands('Plains', 3), ...lands('Swamp', 3)] }, { battlefield: ['Hill Giant', 'Grizzly Bears'] }], { step: 'main1' });
+  const hg = find(s, 'Hill Giant');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Debt of Loyalty', 'hand') });
+  for (let i = 0; i < 4 && s.decision; i++) s = s.decision.ask.kind === 'choose' ? answer(s, [hg]) : answerDefault(s);
+  s = drain(s);
+  assert.equal(s.objs[hg].ctrl, 1, 'not yet: it has not regenerated');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Murder', 'hand') });
+  for (let i = 0; i < 4 && s.decision; i++) s = s.decision.ask.kind === 'choose' ? answer(s, [hg]) : answerDefault(s);
+  s = drain(s);
+  assert.deepEqual([s.objs[hg].zone, s.objs[hg].ctrl, s.objs[hg].tapped], ['battlefield', 0, true]);
+  assert.ok(!s.delayed.some(d => d.t.Mode === 'Regenerated'));
+});

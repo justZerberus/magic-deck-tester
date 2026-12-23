@@ -201,7 +201,7 @@ export function destroy(s, id, noRegen = false, causer = null) { // causer: seat
     o.regen--; o.damage = 0; tap(s, id); delete o.deathtouched;
     removeFromCombat(s, id);
     log(s, `${ch(s, o).name} wird regeneriert`);
-    s.events.push({ type: 'Regenerated', card: id });
+    s.events.push({ type: 'Regenerated', card: id, ...(o.regenTags?.length && { shield: o.regenTags.shift() }) }); // shield: the one with a RegenerationAbility (destroy.js)
     return null;
   }
   const n = move(s, id, 'graveyard');
