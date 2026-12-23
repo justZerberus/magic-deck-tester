@@ -10990,3 +10990,14 @@ test('CopySpellAbility SetColor (Fork): the copy is red', () => {
   assert.deepEqual(ch(s, s.objs[copy]).colors, ['R']);
   assert.deepEqual(ch(s, s.objs[find(s, 'Divination', 'stack')]).colors, ['U']);
 });
+
+test('EquippedByValid (Kassandra) and EnchantedPlayerCtr (Curse of Clinging Webs)', () => {
+  const s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant', 'Glamdring', 'Bonesplitter', 'Curse of Clinging Webs'] }, { battlefield: ['Memnite'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears'), giant = find(s, 'Hill Giant'), curse = find(s, 'Curse of Clinging Webs');
+  s.objs[find(s, 'Glamdring')].attachedTo = bears;
+  s.objs[find(s, 'Bonesplitter')].attachedTo = giant;
+  const sa = { ctrl: 0, src: curse, svars: {}, remembered: [], targets: {}, chain: [] };
+  assert.deepEqual([bears, giant].map(id => valid(s, id, 'Creature.YouCtrl+EquippedByValid Equipment.Legendary', sa)), [true, false], 'Glamdring is legendary, Bonesplitter not');
+  s.objs[curse].attachedTo = 'p1';
+  assert.deepEqual([find(s, 'Memnite'), bears].map(id => valid(s, id, 'Creature.EnchantedPlayerCtr', sa)), [true, false]);
+});
