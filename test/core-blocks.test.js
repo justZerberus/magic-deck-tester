@@ -10739,3 +10739,14 @@ test('countersReceivedThisTurn (Kid Loki): hexproof only for creatures you put +
   thisTurn(s).counters = [[bears, 'P1P1', 1, 0], [memnite, 'P1P1', 1, 1], [elves, 'P1P1', 1, 0]];
   assert.deepEqual([bears, memnite].map(id => hasKw(ch(s, s.objs[id]), 'Hexproof')), [true, false], 'an opponent put the counter on Memnite');
 });
+
+test('ChangeZone DifferentCMC (Seasons Past) and DifferentPower (Threats Undetected): the chosen cards must differ', () => {
+  let s = table([{ hand: ['Seasons Past'], battlefield: Array(6).fill('Forest'), graveyard: ['Grizzly Bears', 'Runeclaw Bear', 'Memnite', 'Hill Giant'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && s.stack.length && !s.decision; i++) s = passRound(s);
+  assert.throws(() => answer(s, [find(s, 'Grizzly Bears', 'graveyard'), find(s, 'Runeclaw Bear', 'graveyard')]), /verschiedene Manawerte/);
+  s = answerDefault(s);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.players[0].hand.length, 3, 'one of the two bears, Memnite, Hill Giant');
+  assert.equal(s.players[0].library.at(-1), find(s, 'Seasons Past', 'library'), 'goes to the bottom of the library');
+});
