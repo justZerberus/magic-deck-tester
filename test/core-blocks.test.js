@@ -9990,3 +9990,13 @@ test('fuzz 124: Inquisitor Eisenhorn, the first drawn card already discarded by 
   for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
   assert.ok(!s.log.some(l => l.startsWith('Nicht automatisch')), s.log.filter(l => l.startsWith('Nicht automatisch')).join('; '));
 });
+
+test('TargetsWithDifferentNames (Behold the Sinister Six!): two cards with the same name are refused as targets', () => {
+  let s = table([{ hand: ['Behold the Sinister Six!'], battlefield: ['Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp', 'Swamp'], graveyard: ['Grizzly Bears', 'Grizzly Bears', 'Hill Giant'] }, {}], { step: 'main1' });
+  const gy = s.players[0].graveyard;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Behold the Sinister Six!', 'hand')));
+  assert.throws(() => answer(s, [gy[0], gy[1]]), /verschiedene Namen/);
+  s = answer(s, [gy[0], gy[2]]);
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.deepEqual(s.battlefield.map(id => ch(s, s.objs[id]).name).filter(n => n !== 'Swamp').sort(), ['Grizzly Bears', 'Hill Giant']);
+});

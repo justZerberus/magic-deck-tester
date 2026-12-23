@@ -29,7 +29,7 @@ export function effect(api, paramNames, fn) {
 support('api:*.XMin'); // "X can't be 0" (Katara): the lowest X to announce (game.js chooseX)
 support('api:*.ShowCurrentCard'); // which card a prompt shows: the UI names it anyway
 support('api:*.TargetingPlayer');
-support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsWithEqualToughness', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsWithSameCardType', 'MaxTotalTargetCMC', 'MaxTotalTargetPower', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription', 'XMax']
+support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsWithDifferentNames', 'TargetsWithEqualToughness', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsWithSameCardType', 'MaxTotalTargetCMC', 'MaxTotalTargetPower', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription', 'XMax']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || p.ST || null; // ST$: an effect's ability (game.js activatedAbilities)
@@ -179,6 +179,7 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
     const together = v => (p.TargetsWithSameController && new Set(ctrls(v)).size > 1 ? 'Die Ziele müssen denselben Beherrscher haben'
       : (p.TargetsWithDifferentControllers || p.TargetsForEachPlayer) && new Set(ctrls(v)).size < v.length ? 'Die Ziele müssen verschiedene Beherrscher haben'
         : p.TargetsWithDifferentCMC && new Set(cmcs(v)).size < v.length ? 'Die Ziele brauchen verschiedene Manawerte'
+        : p.TargetsWithDifferentNames && new Set(v.map(r => ch(s, s.objs[r]).name)).size < v.length ? 'Die Ziele brauchen verschiedene Namen' // Behold the Sinister Six!
         : p.TargetsWithEqualToughness && new Set(v.map(r => ch(s, s.objs[r]).t)).size > 1 ? 'Die Ziele brauchen gleiche Widerstandskraft' // V.A.T.S.
           : p.TargetsWithSameCreatureType && !shareCreatureType(s, v) ? 'Die Ziele müssen einen Kreaturtyp gemeinsam haben'
           : p.TargetsWithSameCardType && v.length > 1 && !CARD_TYPES.some(t => v.every(r => ch(s, s.objs[r]).types.includes(t))) ? 'Die Ziele müssen einen Kartentyp gemeinsam haben' // "that share a permanent type" (Shifting Loyalties)
