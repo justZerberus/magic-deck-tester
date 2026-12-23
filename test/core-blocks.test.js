@@ -9135,3 +9135,23 @@ test('Optional$ True: Talus Paladin asks before each "you may" part; Eager Const
   }
   assert.deepEqual(who, [0, 1, 2]);
 });
+
+test('count ValidBattlefield,Graveyard: Soulless One counts Zombies on the battlefield and in all graveyards; Cloudkill reads the commander in the command zone', () => {
+  const s = table([{ battlefield: ['Soulless One'] }, { graveyard: ['Gravedigger'] }], { step: 'main1' });
+  assert.equal(ch(s, s.objs[find(s, 'Soulless One')]).p, 2);
+  const t = table([{ battlefield: ['Llanowar Elves'], commander: 'Atraxa, Praetors\' Voice' }, {}], { step: 'main1' });
+  assert.equal(amount(t, { ctrl: 0, svars: {}, src: null }, 'Count$ValidBattlefield,Command Card.IsCommander+YouOwn$GreatestCardManaCost'), 4);
+});
+
+test('AlternativeCost with Announce X: Blazing Shoal exiles a red card with mana value X instead of its mana cost, and X is that value', () => {
+  let s = table([{ hand: ['Blazing Shoal', 'Hill Giant', 'Shivan Dragon'], battlefield: ['Grizzly Bears'] }, {}], { step: 'main1' });
+  const alt = legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Blazing Shoal', 'hand') && a.alt);
+  assert.ok(alt, 'castable without mana by exiling a red card');
+  s = act(s, 0, alt);
+  assert.equal(s.decision.ask.kind, 'number');
+  assert.throws(() => answer(s, 5), /Manawert/);
+  s = answer(s, 6);
+  for (let i = 0; i < 6 && s.decision; i++) s = answerDefault(s);
+  s = drain(s);
+  assert.deepEqual([ch(s, s.objs[find(s, 'Grizzly Bears')]).p, s.exile.map(id => ch(s, s.objs[id]).name)], [8, ['Shivan Dragon']]);
+});

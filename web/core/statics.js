@@ -596,7 +596,7 @@ support('static:CantAttack', ...['ValidCard', 'Target', 'UnlessDefender', 'Defen
   'static:RaiseCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:RaiseCost.${p}`));
 support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:ReduceCost.${p}`),
   'static:Continuous.MayPlay', 'static:Continuous.MayPlayWithFlash', 'static:Continuous.ValidSA', 'static:Continuous.MayPlayPlayer', 'static:Continuous.EffectZone', 'static:CastWithFlash', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
-  'static:AlternativeCost', ...['ValidSA', 'ValidCard', 'ValidPlayer', 'Cost'].map(p => `static:AlternativeCost.${p}`),
+  'static:AlternativeCost', ...['ValidSA', 'ValidCard', 'ValidPlayer', 'Cost', 'Announce'].map(p => `static:AlternativeCost.${p}`),
   'static:CantBlock', 'static:CantBlock.ValidCard', 'static:CantBlockBy', 'static:CantBlockBy.ValidAttacker', 'static:CantBlockBy.ValidBlocker',
   'static:MustAttack', 'static:MustAttack.ValidCreature', 'static:MustAttack.MustAttack', 'static:CantBeActivated', ...['ValidCard', 'ValidSA', 'Activator', 'AffectedZone'].map(k => `static:CantBeActivated.${k}`));
 

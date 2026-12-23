@@ -747,6 +747,14 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   const root = so.ab ? paramsOf(face, so.ab) : null;
   let asked = false; const askX = () => { if (!asked && hasX(parts)) so.x = chooseX(s, seat, so, face, parts, src); asked = true; };
   if (root?.Announce === 'X') askX(); // "Choose X": X is announced before the modes (601.2b)
+  const altSt = !so.ability && /^S\d+$/.test(so.alt || '') ? face.statics[+so.alt.slice(1)] : null;
+  if (altSt?.Announce === 'X') { // the Shoals: "exile a red card with mana value X from your hand rather than pay this spell's mana cost" (X: that card's mana value)
+    const part = parts.find(p => p.valid?.includes('cmcEQX'));
+    const vals = part ? [...new Set(costChoices(s, seat, { ...part, valid: part.valid.replace('+cmcEQX', '') }, so.id).map(id => ch(s, s.objs[id]).cmc))] : [];
+    if (!vals.length) throw new Illegal('Keine passende Karte zum Verbannen.');
+    so.x = ask(s, { seat, kind: 'number', prompt: `${face.name}: X wählen (Manawert der verbannten Karte)`, min: Math.min(...vals), max: Math.max(...vals), default: Math.max(...vals), validate: x => (vals.includes(x) ? null : 'Keine Karte mit diesem Manawert') });
+    parts = parts.map(p => (p === part ? { ...p, valid: p.valid.replace('cmcEQX', `cmcEQ${so.x}`) } : p));
+  }
   if (root && apiOf(root) === 'Charm') { // 700.2
     const choices = root.Choices.split(','), sa0 = runtime(s, so);
     const n = amount(s, sa0, root.CharmNum ?? 1), min = root.MinCharmNum != null ? amount(s, sa0, root.MinCharmNum) : n;
@@ -1423,7 +1431,7 @@ function costChoices(s, seat, x, src) {
   const sa = { ctrl: seat, src, svars: {}, remembered: [], trig: x.trig };
   const v = x.valid.replace(/;/g, ',').replace('+WithDifferentNames', ''); // the group condition: distinctNames
   if (x.kind === 'Discard') return s.players[seat].hand.filter(id => x.valid === 'Hand' || x.valid === 'Random' || valid(s, id, v, sa));
-  if (x.kind === 'ExileFromHand' || x.kind === 'Reveal' || x.kind === 'PutCardToLibFromHand') return s.players[seat].hand.filter(id => valid(s, id, v, sa));
+  if (x.kind === 'ExileFromHand' || x.kind === 'Reveal' || x.kind === 'PutCardToLibFromHand') return s.players[seat].hand.filter(id => valid(s, id, v.replace('+cmcEQX', ''), sa)); // the Shoals: X is announced later (announce() puts in the value)
   if (x.kind === 'CollectEvidence') return s.players[seat].graveyard.filter(id => id !== src);
   if (x.kind === 'Behold' || x.kind === 'BeholdExile') return [...s.battlefield.filter(id => s.objs[id].ctrl === seat), ...s.players[seat].hand].filter(id => id !== src && valid(s, id, v, sa)); // 701.4a: choose a permanent you control or reveal a card from your hand
   if (x.kind === 'Blight') return s.battlefield.filter(id => s.objs[id].ctrl === seat && is(ch(s, s.objs[id]), 'Creature'));
