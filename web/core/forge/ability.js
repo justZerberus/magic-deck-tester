@@ -1,7 +1,7 @@
 // Running Forge abilities: the ability tree (SubAbility chain), targets (115, 601.2c, 608.2b) and resolution (608.2c).
 // A stack object stores {ab, face, targets: {nodeKey: [ref]}, x}; at runtime it becomes an "sa" with helpers.
 import { svarParams } from './parse.js';
-import { support } from './registry.js';
+import { support, SUPPORTED } from './registry.js';
 import { valid, amount, defined, conditionsHold, CMP } from './eval.js';
 import { ch, hasKw, is, log, living, thisTurn } from '../state.js';
 import { obj } from '../zones.js';
@@ -292,6 +292,7 @@ export function execute(s, sa, tree) {
         last = !rest;
       }
       if (p.OptionalDecider && p.OptionalDecider !== 'True' && !optionalYes(s, sa, p)) continue; // "you may"; True: the effect asks each player
+      if (p.Optional === 'True' && !p.OptionalDecider && !SUPPORTED.has(`api:${api}.Optional`) && !optionalYes(s, sa, { ...p, OptionalDecider: 'You' })) continue; // "you may …" where the effect has no Optional$ of its own
       if (p.ForgetOtherTargets === 'True') sa.remembered.length = 0; // only these targets are remembered
       if (p.RememberTargets === 'True') sa.remembered.push(...(sa.targets[key] || [])); // before fn: the old ids stay readable as LKI
       fn(s, sa, p);
@@ -351,14 +352,14 @@ support(...Object.keys(DURATIONS).map(d => `duration:${d}`));
 export const hooks = { payUnless: null, castNow: null };
 function optionalYes(s, sa, p) {
   const seat = defined(s, sa, p.OptionalDecider).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl;
-  return ask(s, { seat, kind: 'yesno', prompt: `${def(sa.def).name}: ${p.SpellDescription || apiOf(p)}?`, default: true });
+  return ask(s, { seat, kind: 'yesno', prompt: `${def(sa.def).name}: ${p.OptionQuestion || p.SpellDescription || apiOf(p)}?`, default: true });
 }
 function unlessPaid(s, sa, p) {
   const payers = p.UnlessPayer ? defined(s, sa, p.UnlessPayer).filter(isPlayerRef).map(seatOf) : (sa.targetsFor().length ? defined(s, sa, 'TargetedController') : [playerRef(sa.ctrl)]).map(r => (isPlayerRef(r) ? seatOf(r) : r));
   for (const seat of payers) if (hooks.payUnless(s, seat, p.UnlessCost, sa, p)) return true;
   return false;
 }
-support('api:*.Announce', 'api:*.AnnounceTitle', 'api:Charm.Announce', 'api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.UnlessSwitched', 'api:*.UnlessResolveSubs', 'api:*.OptionalDecider');
+support('api:*.Optional', 'api:*.OptionQuestion', 'api:*.Announce', 'api:*.AnnounceTitle', 'api:Charm.Announce', 'api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.UnlessSwitched', 'api:*.UnlessResolveSubs', 'api:*.OptionalDecider');
 
 /** Helpers for effects: players and objects a node acts on (targets, else Defined, else a default). */
 export function affected(s, sa, p, dflt = 'You') {

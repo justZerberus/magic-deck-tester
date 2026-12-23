@@ -19,8 +19,9 @@ function place(s, seat, ids, where) {
 }
 const order = (s, seat, ids, prompt) => (ids.length < 2 ? ids : ask(s, { seat, kind: 'order', prompt, options: ids, default: ids }));
 
-effect('Scry', ['ScryNum', 'Defined'], (s, sa, p) => { // 701.22a
+effect('Scry', ['ScryNum', 'Defined', 'Optional'], (s, sa, p) => { // 701.22a
   for (const seat of affectedPlayers(s, sa, p)) {
+    if (p.Optional === 'True' && !ask(s, { seat, kind: 'yesno', prompt: `Hellsicht ${amount(s, sa, p.ScryNum ?? 1)}?`, default: true })) continue; // "each player may scry 1": each decides
     const n = zoneHooks.replacingNumber?.(s, 'Scry', seat, amount(s, sa, p.ScryNum ?? 1)) ?? amount(s, sa, p.ScryNum ?? 1); // 614.1: "scry that many plus one" (Kenessos)
     const cards = top(s, seat, n);
     if (!cards.length) continue;

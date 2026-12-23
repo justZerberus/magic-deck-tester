@@ -9117,3 +9117,21 @@ test('Announce on spells: Primitive Justice pays {1}{R} twice for two more artif
   assert.deepEqual([0, 1].map(q => t.exile.filter(id => t.objs[id].owner === q).length).concat(t.players[0].hand.length), [2, 1, 0]);
   assert.equal(t.battlefield.filter(id => t.objs[id].tapped).length, 1, 'X=2 and {2}{W} minus {4}: only {W}');
 });
+
+test('Optional$ True: Talus Paladin asks before each "you may" part; Eager Construct lets each player decide to scry', () => {
+  let s = table([{ hand: ['Talus Paladin'], battlefield: [...lands('Plains', 4)] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Talus Paladin', 'hand') });
+  const asks = [];
+  for (let i = 0; i < 12 && (s.stack.length || s.decision); i++) {
+    if (s.decision?.ask.kind === 'yesno') { asks.push(s.decision.seat); s = answer(s, asks.length === 1); } else s = s.decision ? answerDefault(s) : passRound(s);
+  }
+  const tp = s.objs[find(s, 'Talus Paladin')];
+  assert.deepEqual([asks.length, ch(s, tp).keywords.includes('Lifelink'), tp.counters?.P1P1], [2, true, undefined]);
+  let t = table([{ hand: ['Eager Construct'], battlefield: ['Wastes', 'Wastes'] }, {}, {}], { step: 'main1' });
+  t = act(t, 0, { type: 'cast', id: find(t, 'Eager Construct', 'hand') });
+  const who = [];
+  for (let i = 0; i < 16 && (t.stack.length || t.decision); i++) {
+    if (t.decision?.ask.kind === 'yesno') { who.push(t.decision.seat); t = answer(t, false); } else t = t.decision ? answerDefault(t) : passRound(t);
+  }
+  assert.deepEqual(who, [0, 1, 2]);
+});
