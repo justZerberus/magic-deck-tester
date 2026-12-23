@@ -43,7 +43,7 @@ export function emit(s, ev) { s.events.push(ev); }
 // match(s, t, ev, ctx) -> data for the triggered ability (Forge's Triggered… objects) or null.
 const MODES = {};
 const COMMON = ['Execute', 'TriggerZones', 'OptionalDecider', 'CheckOnTriggeredCard', 'ManaSpent', 'ManaNotSpent', 'CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone',
-  'NoResolvingCheck', 'Secondary', 'Static', 'TriggerController', 'ActivationLimit', 'ResolvedLimit', 'NotThisAbility', 'OneOff'];
+  'NoResolvingCheck', 'Secondary', 'Static', 'TriggerController', 'ActivationLimit', 'ResolvedLimit', 'NotThisAbility', 'OneOff', 'GameActivationLimit'];
 function mode(name, params, event, match) {
   MODES[name] = { event, match };
   support(`trig:${name}`, ...[...COMMON, ...params].map(p => `trig:${name}.${p}`));
@@ -468,6 +468,7 @@ function collectNow(s) {
           continue;
         }
         if (!data) continue;
+        if (t.GameActivationLimit) { const k = `${key}`; if ((o.gameTriggered?.[k] || 0) >= +t.GameActivationLimit) continue; (o.gameTriggered ||= {})[k] = (o.gameTriggered[k] || 0) + 1; } // "this ability triggers only once each game"
         if (t.OneOff === 'True') { if (o.spent?.includes(key)) continue; (o.spent ||= []).push(key); if (o.effect && (o.abilities || o.oneOff)) Object.assign(o, { done: true, until: 'eot' }); } // the effect is used up: its "unless they pay" ability ends with it (Nafs Asp, Quenchable Fire) // "when you next …": triggers only once
         if (t.Static === 'True') { // Forge static trigger: bookkeeping that happens at once, without the stack ("note the spell was cast")
           try { const sa = runtime(s, { src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, ab: t.Execute, data, extraSvars: /^[KG]:/.test(key) ? svars : null, ability: true, remembered: o.remembered }); execute(s, sa, nodes(sa.face, t.Execute)); }

@@ -102,7 +102,7 @@ support(...['CheckSVar', 'SVarCompare', 'Adamant', 'Revolt', 'IsPresent', 'Prese
 /** The condition of K:etbCounter (its 4th part, Forge condition params): "CheckSVar$ WasKicked" (kicker), "Adamant$ White", "Revolt$ True", "IsPresent$ …", "ValidCard$ Card.Self+escaped". No "$": none (a description). */
 function etbCondition(s, sa, n, cond) {
   if (!cond.includes('$')) return true;
-  const p = Object.fromEntries(cond.split('|').map(x => x.split('$').map(t => t.trim())));
+  const p = Object.fromEntries(cond.split('|').map(x => [x.slice(0, x.indexOf('$')).trim(), x.slice(x.indexOf('$') + 1).trim()])); // only the first "$": "CheckSVar$ Count$Presence_Dragon.1.0"
   if (p.ValidCard && !valid(s, n.id, p.ValidCard, sa)) return false;
   if (p.Adamant && !amount(s, sa, `Count$Adamant.${p.Adamant}.1.0`)) return false; // 207.2c adamant
   if (p.Revolt && !amount(s, sa, 'Count$Revolt.1.0')) return false;

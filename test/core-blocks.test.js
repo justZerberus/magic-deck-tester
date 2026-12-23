@@ -9024,3 +9024,30 @@ test('mana-spent conditions: Court Hussar stays only if {W} was spent; Firespout
   assert.deepEqual(spout(['Mountain', 'Mountain', 'Island']), [false, true]); // {R} spent: 3 to each creature without flying
   assert.deepEqual(spout(['Forest', 'Forest', 'Island']), [true, false]); // {G} spent: 3 to each creature with flying
 });
+
+test('etbCounter condition with a "$" inside its value: Scaleguard Sentinels (fuzz 107)', () => {
+  const run = bf => {
+    let s = table([{ hand: ['Scaleguard Sentinels'], battlefield: ['Forest', 'Forest', ...bf] }, {}], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Scaleguard Sentinels', 'hand') });
+    for (let i = 0; i < 6 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+    return s.objs[s.battlefield.find(id => ch(s, s.objs[id]).name === 'Scaleguard Sentinels')].counters.P1P1 || 0;
+  };
+  assert.deepEqual([run([]), run(['Shivan Dragon'])], [0, 1]);
+});
+
+test('GameActivationLimit (Dedicated Dollmaker) and Forecast (Paladin of Prahv: from the hand, only in your upkeep, once each turn)', () => {
+  let s = table([{ battlefield: ['Dedicated Dollmaker', ...lands('Plains', 4)] }, {}], { step: 'main1' });
+  const dd = find(s, 'Dedicated Dollmaker'), pump = () => legalActions(s, 0).filter(a => a.type === 'activate' && a.id === dd && /Tokens/.test(a.label));
+  assert.equal(pump().length, 1);
+  s = drain(act(s, 0, pump()[0]));
+  assert.equal(pump().length, 0, 'only once');
+  let t = table([{ hand: ['Paladin of Prahv'], battlefield: [...lands('Plains', 4)] }, { battlefield: ['Grizzly Bears'] }], { step: 'upkeep' });
+  const pal = find(t, 'Paladin of Prahv', 'hand'), fc = () => legalActions(t, 0).filter(a => a.type === 'activate' && a.id === pal);
+  assert.equal(fc().length, 1, 'in your upkeep');
+  t = act(t, 0, fc()[0]);
+  for (let i = 0; i < 4 && t.decision; i++) t = answerDefault(t);
+  t = drain(t);
+  assert.ok(t.turn.step !== 'upkeep' || fc().length === 0, 'once each turn');
+  const u = table([{ hand: ['Paladin of Prahv'], battlefield: [...lands('Plains', 4)] }, {}], { step: 'main1' });
+  assert.ok(!legalActions(u, 0).some(a => a.type === 'activate' && a.id === find(u, 'Paladin of Prahv', 'hand')), 'not in the main phase');
+});

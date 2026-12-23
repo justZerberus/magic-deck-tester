@@ -903,7 +903,7 @@ export function activatedAbilities(s, o) {
     .map(x => ({ ...x, params: { ...x.params, AB: x.params.AB || x.params.ST }, cost: parseCost(x.params.Cost || '') })); // shortcut: ST$ (no stack in Forge) uses the stack here, upgrade when a card's timing depends on it
   return [...c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p })), ...kwActivated(c.keywords, o.zone),
     ...(c.grantedAbilities || []).map(g => ({ ab: g.key, params: g.params, svars: g.svars, host: g.src }))] // 613.1f: svars of the granting card
-    .filter(x => x.params.AB && (x.params.ActivationZone || 'Battlefield').toLowerCase() === o.zone)
+    .filter(x => x.params.AB && (x.params.ActivationZone || (x.params.Forecast ? 'Hand' : 'Battlefield')).toLowerCase() === o.zone) // 702.57a: forecast from the hand
     .map(x => ({ ...x, cost: onlyChosenColor(parseCost(x.params.Cost || ''), x.params.ManaRestriction, o) }))
     .filter(x => !isManaAbility(x.params) || !simpleCost(x.cost) || o.zone !== 'battlefield')
     .map(x => (isManaAbility(x.params) ? { ...x, mana: true } : x));
@@ -929,6 +929,8 @@ function activatable(s, seat, o, x) {
   if ((p.SorcerySpeed || p.Planeswalker) && !sorceryTime(s, seat)) return false; // 602.5d, 606.3
   if (p.Planeswalker && (o.activated || 0) >= loyaltyLimit(s, o)) return false; // 606.3
   if (p.ActivationLimit && (o.activated || 0) >= +p.ActivationLimit) return false;
+  if (p.GameActivationLimit && (o.once?.[x.ab] || 0) >= +p.GameActivationLimit) return false; // "activate only once" (for this object's life)
+  if (p.Forecast && (s.turn.active !== seat || s.turn.step !== 'upkeep' || thisTurn(s).activated.some(a => a.src === o.id && a.forecast))) return false; // 702.57b: only during your upkeep and only once each turn
   if (p.PlayerTurn && s.turn.active !== seat) return false;
   if (p.OpponentTurn === 'True' && s.turn.active === seat) return false; // "activate only during an opponent's turn"
   if (p.ActivationGameTypes && !p.ActivationGameTypes.split(',').includes('Commander')) return false; // this app only plays Commander (903)
@@ -990,9 +992,9 @@ function activate(s, seat, a) {
   s.objs[so.id] = so;
   s.stack.push(so.id); // 602.2a
   o.activated = (o.activated || 0) + 1;
-  if (x.params.PowerUp || x.params.Exhaust) (o.once ||= {})[x.ab] = (o.once[x.ab] || 0) + 1;
+  if (x.params.PowerUp || x.params.Exhaust || x.params.GameActivationLimit) (o.once ||= {})[x.ab] = (o.once[x.ab] || 0) + 1;
   if (x.params.Boast) o.boasted = (o.boasted || 0) + 1;
-  thisTurn(s).activated.push({ seat, src: o.id, equip: !!x.params.Equip, cycling: !!x.params.Cycling, loyalty: !!x.params.Planeswalker, zone: o.zone });
+  thisTurn(s).activated.push({ seat, src: o.id, equip: !!x.params.Equip, cycling: !!x.params.Cycling, loyalty: !!x.params.Planeswalker, zone: o.zone, ...(x.params.Forecast && { forecast: true }) });
   log(s, `${s.players[seat].name} aktiviert ${c.name}${a.manual ? ' (von Hand)' : ''}`);
   if (a.manual) { so.manual = true; announceManual(s, seat, so, x.cost, o.id); }
   else announce(s, seat, so, abilityFace(c, x), x.cost, o.id, targets => abilityCost(s, seat, o, x, targets));
@@ -1338,7 +1340,7 @@ hooks.payOptional = (s, seat, costStr, src, what) => {
 
 support('static:NumLoyaltyAct', 'static:NumLoyaltyAct.ValidCard', 'static:NumLoyaltyAct.Twice', 'static:NumLoyaltyAct.Additional');
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Optional', 'api:*.NonBasicSpell', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum', 'api:Charm.CanRepeatModes',
-  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.OpponentTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
+  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.GameActivationLimit', 'api:*.Forecast', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.OpponentTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 
 // ---------------------------------------------------------------------------------------------------------------
 // Costs (118, 601.2g–h)
