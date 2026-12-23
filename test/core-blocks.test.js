@@ -10198,3 +10198,17 @@ test('CopyPermanent SetLoyalty (Jace, Mirror Mage kicked): the token copy enters
   assert.equal(s.objs[tok].counters.LOYALTY, 1);
   assert.ok(!ch(s, s.objs[tok]).supertypes.includes('Legendary'));
 });
+
+test('CopyPermanent WithCountersType/Amount, TriggerRemembered$CardCounters (Ochre Jelly): split into a copy with half the counters', () => {
+  let s = table([{ battlefield: ['Ochre Jelly'] }, { hand: ['Murder'], battlefield: ['Swamp', 'Swamp', 'Swamp'] }], { step: 'main1' });
+  s.objs[find(s, 'Ochre Jelly')].counters = { P1P1: 5 };
+  s = pass(s);
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  while (s.decision) s = answerDefault(s);
+  for (let i = 0; i < 10 && s.stack.length; i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Ochre Jelly'), false);
+  for (let i = 0; i < 60 && s.turn.step !== 'cleanup'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  const j = s.battlefield.find(id => ch(s, s.objs[id]).name === 'Ochre Jelly');
+  assert.ok(j != null && s.objs[j].token);
+  assert.equal(s.objs[j].counters.P1P1, 2);
+});

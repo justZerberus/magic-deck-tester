@@ -330,6 +330,7 @@ export function createToken(s, defKey, ctrl, opts = {}) {
   const o = newObj(s, { card: null, def: defKey, owner: ctrl, ctrl, zone: 'battlefield', token: true, face: opts.face || 0,
     tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: {}, ...(opts.copyMod && { copyMod: opts.copyMod }), ...(opts.by && { by: opts.by }) }); // by: the card whose effect made a token copy (shown)
   o.counters = entryCounters(s, o);
+  for (const [k, v] of Object.entries(opts.counters || {})) if (v > 0) o.counters[k] = (o.counters[k] || 0) + v; // "a token copy with N counters on it" (614.1c)
   zoneHooks.entering?.(s, o, null); // 614.12
   s.battlefield.push(o.id);
   s.events.push({ type: 'ChangesZone', id: o.id, old: null, origin: null, destination: 'battlefield' }, { type: 'TokenCreated', card: o.id });
