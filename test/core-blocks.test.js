@@ -8848,3 +8848,13 @@ test("Protection Choser Controller: Pale Wayfarer's target's controller chooses 
   t = drain(act(t, 0, { type: 'cast', id: find(t, 'Allure of the Unknown', 'hand') }));
   assert.ok(t.battlefield.some(id => t.objs[id].ctrl === 1 && ch(t, t.objs[id]).types.includes('Creature')), 'the opponent who chose may cast the exiled card for free');
 });
+
+test('defined AttachedTo (via LKI): Fumble bounces a creature, steals its Equipment and attaches it to another creature', () => {
+  let s = table([{ hand: ['Fumble'], battlefield: ['Island', 'Island', 'Grizzly Bears'] }, { battlefield: ['Hill Giant', 'Bonesplitter'] }], { step: 'main1' });
+  const [hg, bs] = ['Hill Giant', 'Bonesplitter'].map(n => find(s, n));
+  s.objs[bs].attachedTo = hg;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Fumble', 'hand') });
+  for (let i = 0; i < 4 && s.decision; i++) s = s.decision.ask.kind === 'choose' ? answer(s, [hg]) : answerDefault(s);
+  s = drain(s);
+  assert.deepEqual([s.objs[bs].ctrl, s.objs[bs].attachedTo, s.players[1].hand.length], [0, find(s, 'Grizzly Bears'), 1]);
+});

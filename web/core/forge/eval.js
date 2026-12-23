@@ -469,7 +469,7 @@ function definedOne(s, sa, d) {
     case 'TopOfLibrary': return s.players[sa.ctrl].library.slice(0, 1);
     case 'DefendingPlayer': return [...new Set(defenders(s, sa.src))].map(playerRef); // "defending player chooses" (Bane of Bala Ged)
     case 'Commander': return Object.values(s.objs).filter(o => !o.ability && !o.copy && !o.token && s.players[sa.ctrl].commanders.includes(o.card)).map(o => o.id); // 903.3: your commanders, wherever they are
-    case 'Sacrificed': return [...(sa.sacrificed || [])]; // sacrificed as a cost (LKI)
+    case 'Sacrificed': case 'SacrificedCards': return [...(sa.sacrificed || [])]; // sacrificed as a cost (LKI)
     case 'DiscardedCards': return (sa.discarded || []).map(id => current(s, id)); // discarded as a cost, where they are now (Kogla and Yidaro)
     case 'Exiled': case 'ExiledCards': return (sa.exiled || []).map(id => current(s, id)); // exiled as a cost, where they are now (Lamplight Phoenix, Jhoira)
     case 'Collected': return [...(sa.collected || [])]; // 701.59a: exiled to collect evidence
@@ -479,7 +479,7 @@ function definedOne(s, sa, d) {
     case 'Imprinted': return [...(s.objs[sa.src]?.imprinted || [])];
     case 'DirectRemembered': return [...(sa.remembered || [])];
     case 'Promised': { const o = obj(s, sa.src); return o?.promised != null ? [playerRef(o.promised)] : []; } // the opponent chosen for the gift
-    case 'ExiledWith': return s.exile.filter(id => s.objs[id].exiledWith === sa.src);
+    case 'ExiledWith': case 'ExiledWithSource': return s.exile.filter(id => s.objs[id].exiledWith === sa.src);
     case 'ChosenCard': return [...(chosenOf(s, sa).cards || [])].filter(id => obj(s, id));
     case 'ChosenCardController': return [...new Set((chosenOf(s, sa).cards || []).map(id => obj(s, id) || s.lki[id]).filter(Boolean).map(o => playerRef(o.ctrl ?? o.owner)))];
     case 'ChosenPlayer': return chosenOf(s, sa).player ? [chosenOf(s, sa).player] : [];
@@ -508,6 +508,11 @@ function definedOne(s, sa, d) {
       }
       if (/^Player\.\w+$/.test(d)) return living(s).map(playerRef).filter(r => valid(s, r, d, sa)); // "Player.IsRemembered"
       if (d.startsWith('AttachedBy ')) return definedOne(s, sa, d.slice(11)).map(id => obj(s, id)?.attachedTo).filter(x => x != null); // what those are attached to
+      if (d.startsWith('AttachedTo ')) { // what is attached to those: "AttachedTo Targeted.Aura,Equipment"; a host that left: its attachments as it left (LKI)
+        const [ref, ...f] = d.slice(11).split('.'), filt = f.join('.');
+        return definedOne(s, sa, ref).flatMap(h => (s.objs[h]?.zone === 'battlefield' ? s.battlefield.filter(id => s.objs[id].attachedTo === h) : ((s.lki[h] || Object.values(s.lki).find(l => l.attachments && current(s, l.id) === h))?.attachments || []).map(a => current(s, a)))) // "Targeted" may already name it in its new zone
+          .filter(id => !filt || valid(s, id, filt, sa));
+      }
     }
       if (/^Player[.+]/.test(d)) return living(s).filter(seat => playerMatch(s, seat, sa, 'Player', playerProps(d))).map(playerRef); // "Player.IsRemembered"
       const narrowed = d.match(/^([A-Z]\w+)\.(.+)$/); // "Imprinted.ExiledWithSource", "Targeted.powerLEN": those that also are …
@@ -524,7 +529,7 @@ support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOw
   'TriggeredDefendingPlayer', 'TriggeredCauser', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSourceSAController', 'TriggeredSpellAbilityController',
   'ChosenCard', 'ChosenCardController', 'ChosenPlayer', 'NonRememberedController', 'You', 'Self', 'Card', 'Targeted', 'TargetedPlayer', 'TargetedCard', 'TargetedController', 'TargetedOwner', 'ParentTarget', 'Remembered', 'RememberedLKI', 'RememberedCard', 'RememberedPlayer', 'ThisTargetedCard', 'ThisTargetedController', 'TargetedAndYou', 'TargetedOrController', 'ParentTargeted', 'ThisTargetedPlayer', 'EffectSource', 'ImprintedController', 'ImprintedOwner', 'DirectRemembered', 'ParentTargetedController', 'TopOfLibrary', 'Commander', 'Sacrificed', 'Collected', 'Discarded', 'Convoked', 'Enchanted', 'Equipped', 'Player', 'Opponent', 'TriggeredCardOpponent'].map(d => `defined:${d}`));
-support('defined:ExiledCards', 'defined:Exiled', 'count:ExiledCards.Amount', 'count:ExiledCards.CardManaCost', 'defined:DiscardedCards', 'count:Enchanted.CardPower', 'count:Enchanted.CardToughness', 'count:Remembered.CardTypes', 'count:TargetedPlayer.Valid');
+support('defined:ExiledCards', 'defined:Exiled', 'defined:ExiledWithSource', 'defined:SacrificedCards', 'defined:TriggeredSources', 'defined:AttachedTo', 'count:ExiledCards.Amount', 'count:ExiledCards.CardManaCost', 'defined:DiscardedCards', 'count:Enchanted.CardPower', 'count:Enchanted.CardToughness', 'count:Remembered.CardTypes', 'count:TargetedPlayer.Valid');
 support('count:ThisTurnCast.CardManaCost', 'valid:CastSaSource', 'count:PlayerCountOpponents.HasPropertycontrolsCreature', 'count:PlayerCountPlayers.HasPropertycontrolsCreature', 'count:ExiledWith.Colors', 'count:TriggerObjectsCards.CardPower', 'count:TriggerRemembered.CastTotalManaSpent', 'count:FinishedEndOfTurnsThisTurn', 'count:PlayerCountRegisteredOpponents.HasPropertywasDealtCombatDamageThisTurnBy', 'count:PlayerCountDefinedRegistered.HasPropertywasDealtCombatDamageThisTurnBy', 'count:PlayerCountDefinedTriggeredAttackedTarget.HasPropertylifeGTX', 'count:PlayerCount.HasPropertyHasCardsInHand_Card_LE1', 'count:PlayerCountRemembered.Counters', 'count:PlayerCountRememberedOwner.Amount', 'defined:NonTriggeredCardController', 'defined:OppNonRememberedController', 'defined:NextPlayerToYourRight', 'defined:CorrectedSelf', 'valid:TriggeredActivator', 'count:Equipped.CardCounters', 'count:TriggeredCard.CommanderCastFromCommandZone', 'count:CostCountersRemoved', 'valid:TriggeredSources', 'valid:milledThisTurn', 'defined:CardController', 'defined:CardOwner', 'defined:NonTargetedController', 'defined:TriggeredTargets', 'defined:TriggeredSourcesController', 'count:TriggerRemembered.Amount', 'count:RememberedLKI.GreatestCardPower', 'count:Remembered.GreatestCardPower', 'valid:withMoreLandsThanYou', 'count:Revealed.CardManaCost');
 support('valid:Activator', 'count:BloodthirstAmount', 'defined:TargetedSource', 'count:TriggeredTarget.Counters', 'count:PlayerCountDefinedTriggeredPlayer.HasPropertyattackedYouTheirCurrentTurn', 'valid:attackedYouTheirCurrentTurn', 'count:SpellTargeted.CardManaCostLKI', 'count:Targeted.CardManaCostLKI', 'count:ReplacedCard.CastTotalManaSpent', 'count:ReplacedCardLKI.CastTotalManaSpent', 'count:CastTotalManaSpent.Snow', 'count:CastTotalManaSpent.Treasure', 'count:CastTotalManaSpent.Artifact');
 support(...['HighestCardsInHand', 'HighestValid', 'HighestLifeTotal'].map(w => `count:PlayerCountDefinedNonTriggeredTarget.${w}`), 'count:PlayerCountDefinedNonTriggeredPlayer.HighestValid', 'count:TriggeredTarget.Valid'); // eval.js: PlayerCount groups of defined players
