@@ -602,12 +602,13 @@ function castSpell(s, seat, a) {
 }
 
 /** Cast a spell while another resolves (Forge Play$, 608.2g): timing doesn't matter; free: without paying its mana cost (118.9). */
-hooks.castNow = (s, seat, id, { free = false, check = false, extra = {}, alt = undefined, cost = null } = {}) => { // cost: paid instead of its mana cost (Play PlayCost$)
+hooks.castNow = (s, seat, id, { free = false, check = false, extra = {}, alt = undefined, cost = null, reduce = 0 } = {}) => { // cost: paid instead of its mana cost (Play PlayCost$); reduce: generic mana less (PlayReduceCost$)
   const o = faceUp(s.objs[id]);
   for (const opt of spellOptions(s, o, free).filter(x => x.type === 'cast' && x.alt === alt)) {
     const face = def(o.def).faces[opt.face];
     let parts = spellCost(s, o, face, opt.ab, o.zone, alt);
     parts = free ? parts.filter(x => x.kind !== 'mana') : cost ? spellReduction(s, seat, o.id, [...parts.filter(x => x.kind !== 'mana'), ...parseCost(cost.replace(/ConvertedManaCost/g, ch(s, o).cmc || 0))]) : spellReduction(s, seat, o.id, parts);
+    if (reduce) parts = reduceGeneric(parts, reduce); // "it costs {2} less to cast" (God-Eternal Kefnet)
     const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
     if (!safe(() => canPay(s, seat, withExtraCosts(s, seat, o.id, parts, opt.ab ? paramsOf(face, opt.ab) : {}), null, o.id) && targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : []))) continue;
     if (!check) cast(s, seat, o, opt, parts, extra);

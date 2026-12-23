@@ -10803,3 +10803,10 @@ test('TargetingPlayerControls (Arena): the opponent chooses a creature they cont
   for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
   assert.equal(s.players[1].graveyard.length, 1, 'they fought: the Bears die');
 });
+
+test('Play PlayReduceCost (God-Eternal Kefnet): the revealed sorcery is copied and cast for {2} less', () => {
+  let s = table([{ battlefield: ['God-Eternal Kefnet', 'Island'], library: ['Divination', 'Memnite', 'Ornithopter', 'Island'] }, {}], { step: 'upkeep' });
+  for (let i = 0; i < 30 && s.turn.step !== 'main1'; i++) s = s.decision ? (s.decision.ask.kind === 'confirm' ? answer(s, true) : answerDefault(s)) : pass(s);
+  assert.deepEqual(s.players[0].hand.map(id => s.objs[id].def).sort(), ['divination', 'memnite', 'ornithopter'], 'the original stays in hand, the copy drew two');
+  assert.equal(s.objs[find(s, 'Island')].tapped, true, 'paid {U}');
+});
