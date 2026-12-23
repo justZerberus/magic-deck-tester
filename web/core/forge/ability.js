@@ -7,6 +7,7 @@ import { ch, hasKw, is, log, living, thisTurn } from '../state.js';
 import { obj } from '../zones.js';
 import { isPlayerRef, seatOf, playerRef, protectedFrom, hexproofFrom } from '../ops.js';
 import { ask, Ask, Illegal } from '../ask.js';
+import { int } from '../rng.js';
 import { def, TYPE_WORDS } from '../db.js';
 import { manual } from '../manual.js';
 import { nodeFeatures, missing } from './features.js';
@@ -189,6 +190,7 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
       for (const r of [...v, ...free]) if (out.length < v.length && !out.includes(r) && !together([...out, r])) out.push(r);
       return out;
     };
+    if (p.TargetsAtRandom === 'True') { const pool = [...shown]; sa.targets[key] = Array.from({ length: Math.min(max, pool.length) }, () => pool.splice(int(s, pool.length), 1)[0]); continue; } // "target … at random": the game picks (seeded)
     const chooser = p.TargetingPlayer ? defined(s, sa, p.TargetingPlayer).filter(isPlayerRef).map(seatOf)[0] ?? seat : seat; // "that player chooses target …" (Oath of Druids, The Abyss); shortcut: "an opponent" is the first one, upgrade when the controller should name them
     sa.targets[key] = ask(s, { seat: chooser, kind: 'choose', prompt: `${srcName(s, sa)}${p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`}${may ? ' – keins: verzichten' : ''}`, options: shown, min: may ? 0 : min, max: Math.min(max, shown.length), target: true, ...(sa.about && { about: sa.about }), harmful: harmful(p),
       default: fit(old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min)),
@@ -362,7 +364,7 @@ function unlessPaid(s, sa, p) {
   for (const seat of payers) if (hooks.payUnless(s, seat, p.UnlessCost, sa, p)) return true;
   return false;
 }
-support('api:*.ForgetOtherRemembered', 'api:*.Optional', 'api:*.OptionQuestion', 'api:*.Announce', 'api:*.AnnounceTitle', 'api:Charm.Announce', 'api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.UnlessSwitched', 'api:*.UnlessResolveSubs', 'api:*.OptionalDecider');
+support('api:*.TargetsAtRandom', 'api:*.ForgetOtherRemembered', 'api:*.Optional', 'api:*.OptionQuestion', 'api:*.Announce', 'api:*.AnnounceTitle', 'api:Charm.Announce', 'api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.UnlessSwitched', 'api:*.UnlessResolveSubs', 'api:*.OptionalDecider');
 
 /** Helpers for effects: players and objects a node acts on (targets, else Defined, else a default). */
 export function affected(s, sa, p, dflt = 'You') {

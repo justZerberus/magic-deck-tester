@@ -9349,3 +9349,13 @@ test('Sacrifice SacEachValid (Structural Collapse: an artifact and a land, two d
   assert.ok(!names().includes('Drudge Skeletons'), 'destroyed, not sacrificed');
   assert.ok(s.players[1].graveyard.some(id => ch(s, s.objs[id]).name === 'Drudge Skeletons'));
 });
+
+test('TargetsAtRandom: Goblin Test Pilot deals 2 damage to a creature or player chosen at random by the game, not by a player', () => {
+  let s = table([{ battlefield: ['Goblin Test Pilot', 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const pilot = find(s, 'Goblin Test Pilot');
+  s.objs[pilot].sick = false;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === pilot));
+  assert.notEqual(s.decision?.ask.kind, 'choose', 'no target question');
+  const so = s.objs[s.stack.at(-1)];
+  assert.equal(Object.values(so.targets).flat().length, 1);
+});
