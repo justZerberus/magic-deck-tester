@@ -36,7 +36,7 @@ effect('Regenerate', ['Defined', 'RegenerationAbility'], (s, sa, p) => {
 });
 effect('RegenerateAll', ['ValidCards'], (s, sa, p) => shield(s, allValid(s, sa, p)));
 
-effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional', 'Exploit', 'ChangeNum'], (s, sa, p) => {
+effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional', 'Exploit', 'ChangeNum', 'StrictAmount'], (s, sa, p) => {
   const n = amount(s, sa, p.Amount ?? p.ChangeNum ?? 1), out = []; // ChangeNum$: Forge's older spelling of Amount$ (Glacial Chasm)
   const may = seat => !p.Optional || ask(s, { seat, kind: 'yesno', prompt: `${p.SacMessage || p.SacValid || 'Diese Karte'} opfern?`, default: true });
   if ((p.SacValid || 'Self') === 'Self' || p.SacValid === 'Card.Self') {
@@ -46,6 +46,7 @@ effect('Sacrifice', ['SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'Sac
   } else {
     for (const seat of affectedPlayers(s, sa, p)) {
       const opts = s.battlefield.filter(id => s.objs[id].ctrl === seat && canSacrifice(s, id) && valid(s, id, p.SacValid, { ...sa, ctrl: seat }));
+      if (p.StrictAmount === 'True' && opts.length < n) continue; // "you may sacrifice two Foods": all of them or none
       if (opts.length && !may(seat)) continue;
       const k = Math.min(n, opts.length);
       const pick = ask(s, { seat, kind: 'choose', prompt: `${k} opfern (${p.SacValid})`, options: opts, min: k, max: k,

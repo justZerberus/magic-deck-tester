@@ -71,7 +71,7 @@ effect('DamageAll', ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription',
 effect('DamageResolve', [], (s, sa) => { const map = sa.damageMap || []; delete sa.damageMap; dealDamages(s, map); }); // all damage of the DamageMap$ at once
 
 // 701.14: fight. Fighters as Forge picks them: Defined first, then the target (or two Defined, or two targets).
-effect('Fight', ['Defined', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => {
+effect('Fight', ['Defined', 'ExcessSVar', 'ExcessSVarCondition', 'ReplaceDyingDefined'], (s, sa, p) => {
   const objs = refs => refs.filter(r => !isPlayerRef(r));
   const tg = p.ValidTgts ? objs(sa.targets[sa.cur] || []) : [], df = p.Defined ? objs(defined(s, sa, p.Defined)) : [];
   const [a, b] = df.length > 1 && !tg.length ? df : df.length ? [df[0], tg[0]] : tg;
@@ -79,5 +79,6 @@ effect('Fight', ['Defined', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => 
   if (a == null || b == null || !ok(a) || !ok(b)) return; // 701.14b
   const pw = id => Math.max(0, ch(s, s.objs[id]).p ?? 0);
   s.events.push({ type: 'Fight', cards: a === b ? [a] : [a, b] }); // "whenever one or more creatures you control fight" (Neyith)
-  dealNoting(s, sa, p, a === b ? [{ src: a, target: a, n: 2 * pw(a) }] : [{ src: a, target: b, n: pw(a) }, { src: b, target: a, n: pw(b) }]); // 701.14c, d: not combat damage
+  const list = a === b ? [{ src: a, target: a, n: 2 * pw(a) }] : [{ src: a, target: b, n: pw(a) }, { src: b, target: a, n: pw(b) }]; // 701.14c, d: not combat damage
+  afterDamage(s, sa, p, list, dealNoting(s, sa, p, list)); // ReplaceDyingDefined$: "if that creature would die this turn, exile it instead"
 });

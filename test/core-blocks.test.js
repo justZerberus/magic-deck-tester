@@ -9269,3 +9269,15 @@ test('MostProminentColor <color>: Goham Djinn gets -2/-2 while black is the most
   const run = bf => { const s = table([{ battlefield: ['Goham Djinn', ...bf] }, {}], { step: 'main1' }); return ch(s, s.objs[find(s, 'Goham Djinn')]).p; };
   assert.deepEqual([run(['Grizzly Bears', 'Llanowar Elves']), run(['Grizzly Bears', 'Drudge Skeletons', 'Drudge Skeletons'])], [5, 3]);
 });
+
+test('Sacrifice StrictAmount: Giant Opportunity sacrifices two Foods for a 7/7 only when there are two; with one Food it makes three Foods', () => {
+  const run = foods => {
+    let s = table([{ hand: ['Giant Opportunity'], battlefield: [...lands('Forest', 3)] }, {}], { step: 'main1' });
+    for (let i = 0; i < foods; i++) createToken(s, '@c_a_food_sac', 0);
+    s = act(s, 0, { type: 'cast', id: find(s, 'Giant Opportunity', 'hand') });
+    for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+    const n = name => s.battlefield.filter(id => ch(s, s.objs[id]).name === name).length;
+    return [n('Food'), n('Giant')];
+  };
+  assert.deepEqual([run(1), run(2)], [[4, 0], [0, 1]]);
+});
