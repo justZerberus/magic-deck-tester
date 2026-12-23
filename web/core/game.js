@@ -1416,7 +1416,7 @@ function payable(s, seat, parts, src, spell) {
       default: return false; // unknown cost part: not payable automatically
     }
   }
-  const wb = Math.max(0, parts.reduce((n, x) => n + (x.kind === 'Waterbend' ? num(x.n) : 0), 0) - waterbenders(s, seat, src).length); // shortcut: counts every untapped artifact and creature, like convoke
+  const bend = parts.reduce((n, x) => n + (x.kind === 'Waterbend' ? num(x.n) : 0), 0), wb = bend && Math.max(0, bend - waterbenders(s, seat, src).length); // shortcut: counts every untapped artifact and creature, like convoke; only read with a waterbend part (it reads every permanent)
   const mana = [...manaOf(parts).filter(c => c !== 'X'), ...(wb ? [String(wb)] : [])];
   if (!mana.length) return true;
   const ctx = payCtx(src, spell, parts);
