@@ -325,7 +325,7 @@ function keywordTriggers(kws) {
   }
   return out;
 }
-support('valid:LandAbility', 'kw:Ward', 'kw:Prowess', 'kw:Chapter', 'static:Panharmonicon', ...['ValidMode', 'ValidCard', 'ValidCause', 'ValidActivator', 'Origin', 'Destination', 'ValidZone'].map(p => `static:Panharmonicon.${p}`));
+support('valid:LandAbility', 'kw:Ward', 'kw:Prowess', 'kw:Chapter', 'static:Panharmonicon', ...['ValidMode', 'ValidCard', 'ValidCause', 'ValidActivator', 'Origin', 'Destination', 'ValidZone', 'ValidSource', 'ValidTarget', 'CombatDamage'].map(p => `static:Panharmonicon.${p}`));
 
 /** Triggers of an object (printed + keyword); each {key, t, svars}. */
 export function triggersOf(s, o) {
@@ -374,6 +374,8 @@ function extraTriggers(s, o, t, ev) {
       if (st.ValidCard && !valid(s, o.id, st.ValidCard, sa)) continue;
       if (st.ValidCause && !causes.some(c => c != null && valid(s, c, st.ValidCause, sa))) continue; // "a creature attacking", "a permanent entering"
       if (st.ValidActivator && !(spell && valid(s, playerRef(ev.player), st.ValidActivator, sa))) continue;
+      const deals = ev.deals || (ev.type === 'DamageDone' ? [ev] : []); // Felix Five-Boots: "a creature you control dealing combat damage to a player"
+      if ((st.ValidSource || st.ValidTarget || st.CombatDamage) && !deals.some(d => (st.CombatDamage !== 'True' || d.combat) && (!st.ValidSource || valid(s, d.source, st.ValidSource, sa)) && (!st.ValidTarget || valid(s, d.target, st.ValidTarget, sa)))) continue;
     } catch { continue; }
     n++;
   }

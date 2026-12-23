@@ -9598,3 +9598,16 @@ test('Count$EachSpentToCast: Clay Champion counts {G}{G} pairs from the mana spe
   const sa = { ctrl: 0, src: id };
   assert.deepEqual([amount(s, sa, 'Count$EachSpentToCast.G/HalfDown'), amount(s, sa, 'Count$EachSpentToCast.W'), amount(s, sa, 'Count$EachSpentToCast.U')], [2, 1, 0]);
 });
+
+test('Panharmonicon ValidSource/ValidTarget/CombatDamage: with Felix Five-Boots, Ninja of the Deep Hours (combat damage to a player) triggers twice', () => {
+  const drawn = felix => {
+    let s = table([{ battlefield: [...(felix ? ['Felix Five-Boots'] : []), 'Ninja of the Deep Hours'], library: ['Forest', 'Forest', 'Forest'] }, {}], { step: 'main1' });
+    const ninja = find(s, 'Ninja of the Deep Hours');
+    s.objs[ninja].sick = false;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: ninja, target: 'p1' }]);
+    for (let i = 0; i < 40 && s.turn.step !== 'main2'; i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+    return s.players[0].hand.length;
+  };
+  assert.deepEqual([drawn(false), drawn(true)], [1, 2]);
+});
