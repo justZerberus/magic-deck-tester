@@ -9255,3 +9255,17 @@ test('references SourceController and EnchantedPlayer; condition Monarch (Dawngl
   s.players[0].monarch = true;
   assert.equal(bears(), true);
 });
+
+test('Gravestorm (702.69a): Bitter Ordeal is copied once for each permanent put into a graveyard from the battlefield this turn', () => {
+  let s = table([{ hand: ['Lightning Bolt', 'Shock', 'Bitter Ordeal'], battlefield: [...lands('Mountain', 2), ...lands('Swamp', 3)] }, { battlefield: ['Grizzly Bears', 'Llanowar Elves'], library: Array(8).fill('Forest') }], { step: 'main1' });
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt', 'hand') }), [find(s, 'Grizzly Bears')]));
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Shock', 'hand') }), [find(s, 'Llanowar Elves')]));
+  s = act(s, 0, { type: 'cast', id: find(s, 'Bitter Ordeal', 'hand') });
+  for (let i = 0; i < 40 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.exile.filter(id => s.objs[id].owner === 1).length, 3, 'the spell and two copies');
+});
+
+test('MostProminentColor <color>: Goham Djinn gets -2/-2 while black is the most common color among all permanents (or tied)', () => {
+  const run = bf => { const s = table([{ battlefield: ['Goham Djinn', ...bf] }, {}], { step: 'main1' }); return ch(s, s.objs[find(s, 'Goham Djinn')]).p; };
+  assert.deepEqual([run(['Grizzly Bears', 'Llanowar Elves']), run(['Grizzly Bears', 'Drudge Skeletons', 'Drudge Skeletons'])], [5, 3]);
+});
