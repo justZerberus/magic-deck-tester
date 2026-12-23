@@ -475,7 +475,8 @@ function castable(s, seat, o, opt, may) {
   if (kws.includes('Convoke')) parts = reduceGeneric(parts, convokers(s, seat).length);
   if (kws.includes('Improvise')) parts = reduceGeneric(parts, convokers(s, seat, 'Artifact').length); // 702.126a
   if (opt.alt === 'Harmonize') parts = reduceGeneric(parts, Math.max(0, ...convokers(s, seat).map(id => ch(s, s.objs[id]).p || 0))); // 702.180a: the strongest untapped creature
-  if (opt.alt === 'Emerge') { const opts = emergeFodder(s, seat, face); if (!opts.length) return false; parts = reduceGeneric(parts, Math.max(...opts.map(id => ch(s, s.objs[id]).cmc))); } // 702.119a
+  let skip = [];
+  if (opt.alt === 'Emerge') { const id = emergeChoice(s, seat, face, parts, o.id); if (id == null) return false; parts = reduceGeneric(parts, ch(s, s.objs[id]).cmc); skip = [id]; } // 702.119a
   if (opt.alt === 'Offering') { const opts = offerings(s, seat, face); if (!opts.length) return false; parts = minusCost(parts, ch(s, s.objs[biggest(s, opts)]).cost); } // 702.48a; shortcut: checked with the offering of the highest mana value
   const root = opt.ab ? paramsOf(face, opt.ab) : {};
   parts = withExtraCosts(s, seat, o.id, parts, root);
@@ -490,7 +491,7 @@ function castable(s, seat, o, opt, may) {
   if (costed?.length && costed.length === root.Choices.split(',').length && !costed.some(c => canPay(s, seat, withCost(parts, paramsOf(face, c).ModeCost), null, o.id) && targetsAvailable(s, sa, face, nodes(face, c)))) return false; // 702.172a spree, tiered: no mode affordable with its targets (Fuzz 69: Cloud's Limit Break)
   if (root?.ActivationPhases && !inPhases(s.turn.step, root.ActivationPhases)) return false; // "cast this spell only during combat"
   if (root?.ValidTgts && !canPay(s, seat, parts, null, o.id)) parts = reduceGeneric(parts, bestRelativeReduction(s, seat, o.id, () => targetOptions(s, sa, root)));
-  return canPay(s, seat, parts, null, o.id) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null, o.id) : null))
+  return canPay(s, seat, parts, null, o.id, skip) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null, o.id) : null))
     && conditionsHold(s, sa, restriction(root || {})); // "cast only if …"
 }
 
@@ -648,7 +649,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   }
   if (opt.alt === 'Emerge') { // 702.119a: sacrifice a creature; the emerge cost is reduced by its mana value
     const opts = emergeFodder(s, seat, face), m = parts.find(x => x.kind === 'mana');
-    const [id] = ask(s, { seat, kind: 'choose', prompt: 'Auftauchen: welche Kreatur opfern?', options: opts, min: 1, max: 1, default: [opts.reduce((a, b) => (ch(s, s.objs[b]).cmc > ch(s, s.objs[a]).cmc ? b : a))] });
+    const [id] = ask(s, { seat, kind: 'choose', prompt: 'Auftauchen: welche Kreatur opfern?', options: opts, min: 1, max: 1, default: [emergeChoice(s, seat, face, parts, o.id) ?? opts[0]] });
     if (m) m.syms = reduceGeneric([m], ch(s, s.objs[id]).cmc)[0].syms;
     sacrifice(s, id); // shortcut: sacrificed while announcing, not with the other costs (601.2h); same result unless something triggers on it mid-cast
     sp.emerged = [id]; // old id stays readable via LKI ("Emerged$CardToughness")
@@ -887,6 +888,9 @@ function minusCost(parts, off) {
 }
 /** 702.119a: what an emerge spell may sacrifice (a creature; "Emerge:cost:Artifact" for the artifact variant). */
 const emergeFodder = (s, seat, face) => { const type = face.keywords.find(k => k.startsWith('Emerge:'))?.split(':')[2] || 'Creature'; return s.battlefield.filter(id => s.objs[id].ctrl === seat && is(ch(s, s.objs[id]), type) && canSacrifice(s, id)); };
+/** The emerge sacrifice with the highest mana value that still leaves the cost payable (a mana creature can't tap for it once sacrificed). */
+const emergeChoice = (s, seat, face, parts, spell) => emergeFodder(s, seat, face).sort((a, b) => ch(s, s.objs[b]).cmc - ch(s, s.objs[a]).cmc)
+  .find(id => canPay(s, seat, reduceGeneric(parts, ch(s, s.objs[id]).cmc), null, spell, [id])) ?? null;
 const convokers = (s, seat, type = 'Creature') => s.battlefield.filter(id => { const o = s.objs[id]; return o.ctrl === seat && !o.tapped && is(ch(s, o), type); });
 function convoke(s, seat, parts, spell, type = 'Creature') {
   const m = parts.find(p => p.kind === 'mana'), crs = convokers(s, seat, type);
@@ -1372,8 +1376,8 @@ support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.R
 // ---------------------------------------------------------------------------------------------------------------
 // Costs (118, 601.2g–h)
 
-const canPay = (s, seat, parts, src, spell = null) => readOnly(s, () => payable(s, seat, parts, src, spell));
-function payable(s, seat, parts, src, spell) {
+const canPay = (s, seat, parts, src, spell = null, skip = []) => readOnly(s, () => payable(s, seat, parts, src, spell, skip)); // skip: permanents gone before mana is paid (an emerge sacrifice)
+function payable(s, seat, parts, src, spell, skip = []) {
   const p = s.players[seat], o = src != null ? s.objs[src] : null, me = src ?? spell; // me: a spell's own card is not one of its cost choices ("other")
   for (const x of parts) {
     switch (x.kind) {
@@ -1420,7 +1424,7 @@ function payable(s, seat, parts, src, spell) {
   const mana = [...manaOf(parts).filter(c => c !== 'X'), ...(wb ? [String(wb)] : [])];
   if (!mana.length) return true;
   const ctx = payCtx(src, spell, parts);
-  return !!plan(poolFor(s, seat, ctx), convertMana(s, seat, ctx, mana), manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx));
+  return !!plan(poolFor(s, seat, ctx), convertMana(s, seat, ctx, mana), manaSources(s, seat, [...(tapsSelf(parts) && src != null ? [src] : []), ...skip], ctx));
 }
 /** What a payment is for (106.6 restricted mana): a spell (card or stack object) or an ability of src. */
 const payCtx = (src, spell, parts) => ({ ...(spell != null ? { spell } : { src }), ...(parts && manaOf(parts).includes('X') && { x: true }) }); // x: the cost contains {X} (Elementalist's Palette)

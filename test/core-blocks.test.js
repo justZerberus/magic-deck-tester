@@ -9798,3 +9798,15 @@ test('Hone counters (122.1j): an Equipment with two hone counters gives the equi
   s.objs[eq].counters = { HONE: 2 };
   assert.deepEqual([ch(s, s.objs[bears]).p, ch(s, s.objs[bears]).t], [2 + 2 + 2, 2]);
 });
+
+test('Emerge (702.119a): a mana creature to be sacrificed is not counted as a mana source (fuzz 121: Mockery of Nature, Transdimensional Bovine)', () => {
+  const offered = lands => {
+    const s = table([{ hand: ['Mockery of Nature'], battlefield: ['Transdimensional Bovine', ...lands] }, {}], { step: 'main1' });
+    return legalActions(s, 0).some(a => a.type === 'cast' && a.alt === 'Emerge');
+  };
+  assert.equal(offered(['Forest', 'Forest', 'Forest', 'Plains']), false); // 7G - 3 = 4G: five mana, four lands (Bovine's two are gone)
+  let s = table([{ hand: ['Mockery of Nature'], battlefield: ['Transdimensional Bovine', 'Forest', 'Forest', 'Forest', 'Forest', 'Plains'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Emerge'));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Mockery of Nature'));
+});
