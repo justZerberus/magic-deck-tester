@@ -159,6 +159,11 @@ const PROPS = {
   Outlaw: (s, o, c) => ['Assassin', 'Mercenary', 'Pirate', 'Rogue', 'Warlock'].some(t => typeMatch(c, t)), // 700.12
   evoked: (s, o) => !!o.evoked, echoDue: (s, o) => !!o.echoDue, // keywords.js
   wasDealtDamageThisTurn: (s, o) => damageTo(s, o.id).length > 0,
+  dealtDamageThisTurn: (s, o) => (thisTurn(s).damage || []).some(d => String(d[0]) === String(o.id)), // "creature that dealt damage this turn"
+  dealtDamageToYouThisTurn: (s, o, c, sa) => (thisTurn(s).damage || []).some(d => String(d[0]) === String(o.id) && d[1] === playerRef(sa.ctrl)),
+  blockedThisTurn: (s, o) => (thisTurn(s).blocked || []).includes(o.id), // combat.js
+  bargained: (s, o) => !!o.bargained, Kicked: (s, o) => !!o.kicked, // 702.166b, 702.33d
+  NoAbilities: (s, o, c) => (c.noAbilities || !['abilities', 'triggers', 'statics', 'replacements'].some(k => def(o.def)?.faces[o.face || 0]?.[k]?.length)) && !c.keywords.length && !c.grantedAbilities?.length && !c.grantedTriggers?.length && !c.grantedReplacements?.length, // 113.1a: "a creature with no abilities" (Muraganda Petroglyphs)
   dealtCombatDamageThisTurn: (s, o, c, sa, arg) => (thisTurn(s).damage || []).some(d => String(d[0]) === String(o.id) && d[2] && (arg !== 'Creature' || (!isPlayerRef(d[1]) && obj(s, d[1]) && is(view(s, obj(s, d[1])), 'Creature')))), // Witch-king of Angmar; "… to a creature" (Thirsting Axe)
   EnchantedPlayerOwn: (s, o, c, sa) => isPlayerRef(s.objs[sa.src]?.attachedTo) && o.owner === seatOf(s.objs[sa.src].attachedTo), // Curses: the enchanted player's cards
   EnchantedPlayerCtrl: (s, o, c, sa) => isPlayerRef(s.objs[sa.src]?.attachedTo) && o.ctrl === seatOf(s.objs[sa.src].attachedTo),

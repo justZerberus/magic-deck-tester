@@ -8576,3 +8576,24 @@ test('count Valid$CreatureType: Valiant Changeling costs {1} less per creature t
   assert.deepEqual([offered(['Grizzly Bears', 'Hill Giant'], 4), offered(['Grizzly Bears', 'Hill Giant'], 5)], [false, true], 'Bear, Giant: 2 less');
   assert.equal(offered(['Changeling Outcast'], 2), true, 'a changeling: 5 less');
 });
+
+test('props NoAbilities, dealtDamageThisTurn: Muraganda Petroglyphs pumps vanilla creatures; Avenging Arrow needs a creature that dealt damage', () => {
+  let s = table([{ battlefield: ['Muraganda Petroglyphs', 'Grizzly Bears', 'Llanowar Elves'] }, {}], { step: 'main1' });
+  assert.deepEqual([ch(s, s.objs[find(s, 'Grizzly Bears')]).p, ch(s, s.objs[find(s, 'Llanowar Elves')]).p], [4, 1]);
+  s = table([{ hand: ['Avenging Arrow'], battlefield: lands('Plains', 3) }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears');
+  dealDamage(s, gb, 'p0', 2);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Avenging Arrow', 'hand') });
+  s = drain(s);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard') && find(s, 'Hill Giant', 'battlefield'), 'only the creature that dealt damage');
+});
+
+test('prop blockedThisTurn: a creature that blocked this turn is recorded', () => {
+  let s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: ['Hill Giant', 'Llanowar Elves'] }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears'), hg = find(s, 'Hill Giant'), le = find(s, 'Llanowar Elves');
+  for (let i = 0; i < 20 && s.turn.step !== 'main2'; i++) {
+    const q = s.decision?.ask;
+    s = q?.kind === 'attackers' ? answer(s, [{ id: gb, target: 'p1' }]) : q?.kind === 'blockers' ? answer(s, [{ id: hg, attacker: gb }]) : q ? answerDefault(s) : pass(s);
+  }
+  assert.deepEqual([valid(s, hg, 'Creature.blockedThisTurn', { ctrl: 0 }), valid(s, le, 'Creature.blockedThisTurn', { ctrl: 0 })], [true, false]);
+});

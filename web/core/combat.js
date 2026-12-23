@@ -34,7 +34,7 @@ export function enterBlocking(s, id, attacker) {
   s.combat.blockers[id] ??= +attacker;
   a.blockers.push(+id);
   a.blocked = true;
-  s.events.push({ type: 'Blocks', blocker: +id, attacker: +attacker });
+  s.events.push({ type: 'Blocks', blocker: +id, attacker: +attacker }); (thisTurn(s).blocked ||= []).push(+id);
 }
 
 export function enterAttacking(s, id, seat, prefer, same = false) {
@@ -193,7 +193,7 @@ export function declareBlockers(s) {
       s.combat.blockers[id] ??= +attacker; // the first one; all of them are in the attackers' lists (blocked())
       s.combat.attackers[attacker].blockers.push(+id);
       s.combat.attackers[attacker].blocked = true; // 509.1h
-      s.events.push({ type: 'Blocks', blocker: +id, attacker: +attacker }); // 509.1i
+      s.events.push({ type: 'Blocks', blocker: +id, attacker: +attacker }); (thisTurn(s).blocked ||= []).push(+id); // 509.1i
     }
   }
   for (const [id, a] of Object.entries(s.combat.attackers)) {
