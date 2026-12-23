@@ -2197,7 +2197,7 @@ test('blocks: Sylvan Library (drawn this turn, a trigger with a cost, choose the
   let pays = 0;
   while (!(s.turn.step === 'main1' && !s.stack.length && !s.decision)) {
     const q = s.decision?.ask;
-    s = !q ? pass(s) : q.kind === 'yesno' && /PayLife/.test(q.prompt) ? answer(s, pays++ === 0) : answerDefault(s);
+    s = !q ? pass(s) : q.kind === 'yesno' && /Leben bezahlen/.test(q.prompt) ? answer(s, pays++ === 0) : answerDefault(s);
   }
   assert.equal(s.players[0].life, 36, 'paid 4 life for one card');
   assert.equal(s.players[0].hand.length, 2, 'drew three, put one back');
@@ -10373,4 +10373,15 @@ test('CopyPermanent TokenRemembered (Hofri Ghostforge): the Spirit copy returns 
   kill(tok);
   assert.equal(s.exile.length, 0);
   assert.deepEqual(s.players[0].graveyard.map(id => ch(s, s.objs[id]).name), ['Grizzly Bears']);
+});
+
+test('RepeatEach LoseLifeMap (Killing Wave, X=3): each player keeps creatures by paying 3 life each, the rest is sacrificed', () => {
+  let s = table([{ hand: ['Killing Wave'], battlefield: ['Swamp', 'Swamp', 'Swamp', 'Swamp', 'Memnite'] }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 30 && (s.stack.length || s.decision); i++) {
+    const d = s.decision;
+    s = !d ? passRound(s) : d.ask.kind === 'number' ? answer(s, 3) : d.ask.kind === 'choose' ? answer(s, d.seat === 1 ? [find(s, 'Hill Giant')] : []) : answerDefault(s);
+  }
+  assert.deepEqual(s.players.map(p => p.life), [40, 37]);
+  assert.deepEqual(s.battlefield.filter(id => ch(s, s.objs[id]).types.includes('Creature')).map(id => ch(s, s.objs[id]).name), ['Hill Giant']);
 });

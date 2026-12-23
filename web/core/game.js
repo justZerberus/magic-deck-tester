@@ -511,7 +511,7 @@ function withCost(parts, extra) {
   for (const part of parseCost(extra)) { const m = out.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms.push(...part.syms); else out.push(part); }
   return out;
 }
-const costLabel = cost => parseCost(cost).map(p => (p.label || (p.kind === 'mana' ? p.syms.map(x => `{${x}}`).join('') : `${p.n} ${p.desc || p.valid} ${COST_WORD[p.kind] || p.kind}`))).join(', ');
+const costLabel = cost => parseCost(cost).map(p => (p.label || (p.kind === 'mana' ? p.syms.map(x => `{${x}}`).join('') : [p.n, p.desc || p.valid, COST_WORD[p.kind] || p.kind].filter(x => x !== '' && x != null).join(' ')))).join(', ');
 /** Cast from elsewhere only by a permission (601.3b): not the card's own zone for this option. */
 const permissionFor = (s, seat, o, opt, may) => (opt.alt === 'MayPlay' ? playPermission(s, seat, o.id, may, true) : o.zone === 'command' || (o.owner === seat && o.zone === opt.zone) ? null : playPermission(s, seat, o.id, may));
 /** 601.2f: the total cost of casting o with this option, after reductions and what a permission changes. */
@@ -1606,7 +1606,7 @@ const crewDefault = (s, seat, src, opts, n) => {
   for (const id of [...opts].sort((a, b) => crewPower(s, seat, src, [a]) - crewPower(s, seat, src, [b])).reverse()) { if (crewPower(s, seat, src, pick) >= n) break; pick.push(id); }
   return pick;
 };
-const COST_WORD = { ExileFromStack: 'vom Stapel verbannen', PutCardToLibFromBattlefield: 'unter die Bibliothek legen', PutCardToLibFromGrave: 'aus dem Friedhof unter die Bibliothek', PutCardToLibFromHand: 'aus der Hand auf die Bibliothek', ExileCtrlOrGrave: 'als Material ins Exil', untapYType: 'enttappen', ExileFromGrave: 'aus dem Friedhof ins Exil', ExileAnyGrave: 'aus einem Friedhof ins Exil', ExiledMoveToGrave: 'aus dem Exil in den Friedhof', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken', Mill: 'millen' };
+const COST_WORD = { PayLife: 'Leben', PayEnergy: 'Energie', ExileFromStack: 'vom Stapel verbannen', PutCardToLibFromBattlefield: 'unter die Bibliothek legen', PutCardToLibFromGrave: 'aus dem Friedhof unter die Bibliothek', PutCardToLibFromHand: 'aus der Hand auf die Bibliothek', ExileCtrlOrGrave: 'als Material ins Exil', untapYType: 'enttappen', ExileFromGrave: 'aus dem Friedhof ins Exil', ExileAnyGrave: 'aus einem Friedhof ins Exil', ExiledMoveToGrave: 'aus dem Exil in den Friedhof', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken', Mill: 'millen' };
 
 /** Tap sources (automatic plan, or the player's choice in the payment dialog) and pay `cost` from the pool. */
 function payMana(s, seat, cost, except, label, ctx) {

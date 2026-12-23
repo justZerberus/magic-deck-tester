@@ -303,7 +303,8 @@ effect('Repeat', ['RepeatSubAbility', 'RepeatCheckSVar', 'RepeatSVarCompare', 'M
   for (let n = 0; n < max && (n === 0 || again()); n++) execute(s, sa, sub);
 });
 
-effect('RepeatEach', ['RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'ClearRemembered', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
+// LoseLifeMap$: the life each player pays or loses in the loop happens at once (Killing Wave). shortcut: paid one player after another, upgrade if a "whenever a player loses life" count must see one event
+effect('RepeatEach', ['LoseLifeMap', 'RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'ClearRemembered', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
   'DamageMap', 'ChangeZoneTable', 'StartingWith', 'ChooseOrder', 'UseImprinted', 'RepeatTargeted', 'RepeatTypesFrom'], (s, sa, p) => {
   const sub = nodes(sa.face, p.RepeatSubAbility), run = ref => {
     const host = s.objs[sa.src];
