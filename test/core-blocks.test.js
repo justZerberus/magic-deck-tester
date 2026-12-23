@@ -10728,10 +10728,14 @@ test('AddTurn SkipUntap (Savor the Moment): an extra turn without its untap step
 test("Tap Tapper (Tangle Wire): on each player's upkeep that player taps one of their permanents per fade counter", () => {
   let s = table([{ battlefield: ['Tangle Wire'], library: ['Island'] }, { battlefield: ['Forest', 'Forest', 'Forest', 'Forest', 'Forest', 'Grizzly Bears'], library: ['Island', 'Island'] }], { step: 'end' });
   s.objs[find(s, 'Tangle Wire')].counters = { FADE: 3 };
-  let tapper = null;
-  for (let i = 0; i < 40 && !(s.turn.active === 1 && s.turn.step === 'draw'); i++) {
-    s = s.decision ? answerDefault(s) : pass(s);
-    tapper ??= s.events?.find?.(e => e.type === 'Taps')?.by ?? null;
-  }
+  for (let i = 0; i < 40 && !(s.turn.active === 1 && s.turn.step === 'draw'); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 1 && s.objs[id].tapped).length, 3);
+});
+
+test('countersReceivedThisTurn (Kid Loki): hexproof only for creatures you put +1/+1 counters on this turn', () => {
+  const s = table([{ battlefield: ['Kid Loki', 'Grizzly Bears', 'Memnite'] }, { battlefield: ['Llanowar Elves'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears'), memnite = find(s, 'Memnite'), elves = find(s, 'Llanowar Elves');
+  s.objs[bears].counters = { P1P1: 1 }; s.objs[memnite].counters = { P1P1: 1 }; s.objs[elves].counters = { P1P1: 1 };
+  thisTurn(s).counters = [[bears, 'P1P1', 1, 0], [memnite, 'P1P1', 1, 1], [elves, 'P1P1', 1, 0]];
+  assert.deepEqual([bears, memnite].map(id => hasKw(ch(s, s.objs[id]), 'Hexproof')), [true, false], 'an opponent put the counter on Memnite');
 });
