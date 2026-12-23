@@ -9083,3 +9083,16 @@ test('Radiance: Cleansing Beam hits the target and each other creature sharing a
   t = drain(answer(t, [find(t, 'Savannah Lions')]));
   assert.deepEqual(['Savannah Lions', 'Elite Vanguard', 'Raging Goblin', 'Grizzly Bears'].map(n => ch(t, t.objs[find(t, n)]).p), [4, 4, 1, 2]);
 });
+
+test('FirstTime counted per trigger: Erdwal Illuminator adds one Clue only on the first investigation; Tale of Katara and Toph per creature', () => {
+  let s = table([{ hand: ['Thraben Inspector', 'Thraben Inspector'], battlefield: ['Erdwal Illuminator', 'Plains', 'Plains'] }, {}], { step: 'main1' });
+  const clues = () => s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Clue').length;
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Thraben Inspector', 'hand') }));
+  assert.equal(clues(), 2, 'first investigation + one more (the second one does not trigger again)');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Thraben Inspector', 'hand') }));
+  assert.equal(clues(), 3);
+  let u = table([{ battlefield: ['Tale of Katara and Toph', 'Grizzly Bears', 'Llanowar Elves'] }, {}], { step: 'main1' });
+  while (u.decision?.ask.kind !== 'attackers') u = u.decision ? answerDefault(u) : pass(u);
+  u = drain(answer(u, [{ id: find(u, 'Grizzly Bears'), target: 'p1' }]));
+  assert.deepEqual([u.objs[find(u, 'Grizzly Bears')].counters?.P1P1, u.objs[find(u, 'Llanowar Elves')].counters?.P1P1], [1, undefined]);
+});

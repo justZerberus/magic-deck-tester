@@ -302,7 +302,10 @@ mode('Exploited', ['ValidCard', 'ValidSource'], 'Exploited', (s, t, ev, ctx) => 
 /** "When you lose control of …" / "whenever an opponent gains control of a permanent from you": ValidOriginalController$ is the player who had it. */
 mode('ChangesController', ['ValidCard', 'ValidOriginalController'], 'ChangesController', (s, t, ev, ctx) =>
   v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.from), t.ValidOriginalController, ctx) ? { Card: [ev.card], OriginalController: [playerRef(ev.from)] } : null);
-mode('Cycled', ['ValidCard'], 'Cycled', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
+const FIRST_BY = { Taps: 'Card', CounterAddedOnce: 'Card', DamageDoneOnce: 'Target', DiscardedAll: '', Surveil: '', Investigated: '', Cycled: '' }; // modes whose FirstTime$ is counted here (the others set ev.first)
+support(...Object.keys(FIRST_BY).map(k => `trig:${k}.FirstTime`));
+mode('Cycled', ['ValidCard', 'ValidPlayer'], 'Cycled', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.ValidPlayer || v(s, playerRef(ev.player), t.ValidPlayer, ctx)) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
+mode('Investigated', ['ValidPlayer'], 'Investigated', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null)); // 701.36
 mode('NewTurn', [], 'NewTurn', () => ({}));
 mode('TurnBegin', ['ValidPlayer'], 'NewTurn', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
 
@@ -468,7 +471,12 @@ function collectNow(s) {
           continue;
         }
         if (!data) continue;
-        if (t.GameActivationLimit) { const k = `${key}`; if ((o.gameTriggered?.[k] || 0) >= +t.GameActivationLimit) continue; (o.gameTriggered ||= {})[k] = (o.gameTriggered[k] || 0) + 1; } // "this ability triggers only once each game"
+        if (t.GameActivationLimit) { if ((o.gameTriggered?.[key] || 0) >= +t.GameActivationLimit) continue; (o.gameTriggered ||= {})[key] = (o.gameTriggered[key] || 0) + 1; } // "this ability triggers only once each game"
+        if (t.FirstTime === 'True' && FIRST_BY[t.Mode] !== undefined) { // "for the first time each turn" (per card for taps, counters, damage; else per trigger); shortcut: counts from when this trigger watched, upgrade with a per-turn event log
+          const k = `${o.id}|${key}|${FIRST_BY[t.Mode] ? data[FIRST_BY[t.Mode]]?.[0] : ''}`, seen = (thisTurn(s).firstTime ||= []);
+          if (seen.includes(k)) continue;
+          seen.push(k);
+        }
         if (t.OneOff === 'True') { if (o.spent?.includes(key)) continue; (o.spent ||= []).push(key); if (o.effect && (o.abilities || o.oneOff)) Object.assign(o, { done: true, until: 'eot' }); } // the effect is used up: its "unless they pay" ability ends with it (Nafs Asp, Quenchable Fire) // "when you next …": triggers only once
         if (t.Static === 'True') { // Forge static trigger: bookkeeping that happens at once, without the stack ("note the spell was cast")
           try { const sa = runtime(s, { src: o.id, ctrl: o.ctrl, def: o.def, face: o.face || 0, ab: t.Execute, data, extraSvars: /^[KG]:/.test(key) ? svars : null, ability: true, remembered: o.remembered }); execute(s, sa, nodes(sa.face, t.Execute)); }

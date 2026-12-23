@@ -508,7 +508,9 @@ effect('Bond', ['Defined', 'ValidCards'], (s, sa, p) => {
     log(s, `${ch(s, s.objs[id]).name} und ${ch(s, s.objs[m]).name} sind gekoppelt`);
   }
 });
-effect('Investigate', ['Num', 'Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p, 'You')) createTokens(s, [{ def: '@c_a_clue_draw', n: amount(s, sa, p.Num ?? 1) }], seat); }); // 701.36a
+effect('Investigate', ['Num', 'Defined'], (s, sa, p) => { // 701.36a; each investigation is an event ("whenever you investigate")
+  for (const seat of affectedPlayers(s, sa, p, 'You')) for (let i = amount(s, sa, p.Num ?? 1); i > 0; i--) { createTokens(s, [{ def: '@c_a_clue_draw', n: 1 }], seat); s.events.push({ type: 'Investigated', player: seat }); }
+});
 
 effect('RemoveFromCombat', ['Defined', 'RememberRemovedFromCombat'], (s, sa, p) => { // 506.4
   for (const id of affectedObjects(s, sa, p, 'Targeted')) if (s.combat && (s.combat.attackers[id] || s.combat.blockers[id])) {
