@@ -10399,3 +10399,22 @@ test('reflect:Sacrificed (Squandered Resources): sacrifice a land for one mana i
   assert.ok(s.players[1].graveyard.some(id => ch(s, s.objs[id]).name === 'Grizzly Bears'), 'countered with the sacrificed Island\'s blue');
   assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 0 && ch(s, s.objs[id]).types.includes('Land')).length, 1);
 });
+
+test("Count LastStateBattlefield (Boss's Chauffeur): enters with one plus the other creatures you control", () => {
+  let s = table([{ hand: ["Boss's Chauffeur"], battlefield: ['Plains', 'Plains', 'Plains', 'Plains', 'Plains', 'Grizzly Bears', 'Memnite'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.objs[find(s, "Boss's Chauffeur")].counters.P1P1, 3);
+});
+
+test("PlayerCount SacrificedThisTurn (The Balrog, Durin's Bane): {1} less for each permanent sacrificed this turn", () => {
+  let s = table([{ hand: ["The Balrog, Durin's Bane"], battlefield: ['Swamp', 'Swamp', 'Swamp', 'Mountain', 'Mountain', 'Viscera Seer', 'Grizzly Bears', 'Memnite'] }, {}], { step: 'main1' });
+  const balrog = find(s, "The Balrog, Durin's Bane", 'hand'), castable = () => legalActions(s, 0).some(a => a.type === 'cast' && a.id === balrog);
+  assert.equal(castable(), false, '7 mana, 5 lands');
+  for (const name of ['Grizzly Bears', 'Memnite']) {
+    s = act(s, 0, legalActions(s, 0).find(a => a.id === find(s, 'Viscera Seer')));
+    if (s.decision) s = answer(s, [find(s, name)]);
+    for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  }
+  assert.equal(castable(), true, 'two sacrificed: 5 mana');
+});
