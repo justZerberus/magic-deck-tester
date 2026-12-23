@@ -132,7 +132,7 @@ let busy = 0;
 let frozen = null;
 export function readOnly(s, fn) {
   if (frozen) return fn();
-  frozen = { s, m: new Map(), ch: new WeakMap() };
+  frozen = { s, m: new Map(), ch: new WeakMap(), bare: new WeakMap() }; // bare: without statics, as seen from inside a static's count (Coat of Arms: n² otherwise)
   try { return fn(); } finally { frozen = null; }
 }
 
@@ -233,7 +233,7 @@ const affectedBy = (s, x) => s.battlefield.filter(id => affects(s, x, id));
 
 /** Layer modifications that apply to o: statics, then resolved effects (s.effects). */
 layers.apply = (s, o, c) => {
-  const memo = !busy && frozen?.s === s ? frozen.ch : null;
+  const memo = frozen?.s === s ? (busy ? frozen.bare : frozen.ch) : null;
   if (memo?.has(o)) return memo.get(o);
   const mods = [];
   if (!busy) {

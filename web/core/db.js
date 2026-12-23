@@ -15,6 +15,7 @@ export function loadForge(cardsText, tokensText = '') {
   db.scripts = indexScripts(cardsText);
   db.tokens = indexTokens(tokensText);
   db.defs.clear();
+  sortedCreatureTypes = null;
   const other = new Set();
   for (const m of `${cardsText}\n${tokensText}`.matchAll(/^Types:(.*)$/gm)) {
     const ws = m[1].trim().split(/\s+/), kindred = ws.some(w => w === 'Creature' || w === 'Kindred' || w === 'Tribal');
@@ -30,7 +31,8 @@ export function loadForge(cardsText, tokensText = '') {
 }
 
 /** Creature types (205.3m), as far as any card or token uses them. */
-export const creatureTypes = () => [...db.creatureTypes].sort();
+let sortedCreatureTypes = null; // built once per loadForge: changelings ask for it on every ch() (Fuzz 96, 3 s per pass); don't change the array
+export const creatureTypes = () => (sortedCreatureTypes ||= [...db.creatureTypes].sort());
 export const isCreatureType = w => db.creatureTypes.has(w);
 /** Land types (205.3i), as far as any card uses them. */
 export const isLandType = w => db.landTypes.has(w) && !db.creatureTypes.has(w);
