@@ -9914,3 +9914,13 @@ test('Mana with ValidTgts$ Player and Chooser$ You (Radiant Lotus): the target p
   }
   assert.deepEqual([chooser, s.players[1].pool.G, s.players[0].pool.G], [0, 3, 0]);
 });
+
+test('Shadow the Hedgehog: a spell you cast with mana from an artifact has split second (valid:ManaFromArtifact)', () => {
+  const run = lands => {
+    let s = table([{ hand: ['Hill Giant'], battlefield: ['Shadow the Hedgehog', ...lands] }, {}], { step: 'main1' });
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Hill Giant', 'hand')));
+    while (s.decision) s = answerDefault(s);
+    return ch(s, s.objs[s.stack.at(-1)]).keywords.includes('Split second');
+  };
+  assert.deepEqual([run(['Sol Ring', 'Mountain', 'Mountain']), run(['Mountain', 'Mountain', 'Mountain', 'Mountain'])], [true, false]);
+});

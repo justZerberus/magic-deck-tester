@@ -563,7 +563,7 @@ function definedOne(s, sa, d) {
 support('valid:blockingValid');
 support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedPlayer', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount', 'count:ReplaceCount.CounterNum', 'count:ReplaceCount.LifeGained', 'count:ReplaceCount.Amount');
 support('valid:cmcM');
-support('valid:ManaFromTreasure', 'valid:ManaFromCard', 'valid:ManaFromCreature'); // ManaFrom<Valid>[_N] in cardProp
+support('valid:ManaFromTreasure', 'valid:ManaFromCard', 'valid:ManaFromCreature', 'valid:ManaFromArtifact'); // ManaFrom<Valid>[_N] in cardProp
 support('count:EnchantedControllerCreatures', ...['ActivePlayer', 'SourceController', 'EnchantedPlayer', 'ImprintedLKI', 'RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'ReplacedNewCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredSpellAbilityTargets', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredCauser', 'TriggeredBlockers', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
