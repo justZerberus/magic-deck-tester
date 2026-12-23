@@ -118,6 +118,7 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
     if (p.RememberSearcher) sa.remembered.push(playerRef(seat));
     // shortcut: "an opponent chooses" (Chooser$ Opponent): the first opponent in turn order, not one the caster picks
     let chooser = p.Chooser ? defined(s, sa, p.Chooser).filter(isPlayerRef).map(seatOf)[0] ?? seat : seat;
+    if (origins.length === 1 && origins[0] === 'library' && playerKeywords(s, chooser).includes('CantSearchLibrary')) { log(s, `${s.players[chooser].name} kann keine Bibliothek durchsuchen`); continue; } // Stranglehold, Mindlock Orb; shortcut: a search with a second origin still searches the library
     if (origins.includes('library')) s.events.push({ type: 'SearchedLibrary', player: chooser, owner: seat }); // 701.23
     const searching = origins.includes('library') ? chooser : null; // "while an opponent is searching their library" (Opposition Agent)
     if (searching != null) chooser = searchController(s, chooser) ?? chooser;
@@ -216,7 +217,7 @@ effect('Discover', ['Num', 'Defined', 'RememberDiscovered'], (s, sa, p) => {
 });
 
 const NO_SEARCH = "Spells and abilities you control can't cause you to search your library.";
-support(`kw:${NO_SEARCH}`);
+support(`kw:${NO_SEARCH}`, 'kw:CantSearchLibrary');
 effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
   'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed', 'Tapped', 'MinTotalCMC', 'ImprintFound', 'OptionalFoundMove', 'OptionalNoDestination', 'Attacking', 'GainControl', 'Optional', 'NoMoveRevealed'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {

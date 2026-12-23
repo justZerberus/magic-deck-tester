@@ -9492,3 +9492,17 @@ test('TimeTravel Amount$: The Tenth Doctor time travels three times (a permanent
   for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (/^Zeitreise/.test(s.decision.ask.prompt) ? (asked++, answer(s, [0])) : answerDefault(s)) : passRound(s);
   assert.deepEqual([asked, s.objs[bears].counters.TIME || 0], [3, 0]);
 });
+
+test('repl:Draw Prevent: with Possessed Portal, players skip their draws', () => {
+  let s = table([{ battlefield: ['Possessed Portal', 'Forest', 'Forest'], library: ['Forest', 'Forest'] }, { library: ['Forest', 'Forest'] }], { step: 'main1', active: 1 });
+  const before = s.players[0].hand.length;
+  for (let i = 0; i < 30 && !(s.turn.active === 0 && s.turn.step === 'main1'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].hand.length, before);
+});
+
+test('CantSearchLibrary: with Mindlock Orb, Rampant Growth finds nothing (the search is not made)', () => {
+  let s = table([{ hand: ['Rampant Growth'], battlefield: ['Mindlock Orb', ...lands('Forest', 2)], library: ['Forest', 'Forest'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Rampant Growth', 'hand') });
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.deepEqual([s.players[0].library.length, s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Forest').length], [2, 2]);
+});
