@@ -27,6 +27,7 @@ export function effect(api, paramNames, fn) {
 // Parameters every effect understands (handled here).
 support('api:*.XMin'); // "X can't be 0" (Katara): the lowest X to announce (game.js chooseX)
 support('api:*.ShowCurrentCard'); // which card a prompt shows: the UI names it anyway
+support('api:*.TargetingPlayer');
 support(...['SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsWithEqualToughness', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsWithSameCardType', 'MaxTotalTargetCMC', 'MaxTotalTargetPower', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription', 'XMax']
   .map(p => `api:*.${p}`));
 
@@ -188,7 +189,8 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
       for (const r of [...v, ...free]) if (out.length < v.length && !out.includes(r) && !together([...out, r])) out.push(r);
       return out;
     };
-    sa.targets[key] = ask(s, { seat, kind: 'choose', prompt: `${srcName(s, sa)}${p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`}${may ? ' – keins: verzichten' : ''}`, options: shown, min: may ? 0 : min, max: Math.min(max, shown.length), target: true, ...(sa.about && { about: sa.about }), harmful: harmful(p),
+    const chooser = p.TargetingPlayer ? defined(s, sa, p.TargetingPlayer).filter(isPlayerRef).map(seatOf)[0] ?? seat : seat; // "that player chooses target …" (Oath of Druids, The Abyss); shortcut: "an opponent" is the first one, upgrade when the controller should name them
+    sa.targets[key] = ask(s, { seat: chooser, kind: 'choose', prompt: `${srcName(s, sa)}${p.TgtPrompt || `Ziel wählen (${p.ValidTgts})`}${may ? ' – keins: verzichten' : ''}`, options: shown, min: may ? 0 : min, max: Math.min(max, shown.length), target: true, ...(sa.about && { about: sa.about }), harmful: harmful(p),
       default: fit(old?.length >= min && old.length <= max ? old : defaultTargets(s, sa, p, ok.length >= min ? ok : free, min)),
       validate: v => together(v) || (payable && !payable(v) ? 'Mit diesem Ziel sind die Kosten nicht bezahlbar' : null) });
     if (may && !sa.targets[key].length) { sa.declined = true; break; }

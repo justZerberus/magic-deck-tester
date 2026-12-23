@@ -6,10 +6,10 @@ import { supported } from './registry.js';
 
 // Parameters that only feed texts, prompts or Forge's AI: they never change what happens.
 const IGNORE = /^(?:AddSVar|AddSVars|SpellDescription|TriggerDescription|StackDescription|Description|TgtPrompt|IsCurse|Secondary|Image|SacMessage|ListTitle|Separator|ShowChoice|ChoiceTitle|AITgts|AILogic|AIPreference|Activation|PumpZone|sVars)$|Desc(?:ription)?$|Prompt$|Title$|Message$|^AI/;
-const VALID = /^Valid(?!Mode$|Zone$|CounterType$|AttackersAmount$|AmountEach$|Destination$|Result$)|^Affected$|Present$|^ChangeType$|^SacValid$|^Choices$|^ChangeValid$|^RestrictValid$|^DiscardValid$|^TargetsValid$|^RevealValid$|^AllValid$|^(AttackedTarget|RevealAllValid|TargetValidTargeting|RepeatCards|Activator|Caster|Attacked|AttackingPlayer|TargetingPlayer|CardChoices|RememberAll|CopyForEachCanTarget)$/;
+const VALID = /^Valid(?!Mode$|Zone$|CounterType$|AttackersAmount$|AmountEach$|Destination$|Result$)|^Affected$|Present$|^ChangeType$|^SacValid$|^Choices$|^ChangeValid$|^RestrictValid$|^DiscardValid$|^TargetsValid$|^RevealValid$|^AllValid$|^(AttackedTarget|RevealAllValid|TargetValidTargeting|RepeatCards|Activator|Caster|Attacked|AttackingPlayer|CardChoices|RememberAll|CopyForEachCanTarget)$/;
 // Parameters whose value the engine reads with defined() (eval.js): players or objects named like "TargetedController".
 // DefinedName is a card name ("a Mutavault token"), not a defined object.
-const DEFINED = /Defined(?!KW$|Name$)|^(?:RememberObjects|UnlessPayer|TokenOwner|OptionalDecider|Chooser|RepeatPlayers|Controller|DamageSource|NewController|Object|AlternativeDecider|CloneTarget|StartingWith|ImprintCards|ForgetObjects)$/;
+const DEFINED = /Defined(?!KW$|Name$)|^(?:RememberObjects|UnlessPayer|TokenOwner|OptionalDecider|Chooser|RepeatPlayers|Controller|DamageSource|NewController|Object|AlternativeDecider|CloneTarget|StartingWith|ImprintCards|ForgetObjects|TargetingPlayer)$/; // TargetingPlayer: a player reference (ability.js chooseTargets)
 const COST = /^(?:Cost|UnlessCost|MayPlayAltManaCost)$/;
 const HEADS = { SP: 'api', AB: 'api', DB: 'api', ST: 'api', Mode: 'trig', Event: 'repl' };
 const CMP = /^([A-Za-z]+?)(EQ|NE|LT|LE|GT|GE)/;

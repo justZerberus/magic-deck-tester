@@ -9051,3 +9051,22 @@ test('GameActivationLimit (Dedicated Dollmaker) and Forecast (Paladin of Prahv: 
   const u = table([{ hand: ['Paladin of Prahv'], battlefield: [...lands('Plains', 4)] }, {}], { step: 'main1' });
   assert.ok(!legalActions(u, 0).some(a => a.type === 'activate' && a.id === find(u, 'Paladin of Prahv', 'hand')), 'not in the main phase');
 });
+
+test('TargetingPlayer and player comparisons: Oath of Druids — the upkeep player targets an opponent with more creatures, then may dig for a creature', () => {
+  let s = table([{ battlefield: ['Oath of Druids'], library: ['Forest', 'Island', 'Hill Giant', 'Plains'] }, { battlefield: ['Grizzly Bears'] }], { step: 'untap' });
+  for (let i = 0; i < 8 && s.turn.step !== 'draw'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Hill Giant' && s.objs[id].ctrl === 0), 'P1 has fewer creatures: dig');
+  assert.deepEqual(s.players[0].graveyard.map(id => ch(s, s.objs[id]).name), ['Forest', 'Island']);
+  let t = table([{ battlefield: ['Oath of Druids', 'Grizzly Bears'], library: ['Forest', 'Hill Giant'] }, { battlefield: ['Grizzly Bears'] }], { step: 'untap' });
+  for (let i = 0; i < 8 && t.turn.step !== 'draw'; i++) t = t.decision ? answerDefault(t) : pass(t);
+  assert.equal(t.players[0].graveyard.length, 0, 'equal creatures: no legal target, nothing happens');
+});
+
+test('TargetingPlayer: in The Abyss the upkeep player picks which of their creatures is destroyed', () => {
+  let s = table([{ battlefield: ['The Abyss'] }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }], { step: 'untap', active: 1 });
+  for (let i = 0; i < 8 && s.decision?.ask.kind !== 'choose'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.decision.seat, 1);
+  s = answer(s, [find(s, 'Hill Giant')]);
+  for (let i = 0; i < 8 && s.turn.step !== 'draw'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.players[1].graveyard.map(id => ch(s, s.objs[id]).name), ['Hill Giant']);
+});
