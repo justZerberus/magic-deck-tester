@@ -8873,3 +8873,13 @@ test('trigger params: Taps.ValidPlayer (Hylda), CounterAddedOnce.ValidPlayer (Ae
   for (let i = 0; i < 4 && !u.stack.some(id => u.objs[id].src === find(u, 'Hylda of the Icy Crown')); i++) u = u.decision ? answerDefault(u) : passRound(u);
   assert.ok(u.stack.some(id => u.objs[id].src === find(u, 'Hylda of the Icy Crown')), 'tapping an opposing creature triggers Hylda');
 });
+
+test('trigger CheckOnTriggeredCard: Rushing-Tide Zubera draws only if 4+ damage was dealt to it this turn', () => {
+  const run = dmg => {
+    let s = table([{ hand: [dmg], battlefield: [...lands('Mountain', 3), 'Rushing-Tide Zubera'], library: ['Forest', 'Forest', 'Forest', 'Forest'] }, {}], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, dmg, 'hand') });
+    for (let i = 0; i < 4 && s.decision; i++) s = s.decision.ask.kind === 'choose' ? answer(s, [find(s, 'Rushing-Tide Zubera')]) : answerDefault(s);
+    return drain(s).players[0].hand.length;
+  };
+  assert.deepEqual([run('Lightning Bolt'), run('Flame Slash')], [0, 3]); // dies to 3 damage: no draw; to 4: draw three
+});

@@ -42,7 +42,7 @@ export function emit(s, ev) { s.events.push(ev); }
 // --- trigger modes -----------------------------------------------------------------------------------------------
 // match(s, t, ev, ctx) -> data for the triggered ability (Forge's Triggered… objects) or null.
 const MODES = {};
-const COMMON = ['Execute', 'TriggerZones', 'OptionalDecider', 'CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone',
+const COMMON = ['Execute', 'TriggerZones', 'OptionalDecider', 'CheckOnTriggeredCard', 'CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone',
   'NoResolvingCheck', 'Secondary', 'Static', 'TriggerController', 'ActivationLimit', 'ResolvedLimit', 'NotThisAbility', 'OneOff'];
 function mode(name, params, event, match) {
   MODES[name] = { event, match };
