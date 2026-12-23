@@ -10693,3 +10693,22 @@ test('card-group functions: ExiledWith$DifferentCardManaCost (Azor\'s Gateway), 
   s.objs[bears].counters = { P1P1: 2 };
   assert.equal(amount(s, { ...sa, trig: { Attacker: [bears] } }, 'TriggeredAttacker$CardCounters.P1P1'), 2);
 });
+
+test('Count$CrewSize (Luxurious Locomotive) and CastWithFlash Phases (Final-Word Phantom)', () => {
+  let s = table([{ battlefield: ['Luxurious Locomotive', 'Grizzly Bears', 'Memnite'] }, {}, {}], { step: 'main1' });
+  const loco = find(s, 'Luxurious Locomotive');
+  s = act(s, 0, legalActions(s, 0).find(a => a.id === loco && a.type === 'activate'));
+  s = answer(s, [find(s, 'Grizzly Bears'), find(s, 'Memnite')]);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: loco, target: 'p1' }]);
+  for (let i = 0; i < 10 && s.turn.step === 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.battlefield.filter(id => s.objs[id].token).length, 2, 'two creatures crewed it');
+  let t = table([{ hand: ['Grizzly Bears'], battlefield: ['Final-Word Phantom', 'Forest', 'Forest'] }, {}], { step: 'main1', active: 1 });
+  const can = () => legalActions(t, 0).some(a => a.type === 'cast');
+  t = pass(t);
+  assert.equal(can(), false, "opponent's main phase");
+  for (let i = 0; i < 20 && t.turn.step !== 'end'; i++) t = pass(t);
+  if (t.turn.priority !== 0) t = pass(t);
+  assert.equal(can(), true, "opponent's end step");
+});
