@@ -153,6 +153,10 @@ const PROPS = {
   MonoColor: (s, o, c) => c.colors.length === 1,
   MultiColor: (s, o, c) => c.colors.length > 1,
   Colorless: (s, o, c) => c.colors.length === 0,
+  AllColors: (s, o, c) => c.colors.length === 5, // "if it's all colors" (105.1)
+  DoubleFaced: (s, o) => ['DoubleFaced', 'Modal'].includes(def(o.def)?.mode), // 712.1: transforming and modal double-faced cards
+  Transformed: (s, o) => def(o.def)?.mode === 'DoubleFaced' && o.face === 1, // 712.8e: its back face up
+  greatestRememberedCMC: (s, o, c, sa) => { const r = (sa.remembered || []).map(x => obj(s, x)).filter(Boolean); return r.some(x => String(x.id) === String(o.id)) && c.cmc === Math.max(...r.map(x => view(s, x).cmc)); }, // "the remembered card with the greatest mana value"
   nonColorless: (s, o, c) => c.colors.length > 0,
   offspring: (s, o) => !!o.offspring, // 702.175a: its offspring cost was paid
   Bargain: (s, o) => !!o.bargained, // "Spell.Bargain": a spell that is bargained (702.166b)
@@ -211,7 +215,7 @@ function controllers(s, sa, d) {
 for (const [n, c] of Object.entries(COLORS)) { PROPS[n] = PROPS[`${n}Source`] = (s, o, cc) => cc.colors.includes(c); PROPS[`non${n}`] = (s, o, cc) => !cc.colors.includes(c); }
 const KW = ['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender', 'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Suspend',
   'Flanking', 'Shadow', 'Toxic', 'Infect', 'Cycling', 'TypeCycling', 'Flashback', 'Morph', 'Megamorph', 'Kicker', 'Multikicker', 'Fear', 'Intimidate', 'Horsemanship', 'Prowess', 'Ward',
-  'Changeling', 'Undying', 'Persist', 'Wither', 'Decayed', 'Bushido', 'Exalted', 'Convoke', 'Cascade', 'Storm', 'Rampage', 'Partner', 'Unearth', 'Escape', 'Disguise', 'Mutate', 'Ninjutsu', 'Bestow'];
+  'Changeling', 'Undying', 'Persist', 'Wither', 'Decayed', 'Bushido', 'Exalted', 'Convoke', 'Cascade', 'Storm', 'Rampage', 'Partner', 'Unearth', 'Escape', 'Disguise', 'Mutate', 'Ninjutsu', 'Bestow', 'Disturb', 'Freerunning'];
 for (const k of KW) { const n = k.replace(' ', ''); PROPS[`with${n}`] = PROPS[`hasKeyword${n}`] = (s, o, c) => hasKw(c, k); PROPS[`without${n}`] = (s, o, c) => !hasKw(c, k); }
 for (const w of ['First', 'Double']) { PROPS[`with${w}`] = (s, o, c, sa, arg) => hasKw(c, `${w} ${arg}`); PROPS[`without${w}`] = (s, o, c, sa, arg) => !hasKw(c, `${w} ${arg}`); } // "withFirst Strike"
 
@@ -257,6 +261,8 @@ function cardProp(s, o, c, sa, p) {
   else if (/^numColors(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.colors.length, p.slice(9)); // "that's exactly two colors"
   else if (/^cmcM2[01]$/.test(p)) r = (c.cmc || 0) % 2 === +p.at(-1); // "even/odd mana value" (Forge M2: modulo 2)
   else if (/^ChosenMode/.test(p)) r = o.chosen?.mode === p.slice(10); // GenericChoice SetChosenMode$
+  else if (/^totalPT_(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, (c.p ?? 0) + (c.t ?? 0), p.slice(8)); // "total power and toughness 5 or less"
+  else if (/^SharesCMCWith( .+)?$/.test(p)) { const ref = p.slice(14); r = (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).cmc === c.cmc); } // the same mana value as that card
   else if (/^power(EQ|NE|LT|LE|GT|GE)toughness$/.test(p)) r = CMP[p.slice(5, 7)](c.p ?? 0, c.t ?? 0); // "powerLTtoughness"
   else if (/^(power|toughness)(EQ|NE|LT|LE|GT|GE)base(Power|Toughness)$/.test(p)) { const k = p[0] === 'p' ? 5 : 9; r = CMP[p.slice(k, k + 2)](c[p[0]] ?? 0, (p.endsWith('Power') ? c.baseP : c.baseT) ?? 0); } // "power greater than its base power" (Baird, Argivian Recruiter; 208.4b)
   else if (/^power(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.p ?? 0, p.slice(5));
@@ -923,7 +929,7 @@ support(...VALID_FNS.map(f => `count:Valid$${f}`), 'count:Sacrificed.CardPower',
   'count:CardsInYourHand', 'count:LeftGraveyardThisTurn', 'trig:LifeGained.FirstTime', 'count:ChosenNumber', 'count:ChosenSize', 'count:InYourHand', 'count:YourLifeTotal', 'count:RememberedSize', 'count:CardPower', 'count:CardToughness', 'count:CardManaCost',
   ...['CardPower', 'CardToughness', 'CardManaCost'].flatMap(w => [`count:Targeted.${w}`, `count:ParentTargeted.${w}`, `count:Remembered.${w}`]), 'count:Remembered.Amount', 'count:Remembered.Valid', 'count:RememberedLKI.Valid', 'count:NonCombatDamageThisTurn', 'count:Domain', 'count:AttackersDeclared', 'count:ThisTurnEntered', 'count:Morbid', 'count:Party', 'valid:DamagedBy', ...PLAYER_DAMAGE.map(p => `valid:${p}`), 'valid:OppNonTriggeredTarget');
 support(...['greatestPower', 'leastPower', 'leastToughness'].flatMap(x => ['', 'You', 'Remembered', 'Targeted', 'Opponent', 'TriggeredPlayer', 'TriggeredDefendingPlayer', 'CardController'].map(d => `valid:${x}${d && `ControlledBy${d}`}`)));
-support(...['Targeted', 'TriggeredAttacker', 'TriggeredCard', 'Remembered', 'Imprinted', 'ParentTarget'].map(d => `valid:NotDefined${d}`), 'valid:sharesCreatureTypeWith', 'valid:sharesControllerWith', 'valid:sharesCardTypeWith', 'valid:sharesPermanentTypeWith', 'valid:hasAbility', 'valid:Blood', 'valid:sharesColorWith', 'valid:SharesColorWith', 'valid:sameName', 'valid:TargetedCard', 'valid:Targeted', 'valid:Remembered', 'valid:Triggered', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget', 'TriggeredDefender'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:MostProminentColor', 'valid:numColors#cmp', 'valid:IsCorrupted', 'count:PlayerCountOpponents.HasPropertyIsCorrupted', 'valid:power#cmp', 'valid:toughness#cmp', 'valid:basePower#cmp', 'valid:baseToughness#cmp',
+support(...['Targeted', 'TriggeredAttacker', 'TriggeredCard', 'Remembered', 'Imprinted', 'ParentTarget'].map(d => `valid:NotDefined${d}`), 'valid:sharesCreatureTypeWith', 'valid:sharesControllerWith', 'valid:sharesCardTypeWith', 'valid:sharesPermanentTypeWith', 'valid:hasAbility', 'valid:Blood', 'valid:sharesColorWith', 'valid:SharesColorWith', 'valid:sameName', 'valid:TargetedCard', 'valid:Targeted', 'valid:Remembered', 'valid:Triggered', ...['TriggeredAttacker', 'TriggeredCard', 'TriggeredBlocker', 'TriggeredTarget', 'TriggeredDefender'].map(d => `valid:${d}`), 'valid:counters', 'valid:Type', 'valid:Color', 'valid:nonType', 'cmc#cmp', 'power#cmp', 'toughness#cmp', 'valid:cmc#cmp', 'valid:MostProminentColor', 'valid:totalPT', 'valid:SharesCMCWith', 'valid:numColors#cmp', 'valid:IsCorrupted', 'count:PlayerCountOpponents.HasPropertyIsCorrupted', 'valid:power#cmp', 'valid:toughness#cmp', 'valid:basePower#cmp', 'valid:baseToughness#cmp',
   ...Object.keys(PROPS).filter(p => PROPS[p]).map(p => `valid:${p}`), 'valid:ThisTurnEntered', 'valid:ThisTurnEnteredFrom', 'defined:Imprinted', 'defined:ExiledWith', 'defined:AttachedBy',
   ...['', 'All', 'Graveyard', 'Hand', 'Library', 'Exile', 'Stack'].map(z => `defined:Valid${z}`), ...Array.from({ length: 21 }, (_, n) => `count:Number.${n}`), ...['Active', 'IsRemembered', 'Chosen', 'EnchantedBy', 'isMonarch', 'IsPoisoned', 'TargetedPlayerOwn'].map(p => `valid:${p}`), 'count:Monarch');
 

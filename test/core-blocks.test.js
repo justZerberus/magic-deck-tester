@@ -9310,3 +9310,14 @@ test('TargetedController$Counters: counts the poison counters of the targeted cr
   const sa = { ctrl: 0, svars: {}, src: null, targets: { root: [find(s, 'Grizzly Bears')] }, cur: 'root', targetsFor: () => [find(s, 'Grizzly Bears')] };
   assert.equal(amount(s, sa, 'TargetedController$Counters.Poison'), 4);
 });
+
+test('small card properties: totalPT, SharesCMCWith, DoubleFaced, Transformed, AllColors', () => {
+  const s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant', 'Delver of Secrets', 'Llanowar Elves'] }, {}], { step: 'main1' });
+  const [bears, giant, delver, elves] = ['Grizzly Bears', 'Hill Giant', 'Delver of Secrets', 'Llanowar Elves'].map(n => find(s, n));
+  const sa = { ctrl: 0, svars: {}, src: elves };
+  const v = (id, x) => valid(s, id, x, sa);
+  assert.deepEqual([v(bears, 'Creature.totalPT_LE4'), v(giant, 'Creature.totalPT_LE4'), v(bears, 'Card.SharesCMCWith Self'), v(elves, 'Card.SharesCMCWith Self')], [true, false, false, true]);
+  assert.deepEqual([v(delver, 'Card.DoubleFaced'), v(bears, 'Card.DoubleFaced'), v(delver, 'Permanent.Transformed')], [true, false, false]);
+  s.objs[delver].face = 1;
+  assert.deepEqual([v(delver, 'Permanent.Transformed'), v(bears, 'Card.AllColors')], [true, false]);
+});
