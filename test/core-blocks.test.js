@@ -9233,3 +9233,13 @@ test('turn counts: LeftBattlefieldThisTurn, CountersRemovedThisTurn (paid energy
   s.players[1].drawn = 2;
   assert.equal(amount(s, sa, 'PlayerCountOpponents$HighestCardsDrawn'), 2);
 });
+
+test('small properties: IsCorrupted, equalPT, Count$CardNumColors, Remembered$GreatestCardManaCost, TargetedPlayer$ValidGraveyard', () => {
+  const s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves', 'Kitchen Finks'] }, { graveyard: ['Grizzly Bears', 'Shivan Dragon', 'Forest'] }], { step: 'main1' });
+  s.players[1].poison = 3;
+  const sa = { ctrl: 0, svars: {}, src: find(s, 'Kitchen Finks'), remembered: [find(s, 'Hill Giant'), find(s, 'Llanowar Elves')], targetsFor: () => ['p1'] };
+  assert.deepEqual([valid(s, 'p1', 'Opponent.IsCorrupted', sa), valid(s, 'p0', 'Player.IsCorrupted', sa)], [true, false]);
+  assert.deepEqual(['Grizzly Bears', 'Hill Giant', 'Llanowar Elves'].map(n => valid(s, find(s, n), 'Creature.equalPT', sa)), [true, true, true]);
+  assert.equal(valid(s, find(s, 'Kitchen Finks'), 'Creature.equalPT', sa), false);
+  assert.deepEqual([amount(s, sa, 'Count$CardNumColors'), amount(s, sa, 'Remembered$GreatestCardManaCost'), amount(s, sa, 'TargetedPlayer$ValidGraveyard Creature.YouOwn')], [2, 4, 2]);
+});
