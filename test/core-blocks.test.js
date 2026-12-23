@@ -9465,3 +9465,20 @@ test('Counter DestroyPermanent: Green Slime (flash) counters the Rod of Ruin abi
   assert.equal(s.players[0].life, 40, 'the ability was countered');
   assert.ok(s.players[1].graveyard.some(id => ch(s, s.objs[id]).name === 'Rod of Ruin'));
 });
+
+test('Poisonous (702.70a): a Sliver with poisonous 1 from Virulent Sliver gives a poison counter with combat damage', () => {
+  let s = table([{ battlefield: ['Virulent Sliver'] }, {}], { step: 'main1' });
+  const id = find(s, 'Virulent Sliver');
+  s.objs[id].sick = false;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id, target: 'p1' }]);
+  for (let i = 0; i < 20 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([s.players[1].life, s.players[1].poison], [39, 1]);
+});
+
+test('ThisTargetedPlayer$: Rush of Dread makes the target opponent lose half their life, rounded up', () => {
+  const s = table([{}, {}], { step: 'main1' });
+  s.players[1].life = 7;
+  const sa = { ctrl: 0, svars: {}, src: null, targets: { DBLoseLife: ['p1'] }, cur: 'DBLoseLife' };
+  assert.equal(amount(s, sa, 'ThisTargetedPlayer$LifeTotal/HalfUp'), 4);
+});
