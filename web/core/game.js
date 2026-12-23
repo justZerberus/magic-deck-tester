@@ -1214,7 +1214,17 @@ function resolveTop(s) {
   const root = so.trigger && paramsOf(sa.face, so.ab);
   if (root?.AB && root.Cost) { // a triggered ability with a cost: "you may pay …; if you do, …" (603.5 + 117.12)
     let parts = parseCost(root.Cost).map(x => ({ ...x, trig: sa.trig })); // "Sac<1/Card.TriggeredSources>"
-    if (manaOf(parts).includes('X')) { // "you may pay any amount of {R}" (Leyline Tyrant: XColor$): X is chosen as the cost is paid (601.2f via 603.5)
+    const times = root.Announce && parts.find(x => x.kind === 'Mana' && String(x.n).endsWith(`\\${root.Announce}`));
+    if (times) { // "you may pay {1}{W} any number of times" (Intrepid Adversary): Mana<1 W\NumTimes>, the count is the announced SVar
+      const unit = parseCost(String(times.n).split('\\')[0])[0]?.syms || [], withN = n => parts.flatMap(x => (x === times ? (n ? [{ kind: 'mana', syms: Array(n).fill(unit).flat() }] : []) : [x]));
+      let max = 0;
+      while (max < 20 && canPay(s, so.ctrl, withN(max + 1), so.src)) max++;
+      const n = ask(s, { seat: so.ctrl, kind: 'number', prompt: `${so.name}: wie oft {${unit.join('}{')}} bezahlen?`, min: 0, max: root.AnnounceMax ? Math.min(max, +root.AnnounceMax) : max, default: root.AnnounceMax ? Math.min(max, +root.AnnounceMax) : max });
+      sa.svars = { ...sa.svars, [root.Announce]: String(n) };
+      if (!n) { removeAbility(); return; }
+      payCost(s, so.ctrl, withN(n), { src: so.src, x: 0, label: so.name, sa });
+      parts = null;
+    } else if (manaOf(parts).includes('X')) { // "you may pay any amount of {R}" (Leyline Tyrant: XColor$): X is chosen as the cost is paid (601.2f via 603.5)
       const withN = n => parts.map(x => (x.kind === 'mana' ? { ...x, syms: x.syms.flatMap(c => (c === 'X' ? Array(n).fill(root.XColor || '1') : [c])) } : x));
       let max = 0;
       while (max < 40 && canPay(s, so.ctrl, withN(max + 1), so.src)) max++;
@@ -1224,8 +1234,8 @@ function resolveTop(s) {
       const max = xMax(s, so.ctrl, parts, so.src);
       sa.x = so.x = ask(s, { seat: so.ctrl, kind: 'number', prompt: `${so.name}: X wählen${root.XAnnounceTitle ? ` (${root.XAnnounceTitle})` : ''}`, min: 0, max, default: max });
     }
-    if (!canPay(s, so.ctrl, parts, so.src) || (!/^Mandatory\b/.test(root.Cost) && !ask(s, { seat: so.ctrl, kind: 'yesno', prompt: `${so.name}: ${root.Cost} bezahlen? (${root.SpellDescription || apiOf(root)})`, default: true }))) { removeAbility(); return; } // Mandatory: "sacrifice it. If you do, …" (Dark Depths)
-    payCost(s, so.ctrl, parts, { src: so.src, x: 0, label: so.name, sa });
+    if (parts && (!canPay(s, so.ctrl, parts, so.src) || (!/^Mandatory\b/.test(root.Cost) && !ask(s, { seat: so.ctrl, kind: 'yesno', prompt: `${so.name}: ${root.Cost} bezahlen? (${root.SpellDescription || apiOf(root)})`, default: true })))) { removeAbility(); return; } // Mandatory: "sacrifice it. If you do, …" (Dark Depths)
+    if (parts) payCost(s, so.ctrl, parts, { src: so.src, x: 0, label: so.name, sa });
   }
   if (so.ability) { const r = thisTurn(s).resolved, k = `${so.src}:${so.ab}`; r[k] = (r[k] || 0) + 1; }
   if (!so.ability && so.promised != null && face.svars.GiftAbility) execute(s, sa, nodes(face, 'GiftAbility')); // 702.174j: the gift first

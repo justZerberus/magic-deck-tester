@@ -8951,3 +8951,13 @@ test('costs PutCardToLibFromHand (Leashling) and PutCardToLibFromGrave as an unl
   for (let i = 0; i < 6 && t.turn.step !== 'draw'; i++) t = t.decision ? answerDefault(t) : pass(t);
   assert.deepEqual([t.objs[find(t, 'Anurid Scavenger')]?.zone, ch(t, t.objs[t.players[0].library.at(-1)]).name], ['battlefield', 'Grizzly Bears']); // the bot pays: Bears to the bottom
 });
+
+test('ImmediateTrigger Announce NumTimes: Intrepid Adversary pays {1}{W} any number of times for valor counters', () => {
+  let s = table([{ hand: ['Intrepid Adversary'], battlefield: [...lands('Plains', 6), 'Grizzly Bears'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Intrepid Adversary', 'hand') });
+  for (let i = 0; i < 8 && s.decision?.ask.kind !== 'number'; i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.decision.ask.max, 2, '6 Plains: 2 for the spell, then {1}{W} twice');
+  s = drain(answer(s, 2));
+  const ia = find(s, 'Intrepid Adversary');
+  assert.deepEqual([s.objs[ia].counters.VALOR, ch(s, s.objs[find(s, 'Grizzly Bears')]).p], [2, 4]);
+});
