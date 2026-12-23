@@ -8631,6 +8631,7 @@ test('702.140 Mutate: Gemrazer mutates onto Grizzly Bears (on top), destroys an 
   s = drain(act(s, 0, opt));
   const o = s.objs[gb], c = ch(s, o);
   assert.deepEqual([o.merged.length, c.name, c.p, hasKw(c, 'Trample'), s.battlefield.some(id => ch(s, s.objs[id]).name === 'Sol Ring')], [2, 'Gemrazer', 4, true, false]);
+  assert.deepEqual(invariants(s), []); // both cards still exist (Fuzz 102)
   destroy(s, gb); s = drain(s);
   assert.deepEqual(s.players[0].graveyard.map(id => ch(s, s.objs[id]).name).sort(), ['Gemrazer', 'Grizzly Bears']);
 });
@@ -8763,4 +8764,19 @@ test('Effect ExileOnMoved Exile: Abbot of Keral Keep lets you play the exiled ca
   assert.ok(cast, 'playable from exile');
   s = drain(act(s, 0, cast));
   assert.deepEqual([s.battlefield.some(id => ch(s, s.objs[id]).name === 'Grizzly Bears'), s.command.length], [true, 0]);
+});
+
+test('701.59a: Incinerator of the Guilty collects evidence X (X announced; 0 exiles nothing, Fuzz 102)', () => {
+  const run = x => {
+    let s = table([{ battlefield: ['Incinerator of the Guilty'], graveyard: ['Grizzly Bears'] }, { battlefield: ['Llanowar Elves'] }], { step: 'main1' });
+    const inc = find(s, 'Incinerator of the Guilty');
+    for (let i = 0; i < 10 && s.decision?.ask.kind !== 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: inc, target: 'p1' }]);
+    for (let i = 0; i < 30 && s.decision?.ask.kind !== 'number'; i++) s = s.decision ? answerDefault(s) : passRound(s);
+    s = answer(s, x);
+    for (let i = 0; i < 6 && s.decision?.ask.kind !== 'choose'; i++) s = s.decision ? answerDefault(s) : passRound(s);
+    s = drain(s.decision ? answer(s, x ? s.decision.ask.default : []) : s); // one card for X = 2: no question
+    return [s.players[0].graveyard.length, s.battlefield.some(id => ch(s, s.objs[id]).name === 'Llanowar Elves')];
+  };
+  assert.deepEqual([run(0), run(2)], [[1, true], [0, false]]);
 });

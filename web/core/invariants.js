@@ -18,7 +18,7 @@ export function invariants(s) {
   // while a decision is pending, the unit is half done: an object can be between zones (e.g. "pay 2 life or it enters tapped")
   if (!s.decision) for (const id of Object.keys(s.objs)) if (!seen.has(+id)) out.push(`Objekt ${id} liegt in keiner Zone`);
   const perCard = {};
-  for (const o of Object.values(s.objs)) for (const card of [o.card, o.melded]) if (card) perCard[card] = (perCard[card] || 0) + 1; // 713.1a: a melded permanent is two cards
+  for (const o of Object.values(s.objs)) for (const card of new Set([o.card, o.melded, ...(o.merged || []).map(x => x.card)])) if (card) perCard[card] = (perCard[card] || 0) + 1; // 713.1a: a melded permanent is two cards; 731.2: a merged one each of its cards
   for (const [card, c] of Object.entries(s.cards)) { // cards are never created or lost; those of a player who left are gone (800.4a)
     const want = s.players[c.owner].lost ? 0 : 1;
     if ((perCard[card] || 0) !== want) out.push(`Karte ${card} gibt es ${perCard[card] || 0}-mal statt ${want}-mal`);

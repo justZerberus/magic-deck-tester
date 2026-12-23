@@ -560,6 +560,7 @@ function xMax(s, seat, parts, src, spell = null) {
   let max = mana.includes('X') ? maxX(poolFor(s, seat, ctx), convertMana(s, seat, ctx, mana), manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx)) : Infinity;
   for (const x of xParts) max = Math.min(max, x.kind === 'PayLife' ? s.players[seat].life : x.kind === 'SubCounter' ? s.objs[src]?.counters?.[x.counter] || 0
     : x.kind === 'PayEnergy' ? s.players[seat].counters?.ENERGY || 0 : COST_WORD[x.kind] ? costChoices(s, seat, x, src).length
+    : x.kind === 'CollectEvidence' ? s.players[seat].graveyard.reduce((n, id) => n + (ch(s, s.objs[id]).cmc || 0), 0) // 701.59a: up to the total mana value there
     : x.kind === 'Waterbend' ? waterbenders(s, seat, src).length + maxX(poolFor(s, seat, ctx), convertMana(s, seat, ctx, ['X']), manaSources(s, seat, [], ctx)) : 0); // shortcut: a creature may count as mana and as a waterbender, the payment checks
   return max === Infinity ? 0 : max;
 }
@@ -1216,6 +1217,9 @@ function resolveTop(s) {
       while (max < 40 && canPay(s, so.ctrl, withN(max + 1), so.src)) max++;
       sa.x = so.x = ask(s, { seat: so.ctrl, kind: 'number', prompt: `${so.name}: X wählen${root.XAnnounceTitle ? ` (${root.XAnnounceTitle})` : ''}`, min: 0, max, default: max });
       parts = withN(sa.x);
+    } else if (hasX(parts)) { // "you may collect evidence X" (Incinerator of the Guilty): X of a cost that isn't mana, read through Count$xPaid
+      const max = xMax(s, so.ctrl, parts, so.src);
+      sa.x = so.x = ask(s, { seat: so.ctrl, kind: 'number', prompt: `${so.name}: X wählen${root.XAnnounceTitle ? ` (${root.XAnnounceTitle})` : ''}`, min: 0, max, default: max });
     }
     if (!canPay(s, so.ctrl, parts, so.src) || (!/^Mandatory\b/.test(root.Cost) && !ask(s, { seat: so.ctrl, kind: 'yesno', prompt: `${so.name}: ${root.Cost} bezahlen? (${root.SpellDescription || apiOf(root)})`, default: true }))) { removeAbility(); return; } // Mandatory: "sacrifice it. If you do, …" (Dark Depths)
     payCost(s, so.ctrl, parts, { src: so.src, x: 0, label: so.name, sa });
@@ -1449,7 +1453,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
       case 'CollectEvidence': { // 701.59a: exile cards with total mana value N or greater from your graveyard
         const opts = costChoices(s, seat, part, src ?? spell), mv = ids => ids.reduce((a, id) => a + ch(s, s.objs[id]).cmc, 0);
         const greedy = [...opts].sort((a, b) => ch(s, s.objs[b]).cmc - ch(s, s.objs[a]).cmc).reduce((acc, id) => (mv(acc) >= n ? acc : [...acc, id]), []);
-        const ids = ask(s, { seat, kind: 'choose', prompt: `${label}: Beweise sammeln ${n} – Karten mit zusammen Manawert ${n} oder mehr ins Exil`, options: opts, min: 1, max: opts.length, default: greedy,
+        const ids = ask(s, { seat, kind: 'choose', prompt: `${label}: Beweise sammeln ${n} – Karten mit zusammen Manawert ${n} oder mehr ins Exil`, options: opts, min: n > 0 ? 1 : 0, max: opts.length, default: greedy, // 701.59a: any number; for 0 none (Fuzz 102)
           validate: v => (mv(v) >= n ? null : `Zusammen mindestens Manawert ${n}`) });
         for (const id of ids) { if (sa) (sa.collected ||= []).push(move(s, id, 'exile')?.id ?? id); }
         break;
