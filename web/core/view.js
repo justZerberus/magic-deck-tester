@@ -42,7 +42,7 @@ function viewOf(s, seat) {
     const printed = o.card != null && s.cards[o.card]?.def; // a clone (707.2) is still its own card: show which card copies what
     const copy = printed && printed !== o.def && o.zone === 'battlefield' ? { is: def(printed)?.name, of: def(o.def)?.name }
       : o.token && o.by ? { token: true, of: def(o.def)?.name, by: def(o.by)?.name } : null; // token copies: of what, made by what (Helm of the Host, Loki)
-    objs[id] = { ...o, ch: chars(s, o), ...(o.hidden && { real: chars(s, { ...o, ...o.hidden }) }), ...(copy && { copy }) };
+    objs[id] = { ...o, ch: chars(s, o), ...(o.hidden && { real: chars(s, { ...o, ...o.hidden }) }), ...(copy && { copy }), ...(o.merged && { mergedNames: o.merged.map(x => def(x.def)?.name) }) }; // 702.140: the cards of a mutated permanent, top first
     if (o.card) cards[o.card] = s.cards[o.card];
   }
   for (const p of s.players) for (const c of p.commanders) cards[c] = s.cards[c]; // commanders are public (903.6); the rest of a deck is not

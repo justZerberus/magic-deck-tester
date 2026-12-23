@@ -8623,3 +8623,44 @@ test("506.5: Bonded Horncrest can't attack or block alone", () => {
   s = answer(s, [{ id: bh, target: 'p1' }, { id: gb, target: 'p1' }]);
   assert.equal(Object.keys(s.combat.attackers).length, 2);
 });
+
+test('702.140 Mutate: Gemrazer mutates onto Grizzly Bears (on top), destroys an artifact; both cards leave together', () => {
+  let s = table([{ hand: ['Gemrazer'], battlefield: ['Grizzly Bears', ...lands('Forest', 3)] }, { battlefield: ['Sol Ring'] }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears'), opt = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Mutate');
+  assert.ok(opt, 'mutate offered');
+  s = drain(act(s, 0, opt));
+  const o = s.objs[gb], c = ch(s, o);
+  assert.deepEqual([o.merged.length, c.name, c.p, hasKw(c, 'Trample'), s.battlefield.some(id => ch(s, s.objs[id]).name === 'Sol Ring')], [2, 'Gemrazer', 4, true, false]);
+  destroy(s, gb); s = drain(s);
+  assert.deepEqual(s.players[0].graveyard.map(id => ch(s, s.objs[id]).name).sort(), ['Gemrazer', 'Grizzly Bears']);
+});
+
+test('903.3c, 704.6d: a commander that mutates under a creature makes it the commander; destroyed, only the commander goes to the command zone', () => {
+  let s = table([{ commander: 'Brokkos, Apex of Forever', battlefield: ['Grizzly Bears', 'Forest', 'Forest', 'Forest', 'Forest', 'Swamp'] }, {}], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears'), opt = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Mutate' && s.objs[a.id]?.zone === 'command');
+  assert.ok(opt, 'mutate from the command zone');
+  s = act(s, 0, opt);
+  for (let i = 0; i < 6 && s.objs[gb] && !s.objs[gb].merged; i++) s = s.decision?.ask.kind === 'mode' ? answer(s, [1]) : s.decision ? answerDefault(s) : passRound(s);
+  const o = s.objs[gb];
+  assert.deepEqual([o.merged.length, ch(s, o).name, valid(s, gb, 'Creature.IsCommander', { ctrl: 0 })], [2, 'Grizzly Bears', true]);
+  destroy(s, gb); s = drain(s);
+  assert.deepEqual([s.command.map(id => ch(s, s.objs[id]).name), s.players[0].graveyard.map(id => ch(s, s.objs[id]).name)], [['Brokkos, Apex of Forever'], ['Grizzly Bears']]);
+});
+
+test('702.140: Brokkos may be cast from the graveyard only with mutate; Count$TimesMutated counts the mutations', () => {
+  let s = table([{ graveyard: ['Brokkos, Apex of Forever'], battlefield: ['Grizzly Bears', 'Forest', 'Forest', 'Forest', 'Forest', 'Swamp'] }, {}], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears'), casts = legalActions(s, 0).filter(a => a.type === 'cast' && s.objs[a.id]?.zone === 'graveyard');
+  assert.deepEqual(casts.map(a => a.alt), ['Mutate']);
+  s = drain(act(s, 0, casts[0]));
+  assert.equal(amount(s, { src: gb, ctrl: 0, svars: { X: 'Count$TimesMutated' } }, 'X'), 1);
+});
+
+test('702.140e: Gemrazer mutated under Grizzly Bears keeps its trample and its "whenever this creature mutates" trigger', () => {
+  let s = table([{ hand: ['Gemrazer'], battlefield: ['Grizzly Bears', ...lands('Forest', 3)] }, { battlefield: ['Sol Ring'] }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Mutate'));
+  for (let i = 0; i < 6 && !s.objs[gb].merged; i++) s = s.decision?.ask.kind === 'mode' ? answer(s, [1]) : s.decision ? answerDefault(s) : passRound(s);
+  s = drain(s);
+  const c = ch(s, s.objs[gb]);
+  assert.deepEqual([c.name, c.p, hasKw(c, 'Trample'), s.battlefield.some(id => ch(s, s.objs[id]).name === 'Sol Ring')], ['Grizzly Bears', 2, true, false]);
+});

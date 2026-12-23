@@ -65,7 +65,8 @@ export function CardView({ v, id, onClick, sel, tag, big, count = 1 }) {
       onClick=${() => { peek(null); onClick?.(id); }} onMouseEnter=${() => peek(src)} onMouseLeave=${() => peek(null)} title=${hoverText(v, o, atts)}>
     ${src ? html`<img src=${src} alt=${c.name} loading="lazy" draggable="false" />`
       : html`<div class="textcard"><b>${c.name}</b><small>${[...c.supertypes, ...c.types].join(' ')}</small><small>${c.text}</small></div>`}
-    ${o.card && v.cards[o.card]?.commander && html`<span class="badge cmdr">♛</span>`}
+    ${(o.merged || [o]).some(x => x.card && v.cards[x.card]?.commander) && html`<span class="badge cmdr">♛</span>`}
+    ${o.mergedNames && html`<span class="badge copy" title=${o.mergedNames.join(' / ')}>🧬 mutiert ×${o.mergedNames.length}</span>`}
     ${count > 1 && html`<span class="badge count">×${count}</span>`}
     ${counters.length > 0 || o.classLevel ? html`<span class="badge counters">${[...(o.classLevel ? [`Stufe ${o.classLevel}`] : []), ...counters.map(([k, n]) => `${n}×${COUNTER_NAMES[k] || k}`)].join(' ')}</span>` : null}
     ${onBf && isCreature(o) && html`<span class="badge pt">${c.p}/${c.t}${o.damage ? ` ✹${o.damage}` : ''}</span>`}

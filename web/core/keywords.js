@@ -13,6 +13,8 @@ export function kwParams(kw) {
   switch (name) {
     case 'Equip': // 702.6a
       return { AB: 'Attach', Cost: args[0], ValidTgts: args[1] || 'Creature.YouCtrl', SorcerySpeed: 'True', Equip: 'True', SpellDescription: `Ausrüsten ${args[0]}` };
+    case 'MutateTarget': // 702.140a; shortcut: "the same owner as this spell" as YouOwn (the caster), upgrade for casting an opponent's card
+      return { SP: 'Mutate', ValidTgts: 'Creature.nonHuman+YouOwn', TgtPrompt: 'Nicht-Mensch-Kreatur, auf die sie mutiert', SpellDescription: 'Mutieren' };
     case 'Enchant': // 702.5a, 303.4a
       return { SP: 'Attach', ValidTgts: args[0] || 'Creature', ...(/inZoneGraveyard/.test(args[0]) && { TgtZone: 'Graveyard' }), SpellDescription: `Verzaubert: ${tail(args) || args[0]}` }; // "enchant creature card in a graveyard"
     case 'Cycling': // 702.29a
@@ -94,6 +96,7 @@ export function kwAltCosts(keywords) {
     if (name === 'Web-slinging') out.push({ alt: 'Web-slinging', cost: `${cost} Return<1/Creature.tapped+YouCtrl/getappte Kreatur>`, label: 'Netzschwingen' }); // 702.188a
     if (name === 'Blitz') out.push({ alt: 'Blitz', cost: k.slice(6), label: 'Blitz' }); // 702.152a
     if (name === 'Bestow') out.push({ alt: 'Bestow', cost, label: 'Göttergabe', ab: 'K:Enchant:Creature' }); // 702.103a: cast as an Aura spell (702.103b)
+    if (name === 'Mutate') out.push({ alt: 'Mutate', cost: k.slice(7), label: 'Mutieren', ab: 'K:MutateTarget' }); // 702.140a: a mutating creature spell with a target
     if (name === 'Harmonize') out.push({ alt: 'Harmonize', cost, zone: 'graveyard', label: 'Harmonisieren' }); // 702.180a
     if (name === 'Prototype') out.push({ alt: 'Prototype', cost, label: 'als Prototyp' }); // 718.3a
     if (name === 'Warp') out.push({ alt: 'Warp', cost, label: 'Warp' }); // 702.185a
@@ -288,7 +291,7 @@ export const exileActionOf = keywords => keywords.map(k => k.split(':')).filter(
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
 // shortcut: Assist (702.132a) lets another player help pay generic mana; nobody is ever asked, so the caster pays all of it (legal, help is optional). Upgrade for team play
-support('kw:Assist', 'kw:Haunt');
+support('kw:Assist', 'kw:Haunt', 'kw:Mutate', 'trig:Mutates', 'trig:Mutates.ValidCard', 'trig:Mutates.Execute', 'trig:Mutates.TriggerZones');
 // shortcut: Companion (702.139) works only from outside the game; decks have no sideboard, so in the deck or as commander it is just the creature. Upgrade with a companion slot in the deck import
 support('kw:Companion');
 support('kw:Start your engines');

@@ -243,6 +243,7 @@ mode('RingTemptsYou', ['ValidCard', 'ValidPlayer'], 'RingTemptsYou', (s, t, ev, 
 mode('Connives', ['ValidCard'], 'Connives', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('Explores', ['ValidCard', 'ValidExplored'], 'Explores', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!t.ValidExplored || (ev.explored != null && v(s, ev.explored, t.ValidExplored, ctx)))
   ? { Card: [ev.card], Explored: ev.explored != null ? [ev.explored] : [], Player: [playerRef(ev.player)] } : null));
+mode('Mutates', ['ValidCard'], 'Mutates', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null)); // 702.140d
 mode('Discarded', ['ValidCard', 'ValidPlayer', 'ValidCause'], 'Discarded', (s, t, ev, ctx) => {
   if (t.ValidCause && (t.ValidCause !== 'SpellAbility.OppCtrl' ? (() => { throw new Error(`ValidCause nicht unterstützt: ${t.ValidCause}`); })() : ev.by == null || ev.by === ctx.ctrl)) return null; // "when a spell or ability an opponent controls causes you to discard this card" (Orvar)
   return v(s, ev.id, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Card: [ev.id], Player: [playerRef(ev.player)] } : null;

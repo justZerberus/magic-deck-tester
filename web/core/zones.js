@@ -23,6 +23,23 @@ export function current(s, id) {
   return s.objs[r] ? r : id;
 }
 
+/**
+ * 702.140c, 731.2: the mutating spell so merges with the permanent t (same object, 731.2c), on top or below.
+ * The top component gives the characteristics; o.merged lists every component, top first: {card, def, face, token}.
+ */
+export function merge(s, so, t, top) {
+  const o = s.objs[t], me = { card: so.card, def: so.def, face: so.face || 0, token: !!so.token };
+  o.merged ||= [{ card: o.card, def: o.def, face: o.face || 0, token: !!o.token }];
+  if (top) { o.merged.unshift(me); Object.assign(o, { card: me.card, def: me.def, face: me.face, token: me.token || undefined }); } // 731.2d: a token only if the top is one
+  else o.merged.push(me);
+  if (!o.token) delete o.token;
+  unlink(s, so);
+  s.lki[so.id] = { ...snapshot(s, so), next: o.id };
+  delete s.objs[so.id];
+  log(s, `${def(so.def)?.name} mutiert ${top ? 'auf' : 'unter'} ${ch(s, o).name}`);
+  s.events.push({ type: 'Mutates', card: o.id, mutator: so.id }); // 702.140d
+}
+
 function unlink(s, o) {
   const list = zoneOf(s, o.zone, o.owner);
   const i = list.indexOf(o.id);
@@ -78,6 +95,7 @@ export function move(s, id, to, opts = {}) {
   if (o.effect) { vanish(s, id); return null; } // an effect leaving the command zone is gone (Forge "exile this effect": Spark Double)
   if (o.zone === 'stack' && (o.alt === 'Flashback' || o.alt === 'Harmonize' || o.alt === 'Jump-start' || o.aftermath) && to !== 'stack') to = 'exile'; // 702.34a, 702.127a, 702.133a
   if (o.zone === 'stack' && o.exileInstead && to === 'graveyard') to = 'exile'; // "if that spell would be put into your graveyard, exile it instead"; shortcut: only as it leaves the stack, not later that turn
+  const asked = to; // 903.9c: only the commander card of a merged permanent goes to the command zone
   // 903.9b: a commander that would go to its owner's hand or library may go to the command zone instead
   if ((to === 'hand' || to === 'library') && isCommander(s, o) && o.zone !== 'command' &&
       ask(s, { seat: o.owner, kind: 'yesno', prompt: `${def(o.def).name} in die Kommandozone statt ${to === 'hand' ? 'auf die Hand' : 'in die Bibliothek'}?`, default: true })) to = 'command';
@@ -121,6 +139,12 @@ export function move(s, id, to, opts = {}) {
   if (to === 'library' && typeof opts.pos === 'number') list.splice(opts.pos, 0, n.id); // "seventh from the top": LibraryPosition$ 6
   else if (to === 'library' && opts.pos !== 'bottom') list.unshift(n.id); // index 0 is the top
   else list.push(n.id); // stack: last is the top
+  if (o.merged && o.zone === 'battlefield') for (const x of o.merged.slice(1)) { // 731.3: each component goes there; tokens cease to exist (111.8); shortcut: the others via exile, as with melded cards
+    if (!x.card) continue;
+    const c = s.cards[x.card], b = newObj(s, { card: x.card, def: c.def, owner: c.owner, ctrl: c.owner, zone: 'exile', face: 0 });
+    s.exile.push(b.id);
+    move(s, b.id, to === 'command' ? asked : to, { pos: opts.pos });
+  }
   if (o.melded && o.zone === 'battlefield') { // 713.8: two cards go there; shortcut: the other one from exile, so "dies" triggers once and "a card is put into a graveyard" twice
     const c = s.cards[o.melded], b = newObj(s, { card: o.melded, def: c.def, owner: c.owner, ctrl: c.owner, zone: 'exile', face: 0 });
     s.exile.push(b.id);

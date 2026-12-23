@@ -1,5 +1,5 @@
 // Primitive game actions used by rules and card effects (701 keyword actions, 120 damage, 119 life).
-import { ch, hasKw, is, newObj, isCommander, log, thisTurn } from './state.js';
+import { ch, hasKw, is, newObj, log, thisTurn } from './state.js';
 import { move, obj, entryCounters, hooks as zoneHooks, removeFromCombat, vanish } from './zones.js';
 import { ask } from './ask.js';
 import { def } from './db.js';
@@ -118,7 +118,8 @@ function dealOne(s, d) {
       if (lost > 0) { p.life -= lost; p.lostLife = (p.lostLife || 0) + lost; s.events.push({ type: 'LifeLost', player: p.seat, amount: lost, first: p.lostLife === lost }); speedUp(s, p.seat); }
     }
     if (combat) addPoison(s, p.seat, sc.keywords.filter(k => k.startsWith('Toxic:')).reduce((a, k) => a + +k.slice(6), 0)); // 702.164c
-    if (combat && src.card && s.cards[src.card]?.commander) p.cmdDamage[src.card] = (p.cmdDamage[src.card] || 0) + n; // 903.10a
+    const cc = combat && commanderCard(s, src);
+    if (cc) p.cmdDamage[cc] = (p.cmdDamage[cc] || 0) + n; // 903.10a
     if (combat && p.monarch && src.ctrl !== p.seat) becomeMonarch(s, src.ctrl); // 724.2; shortcut: right away, not as a triggered ability
     if (combat && p.initiative && src.ctrl !== p.seat) takeInitiative(s, src.ctrl); // 727.2
     log(s, `${sc.name} fügt ${p.name} ${n} Schaden zu`);
@@ -367,7 +368,8 @@ export function counter(s, id, cause = null, to = 'graveyard') {
   return n;
 }
 
-export const commanderCard = (s, o) => isCommander(s, o) ? o.card : null;
+/** The commander card an object represents; 903.3c: a merged permanent with a commander component is that commander. */
+export const commanderCard = (s, o) => [o, ...(o.merged || [])].find(x => x.card && s.cards[x.card]?.commander)?.card ?? null;
 
 // --- day and night (732, 702.145) --------------------------------------------------------------------------------
 /** 732.1: it becomes day or night ("Switch": the other one). */

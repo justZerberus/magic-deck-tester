@@ -3,7 +3,7 @@
 import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTurn, opponents, newObj, probe } from './state.js';
 import { def, forgeCost, cmcOf, colorsOf } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
-import { move, vanish, phaseIn, phaseOut, obj, hooks as zoneHooks } from './zones.js';
+import { move, vanish, phaseIn, phaseOut, obj, merge, hooks as zoneHooks } from './zones.js';
 import { draw, mill, radiation, shuffleLibrary, loseLife, gainLife, dealDamage, playerRef, isPlayerRef, sacrifice, canSacrifice, discard, addCounters, removeCounters, attach, dayNight, setDayTime, tap, untap, venture } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
@@ -441,7 +441,7 @@ function spellCost(s, o, face, ab, from, alt) {
 const permits = (x, alt) => !!x && (x.st.ValidSA ? x.st.ValidSA.split(',').some(v => v === 'Spell' || v === `Spell.${alt}`) : !alt || alt === 'MayPlay');
 function castable(s, seat, o, opt, may) {
   if (opt.alt === 'MayPlay' && !playPermission(s, seat, o.id, may, true)) return false;
-  if (o.zone === 'command') { if (o.owner !== seat || !s.cards[o.card]?.commander || (opt.alt && opt.alt !== 'MayPlay')) return false; } // 903.8
+  if (o.zone === 'command') { if (o.owner !== seat || !s.cards[o.card]?.commander || opt.zone !== 'hand') return false; } // 903.8; 601.2b: alternative costs that aren't tied to a zone (mutate, dash, evoke …)
   else if (!(o.owner === seat && o.zone === opt.zone) && !(opt.zone === 'hand' && permits(playPermission(s, seat, o.id, may), opt.alt))) return false; // 601.3b
   if (!(o.owner === seat && o.zone === opt.zone) && !opt.face) { // ValidAfterStack$ checked on the card already, unless X can change it (Fuzz 95: "creature spells with power 4 or greater")
     const perm = playPermission(s, seat, o.id, may), after = perm?.st.ValidAfterStack;
@@ -1140,6 +1140,15 @@ function resolveTop(s) {
     manual(s, sa, so.ability ? paramsOf(face, so.ab) : null, gapsAt(so, so.face || 0, so.ability ? so.ab : null).flatMap(g => g.missing));
     if (so.ability) removeAbility(); else if (s.objs[id]?.zone === 'stack') move(s, id, 'graveyard'); // 608.2n
     return;
+  }
+  if (so.alt === 'Mutate') { // 702.140b, c
+    const t = sa.targets?.[so.ab]?.[0];
+    if (t != null && checkTargets(s, sa, tree) && s.objs[t]?.zone === 'battlefield') {
+      const [i] = ask(s, { seat: so.ctrl, kind: 'mode', prompt: `${face.name} mutiert: oben oder unten?`, options: [{ i: 0, label: `oben (Werte von ${face.name})` }, { i: 1, label: `unten (Werte von ${ch(s, s.objs[t]).name})` }], min: 1, max: 1, default: [0] });
+      merge(s, so, t, i === 0);
+      return;
+    }
+    so.ab = null; // its target is illegal: it resolves as a creature spell
   }
   if (so.bestowed && !checkTargets(s, sa, tree)) { delete so.bestowed; so.ab = null; } // 702.103e: resolves as a creature spell
   else if (so.alt === 'Overload') overloadTargets(s, sa, tree);

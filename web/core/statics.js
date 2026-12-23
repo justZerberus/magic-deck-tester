@@ -46,6 +46,20 @@ export function modOf(s, sa, p) {
  * 613.1f "has all activated abilities of …" (GainsAbilitiesOf$ in GainsAbilitiesOfZones$, GainsAbilitiesOfDefined$): the printed activated
  * abilities of those cards, each under its own key with that card's svars. shortcut: printed abilities only, not ones they gained themselves
  */
+/** 702.140e: abilities of the components below the top one (their own svars; statics: computeStatics). */
+function mergedMod(o) {
+  const m = { AddKeyword: [], AddAbility: [], AddTrigger: [], AddReplacementEffect: [] };
+  o.merged.slice(1).forEach((x, i) => {
+    const f = def(x.def)?.faces[x.face || 0];
+    if (!f) return;
+    m.AddKeyword.push(...f.keywords);
+    f.abilities.forEach((q, j) => { if (!q.AB) return; const key = `Merged${i}A${j}`; m.AddAbility.push({ key, params: q, svars: { ...f.svars, [key]: Object.entries(q).map(([k, v]) => `${k}$ ${v}`).join(' | ') }, src: o.id }); });
+    f.triggers.forEach((t, j) => m.AddTrigger.push({ key: `G:Merged${i}T${j}`, params: t, svars: f.svars, src: o.id }));
+    f.replacements.forEach((r, j) => m.AddReplacementEffect.push({ key: `R:Merged${i}R${j}`, params: r, svars: f.svars, src: o.id }));
+  });
+  return m;
+}
+
 function gainedAbilities(s, sa, p) {
   const zones = (p.GainsAbilitiesOfZones || 'Battlefield').split(',').map(z => ZONES[z.trim()]);
   const ids = p.GainsAbilitiesOfDefined ? defined(s, sa, p.GainsAbilitiesOfDefined).filter(r => !isPlayerRef(r))
@@ -178,6 +192,12 @@ function computeStatics(s, mode) {
           remembered: o.forgetCounter ? o.remembered?.filter(r => s.objs[r]?.counters?.[o.forgetCounter] > 0) : o.remembered });
         try { if (conditionsHold(s, sa, st)) out.push({ src: o, st, sa }); } catch { /* unsupported condition: inactive */ }
       }
+      if (o.merged && !stripped.has(id)) for (const x of o.merged.slice(1)) for (const st of def(x.def)?.faces[x.face || 0]?.statics || []) { // 702.140e: statics of the lower components, with their svars
+        if (st.Mode !== mode && !st.Mode?.split(',').includes(mode)) continue;
+        if (!['Battlefield', 'All'].includes(st.EffectZone || 'Battlefield')) continue;
+        const sa = runtime(s, { src: id, ctrl: o.ctrl, def: x.def, face: x.face, ability: true, remembered: o.remembered });
+        try { if (conditionsHold(s, sa, st)) out.push({ src: o, st, sa }); } catch { /* unsupported condition: inactive */ }
+      }
     }
     // 613.1f: statics granted by Continuous statics (AddStaticAbility$), with the svars of the granting card; not granted further
     for (const g of (mode === 'Continuous' ? [...out] : activeStatics(s, 'Continuous')).filter(x => x.st.AddStaticAbility && !x.granted)) {
@@ -257,6 +277,7 @@ layers.apply = (s, o, c) => {
   if (kwc.length) mods.push({ ts: o.ts ?? 0, mod: { AddKeyword: kwc } }); // 122.1b: a keyword counter gives the object that keyword
   if (o.impending && o.counters?.TIME > 0) mods.push({ ts: o.ts ?? 0, mod: { RemoveType: ['Creature'] } }); // 702.176a: not a creature while it has a time counter
   if (o.copyMod) mods.push({ ts: -1, mod: o.copyMod }); // 707.9b: part of the copiable values, so before every other effect of its layer
+  if (o.merged?.length > 1) mods.push({ ts: -1, mod: mergedMod(o) }); // 702.140e: a mutated permanent has the abilities of every component (copiable, 731.2a)
   if (o.attachedTo != null && typeof o.attachedTo === 'number' && c.keywords.some(k => k.startsWith('Reconfigure:'))) mods.push({ ts: Infinity, mod: { RemoveType: ['Creature'] } }); // 702.151b
   const r = applyMods(c, mods, o.counters);
   memo?.set(o, r);
