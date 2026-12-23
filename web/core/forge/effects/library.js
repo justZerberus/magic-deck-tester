@@ -9,6 +9,7 @@ import { ask } from '../../ask.js';
 import { enterAttacking } from '../../combat.js';
 import { faceDownKey } from '../../db.js';
 import { ch, is, log } from '../../state.js';
+import { surveilExtra } from '../../statics.js';
 
 const top = (s, seat, n) => s.players[seat].library.slice(0, Math.max(0, n));
 const names = (s, ids) => ids.map(id => ch(s, s.objs[id]).name).join(', ');
@@ -37,7 +38,7 @@ effect('Scry', ['ScryNum', 'Defined', 'Optional'], (s, sa, p) => { // 701.22a
 effect('Surveil', ['Amount', 'Defined', 'RememberMoved'], (s, sa, p) => { // 701.25a
   const n = amount(s, sa, p.Amount ?? 1);
   for (const seat of affectedPlayers(s, sa, p)) {
-    const cards = top(s, seat, n);
+    const cards = top(s, seat, n + surveilExtra(s, seat));
     if (!cards.length) continue;
     const gy = ask(s, { seat, kind: 'choose', prompt: `Überwachen ${n}: welche in den Friedhof?`, options: cards, min: 0, max: cards.length, default: [] });
     place(s, seat, order(s, seat, cards.filter(id => !gy.includes(id)), 'Reihenfolge oben (erste = oberste)'), 'top');

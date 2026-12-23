@@ -159,6 +159,9 @@ support('static:Activations', ...['ValidCard', 'ValidSA', 'ValidPlayer', 'MinLim
 
 /** 500.4: the mana symbols seat doesn't lose as steps and phases end (UnspentMana: Omnath, Electro; no ManaType$: all, Upwelling). */
 const MANA_TYPES = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Colorless: 'C' };
+/** "You may look at an additional two cards each time you surveil" (Enhanced Surveillance). shortcut: Optional$ always taken, looking at more never hurts unless the library is nearly empty */
+export const surveilExtra = (s, seat) => activeStatics(s, 'SurveilNum').filter(({ st, sa }) => !st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa)).reduce((n, { st, sa }) => n + amount(s, sa, st.Num ?? 1), 0);
+support('static:SurveilNum', 'static:SurveilNum.Num', 'static:SurveilNum.ValidPlayer', 'static:SurveilNum.Optional');
 export const keptMana = (s, seat) => new Set(activeStatics(s, 'UnspentMana').filter(({ st, sa }) => !st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa))
   .flatMap(({ st }) => (st.ManaType ? st.ManaType.split(',').map(t => MANA_TYPES[t.trim()]) : Object.values(MANA_TYPES))));
 support('static:UnspentMana', 'static:UnspentMana.ValidPlayer', 'static:UnspentMana.ManaType');

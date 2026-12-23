@@ -9883,3 +9883,10 @@ test('trig:BecomesCrewed (702.122e): Mobilizer Mech becomes crewed when its crew
   for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.target ? answer(s, [copter]) : answerDefault(s)) : passRound(s);
   assert.deepEqual([ch(s, s.objs[mech]).types.includes('Creature'), ch(s, s.objs[copter]).types.includes('Creature')], [true, true]);
 });
+
+test('static:SurveilNum (Enhanced Surveillance): surveil 1 looks at three cards', () => {
+  let s = table([{ hand: ['Consider'], battlefield: ['Enhanced Surveillance', 'Island'], library: ['Forest', 'Plains', 'Swamp', 'Mountain', 'Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Consider', 'hand')));
+  for (let i = 0; i < 10 && !s.decision; i++) s = passRound(s);
+  assert.equal(s.decision.ask.options.length, 3);
+});
