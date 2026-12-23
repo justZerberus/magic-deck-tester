@@ -11105,3 +11105,18 @@ test('NameNotEnchantingEnchantedPlayer (Curse of Misfortunes) and CanBeSacrifice
   assert.deepEqual(ok, ["curse of death's hold"], 'not the name already enchanting that player');
   assert.equal(valid(s, find(s, 'Grizzly Bears'), 'Permanent.CanBeSacrificedBy', sa), true);
 });
+
+test('PlayerCountRememberedController (Faerie Slumber Party): two Faeries per opponent who controlled a returned creature', () => {
+  let s = table([{ hand: ['Faerie Slumber Party'], battlefield: [...Array(6).fill('Island'), 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }, { battlefield: ['Grizzly Bears'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.battlefield.filter(id => s.objs[id].token).length, 4);
+});
+
+test('ReplacedCardLKIController (Ugin\u2019s Nexus): exiled instead, its controller takes an extra turn', () => {
+  let s = table([{ battlefield: ['Ugin\'s Nexus'] }, { hand: ['Shatter'], battlefield: ['Mountain', 'Mountain'] }, {}], { step: 'main1', active: 1 });
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.objs[find(s, 'Ugin\'s Nexus', 'exile')].zone, 'exile');
+  assert.equal((s.extraTurns || []).filter(t => (t.seat ?? t) === 0).length, 1, JSON.stringify(s.extraTurns));
+});
