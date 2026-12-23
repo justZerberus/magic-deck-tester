@@ -8837,3 +8837,14 @@ test('Dig Choser and ExileWithCounters: Karn +1 — an opponent chooses the card
   const ex = s.exile.map(id => s.objs[id]);
   assert.deepEqual([s.players[0].hand.map(id => ch(s, s.objs[id]).name), ex.map(o => [ch(s, o).name, o.counters.SILVER])], [['Forest'], [['Hill Giant', 1]]]);
 });
+
+test("Protection Choser Controller: Pale Wayfarer's target's controller chooses the color; Dig SetChosenPlayer (Allure of the Unknown)", () => {
+  let s = table([{ battlefield: ['Pale Wayfarer', ...lands('Plains', 4)] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s.objs[find(s, 'Pale Wayfarer')].tapped = true; // {Q}: untap it as a cost
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Pale Wayfarer')));
+  for (let i = 0; i < 6 && s.decision?.ask.kind !== 'mode'; i++) s = s.decision?.ask.kind === 'choose' ? answer(s, [find(s, 'Grizzly Bears')]) : s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.decision.seat, 1);
+  let t = table([{ hand: ['Allure of the Unknown'], battlefield: ['Swamp', 'Swamp', 'Mountain', 'Mountain', 'Mountain'], library: ['Grizzly Bears', 'Forest', 'Opt', 'Island', 'Hill Giant', 'Plains'] }, {}], { step: 'main1' });
+  t = drain(act(t, 0, { type: 'cast', id: find(t, 'Allure of the Unknown', 'hand') }));
+  assert.ok(t.battlefield.some(id => t.objs[id].ctrl === 1 && ch(t, t.objs[id]).types.includes('Creature')), 'the opponent who chose may cast the exiled card for free');
+});

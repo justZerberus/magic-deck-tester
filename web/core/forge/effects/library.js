@@ -58,14 +58,15 @@ function chooserOf(s, sa, p) {
   if (seats.length < 2) return seats[0] ?? sa.ctrl;
   return seatOf(ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Welcher Spieler wählt?', options: seats.map(x => `p${x}`), min: 1, max: 1, default: [`p${seats[0]}`] })[0]);
 }
-effect('Dig', ['Choser', 'ExileWithCounters', 'DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
+effect('Dig', ['Choser', 'SetChosenPlayer', 'ExileWithCounters', 'DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
   'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'DestZone2Optional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed', 'WithTotalCMC', 'GainControl', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness'], (s, sa, p) => dig(s, sa, p));
 /** "You may put a creature card and/or a land card from among them into your hand": at most one card for each ChangeValid$ part; each player picks their own. */
 effect('DigMultiple', ['DigNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Reveal', 'Defined', 'Optional', 'RestRandomOrder', 'SourceZone'], (s, sa, p) => dig(s, sa, p, true));
 const assignable = (s, sa, ids, parts) => !ids.length || parts.some((v, i) => valid(s, ids[0], v, sa) && assignable(s, sa, ids.slice(1), parts.filter((_, j) => j !== i)));
 
 function dig(s, sa, p, multi = false) {
-  const n = amount(s, sa, p.DigNum ?? 1);
+  const n = amount(s, sa, p.DigNum ?? 1), chooser = chooserOf(s, sa, p);
+  if (p.SetChosenPlayer === 'True') for (const o of [sa, s.objs[sa.src]].filter(Boolean)) (o.chosen ||= {}).player = `p${chooser}`; // "the opponent who chose" (Allure of the Unknown)
   for (const seat of affectedPlayers(s, sa, p)) {
     const cards = p.FromBottom === 'True' ? s.players[seat].library.slice(-Math.max(0, n) || Infinity) : top(s, seat, n);
     if (!cards.length) continue;
@@ -79,7 +80,7 @@ function dig(s, sa, p, multi = false) {
     // ChangeNum$ All + Optional: "you may put it onto the battlefield" (Explorer's Scope), all or none; the controller sees them
     const pick = multi ? ask(s, { seat, kind: 'choose', prompt: `Je eine Karte: ${parts.join(', ')}`, options: ok, min: p.Optional === 'True' ? 0 : best.length, max: best.length, default: best,
       validate: v => (assignable(s, sa, v, parts) ? null : 'Höchstens eine Karte jeder Art') })
-      : p.ChangeNum === 'All' ? (p.Optional === 'True' && ok.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, ok)}: ${p.OptionalAbilityPrompt || 'nehmen?'}`, default: true }) ? [] : ok) : ask(s, { seat: chooserOf(s, sa, p), kind: 'choose', prompt: `${k} Karte(n) wählen`, options: ok,
+      : p.ChangeNum === 'All' ? (p.Optional === 'True' && ok.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, ok)}: ${p.OptionalAbilityPrompt || 'nehmen?'}`, default: true }) ? [] : ok) : ask(s, { seat: chooser, kind: 'choose', prompt: `${k} Karte(n) wählen`, options: ok,
         min: p.Optional === 'True' || p.AnyNumber === 'True' || any ? 0 : k, max: k, default: cap == null ? ok.slice(0, k) : underCap(s, ok.slice(0, k), cap),
         ...(cap != null && { validate: v => (totalMv(s, v) > cap ? `Zusammen höchstens Manawert ${cap}` : null) }) }); // "with total mana value 4 or less" (Ao)
     const dest = ZONES[p.DestinationZone || 'Hand'], moved = [];

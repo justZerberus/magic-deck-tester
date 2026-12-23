@@ -725,7 +725,8 @@ const protection = (s, sa, p) => {
   if (p.Gains === 'Choice') {
     const opts = p.Choices.split(',').flatMap(c => (c.trim() === 'AnyColor' ? Object.keys(COLOR) : c.trim() === 'CardType' ? Object.keys(TYPE_NAME) : [c.trim()])); // "the card type of your choice" (Pippin)
     const ids = affectedObjects(s, sa, p), foe = ids.length ? prominentFoe(s, sa.ctrl) : null;
-    const [i] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Schutz vor …', options: opts.map((q, i) => ({ i, label: COLOR[q] ? COLOR_NAME[COLOR[q]] : q === 'colorless' ? 'farblos' : TYPE_NAME[q] || q })), min: 1, max: 1,
+    const seat = p.Choser === 'Controller' && s.objs[ids[0]] ? s.objs[ids[0]].ctrl : sa.ctrl; // "the color of its controller's choice" (Pale Wayfarer)
+    const [i] = ask(s, { seat, kind: 'mode', prompt: 'Schutz vor …', options: opts.map((q, i) => ({ i, label: COLOR[q] ? COLOR_NAME[COLOR[q]] : q === 'colorless' ? 'farblos' : TYPE_NAME[q] || q })), min: 1, max: 1,
       default: [Math.max(0, opts.findIndex(q => COLOR[q] === foe))] });
     qs = [opts[i]];
   }
@@ -734,7 +735,7 @@ const protection = (s, sa, p) => {
   s.effects.push({ ts: s.ts++, ids, mod: { AddKeyword: qs.map(q => `Protection from ${q}`) }, ...lasting(s, sa, p.Duration) });
   log(s, `${ids.map(id => ch(s, s.objs[id]).name).join(', ')}: Schutz vor ${qs.map(q => (COLOR[q] ? COLOR_NAME[COLOR[q]] : TYPE_NAME[q] || q)).join(', ')}`);
 };
-effect('Protection', ['Gains', 'Choices', 'Defined', 'Duration'], protection);
+effect('Protection', ['Gains', 'Choices', 'Defined', 'Duration', 'Choser'], protection);
 effect('ProtectionAll', ['Gains', 'Choices', 'ValidCards', 'Duration'], protection); // shortcut: ValidPlayers$ (players gaining protection) not supported
 /** The most common color among opponents' permanents: a sensible default for "protection from a color". */
 function prominentFoe(s, seat) {
