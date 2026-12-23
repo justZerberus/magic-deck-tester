@@ -305,7 +305,7 @@ effect('Repeat', ['RepeatSubAbility', 'RepeatCheckSVar', 'RepeatSVarCompare', 'M
 });
 
 // LoseLifeMap$: the life each player pays or loses in the loop happens at once (Killing Wave). shortcut: paid one player after another, upgrade if a "whenever a player loses life" count must see one event
-effect('RepeatEach', ['LoseLifeMap', 'RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'ClearRemembered', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
+effect('RepeatEach', ['RepeatSpellAbilities', 'LoseLifeMap', 'RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'ClearRemembered', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
   'DamageMap', 'ChangeZoneTable', 'StartingWith', 'ChooseOrder', 'UseImprinted', 'RepeatTargeted', 'RepeatTypesFrom'], (s, sa, p) => {
   const sub = nodes(sa.face, p.RepeatSubAbility), run = ref => {
     const host = s.objs[sa.src];
@@ -325,6 +325,7 @@ effect('RepeatEach', ['LoseLifeMap', 'RepeatSubAbility', 'RepeatPlayers', 'Repea
   if (p.DamageMap) sa.damageMap = []; // the damage of all rounds is dealt at once (120.3)
   const zones = (p.Zone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
   const cards = p.RepeatCards ? zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z])).filter(id => valid(s, id, p.RepeatCards, sa))
+    : p.RepeatSpellAbilities ? s.stack.filter(id => id !== sa.id && p.RepeatSpellAbilities.split(',').some(v => valid(s, id, v.trim(), sa))) // "for each spell and ability your opponents control" (Whirlwind Denial)
     : p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r)) : p.RepeatTargeted ? (sa.targets[sa.cur] || []).filter(r => !isPlayerRef(r)) : [];
   const ordered = p.ChooseOrder === 'True' && cards.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'order', prompt: 'Reihenfolge wählen', options: cards, default: cards }) : cards;
   for (const id of ordered) run(id);

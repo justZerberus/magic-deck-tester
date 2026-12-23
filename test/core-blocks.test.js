@@ -10510,3 +10510,18 @@ test('ControlSpell Exchange Remember (Perplexing Chimera): trade the Chimera for
   assert.deepEqual(s.players.map(p => p.life), [40, 37]);
   assert.equal(s.objs[find(s, 'Perplexing Chimera')].ctrl, 1);
 });
+
+test('RepeatEach RepeatSpellAbilities (Whirlwind Denial): counters each opposing spell and ability unless its controller pays {4}', () => {
+  let s = table([{ hand: ['Whirlwind Denial'], battlefield: ['Island', 'Island', 'Island'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain', 'Prodigal Pyromancer'] }], { step: 'main1', active: 1 });
+  s.objs[find(s, 'Prodigal Pyromancer')].since = -1;
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  s = answer(s, ['p0']);
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'activate'));
+  if (s.decision) s = answer(s, ['p0']);
+  assert.equal(s.stack.length, 2);
+  s = pass(s);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.deepEqual(s.players.map(p => p.life), [40, 40], 'no mana left to pay: both countered');
+  assert.ok(s.players[1].graveyard.includes(find(s, 'Lightning Bolt', 'graveyard')));
+});
