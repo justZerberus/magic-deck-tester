@@ -279,7 +279,7 @@ function beginTurn(s) {
   endEffects(s, `next:${t.active}`); // 611.2b "until your next turn"
   s.players[t.active].landsPlayed = 0;
   for (const id of s.battlefield) { delete s.objs[id].activated; delete s.objs[id].boasted; } // "only once each turn" (606.3, ActivationLimit$, 702.142a)
-  if (t.n > 1 && s.players[prev]) s.players[prev].attackedLast = [...new Set((t.record?.attacked || []).map(x => x[2]))]; // "players who attacked you during their last turn"
+  if (t.n > 1 && s.players[prev]) Object.assign(s.players[prev], { attackedLast: [...new Set((t.record?.attacked || []).map(x => x[2]))], attackersLast: (t.record?.attacked || []).map(x => x[0]) }); // "players who attacked you during their last turn", "if it attacked during your last turn"
   t.record = { activated: [], resolved: {} };
   Object.assign(t, { added: [], queue: [], resume: null });
   t.lastSpells = s.players.map(p => p.spells || 0); // "spells cast last turn" (werewolves)

@@ -8924,3 +8924,19 @@ test('Effect Abilities: after Nafs Asp hits, the damaged player may pay {1} from
   assert.equal(u.players[1].life, 38, 'unpaid: 1 combat damage and 1 life lost in the draw step');
   assert.ok(!legalActions(u, 1).some(a => a.type === 'activate' && u.objs[a.id]?.effect), 'the used-up effect offers no payment');
 });
+
+test('valid attackedLastTurn (Giant Turtle), numColors#cmp, Count$Chroma (Umbra Stalker)', () => {
+  let s = table([{ battlefield: ['Giant Turtle'] }, {}], { step: 'main1' });
+  const gt = find(s, 'Giant Turtle');
+  s.objs[gt].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: gt, target: 'p1' }]);
+  for (let i = 0; i < 80 && !(s.turn.active === 0 && s.turn.n > 2 && s.turn.step === 'main1'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(valid(s, gt, 'Card.attackedLastTurn', { ctrl: 0, src: gt }), 'it attacked during its controller\'s last turn');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.turn.n, 5, "so it can't attack in turn 3, only again in turn 5");
+  const t = table([{ battlefield: ['Umbra Stalker'], graveyard: ['Phyrexian Obliterator', 'Hymn to Tourach', 'Kitchen Finks'] }, { battlefield: ['Kitchen Finks', 'Grizzly Bears'] }]);
+  const us = find(t, 'Umbra Stalker');
+  assert.deepEqual([amount(t, { src: us, ctrl: 0 }, 'Count$ChromaInGrave.Black'), ch(t, t.objs[us]).p], [6, 6]); // BBBB + BB; Finks' {G/W} has no black
+  assert.ok(valid(t, find(t, 'Kitchen Finks'), 'Creature.numColorsEQ2', { ctrl: 0 }) && !valid(t, find(t, 'Grizzly Bears'), 'Creature.numColorsEQ2', { ctrl: 0 }));
+});
