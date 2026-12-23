@@ -10605,3 +10605,22 @@ test('CopyPermanent RemoveKeywords (Mirage Phalanx): paired, each makes a hasty 
   for (let i = 0; i < 20 && s.turn.step !== 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual(s.battlefield.filter(id => s.objs[id].token).map(id => [ch(s, s.objs[id]).name, ch(s, s.objs[id]).keywords]).sort(), [['Grizzly Bears', ['Haste']], ['Mirage Phalanx', ['Haste']]]);
 });
+
+test('TriggeredNewCard (Colfenor, the Last Yew) and NotDefinedTriggeredAttackers (Jin Sakai)', () => {
+  let s = table([{ battlefield: ['Colfenor, the Last Yew', 'Hill Giant'], graveyard: ['Grizzly Bears', 'Serra Angel'] }, { hand: ['Murder'], battlefield: ['Swamp', 'Swamp', 'Swamp'] }], { step: 'main1', active: 1 });
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  s = answer(s, [find(s, 'Hill Giant')]);
+  let shown = null;
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) { const d = s.decision; if (d?.ask.target) shown = d.ask.options.map(id => ch(s, s.objs[id]).name); s = d ? answerDefault(s) : passRound(s); }
+  assert.deepEqual(shown, ['Grizzly Bears'], 'not the Giant that died, not the tougher Angel');
+  const jin = targets => {
+    let t = table([{ battlefield: ['Jin Sakai, Ghost of Tsushima', 'Grizzly Bears'], library: Array(5).fill('Plains') }, {}, {}], { step: 'main1' });
+    while (t.decision?.ask.kind !== 'attackers') t = t.decision ? answerDefault(t) : pass(t);
+    t = answer(t, [find(t, 'Grizzly Bears'), find(t, 'Jin Sakai, Ghost of Tsushima')].map((id, i) => ({ id, target: targets[i] })));
+    let modes = 0;
+    for (let i = 0; i < 40 && t.turn.step !== 'main2'; i++) { if (t.decision?.ask.kind === 'mode') modes++; t = t.decision ? answerDefault(t) : pass(t); }
+    return modes;
+  };
+  assert.equal(jin(['p1', 'p2']), 2, 'each attacks a player alone');
+  assert.equal(jin(['p1', 'p1']), 0);
+});
