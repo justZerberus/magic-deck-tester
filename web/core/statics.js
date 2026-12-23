@@ -469,7 +469,8 @@ support('static:CantRegenerate', 'static:CantRegenerate.ValidCard'); // checked 
 support('static:ReduceCost.Relative', 'static:ReduceCost.OnlyFirstSpell', 'static:RaiseCost.Cost', 'static:RaiseCost.Relative', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone', 'static:RaiseCost.AffectedZone');
 
 /** 601.3e, 702.8: "you may cast … as though it had flash". */
-export const castWithFlash = (s, seat, id) => statics(s, 'CastWithFlash', id).some(({ st, sa }) => who(s, seat, sa, st.Caster) && (!st.ValidCard || valid(s, id, st.ValidCard, sa)));
+export const castWithFlash = (s, seat, id) => statics(s, 'CastWithFlash', id).some(({ st, sa }) => who(s, seat, sa, st.Caster) && (!st.ValidCard || valid(s, id, st.ValidCard, sa))
+  && (!st.AffectedZone || st.AffectedZone.split(',').some(z => z.trim().toLowerCase() === s.objs[id]?.zone))); // Winding Canyons: from these zones
 
 /** Alternative costs a card grants itself (Forge AlternativeCost with ValidSA$ Spell.Self / ValidCard$ Card.Self): [{alt, cost, st}]. */
 export function ownAltCosts(face) {
@@ -609,7 +610,7 @@ export const mustAttack = (s, id) => goadedBy(s, id).length > 0 || s.objs[id]?.a
 support('static:CantAttack', ...['ValidCard', 'Target', 'UnlessDefender', 'DefenderNotNearestToYouInChosenDirection'].map(p => `static:CantAttack.${p}`), 'static:CantBeCast', ...['ValidCard', 'Caster', 'Origin', 'Phases', 'cmcGT', 'NumLimitEachTurn', 'OnlySorcerySpeed'].map(p => `static:CantBeCast.${p}`),
   'static:RaiseCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:RaiseCost.${p}`));
 support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:ReduceCost.${p}`),
-  'static:Continuous.MayPlay', 'static:Continuous.MayPlayWithFlash', 'static:Continuous.ValidSA', 'static:Continuous.MayPlayPlayer', 'static:Continuous.EffectZone', 'static:CastWithFlash', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
+  'static:Continuous.MayPlay', 'static:Continuous.MayPlayWithFlash', 'static:Continuous.ValidSA', 'static:Continuous.MayPlayPlayer', 'static:Continuous.EffectZone', 'static:CastWithFlash', 'static:CastWithFlash.AffectedZone', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
   'static:AlternativeCost', ...['ValidSA', 'ValidCard', 'ValidPlayer', 'Cost', 'Announce'].map(p => `static:AlternativeCost.${p}`),
   'static:CantBlock', 'static:CantBlock.ValidCard', 'static:CantBlockBy', 'static:CantBlockBy.ValidAttacker', 'static:CantBlockBy.ValidBlocker',
   'static:MustAttack', 'static:MustAttack.ValidCreature', 'static:MustAttack.MustAttack', 'static:CantBeActivated', ...['ValidCard', 'ValidSA', 'Activator', 'AffectedZone'].map(k => `static:CantBeActivated.${k}`));

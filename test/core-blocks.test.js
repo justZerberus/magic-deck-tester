@@ -10666,3 +10666,18 @@ test('Clash Defined (Marvo, Deep Operative): clash with the defending player', (
   assert.equal(asked, false, 'no choice of opponent: the defending player');
   assert.ok(s.log.some(l => /Abwägen: .*P2 deckt Island auf/.test(l)));
 });
+
+test('TriggerObjectsCards$CardTypes (Polluted Cistern) and CastWithFlash AffectedZone (Winding Canyons)', () => {
+  let s = table([{ hand: ['Thought Scour'], battlefield: ['Polluted Cistern // Dim Oubliette', 'Island'], library: ['Dryad Arbor', 'Ornithopter', 'Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) { const d = s.decision; s = !d ? passRound(s) : d.ask.target ? answer(s, ['p0']) : answerDefault(s); }
+  assert.equal(s.players[1].life, 37, 'Land Creature + Artifact Creature: three types');
+  let t = table([{ hand: ['Grizzly Bears'], battlefield: ['Winding Canyons', 'Forest', 'Forest', 'Forest', 'Forest'] }, {}], { step: 'main1', active: 1 });
+  const cast = () => legalActions(t, 0).some(a => a.type === 'cast');
+  t = pass(t);
+  assert.equal(cast(), false, "opponent's turn");
+  t = act(t, 0, legalActions(t, 0).find(a => a.id === find(t, 'Winding Canyons') && a.type === 'activate'));
+  for (let i = 0; i < 10 && (t.stack.length || t.decision); i++) t = t.decision ? answerDefault(t) : passRound(t);
+  if (t.turn.priority !== 0) t = pass(t);
+  assert.equal(cast(), true, 'as though it had flash');
+});
