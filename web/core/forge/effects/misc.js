@@ -609,7 +609,7 @@ effect('Clash', ['Defined', 'WinSubAbility', 'OtherwiseSubAbility', 'RememberCla
 });
 
 /** 706: roll dice; the result (natural result plus modifiers, 706.2) picks a line of the results table (706.3a). */
-effect('RollDice', ['ETB', 'Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'ResultSVar', 'Defined', 'SubsForEach', 'IgnoreLower', 'EvenOddResults', 'MaxRollsResults', 'ChosenSVar', 'OtherSVar', 'RememberHighestPlayer'], (s, sa, p) => {
+effect('RollDice', ['ETB', 'Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'ResultSVar', 'Defined', 'SubsForEach', 'IgnoreLower', 'EvenOddResults', 'MaxRollsResults', 'DifferentResults', 'ChosenSVar', 'OtherSVar', 'RememberHighestPlayer'], (s, sa, p) => {
   const sides = amount(s, sa, p.Sides ?? 6), n = amount(s, sa, p.Amount ?? 1), mod = amount(s, sa, p.Modifier ?? 0);
   const table = (p.ResultSubAbilities || '').split(',').filter(Boolean).map(x => x.trim().split(':'));
   const inRange = (k, r) => { const [a, b = a] = k.split('-'); return +a <= r && r <= +b; };
@@ -624,6 +624,7 @@ effect('RollDice', ['ETB', 'Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 
     for (const r of rolls) s.events.push({ type: 'RolledDie', player: seat, sides, natural: r, result: rolls.length === 1 ? r + mod : r });
     s.events.push({ type: 'RolledDieOnce', player: seat, result: total });
     if (p.ResultSVar) sa.svars = { ...sa.svars, [p.ResultSVar]: String(total) };
+    if (p.DifferentResults) sa.svars = { ...sa.svars, DifferentResults: String(new Set(rolls).size) }; // "for each different result" (Circuits Act)
     if (p.EvenOddResults) sa.svars = { ...sa.svars, EvenResults: String(rolls.filter(r => r % 2 === 0).length), OddResults: String(rolls.filter(r => r % 2).length) }; // "for each odd result …" (Clown Car)
     if (p.MaxRollsResults) sa.svars = { ...sa.svars, MaxRolls: String(rolls.filter(r => r === sides).length) }; // "if you rolled 6 on seven dice" (Luck Bobblehead)
     if (p.ChosenSVar) { // "roll two d12 and choose one result" (Reckless Endeavor): the other result(s) go to OtherSVar$

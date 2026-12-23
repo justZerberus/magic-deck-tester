@@ -10858,3 +10858,25 @@ test('GenericChoice with "unless" choices (Zoyowa Lava-Tongue): a player who can
   for (let i = 0; i < 20 && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual(s.players.map(p => p.life), [40, 40, 37], 'P2 sacrificed the Plains, P3 had nothing');
 });
+
+test('ChangeZone LeaveBattlefield Exile (From the Catacombs): the reanimated creature is exiled when it would leave', () => {
+  let s = table([{ hand: ['From the Catacombs', 'Murder'], battlefield: [...Array(8).fill('Swamp')] }, { graveyard: ['Hill Giant'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'From the Catacombs', 'hand')));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const giant = find(s, 'Hill Giant');
+  assert.equal(s.objs[giant].ctrl, 0);
+  assert.equal(s.objs[giant].counters.CORPSE, 1);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Murder', 'hand')));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision?.ask.target ? answer(s, [giant]) : s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.players[1].graveyard.length, 0);
+  assert.equal(s.objs[find(s, 'Hill Giant', 'exile')]?.zone, 'exile');
+});
+
+test('RollDice DifferentResults (Circuits Act): one Clown Robot for each different result', () => {
+  let s = table([{ hand: ['Circuits Act'], battlefield: ['Mountain', 'Mountain', 'Mountain'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const rolls = s.log.find(l => /würfelt/.test(l)).match(/: (.*?)(,|$| =)/)[1].split(' + ').map(Number);
+  assert.equal(rolls.length, 3);
+  assert.equal(s.battlefield.filter(id => s.objs[id].token).length, new Set(rolls).size);
+});
