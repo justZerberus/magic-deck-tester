@@ -432,6 +432,14 @@ effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random', 'ChooseAnyNumber', 'S
   setChosen(s, sa, 'number', sa.chosenNumber = n); // "cmcEQChosen"
 });
 
+/** "Choose odd or even" (Mutinous Massacre): cmcChosenEvenOdd reads it; zero is even. */
+effect('ChooseEvenOdd', ['Defined'], (s, sa, p) => {
+  const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
+  const [i] = ask(s, { seat, kind: 'mode', prompt: 'Gerade oder ungerade?', options: [{ i: 0, label: 'gerade' }, { i: 1, label: 'ungerade' }], min: 1, max: 1, default: [0] });
+  log(s, `${s.players[seat].name} wählt ${i ? 'ungerade' : 'gerade'}`);
+  setChosen(s, sa, 'evenOdd', i);
+});
+
 /**
  * Fact or Fiction: a separator splits the cards, the chooser picks a pile (ChosenPile/UnchosenPile run on the piles). ValidCards$ + Zone$: all such
  * cards of the defined (or targeted) player, who chooses by default ("separate all permanents target player controls …", Liliana of the Veil).

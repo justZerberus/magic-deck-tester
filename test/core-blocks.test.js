@@ -10244,3 +10244,31 @@ test('valid:hadToAttackThisCombat (Firkraag): a goaded creature dealing combat d
   assert.equal(run(true), 1);
   assert.equal(run(false), 0);
 });
+
+test('ChooseEvenOdd, valid:cmcChosenEvenOdd (Mutinous Massacre): destroy the odd ones, steal the rest', () => {
+  let s = table([{ hand: ['Mutinous Massacre'], battlefield: [...Array(4).fill('Mountain'), 'Swamp', 'Swamp', 'Swamp'] }, { battlefield: ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.prompt === 'Gerade oder ungerade?' ? answer(s, [1]) : answerDefault(s)) : passRound(s);
+  const names = s.battlefield.filter(id => ch(s, s.objs[id]).types.includes('Creature')).map(id => [ch(s, s.objs[id]).name, s.objs[id].ctrl]);
+  assert.deepEqual(names.sort(), [['Grizzly Bears', 0], ['Hill Giant', 0]], 'odd: Llanowar Elves (1) is destroyed, the even ones are stolen');
+});
+
+test('defined:NonTriggeredCardOwner (Oft-Nabbed Goat): its owner draws, the others lose life', () => {
+  let s = table([{ battlefield: ['Oft-Nabbed Goat'], library: Array(6).fill('Island') }, {}, {}], { step: 'main1' });
+  const g = find(s, 'Oft-Nabbed Goat');
+  s.objs[g].counters = { M1M1: 5 }; // a 0/5 with five -1/-1 counters dies
+  s = pass(s);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision || s.pending?.length); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.players[0].hand.length, 5);
+  assert.deepEqual(s.players.map(p => p.life), [40, 35, 35]);
+});
+
+test('valid:TopGraveyardN (Phyrexian Grimoire, fuzz 129): an opponent exiles one of the top two, the other returns', () => {
+  let s = table([{ battlefield: ['Phyrexian Grimoire', 'Island', 'Island', 'Island', 'Island'], graveyard: ['Memnite', 'Grizzly Bears', 'Hill Giant'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate'));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const names = z => z.map(id => ch(s, s.objs[id]).name);
+  assert.deepEqual(names(s.players[0].graveyard), ['Memnite']);
+  assert.equal(s.players[0].hand.length + s.exile.length, 2);
+  assert.ok(!s.log.some(l => /nicht unterstützt/.test(l)));
+});
