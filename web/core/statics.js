@@ -660,7 +660,7 @@ function endOne(s, e) {
 function dependencyGone(s, e) {
   if (e.dependsOn == null) return false;
   const o = s.objs[e.dependsOn];
-  return o?.zone !== 'battlefield' || (e.dependsCtrl != null && o.ctrl !== e.dependsCtrl) || (e.whileTapped && !o.tapped);
+  return o?.zone !== 'battlefield' || (e.dependsCtrl != null && o.ctrl !== e.dependsCtrl) || (e.whileTapped && !o.tapped) || (e.whileAttachedTo !== undefined && o.attachedTo !== e.whileAttachedTo);
 }
 
 /** Effects that end because an object left the battlefield (their host, the controlled or remembered object). */

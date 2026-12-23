@@ -9289,3 +9289,24 @@ test('ForgetOtherRemembered: Primal Surge keeps putting permanent cards onto the
   const on = n => s.battlefield.some(id => ch(s, s.objs[id]).name === n);
   assert.deepEqual([on('Grizzly Bears'), on('Llanowar Elves'), on('Hill Giant'), s.exile.map(id => ch(s, s.objs[id]).name)], [true, true, false, ['Lightning Bolt']]);
 });
+
+test('Duration UntilUnattached: Blade of Shared Souls makes the equipped creature a copy only while it stays attached', () => {
+  let s = table([{ battlefield: ['Blade of Shared Souls', 'Grizzly Bears', 'Hill Giant', ...lands('Island', 2)] }, {}], { step: 'main1' });
+  const blade = find(s, 'Blade of Shared Souls'), bears = find(s, 'Grizzly Bears'), giant = find(s, 'Hill Giant');
+  const equip = legalActions(s, 0).find(a => a.type === 'activate' && a.id === blade);
+  s = act(s, 0, equip);
+  s = answer(s, [bears]);
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.kind === 'targets' || s.decision.ask.kind === 'choose' ? answer(s, [giant]) : answerDefault(s)) : passRound(s);
+  const name = () => ch(s, s.objs[bears]).name;
+  assert.equal(name(), 'Hill Giant');
+  s.objs[blade].attachedTo = null;
+  s = act(s, 0, { type: 'pass' });
+  assert.equal(name(), 'Grizzly Bears');
+});
+
+test('TargetedController$Counters: counts the poison counters of the targeted creature\'s controller', () => {
+  const s = table([{}, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s.players[1].poison = 4;
+  const sa = { ctrl: 0, svars: {}, src: null, targets: { root: [find(s, 'Grizzly Bears')] }, cur: 'root', targetsFor: () => [find(s, 'Grizzly Bears')] };
+  assert.equal(amount(s, sa, 'TargetedController$Counters.Poison'), 4);
+});
