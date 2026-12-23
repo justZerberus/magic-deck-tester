@@ -349,7 +349,7 @@ function candidates(s) {
     if (o.zone === 'battlefield' || o.ability || o.effect) continue; // effects were added above, with their own triggers
     const f = def(o.def)?.faces[o.face || 0];
     if (f?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield')) || (o.zone === 'stack' && ch(s, o).keywords.some(k => k === 'Storm' || k === 'Cascade' || k === 'Demonstrate' || k.startsWith('Replicate:') || k.startsWith('Casualty:') || k.startsWith('Ripple:') || k === 'Conspire')) || (o.zone === 'hand' && f?.keywords.some(k => k.startsWith('Miracle:'))) ||
-      (o.zone === 'exile' && (hasKw(ch(s, o), 'Suspend') || hasKw(ch(s, o), 'Madness'))) || (o.zone === 'graveyard' && f?.keywords.some(k => k.startsWith('Recover:')))) out.push({ o, zone: o.zone });
+      (o.zone === 'exile' && (hasKw(ch(s, o), 'Suspend') || hasKw(ch(s, o), 'Madness'))) || (o.zone === 'graveyard' && f?.keywords.some(k => k.startsWith('Recover:') || k.startsWith('Haunt:'))) || (o.zone === 'exile' && o.haunting != null)) out.push({ o, zone: o.zone }); // haunt: 702.55
   }
   return out;
 }

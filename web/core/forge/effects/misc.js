@@ -8,7 +8,7 @@ import { createTokens, addCounters, addPoison, playerRef, isPlayerRef, seatOf, d
 import { ask, Illegal } from '../../ask.js';
 import { ch, is, log, newObj, opponents, living, apnap, nextSeat, seatInDirection, STEPS, thisTurn } from '../../state.js';
 import { leave } from '../../sba.js';
-import { phaseOut, phaseInObj, removeFromCombat, move, vanish, hooks as zoneHooks } from '../../zones.js';
+import { phaseOut, phaseInObj, removeFromCombat, move, vanish, current, hooks as zoneHooks } from '../../zones.js';
 import { enterAttacking, attackTargets } from '../../combat.js';
 import { modOf, tapSick, playerStatics } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
@@ -1075,4 +1075,12 @@ effect('BecomeSaddled', [], (s, sa, p) => {
   const first = o.saddled !== s.turn.n;
   o.saddled = s.turn.n;
   s.events.push({ type: 'BecomesSaddled', card: o.id, first });
+});
+
+/** 702.55a: exile this card from the graveyard haunting the target creature (702.55b: "the creature it haunts": Creature.HauntedBy). */
+effect('Haunt', [], (s, sa) => {
+  const id = current(s, sa.src), tgt = Object.values(sa.targets || {}).flat()[0];
+  if (s.objs[id]?.zone !== 'graveyard' || tgt == null) return;
+  const n = move(s, id, 'exile', { by: sa.src });
+  if (n) n.haunting = +tgt;
 });

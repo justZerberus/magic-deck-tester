@@ -139,6 +139,14 @@ export function kwTriggers(k) {
   if (name === 'Echo') return { t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', TriggerZones: 'Battlefield', IsPresent: 'Card.Self+echoDue', Execute: 'EchoPay' },
     svars: { EchoPay: `DB$ Sacrifice | Defined$ Self | UnlessCost$ ${args[0]} | UnlessPayer$ You | SubAbility$ EchoDone`, EchoDone: 'DB$ EchoPaid' } };
   if (name === 'Gift') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self+PromisedGift', Execute: 'GiftAbility' }, svars: {} }; // 702.174b; instants and sorceries: game.js
+  if (name === 'Haunt') { // 702.55: exiled haunting a creature; "when the creature it haunts dies" works from exile (702.55c)
+    const svars = { HauntExile: 'DB$ Haunt | ValidTgts$ Creature | TgtPrompt$ Kreatur, die heimgesucht wird' };
+    const dies = { t: { Mode: 'ChangesZone', Origin: 'Battlefield', Destination: 'Graveyard', ValidCard: 'Creature.HauntedBy', TriggerZones: 'Exile', Execute: args[0] }, svars };
+    const spell = { t: { Mode: 'ChangesZone', Origin: 'Stack', Destination: 'Graveyard', ValidCard: 'Instant.Self,Sorcery.Self', TriggerZones: 'Graveyard', Execute: 'HauntExile' }, svars }; // shortcut: also when the spell is countered, not only during its resolution
+    const perm = [{ t: { Mode: 'ChangesZone', Origin: 'Battlefield', Destination: 'Graveyard', ValidCard: 'Card.Self', Execute: 'HauntExile' }, svars },
+      { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self', Execute: args[0] }, svars }]; // "when this creature enters or the creature it haunts dies"
+    return [spell, ...perm, dies]; // instants and sorceries never enter the battlefield
+  }
   if (name === 'Madness') return { t: { Mode: 'Discarded', ValidCard: 'Card.Self', TriggerZones: 'Exile', Execute: 'MadnessCast' }, svars: { MadnessCast: 'DB$ MadnessCast' } }; // 702.35a
   if (name === 'Cumulative upkeep') return { t: { Mode: 'Phase', Phase: 'Upkeep', ValidPlayer: 'You', TriggerZones: 'Battlefield', Execute: 'CumUpkeep' }, // 702.24a
     svars: { CumUpkeep: `DB$ CumulativeUpkeep | UpkeepCost$ ${args[0]}` } };
@@ -280,7 +288,7 @@ export const exileActionOf = keywords => keywords.map(k => k.split(':')).filter(
 export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k)).map(k => { const [, n, cost] = k.split(':'); return { n: +n, cost }; });
 
 // shortcut: Assist (702.132a) lets another player help pay generic mana; nobody is ever asked, so the caster pays all of it (legal, help is optional). Upgrade for team play
-support('kw:Assist');
+support('kw:Assist', 'kw:Haunt');
 // shortcut: Companion (702.139) works only from outside the game; decks have no sideboard, so in the deck or as commander it is just the creature. Upgrade with a companion slot in the deck import
 support('kw:Companion');
 support('kw:Start your engines');

@@ -8492,3 +8492,21 @@ test('Discarded ValidCause SpellAbility.OppCtrl: Metrognome makes Gnomes only wh
   assert.equal(gnomes(1), 4);
   assert.equal(gnomes(0), 0);
 });
+
+test('Haunt (702.55): Blind Hunter drains on entering and when the creature it haunts dies; Cry of Contrition haunts after resolving', () => {
+  let s = table([{ hand: ['Blind Hunter'], battlefield: lands('Plains', 2).concat(lands('Swamp', 2)) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Blind Hunter', 'hand') });
+  const run = () => { for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.options?.includes('p1') ? answer(s, ['p1']) : answerDefault(s)) : pass(s); };
+  run();
+  assert.deepEqual([s.players[0].life, s.players[1].life], [42, 38], 'enters: drain 2');
+  const gb = find(s, 'Grizzly Bears');
+  destroy(s, find(s, 'Blind Hunter')); s = drain(s); // dies: exile it haunting the Bears (the only other creature)
+  assert.equal(s.objs[find(s, 'Blind Hunter', 'exile')].haunting, gb);
+  destroy(s, gb); s = drain(s);
+  assert.deepEqual([s.players[0].life, s.players[1].life], [44, 36], 'the haunted creature dies: drain 2 again');
+
+  s = table([{ hand: ['Cry of Contrition'], battlefield: ['Swamp'] }, { hand: ['Island'], battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Cry of Contrition', 'hand') }); run();
+  assert.equal(s.players[1].hand.length, 0, 'the spell: target player discards');
+  assert.equal(s.objs[find(s, 'Cry of Contrition', 'exile')].haunting, find(s, 'Grizzly Bears'));
+});

@@ -139,6 +139,7 @@ const PROPS = {
   doesNotShareNameWith: (s, o, c, sa, arg) => !sharesName(s, o, c, sa, arg),
   ControllerControlsMoreLand: (s, o, c, sa) => { const lands = x => s.battlefield.filter(id => s.objs[id].ctrl === x && is(ch(s, s.objs[id]), 'Land')).length; return lands(o.ctrl) > lands(sa.ctrl); },
   IsNotChosenType: (s, o, c, sa) => !chosenOf(s, sa).type || !typeMatch(c, chosenOf(s, sa).type),
+  HauntedBy: (s, o, c, sa) => s.objs[sa.src]?.haunting === o.id, // 702.55b: "the creature it haunts" (sa.src: the haunting card in exile)
   IsRemembered: (s, o, c, sa) => (sa.remembered || []).some(r => String(r) === String(o.id)),
   IsCommander: (s, o) => isCommander(s, o),
   evolves: (s, o, c, sa) => { const src = obj(s, sa.src), sc = src && ch(s, src); return !!sc && (c.p > sc.p || c.t > sc.t); }, // 702.100a: greater power and/or toughness than the evolver

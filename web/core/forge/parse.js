@@ -45,6 +45,8 @@ function face(lines) {
     else if (k === 'AI') f.ai.push(v.trim());
     else f.props[k] = v.trim();
   }
+  const haunt = f.keywords.find(k => k.startsWith('Haunt:'))?.slice(6); // 702.55a: a haunt spell's effect is its haunt SVar (Cry of Contrition has no SP$ line)
+  if (haunt && !f.abilities.some(a => a.SP) && f.svars[haunt] && f.types.some(t => t === 'Instant' || t === 'Sorcery')) f.abilities.push(params(f.svars[haunt].replace(/^\s*DB\$/, 'SP$')));
   return f;
 }
 
