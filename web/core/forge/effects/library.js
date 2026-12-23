@@ -35,13 +35,15 @@ effect('Scry', ['ScryNum', 'Defined', 'Optional'], (s, sa, p) => { // 701.22a
   }
 });
 
-effect('Surveil', ['Amount', 'Defined', 'RememberMoved'], (s, sa, p) => { // 701.25a
+effect('Surveil', ['RememberKept', 'Amount', 'Defined', 'RememberMoved'], (s, sa, p) => { // 701.25a
   const n = amount(s, sa, p.Amount ?? 1);
   for (const seat of affectedPlayers(s, sa, p)) {
     const cards = top(s, seat, n + surveilExtra(s, seat));
     if (!cards.length) continue;
     const gy = ask(s, { seat, kind: 'choose', prompt: `Überwachen ${n}: welche in den Friedhof?`, options: cards, min: 0, max: cards.length, default: [] });
-    place(s, seat, order(s, seat, cards.filter(id => !gy.includes(id)), 'Reihenfolge oben (erste = oberste)'), 'top');
+    const kept = cards.filter(id => !gy.includes(id));
+    place(s, seat, order(s, seat, kept, 'Reihenfolge oben (erste = oberste)'), 'top');
+    if (p.RememberKept === 'True') sa.remembered.push(...kept); // "for each card you put on top of your library" (Starving Revenant)
     for (const id of gy) { const n = move(s, id, 'graveyard'); if (n && p.RememberMoved === 'True') sa.remembered.push(n.id); } // "if you put a noncreature card into your graveyard this way"
     s.events.push({ type: 'Surveil', player: seat, amount: cards.length, graveyard: gy.length });
   }

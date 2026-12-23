@@ -10634,3 +10634,15 @@ test("Equipped$CardPower (Glamdring, Foe-hammer): instants and sorceries cost {X
   assert.equal(can(false), false);
   assert.equal(can(true), true, '{2}{U} less {3}: one Island');
 });
+
+test('Surveil RememberKept (Starving Revenant): draw a card and lose 3 life for each card kept on top', () => {
+  let s = table([{ hand: ['Starving Revenant'], battlefield: Array(4).fill('Swamp'), library: ['Island', 'Forest', 'Plains'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) {
+    const d = s.decision;
+    s = !d ? passRound(s) : /Überwachen/.test(d.ask.prompt) ? answer(s, [find(s, 'Island', 'library')]) : answerDefault(s);
+  }
+  assert.equal(s.players[0].life, 37, 'one kept');
+  assert.equal(s.players[0].hand.length, 1);
+  assert.equal(s.players[0].graveyard.length, 1);
+});
