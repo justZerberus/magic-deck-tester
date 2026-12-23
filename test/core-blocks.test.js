@@ -8556,3 +8556,14 @@ test('TimeTravel (701.56a): Wibbly-wobbly, Timey-wimey removes a time counter fr
   s = drain(s);
   assert.deepEqual([s.objs[rb].counters.TIME, s.objs[gb].counters.TIME], [2, 3], 'only the suspended card (Grizzly Bears has no suspend)');
 });
+
+test('UntilTheEndOfYourNextUntap, Player.Activator: Cloudcrest Lake stays tapped during your next untap step only', () => {
+  let s = table([{ battlefield: ['Cloudcrest Lake'] }, {}], { step: 'main1' });
+  const id = find(s, 'Cloudcrest Lake');
+  s = settle(act(s, 0, { type: 'mana', id, opt: 1 })); // {W}
+  assert.ok(s.objs[id].tapped && s.players[0].pool.W === 1);
+  const toMain = seat => { for (let i = 0; i < 60 && !(s.turn.active === seat && s.turn.step === 'main1'); i++) s = s.decision ? answerDefault(s) : pass(s); };
+  toMain(1); assert.ok(s.objs[id].tapped, "not in the opponent's untap step");
+  toMain(0); assert.ok(s.objs[id].tapped, 'not in your next untap step');
+  toMain(1); toMain(0); assert.ok(!s.objs[id].tapped, 'the one after: untaps');
+});

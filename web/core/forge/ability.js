@@ -330,7 +330,7 @@ export function atEOT(s, sa, where, ids) {
  * the battlefield (dependsCtrl: or changes controller; whileTapped: or untaps); skip: the turn in which `until` doesn't count yet. */
 const DURATIONS = { EOT: 'eot', EndOfTurn: 'eot', UntilEndOfTurn: 'eot', UntilEndOfCombat: 'combat', Permanent: null,
   Perpetual: null, // shortcut: perpetual (digital only) ends when the card leaves the battlefield
-  UntilYourNextTurn: 'next', UntilTheEndOfYourNextTurn: 'eotnext', UntilYourNextUpkeep: 'upkeep', UntilYourNextEndStep: 'end',
+  UntilYourNextTurn: 'next', UntilTheEndOfYourNextTurn: 'eotnext', UntilYourNextUpkeep: 'upkeep', UntilTheEndOfYourNextUntap: 'upkeep', UntilYourNextEndStep: 'end', // the untap step has no priority: its end is the start of the upkeep
   UntilHostLeavesPlay: null, AsLongAsInPlay: null, AsLongAsControl: null, UntilUntaps: null, UntilHostLeavesPlayOrEOT: 'eot', UntilHostLeavesPlayOrEndOfCombat: 'combat' };
 export function lasting(s, sa, d = 'EOT') {
   if (!(d in DURATIONS)) throw new Error(`Duration$ ${d} nicht unterstützt`);

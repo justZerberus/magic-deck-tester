@@ -405,7 +405,7 @@ support(...['Transform', 'TurnFaceUp'].flatMap(e => [`repl:${e}`, `repl:${e}.Val
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */
 export function cantUntap(s, o) {
   return candidates(s, o, 'Untap').some(c => c.r.Layer === 'CantHappen' && valid(s, o.id, c.r.ValidCard || 'Card.Self', sourceSa(s, c)) &&
-    (c.r.ValidStepTurnToController !== 'You' || s.turn.active === o.ctrl) && conditionsHold(s, sourceSa(s, c), c.r));
+    (!c.r.ValidStepTurnToController || (c.r.ValidStepTurnToController === 'You' ? s.turn.active === o.ctrl : valid(s, playerRef(s.turn.active), c.r.ValidStepTurnToController, sourceSa(s, c)))) && conditionsHold(s, sourceSa(s, c), c.r)); // "during your next untap step" (Player.Activator)
 }
 
 /** 500.4, 614.1: "if you would lose unspent mana, that mana becomes colorless instead" (Event$ LoseMana, ReplaceMana): the color it becomes, or null. */
