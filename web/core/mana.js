@@ -28,7 +28,8 @@ export function produced(s, seat, p, chosen = null) {
   const list = w => (w === 'Any' ? COLORS : w === 'ColorIdentity' ? identity(s, seat) : w.split(/\s+/));
   if (v === 'Chosen' || v === 'ChosenColor') { const c = chosen?.color; return c ? [Array(amt).fill(c)] : []; } // "add one mana of the chosen color"
   if (v === 'Special LastNotedType') { const c = chosen?.noted; return c ? [Array(amt).fill(c)] : []; } // Jeweled Amulet
-  if (v.startsWith('Combo ')) return combos(list(v.slice(6)), amt);
+  const each = /^\d+$/.test(p.Each || '') ? +p.Each : 1; // "add X {G} or X {W}" (Brigid, Doun's Mind)
+  if (v.startsWith('Combo ')) return each ? combos(list(v.slice(6)), amt).map(o => o.flatMap(c => Array(each).fill(c))) : [];
   let opts;
   if (v === 'Any') opts = COLORS.map(c => [c]);
   else if (/^[WUBRGC](\s+[WUBRGC])*$/.test(v)) opts = [v.split(/\s+/)];
@@ -63,7 +64,8 @@ export function manaAbilities(s, o, noReflect = false) {
   for (const [p, key] of abilities) {
     if ((p.AB !== 'Mana' && (p.AB !== 'ManaReflected' || noReflect)) || p.ValidTgts || cantActivate(s, o.ctrl, o.id, p)) continue;
     let opts;
-    try { opts = p.AB === 'Mana' ? produced(s, o.ctrl, /^\d*$/.test(p.Amount || '') ? p : { ...p, Amount: String(amount(s, runtime(s, { src: o.id, ctrl: o.ctrl, def: o.def, face: o.face, ability: true }), p.Amount)) }, o.chosen) : reflected(s, o, p); } catch { opts = null; } // an unsupported Valid$ or Amount$ ("UrzaAmount"): not offered
+    const num = k => (/^\d*$/.test(p[k] || '') ? p[k] : String(amount(s, runtime(s, { src: o.id, ctrl: o.ctrl, def: o.def, face: o.face, ability: true }), p[k])));
+    try { opts = p.AB === 'Mana' ? produced(s, o.ctrl, { ...p, Amount: num('Amount'), Each: num('Each') }, o.chosen) : reflected(s, o, p); } catch { opts = null; } // an unsupported Valid$ or Amount$ ("UrzaAmount"): not offered
     if (!opts) continue;
     const cost = parseCost(p.Cost || '');
     const pen = (p.SubAbility ? 2 : 0) + (cost.some(x => x.kind === 'Sac') ? 5 : 0) + (cost.some(x => x.kind === 'mana') ? 1 : 0);

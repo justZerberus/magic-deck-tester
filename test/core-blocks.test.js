@@ -13,7 +13,7 @@ import { view } from '../web/core/view.js';
 import { cantAttack, goadedBy, maxHandSize, convertMana, playerKeywords, blockTaxes } from '../web/core/statics.js';
 import { leaks, invariants } from '../web/core/invariants.js';
 import { move, current, hooks as zoneHooks } from '../web/core/zones.js';
-import { manaSources, restrictionOk } from '../web/core/mana.js';
+import { manaSources, restrictionOk, manaAbilities } from '../web/core/mana.js';
 import { canTarget } from '../web/core/forge/ability.js';
 
 const lands = (name, n) => Array(n).fill(name);
@@ -10535,4 +10535,15 @@ test("ChangeTargets RandomTarget/RandomTargetRestriction (Chef's Kiss): the stol
   for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
   assert.deepEqual(s.players.map(p => p.life), [40, 34], 'only P2 is another player, its Mountain is no legal target, the Bears are yours');
   assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'battlefield');
+});
+
+test("Mana Each$ (Brigid, Doun's Mind): X {G} or X {W}, X = the other creatures you control", () => {
+  const brigid = extra => {
+    const s = table([{ hand: ['Wrath of God'], battlefield: ["Brigid, Clachan's Heart", 'Grizzly Bears', 'Memnite', 'Savannah Lions', ...extra] }, {}], { step: 'main1' });
+    const b = find(s, "Brigid, Clachan's Heart");
+    Object.assign(s.objs[b], { face: 1, since: -1 });
+    return [manaAbilities(s, s.objs[b]).map(a => a.opts), legalActions(s, 0).some(a => a.type === 'cast')];
+  };
+  assert.deepEqual(brigid([]), [[[['G', 'G', 'G'], ['W', 'W', 'W']]], false], '{2}{W}{W}: three is not enough');
+  assert.equal(brigid(['Plains'])[1], true, 'three W and a Plains');
 });

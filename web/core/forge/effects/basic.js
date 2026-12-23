@@ -72,7 +72,7 @@ effect('Mill', ['NumCards', 'Defined', 'RememberMilled', 'Optional', 'Mode', 'Im
 });
 
 // Mana abilities resolve immediately (605.3); sa.manaSyms is the option picked by the payment plan.
-effect('Mana', ['Chooser', 'Produced', 'Amount', 'RestrictValid', 'Defined', 'AddsNoCounter', 'TriggersWhenSpent', 'AddsCounters', 'CombatMana', 'InstantSpeed', 'AddsKeywords', 'AddsKeywordsValid', 'AddsKeywordsUntil', 'PersistentMana'], (s, sa, p) => {
+effect('Mana', ['Each', 'Chooser', 'Produced', 'Amount', 'RestrictValid', 'Defined', 'AddsNoCounter', 'TriggersWhenSpent', 'AddsCounters', 'CombatMana', 'InstantSpeed', 'AddsKeywords', 'AddsKeywordsValid', 'AddsKeywordsUntil', 'PersistentMana'], (s, sa, p) => {
   // "its controller adds an additional {G}"; Defined$ before targets (Forge getDefinedPlayersOrTargeted: Jeska's Will targets an opponent, you add the mana)
   const seat = (p.Defined ? defined(s, sa, p.Defined) : p.ValidTgts ? sa.targets[sa.cur] || [] : []).filter(isPlayerRef).map(seatOf).find(x => !s.players[x].lost) ?? sa.ctrl; // ValidTgts$ Player: "target player adds" (Radiant Lotus)
   // 106.6; AddsNoCounter$, TriggersWhenSpent$, AddsCounters$: what happens when it is spent travels with the mana (game.js payMana)
@@ -80,7 +80,7 @@ effect('Mana', ['Chooser', 'Produced', 'Amount', 'RestrictValid', 'Defined', 'Ad
     ...(p.AddsKeywords && { addsKeywords: { kw: p.AddsKeywords.split(/\s*&\s*/), valid: p.AddsKeywordsValid || 'Card', eot: p.AddsKeywordsUntil === 'UntilEOT' } }) }; // Arena of Glory // combat: kept until end of combat
   const pl = s.players[seat], add = c => (p.RestrictValid || Object.keys(tags).length ? (pl.restricted ||= []).push({ c, valid: p.RestrictValid, src: sa.src, ...tags }) : pl.pool[c]++);
   if (sa.manaSyms) { for (const c of sa.manaSyms) add(c); return; }
-  const opts = produced(s, seat, { ...p, Amount: String(amount(s, sa, p.Amount ?? 1)) }, chosenOf(s, sa)) || [];
+  const opts = produced(s, seat, { ...p, Amount: String(amount(s, sa, p.Amount ?? 1)), ...(p.Each != null && { Each: String(amount(s, sa, p.Each)) }) }, chosenOf(s, sa)) || [];
   let i = 0;
   if (opts.length > 1) {
     [i] = ask(s, { seat: p.Chooser === 'You' ? sa.ctrl : seat, kind: 'mode', prompt: 'Welches Mana?', options: opts.map((o, j) => ({ i: j, label: o.map(c => `{${c}}`).join('') })), min: 1, max: 1, default: [0] });
