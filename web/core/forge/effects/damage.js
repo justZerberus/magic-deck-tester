@@ -4,11 +4,14 @@ import { amount, valid, defined } from '../eval.js';
 import { dealDamages, playerRef, isPlayerRef } from '../../ops.js';
 import { living, ch, is, hasKw } from '../../state.js';
 import { obj } from '../../zones.js';
+import { ask } from '../../ask.js';
 
-effect('DealDamage', ['NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DivideEvenly', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition', 'RememberAmount', 'NoPrevention', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => {
+effect('DealDamage', ['CardChoices', 'PlayerChoices', 'NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DivideEvenly', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition', 'RememberAmount', 'NoPrevention', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => {
   const n = amount(s, sa, p.NumDmg);
   const src = p.DamageSource ? defined(s, sa, p.DamageSource)[0] : sa.src;
-  const list = excess(s, sa, p, affected(s, sa, p).map(target => ({ src, target, n: share(sa, p, target, n), ...(p.NoPrevention === 'True' && { noPrevent: true }) }))); // "this damage can't be prevented"
+  const opts = p.CardChoices || p.PlayerChoices ? [...(p.CardChoices ? s.battlefield.filter(id => valid(s, id, p.CardChoices, sa)) : []), ...(p.PlayerChoices ? living(s).map(playerRef).filter(r => valid(s, r, p.PlayerChoices, sa)) : [])] : null;
+  const chosen = opts && (opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Wem Schaden zufügen?', options: opts, min: 1, max: 1, default: [opts.find(r => isPlayerRef(r) && r !== playerRef(sa.ctrl)) ?? opts[0]] }) : []); // "to a creature or player of your choice": chosen, not targeted (Comet)
+  const list = excess(s, sa, p, (chosen ?? affected(s, sa, p)).map(target => ({ src, target, n: share(sa, p, target, n), ...(p.NoPrevention === 'True' && { noPrevent: true }) }))); // "this damage can't be prevented"
   if (p.DamageMap) sa.damageMap ||= []; // dealt together by DamageResolve (120.3)
   if (sa.damageMap) { sa.damageMap.push(...list); return; } // RepeatEach DamageMap$: dealt together afterwards
   const dealt = dealNoting(s, sa, p, list); // 120.3: at once

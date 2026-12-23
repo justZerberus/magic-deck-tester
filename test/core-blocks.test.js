@@ -10297,3 +10297,22 @@ test('static:GainLifeRadiation (Strong, the Brutish Thespian): life is gained in
   assert.equal(s.players[0].life, 42, 'two nonland cards milled');
   assert.equal(s.players[0].counters.RAD, 1);
 });
+
+test('DealDamage CardChoices/PlayerChoices (Comet, Stellar Pup on 4 or 5): a creature or player of your choice, not targeted', () => {
+  let done = false;
+  for (let seed = 1; seed < 60 && !done; seed++) {
+    let s = table([{ battlefield: ['Comet, Stellar Pup'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+    s.rng = seed;
+    const c = find(s, 'Comet, Stellar Pup');
+    s.objs[c].counters.LOYALTY = 5;
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === c));
+    for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) {
+      if (s.decision?.ask.prompt === 'Wem Schaden zufügen?') { s = answer(s, [find(s, 'Hill Giant')]); done = true; } else s = s.decision ? answerDefault(s) : passRound(s);
+    }
+    if (done) {
+      assert.equal(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Hill Giant'), false, '5 loyalty damage kills the 3/3');
+      assert.equal(s.objs[c].counters.LOYALTY, 3, 'then two loyalty counters are removed');
+    }
+  }
+  assert.ok(done, 'some seed rolls a 4 or 5');
+});
