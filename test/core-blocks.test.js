@@ -8940,3 +8940,14 @@ test('valid attackedLastTurn (Giant Turtle), numColors#cmp, Count$Chroma (Umbra 
   assert.deepEqual([amount(t, { src: us, ctrl: 0 }, 'Count$ChromaInGrave.Black'), ch(t, t.objs[us]).p], [6, 6]); // BBBB + BB; Finks' {G/W} has no black
   assert.ok(valid(t, find(t, 'Kitchen Finks'), 'Creature.numColorsEQ2', { ctrl: 0 }) && !valid(t, find(t, 'Grizzly Bears'), 'Creature.numColorsEQ2', { ctrl: 0 }));
 });
+
+test('costs PutCardToLibFromHand (Leashling) and PutCardToLibFromGrave as an unless cost (Anurid Scavenger)', () => {
+  let s = table([{ battlefield: ['Leashling'], hand: ['Forest', 'Opt'], library: ['Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Leashling')));
+  for (let i = 0; i < 4 && s.decision; i++) s = s.decision.ask.kind === 'choose' ? answer(s, [find(s, 'Opt', 'hand')]) : answerDefault(s);
+  s = drain(s);
+  assert.deepEqual([ch(s, s.objs[s.players[0].library[0]]).name, s.players[0].hand.map(id => ch(s, s.objs[id]).name).sort()], ['Opt', ['Forest', 'Leashling']]);
+  let t = table([{ battlefield: ['Anurid Scavenger'], graveyard: ['Grizzly Bears'], library: ['Island'] }, {}], { step: 'untap' });
+  for (let i = 0; i < 6 && t.turn.step !== 'draw'; i++) t = t.decision ? answerDefault(t) : pass(t);
+  assert.deepEqual([t.objs[find(t, 'Anurid Scavenger')]?.zone, ch(t, t.objs[t.players[0].library.at(-1)]).name], ['battlefield', 'Grizzly Bears']); // the bot pays: Bears to the bottom
+});
