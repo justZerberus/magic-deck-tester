@@ -196,13 +196,13 @@ export function orderPlan(steps, sources) {
 }
 
 /** Largest X for which `cost` (with X symbols) can be paid from pool + sources. */
-export function maxX(pool, cost, sources) {
+export function maxX(pool, cost, sources, color = null) { // color: "spend only black mana on X" (XColor$)
   const xs = cost.filter(c => c === 'X').length;
   if (!xs) return 0;
   const free = Object.values(pool).reduce((a, b) => a + b, 0) + sources.reduce((n, s) => n + Math.max(0, ...s.options.map((o, i) => o.length - s.costs[i].length)), 0);
-  for (let x = Math.floor(free / xs); x > 0; x--) if (plan(pool, cost.flatMap(c => (c === 'X' ? [String(x)] : [c])), sources)) return x;
+  for (let x = Math.floor(free / xs); x > 0; x--) if (plan(pool, withX(cost, x, color), sources)) return x;
   return 0;
 }
 
-export const withX = (cost, x) => cost.flatMap(c => (c === 'X' ? (x ? [String(x)] : []) : [c]));
+export const withX = (cost, x, color = null) => cost.flatMap(c => (c !== 'X' ? [c] : color ? Array(x).fill(color) : x ? [String(x)] : []));
 export { pay };

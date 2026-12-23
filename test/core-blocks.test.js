@@ -9810,3 +9810,15 @@ test('Emerge (702.119a): a mana creature to be sacrificed is not counted as a ma
   for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
   assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Mockery of Nature'));
 });
+
+test('XColor (Crypt Rats): X of an activated ability can be paid only with black mana', () => {
+  const s = table([{ battlefield: ['Crypt Rats', 'Swamp', 'Swamp', 'Mountain', 'Mountain'] }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  const rats = find(s, 'Crypt Rats');
+  let t = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === rats));
+  assert.equal(t.decision.ask.kind, 'number');
+  assert.equal(t.decision.ask.max, 2); // two Swamps; the Mountains don't count
+  t = answer(t, 2);
+  for (let i = 0; i < 20 && (t.stack.length || t.decision); i++) t = t.decision ? answerDefault(t) : passRound(t);
+  assert.deepEqual([t.players[0].life, t.players[1].life, t.objs[find(s, 'Craw Wurm')].damage], [38, 38, 2]);
+  assert.equal(['Mountain', 'Mountain'].every((n, i) => !t.objs[s.battlefield.filter(id => ch(s, s.objs[id]).name === n)[i]].tapped), true);
+});

@@ -565,7 +565,7 @@ const xTargets = p => p.ValidTgts && (X_TARGET.test(p.ValidTgts) || (p.TargetMin
 /** 107.3, 601.2b: the largest X the player can pay for (mana and X in other costs: sacrifice X, remove X counters …). */
 function xMax(s, seat, parts, src, spell = null) {
   const mana = manaOf(parts), xParts = parts.filter(x => x.kind !== 'mana' && x.n === 'X'), ctx = payCtx(src, spell, parts);
-  let max = mana.includes('X') ? maxX(poolFor(s, seat, ctx), convertMana(s, seat, ctx, mana), manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx)) : Infinity;
+  let max = mana.includes('X') ? maxX(poolFor(s, seat, ctx), convertMana(s, seat, ctx, mana), manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx), xColorOf(parts)) : Infinity;
   for (const x of xParts) max = Math.min(max, x.kind === 'PayLife' ? s.players[seat].life : x.kind === 'SubCounter' ? s.objs[src]?.counters?.[x.counter] || 0
     : x.kind === 'PayEnergy' ? s.players[seat].counters?.ENERGY || 0 : COST_WORD[x.kind] ? costChoices(s, seat, x, src).length
     : x.kind === 'CollectEvidence' ? s.players[seat].graveyard.reduce((n, id) => n + (ch(s, s.objs[id]).cmc || 0), 0) // 701.59a: up to the total mana value there
@@ -891,6 +891,11 @@ const emergeFodder = (s, seat, face) => { const type = face.keywords.find(k => k
 /** The emerge sacrifice with the highest mana value that still leaves the cost payable (a mana creature can't tap for it once sacrificed). */
 const emergeChoice = (s, seat, face, parts, spell) => emergeFodder(s, seat, face).sort((a, b) => ch(s, s.objs[b]).cmc - ch(s, s.objs[a]).cmc)
   .find(id => canPay(s, seat, reduceGeneric(parts, ch(s, s.objs[id]).cmc), null, spell, [id])) ?? null;
+/** "Spend only black mana on X" (XColor$, Crypt Rats): the color X must be paid with, kept on the mana part. */
+const X_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
+const xColored = (parts, c) => (c ? parts.map(p => (p.kind === 'mana' ? { ...p, xColor: X_COLOR[c] || c } : p)) : parts);
+const xColorOf = parts => parts.find(p => p.kind === 'mana')?.xColor ?? null;
+support('api:*.XColor');
 const convokers = (s, seat, type = 'Creature') => s.battlefield.filter(id => { const o = s.objs[id]; return o.ctrl === seat && !o.tapped && is(ch(s, o), type); });
 function convoke(s, seat, parts, spell, type = 'Creature') {
   const m = parts.find(p => p.kind === 'mana'), crs = convokers(s, seat, type);
@@ -933,7 +938,7 @@ export function activatedAbilities(s, o) {
   return [...c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p })), ...kwActivated(c.keywords, o.zone),
     ...(c.grantedAbilities || []).map(g => ({ ab: g.key, params: g.params, svars: g.svars, host: g.src }))] // 613.1f: svars of the granting card
     .filter(x => x.params.AB && (x.params.ActivationZone || (x.params.Forecast ? 'Hand' : 'Battlefield')).toLowerCase() === o.zone) // 702.57a: forecast from the hand
-    .map(x => ({ ...x, cost: onlyChosenColor(parseCost(x.params.Cost || ''), x.params.ManaRestriction, o) }))
+    .map(x => ({ ...x, cost: xColored(onlyChosenColor(parseCost(x.params.Cost || ''), x.params.ManaRestriction, o), x.params.XColor) }))
     .filter(x => !isManaAbility(x.params) || !simpleCost(x.cost) || o.zone !== 'battlefield')
     .map(x => (isManaAbility(x.params) ? { ...x, mana: true } : x));
 }
@@ -1258,7 +1263,7 @@ function resolveTop(s) {
       payCost(s, so.ctrl, withN(n), { src: so.src, x: 0, label: so.name, sa });
       parts = null;
     } else if (manaOf(parts).includes('X')) { // "you may pay any amount of {R}" (Leyline Tyrant: XColor$): X is chosen as the cost is paid (601.2f via 603.5)
-      const withN = n => parts.map(x => (x.kind === 'mana' ? { ...x, syms: x.syms.flatMap(c => (c === 'X' ? Array(n).fill(root.XColor || '1') : [c])) } : x));
+      const withN = n => parts.map(x => (x.kind === 'mana' ? { ...x, syms: x.syms.flatMap(c => (c === 'X' ? Array(n).fill(X_COLOR[root.XColor] || root.XColor || '1') : [c])) } : x));
       let max = 0;
       while (max < 40 && canPay(s, so.ctrl, withN(max + 1), so.src)) max++;
       sa.x = so.x = ask(s, { seat: so.ctrl, kind: 'number', prompt: `${so.name}: X wählen${root.XAnnounceTitle ? ` (${root.XAnnounceTitle})` : ''}`, min: 0, max, default: max });
@@ -1468,7 +1473,7 @@ const counterHolders = (s, seat, x, src) => (x.self ? [src].filter(id => s.objs[
 /** Pay a cost: mana first (601.2g: mana abilities), then the other parts. */
 function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   if (!canPay(s, seat, parts, src, spell)) throw new Illegal(`${label}: Kosten können nicht bezahlt werden.`);
-  const mana = [...withX(manaOf(parts), x), ...waterbend(s, seat, parts, { src, x, label, sa })];
+  const mana = [...withX(manaOf(parts), x, xColorOf(parts)), ...waterbend(s, seat, parts, { src, x, label, sa })];
   const spent = mana.length ? payMana(s, seat, convertMana(s, seat, payCtx(src, spell, parts), mana), tapsSelf(parts) && src != null ? [src] : [], label, payCtx(src, spell, parts)) : null;
   if (spent && sa) sa.costMana = spent; // "note the type of mana spent to pay this activation cost" (Jeweled Amulet)
   if (spent && spell != null && s.objs[spell]) { const so = s.objs[spell]; so.spent ||= {}; for (const [c, n] of Object.entries(spent)) so.spent[c] = (so.spent[c] || 0) + n; } // "mana spent to cast it"
