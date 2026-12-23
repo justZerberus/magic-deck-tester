@@ -9590,3 +9590,11 @@ test('blockedValidThisTurn / blockedByValidThisTurn: Grizzly Bears was blocked b
   assert.deepEqual([valid(s, bears, 'Creature.blockedByValidThisTurn Zombie', sa), valid(s, zombie, 'Creature.blockedValidThisTurn Zombie', sa),
     valid(s, zombie, 'Creature.blockedValidThisTurn Creature.Green', sa), valid(s, zombie, 'Creature.blockedByValidThisTurn Creature', sa)], [true, false, true, false]);
 });
+
+test('Count$EachSpentToCast: Clay Champion counts {G}{G} pairs from the mana spent to cast it', () => {
+  const s = table([{ battlefield: ['Clay Champion'] }, {}], { step: 'main1' });
+  const id = find(s, 'Clay Champion');
+  s.objs[id].spent = { G: 5, W: 1 };
+  const sa = { ctrl: 0, src: id };
+  assert.deepEqual([amount(s, sa, 'Count$EachSpentToCast.G/HalfDown'), amount(s, sa, 'Count$EachSpentToCast.W'), amount(s, sa, 'Count$EachSpentToCast.U')], [2, 1, 0]);
+});
