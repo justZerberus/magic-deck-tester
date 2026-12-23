@@ -9708,3 +9708,17 @@ test('MoveCounter RememberPut/NonZero (Goldberry, River-Daughter): move counters
   for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.target ? answer(s, [bears]) : answerDefault(s)) : passRound(s);
   assert.deepEqual([s.objs[bears].counters?.P1P1, s.objs[gold].counters?.P1P1 || 0, s.players[0].hand.length], [2, 0, 1]);
 });
+
+test('PutCounter UpTo / MaxFromEffect (Clockwork Beast): X=5 with five +1/+0 counters puts only up to two more (at most seven)', () => {
+  let s = table([{ battlefield: ['Clockwork Beast', ...lands('Plains', 5)] }, {}], { step: 'upkeep' });
+  const beast = find(s, 'Clockwork Beast');
+  s.objs[beast].counters = { P1P0: 5 };
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === beast));
+  let max;
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) {
+    const q = s.decision?.ask;
+    if (q?.kind === 'number' && /P1P0/.test(q.prompt)) { max = q.max; s = answer(s, q.max); continue; }
+    s = q ? (q.kind === 'number' ? answer(s, 5) : answerDefault(s)) : passRound(s);
+  }
+  assert.deepEqual([max, s.objs[beast].counters.P1P0], [2, 7]);
+});

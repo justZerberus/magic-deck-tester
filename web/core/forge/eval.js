@@ -123,6 +123,8 @@ const PROPS = {
   unblocked: (s, o) => !!s.combat?.attackers[o.id] && ['blockers', 'firststrike', 'damage', 'endcombat'].includes(s.turn.step) && !s.combat.attackers[o.id].blocked, // 509.1h
   blocked: (s, o) => !!s.combat?.attackers[o.id]?.blocked, // 509.1h: a blocked creature (an attacker)
   blocking: (s, o) => !!s.combat?.blockers[o.id],
+  attackedThisCombat: (s, o) => !!s.combat?.attackers[o.id], // read at end of combat (Clockwork Beast); combat ends after that step (game.js nextStep)
+  blockedThisCombat: (s, o) => !!s.combat?.blockers[o.id],
   withProtection: (s, o) => ch(s, o).keywords.some(k => /^Protection( from |:)/i.test(k)), // "creatures you control with protection" (Akroma, Vision of Ixidor; ops.js protectedFrom)
   Attached: (s, o, c, sa) => (o.attachedTo != null && o.attachedTo === sa.src) || (!s.objs[sa.src] && !!s.lki[sa.src]?.attachments?.includes(o.id)), // attached to the source, or was when it left (Zack Fair)
   equipped: (s, o) => attachedOf(s, o).some(a => ch(s, a).subtypes.includes('Equipment')),

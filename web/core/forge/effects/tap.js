@@ -31,7 +31,7 @@ effect('TapOrUntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Turnabout:
   for (const id of ids) how ? untap(s, id) : tap(s, id);
 });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
+effect('PutCounter', ['MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
   if (p.ForColor === 'True') { // "for each color, put a +1/+1 counter on a Dragon you control of that color" (Call the Spirit Dragons): each color in turn is the chosen one
     const had = sa.chosen, before = sa.remembered.length;
     for (const color of ['W', 'U', 'B', 'R', 'G']) { sa.chosen = { ...had, color }; putCounter(s, sa, { ...p, ForColor: undefined }); }
@@ -73,7 +73,9 @@ effect('PutCounter', ['EachExistingCounter', 'CounterType', 'CounterNum', 'Suppo
     const actor = s.actor; // "each player puts a counter": that player puts it (Placer$)
     if (p.Placer) s.actor = defined(s, sa, p.Placer).filter(isPlayerRef).map(seatOf)[0] ?? actor;
     // CounterTypes$: one counter of each kind
-    const each = p.CounterNumPerDefined ? amount(s, { ...sa, src: r }, p.CounterNumPerDefined) : n; // "equal to that creature's toughness": X of each object
+    let most = p.CounterNumPerDefined ? amount(s, { ...sa, src: r }, p.CounterNumPerDefined) : n; // "equal to that creature's toughness": X of each object
+    if (p.MaxFromEffect) most = Math.min(most, Math.max(0, amount(s, sa, p.MaxFromEffect) - (s.objs[r]?.counters?.[type] || 0))); // "can't cause the total … to be greater than seven" (Clockwork Beast)
+    const each = p.UpTo === 'True' && most > 0 ? ask(s, { seat: sa.ctrl, kind: 'number', prompt: `Wie viele ${type}-Marken auf ${ch(s, s.objs[r]).name}?`, min: 0, max: most, default: most }) : most; // "up to three lore counters" (Terra)
     let put = 0;
     try { for (const k of p.CounterTypes?.split(',').map(x => x.trim()) ?? [type]) put += addCounters(s, r, k, share(sa, p, r, each)); } finally { s.actor = actor; if (s.actor === undefined) delete s.actor; }
     placed += put;
