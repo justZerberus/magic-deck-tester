@@ -10475,3 +10475,12 @@ test('AlternateCost on an ability (Crystal Shard): "{3},{T} or {U},{T}" offers t
   assert.ok(s.objs[find(s, 'Island')].tapped);
   assert.throws(() => act(s, 0, { type: 'activate', id: find(s, 'Crystal Shard'), ab: acts[0].ab, alt: '0' }), /alternativen Kosten/);
 });
+
+test('AbilityResolves SpellAbility.ManaAbility, TriggeredSpellAbility$AmountManaProduced (Tyvar the Bellicose): counters equal to the mana made', () => {
+  let s = table([{ battlefield: ['Tyvar the Bellicose', 'Palladium Myr', 'Llanowar Elves'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'mana', id: find(s, 'Palladium Myr') });
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.deepEqual(s.objs[find(s, 'Palladium Myr')].counters, { P1P1: 2 });
+  assert.equal(s.players[0].pool.C, 2, 'the trigger resolved, the mana is still there');
+  assert.deepEqual(s.objs[find(s, 'Llanowar Elves')].counters, {});
+});

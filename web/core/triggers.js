@@ -171,6 +171,8 @@ const finalChapter = (s, o) => +(ch(s, o).keywords.find(k => k.startsWith('Chapt
 /** "Whenever the final chapter ability of a Saga you control resolves" (Tom Bombadil, Narci): game.js resolveTop. shortcut: ValidSpellAbility$ reads Ability/Triggered/Activated and LastChapter only */
 mode('AbilityResolves', ['ValidSource', 'ValidSpellAbility'], 'AbilityResolves', (s, t, ev, ctx) => {
   const [head, ...props] = (t.ValidSpellAbility || 'Ability').split(/[.+]/);
+  if (head === 'SpellAbility' && props.join() === 'ManaAbility') return ev.mana && v(s, ev.card, t.ValidSource, ctx) ? { Card: [ev.card], Source: [ev.card], AmountManaProduced: ev.amount } : null; // 605.3: mana abilities resolve at once (Tyvar the Bellicose)
+  if (ev.mana) return null;
   if ((head === 'Triggered' && !ev.trigger) || (head === 'Activated' && ev.trigger) || !['Ability', 'Triggered', 'Activated'].includes(head)) return null;
   if (props.some(x => x !== 'LastChapter') || (props.includes('LastChapter') && !ev.lastChapter) || !v(s, ev.card, t.ValidSource, ctx)) return null;
   return { Card: [ev.card], Source: [ev.card] };
@@ -584,7 +586,7 @@ export function tappedForMana(s, src, seat, produced, tapped = true) {
     }
   }
   if (tapped) s.events.push(ev);
-  s.events.push(added);
+  s.events.push(added, { type: 'AbilityResolves', card: src, mana: true, amount: produced.length });
 }
 
 /** 603.3b: put waiting triggered abilities on the stack, APNAP, each player choosing the order of their own. True if any. */
