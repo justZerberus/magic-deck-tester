@@ -37,12 +37,13 @@ effect('SetLife', ['LifeAmount', 'Defined'], (s, sa, p) => {
 });
 
 // 701.12c: each gains or loses the life to equal the other's previous total; one target: with you
-effect('ExchangeLife', ['Defined', 'RememberDifference'], (s, sa, p) => {
+effect('ExchangeLife', ['Defined', 'RememberDifference', 'RememberOwnLoss'], (s, sa, p) => {
   const ps = affectedPlayers(s, sa, p), [a, b] = ps.length > 1 ? ps : [sa.ctrl, ...ps];
   if (b == null || a === b || s.players[a].lost) return; // 701.12a: the whole exchange or nothing
   const la = s.players[a].life, lb = s.players[b].life;
   setLife(s, a, lb); setLife(s, b, la);
   if (p.RememberDifference) sa.rememberedNumber = la - lb; // "X is the difference between those players' life totals" (Profane Transfusion; /Abs in the script)
+  if (p.RememberOwnLoss) { const mine = { [a]: la, [b]: lb }[sa.ctrl]; sa.rememberedNumber = mine == null ? 0 : Math.max(0, mine - s.players[sa.ctrl].life); } // "if you lose life this way, draw that many" (Mister Negative)
 });
 // "exchange your life total with this creature's toughness": the creature's base value is set (613.4b)
 effect('ExchangeLifeVariant', ['Mode', 'Defined'], (s, sa, p) => {

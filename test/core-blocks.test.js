@@ -10784,3 +10784,22 @@ test('AllTargeted$Valid in an ability ReduceCost (Wayta, Trainer Prodigy): {2} l
   assert.equal(run('Hill Giant'), 2, 'Wayta and one Forest');
   assert.equal(run('Runeclaw Bear'), 4);
 });
+
+test('ExchangeLife RememberOwnLoss (Mister Negative): draw as many cards as the life you lost in the exchange', () => {
+  let s = table([{ hand: ['Mister Negative'], battlefield: ['Plains', ...Array(6).fill('Swamp')], library: Array(15).fill('Island') }, {}], { step: 'main1' });
+  s.players[1].life = 30;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.kind === 'confirm' ? answer(s, true) : answerDefault(s)) : passRound(s);
+  assert.deepEqual([s.players[0].life, s.players[1].life, s.players[0].hand.length], [30, 40, 10]);
+});
+
+test('TargetingPlayerControls (Arena): the opponent chooses a creature they control as the second target', () => {
+  let s = table([{ battlefield: ['Arena', 'Hill Giant', 'Plains', 'Plains', 'Plains'] }, { battlefield: ['Grizzly Bears', 'Memnite'] }], { step: 'main1' });
+  s.battlefield.forEach(id => s.objs[id].since = -1);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Arena')));
+  assert.equal(s.decision.seat, 1, 'the Hill Giant is the only first target');
+  assert.deepEqual(new Set(s.decision.ask.options), new Set([find(s, 'Grizzly Bears'), find(s, 'Memnite')]));
+  s = answer(s, [find(s, 'Grizzly Bears')]);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.players[1].graveyard.length, 1, 'they fought: the Bears die');
+});

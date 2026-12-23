@@ -3,7 +3,7 @@ import { effect, affected, share, allValid } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
 import { dealDamages, playerRef, isPlayerRef } from '../../ops.js';
 import { living, ch, is, hasKw } from '../../state.js';
-import { obj } from '../../zones.js';
+import { obj, current } from '../../zones.js';
 import { ask } from '../../ask.js';
 
 effect('DealDamage', ['CardChoices', 'PlayerChoices', 'NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DivideEvenly', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition', 'RememberAmount', 'NoPrevention', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => {
@@ -76,7 +76,9 @@ effect('DamageResolve', [], (s, sa) => { const map = sa.damageMap || []; delete 
 // 701.14: fight. Fighters as Forge picks them: Defined first, then the target (or two Defined, or two targets).
 effect('Fight', ['Defined', 'ExcessSVar', 'ExcessSVarCondition', 'ReplaceDyingDefined'], (s, sa, p) => {
   const objs = refs => refs.filter(r => !isPlayerRef(r));
-  const tg = p.ValidTgts ? objs(sa.targets[sa.cur] || []) : [], df = p.Defined ? objs(defined(s, sa, p.Defined)) : [];
+  const tg = p.ValidTgts ? objs(sa.targets[sa.cur] || []) : [];
+  let df = p.Defined ? objs(defined(s, sa, p.Defined)) : [];
+  if (p.Defined === 'Targeted' && df.length < 2 && !tg.length) df = objs([...new Set(Object.values(sa.targets).flat())].map(r => current(s, r))); // "those creatures fight": the targets of the whole chain (Arena)
   const [a, b] = df.length > 1 && !tg.length ? df : df.length ? [df[0], tg[0]] : tg;
   const ok = id => s.objs[id]?.zone === 'battlefield' && is(ch(s, s.objs[id]), 'Creature');
   if (a == null || b == null || !ok(a) || !ok(b)) return; // 701.14b
