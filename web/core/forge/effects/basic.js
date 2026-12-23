@@ -139,11 +139,12 @@ effect('MiracleCast', [], (s, sa) => {
 effect('EchoPaid', [], (s, sa) => { if (s.objs[sa.src]) delete s.objs[sa.src].echoDue; }); // 702.30a: paid once
 
 // 603.12 reflexive trigger ("when you do, …"): triggers now, goes on the stack the next time a player would receive priority
-effect('ImmediateTrigger', ['Execute', 'RememberObjects', 'TriggerAmount', 'RememberSVarAmount', 'XColor', 'XAnnounceTitle', 'Announce', 'AnnounceMax'], (s, sa, p) => {
+effect('ImmediateTrigger', ['Execute', 'RememberObjects', 'RememberEach', 'TriggerAmount', 'RememberSVarAmount', 'XColor', 'XAnnounceTitle', 'Announce', 'AnnounceMax'], (s, sa, p) => {
   const remembered = p.RememberObjects ? defined(s, sa, p.RememberObjects) : [...sa.remembered];
   const number = p.RememberSVarAmount ? amount(s, sa, p.RememberSVarAmount) : sa.rememberedNumber;
-  for (let i = amount(s, sa, p.TriggerAmount ?? 1); i > 0; i--)
-    s.pending.push({ src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, key: 'immediate', exec: p.Execute, svars: sa.svars, data: sa.trig, remembered, number, ...(sa.x && { x: sa.x }) }); // x: "deals that much damage" (Count$xPaid)
+  // RememberEach: one trigger for each of them, "attach it to …" (Dáin Ironfoot)
+  for (let i = amount(s, sa, p.TriggerAmount ?? 1), k = 0; i > 0; i--, k++)
+    s.pending.push({ src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, key: 'immediate', exec: p.Execute, svars: sa.svars, data: sa.trig, remembered: p.RememberEach === 'True' ? remembered.slice(k, k + 1) : remembered, number, ...(sa.x && { x: sa.x }) }); // x: "deals that much damage" (Count$xPaid)
 });
 
 // svars: a keyword's own svars (Decayed), which the card's face doesn't have

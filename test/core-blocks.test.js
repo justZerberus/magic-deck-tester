@@ -10825,3 +10825,28 @@ test('CanAttackIfHaste ValidTarget (Frenzied Saddlebrute): new creatures may att
   while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual(s.decision.ask.options.find(x => x.id === find(s, 'Grizzly Bears')).targets, ['p2'], 'not the Saddlebrute’s controller (P2)');
 });
+
+test('RemoveCounter ChoiceNum (Dyadrine): a counter from each of two creatures, or nothing', () => {
+  const run = both => {
+    let s = table([{ battlefield: ['Dyadrine, Synthesis Amalgam', 'Grizzly Bears', 'Memnite'], library: ['Island', 'Island'] }, {}, {}], { step: 'main1' });
+    s.battlefield.forEach(id => s.objs[id].since = -1);
+    s.objs[find(s, 'Grizzly Bears')].counters = { P1P1: 1 };
+    if (both) s.objs[find(s, 'Memnite')].counters = { P1P1: 1 };
+    s.objs[find(s, 'Dyadrine, Synthesis Amalgam')].counters = {};
+    const hand = s.players[0].hand.length;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+    for (let i = 0; i < 12 && s.turn.step === 'attackers'; i++) s = s.decision ? (s.decision.ask.kind === 'confirm' ? answer(s, true) : answerDefault(s)) : pass(s);
+    return [s.players[0].hand.length - hand, s.battlefield.filter(id => s.objs[id].token).length, s.objs[find(s, 'Grizzly Bears')].counters.P1P1 || 0];
+  };
+  assert.deepEqual(run(true), [1, 1, 0]);
+  assert.deepEqual(run(false), [0, 0, 1]);
+});
+
+test('ImmediateTrigger RememberEach (Dáin Ironfoot): the Axe token is attached to the chosen creature', () => {
+  let s = table([{ hand: ['Dáin Ironfoot'], battlefield: ['Parallel Lives', 'Grizzly Bears', 'Mountain', 'Mountain', 'Plains', 'Plains'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision?.ask.target ? answer(s, [find(s, 'Grizzly Bears')]) : s.decision ? answerDefault(s) : passRound(s);
+  const axes = s.battlefield.filter(id => s.objs[id].token).map(id => s.objs[id].attachedTo);
+  assert.deepEqual(axes, [find(s, 'Grizzly Bears'), undefined], 'only the original token: the one Parallel Lives added stays unattached');
+});

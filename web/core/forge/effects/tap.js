@@ -124,12 +124,13 @@ effect('RemoveCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'AllCount
   if (p.RememberAmount) sa.rememberedNumber = total;
 });
 
-effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined', 'RememberRemoved', 'UpTo', 'Choices', 'ChoiceZone', 'ChoiceOptional', 'RememberAmount', 'Optional'], (s, sa, p) => {
+effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined', 'RememberRemoved', 'UpTo', 'Choices', 'ChoiceZone', 'ChoiceOptional', 'ChoiceNum', 'RememberAmount', 'Optional'], (s, sa, p) => {
   let ids = affectedObjects(s, sa, p), total = 0;
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${p.CounterType || ''}-Marken entfernen?`, default: true })) ids = []; // "you may remove …" (Primal Amulet)
   if (p.Choices) { // "from each of any number of Sagas you control" (ChoiceOptional: any number, else one)
     const zone = ZONES[p.ChoiceZone || 'Battlefield'], opts = (zone === 'battlefield' || zone === 'exile' ? s[zone] : s.players.flatMap(pl => pl[zone])).filter(id => valid(s, id, p.Choices, sa));
-    const max = p.ChoiceOptional ? opts.length : Math.min(1, opts.length);
+    const num = p.ChoiceNum != null ? amount(s, sa, p.ChoiceNum) : null; // "from each of two creatures you control" (Dyadrine): exactly that many, or none
+    const max = num != null ? (opts.length >= num ? num : 0) : p.ChoiceOptional ? opts.length : Math.min(1, opts.length);
     ids = max ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Marken entfernen von', options: opts, min: p.ChoiceOptional ? 0 : max, max, default: opts.slice(0, max) }) : [];
   }
   for (const id of ids) {
