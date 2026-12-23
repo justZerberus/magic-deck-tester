@@ -526,10 +526,10 @@ export const attackTaxes = (s, id, target) => activeStatics(s, 'CantAttackUnless
 }).map(x => tax(s)(x.st.RememberingAttacker === 'True' ? { ...x, sa: { ...x.sa, remembered: [id] } } : x)); // "X is the number of counters on it" (Nils)
 const tax = s => ({ st, sa }) => ({ cost: /^[A-Z]\w*$/.test(st.Cost) && sa.svars?.[st.Cost] ? String(amount(s, sa, st.Cost)) : st.Cost, sa });
 /** 509.1d: costs to block with creature id ("creatures can't block unless their controller pays {1} for each"). */
-export const blockTaxes = (s, id) => activeStatics(s, 'CantBlockUnless').filter(({ st, sa }) => {
-  try { return !st.ValidCard || valid(s, id, st.ValidCard, sa); } catch { return false; } // unsupported part: no cost
+export const blockTaxes = (s, id, attackers = []) => activeStatics(s, 'CantBlockUnless').filter(({ st, sa }) => {
+  try { return (!st.ValidCard || valid(s, id, st.ValidCard, sa)) && (!st.Attacker || attackers.some(a => valid(s, a, st.Attacker, sa))); } catch { return false; } // unsupported part: no cost; Attacker$: "can't be blocked unless … for each creature blocking it"
 }).map(tax(s));
-support('static:CantAttackUnless', ...['ValidCard', 'Target', 'Cost', 'RememberingAttacker'].map(p => `static:CantAttackUnless.${p}`), 'static:CantBlockUnless', ...['ValidCard', 'Cost'].map(p => `static:CantBlockUnless.${p}`));
+support('static:CantAttackUnless', ...['ValidCard', 'Target', 'Cost', 'RememberingAttacker'].map(p => `static:CantAttackUnless.${p}`), 'static:CantBlockUnless', ...['ValidCard', 'Cost', 'Attacker'].map(p => `static:CantBlockUnless.${p}`));
 
 /** "Untap … during each other player's untap step" (Seedborn Muse): non-active players' permanents that untap in this untap step (502.3). */
 /** 302.6: a creature can't use {T}/{Q} abilities unless it was under its controller's control since their latest turn began (or has haste,

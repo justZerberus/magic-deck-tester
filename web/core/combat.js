@@ -220,7 +220,7 @@ export function declareBlockers(s) {
         }
         return req.error(v);
       } })]; // a copy: payTaxes may take blockers out, the journal keeps the answer
-    payTaxes(s, d, decl, x => blockTaxes(s, +x.id), 'blocken', 'Blockkosten');
+    payTaxes(s, d, decl, x => blockTaxes(s, +x.id, decl.filter(y => String(y.id) === String(x.id)).map(y => +y.attacker)), 'blocken', 'Blockkosten');
     for (const { id, attacker } of decl) {
       s.combat.blockers[id] ??= +attacker; // the first one; all of them are in the attackers' lists (blocked())
       s.combat.attackers[attacker].blockers.push(+id);

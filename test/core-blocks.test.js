@@ -10,7 +10,7 @@ import { sba } from '../web/core/sba.js';
 import { valid, amount, defined, conditionsHold } from '../web/core/forge/eval.js';
 import { def } from '../web/core/db.js';
 import { view } from '../web/core/view.js';
-import { cantAttack, goadedBy, maxHandSize, convertMana, playerKeywords } from '../web/core/statics.js';
+import { cantAttack, goadedBy, maxHandSize, convertMana, playerKeywords, blockTaxes } from '../web/core/statics.js';
 import { leaks, invariants } from '../web/core/invariants.js';
 import { move, current, hooks as zoneHooks } from '../web/core/zones.js';
 import { manaSources, restrictionOk } from '../web/core/mana.js';
@@ -9505,4 +9505,10 @@ test('CantSearchLibrary: with Mindlock Orb, Rampant Growth finds nothing (the se
   s = act(s, 0, { type: 'cast', id: find(s, 'Rampant Growth', 'hand') });
   for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
   assert.deepEqual([s.players[0].library.length, s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Forest').length], [2, 2]);
+});
+
+test('CantBlockUnless Attacker$: Hipparion pays {1} only to block a creature with power 3 or greater', () => {
+  const s = table([{ battlefield: ['Hill Giant', 'Grizzly Bears'] }, { battlefield: ['Hipparion'] }], { step: 'main1' });
+  const [giant, bears, hip] = ['Hill Giant', 'Grizzly Bears', 'Hipparion'].map(n => find(s, n));
+  assert.deepEqual([blockTaxes(s, hip, [giant]).length, blockTaxes(s, hip, [bears]).length], [1, 0]);
 });
