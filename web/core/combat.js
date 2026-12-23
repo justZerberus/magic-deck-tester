@@ -17,6 +17,8 @@ support(...['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deat
 /** Who a target ref belongs to (attacked player, or controller of an attacked planeswalker/battle). */
 const defenderOf = (s, t) => (t == null ? null : isPlayerRef(t) ? seatOf(t) : s.objs[t]?.protector ?? s.objs[t]?.ctrl ?? null); // 310.9d: a battle's protector
 
+/** A creature that came under its controller's control this turn attacks this target only as though it had haste: "can attack your opponents … as though those creatures had haste" (Frenzied Saddlebrute). */
+const hasteFor = (s, o, t) => !sick(s, o) || hasKw(ch(s, o), 'Haste') || activeStatics(s, 'CanAttackIfHaste').some(({ st, sa }) => (!st.ValidCard || valid(s, o.id, st.ValidCard, sa)) && (!st.ValidTarget || valid(s, t, st.ValidTarget, sa)));
 export function canAttack(s, o) {
   const c = ch(s, o);
   return is(c, 'Creature') && !o.tapped && (!sick(s, o) || hasKw(c, 'Haste') || activeStatics(s, 'CanAttackIfHaste').some(({ st, sa }) => !st.ValidCard || valid(s, o.id, st.ValidCard, sa))) && (!hasKw(c, 'Defender') || attacksDespiteDefender(s, o.id)) && !hasKw(c, "CARDNAME can't attack.") && !hasKw(c, "CARDNAME can't attack or block."); // 508.1a, 302.6
@@ -74,7 +76,7 @@ export function declareAttackers(s) {
   const { cands, must, max, caps } = readOnly(s, () => { // reading only: characteristics once for all candidates
     const all = attackTargets(s, a);
     const cands = s.battlefield.map(id => s.objs[id]).filter(o => o.ctrl === a && canAttack(s, o))
-      .map(o => ({ id: o.id, targets: goadTargets(s, o.id, all.filter(t => !cantAttack(s, o.id, t) && (!hasKw(ch(s, o), 'Defender') || attacksDespiteDefender(s, o.id, t)))) })).filter(x => x.targets.length); // 508.1c restrictions
+      .map(o => ({ id: o.id, targets: goadTargets(s, o.id, all.filter(t => !cantAttack(s, o.id, t) && hasteFor(s, o, t) && (!hasKw(ch(s, o), 'Defender') || attacksDespiteDefender(s, o.id, t)))) })).filter(x => x.targets.length); // 508.1c restrictions
     const must = cands.filter(x => mustAttack(s, x.id)).map(x => x.id); // 508.1d: requirements, as many as possible
     const max = most(s, 'AttackRestrict', 'MaxAttackers'); // 508.1c "no more than one creature can attack each combat"
     // shortcut: per-defender caps are not weighed against attack requirements (508.1d); upgrade if a must-attack creature meets Crawlspace

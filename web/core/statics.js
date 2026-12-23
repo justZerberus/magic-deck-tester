@@ -550,7 +550,7 @@ support('static:CantAttackUnless', ...['ValidCard', 'Target', 'Cost', 'Rememberi
 export const tapSick = (s, o) => is(ch(s, o), 'Creature') && sick(s, o) && !hasKw(ch(s, o), 'Haste')
   && !activeStatics(s, 'ActivateAbilityAsIfHaste').some(({ st, sa }) => !st.ValidCard || valid(s, o.id, st.ValidCard, sa));
 // Continuous Duration$: only in Cosima's Effect static, where the Effect's own Duration$ decides
-support('static:Continuous.Duration', 'static:CanAttackIfHaste', 'static:CanAttackIfHaste.ValidCard', 'static:WitherDamage'); // combat.js canAttack; ops.js dealOne
+support('static:Continuous.Duration', 'static:CanAttackIfHaste', 'static:CanAttackIfHaste.ValidCard', 'static:CanAttackIfHaste.ValidTarget', 'static:WitherDamage'); // combat.js canAttack; ops.js dealOne
 support('static:ActivateAbilityAsIfHaste', 'static:ActivateAbilityAsIfHaste.ValidCard');
 
 export const untapsInOtherStep = s => readOnly(s, () => new Set(activeStatics(s, 'UntapOtherPlayer').filter(({ st, sa }) => sa.ctrl !== s.turn.active && (!st.ValidPlayer || valid(s, playerRef(s.turn.active), st.ValidPlayer, sa)))
@@ -611,7 +611,7 @@ export const mustAttack = (s, id) => goadedBy(s, id).length > 0 || s.objs[id]?.a
 support('static:CantAttack', ...['ValidCard', 'Target', 'UnlessDefender', 'DefenderNotNearestToYouInChosenDirection'].map(p => `static:CantAttack.${p}`), 'static:CantBeCast', ...['ValidCard', 'Caster', 'Origin', 'Phases', 'cmcGT', 'NumLimitEachTurn', 'OnlySorcerySpeed'].map(p => `static:CantBeCast.${p}`),
   'static:RaiseCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:RaiseCost.${p}`));
 support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'ValidTarget', 'ValidSpell'].map(p => `static:ReduceCost.${p}`),
-  'static:Continuous.MayPlay', 'static:Continuous.MayPlayWithFlash', 'static:Continuous.ValidSA', 'static:Continuous.MayPlayPlayer', 'static:Continuous.EffectZone', 'static:CastWithFlash', 'static:CastWithFlash.AffectedZone', 'static:CastWithFlash.Phases', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
+  'static:Continuous.MayPlay', 'static:Continuous.MayPlayWithFlash', 'static:Continuous.ValidSA', 'static:Continuous.MayPlayPlayer', 'static:Continuous.EffectZone', 'static:CastWithFlash', 'static:CastWithFlash.AffectedZone', 'static:CastWithFlash.Phases', 'static:ManaBurn', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
   'static:AlternativeCost', ...['ValidSA', 'ValidCard', 'ValidPlayer', 'Cost', 'Announce'].map(p => `static:AlternativeCost.${p}`),
   'static:CantBlock', 'static:CantBlock.ValidCard', 'static:CantBlockBy', 'static:CantBlockBy.ValidAttacker', 'static:CantBlockBy.ValidBlocker',
   'static:MustAttack', 'static:MustAttack.ValidCreature', 'static:MustAttack.MustAttack', 'static:CantBeActivated', ...['ValidCard', 'ValidSA', 'Activator', 'AffectedZone'].map(k => `static:CantBeActivated.${k}`));

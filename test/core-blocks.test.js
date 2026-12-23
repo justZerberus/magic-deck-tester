@@ -10810,3 +10810,18 @@ test('Play PlayReduceCost (God-Eternal Kefnet): the revealed sorcery is copied a
   assert.deepEqual(s.players[0].hand.map(id => s.objs[id].def).sort(), ['divination', 'memnite', 'ornithopter'], 'the original stays in hand, the copy drew two');
   assert.equal(s.objs[find(s, 'Island')].tapped, true, 'paid {U}');
 });
+
+test('ManaBurn (Yurlok of Scorch Thrash): mana lost from the pool costs that much life', () => {
+  let s = table([{ battlefield: ['Yurlok of Scorch Thrash', 'Island', 'Island'] }, {}], { step: 'main1' });
+  for (const n of ['Island', 'Island']) s = act(s, 0, { type: 'mana', id: s.battlefield.find(id => s.objs[id].def === 'island' && !s.objs[id].tapped) });
+  s = pass(pass(s));
+  assert.equal(s.players[0].life, 38);
+});
+
+test('CanAttackIfHaste ValidTarget (Frenzied Saddlebrute): new creatures may attack only its opponents', () => {
+  let s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: ['Frenzied Saddlebrute'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Frenzied Saddlebrute')].since = -1;
+  s.objs[find(s, 'Grizzly Bears')].since = 99;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision.ask.options.find(x => x.id === find(s, 'Grizzly Bears')).targets, ['p2'], 'not the Saddlebrute’s controller (P2)');
+});
