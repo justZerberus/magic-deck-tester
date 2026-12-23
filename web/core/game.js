@@ -511,7 +511,7 @@ function withCost(parts, extra) {
   for (const part of parseCost(extra)) { const m = out.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms.push(...part.syms); else out.push(part); }
   return out;
 }
-const costLabel = cost => parseCost(cost).map(p => (p.label || (p.kind === 'mana' ? p.syms.map(x => `{${x}}`).join('') : [p.n, p.desc || p.valid, COST_WORD[p.kind] || p.kind].filter(x => x !== '' && x != null).join(' ')))).join(', ');
+const costLabel = cost => parseCost(cost).map(p => (p.label || (p.kind === 'mana' ? p.syms.map(x => `{${x}}`).join('') : p.kind === 'T' || p.kind === 'Q' ? `{${p.kind}}` : [p.n, p.desc || p.valid, COST_WORD[p.kind] || p.kind].filter(x => x !== '' && x != null).join(' ')))).join(', ');
 /** Cast from elsewhere only by a permission (601.3b): not the card's own zone for this option. */
 const permissionFor = (s, seat, o, opt, may) => (opt.alt === 'MayPlay' ? playPermission(s, seat, o.id, may, true) : o.zone === 'command' || (o.owner === seat && o.zone === opt.zone) ? null : playPermission(s, seat, o.id, may));
 /** 601.2f: the total cost of casting o with this option, after reductions and what a permission changes. */
@@ -1014,11 +1014,13 @@ function powerUp(s, o, x, parts) {
   return reduceGeneric(parts.map(p => (p === m ? { ...p, syms } : p)), generic);
 }
 
+const altCosts = (s, seat, x) => [...(x.params.Equip ? equipAltCosts(s, seat) : []), ...(x.params.AlternateCost ? [x.params.AlternateCost] : [])];
+
 function activate(s, seat, a) {
   const o = s.objs[a.id];
   let x = o && activatedAbilities(s, o).find(y => y.ab === a.ab);
-  if (x && a.alt != null) { // 118.9: an alternative cost for an equip ability (Bruenor Battlehammer)
-    if (!x.params.Equip || !equipAltCosts(s, seat).includes(a.alt)) throw new Illegal('Diese alternativen Kosten gibt es nicht.');
+  if (x && a.alt != null) { // 118.9: an alternative cost for an equip ability (Bruenor Battlehammer), "{3},{T} or {U},{T}" (Crystal Shard)
+    if (!altCosts(s, seat, x).includes(a.alt)) throw new Illegal('Diese alternativen Kosten gibt es nicht.');
     x = { ...x, cost: parseCost(a.alt) };
   }
   if (!x || !(a.manual ? manualActivatable(s, seat, o, x) : activatable(s, seat, o, x))) throw new Illegal('Diese Fähigkeit kann jetzt nicht aktiviert werden.');
@@ -1383,7 +1385,7 @@ hooks.payOptional = (s, seat, costStr, src, what) => {
 
 support('static:NumLoyaltyAct', 'static:NumLoyaltyAct.ValidCard', 'static:NumLoyaltyAct.Twice', 'static:NumLoyaltyAct.Additional', 'static:NumLoyaltyAct.OnlySourceAbs'); // OnlySourceAbs: ValidCard names the source already (Comet)
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Optional', 'api:*.NonBasicSpell', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum', 'api:Charm.CanRepeatModes',
-  'api:*.SorcerySpeed', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.GameActivationLimit', 'api:*.Forecast', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.OpponentTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
+  'api:*.SorcerySpeed', 'api:*.AlternateCost', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.GameActivationLimit', 'api:*.Forecast', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.OpponentTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 
 // ---------------------------------------------------------------------------------------------------------------
 // Costs (118, 601.2g–h)
@@ -1738,7 +1740,7 @@ function actionsOf(s, seat) {
       const label = `${ch(s, o).name}: ${x.params.SpellDescription || x.params.AB}`;
       if (safe(() => activatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, label, ...(x.mana && { mana: true }) });
       else if (gapsAt(o, o.face || 0, x.ab).length && safe(() => manualActivatable(s, seat, o, x))) out.push({ type: 'activate', id, ab: x.ab, manual: true, label: `${label} (von Hand)` });
-      if (x.params.Equip) for (const alt of equipAltCosts(s, seat)) if (safe(() => activatable(s, seat, o, { ...x, cost: parseCost(alt) }))) out.push({ type: 'activate', id, ab: x.ab, alt, label: `${label} (für ${alt})` });
+      for (const alt of altCosts(s, seat, x)) if (safe(() => activatable(s, seat, o, { ...x, cost: parseCost(alt) }))) out.push({ type: 'activate', id, ab: x.ab, alt, label: `${label} (für ${costLabel(alt)})` });
     }
   }
   return out;

@@ -10463,3 +10463,15 @@ test('ChoosePlayer ChooseSubAbility/CantChooseSubAbility (Territorial Hellkite):
   assert.notEqual(three[0], three[1], 'not the player it attacked last combat');
   assert.deepEqual(run(2, 2), [['p1', 'none'], [40, 34]], 'second combat: no opponent left to choose, it taps and doesn\'t attack');
 });
+
+test('AlternateCost on an ability (Crystal Shard): "{3},{T} or {U},{T}" offers the cost you can pay', () => {
+  let s = table([{ battlefield: ['Crystal Shard', 'Island'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const acts = legalActions(s, 0).filter(a => a.id === find(s, 'Crystal Shard'));
+  assert.deepEqual(acts.map(a => a.alt), ['U T'], 'one Island: not {3}');
+  assert.match(acts[0].label, /\(für \{U\}, \{T\}\)$/);
+  s = act(s, 0, acts[0]);
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.players[1].hand.length, 1, 'returned: no mana to pay {1}');
+  assert.ok(s.objs[find(s, 'Island')].tapped);
+  assert.throws(() => act(s, 0, { type: 'activate', id: find(s, 'Crystal Shard'), ab: acts[0].ab, alt: '0' }), /alternativen Kosten/);
+});
