@@ -384,7 +384,7 @@ export function costReduction(s, seat, id, { spell, params = {}, targets = null 
   if (spell && ch(s, s.objs[id]).keywords.includes('Undaunted')) n += s.players.filter(p => p.seat !== seat && !p.lost).length; // 702.125a: {1} less for each opponent
   for (const [mode, sign] of [['ReduceCost', 1], ['RaiseCost', -1]]) for (const { st, sa } of statics(s, mode, spell ? id : null))
     if (!st.Cost && !(st.Color && mode === 'ReduceCost') && costApplies(s, seat, id, st, sa, spell, params, targets)) {
-      let r = amount(s, st.Relative === 'True' ? { ...sa, ctrl: seat } : sa, st.Amount ?? 1); // Relative$: "for each other spell that player has cast" (Damping Sphere)
+      let r = amount(s, st.Relative === 'True' ? { ...sa, ctrl: seat } : st.Amount === 'AffectedX' ? { ...sa, affected: id } : sa, st.Amount ?? 1); // AffectedX: counted from the spell (Cemetery Prowler) // Relative$: "for each other spell that player has cast" (Damping Sphere)
       if (st.MinMana && sign > 0) { // "can't reduce the mana in that cost to less than one mana" (Training Grounds)
         const total = parseCost(params.Cost || '').filter(x => x.kind === 'mana').flatMap(x => x.syms).reduce((a, x) => a + (/^\d+$/.test(x) ? +x : 1), 0);
         r = Math.min(r, Math.max(0, total - n - +st.MinMana));

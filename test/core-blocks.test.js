@@ -9854,3 +9854,13 @@ test('trig:PayLife (119.4, Font of Agonies): paying life for a cost or Phyrexian
   settle();
   assert.equal(s.objs[font].counters?.BLOOD, 4);
 });
+
+test('AffectedX cost statics count from the spell: Cemetery Prowler (types shared with its exiled cards), Locket of Yesterdays (cards with the same name)', () => {
+  let s = table([{ hand: ['Hill Giant', 'Lightning Bolt'], battlefield: ['Cemetery Prowler', 'Mountain', 'Mountain', 'Mountain'] }, { graveyard: ['Grizzly Bears'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears', 'graveyard');
+  s.objs[bears].zone = 'exile'; s.players[1].graveyard = []; s.exile.push(bears); s.objs[bears].exiledWith = find(s, 'Cemetery Prowler');
+  const castable = (t, n) => legalActions(t, 0).some(a => a.type === 'cast' && a.id === find(t, n, 'hand'));
+  assert.equal(castable(s, 'Hill Giant'), true); // a creature like the exiled Bears: {3}{R} - 1 with three lands
+  let l = table([{ hand: ['Hill Giant'], battlefield: ['Locket of Yesterdays', 'Mountain', 'Mountain'], graveyard: ['Hill Giant', 'Hill Giant'] }, {}], { step: 'main1' });
+  assert.equal(castable(l, 'Hill Giant'), true); // {1} less for each card named Hill Giant in your graveyard
+});
