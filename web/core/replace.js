@@ -85,6 +85,7 @@ hooks.damage = (s, d) => guard(s, s.objs[d.src] || { def: null }, () => {
 function damageApplies(s, c, d) {
   const r = c.r;
   if (r.IsCombat && (r.IsCombat === 'True') !== !!d.combat) return false;
+  if (r.PlayerTurn === 'True' && s.turn.active !== c.src?.ctrl) return false; // "during your turn, prevent all damage that would be dealt to it"
   if (r.ShieldTarget != null && (String(r.ShieldTarget) !== String(d.target) || !c.src.shield)) return false;
   const sa = sourceSa(s, c, { replacing: d });
   if (r.ValidSource && !valid(s, d.src, r.ValidSource, sa)) return false;
@@ -451,7 +452,7 @@ const v = (s, id, expr, sa) => !expr || valid(s, id, expr, sa);
 support('repl:DamageDone.ExecuteMode');
 support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary', 'ValidCause'].map(p => `repl:Counter.${p}`));
 support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime', 'Prevent', 'Discard', 'EffectOnly', 'Optional', 'ValidCause', 'Fizzle'].map(p => `repl:Moved.${p}`), 'repl:Moved',
-  'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget'].map(p => `repl:DamageDone.${p}`),
+  'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget', 'PlayerTurn'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'Condition'].map(c => `repl:*.${c}`),
   'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional', 'ValidSource'].map(p => `repl:AddCounter.${p}`),

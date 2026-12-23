@@ -8974,3 +8974,16 @@ test("cost Mana<0\\Exiled>: Back from the Brink exiles a creature card and pays 
   const t = table([{ battlefield: ['Back from the Brink', 'Forest'], graveyard: ['Hill Giant'] }, {}], { step: 'main1' });
   assert.ok(!legalActions(t, 0).some(a => a.type === 'activate' && a.id === find(t, 'Back from the Brink') && !a.manual), "Hill Giant's {3}{R} can't be paid");
 });
+
+test('repl DamageDone PlayerTurn: Gideon Blackblade is protected from damage only during its controller\'s turn', () => {
+  const run = active => {
+    let s = table([{ battlefield: ['Gideon Blackblade'] }, { hand: ['Shock'], battlefield: ['Mountain'] }], { step: 'main1', active });
+    const g = find(s, 'Gideon Blackblade');
+    s.objs[g].counters = { LOYALTY: 4 };
+    if (active === 0) s = pass(s); // priority to the opponent
+    s = act(s, 1, { type: 'cast', id: find(s, 'Shock', 'hand') });
+    for (let i = 0; i < 4 && s.decision; i++) s = s.decision.ask.kind === 'choose' ? answer(s, [g]) : answerDefault(s);
+    return drain(s).objs[g]?.counters.LOYALTY;
+  };
+  assert.deepEqual([run(0), run(1)], [4, 2]);
+});
