@@ -311,6 +311,7 @@ mode('Taps', ['ValidCard', 'Attacker', 'ValidActivatingPlayer', 'ValidPlayer'], 
   && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) ? { Card: [ev.card] } : null)); // Attacker$ False: "if it isn't being declared as an attacker" (Verity Circle)
 mode('Regenerated', ['ValidCard', 'Shield'], 'Regenerated', (s, t, ev, ctx) => (t.Shield != null ? ev.shield === t.Shield : v(s, ev.card, t.ValidCard, ctx)) ? { Card: [ev.card], Regenerated: true } : null); // 701.19; Shield: a RegenerationAbility's delayed trigger
 mode('Adapt', ['ValidCard'], 'Adapt', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null)); // 701.46
+mode('BecomesCrewed', ['ValidCard', 'FirstTimeCrewed'], 'BecomesCrewed', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (t.FirstTimeCrewed !== 'True' || ev.first) ? { Card: [ev.card], Vehicle: [ev.card] } : null)); // 702.122e
 mode('BecomesSaddled', ['ValidSaddled', 'FirstTimeSaddled'], 'BecomesSaddled', (s, t, ev, ctx) => (v(s, ev.card, t.ValidSaddled, ctx) && (t.FirstTimeSaddled !== 'True' || ev.first) ? { Card: [ev.card] } : null));
 mode('Untaps', ['ValidCard'], 'Untaps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('Unattached', ['ValidAttachment', 'ValidObject'], 'Unattached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidAttachment, ctx) && v(s, ev.object, t.ValidObject, ctx) ? { Attach: [ev.attachment], Object: [ev.object], Card: [ev.object] } : null));

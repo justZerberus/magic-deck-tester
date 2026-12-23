@@ -9875,3 +9875,11 @@ test('count:LastTurnEntered (Ephara, God of the Polis): at the next upkeep, draw
   };
   assert.deepEqual([run(true), run(false)], [1, 0]);
 });
+
+test('trig:BecomesCrewed (702.122e): Mobilizer Mech becomes crewed when its crew ability resolves; another Vehicle becomes an artifact creature', () => {
+  let s = table([{ battlefield: ['Mobilizer Mech', 'Smuggler\'s Copter', 'Hill Giant'] }, {}], { step: 'main1' });
+  const mech = find(s, 'Mobilizer Mech'), copter = find(s, "Smuggler's Copter");
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === mech));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.target ? answer(s, [copter]) : answerDefault(s)) : passRound(s);
+  assert.deepEqual([ch(s, s.objs[mech]).types.includes('Creature'), ch(s, s.objs[copter]).types.includes('Creature')], [true, true]);
+});
