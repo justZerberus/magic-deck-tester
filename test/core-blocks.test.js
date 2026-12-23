@@ -10288,3 +10288,12 @@ test('trig:BecomesCrewed ValidCrewAmount (Mighty Servant of Leuk-o): only crewed
     assert.equal(s.players[0].hand.length - hand, crew.length === 2 ? 2 : 0);
   }
 });
+
+test('static:GainLifeRadiation (Strong, the Brutish Thespian): life is gained instead of lost from radiation (729.1a)', () => {
+  let s = table([{ battlefield: ['Strong, the Brutish Thespian'], library: ['Grizzly Bears', 'Hill Giant', 'Island', 'Island'] }, {}], { step: 'draw' });
+  s.players[0].counters = { RAD: 3 };
+  for (let i = 0; i < 20 && s.turn.step !== 'main1'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  for (let i = 0; i < 5 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.players[0].life, 42, 'two nonland cards milled');
+  assert.equal(s.players[0].counters.RAD, 1);
+});

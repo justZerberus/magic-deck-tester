@@ -320,7 +320,8 @@ export function radiation(s, seat) {
   const c = s.players[seat].counters;
   if (!(c?.RAD > 0) || s.players[seat].lost) return;
   const n = mill(s, seat, c.RAD).filter(o => o && !ch(s, o).types.includes('Land')).length;
-  loseLife(s, seat, n);
+  if (activeStatics(s, 'GainLifeRadiation').some(({ st, sa }) => valid(s, `p${seat}`, st.ValidPlayer || 'You', sa))) gainLife(s, seat, n); // "you gain life rather than lose life from radiation" (Strong; 729.1a)
+  else loseLife(s, seat, n);
   c.RAD -= n;
 }
 
