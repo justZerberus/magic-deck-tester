@@ -581,6 +581,7 @@ export const cantActivate = (s, seat, id, p) => activeStatics(s, 'CantBeActivate
     if (pr.startsWith('!')) return !is(pr.slice(1));
     if (pr === 'ManaAbility') return mana;
     if (pr === 'Loyalty') return !!p.Planeswalker;
+    if (pr === 'Cycling') return !!p.Cycling; // "players can't cycle cards" (Stabilizer); keywords.js marks cycling abilities
     throw new Error(`CantBeActivated ValidSA ${pr} nicht unterstützt`); // shortcut: such a static blocks nothing it can't name
   };
   return !st.ValidSA || st.ValidSA.split(',').some(v => v.split('.').slice(1).flatMap(x => x.split('+')).every(is)); // "Activated.!ManaAbility+!Loyalty"

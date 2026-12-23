@@ -9374,3 +9374,8 @@ test('Counter DestinationChoice (Hinder: bottom of the library) and ProtectionAl
   for (let i = 0; i < 10 && (t.stack.length || t.decision); i++) t = t.decision ? answerDefault(t) : passRound(t);
   assert.ok(playerKeywords(t, 0).some(k => /^Protection from /.test(k)));
 });
+
+test('fuzz 114: Stabilizer stops cycling ("CantBeActivated ValidSA Activated.Cycling" threw)', () => {
+  const s = table([{ hand: ['Lonely Sandbar'], battlefield: ['Stabilizer', ...lands('Island', 2)] }, {}], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'Lonely Sandbar', 'hand')));
+});
