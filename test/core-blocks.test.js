@@ -9430,3 +9430,16 @@ test('AttachedToPlayer (Accursed Witch returns transformed, attached to the oppo
   const r = { valid: 'CantCastSpellFromHand', src: find(t, 'Llanowar Elves', 'graveyard') };
   assert.deepEqual([restrictionOk(t, 0, r, { spell: find(t, 'Grizzly Bears', 'hand') }), restrictionOk(t, 0, r, { spell: find(t, 'Llanowar Elves', 'graveyard') }), restrictionOk(t, 0, r, { src: find(t, 'Llanowar Elves', 'graveyard') })], [false, true, true]);
 });
+
+test('More Than Meets the Eye (702.162a) and Living metal (702.161a): Goldbug cast converted for {W}{U} is a Vehicle that is a creature during your turn only', () => {
+  let s = table([{ hand: ['Goldbug, Humanity\'s Ally'], battlefield: ['Plains', 'Island'] }, {}], { step: 'main1' });
+  const cast = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'More Than Meets the Eye');
+  assert.ok(cast);
+  s = act(s, 0, cast);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const id = s.battlefield.find(x => s.objs[x].owner === 0 && ch(s, s.objs[x]).name === 'Goldbug, Scrappy Scout');
+  assert.ok(id != null, 'entered converted');
+  assert.equal(ch(s, s.objs[id]).types.includes('Creature'), true);
+  s.turn.active = 1;
+  assert.equal(ch(s, s.objs[id]).types.includes('Creature'), false);
+});
