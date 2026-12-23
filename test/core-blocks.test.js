@@ -9070,3 +9070,16 @@ test('TargetingPlayer: in The Abyss the upkeep player picks which of their creat
   for (let i = 0; i < 8 && s.turn.step !== 'draw'; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual(s.players[1].graveyard.map(id => ch(s, s.objs[id]).name), ['Hill Giant']);
 });
+
+test('Radiance: Cleansing Beam hits the target and each other creature sharing a color; Rally the Righteous pumps them too', () => {
+  let s = table([{ hand: ['Cleansing Beam'], battlefield: [...lands('Mountain', 5), 'Grizzly Bears', 'Llanowar Elves'] }, { battlefield: ['Hill Giant', 'Elvish Mystic', 'Memnite'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Cleansing Beam', 'hand') });
+  s = answer(s, [find(s, 'Grizzly Bears')]);
+  s = drain(s);
+  const names = seat => s.players[seat].graveyard.map(id => ch(s, s.objs[id]).name).sort();
+  assert.deepEqual([names(0), names(1)], [['Cleansing Beam', 'Grizzly Bears', 'Llanowar Elves'], ['Elvish Mystic']]);
+  let t = table([{ hand: ['Rally the Righteous'], battlefield: ['Mountain', 'Mountain', 'Plains', 'Savannah Lions', 'Elite Vanguard', 'Raging Goblin'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  t = act(t, 0, { type: 'cast', id: find(t, 'Rally the Righteous', 'hand') });
+  t = drain(answer(t, [find(t, 'Savannah Lions')]));
+  assert.deepEqual(['Savannah Lions', 'Elite Vanguard', 'Raging Goblin', 'Grizzly Bears'].map(n => ch(t, t.objs[find(t, n)]).p), [4, 4, 1, 2]);
+});

@@ -3,7 +3,7 @@
 import { svarParams } from './parse.js';
 import { support } from './registry.js';
 import { valid, amount, defined, conditionsHold, CMP } from './eval.js';
-import { ch, hasKw, log, living, thisTurn } from '../state.js';
+import { ch, hasKw, is, log, living, thisTurn } from '../state.js';
 import { obj } from '../zones.js';
 import { isPlayerRef, seatOf, playerRef, protectedFrom, hexproofFrom } from '../ops.js';
 import { ask, Ask, Illegal } from '../ask.js';
@@ -362,9 +362,19 @@ support('api:Charm.Announce', 'api:*.UnlessCost', 'api:*.UnlessPayer', 'api:*.Un
 
 /** Helpers for effects: players and objects a node acts on (targets, else Defined, else a default). */
 export function affected(s, sa, p, dflt = 'You') {
-  if (p.ValidTgts) return sa.targets[sa.cur] || [];
-  return defined(s, sa, p.Defined || dflt);
+  const base = p.ValidTgts ? sa.targets[sa.cur] || [] : defined(s, sa, p.Defined || dflt);
+  return p.Radiance === 'True' ? radiance(s, sa, p, base) : base;
 }
+/** Radiance (ability word, 207.2c): "target creature and each other creature that shares a color with it" — the type is ValidTgts' first word (Creature, Enchantment). */
+function radiance(s, sa, p, base) {
+  const type = (p.ValidTgts || sa.root?.ValidTgts || 'Creature').split(/[.,+ ]/)[0], out = [...base];
+  for (const t of base) {
+    const o = !isPlayerRef(t) && s.objs[t]?.zone === 'battlefield' && ch(s, s.objs[t]);
+    if (o) for (const id of s.battlefield) if (!out.includes(id) && is(ch(s, s.objs[id]), type) && ch(s, s.objs[id]).colors.some(c => o.colors.includes(c))) out.push(id);
+  }
+  return out;
+}
+support('api:*.Radiance');
 /** "Loki, the Deceiver: " before a target question, so two instances of one trigger are told apart (603.3d: each chooses its own). */
 const srcName = (s, sa) => { const o = obj(s, sa.src); return o ? `${(o.lki ? o : ch(s, o)).name}: ` : ''; };
 export const affectedPlayers = (s, sa, p, dflt) => affected(s, sa, p, dflt).filter(isPlayerRef).map(seatOf).filter(x => !s.players[x].lost);
