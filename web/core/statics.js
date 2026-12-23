@@ -36,6 +36,7 @@ export function modOf(s, sa, p) {
   if (p.RemoveType) m.RemoveType = words(p.RemoveType); // "RemoveType$ Creature": no longer that type (205.1b)
   if (p.CanBlockAmount != null) m.CanBlockAmount = amount(s, sa, p.CanBlockAmount); // "can block an additional creature each combat" (509.1a)
   if (p.CanBlockAny === 'True') m.CanBlockAny = true;
+  if (p.LethalDamageByPower === 'True') m.LethalByPower = true;
   for (const k of ['SetColor', 'AddColor']) if (p[k]) m[k] = words(p[k]).flatMap(c => (c === 'All' ? Object.values(COLOR) : c === 'ChosenColor' ? (chosenOf(s, sa).colors || [chosenOf(s, sa).color]).filter(Boolean) : COLOR[c] ? [COLOR[c]] : []));
   for (const k of ['RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveArtifactTypes', 'RemoveAllAbilities', 'CharacteristicDefining', 'AddAllCreatureTypes'])
     if (p[k] === 'True') m[k] = true;
@@ -112,6 +113,7 @@ export function applyMods(c, mods, counters) {
     if (m.AddAbility) c.grantedAbilities = [...(c.grantedAbilities || []), ...m.AddAbility];
     if (m.CanBlockAmount) c.extraBlocks = (c.extraBlocks || 0) + m.CanBlockAmount;
     if (m.CanBlockAny) c.extraBlocks = Infinity;
+    if (m.LethalByPower) c.lethalByPower = true; // "lethal damage … is determined by their power" (Zilortha)
     if (m.AddTrigger) c.grantedTriggers = [...(c.grantedTriggers || []), ...m.AddTrigger.map(g => ({ key: g.key, t: g.params, svars: g.svars, host: g.src }))];
     if (m.AddReplacementEffect) c.grantedReplacements = [...(c.grantedReplacements || []), ...m.AddReplacementEffect.map(g => ({ ...g.params, grantSvars: g.svars }))];
   }
@@ -320,7 +322,7 @@ export function maxHandSize(s, seat) {
   return Math.max(0, n);
 }
 
-support('static:Continuous.CanBlockAmount', 'static:Continuous.CanBlockAny');
+support('static:Continuous.CanBlockAmount', 'static:Continuous.CanBlockAny', 'static:Continuous.LethalDamageByPower');
 support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 'ExcludeZone', 'GainsValidAbilities', 'ManaConversion', 'EffectZone', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness',
   'AddKeyword', 'RemoveKeyword', 'CantHaveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveArtifactTypes',
   'RemoveAllAbilities', 'CharacteristicDefining', 'SetName', 'AddHiddenKeyword', 'AdjustLandPlays', 'SetMaxHandSize', 'RaiseMaxHandSize', 'AddAllCreatureTypes', 'AddSVar', 'AddAbility', 'AddTrigger', 'AddReplacementEffect', 'AddStaticAbility', 'RemoveType', 'Goad'].map(p => `static:Continuous.${p}`),

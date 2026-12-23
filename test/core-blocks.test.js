@@ -10954,3 +10954,13 @@ test('DamageDoneOnce DamageAmount (Spinneret and Spiderling): only 4 or more dam
   assert.equal(run(0), 0);
   assert.equal(run(4), 1);
 });
+
+test('LethalDamageByPower (Zilortha): a 0/3 dies to 2 damage, the 7/3 survives 3', () => {
+  let s = table([{ battlefield: ['Zilortha, Strength Incarnate', 'Wall of Wood', 'Mountain', 'Mountain'], hand: ['Shock', 'Lightning Bolt'] }, {}], { step: 'main1' });
+  const wall = find(s, 'Wall of Wood'), z = find(s, 'Zilortha, Strength Incarnate');
+  const zap = (n, t) => { s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, n, 'hand'))); s = answer(s, [t]); for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s); };
+  zap('Shock', wall);
+  assert.equal(s.players[0].graveyard.includes(find(s, 'Wall of Wood', 'graveyard')), true);
+  zap('Lightning Bolt', z);
+  assert.equal(s.objs[z].zone, 'battlefield', 'lethal for a 7/3 is 7');
+});

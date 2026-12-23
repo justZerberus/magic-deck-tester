@@ -288,7 +288,7 @@ export const anyFirstStrike = s => [...Object.keys(s.combat?.attackers || {}), .
   .some(id => s.objs[id] && (hasKw(ch(s, s.objs[id]), 'First Strike') || hasKw(ch(s, s.objs[id]), 'Double Strike')));
 
 /** Lethal damage for assignment (702.2c deathtouch: 1 is lethal; damage already marked counts, 510.1c). */
-const lethal = (s, b, src) => (hasKw(ch(s, src), 'Deathtouch') ? 1 : Math.max(0, ch(s, b).t - (b.damage || 0)));
+const lethal = (s, b, src) => { const c = ch(s, b); return hasKw(ch(s, src), 'Deathtouch') ? 1 : Math.max(0, (c.lethalByPower ? c.p : c.t) - (b.damage || 0)); };
 
 /** 510.1: assign combat damage, then deal it all at once (510.2). first: the first-strike step (510.4). */
 export function combatDamage(s, first) {

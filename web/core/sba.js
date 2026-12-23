@@ -34,7 +34,7 @@ export function sba(s) {
     if (c.keywords.includes('Ascend')) ascend.add(o.ctrl); // 702.131c
     if (is(c, 'Creature')) {
       if (c.t <= 0) { toGrave.push(id); continue; } // 704.5f
-      if (!hasKw(c, 'Indestructible') && o.damage > 0 && (o.damage >= c.t || o.deathtouched)) { toDestroy.push(id); continue; } // 704.5g, 704.5h (702.12b)
+      if (!hasKw(c, 'Indestructible') && o.damage > 0 && (o.damage >= (c.lethalByPower ? c.p : c.t) || o.deathtouched)) { toDestroy.push(id); continue; } // 704.5g, 704.5h (702.12b); Zilortha: by power
     }
     if (is(c, 'Planeswalker') && (o.counters?.LOYALTY || 0) <= 0) { toGrave.push(id); continue; } // 704.5i
     if (is(c, 'Battle') && (o.counters?.DEFENSE || 0) <= 0 && o.counters?.DEFENSE != null) { toGrave.push(id); continue; } // 704.5w
