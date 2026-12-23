@@ -10443,3 +10443,23 @@ test("AbilityTriggered ValidSpellAbility Triggered.LastChapter (Historian's Boon
   assert.equal(angels(1), 0, 'chapter II');
   assert.equal(angels(2), 1, 'chapter III');
 });
+
+test('ChoosePlayer ChooseSubAbility/CantChooseSubAbility (Territorial Hellkite): a different opponent each combat, else it taps; static triggers keep what they remember', () => {
+  const run = (players, turns) => {
+    let s = table([{ battlefield: ['Territorial Hellkite'], library: Array(5).fill('Mountain') }, ...Array(players - 1).fill(0).map(() => ({ library: Array(5).fill('Island') }))], { step: 'main1' });
+    const hk = find(s, 'Territorial Hellkite'), out = [];
+    for (let t = 0; t < turns; t++) {
+      const n = s.turn.n;
+      for (let i = 0; i < 200 && s.turn.n === n; i++) {
+        if (s.turn.step === 'main2' && out.length === t) out.push(s.objs[hk].chosen?.player ?? 'none'); // the tap without a choice clears it
+        s = s.decision ? answerDefault(s) : pass(s);
+      }
+      for (let i = 0; i < 400 && s.turn.active !== 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+    }
+    return [out, s.players.map(p => p.life)];
+  };
+  const [three] = run(3, 2);
+  assert.equal(three.length, 2);
+  assert.notEqual(three[0], three[1], 'not the player it attacked last combat');
+  assert.deepEqual(run(2, 2), [['p1', 'none'], [40, 34]], 'second combat: no opponent left to choose, it taps and doesn\'t attack');
+});

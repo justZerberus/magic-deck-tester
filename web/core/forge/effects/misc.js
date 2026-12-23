@@ -202,14 +202,15 @@ effect('NameCard', ['Defined', 'ValidCards', 'ValidDescription', 'AtRandom', 'Ch
   log(s, `${pl.name} nennt ${name}`);
 });
 
-effect('ChoosePlayer', ['Defined', 'Choices', 'RememberChosen', 'ChoiceTitle', 'Random', 'DontNotify'], (s, sa, p) => { // DontNotify: Forge's message to the others
+effect('ChoosePlayer', ['ChooseSubAbility', 'CantChooseSubAbility', 'Defined', 'Choices', 'RememberChosen', 'ChoiceTitle', 'Random', 'DontNotify'], (s, sa, p) => { // DontNotify: Forge's message to the others
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
   const opts = living(s).map(playerRef).filter(r => !p.Choices || valid(s, r, p.Choices, sa));
-  if (!opts.length) return;
+  if (!opts.length) { if (p.CantChooseSubAbility) execute(s, sa, nodes(sa.face, p.CantChooseSubAbility)); return; } // Territorial Hellkite: no opponent left to choose, it taps
   const [r] = p.Random ? [opts[int(s, opts.length)]] : ask(s, { seat, kind: 'choose', prompt: 'Spieler wählen', options: opts, min: 1, max: 1, default: opts.slice(0, 1) }); // "an opponent chosen at random"
   setChosen(s, sa, 'player', r);
   if (p.RememberChosen) sa.remembered.push(r);
   log(s, `${s.players[seat].name} wählt ${s.players[seatOf(r)].name}`);
+  if (p.ChooseSubAbility) execute(s, sa, nodes(sa.face, p.ChooseSubAbility));
 });
 
 const ZONE = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
