@@ -10147,3 +10147,20 @@ test('Clone RememberCloneOrigin (Undercover Operative): a shield counter only wh
     assert.equal(s.objs[copy].counters.SHIELD || 0, own ? 1 : 0);
   }
 });
+
+test('count:PlayerCountDefinedTriggeredSourceController.LifeTotal (Celestial Mantle): combat damage doubles its controller\'s life', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Celestial Mantle'] }, {}], { step: 'begincombat' });
+  s.objs[find(s, 'Celestial Mantle')].attachedTo = find(s, 'Grizzly Bears');
+  s.players[0].life = 13;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+  for (let i = 0; i < 40 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.players.map(p => p.life), [26, 35]);
+});
+
+test('defined:OppNonRememberedOwner (Kynaios and Tiro): opponents who put no land onto the battlefield draw', () => {
+  let s = table([{ battlefield: ['Kynaios and Tiro of Meletis'], library: ['Grizzly Bears'] }, { hand: ['Forest'] }, { hand: ['Grizzly Bears'] }], { step: 'main2' });
+  const hands = s.players.map(p => p.hand.length);
+  for (let i = 0; i < 40 && s.turn.step !== 'cleanup' && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.players.map((p, i) => p.hand.length - hands[i]), [1, -1, 1], 'Kynaios draws, P2 plays the Forest, P3 draws');
+});
