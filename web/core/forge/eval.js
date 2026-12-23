@@ -240,6 +240,7 @@ function cardProp(s, o, c, sa, p) {
   else if (/^cmcM2[01]$/.test(p)) r = (c.cmc || 0) % 2 === +p.at(-1); // "even/odd mana value" (Forge M2: modulo 2)
   else if (/^ChosenMode/.test(p)) r = o.chosen?.mode === p.slice(10); // GenericChoice SetChosenMode$
   else if (/^power(EQ|NE|LT|LE|GT|GE)toughness$/.test(p)) r = CMP[p.slice(5, 7)](c.p ?? 0, c.t ?? 0); // "powerLTtoughness"
+  else if (/^(power|toughness)(EQ|NE|LT|LE|GT|GE)base(Power|Toughness)$/.test(p)) { const k = p[0] === 'p' ? 5 : 9; r = CMP[p.slice(k, k + 2)](c[p[0]] ?? 0, (p.endsWith('Power') ? c.baseP : c.baseT) ?? 0); } // "power greater than its base power" (Baird, Argivian Recruiter; 208.4b)
   else if (/^power(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.p ?? 0, p.slice(5));
   else if (/^toughness(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, c.t ?? 0, p.slice(9));
   else if (/^base(Power|Toughness)(EQ|NE|LT|LE|GT|GE)/.test(p)) r = compare(s, sa, (p[4] === 'P' ? c.baseP ?? c.p : c.baseT ?? c.t) ?? 0, p.slice(p[4] === 'P' ? 9 : 13)); // after layer 7b, before counters (Sword of the Squeak)

@@ -934,7 +934,12 @@ function activatable(s, seat, o, x) {
   if (p.ClassLevelUp && (o.classLevel || 1) !== +p.ClassLevelUp - 1) return false; // 717.2a
   const sa = { ...runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }) };
   const cost = abilityCost(s, seat, o, x), face = abilityFace(ch(s, o), x);
-  return canPay(s, seat, cost, o.id) && targetsAvailable(s, sa, face, nodes(face, x.ab), hasX(cost) ? xMax(s, seat, cost, o.id) : null)
+  if (!canPay(s, seat, cost, o.id)) return false;
+  if (!canPay(s, seat, abilityCost(s, seat, o, x, []), o.id)) { // payable only with a reduction for some targets (Ghostfire Blade: colorless creatures; Fuzz 96)
+    const tp = nodes(face, x.ab).find(n => n.p.ValidTgts)?.p;
+    if (!tp || !targetOptions(s, sa, tp).some(t => canPay(s, seat, abilityCost(s, seat, o, x, [t]), o.id))) return false;
+  }
+  return targetsAvailable(s, sa, face, nodes(face, x.ab), hasX(cost) ? xMax(s, seat, cost, o.id) : null)
     && conditionsHold(s, sa, restriction(p)); // 602.5b: "activate only if …"
 }
 

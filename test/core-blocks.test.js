@@ -8443,3 +8443,21 @@ test('GainControl Choices: Seize the Spotlight, fame takes a creature of that pl
   assert.equal(s.objs[gb].ctrl, 0);
   assert.ok(hasKw(ch(s, s.objs[gb]), 'Haste'));
 });
+
+test('powerGTbasePower: Baird, Argivian Recruiter makes a Soldier only if a creature has power above its base power (Fuzz 96)', () => {
+  const soldiers = bf => {
+    let s = table([{ battlefield: ['Baird, Argivian Recruiter', ...bf], library: lands('Plains', 3) }, {}], { step: 'main2' });
+    for (let i = 0; i < 8 && s.turn.step !== 'cleanup' && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.battlefield.filter(id => s.objs[id].token).length;
+  };
+  assert.equal(soldiers(['Grizzly Bears']), 0);
+  assert.equal(soldiers(['Grizzly Bears', 'Glorious Anthem']), 1);
+});
+
+test('activatable checks a target-dependent reduction: Ghostfire Blade with 2 mana equips only a colorless creature (Fuzz 96)', () => {
+  const offered = bf => {
+    const s = table([{ battlefield: ['Ghostfire Blade', 'Island', 'Island', ...bf] }, {}], { step: 'main1' });
+    return legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'Ghostfire Blade'));
+  };
+  assert.deepEqual([offered(['Grizzly Bears']), offered(['Ornithopter'])], [false, true]);
+});
