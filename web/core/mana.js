@@ -42,7 +42,9 @@ export function produced(s, seat, p, chosen = null) {
  */
 export function reflected(s, o, p) {
   const sa = runtime(s, { src: o.id, ctrl: o.ctrl, def: o.def, face: o.face, ability: true, remembered: o.remembered });
-  const v = (p.Valid || '').trim(), from = v.startsWith('Defined.') ? defined(s, sa, v.slice(8)) : s.battlefield.filter(id => valid(s, id, v, sa));
+  const v = (p.Valid || '').trim(), sac = v === 'Defined.Sacrificed' && parseCost(p.Cost).find(x => x.kind === 'Sac'); // Squandered Resources: what the land to be sacrificed could produce
+  // shortcut: the mana is chosen before the land, from all lands that could be sacrificed, upgrade if a deck needs the pairing enforced
+  const from = sac ? s.battlefield.filter(id => s.objs[id].ctrl === o.ctrl && valid(s, id, sac.valid, sa)) : v.startsWith('Defined.') ? defined(s, sa, v.slice(8)) : s.battlefield.filter(id => valid(s, id, v, sa));
   const objs = from.map(r => s.objs[r] || s.lki[r]).filter(Boolean);
   let cs;
   if (p.ReflectProperty === 'Is') cs = objs.flatMap(x => ch(s, x).colors);

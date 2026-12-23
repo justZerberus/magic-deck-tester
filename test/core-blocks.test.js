@@ -10385,3 +10385,17 @@ test('RepeatEach LoseLifeMap (Killing Wave, X=3): each player keeps creatures by
   assert.deepEqual(s.players.map(p => p.life), [40, 37]);
   assert.deepEqual(s.battlefield.filter(id => ch(s, s.objs[id]).types.includes('Creature')).map(id => ch(s, s.objs[id]).name), ['Hill Giant']);
 });
+
+test('reflect:Sacrificed (Squandered Resources): sacrifice a land for one mana it could produce, then cast with it', () => {
+  let s = table([{ hand: ['Counterspell'], battlefield: ['Squandered Resources', 'Island', 'Island'] }, { hand: ['Grizzly Bears'], battlefield: ['Forest', 'Forest'] }], { step: 'main1', active: 1 });
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  while (s.decision) s = answerDefault(s);
+  s = pass(s);
+  s = act(s, 0, legalActions(s, 0).find(a => a.id === find(s, 'Squandered Resources') && a.mana));
+  while (s.decision) s = answerDefault(s);
+  assert.equal(s.players[0].pool.U, 1);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Counterspell', 'hand')));
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.ok(s.players[1].graveyard.some(id => ch(s, s.objs[id]).name === 'Grizzly Bears'), 'countered with the sacrificed Island\'s blue');
+  assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 0 && ch(s, s.objs[id]).types.includes('Land')).length, 1);
+});
