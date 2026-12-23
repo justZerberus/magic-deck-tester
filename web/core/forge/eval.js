@@ -762,7 +762,7 @@ function countBase(s, sa, e) {
       case 'ColorsColorIdentity': return identity(s, sa.ctrl).length; // 903.4: your commanders' color identity
       case 'TotalCommanderCastFromCommandZone': return Object.values(s.cards).filter(c => c.commander && c.owner === sa.ctrl).reduce((n, c) => n + (c.tax || 0), 0); // 903.8: what the tax counts
       case 'CommittedCrimeThisTurn': { const [yes, no] = arg.replace(/^\./, '').split('.'); return amount(s, sa, thisTurn(s).crimes?.[sa.ctrl] ? yes : no); } // 700.13
-      case 'Threshold': case 'Metalcraft': case 'Delirium': case 'Hellbent': case 'Revolt': case 'Void': case 'Bargain': case 'Bargained': case 'Blessing': case 'Emerged': case 'Landfall': { // "Count$Threshold.5.3": 5 with threshold, else 3
+      case 'Threshold': case 'Metalcraft': case 'Delirium': case 'Hellbent': case 'Revolt': case 'Void': case 'Bargain': case 'Bargained': case 'Blessing': case 'Emerged': case 'Landfall': case 'FatefulHour': { // "Count$Threshold.5.3": 5 with threshold, else 3
         const [yes, no] = arg.replace(/^\./, '').split('.');
         return amount(s, sa, NAMED[what === 'Bargained' ? 'Bargain' : what](s, sa) ? yes : no);
       }
@@ -1009,6 +1009,7 @@ const NAMED = { // Forge Condition$ words (ability words)
   Metalcraft: (s, sa) => present(s, sa, 'Artifact.YouCtrl') >= 3, // 702.? ability word: three or more artifacts
   Threshold: (s, sa) => s.players[sa.ctrl].graveyard.length >= 7,
   Hellbent: (s, sa) => s.players[sa.ctrl].hand.length === 0,
+  FatefulHour: (s, sa) => s.players[sa.ctrl].life <= 5, // "if you have 5 or less life"
   Kicked: (s, sa) => !!obj(s, sa.src)?.kicked, // 702.33d
   OptionalCost: (s, sa) => !!obj(s, sa.src)?.optionalPaid, // "if this spell's additional cost was paid" (Mode$ OptionalCost)
   Emerged: (s, sa) => !!obj(s, sa.src)?.emerged, // 702.119a: "if its emerge cost was paid"

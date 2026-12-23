@@ -10763,3 +10763,11 @@ test("ChooseCard WithDifferentPowers (Sigarda's Vanguard) and TriggeredPlayersAt
   const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {}, chain: [], trig: { PlayersAttackedTarget: ['p1', 'p2'] } };
   assert.equal(amount(s, sa, 'TriggeredPlayersAttackedTarget$Amount'), 2);
 });
+
+test('Count$FatefulHour.5.2 (Gather the Townsfolk): five tokens at 5 or less life, else two', () => {
+  const s = table([{}, {}], { step: 'main1' });
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {}, chain: [] };
+  assert.equal(amount(s, sa, 'Count$FatefulHour.5.2'), 2);
+  s.players[0].life = 5;
+  assert.equal(amount(s, sa, 'Count$FatefulHour.5.2'), 5);
+});
