@@ -11077,3 +11077,22 @@ test('Count$DistinctUnlockedDoors (Promising Stairs): different names among unlo
   s.objs[a].face = 2; s.objs[b].face = 1;
   assert.equal(amount(s, sa, 'Count$DistinctUnlockedDoors'), 2, 'the same name twice counts once, the opponent’s room not at all');
 });
+
+test('sharesCreatureTypeWithAll Tapped (Cryptic Gateway): shares a type with each tapped creature', () => {
+  const run = (tapped, inHand) => {
+    let s = table([{ battlefield: ['Cryptic Gateway', ...tapped], hand: [inHand] }, {}], { step: 'main1' });
+    s.battlefield.forEach(id => s.objs[id].since = -1);
+    s = act(s, 0, legalActions(s, 0).find(x => x.id === find(s, 'Cryptic Gateway') && x.type === 'activate'));
+    for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+    return s.battlefield.some(id => s.objs[id].def === 'elvish visionary');
+  };
+  assert.equal(run(['Llanowar Elves', 'Elvish Mystic'], 'Elvish Visionary'), true, 'Elf shares with both Elves');
+  assert.equal(run(['Llanowar Elves', 'Grizzly Bears'], 'Elvish Visionary'), false, 'no type in common with the Bear');
+});
+
+test('TargetedPlayer$TotalCommanderCastFromCommandZone (Commander\u2019s Insight)', () => {
+  const s = table([{}, {}]);
+  Object.values(s.cards).filter(c => c.owner === 1).slice(0, 1).forEach(c => { c.commander = true; c.tax = 3; });
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: { 0: ['p1'] }, cur: 0, chain: [], targetsFor: () => ['p1'] };
+  assert.equal(amount(s, sa, 'TargetedPlayer$TotalCommanderCastFromCommandZone'), 3);
+});
