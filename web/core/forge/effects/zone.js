@@ -76,9 +76,10 @@ function moveAll(s, sa, p, ids) {
   if (p.Ninjutsu && dest === 'battlefield') for (const id of live) enterAttacking(s, id, s.objs[id].ctrl, sa.returned?.[0]?.target, true); // 702.49c
   if (p.Attacking && p.Attacking !== 'False' && dest === 'battlefield') for (const id of live) // 508.4: attacking what the source attacks, or the player named
     enterAttacking(s, id, s.objs[id].ctrl, p.Attacking === 'True' ? s.combat?.attackers[sa.src]?.target : defined(s, sa, p.Attacking)[0]);
-  if (p.AttachedTo && dest === 'battlefield') for (const id of live) { // "put onto the battlefield attached to …" (303.4f)
+  const atRef = p.AttachedTo ?? p.AttachedToPlayer; // AttachedToPlayer$: a Curse "attached to target player" (303.4f)
+  if (atRef && dest === 'battlefield') for (const id of live) { // "put onto the battlefield attached to …" (303.4f)
     let opts;
-    try { opts = defined(s, sa, p.AttachedTo); } catch { opts = s.battlefield.filter(c => valid(s, c, p.AttachedTo, sa)); }
+    try { opts = defined(s, sa, atRef); } catch { opts = s.battlefield.filter(c => valid(s, c, atRef, sa)); }
     opts = opts.filter(r => r !== id && (isPlayerRef(r) || s.objs[r]?.zone === 'battlefield'));
     const [to] = opts.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Anlegen an', options: opts, min: 1, max: 1, default: opts.slice(0, 1) }) : opts;
     if (to != null) attach(s, id, to);
@@ -95,7 +96,7 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'AlreadyRevealed', 'SelectPrompt', 'StaticEffect', 'StaticEffectCheckSVar', 'StaticEffectSVarCompare', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames', 'Exactly',
-  'ForgetOtherRemembered', 'AttachedTo', 'Attacking', 'ExileFaceDown', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'TargetsWithDefinedController', 'NoShuffle', 'WithMayLook', 'ThisDefinedAndTgts', 'WithTotalCMC', 'DestAltSVar', 'DestAltSVarCompare', 'Unimprint', 'ImprintLast', 'ChooseFromDefined',
+  'ForgetOtherRemembered', 'AttachedTo', 'AttachedToPlayer', 'Attacking', 'ExileFaceDown', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'TargetsWithDefinedController', 'NoShuffle', 'WithMayLook', 'ThisDefinedAndTgts', 'WithTotalCMC', 'DestAltSVar', 'DestAltSVarCompare', 'Unimprint', 'ImprintLast', 'ChooseFromDefined',
   'NumCards', 'ChoiceZone', 'Amount'], (s, sa, p) => { // ImprintLast (merged cards), NumCards, ChoiceZone, Amount: Forge ignores them here
   // shortcut: OriginAlternative zones are always searched together with Origin (Forge asks first), fine for "library and/or graveyard"
   const origins = [...zones(p.Origin), ...zones(p.OriginAlternative)];
@@ -217,7 +218,7 @@ effect('Discover', ['Num', 'Defined', 'RememberDiscovered'], (s, sa, p) => {
 const NO_SEARCH = "Spells and abilities you control can't cause you to search your library.";
 support(`kw:${NO_SEARCH}`);
 effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
-  'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed', 'Tapped', 'MinTotalCMC', 'ImprintFound', 'OptionalFoundMove', 'OptionalNoDestination', 'Attacking', 'GainControl', 'Optional'], (s, sa, p) => {
+  'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed', 'Tapped', 'MinTotalCMC', 'ImprintFound', 'OptionalFoundMove', 'OptionalNoDestination', 'Attacking', 'GainControl', 'Optional', 'NoMoveRevealed'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     if (p.Optional === 'True' && !ask(s, { seat, kind: 'yesno', prompt: `${p.ValidDescription || p.Valid}: Karten aufdecken, bis eine gefunden ist?`, default: true })) continue; // "that player may reveal cards until …" (Oath of Druids)
     const want = amount(s, sa, p.Amount ?? 1), found = [], rest = [], min = p.MinTotalCMC != null ? amount(s, sa, p.MinTotalCMC) : null;
@@ -239,7 +240,7 @@ effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedD
       imprint(n);
     }
     if (p.RevealRandomOrder === 'True') shuffle(s, rest);
-    for (const id of rest) imprint(move(s, id, Z[p.RevealedDestination || 'Graveyard'], { pos: p.RevealedLibraryPosition === '-1' ? 'bottom' : 'top', by: sa.src }));
+    if (p.NoMoveRevealed !== 'True') for (const id of rest) imprint(move(s, id, Z[p.RevealedDestination || 'Graveyard'], { pos: p.RevealedLibraryPosition === '-1' ? 'bottom' : 'top', by: sa.src }));
     if (p.Shuffle === 'True') shuffleLibrary(s, seat);
   }
 });

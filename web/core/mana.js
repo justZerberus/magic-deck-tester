@@ -84,6 +84,7 @@ export function restrictionOk(s, seat, r, ctx) {
   const sa = { ctrl: seat, src: r.src, svars: def(s.objs[r.src]?.def ?? s.lki[r.src]?.def)?.faces[0]?.svars || {} };
   return r.valid.split(',').some(v => {
     if (v.trim() === 'CostContainsX') return !!ctx.x; // "spend this mana only on costs that contain {X}"
+    if (v.trim() === 'CantCastSpellFromHand') { const o = s.objs[ctx.spell]; return ctx.spell == null || (!!o && (o.zone === 'stack' ? o.from : o.zone) !== 'hand'); } // "can't be spent to cast spells from your hand" (Archaeomancer's Spade)
     if (v.trim() === 'CantCastNonArtifactSpells') return ctx.spell == null || restrictionOk(s, seat, { ...r, valid: 'Spell.Artifact' }, ctx); // Karn, Legacy Reforged: abilities or artifact spells
     const [head, ...rest] = v.trim().split('.'), what = ['Card', ...rest].join('.');
     try {
@@ -96,7 +97,7 @@ export function restrictionOk(s, seat, r, ctx) {
   });
 }
 
-support('valid:CantCastNonArtifactSpells', 'valid:CostContainsX');
+support('valid:CantCastSpellFromHand', 'valid:CantCastNonArtifactSpells', 'valid:CostContainsX');
 
 /** Pool usable for ctx: free mana plus restricted mana that may pay for it. */
 export function poolFor(s, seat, ctx) {

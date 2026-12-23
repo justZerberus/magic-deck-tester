@@ -960,7 +960,7 @@ effect('Meld', ['Name', 'Primary', 'Secondary', 'SecondaryType', 'Tapped', 'Atta
 });
 support('mode:Meld');
 
-effect('SetState', ['Defined', 'Mode', 'Optional', 'Choices', 'ChoiceTitle'], (s, sa, p) => {
+effect('SetState', ['Defined', 'Mode', 'Optional', 'Choices', 'ChoiceTitle', 'RememberChanged'], (s, sa, p) => {
   if (!['Transform', 'TurnFaceDown', 'TurnFaceUp', 'Flip'].includes(p.Mode)) throw new Error(`SetState ${p.Mode} nicht unterstützt`);
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: { Transform: 'Verwandeln?', TurnFaceDown: 'Verdecken?', TurnFaceUp: 'Aufdecken?' }[p.Mode], default: true })) return; // "you may transform it"
   const opts = p.Choices && s.battlefield.filter(id => valid(s, id, p.Choices, sa)); // "turn a face-down creature you control face up" (Ugin's Mastery)
@@ -994,6 +994,7 @@ effect('SetState', ['Defined', 'Mode', 'Optional', 'Choices', 'ChoiceTitle'], (s
     log(s, `${ch(s, o).name}: verwandelt`);
     zoneHooks.transformed?.(s, o);
     s.events.push({ type: 'Transformed', card: id });
+    if (p.RememberChanged === 'True') sa.remembered.push(id); // "if it transforms this way"
   }
 });
 effect('ClassLevelUp', ['ClassLevelUp'], (s, sa, p) => { // 717.2a

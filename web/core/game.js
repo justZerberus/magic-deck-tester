@@ -1202,6 +1202,7 @@ function resolveTop(s) {
     if (so.optionalPaid) carry.optionalPaid = true;
     if (so.alt === 'Escape') carry.escaped = true; // 702.138c "escaped"
     if (so.alt === 'Surge') carry.surged = true;
+    if (so.alt === 'Sneak') carry.sneaked = true; // 702.190: "if it was sneaked"
     if (so.alt === 'Impending') { carry.impending = true; (carry.extraCounters ||= {}).TIME = (carry.extraCounters.TIME || 0) + +face.keywords.find(k => k.startsWith('Impending:')).split(':')[1]; } // 702.176a: enters with N time counters
     if (so.bestowed) carry.bestowed = true; // 702.103b
     if (so.spent) carry.spent = so.spent; // converge, "mana spent to cast it"

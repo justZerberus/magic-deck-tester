@@ -168,6 +168,7 @@ const PROPS = {
   IsTargeting: (s, o, c, sa, arg) => defined(s, sa, arg.trim()).some(r => Object.values(o.targets || {}).flat().map(String).includes(String(r))), // "IsTargeting Self"
   hasABasicLandType: (s, o, c) => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].some(t => c.subtypes.includes(t)), // Boseiju
   Outlaw: (s, o, c) => ['Assassin', 'Mercenary', 'Pirate', 'Rogue', 'Warlock'].some(t => typeMatch(c, t)), // 700.12
+  sneaked: (s, o) => !!o.sneaked || (o.zone === 'stack' && o.alt === 'Sneak'), // 702.190
   evoked: (s, o) => !!o.evoked, echoDue: (s, o) => !!o.echoDue, // keywords.js
   wasDealtDamageThisTurn: (s, o) => damageTo(s, o.id).length > 0,
   dealtDamageThisTurn: (s, o) => (thisTurn(s).damage || []).some(d => String(d[0]) === String(o.id)), // "creature that dealt damage this turn"

@@ -9417,3 +9417,16 @@ test('Beam me up (702.196a): Energize is cast from the graveyard for {3}{U} and 
   const where = n => Object.values(s.objs).filter(o => ch(s, o).name === n).map(o => o.zone);
   assert.deepEqual([where('Llanowar Elves'), where('Hill Giant'), where('Energize')], [['hand'], ['hand'], ['exile']]);
 });
+
+test('AttachedToPlayer (Accursed Witch returns transformed, attached to the opponent); mana "can\'t be spent to cast spells from your hand"', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Accursed Witch', 'Mountain'] }, {}], { step: 'main1' });
+  const witch = find(s, 'Accursed Witch');
+  s = answer(act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt', 'hand') }), [witch]);
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const curse = s.battlefield.find(id => s.objs[id].owner === 0 && s.objs[id].face === 1);
+  assert.ok(curse != null, 'back on the battlefield transformed');
+  assert.equal(s.objs[curse].attachedTo, 'p1');
+  const t = table([{ hand: ['Grizzly Bears'], graveyard: ['Llanowar Elves'] }, {}], { step: 'main1' });
+  const r = { valid: 'CantCastSpellFromHand', src: find(t, 'Llanowar Elves', 'graveyard') };
+  assert.deepEqual([restrictionOk(t, 0, r, { spell: find(t, 'Grizzly Bears', 'hand') }), restrictionOk(t, 0, r, { spell: find(t, 'Llanowar Elves', 'graveyard') }), restrictionOk(t, 0, r, { src: find(t, 'Llanowar Elves', 'graveyard') })], [false, true, true]);
+});
