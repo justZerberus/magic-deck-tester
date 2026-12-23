@@ -1,7 +1,7 @@
 // ChangeZone / ChangeZoneAll: search, tutor, bounce, exile, reanimate (400, 701.23 search).
 import { effect, affectedObjects, affectedPlayers, atEOT, lasting, hooks } from '../ability.js';
 import { amount, valid, defined, compare } from '../eval.js';
-import { move, ZONE, current } from '../../zones.js';
+import { move, ZONE, current, obj } from '../../zones.js';
 import { enterAttacking } from '../../combat.js';
 import { int } from '../../rng.js';
 import { shuffleLibrary, isPlayerRef, seatOf, attach, addCounters, playerRef } from '../../ops.js';
@@ -92,7 +92,7 @@ function moveAll(s, sa, p, ids) {
   return out;
 }
 
-effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'ExiledWithEffectSource', 'NoReveal', 'Reveal', 'Imprint',
+effect('ChangeZone', ['SameNameAsEach', 'Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'ExiledWithEffectSource', 'NoReveal', 'Reveal', 'Imprint',
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'AlreadyRevealed', 'SelectPrompt', 'StaticEffect', 'StaticEffectCheckSVar', 'StaticEffectSVarCompare', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames', 'Exactly',
@@ -137,7 +137,13 @@ effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeN
     const cap = p.WithTotalCMC ? amount(s, sa, p.WithTotalCMC) : false, mv = v => v.reduce((a, id) => a + ch(s, s.objs[id]).cmc, 0); // "with total mana value 4 or less": up to n
     const capped = v => v.reduce((a, id) => (mv([...a, id]) <= cap ? [...a, id] : a), []);
     let pick;
-    if (each) {
+    if (p.SameNameAsEach) { // "for each creature you control, … a creature card with the same name as that creature" (Doubling Chant, Dichotomancy): up to one card per object
+      pick = [];
+      for (const r of defined(s, sa, p.SameNameAsEach).filter(r => typeof r === 'number')) {
+        const name = ch(s, obj(s, r) || {}).name, opts = cands.filter(id => !pick.includes(id) && ch(s, s.objs[id]).name === name);
+        if (opts.length) pick.push(...ask(s, { seat: chooser, kind: 'choose', prompt: `Karte namens ${name}: bis zu 1 wählen`, options: opts, min: 0, max: 1, default: opts.slice(0, 1) }));
+      }
+    } else if (each) {
       pick = [];
       for (const type of each) for (let i = 0; i < amount(s, sa, p.ChangeNum ?? 1); i++) {
         const opts = cands.filter(id => !pick.includes(id) && fits(id, type));

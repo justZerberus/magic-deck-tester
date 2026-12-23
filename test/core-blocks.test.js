@@ -9560,3 +9560,11 @@ test("TwoPiles FaceDown$ One: Fortune's Favor shows the face-down pile only as a
   assert.match(labels[0], /^1 verdeckte Karte/);
   assert.equal(s.players[0].hand.length, 3);
 });
+
+test('ChangeZone SameNameAsEach: Doubling Chant finds one Grizzly Bears per Grizzly Bears you control, nothing for other names', () => {
+  let s = table([{ hand: ['Doubling Chant'], battlefield: ['Grizzly Bears', 'Hill Giant', ...lands('Forest', 6)], library: ['Grizzly Bears', 'Grizzly Bears', 'Llanowar Elves'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Doubling Chant', 'hand') });
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const names = s.battlefield.map(id => ch(s, s.objs[id]).name);
+  assert.deepEqual([names.filter(n => n === 'Grizzly Bears').length, names.filter(n => n === 'Hill Giant').length, s.players[0].library.length], [2, 1, 2]);
+});
