@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
 import { cantUntap, cantTurnFaceUp, skipsStep, skipsExtraTurn, lostManaBecomes } from './replace.js';
-import { keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
+import { keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, costFloor, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -517,11 +517,16 @@ const permissionFor = (s, seat, o, opt, may) => (opt.alt === 'MayPlay' ? playPer
 const withExtraCosts = (s, seat, id, parts, params) => extraCosts(s, seat, id, { spell: true, params, targets: null }).reduce(withCost, parts);
 const spellParts = (s, seat, o, face, opt, may) => lifeFor(s, seat, permittedCost(spellReduction(s, seat, o.id, flashTax(s, seat, o, face, spellCost(s, o, face, opt.ab, o.zone, opt.alt))), permissionFor(s, seat, o, opt, may), face.cmc, o.zone === 'command' && opt.alt === 'MayPlay' ? 2 * s.cards[o.card].tax : 0));
 /** 601.2f: a spell's cost with generic and colored reductions (and generic increases). */
-const spellReduction = (s, seat, id, parts) => colorReduction(s, seat, id).reduce((ps, { c, spill }) => {
+// shortcut: X counts as 0 and a hybrid or Phyrexian symbol as 1 for the floor; relative reductions applied once targets are known (601.2f) are not raised again, add it when a card needs it
+const raiseTo = (s, seat, id, ps) => {
+  const floor = costFloor(s, seat, id), total = ps.filter(p => p.kind === 'mana').flatMap(p => p.syms).reduce((a, x) => a + (/^\d+$/.test(x) ? +x : x === 'X' ? 0 : 1), 0);
+  return total < floor ? reduceGeneric(ps, total - floor) : ps;
+};
+const spellReduction = (s, seat, id, parts) => raiseTo(s, seat, id, colorReduction(s, seat, id).reduce((ps, { c, spill }) => {
   if (/^\d+$/.test(c)) return reduceGeneric(ps, +c);
   const m = ps.find(p => p.kind === 'mana'), i = m ? m.syms.findIndex(x => x.split('/').includes(c)) : -1;
   return i >= 0 ? ps.map(p => (p === m ? { ...p, syms: m.syms.filter((_, j) => j !== i) } : p)) : spill ? reduceGeneric(ps, 1) : ps;
-}, reduceGeneric(parts, costReduction(s, seat, id, { spell: true })));
+}, reduceGeneric(parts, costReduction(s, seat, id, { spell: true }))));
 
 /** 601.2c: can the targets be chosen? Targets that depend on X ("mana value X") need some X from 0 to xmax to have them. */
 function targetsAvailable(s, sa, face, tree, xmax = null) {

@@ -9636,3 +9636,18 @@ test('Player properties castSpellThisTurn / attackedWithCreaturesThisTurn (Angel
   assert.equal(valid(s, 'p0', 'Opponent.castSpellThisTurn', sa), true);
   assert.ok(cantAttack(s, bears, 'p1'), 'Angelic Arbiter: the caster can no longer attack');
 });
+
+test('SetCost RaiseTo (Trinisphere): Lightning Bolt costs three mana while Trinisphere is untapped', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Trinisphere', ...lands('Mountain', 2)] }, {}], { step: 'main1' });
+  const bolt = find(s, 'Lightning Bolt', 'hand');
+  assert.equal(legalActions(s, 0).some(a => a.type === 'cast' && a.id === bolt), false);
+  s.objs[find(s, 'Trinisphere')].tapped = true;
+  assert.equal(legalActions(s, 0).some(a => a.type === 'cast' && a.id === bolt), true);
+});
+
+test('SetCost RaiseTo (Trinisphere): with three Mountains, Lightning Bolt is cast and all three are tapped', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Trinisphere', ...lands('Mountain', 3)] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt', 'hand') });
+  for (let i = 0; i < 5 && s.decision; i++) s = answerDefault(s);
+  assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Mountain' && s.objs[id].tapped).length, 3);
+});

@@ -429,6 +429,9 @@ export function colorReduction(s, seat, id) {
     for (let i = amount(s, sa, st.Amount ?? 1); i > 0; i--) for (const c of st.Color.split(/\s+/)) out.push({ c, spill: st.IgnoreGeneric !== 'True' });
   return out;
 }
+/** "each spell that would cost less than three mana to cast costs three mana to cast" (Trinisphere, SetCost RaiseTo$): the least total mana, or 0. */
+export const costFloor = (s, seat, id) => Math.max(0, ...statics(s, 'SetCost', id).filter(({ st, sa }) => st.RaiseTo === 'True' && costApplies(s, seat, id, st, sa, true, {}, null)).map(({ sa, st }) => amount(s, sa, st.Amount ?? 0)));
+support('static:SetCost', ...['ValidCard', 'Type', 'Amount', 'RaiseTo'].map(p => `static:SetCost.${p}`));
 support('static:RaiseCost.Amount', 'static:ReduceCost.Color', 'static:ReduceCost.IgnoreGeneric', 'valid:Static', 'valid:Plotting', 'valid:Unlock'); // ValidSpell$ Static.Plotting: read in costApplies, never by valid()
 
 /** 601.2f: additional costs other than generic mana from RaiseCost statics (Cost$ PayLife<3>, Cost$ B …), as cost strings; only once targets are known. */
