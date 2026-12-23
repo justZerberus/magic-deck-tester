@@ -138,7 +138,7 @@ function counterChoice(s, sa, p, a, verb, to = '') {
   const out = [];
   for (const k of kinds) {
     const max = o.counters?.[k] || 0;
-    const n = p.CounterNum === 'All' ? max : p.CounterNum === 'Any' ? (max ? ask(s, { seat: sa.ctrl, kind: 'number', prompt: `Wie viele ${k}-Marken ${verb} (${ch(s, o).name}${to})?`, min: 0, max, default: max }) : 0)
+    const n = p.CounterNum === 'All' ? max : p.CounterNum === 'Any' ? (max ? ask(s, { seat: sa.ctrl, kind: 'number', prompt: `Wie viele ${k}-Marken ${verb} (${ch(s, o).name}${to})?`, min: p.NonZero === 'True' ? 1 : 0, max, default: max }) : 0) // NonZero$: "one or more" (Goldberry)
       : p.UpTo ? (max ? ask(s, { seat: sa.ctrl, kind: 'number', prompt: `Wie viele ${k}-Marken ${verb} (${ch(s, o).name}${to})?`, min: 0, max: Math.min(max, amount(s, sa, p.CounterNum ?? 1)), default: Math.min(max, amount(s, sa, p.CounterNum ?? 1)) }) : 0) // "up to three"
       : Math.min(max, amount(s, sa, p.CounterNum ?? 1));
     if (n > 0) out.push([k, n]);
@@ -151,7 +151,7 @@ function counterChoice(s, sa, p, a, verb, to = '') {
  * "from the first onto the second"; ValidSource$ moves from each of many, ValidDefined$ onto each of many (Forge MoveCounterEffect).
  * CounterType$ Any: one kind chosen; All: every kind. CounterNum$ Any: as many as chosen; All: all.
  */
-effect('MoveCounter', ['Source', 'ValidSource', 'Defined', 'ValidDefined', 'CounterType', 'CounterNum', 'RememberAmount'], (s, sa, p) => {
+effect('MoveCounter', ['Source', 'ValidSource', 'Defined', 'ValidDefined', 'CounterType', 'CounterNum', 'RememberAmount', 'RememberPut', 'NonZero'], (s, sa, p) => {
   const on = id => s.objs[id]?.zone === 'battlefield', tg = (sa.targets[sa.cur] || []).filter(on);
   let from, to;
   if (p.ValidSource) { from = s.battlefield.filter(id => valid(s, id, p.ValidSource, sa)); to = defined(s, sa, p.Defined || 'Self').filter(on); }
@@ -165,6 +165,7 @@ effect('MoveCounter', ['Source', 'ValidSource', 'Defined', 'ValidDefined', 'Coun
       removeCounters(s, a, k, n);
       addCounters(s, b, k, n);
       total += n;
+      if (p.RememberPut === 'True' && !sa.remembered.includes(b)) sa.remembered.push(b); // "if you do" (Goldberry: Remembered$Amount)
     }
   }
   if (p.RememberAmount) sa.rememberedNumber = total;

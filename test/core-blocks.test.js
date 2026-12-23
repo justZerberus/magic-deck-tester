@@ -9698,3 +9698,13 @@ test("Nested Valid with '~' (Orvar, the All-Form): a spell targeting another per
   };
   assert.deepEqual([run('Grizzly Bears'), run('Orvar, the All-Form')], [true, false]);
 });
+
+test('MoveCounter RememberPut/NonZero (Goldberry, River-Daughter): move counters onto another permanent, then draw', () => {
+  let s = table([{ battlefield: ['Goldberry, River-Daughter', 'Grizzly Bears', 'Island'], library: ['Forest', 'Forest'] }, {}], { step: 'main1' });
+  const gold = find(s, 'Goldberry, River-Daughter'), bears = find(s, 'Grizzly Bears');
+  s.objs[gold].counters = { P1P1: 2 };
+  const ab = legalActions(s, 0).filter(a => a.type === 'activate' && a.id === gold).find(a => /Move one or more/.test(a.label || a.text || '')) || legalActions(s, 0).filter(a => a.type === 'activate' && a.id === gold)[1];
+  s = act(s, 0, ab);
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? (s.decision.ask.target ? answer(s, [bears]) : answerDefault(s)) : passRound(s);
+  assert.deepEqual([s.objs[bears].counters?.P1P1, s.objs[gold].counters?.P1P1 || 0, s.players[0].hand.length], [2, 0, 1]);
+});
