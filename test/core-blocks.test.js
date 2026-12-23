@@ -10350,3 +10350,15 @@ test('static:InfectDamage (Phyrexian Unlife): at 0 or less life, damage to you g
   assert.equal(s.players[0].poison, 3, 'the second: poison');
   assert.ok(!s.players[0].lost);
 });
+
+test('cost:PutCardToLibFromBattlefield (Timestream Navigator): put it on the bottom of its owner\'s library, take an extra turn', () => {
+  let s = table([{ battlefield: ['Timestream Navigator', 'Island', 'Island', 'Island', 'Island'], library: ['Memnite'] }, {}], { step: 'main1' });
+  const t = find(s, 'Timestream Navigator');
+  s.objs[t].since = -1;
+  assert.equal(legalActions(s, 0).some(a => a.type === 'activate' && a.id === t), false, 'no city\'s blessing');
+  s.players[0].blessing = true;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === t));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(ch(s, s.objs[s.players[0].library.at(-1)]).name, 'Timestream Navigator');
+  assert.deepEqual(s.extraTurns, [0]);
+});

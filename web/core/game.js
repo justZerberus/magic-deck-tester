@@ -1409,6 +1409,7 @@ function payable(s, seat, parts, src, spell, skip = []) {
       case 'Crew': case 'Saddle': if (crewPower(s, seat, src, costChoices(s, seat, x, me)) < num(x.n)) return false; break; // 702.122a, 702.171a
       case 'ExileFromGrave': case 'PutCardToLibFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'PutCardToLibFromHand': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
+      case 'PutCardToLibFromBattlefield': if (!x.self || o?.zone !== 'battlefield') return false; break; // "put this on the bottom of its owner's library" (Timestream Navigator)
       case 'ExileCtrlOrGrave': case 'ExileFromStack': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'ExileAnyGrave': case 'ExiledMoveToGrave': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
@@ -1561,7 +1562,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         if (part.kind === 'Crew') s.events.push({ type: 'Crewed', vehicle: src, crew: pick });
         break;
       }
-      case 'Sac': case 'Exile': case 'Return': case 'Discard': case 'tapXType': case 'untapYType': case 'ExileFromHand': case 'Reveal': case 'ExileFromGrave': case 'ExileAnyGrave': case 'ExiledMoveToGrave': case 'ExileCtrlOrGrave': case 'PutCardToLibFromGrave': case 'PutCardToLibFromHand': case 'ExileFromStack': {
+      case 'Sac': case 'Exile': case 'Return': case 'Discard': case 'tapXType': case 'untapYType': case 'ExileFromHand': case 'Reveal': case 'ExileFromGrave': case 'ExileAnyGrave': case 'ExiledMoveToGrave': case 'ExileCtrlOrGrave': case 'PutCardToLibFromBattlefield': case 'PutCardToLibFromGrave': case 'PutCardToLibFromHand': case 'ExileFromStack': {
         let ids;
         if (part.self) ids = [o.id];
         else if (part.valid === 'Hand') ids = [...s.players[seat].hand];
@@ -1604,7 +1605,7 @@ const crewDefault = (s, seat, src, opts, n) => {
   for (const id of [...opts].sort((a, b) => crewPower(s, seat, src, [a]) - crewPower(s, seat, src, [b])).reverse()) { if (crewPower(s, seat, src, pick) >= n) break; pick.push(id); }
   return pick;
 };
-const COST_WORD = { ExileFromStack: 'vom Stapel verbannen', PutCardToLibFromGrave: 'aus dem Friedhof unter die Bibliothek', PutCardToLibFromHand: 'aus der Hand auf die Bibliothek', ExileCtrlOrGrave: 'als Material ins Exil', untapYType: 'enttappen', ExileFromGrave: 'aus dem Friedhof ins Exil', ExileAnyGrave: 'aus einem Friedhof ins Exil', ExiledMoveToGrave: 'aus dem Exil in den Friedhof', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken', Mill: 'millen' };
+const COST_WORD = { ExileFromStack: 'vom Stapel verbannen', PutCardToLibFromBattlefield: 'unter die Bibliothek legen', PutCardToLibFromGrave: 'aus dem Friedhof unter die Bibliothek', PutCardToLibFromHand: 'aus der Hand auf die Bibliothek', ExileCtrlOrGrave: 'als Material ins Exil', untapYType: 'enttappen', ExileFromGrave: 'aus dem Friedhof ins Exil', ExileAnyGrave: 'aus einem Friedhof ins Exil', ExiledMoveToGrave: 'aus dem Exil in den Friedhof', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken', Mill: 'millen' };
 
 /** Tap sources (automatic plan, or the player's choice in the payment dialog) and pay `cost` from the pool. */
 function payMana(s, seat, cost, except, label, ctx) {

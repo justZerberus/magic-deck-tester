@@ -14,7 +14,7 @@ export function parseCost(str) {
       else mana.push(...forgeCost(tok));
       continue;
     }
-    const lib = /^PutCardToLibFrom(Grave|Hand)$/.test(m[1]) && m[2].split('/'); // <n/position/valid/desc>: position -1 the bottom, 0 the top
+    const lib = /^PutCardToLibFrom(Grave|Hand|Battlefield)$/.test(m[1]) && m[2].split('/'); // <n/position/valid/desc>: position -1 the bottom, 0 the top
     const [n, valid = '', desc = ''] = lib ? [lib[0], lib[2], lib[3]] : m[2].split('/');
     const part = { kind: m[1], n: /^\d+$/.test(n) ? +n : n, valid, desc, ...(lib && { pos: lib[1] === '0' ? 'top' : 'bottom', self: valid === 'CARDNAME' }) };
     if (['Sac', 'Exile', 'Return', 'Discard', 'ExileFromGrave', 'ExileFromHand', 'Exert', 'ExileCtrlOrGrave', 'Reveal'].includes(m[1])) part.self = valid === 'CARDNAME' || valid === 'NICKNAME'; // Reveal<1/CARDNAME>: forecast (702.57b)
@@ -30,5 +30,5 @@ export const manaOf = parts => parts.filter(p => p.kind === 'mana').flatMap(p =>
 export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q' || (p.self && !['Return', 'Discard', 'ExileFromGrave', 'ExileFromHand', 'Exert', 'Reveal'].includes(p.kind)));
 
 // Cost parts the engine pays (game.js payCost).
-export const COST_KINDS = ['ExileFromStack', 'PutCardToLibFromGrave', 'PutCardToLibFromHand', 'AddMana', 'BeholdExile', 'Saddle', 'ExileCtrlOrGrave', 'Forage', 'GainLife', 'Unattach', 'Waterbend', 'ExileAnyGrave', 'ExiledMoveToGrave', 'T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'untapYType', 'Blight', 'DamageYou', 'CollectEvidence', 'Behold', 'XMin1', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert', 'Mill', 'ExileFromTop'];
+export const COST_KINDS = ['ExileFromStack', 'PutCardToLibFromBattlefield', 'PutCardToLibFromGrave', 'PutCardToLibFromHand', 'AddMana', 'BeholdExile', 'Saddle', 'ExileCtrlOrGrave', 'Forage', 'GainLife', 'Unattach', 'Waterbend', 'ExileAnyGrave', 'ExiledMoveToGrave', 'T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'untapYType', 'Blight', 'DamageYou', 'CollectEvidence', 'Behold', 'XMin1', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert', 'Mill', 'ExileFromTop'];
 support('cost:Mana', 'cost:X', 'cost:Mandatory', 'cost:LifeTotalHalfUp', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost');
