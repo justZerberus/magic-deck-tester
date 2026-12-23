@@ -9321,3 +9321,17 @@ test('small card properties: totalPT, SharesCMCWith, DoubleFaced, Transformed, A
   s.objs[delver].face = 1;
   assert.deepEqual([v(delver, 'Permanent.Transformed'), v(bears, 'Card.AllColors')], [true, false]);
 });
+
+test('conditions: Timely Reinforcements (ConditionLifeTotal, ConditionLifeAmount), Fateful hour, extra turn; Targeted$CardSumPT', () => {
+  let s = table([{ hand: ['Timely Reinforcements'], battlefield: [...lands('Plains', 3)] }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+  s.players[1].life = 50;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Timely Reinforcements', 'hand') });
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.deepEqual([s.players[0].life, s.battlefield.filter(id => s.objs[id].ctrl === 0 && ch(s, s.objs[id]).name === 'Soldier').length], [46, 3], '6 life and three Soldiers: they have more life and more creatures');
+  const sa = { ctrl: 0, svars: {}, src: null, remembered: [find(s, 'Grizzly Bears'), find(s, 'Hill Giant')], targetsFor: () => [find(s, 'Hill Giant')] };
+  assert.equal(amount(s, sa, 'Targeted$CardSumPT'), 6);
+  s.players[0].life = 5;
+  assert.deepEqual([conditionsHold(s, sa, { Condition: 'FatefulHour' }), conditionsHold(s, sa, { Condition: 'ExtraTurn' })], [true, false]);
+  s.turn.base = 1;
+  assert.equal(conditionsHold(s, sa, { Condition: 'ExtraTurn' }), true);
+});

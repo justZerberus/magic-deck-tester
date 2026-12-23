@@ -99,8 +99,9 @@ effect('ManaReflected', ['ColorOrType', 'ReflectProperty', 'Defined', 'Valid', '
 });
 
 const CLEAR = { ClearNamedCard: 'name', ClearChosenCard: 'cards', ClearChosenType: 'type', ClearChosenColor: 'color', ClearChosenPlayer: 'player' };
-effect('Cleanup', ['ClearRemembered', 'ClearImprinted', ...Object.keys(CLEAR)], (s, sa, p) => {
+effect('Cleanup', ['ClearRemembered', 'ClearImprinted', 'ForgetDefined', ...Object.keys(CLEAR)], (s, sa, p) => {
   if (p.ClearRemembered) sa.remembered = [];
+  if (p.ForgetDefined) { const f = defined(s, sa, p.ForgetDefined).map(String); sa.remembered = sa.remembered.filter(r => !f.includes(String(r))); }
   for (const [k, field] of Object.entries(CLEAR)) if (p[k]) for (const c of [s.objs[sa.src]?.chosen, sa.chosen]) if (c) delete c[field];
   if (p.ClearImprinted && s.objs[sa.src]) s.objs[sa.src].imprinted = [];
 });
