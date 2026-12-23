@@ -9243,3 +9243,15 @@ test('small properties: IsCorrupted, equalPT, Count$CardNumColors, Remembered$Gr
   assert.equal(valid(s, find(s, 'Kitchen Finks'), 'Creature.equalPT', sa), false);
   assert.deepEqual([amount(s, sa, 'Count$CardNumColors'), amount(s, sa, 'Remembered$GreatestCardManaCost'), amount(s, sa, 'TargetedPlayer$ValidGraveyard Creature.YouOwn')], [2, 4, 2]);
 });
+
+test('references SourceController and EnchantedPlayer; condition Monarch (Dawnglade Regent gives hexproof while you are the monarch)', () => {
+  let s = table([{ battlefield: ['Curse of Thirst', 'Dawnglade Regent', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const curse = find(s, 'Curse of Thirst');
+  s.objs[curse].attachedTo = 'p1';
+  const sa = { ctrl: 0, svars: {}, src: curse };
+  assert.deepEqual([defined(s, sa, 'EnchantedPlayer'), defined(s, sa, 'SourceController')], [['p1'], ['p0']]);
+  const bears = () => ch(s, s.objs[find(s, 'Grizzly Bears')]).keywords.includes('Hexproof');
+  assert.equal(bears(), false);
+  s.players[0].monarch = true;
+  assert.equal(bears(), true);
+});

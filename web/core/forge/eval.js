@@ -155,6 +155,8 @@ const PROPS = {
   Colorless: (s, o, c) => c.colors.length === 0,
   nonColorless: (s, o, c) => c.colors.length > 0,
   offspring: (s, o) => !!o.offspring, // 702.175a: its offspring cost was paid
+  Bargain: (s, o) => !!o.bargained, // "Spell.Bargain": a spell that is bargained (702.166b)
+  TriggeredSource: (s, o, c, sa) => [].concat(sa.trig?.Source || []).some(r => String(current(s, r)) === String(o.id)), // "Sac<1/Card.TriggeredSource>" (Foot Chopper)
   kicked: (s, o, c, sa, arg) => (arg ? [].concat(o.kicked || []).includes(+arg) : !!o.kicked), // "kicked 2": with its second kicker cost (702.33d)
   singleTarget: (s, o) => Object.values(o.targets || {}).flat().length === 1, // "spell with a single target" (115.7)
   numTargets: (s, o, c, sa, arg) => compare(s, sa, Object.values(o.targets || {}).flat().length, arg.trim()), // "numTargets EQ1"
@@ -485,7 +487,9 @@ function definedOne(s, sa, d) {
     case 'Discarded': return [...(sa.discarded || [])]; // discarded as a cost (also an unless cost), read via LKI
     case 'Convoked': return (obj(s, sa.src)?.convoked || []).map(r => current(s, r)); // 702.51: tapped to pay for the spell
     case 'RememberedPlayer': return (sa.remembered || []).filter(isPlayerRef);
-    case 'Imprinted': return [...(s.objs[sa.src]?.imprinted || [])];
+    case 'Imprinted': case 'ImprintedLKI': return [...(obj(s, sa.src)?.imprinted || [])]; // LKI: the ids stay readable after the cards moved on
+    case 'SourceController': { const o = obj(s, sa.src); return [playerRef(o?.ctrl ?? sa.ctrl)]; } // "you lose the game" from a delayed trigger (Glorious End)
+    case 'EnchantedPlayer': { const at = obj(s, sa.src)?.attachedTo; return isPlayerRef(at) ? [at] : []; } // a Curse: the player it enchants
     case 'DirectRemembered': return [...(sa.remembered || [])];
     case 'Promised': { const o = obj(s, sa.src); return o?.promised != null ? [playerRef(o.promised)] : []; } // the opponent chosen for the gift
     case 'ExiledWith': case 'ExiledWithSource': return s.exile.filter(id => s.objs[id].exiledWith === sa.src);
@@ -533,7 +537,7 @@ support('valid:blockingValid');
 support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedPlayer', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount', 'count:ReplaceCount.CounterNum', 'count:ReplaceCount.LifeGained', 'count:ReplaceCount.Amount');
 support('valid:cmcM');
 support('valid:ManaFromTreasure', 'valid:ManaFromCard', 'valid:ManaFromCreature'); // ManaFrom<Valid>[_N] in cardProp
-support(...['RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'ReplacedNewCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
+support(...['SourceController', 'EnchantedPlayer', 'ImprintedLKI', 'RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'ReplacedNewCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
   'TriggeredCardController', 'TriggeredCardOwner', 'TriggeredSpellAbility', 'TriggeredSpellAbilityTargets', 'TriggeredActivator', 'TriggeredAttacker', 'TriggeredAttackerLKICopy', 'TriggeredDefender',
   'TriggeredDefendingPlayer', 'TriggeredCauser', 'TriggeredBlocker', 'TriggeredBlockerLKICopy', 'TriggeredSource', 'TriggeredSourceLKICopy', 'TriggeredSourceController', 'TriggeredAttackingPlayer',
   'TriggeredAttackerController', 'TriggeredBlockerController', 'TriggeredAttackers', 'TriggeredTargetController', 'TriggeredObjectLKICopy', 'TriggeredSourceSA', 'TriggeredSourceSAController', 'TriggeredSpellAbilityController',
@@ -935,6 +939,7 @@ const NAMED = { // Forge Condition$ words (ability words)
   OptionalCost: (s, sa) => !!obj(s, sa.src)?.optionalPaid, // "if this spell's additional cost was paid" (Mode$ OptionalCost)
   Emerged: (s, sa) => !!obj(s, sa.src)?.emerged, // 702.119a: "if its emerge cost was paid"
   Bargain: (s, sa) => !!obj(s, sa.src)?.bargained, // 702.166b
+  Monarch: (s, sa) => !!s.players[sa.ctrl].monarch, // "as long as you're the monarch" (724)
   Delirium: (s, sa) => new Set(s.players[sa.ctrl].graveyard.flatMap(id => ch(s, s.objs[id]).types)).size >= 4,
   Revolt: (s, sa) => (thisTurn(s).leftCtrl || []).includes(sa.ctrl), // a permanent you controlled left the battlefield this turn
   Landfall: (s, sa) => (thisTurn(s).landfall || []).includes(sa.ctrl), // zones.js
