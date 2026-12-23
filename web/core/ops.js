@@ -102,6 +102,7 @@ export function dealDamages(s, list) {
   for (const [seat, n] of lifelink) gainLife(s, seat, n); // 702.15b
   const done = ds.filter(d => d.dealt > 0).map(d => ({ source: d.src, target: d.target, amount: d.dealt, combat: !!d.combat }));
   if (s.turn) (thisTurn(s).damage ||= []).push(...done.map(d => [d.source, d.target, d.combat, d.amount])); // "was dealt damage this turn", "damaged by"
+  for (const d of done) if (d.combat && d.amount > 0 && isPlayerRef(d.target)) s.players[seatOf(d.target)].combatHit = true; // "since your last turn" (Invasion of Fiora); cleared as their turn ends
   for (const t of new Set(done.map(d => d.target))) s.events.push({ type: 'DamageBatch', deals: done.filter(d => d.target === t) }); // "is dealt damage by one or more sources"
   for (const src of new Set(done.map(d => d.source))) s.events.push({ type: 'DamageDealtBatch', deals: done.filter(d => d.source === src) }); // "deals damage to one or more …"
   if (done.length) s.events.push({ type: 'DamageAll', deals: done }); // "whenever one or more … deal damage to one or more …"

@@ -229,7 +229,7 @@ function nextStep(s) {
     case 'blockers': declareBlockers(s); break;
     case 'firststrike': combatDamage(s, true); break;
     case 'damage': combatDamage(s, false); break;
-    case 'cleanup': cleanup(s); break;
+    case 'cleanup': cleanup(s); delete s.players[a].combatHit; break;
     case 'upkeep': endEffects(s, `upkeep:${a}`); if (s.players[a].initiative) venture(s, a, true); break; // 727.2; shortcut: as the step begins, not as a triggered ability
     case 'end': endEffects(s, `end:${a}`); endEffects(s, 'anyend'); if (s.players[a].monarch) draw(s, a, 1); break; // 724.2; shortcut: drawn as the step begins, not as a triggered ability
   }

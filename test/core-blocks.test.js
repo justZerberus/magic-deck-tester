@@ -11033,3 +11033,21 @@ test('Spawner>TriggeredTarget (Ezio Auditore da Firenze): pay WUBRG and the dama
   for (let i = 0; i < 40 && s.turn.step !== 'main2'; i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
   assert.equal(s.players[1].lost, true);
 });
+
+test('HasPropertyMaxSpeed (Hazoret, Godseeker) and BeenDealtCombatDamageSinceLastTurn (Invasion of Fiora)', () => {
+  let s = table([{ battlefield: ['Grizzly Bears'] }, {}, {}], { step: 'main1' });
+  const sa = seat => ({ ctrl: seat, src: null, svars: {}, remembered: [], targets: {}, chain: [] });
+  assert.equal(amount(s, sa(0), 'PlayerCountPropertyYou$HasPropertyMaxSpeed'), 0);
+  s.players[0].speed = 4;
+  assert.equal(amount(s, sa(0), 'PlayerCountPropertyYou$HasPropertyMaxSpeed'), 1);
+  s.objs[find(s, 'Grizzly Bears')].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+  for (let i = 0; i < 30 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  const hit = () => amount(s, sa(1), 'PlayerCountPropertyYou$BeenDealtCombatDamageSinceLastTurn');
+  assert.equal(hit(), 1);
+  for (let i = 0; i < 60 && !(s.turn.active === 1 && s.turn.step === 'main1'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(hit(), 1, 'still during their own turn');
+  for (let i = 0; i < 60 && s.turn.active === 1; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(hit(), 0, 'cleared as their turn ended');
+});
