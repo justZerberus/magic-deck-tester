@@ -49,7 +49,7 @@ effect('Effect', ['StaticAbilities', 'ReplacementEffects', 'Triggers', 'Duration
   for (const seat of owners) {
     const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: seat, ctrl: seat, zone: 'command', effect: true, statics, replacements, triggers, remembered, ...(imprinted && { imprinted: [...imprinted] }),
       ...lasting(s, sa, p.Duration), host: sa.src, ...(p.Name && { effectName: p.Name }),
-      exileOnMoved: p.ExileOnMoved ? remembered : null, ...(p.ForgetOnCast && { forgetOnCast: p.ForgetOnCast }), ...(p.ForgetCounter && { forgetCounter: p.ForgetCounter }),
+      exileOnMoved: p.ExileOnMoved ? remembered : null, ...(p.ExileOnMoved && { exileOnMovedFrom: p.ExileOnMoved.split(',').map(z => z.trim().toLowerCase()) }), ...(p.ForgetOnCast && { forgetOnCast: p.ForgetOnCast }), ...(p.ForgetCounter && { forgetCounter: p.ForgetCounter }),
       chosen: { ...chosenOf(s, sa), ...(p.SetChosenNumber && { number: amount(s, sa, p.SetChosenNumber) }) } }); // the host's choices ("creatures of that color"); "X is its power as this ability resolves"
     s.command.push(o.id);
     if (p.ImprintOnHost && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(o.id); // the host can end it later ("until you exile another card with it")

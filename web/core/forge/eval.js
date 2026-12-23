@@ -58,6 +58,7 @@ const PROPS = {
   ExiledWithSource: (s, o, c, sa) => o.exiledWith != null && o.exiledWith === sa.src, // 406.6, 607.2a
   PromisedGift: (s, o) => o.promised != null, // 702.174k
   DrawnThisTurn: (s, o) => o.zone === 'hand' && o.drawnTurn === s.turn.n, // a new object once it leaves the hand (400.7)
+  ExiledWithEffectSource: (s, o, c, sa) => o.exiledWith != null && o.exiledWith === s.objs[sa.src]?.host, // "cards exiled with EFFECTSOURCE" (Kayla's Music Box)
   ExiledWithSourceLKI: (s, o, c, sa) => o.exiledWith != null && o.exiledWith === sa.src, // read on the card as it left exile
   HasDevoured: (s, o) => o.devoured > 0, // 702.82b
   IsRenowned: (s, o) => !!o.renowned, notRenowned: (s, o) => !o.renowned, // 702.112b

@@ -19,7 +19,7 @@ const Z = { Library: 'library', Hand: 'hand', Graveyard: 'graveyard', Battlefiel
 const zones = v => (v || '').split(',').map(z => Z[z.trim()]).filter(Boolean);
 
 function moveOpts(s, sa, p) {
-  return { tapped: p.Tapped === 'True', pos: libPos(p.LibraryPosition), ctrl: p.GainControl ? sa.ctrl : undefined, by: sa.src,
+  return { tapped: p.Tapped === 'True', pos: libPos(p.LibraryPosition), ctrl: p.GainControl ? sa.ctrl : undefined, by: p.ExiledWithEffectSource === 'True' ? s.objs[sa.src]?.host ?? sa.src : sa.src, // "exile it with the effect's source" (Forger's Foundry)
     faceDown: p.FaceDown === 'True' ? faceDownKey(p) : p.ExileFaceDown === 'True' && p.Destination === 'Exile' ? '@facedown' : undefined, lookers: p.WithMayLook === 'True' ? [sa.ctrl] : undefined }; // 406.3: exiled face down
 }
 
@@ -91,7 +91,7 @@ function moveAll(s, sa, p, ids) {
   return out;
 }
 
-effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'NoReveal', 'Reveal', 'Imprint',
+effect('ChangeZone', ['Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'ExiledWithEffectSource', 'NoReveal', 'Reveal', 'Imprint',
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'AlreadyRevealed', 'SelectPrompt', 'StaticEffect', 'StaticEffectCheckSVar', 'StaticEffectSVarCompare', 'WithCountersType', 'WithCountersAmount', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames', 'Exactly',

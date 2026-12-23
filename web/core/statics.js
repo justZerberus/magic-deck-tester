@@ -451,7 +451,7 @@ function costApplies(s, seat, id, st, sa, spell, params, targets) {
   } catch { return false; } // unsupported part: no change
 }
 support('static:CantRegenerate', 'static:CantRegenerate.ValidCard'); // checked in ops.js destroy
-support('static:ReduceCost.Relative', 'static:ReduceCost.OnlyFirstSpell', 'static:RaiseCost.Cost', 'static:RaiseCost.Relative', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone');
+support('static:ReduceCost.Relative', 'static:ReduceCost.OnlyFirstSpell', 'static:RaiseCost.Cost', 'static:RaiseCost.Relative', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone', 'static:RaiseCost.AffectedZone');
 
 /** 601.3e, 702.8: "you may cast … as though it had flash". */
 export const castWithFlash = (s, seat, id) => statics(s, 'CastWithFlash', id).some(({ st, sa }) => who(s, seat, sa, st.Caster) && (!st.ValidCard || valid(s, id, st.ValidCard, sa)));
@@ -673,7 +673,7 @@ export function expireEffects(s) {
   });
   for (const id of [...s.command]) {
     const o = s.objs[id];
-    if (o.effect && (dependencyGone(s, o) || (o.exileOnMoved && o.exileOnMoved.some(gone)))) removeEffect(s, id);
+    if (o.effect && (dependencyGone(s, o) || (o.exileOnMoved && o.exileOnMoved.some(r => !(o.exileOnMovedFrom || ['battlefield']).includes(s.objs[r]?.zone))))) removeEffect(s, id); // ExileOnMoved$ Stack, Exile …
   }
 }
 support(...['StaticAbilities', 'Duration', 'ExileOnMoved'].map(p => `api:Effect.${p}`));

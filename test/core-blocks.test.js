@@ -8717,3 +8717,50 @@ test('Play PlayCost: Anrakyr casts an artifact from the graveyard by paying life
   for (let i = 0; i < 12 && !s.battlefield.some(id => ch(s, s.objs[id]).name === 'Mind Stone'); i++) s = s.decision?.ask.kind === 'choose' && /wirken/.test(s.decision.ask.prompt) ? answer(s, s.decision.ask.options.slice(0, 1)) : s.decision ? answerDefault(s) : passRound(s);
   assert.deepEqual([s.battlefield.some(id => ch(s, s.objs[id]).name === 'Mind Stone'), s.players[0].life], [true, 38]);
 });
+
+test('RaiseCost AffectedZone: Gloom makes abilities of white enchantments on the battlefield cost {3} more', () => {
+  const can = extra => { const s = table([{ battlefield: ['Circle of Protection: Red', ...lands('Plains', 2), ...extra] }, {}], { step: 'main1' });
+    return legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'Circle of Protection: Red')); };
+  assert.deepEqual([can([]), can(['Gloom']), can(['Gloom', ...lands('Plains', 2)])], [true, false, true]);
+});
+
+test('Mill Imprint: Fallaji Archaeologist may put a noncreature, nonland card from among the milled ones into your hand', () => {
+  let s = table([{ hand: ['Fallaji Archaeologist'], battlefield: [...lands('Island', 2)], library: ['Forest', 'Opt', 'Grizzly Bears', 'Shock'], graveyard: ['Ponder'] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Fallaji Archaeologist', 'hand') }));
+  const names = z => s.players[0][z].map(id => ch(s, s.objs[id]).name).sort();
+  assert.deepEqual([names('hand').length, names('graveyard').includes('Ponder'), names('hand').some(n => ['Opt', 'Shock'].includes(n))], [1, true, true]);
+});
+
+test("ExiledWithEffectSource: Kayla's Music Box lets you play the cards exiled with it", () => {
+  let s = table([{ battlefield: ["Kayla's Music Box", 'Plains', 'Forest', 'Forest'], library: ['Grizzly Bears'] }, {}], { step: 'main1' });
+  const mb = find(s, "Kayla's Music Box"), [dig, eff] = legalActions(s, 0).filter(a => a.type === 'activate' && a.id === mb);
+  s = drain(act(s, 0, dig));
+  const gb = s.exile[0]; // face down
+  const castGb = () => legalActions(s, 0).some(a => a.type === 'cast' && a.id === gb);
+  assert.equal(castGb(), false);
+  s.objs[mb].tapped = false;
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === mb && a.ab === eff.ab)));
+  assert.equal(castGb(), true);
+});
+
+test('repl Moved Fizzle False: Feather exiles a resolving spell that targeted your creature, not one whose target is gone', () => {
+  const run = fizzle => {
+    let s = table([{ hand: ['Giant Growth'], battlefield: ['Feather, the Redeemed', 'Grizzly Bears', 'Forest'] }, {}], { step: 'main1' });
+    const gb = find(s, 'Grizzly Bears');
+    s = act(s, 0, { type: 'cast', id: find(s, 'Giant Growth', 'hand') });
+    for (let i = 0; i < 4 && s.decision; i++) s = s.decision.ask.kind === 'choose' ? answer(s, [gb]) : answerDefault(s);
+    if (fizzle) destroy(s, gb);
+    s = drain(s);
+    return [s.players[0].graveyard, s.exile].map(z => z.some(id => ch(s, s.objs[id]).name === 'Giant Growth'));
+  };
+  assert.deepEqual([run(false), run(true)], [[false, true], [true, false]]);
+});
+
+test('Effect ExileOnMoved Exile: Abbot of Keral Keep lets you play the exiled card (the effect ends only when the card leaves exile)', () => {
+  let s = table([{ hand: ['Abbot of Keral Keep'], battlefield: ['Mountain', 'Mountain', 'Forest', 'Forest', 'Forest'], library: ['Grizzly Bears'] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Abbot of Keral Keep', 'hand') }));
+  const ex = s.exile[0], cast = legalActions(s, 0).find(a => a.id === ex && a.type === 'cast');
+  assert.ok(cast, 'playable from exile');
+  s = drain(act(s, 0, cast));
+  assert.deepEqual([s.battlefield.some(id => ch(s, s.objs[id]).name === 'Grizzly Bears'), s.command.length], [true, 0]);
+});

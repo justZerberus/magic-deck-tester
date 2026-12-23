@@ -1230,6 +1230,7 @@ function resolveTop(s) {
   for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: sc.face || 0, ab: sc.ab, modes: undefined, targets: sc.targets }; execute(s, runtime(s, one), treeOf(one)); }
   if (so.ability) removeAbility();
   else if (s.objs[id]?.zone === 'stack') { // 608.2n
+    so.resolved = true; // "as it resolves" replacements (Fizzle$ False): not when countered or all its targets are illegal
     const as = so.copy || !so.face ? null : d.mode; // a copy is an Adventure/Omen too, but ceases to exist (704.5e)
     if (as === 'Adventure') { const n = move(s, id, 'exile'); if (n?.zone === 'exile') n.onAdventure = true; } // 716.3d
     else if (as === 'Omen') { move(s, id, 'library'); shuffleLibrary(s, so.owner); } // 721.3d
