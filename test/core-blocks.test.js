@@ -10014,3 +10014,16 @@ test('Sauron, the Necromancer: the attacking Wraith copy is exiled at the end st
   };
   assert.deepEqual([run(false), run(true)], [0, 1]);
 });
+
+test('Ravenloft Adventurer: attacking after a completed dungeon, the defending player loses 1 life per card they own in exile with a hit counter (TriggeredDefendingPlayer$ValidExile)', () => {
+  let s = table([{ battlefield: ['Ravenloft Adventurer'] }, { graveyard: ['Grizzly Bears', 'Hill Giant', 'Forest'] }], { step: 'main1' });
+  const ra = find(s, 'Ravenloft Adventurer');
+  s.objs[ra].since = -1;
+  s.players[0].completed = ['Tomb of Annihilation'];
+  for (const [i, id] of [...s.players[1].graveyard].entries()) { s.objs[id].zone = 'exile'; s.exile.push(id); if (i < 2) s.objs[id].counters = { HIT: 1 }; }
+  s.players[1].graveyard = [];
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: ra, target: 'p1' }]);
+  for (let i = 0; i < 10 && s.turn.step === 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 38);
+});
