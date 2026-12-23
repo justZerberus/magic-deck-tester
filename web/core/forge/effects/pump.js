@@ -30,7 +30,8 @@ function pump(s, sa, p, ids) {
   atEOT(s, sa, p.AtEOT, ids);
 }
 
-effect('Pump', ['NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'ReplaceDyingDefined', 'RememberPumped', 'RandomKeyword', 'RandomKWNum'], (s, sa, p) => {
+// CounterNum$: a stray param in Arwen, Mortal Queen's script, Forge's Pump ignores it
+effect('Pump', ['CounterNum', 'NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'ReplaceDyingDefined', 'RememberPumped', 'RandomKeyword', 'RandomKWNum'], (s, sa, p) => {
   const players = affectedPlayers(s, sa, p, 'Self'); // "you gain protection from everything": keywords of players (statics.js playerKeywords)
   if (players.length && p.KW) s.effects.push({ ts: s.ts++, ids: [], players, mod: { AddKeyword: keywordsOf(s, sa, p) }, ...lasting(s, sa, p.Duration) });
   const pumped = affectedObjects(s, sa, p);

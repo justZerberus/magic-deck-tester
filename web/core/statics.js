@@ -539,6 +539,7 @@ support('static:CantAttackUnless', ...['ValidCard', 'Target', 'Cost', 'Rememberi
  * or a static lets its abilities be activated "as though it had haste"). */
 export const tapSick = (s, o) => is(ch(s, o), 'Creature') && sick(s, o) && !hasKw(ch(s, o), 'Haste')
   && !activeStatics(s, 'ActivateAbilityAsIfHaste').some(({ st, sa }) => !st.ValidCard || valid(s, o.id, st.ValidCard, sa));
+support('static:CanAttackIfHaste', 'static:CanAttackIfHaste.ValidCard', 'static:WitherDamage'); // combat.js canAttack; ops.js dealOne
 support('static:ActivateAbilityAsIfHaste', 'static:ActivateAbilityAsIfHaste.ValidCard');
 
 export const untapsInOtherStep = s => readOnly(s, () => new Set(activeStatics(s, 'UntapOtherPlayer').filter(({ st, sa }) => sa.ctrl !== s.turn.active && (!st.ValidPlayer || valid(s, playerRef(s.turn.active), st.ValidPlayer, sa)))

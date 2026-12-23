@@ -19,7 +19,7 @@ const defenderOf = (s, t) => (t == null ? null : isPlayerRef(t) ? seatOf(t) : s.
 
 export function canAttack(s, o) {
   const c = ch(s, o);
-  return is(c, 'Creature') && !o.tapped && (!sick(s, o) || hasKw(c, 'Haste')) && (!hasKw(c, 'Defender') || attacksDespiteDefender(s, o.id)) && !hasKw(c, "CARDNAME can't attack.") && !hasKw(c, "CARDNAME can't attack or block."); // 508.1a, 302.6
+  return is(c, 'Creature') && !o.tapped && (!sick(s, o) || hasKw(c, 'Haste') || activeStatics(s, 'CanAttackIfHaste').some(({ st, sa }) => !st.ValidCard || valid(s, o.id, st.ValidCard, sa))) && (!hasKw(c, 'Defender') || attacksDespiteDefender(s, o.id)) && !hasKw(c, "CARDNAME can't attack.") && !hasKw(c, "CARDNAME can't attack or block."); // 508.1a, 302.6
 }
 
 /** What the active player's creatures can attack: opponents and their planeswalkers and battles (802.1). */

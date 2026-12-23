@@ -5,7 +5,7 @@ import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
 import { ch, thisTurn, hasKw } from '../web/core/state.js';
 import { draw, gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, becomeMonarch, mill, sacrifice, createToken, attach, protectedFrom, tap } from '../web/core/ops.js';
-import { canBlock } from '../web/core/combat.js';
+import { canBlock, canAttack } from '../web/core/combat.js';
 import { sba } from '../web/core/sba.js';
 import { valid, amount, defined, conditionsHold } from '../web/core/forge/eval.js';
 import { def } from '../web/core/db.js';
@@ -9666,4 +9666,23 @@ test('ExcessDamageAll: Magmatic Galleon deals 5 to a 2/2 on entering (excess non
   s = act(s, 0, { type: 'cast', id: find(s, 'Magmatic Galleon', 'hand') });
   for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
   assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Treasure').length, 1);
+});
+
+test('WitherDamage (Everlasting Torment): Lightning Bolt puts three -1/-1 counters on Craw Wurm instead of marking damage', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Everlasting Torment', 'Mountain'] }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  const wurm = find(s, 'Craw Wurm');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt', 'hand') });
+  s = answer(s, [wurm]);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.deepEqual([s.objs[wurm].counters?.M1M1, s.objs[wurm].damage || 0], [3, 0]);
+});
+
+test('CanAttackIfHaste (Instill Energy) and withProtection (Akroma, Vision of Ixidor)', () => {
+  const s = table([{ battlefield: ['Grizzly Bears', 'Instill Energy', 'White Knight'] }, {}], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears'), knight = find(s, 'White Knight');
+  s.objs[bears].since = s.players[0].lastTurn; // came under control this turn (state.js sick)
+  assert.equal(canAttack(s, s.objs[bears]), false);
+  s.objs[find(s, 'Instill Energy')].attachedTo = bears;
+  assert.equal(canAttack(s, s.objs[bears]), true);
+  assert.deepEqual([valid(s, knight, 'Creature.withProtection', { ctrl: 0 }), valid(s, bears, 'Creature.withProtection', { ctrl: 0 })], [true, false]);
 });

@@ -142,7 +142,7 @@ function dealOne(s, d) {
     if (!t || t.zone !== 'battlefield') return 0;
     const tc = ch(s, t);
     if (is(tc, 'Creature')) { // 120.3d–e, 702.90c infect / 702.80c wither: -1/-1 counters instead
-      if (hasKw(sc, 'Infect') || hasKw(sc, 'Wither')) addCounters(s, t.id, 'M1M1', n); else t.damage = (t.damage || 0) + n;
+      if (hasKw(sc, 'Infect') || hasKw(sc, 'Wither') || activeStatics(s, 'WitherDamage').length) addCounters(s, t.id, 'M1M1', n); else t.damage = (t.damage || 0) + n; // Everlasting Torment: "as though its source had wither"
       if (hasKw(sc, 'Deathtouch')) t.deathtouched = true; // 704.5h
     }
     if (is(tc, 'Planeswalker')) t.counters.LOYALTY = Math.max(0, (t.counters.LOYALTY || 0) - n); // 120.3c
