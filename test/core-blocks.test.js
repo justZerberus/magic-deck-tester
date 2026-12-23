@@ -10229,3 +10229,18 @@ test('CopySpellAbility DefinedTarget$ Self (Ivy, Gleeful Spellthief): the copy t
   assert.equal(ch(s, s.objs[ivy]).p, base + 3);
   assert.equal(ch(s, s.objs[find(s, 'Grizzly Bears')]).p, 5);
 });
+
+test('valid:hadToAttackThisCombat (Firkraag): a goaded creature dealing combat damage to an opponent, not a free attacker', () => {
+  const run = goaded => {
+    let s = table([{ battlefield: ['Firkraag, Cunning Instigator'], library: ['Island', 'Island'] }, { battlefield: ['Grizzly Bears'] }, {}], { step: 'begincombat', active: 1 });
+    const b = find(s, 'Grizzly Bears');
+    if (goaded) s.effects.push({ ts: s.ts++, ids: [b], goad: 0, mod: {}, until: null });
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: b, target: 'p2' }]);
+    const hand = s.players[0].hand.length;
+    for (let i = 0; i < 40 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.players[0].hand.length - hand;
+  };
+  assert.equal(run(true), 1);
+  assert.equal(run(false), 0);
+});

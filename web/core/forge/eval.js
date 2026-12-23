@@ -87,6 +87,7 @@ const PROPS = {
   enchanted: (s, o) => attachedOf(s, o).some(a => ch(s, a).subtypes.includes('Aura')),
   Permanent: (s, o, c) => ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker'].some(x => c.types.includes(x)), // 110.4: a permanent card (as a property)
   YouCtrl: (s, o, c, sa) => o.ctrl === sa.ctrl,
+  hadToAttackThisCombat: (s, o) => !!s.combat?.attackers[o.id]?.forced, // 508.1d: attacked under a requirement, e.g. goaded (Firkraag)
   attackedThisTurn: (s, o) => (thisTurn(s).attacked || []).some(([id]) => id === o.id),
   YourTeamCtrl: (s, o, c, sa) => o.ctrl === sa.ctrl, // 810: no teams in Commander
   firstTurnControlled: (s, o) => o.zone === 'battlefield' && sick(s, o), // not controlled continuously since the controller's most recent turn began (302.6; Total War)
