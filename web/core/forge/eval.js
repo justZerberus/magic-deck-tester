@@ -114,6 +114,7 @@ const PROPS = {
   nonToken: (s, o) => !o.token && !(o.copy && o.card == null),
   tapped: (s, o) => !!o.tapped,
   untapped: (s, o) => !o.tapped,
+  attackersBandedWith: (s, o, c, sa) => { const A = s.combat?.attackers || {}, b = A[sa.src]?.band; return b != null && String(o.id) !== String(sa.src) && A[o.id]?.band === b; }, // 702.22: other attackers in its band
   attacking: (s, o, c, sa, arg) => { const a = s.combat?.attackers[o.id]; return !!a && (!arg || (a.target != null && valid(s, a.target, arg, sa))); }, // "attacking Player.EnchantedBy"
   attackingYou: (s, o, c, sa) => s.combat?.attackers[o.id]?.target === playerRef(sa.ctrl),
   attackingYouOrYourPW: (s, o, c, sa) => attackingYourSide(s, o, sa),

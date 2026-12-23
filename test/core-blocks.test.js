@@ -9379,3 +9379,31 @@ test('fuzz 114: Stabilizer stops cycling ("CantBeActivated ValidSA Activated.Cyc
   const s = table([{ hand: ['Lonely Sandbar'], battlefield: ['Stabilizer', ...lands('Island', 2)] }, {}], { step: 'main1' });
   assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'Lonely Sandbar', 'hand')));
 });
+
+test('Banding (702.22): Benalish Hero bands with Grizzly Bears; Hill Giant blocking the Bears blocks both, and the active player divides its damage', () => {
+  let s = table([{ battlefield: ['Benalish Hero', 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const [hero, bears, giant] = ['Benalish Hero', 'Grizzly Bears', 'Hill Giant'].map(n => find(s, n));
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: hero, target: 'p1' }, { id: bears, target: 'p1' }]);
+  assert.equal(s.decision?.ask.kind, 'choose', 'band question');
+  s = answer(s, [bears]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: giant, attacker: bears }]);
+  assert.deepEqual([s.combat.attackers[hero].blocked, s.combat.attackers[hero].blockers], [true, [giant]], '702.22h');
+  while (s.decision?.ask.kind !== 'damage') s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.decision.ask.seat, 0, '702.22k: the active player divides the blocker\'s damage');
+  s = answer(s, { [hero]: 3 });
+  for (let i = 0; i < 6 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  const on = n => s.battlefield.some(id => ch(s, s.objs[id]).name === n);
+  assert.deepEqual([on('Benalish Hero'), on('Grizzly Bears'), on('Hill Giant')], [false, true, false]);
+});
+
+test('attackersBandedWith: Icatian Skirmishers give the creatures banded with it first strike', () => {
+  let s = table([{ battlefield: ['Icatian Skirmishers', 'Grizzly Bears', 'Llanowar Elves'] }, {}], { step: 'main1' });
+  const [ic, bears, elves] = ['Icatian Skirmishers', 'Grizzly Bears', 'Llanowar Elves'].map(n => find(s, n));
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(answer(s, [{ id: ic, target: 'p1' }, { id: bears, target: 'p1' }, { id: elves, target: 'p1' }]), [bears]);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const fs = id => ch(s, s.objs[id]).keywords.includes('First Strike');
+  assert.deepEqual([fs(bears), fs(elves)], [true, false]);
+});
