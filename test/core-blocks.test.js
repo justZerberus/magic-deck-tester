@@ -10050,3 +10050,15 @@ test('Phase FirstCombat (Zariel\'s emblem): one additional combat after the firs
   for (let i = 0; i < 200 && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.turn.active, 1, 'the turn ends');
 });
+
+test('player props wasDealtCombatDamageThisTurnBy <Valid> GE3 (Admiral Beckett Brass), wasAttackedThisTurnBy (Ramses)', () => {
+  const s = table([{ battlefield: ['Admiral Beckett Brass', 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main2' });
+  const pir = s.battlefield.filter(id => s.objs[id].ctrl === 0), sa = { ctrl: 0, src: pir[0], svars: {} };
+  const rec = thisTurn(s);
+  rec.damage = [[pir[0], 'p1', true, 2]];
+  assert.equal(valid(s, 'p1', 'Player.wasDealtCombatDamageThisTurnBy Creature.Pirate GE1', sa), true);
+  assert.equal(valid(s, 'p1', 'Player.wasDealtCombatDamageThisTurnBy Creature.Pirate GE3', sa), false);
+  rec.attacked = [[pir[1], 0, 1]];
+  assert.equal(valid(s, 'p1', 'Player.wasAttackedThisTurnBy Creature.YouCtrl', sa), true);
+  assert.equal(valid(s, 'p1', 'Player.wasAttackedThisTurnBy Pirate.YouCtrl', sa), false);
+});
