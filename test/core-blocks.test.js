@@ -10979,3 +10979,14 @@ test('EndTurn Defined + Optional (Obeka): the active player decides whether the 
   assert.deepEqual(run(true), [2, 'upkeep'], 'the turn ended');
   assert.deepEqual(run(false), [1, 'main1']);
 });
+
+test('CopySpellAbility SetColor (Fork): the copy is red', () => {
+  let s = table([{ hand: ['Fork', 'Divination'], battlefield: ['Mountain', 'Mountain', 'Island', 'Island', 'Island', 'Island', 'Island'], library: Array(6).fill('Island') }, {}], { step: 'main1' });
+  for (const id of s.battlefield.filter(id => s.objs[id].def === 'island').slice(0, 3)) s = act(s, 0, { type: 'mana', id }); // keep the Mountains for Fork
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Divination', 'hand')));
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Fork', 'hand')));
+  s = passRound(s);
+  const copy = s.stack.find(id => s.objs[id].copy);
+  assert.deepEqual(ch(s, s.objs[copy]).colors, ['R']);
+  assert.deepEqual(ch(s, s.objs[find(s, 'Divination', 'stack')]).colors, ['U']);
+});
