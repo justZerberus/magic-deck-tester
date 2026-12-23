@@ -3,7 +3,7 @@
 import { ch, is, hasKw, opponents, living, isCommander, thisTurn, sick } from '../state.js';
 import { obj, current } from '../zones.js';
 import { inPhases } from '../triggers.js';
-import { isPlayerRef, seatOf, playerRef, commanderCard } from '../ops.js';
+import { isPlayerRef, seatOf, playerRef, commanderCard, canSacrifice } from '../ops.js';
 import { support } from './registry.js';
 import { isTypeWord, isCreatureType, creatureTypes, def } from '../db.js';
 import { identity } from '../mana.js';
@@ -32,6 +32,8 @@ const creatureTypesOf = c => (c.keywords.includes('Changeling') ? ['*'] : c.subt
 /** What is attached to o; an object that left the battlefield keeps what was attached as it last existed (LKI attachments). */
 const attachedOf = (s, o) => (o.attachments ? o.attachments.map(id => obj(s, id)).filter(Boolean) : s.battlefield.map(id => s.objs[id]).filter(a => a.attachedTo === o.id));
 const PROPS = {
+  CanBeSacrificedBy: (s, o) => canSacrifice(s, o.id), // shortcut: who sacrifices is ignored, as no card stops only some players (Eumidian Wastewaker)
+  NameNotEnchantingEnchantedPlayer: (s, o, c, sa) => { const p = defined(s, sa, 'EnchantedPlayer')[0]; return !s.battlefield.some(id => p != null && s.objs[id].attachedTo === p && view(s, s.objs[id]).name === c.name); }, // Curse of Misfortunes
   IsPrepared: (s, o) => o.prepared != null, prepared: (s, o) => o.prepared != null, // 723.3
   IsSuspected: (s, o) => s.effects.some(e => e.suspect && e.ids.includes(o.id)), // 701.60
   IsSolved: (s, o) => !!o.solved, // 702.169

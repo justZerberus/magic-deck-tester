@@ -11096,3 +11096,12 @@ test('TargetedPlayer$TotalCommanderCastFromCommandZone (Commander\u2019s Insight
   const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: { 0: ['p1'] }, cur: 0, chain: [], targetsFor: () => ['p1'] };
   assert.equal(amount(s, sa, 'TargetedPlayer$TotalCommanderCastFromCommandZone'), 3);
 });
+
+test('NameNotEnchantingEnchantedPlayer (Curse of Misfortunes) and CanBeSacrificedBy', () => {
+  const s = table([{ battlefield: ['Curse of Misfortunes', 'Curse of the Pierced Heart', 'Grizzly Bears'], library: ['Curse of the Pierced Heart', "Curse of Death's Hold"] }, {}], { step: 'main1' });
+  for (const id of s.battlefield.filter(id => /^curse/.test(s.objs[id].def))) s.objs[id].attachedTo = 'p1';
+  const sa = { ctrl: 0, src: find(s, 'Curse of Misfortunes'), svars: {}, remembered: [], targets: {}, chain: [] };
+  const ok = s.players[0].library.filter(id => valid(s, id, 'Aura.Curse+NameNotEnchantingEnchantedPlayer', sa)).map(id => s.objs[id].def);
+  assert.deepEqual(ok, ["curse of death's hold"], 'not the name already enchanting that player');
+  assert.equal(valid(s, find(s, 'Grizzly Bears'), 'Permanent.CanBeSacrificedBy', sa), true);
+});
