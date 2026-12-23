@@ -9624,3 +9624,15 @@ test("FlipCoinDoubler: with Krark's Thumb, two coins are flipped and the player 
   assert.ok(seeds.some(x => run(true, x) === 1));
   assert.ok(seeds.every(x => run(false, x) === 0));
 });
+
+test('Player properties castSpellThisTurn / attackedWithCreaturesThisTurn (Angelic Arbiter)', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Grizzly Bears', 'Mountain'] }, { battlefield: ['Angelic Arbiter'] }], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  s.objs[bears].sick = false;
+  const sa = { ctrl: 1, src: find(s, 'Angelic Arbiter') };
+  assert.deepEqual([valid(s, 'p0', 'Opponent.castSpellThisTurn', sa), valid(s, 'p0', 'Opponent.attackedWithCreaturesThisTurn', sa)], [false, false]);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt', 'hand') });
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(valid(s, 'p0', 'Opponent.castSpellThisTurn', sa), true);
+  assert.ok(cantAttack(s, bears, 'p1'), 'Angelic Arbiter: the caster can no longer attack');
+});
