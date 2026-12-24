@@ -12770,3 +12770,18 @@ test("trigger Discover (Curator of Sun's Creation): discover again for the same 
   assert.ok(find(s, 'Grizzly Bears', 'battlefield') != null && find(s, 'Hill Giant', 'battlefield') != null, 'two discoveries');
   assert.ok(find(s, 'Craw Wurm', 'library'), 'not a third time');
 });
+
+test('TargetOnly Choices$ (Curious Herd): a 3/3 Beast for each artifact the target opponent controls', () => {
+  let s = table([{ hand: ['Curious Herd'], battlefield: lands('Forest', 4) }, { battlefield: ['Sol Ring', 'Mind Stone'] }, { battlefield: ['Sol Ring'] }], { step: 'main1' });
+  s = answer(act(s, 0, { type: 'cast', id: find(s, 'Curious Herd') }), ['p1']);
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Beast').length, 2);
+});
+
+test('static DrawFromBottom (River Song): you draw from the bottom of your library, the opponent from the top', () => {
+  let s = table([{ hand: ['Divination'], battlefield: ['River Song', ...lands('Island', 3)], library: ['Forest', 'Mountain', 'Plains', 'Swamp'] }, { library: ['Forest', 'Island'] }], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Divination') }));
+  assert.deepEqual(s.players[0].hand.map(id => ch(s, s.objs[id]).name), ['Swamp', 'Plains']);
+  draw(s, 1);
+  assert.deepEqual(s.players[1].hand.map(id => ch(s, s.objs[id]).name), ['Forest'], 'ValidPlayer$ You: not the opponent');
+});
