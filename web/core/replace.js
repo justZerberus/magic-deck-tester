@@ -72,7 +72,11 @@ hooks.damage = (s, d) => guard(s, s.objs[d.src] || { def: null }, () => {
     const c = pick(s, isPlayerRef(d.target) ? seatOf(d.target) : s.objs[d.target]?.ctrl ?? 0, list), name = def(c.src.def)?.name;
     done.add(c.k);
     if (c.r.Prevent === 'True') { log(s, `${name}: ${d.n} Schaden verhindert`); prevent(d); return; }
-    if (c.r.ShieldTarget != null) { const k = Math.min(d.n, c.src.shield); prevent(d, k); c.src.shield -= k; log(s, `${name}: ${k} Schaden verhindert`); continue; } // 615.7
+    if (c.r.ShieldTarget != null) { // 615.7
+      const k = Math.min(d.n, c.src.shield); prevent(d, k); c.src.shield -= k; log(s, `${name}: ${k} Schaden verhindert`);
+      if (c.src.prevSub && k > 0) { const sa = sourceSa(s, c, { shieldEffectTarget: c.src.prevTarget }); sa.svars = { ...sa.svars, PreventedDamage: `Number$${k}` }; execute(s, sa, nodes(sa.face, c.src.prevSub)); } // "… for each 1 damage prevented this way"; shortcut: the effect is the source of what it does, not the card
+      continue;
+    }
     const sa = sourceSa(s, c, { replacing: d }), before = d.n;
     d.updated = false;
     execute(s, sa, nodes(sa.face, c.r.ReplaceWith));

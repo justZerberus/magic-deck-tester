@@ -76,11 +76,12 @@ effect('ReplaceDamage', ['Amount', 'DivideShield'], (s, sa, p) => {
 });
 
 // 615.7: "prevent the next N damage that would be dealt to any target this turn": a shield per target, used up as it prevents
-effect('PreventDamage', ['Amount', 'Defined', 'DividedAsYouChoose', 'InstantSpeed'], (s, sa, p) => { // InstantSpeed$: an activated ability's timing anyway (Guardian Angel)
+effect('PreventDamage', ['Amount', 'Defined', 'DividedAsYouChoose', 'InstantSpeed', 'PreventionSubAbility', 'ShieldEffectTarget'], (s, sa, p) => { // InstantSpeed$: an activated ability's timing anyway (Guardian Angel)
   for (const t of affected(s, sa, p, 'Self')) {
     const n = share(sa, p, t, amount(s, sa, p.Amount ?? 1));
     const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: sa.ctrl, ctrl: sa.ctrl, zone: 'command', effect: true, statics: [], remembered: [], shield: n,
-      replacements: [{ Event: 'DamageDone', ActiveZones: 'Command', ShieldTarget: t, Description: `Verhindert die nächsten ${n} Schaden` }], until: 'eot', host: sa.src });
+      replacements: [{ Event: 'DamageDone', ActiveZones: 'Command', ShieldTarget: t, Description: `Verhindert die nächsten ${n} Schaden` }], until: 'eot', host: sa.src,
+      ...(p.PreventionSubAbility && { prevSub: p.PreventionSubAbility, prevTarget: p.ShieldEffectTarget ? defined(s, sa, p.ShieldEffectTarget) : [] }) }); // "you gain life equal to the damage prevented this way" (Candles' Glow)
     s.command.push(o.id);
   }
 });

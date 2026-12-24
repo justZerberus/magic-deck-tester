@@ -13505,3 +13505,16 @@ test('static SharedKeywordsZone$ Graveyard (Cairn Wanderer): it has each listed 
   const t = table([{ battlefield: ['Cairn Wanderer'] }, {}], { step: 'main1' });
   assert.ok(!ch(t, t.objs[find(t, 'Cairn Wanderer')]).keywords.includes('Flying'));
 });
+
+test('PreventDamage PreventionSubAbility$ / ShieldEffectTarget$ (Test of Faith, Candles’ Glow): a +1/+1 counter, or life, for each damage prevented this way', () => {
+  for (const [spell, check] of [['Test of Faith', (s, g) => assert.equal(s.objs[g].counters?.P1P1, 3)], ["Candles' Glow", s => assert.equal(s.players[0].life, 43)]]) {
+    let s = table([{ hand: [spell, 'Lightning Bolt'], battlefield: ['Hill Giant', ...lands('Plains', 2), ...lands('Mountain', 1)] }, {}], { step: 'main1' });
+    const g = find(s, 'Hill Giant');
+    const cast = n => act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && ch(s, s.objs[a.id]).name === n));
+    const aim = s => (s.decision ? answer(s, [g]) : s); // the only creature: maybe chosen already
+    s = resolve(aim(cast(spell)));
+    s = resolve(aim(cast('Lightning Bolt')));
+    assert.equal(s.objs[g]?.damage || 0, 0, `${spell}: prevented`);
+    check(s, g);
+  }
+});
