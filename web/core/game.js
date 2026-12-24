@@ -850,6 +850,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   for (const c of extraCosts(s, seat, so.ability ? src : so.id, { spell: !so.ability, params: root ?? {}, targets: Object.values(so.targets).flat() })) parts = withCost(parts, c); // 601.2f
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;
+  if (sa.counterPut) so.counterPut = sa.counterPut;
   if (sa.costMana) so.costMana = sa.costMana;
   if (sa.manaFrom && so.ability) so.manaFrom = sa.manaFrom;
   if (sa.discarded) so.discarded = sa.discarded;
@@ -1568,6 +1569,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         const opts = costChoices(s, seat, part, src ?? spell);
         const [id] = ask(s, { seat, kind: 'choose', prompt: `${label}: Fäulnis ${n} – auf welche deiner Kreaturen ${n} -1/-1-Marke(n)?`, options: opts, min: 1, max: 1, default: [opts.reduce((a, b) => (ch(s, s.objs[b]).t > ch(s, s.objs[a]).t ? b : a))] });
         addCounters(s, id, 'M1M1', n);
+        if (sa) (sa.counterPut ||= []).push(id); // Defined$ CounterPutCards: "a copy of the blighted creature" (Grub)
         break;
       }
       case 'GainLife': { // "an opponent gains 3 life" (Invigorate); Player.Other: each other player (Reverent Silence)

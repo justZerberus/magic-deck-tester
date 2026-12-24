@@ -11937,3 +11937,16 @@ test('TargetingPlayer$ Player.Opponent + TargetingPlayerControls (Preacher, Fuzz
   s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Preacher'))));
   assert.equal(s.objs[find(s, 'Grizzly Bears')].ctrl, 0, 'P2 has no creature, so P3 chooses');
 });
+
+test('Defined$ CounterPutCards (Grub, Storied Matriarch): a tapped and attacking copy of the blighted creature', () => {
+  let s = table([{ battlefield: ['Grub, Storied Matriarch', 'Hill Giant'] }, {}], { step: 'begincombat' });
+  const grub = find(s, 'Grub, Storied Matriarch'), giant = find(s, 'Hill Giant');
+  s.objs[grub].face = 1; // the transformed face attacks with blight
+  assert.equal(ch(s, s.objs[grub]).name, 'Grub, Notorious Auntie');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: grub, target: 'p1' }]);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? passRound(s) : answer(s, q.kind === 'choose' && q.options.includes(giant) ? [giant] : q.default); }
+  const copy = s.battlefield.find(id => s.objs[id].token);
+  assert.ok(copy != null && ch(s, s.objs[copy]).name === 'Hill Giant' && s.objs[copy].tapped && s.combat.attackers[copy], 'a tapped and attacking Hill Giant');
+  assert.equal(s.objs[giant].counters.M1M1, 1);
+});
