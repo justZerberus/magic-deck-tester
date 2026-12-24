@@ -14441,3 +14441,19 @@ test('ChooseType Note/ChooseNoted: Long List of the Ents gives the next creature
   for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.objs[find(s, 'Grizzly Bears')].counters?.P1P1, 1);
 });
+
+test('OrOtherConditionSVarCompare: Multiple Choice with X=4 does all modes, with X=1 only the first', () => {
+  const run = x => {
+    let s = table([{ hand: ['Multiple Choice'], battlefield: lands('Island', 1 + x), library: ['Island', 'Island', 'Island'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+    for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'number' ? answer(s, x) : d.kind === 'choose' && d.options.includes('p1') ? answer(s, ['p1']) : answerDefault(s); }
+    return s;
+  };
+  let s = run(1);
+  assert.equal(s.players[0].hand.length, 1, 'scry 1, draw');
+  assert.ok(find(s, 'Grizzly Bears'), 'no bounce');
+  s = run(4);
+  assert.equal(s.players[0].hand.length, 1);
+  assert.equal(s.players[1].hand.length, 1, 'the chosen player returns a creature');
+  assert.ok(s.battlefield.some(id => s.objs[id].token), 'and the 4/4 token');
+});

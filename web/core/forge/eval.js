@@ -1238,7 +1238,7 @@ export function conditionsHold(s, sa, p) {
     if (p[k].trim().split(/\s+/).every(c => (spent[c] || 0) > 0) !== want) return false;
   }
   const chk = p.ConditionCheckSVar ?? p.CheckSVar;
-  if (chk != null && !compare(s, sa, amount(s, sa, chk), p.ConditionSVarCompare ?? p.SVarCompare ?? 'GE1')) return false;
+  if (chk != null && !compare(s, sa, amount(s, sa, chk), p.ConditionSVarCompare ?? p.SVarCompare ?? 'GE1') && !(p.OrOtherConditionSVarCompare && compare(s, sa, amount(s, sa, chk), p.OrOtherConditionSVarCompare))) return false; // "if X is 1 … if X is 4 or more, do all" (Multiple Choice)
   for (const k of ['Second', 'Third', 'Fourth']) if (p[`Check${k}SVar`] != null && !compare(s, sa, amount(s, sa, p[`Check${k}SVar`]), p[`${k}SVarCompare`] ?? 'GE1')) return false; // "… and you control a Plains"
   const lt = p.LifeTotal ?? p.ConditionLifeTotal; // "if an opponent has more life than you" (Timely Reinforcements)
   if (lt && !compare(s, sa, s.players[defined(s, sa, lt).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl].life, (p.LifeTotal ? p.LifeAmount : p.ConditionLifeAmount) ?? 'GE1')) return false; // GainLife's own LifeAmount$ is its amount // "if you have 40 or more life"
@@ -1257,7 +1257,7 @@ export function conditionsHold(s, sa, p) {
   }
   return true;
 }
-const CONDS = ['ConditionPlayerDefined', 'ConditionPlayerContains', 'ConditionManaSpent', 'ConditionManaNotSpent', 'ConditionOpponentTurn', 'ConditionOptionalPaid', 'ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionPresent2', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
+const CONDS = ['ConditionPlayerDefined', 'ConditionPlayerContains', 'ConditionManaSpent', 'ConditionManaNotSpent', 'ConditionOpponentTurn', 'ConditionOptionalPaid', 'ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionPresent2', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases', 'OrOtherConditionSVarCompare'];
 support(...['trig', 'static', 'api'].flatMap(k => ['CheckSecondSVar', 'SecondSVarCompare', 'CheckThirdSVar', 'ThirdSVarCompare', 'CheckFourthSVar', 'FourthSVarCompare'].map(p => `${k}:*.${p}`)));
 support(...['trig', 'static', 'api'].flatMap(k => [`${k}:*.PresentPlayer`, `${k}:*.PresentPlayer2`]), 'api:*.PresentDefined'); // PresentDefined$: whose presence IsPresent$ checks (conditionsHold)
 support('valid:ChosenMode#', 'count:TriggerObjectsCurrentCastSpells.Valid', 'valid:OpponentOf', 'valid:NonChosenPlayer', 'trig:*.ActiveZones', 'trig:*.LifeTotal', 'trig:*.LifeAmount', 'static:*.LifeTotal', 'static:*.LifeAmount', 'count:RememberedNumber', 'trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'IsPresent2', 'PresentCompare2', 'PresentZone2'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
