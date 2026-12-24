@@ -11903,3 +11903,15 @@ test('IgnoreEffectCost (116.2d, Leonin Arbiter): pay {2} to ignore it until end 
   assert.equal(s.players[0].library.length, 0, 'searched');
   assert.equal(s.ignoring.length, 1);
 });
+
+test('GainsAbilitiesLimitPerTurn (Mairsil, the Pretender): each gained ability once each turn; ActivationLimit counts per ability', () => {
+  let s = table([{ battlefield: ['Mairsil, the Pretender', ...lands('Mountain', 3)], hand: ['Shivan Dragon'] }, {}], { step: 'main1' });
+  const dragon = move(s, find(s, 'Shivan Dragon', 'hand'), 'exile').id;
+  s.objs[dragon].counters = { CAGE: 1 };
+  const mairsil = find(s, 'Mairsil, the Pretender');
+  const pump = () => legalActions(s, 0).find(a => a.type === 'activate' && a.id === mairsil);
+  assert.ok(pump(), 'Mairsil has the Dragon\u2019s ability');
+  s = drain(act(s, 0, pump()));
+  assert.equal(ch(s, s.objs[mairsil]).p, 5, '4/4 + 1');
+  assert.equal(pump(), undefined, 'once each turn');
+});

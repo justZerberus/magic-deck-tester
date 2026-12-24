@@ -287,7 +287,7 @@ function beginTurn(s) {
   s.players[t.active].turns = (s.players[t.active].turns || 0) + 1; // Count$YourTurns
   endEffects(s, `next:${t.active}`); // 611.2b "until your next turn"
   s.players[t.active].landsPlayed = 0;
-  for (const id of s.battlefield) { delete s.objs[id].activated; delete s.objs[id].boasted; } // "only once each turn" (606.3, ActivationLimit$, 702.142a)
+  for (const id of s.battlefield) { delete s.objs[id].activated; delete s.objs[id].turnAb; delete s.objs[id].boasted; } // "only once each turn" (606.3, ActivationLimit$, 702.142a)
   if (t.n > 1 && s.players[prev]) Object.assign(s.players[prev], { attackedLast: [...new Set((t.record?.attacked || []).map(x => x[2]))], attackersLast: (t.record?.attacked || []).map(x => x[0]) }); // "players who attacked you during their last turn", "if it attacked during your last turn"
   t.lastMoved = t.record?.moved || []; // "if another creature entered the battlefield under your control last turn" (Ephara)
   t.record = { activated: [], resolved: {} };
@@ -990,7 +990,7 @@ function activatable(s, seat, o, x) {
   if (cantActivate(s, seat, o.id, p) || splitSecond(s)) return false; // 602.5, 702.61a
   if ((p.SorcerySpeed || p.Planeswalker) && !sorceryTime(s, seat)) return false; // 602.5d, 606.3
   if (p.Planeswalker && (o.activated || 0) >= loyaltyLimit(s, o)) return false; // 606.3
-  if (p.ActivationLimit && (o.activated || 0) >= +p.ActivationLimit) return false;
+  if (p.ActivationLimit && (o.turnAb?.[x.ab] || 0) >= +p.ActivationLimit) return false; // per ability (602.5b: it stays with the object)
   if (p.GameActivationLimit && (o.once?.[x.ab] || 0) >= +p.GameActivationLimit) return false; // "activate only once" (for this object's life)
   if (p.Forecast && (s.turn.active !== seat || s.turn.step !== 'upkeep' || thisTurn(s).activated.some(a => a.src === o.id && a.forecast))) return false; // 702.57b: only during your upkeep and only once each turn
   if (p.PlayerTurn && s.turn.active !== seat) return false;
@@ -1056,6 +1056,7 @@ function activate(s, seat, a) {
   s.objs[so.id] = so;
   s.stack.push(so.id); // 602.2a
   o.activated = (o.activated || 0) + 1;
+  (o.turnAb ||= {})[x.ab] = (o.turnAb[x.ab] || 0) + 1;
   if (x.params.PowerUp || x.params.Exhaust || x.params.GameActivationLimit) (o.once ||= {})[x.ab] = (o.once[x.ab] || 0) + 1;
   if (x.params.Boast) o.boasted = (o.boasted || 0) + 1;
   thisTurn(s).activated.push({ seat, src: o.id, equip: !!x.params.Equip, cycling: !!x.params.Cycling, loyalty: !!x.params.Planeswalker, zone: o.zone, ...(x.params.Forecast && { forecast: true }) });
@@ -1731,7 +1732,7 @@ function runMana(s, seat, o, abKey, syms) {
   const own = manaOf(cost);
   if (own.length) { const r = pay(s.players[seat].pool, own, 0); if (!r.ok) throw new Illegal('Manafähigkeit: Kosten fehlen'); s.players[seat].pool = r.pool; }
   if (cost.some(x => x.kind === 'T')) tap(s, o.id);
-  if (p.ActivationLimit) o.activated = (o.activated || 0) + 1; // "activate only once each turn" (mana.js checks it)
+  if (p.ActivationLimit) (o.turnAb ||= {})[abKey] = (o.turnAb[abKey] || 0) + 1; // "activate only once each turn" (mana.js checks it)
   const sa = runtime(s, { src: o.id, ctrl: seat, def: o.def, face: o.face, ab: abKey, extraSvars: g?.svars });
   sa.manaSyms = syms;
   execute(s, sa, abKey === 'L' ? [{ key: 'L', p }] : nodes(face, abKey));
@@ -1747,6 +1748,7 @@ function activateMana(s, seat, o, x) {
   const [i] = m.opts.length > 1 && !late ? ask(s, { seat, kind: 'mode', prompt: `${c.name}: welches Mana?`, options: m.opts.map((op, j) => ({ i: j, label: op.map(y => `{${y}}`).join('') })), min: 1, max: 1, default: [0] }) : [0];
   const sa = runtime(s, { src: o.id, ctrl: seat, def: o.def, face: o.face, ab: x.ab, ability: true, extraSvars: x.svars });
   o.activated = (o.activated || 0) + 1;
+  (o.turnAb ||= {})[x.ab] = (o.turnAb[x.ab] || 0) + 1;
   log(s, `${s.players[seat].name} aktiviert ${c.name}`);
   payCost(s, seat, abilityCost(s, seat, o, x), { src: o.id, label: c.name, sa });
   if (!late) sa.manaSyms = m.opts[i];

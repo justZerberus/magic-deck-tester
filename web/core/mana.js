@@ -133,7 +133,7 @@ export function settlePool(s, seat, ctx, after) {
  * except: ids that the payment itself taps or sacrifices; ctx: what is paid for (restricted mana abilities only if they may pay for it).
  */
 /** 602.5b: may this mana ability be activated now ("only if you control a Swamp", "only during an opponent's turn", "only once each turn")? */
-const activeNow = (s, o, p) => (!p.ActivationLimit || (o.activated || 0) < +p.ActivationLimit) && (!p.PlayerTurn || s.turn.active === o.ctrl)
+const activeNow = (s, o, p, key) => (!p.ActivationLimit || (o.turnAb?.[key] || 0) < +p.ActivationLimit) && (!p.PlayerTurn || s.turn.active === o.ctrl)
   && (!p.ActivationPhases || inPhases(s.turn.step, p.ActivationPhases))
   && (!(p.IsPresent || p.CheckSVar || p.Activation || p.OpponentTurn) || conditionsHold(s, runtime(s, { src: o.id, ctrl: o.ctrl, def: o.def, face: o.face, ability: true }), restriction(p)));
 export const manaSources = (s, seat, except = [], ctx = null) => readOnly(s, () => sourcesOf(s, seat, except, ctx));
@@ -146,7 +146,7 @@ function sourcesOf(s, seat, except, ctx) {
     const utility = (def(o.def)?.faces[o.face || 0]?.abilities || []).filter(p => p.AB && p.AB !== 'Mana').length; // keep utility lands (War Room) for their other abilities
     const src = { id, options: [], own: [], pen: [], abil: [], costs: [], utility }; // own: what the ability itself makes (options add the bonus below)
     for (const a of manaAbilities(s, o)) {
-      if (!activeNow(s, o, a.params)) continue;
+      if (!activeNow(s, o, a.params, a.key)) continue;
       if (!a.cost.some(x => x.kind === 'T') || !simpleCost(a.cost) || a.params.InstantSpeed) continue; // "activate only as an instant": not while paying (Lion's Eye Diamond)
       if (a.params.RestrictValid && ctx && !restrictionOk(s, seat, { valid: a.params.RestrictValid, src: id }, ctx)) continue;
       if (/CantPayGenericCosts/.test(a.params.RestrictValid || '')) continue; // shortcut: not used by automatic payment (it can't keep it off generic costs), tap it by hand first

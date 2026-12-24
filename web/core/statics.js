@@ -72,11 +72,12 @@ function gainedAbilities(s, sa, p) {
       const only = p.GainsValidAbilities?.split('.')[1]; // "all loyalty abilities of" (Nicol Bolas, Dragon-God), "activated abilities that aren't mana abilities"
       if (only && !{ Loyalty: !!q.Planeswalker, '!Loyalty': !q.Planeswalker, '!ManaAbility': q.AB !== 'Mana' }[only]) return [];
       const key = `Gained${id}A${i}`;
-      return [{ key, params: q, svars: { ...f.svars, [key]: Object.entries(q).map(([k, v]) => `${k}$ ${v}`).join(' | ') }, src: sa.src }];
+      const lim = p.GainsAbilitiesLimitPerTurn && { ActivationLimit: String(Math.min(+(q.ActivationLimit ?? Infinity), +p.GainsAbilitiesLimitPerTurn)) }; // "each of those abilities only once each turn" (Mairsil)
+      return [{ key, params: lim ? { ...q, ...lim } : q, svars: { ...f.svars, [key]: Object.entries(q).map(([k, v]) => `${k}$ ${v}`).join(' | ') }, src: sa.src }];
     });
   });
 }
-support(...['GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsAbilitiesOfDefined'].map(k => `static:Continuous.${k}`));
+support(...['GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsAbilitiesOfDefined', 'GainsAbilitiesLimitPerTurn'].map(k => `static:Continuous.${k}`));
 
 const ARTIFACT_TYPES = ['Attraction', 'Blood', 'Bobblehead', 'Book', 'Clue', 'Communicator', 'Contraption', 'Equipment', 'Food', 'Fortification', 'Gold', 'Heartwood', 'Incubator', 'Infinity', 'Junk', 'Lander',
   'Map', 'Mutagen', 'Powerstone', 'Spacecraft', 'Stone', 'Treasure', 'Vehicle', 'Vibranium']; // 205.3g
