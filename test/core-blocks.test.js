@@ -12164,3 +12164,13 @@ test('RollDice UseHighestRoll, HasPropertyDefending, Player.attackedBySourceThis
   const lost = s.players.map(p => 40 - p.life);
   assert.deepEqual(lost, roll < 10 ? [4, 0, 0] : roll < 20 ? [0, 4, 0] : [0, 4, 4], `roll ${roll}`);
 });
+
+test('repl:Explore (Topography Tracker): explores twice; repl:Connive (Leader, Super-Genius): draw a card first', () => {
+  let s = table([{ hand: ['Merfolk Branchwalker'], battlefield: ['Topography Tracker', ...lands('Forest', 2)], library: ['Island', 'Forest', 'Island'] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Merfolk Branchwalker') }));
+  assert.equal(s.log.filter(l => /erkundet/.test(l)).length, 2);
+  assert.equal(s.players[0].hand.length, 2, 'two lands to hand');
+  s = table([{ hand: ["Raffine's Informant"], battlefield: ['Leader, Super-Genius', ...lands('Plains', 2)], library: lands('Island', 3) }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, "Raffine's Informant") }));
+  assert.equal(s.players[0].hand.length, 1, 'draw 1, then connive: draw 1, discard 1');
+});

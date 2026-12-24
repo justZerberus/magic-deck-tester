@@ -5,6 +5,7 @@ import { discard, draw, addCounters, playerRef, createTokens } from '../../ops.j
 import { ask } from '../../ask.js';
 import { int } from '../../rng.js';
 import { ch } from '../../state.js';
+import { hooks as zoneHooks } from '../../zones.js';
 
 const cheapest = (s, ids, n) => [...ids].sort((a, b) => ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc).slice(0, n);
 
@@ -41,7 +42,7 @@ effect('Connive', ['Defined', 'ConniveNum'], (s, sa, p) => {
   const n = amount(s, sa, p.ConniveNum ?? 1);
   for (const id of affectedObjects(s, sa, p, 'Self')) {
     const o = s.objs[id];
-    if (!o) continue;
+    if (!o || zoneHooks.keywordAction?.(s, 'Connive', id)) continue; // 614.1 (Leader, Super-Genius)
     const seat = o.ctrl, hand = s.players[seat].hand;
     draw(s, seat, n);
     const k = Math.min(n, hand.length);

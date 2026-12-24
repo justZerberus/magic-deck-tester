@@ -323,6 +323,15 @@ hooks.drawing = (s, seat, first) => guard(s, { def: null }, () => {
   }
 });
 
+/** 614.1: "if a creature you control would explore (connive), instead …" (Topography Tracker, Leader, Super-Genius): true if replaced; each effect once. */
+hooks.keywordAction = (s, event, id) => guard(s, s.objs[id] || { def: null }, () => {
+  const o = s.objs[id];
+  if (!o) return false;
+  const c = candidates(s, o, event).find(c => !applied.has(c.k) && valid(s, id, c.r.ValidExplorer || c.r.ValidCard || 'Card', sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
+  return !!c && runOnce(s, c, 'replaced', id, o.ctrl);
+});
+support('repl:Explore', 'repl:Explore.ActiveZones', 'repl:Explore.ValidExplorer', 'repl:Explore.ReplaceWith', 'repl:Connive', 'repl:Connive.ActiveZones', 'repl:Connive.ValidCard', 'repl:Connive.ReplaceWith');
+
 /** 614.1: "if an opponent would draw two or more cards, instead …" (Alms Collector): the whole draw of n cards is replaced; each effect once. */
 hooks.drawingCards = (s, seat, n) => guard(s, { def: null }, () => {
   const ref = playerRef(seat), done = new Set();

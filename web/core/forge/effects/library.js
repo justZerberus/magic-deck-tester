@@ -147,7 +147,7 @@ effect('Shuffle', ['Defined', 'Optional'], (s, sa, p) => { // 701.24a
 effect('Explore', ['Defined', 'Num'], (s, sa, p) => {
   for (const id of affectedObjects(s, sa, p, 'Self')) {
     const seat = (s.objs[id] ?? s.lki[id])?.ctrl;
-    if (seat == null) continue;
+    if (seat == null || zoneHooks.keywordAction?.(s, 'Explore', id)) continue; // 614.1 (Topography Tracker)
     for (let i = amount(s, sa, p.Num ?? 1); i > 0; i--) {
       const [r] = top(s, seat, 1), c = r != null ? ch(s, s.objs[r]) : null;
       if (c) log(s, `${s.players[seat].name} erkundet: ${c.name}`);
