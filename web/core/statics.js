@@ -594,6 +594,7 @@ export const cantActivate = (s, seat, id, p) => activeStatics(s, 'CantBeActivate
   if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) return false;
   if (st.Activator && !valid(s, playerRef(seat), st.Activator, sa)) return false;
   if (st.AffectedZone && obj(s, id)?.zone !== st.AffectedZone.toLowerCase()) return false;
+  if (st.Phases && !inPhases(s.turn.step, st.Phases)) return false; // "during combat" (Yuriko, Hand to Hand)
   const mana = p.AB === 'Mana' || p.AB === 'ManaReflected' || p.Mana != null;
   const is = pr => {
     if (pr.startsWith('!')) return !is(pr.slice(1));
@@ -617,7 +618,7 @@ support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'Va
   'static:Continuous.MayPlay', 'static:Continuous.MayPlayWithFlash', 'static:Continuous.ValidSA', 'static:Continuous.MayPlayPlayer', 'static:Continuous.EffectZone', 'static:CastWithFlash', 'static:CastWithFlash.AffectedZone', 'static:CastWithFlash.Phases', 'static:ManaBurn', ...['ValidCard', 'ValidSA', 'Caster'].map(p => `static:CastWithFlash.${p}`),
   'static:AlternativeCost', ...['ValidSA', 'ValidCard', 'ValidPlayer', 'Cost', 'Announce'].map(p => `static:AlternativeCost.${p}`),
   'static:CantBlock', 'static:CantBlock.ValidCard', 'static:CantBlockBy', 'static:CantBlockBy.ValidAttacker', 'static:CantBlockBy.ValidBlocker',
-  'static:MustAttack', 'static:MustAttack.ValidCreature', 'static:MustAttack.MustAttack', 'static:CantBeActivated', ...['ValidCard', 'ValidSA', 'Activator', 'AffectedZone'].map(k => `static:CantBeActivated.${k}`));
+  'static:MustAttack', 'static:MustAttack.ValidCreature', 'static:MustAttack.MustAttack', 'static:CantBeActivated', ...['ValidCard', 'ValidSA', 'Activator', 'AffectedZone', 'Phases'].map(k => `static:CantBeActivated.${k}`));
 
 // --- layer 2: control (613.1b) -----------------------------------------------------------------------------------
 /**

@@ -11307,3 +11307,14 @@ test('Token RememberSource (Gutter Grime), Duration UntilTargetedUntaps (Braided
   assert.ok(find(u, 'Grizzly Bears', 'exile'), 'would die: exiled instead');
   assert.ok(u.battlefield.some(id => ch(u, u.objs[id]).name === 'Elemental'), 'the exile trigger made the 4/4');
 });
+
+test('CantBeActivated Phases (Hand to Hand): no non-mana abilities during combat; HasPropertywithMoreLandsThanYou count', () => {
+  let s = table([{ battlefield: ['Hand to Hand', 'Prodigal Sorcerer', 'Island'] }, { battlefield: ['Mountain', 'Mountain'] }, {}], { step: 'main1' });
+  const tim = find(s, 'Prodigal Sorcerer'); s.objs[tim].since = -1;
+  const can = () => legalActions(s, 0).some(a => a.type === 'activate' && a.id === tim);
+  assert.equal(can(), true, 'main phase');
+  s = toStep(s, 0, 'begincombat');
+  assert.equal(can(), false, 'during combat');
+  const sa = { ctrl: 0, src: tim, svars: {}, remembered: [], targets: {}, chain: [] };
+  assert.equal(amount(s, sa, 'PlayerCountOpponents$HasPropertywithMoreLandsThanYou'), 1, 'one opponent with more lands');
+});
