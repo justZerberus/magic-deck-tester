@@ -14032,3 +14032,13 @@ test('ControlVote: after Illusion of Choice you cast every vote this turn', () =
   assert.deepEqual(askedSeats, [0, 0, 0]);
   assert.ok(s.log.some(l => /P2 stimmt für Knowledge/.test(l)));
 });
+
+test('Mana Web: tapping an opponent land for mana taps their lands that could make the same type', () => {
+  let s = table([{ battlefield: ['Mana Web'] }, { battlefield: ['Forest', 'Savannah', 'Plains', 'Forest'] }], { step: 'main1' });
+  s = pass(s);
+  const f = all(s, 'Forest', 'battlefield')[0];
+  s = act(s, 1, manaSources(s, 1).find(x => x.id === f) && { type: 'mana', id: f, i: 0, j: 0 });
+  s = drain(s);
+  assert.deepEqual(['Savannah', 'Plains'].map(n => s.objs[find(s, n)].tapped), [true, false]);
+  assert.equal(all(s, 'Forest', 'battlefield').every(id => s.objs[id].tapped), true);
+});
