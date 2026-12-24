@@ -12367,3 +12367,16 @@ test('FoughtThisTurn (Boxing Ring), OwnerDoesntControl (Bronze Bombshell), Attac
   for (let i = 0; i < 6 && !/other than the token/.test(s.decision?.ask.prompt); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual(s.decision?.ask.options.map(String).sort(), ['p1', 'p2'], 'not the token\u2019s controller');
 });
+
+test('Count ReplacedCardLKI$CardPower (Ravenous Slime), ThisTurnCast$GreatestCardManaCost (Rootha)', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Ravenous Slime', 'Mountain'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = answer(act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') }), [find(s, 'Grizzly Bears')]);
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Grizzly Bears', 'exile'));
+  assert.equal(s.objs[find(s, 'Ravenous Slime')].counters.P1P1, 2);
+  s = table([{ hand: ['Opt', 'Divination'], battlefield: ['Rootha, Mastering the Moment', ...lands('Island', 4)], library: lands('Island', 4) }, {}], { step: 'main1' });
+  for (const n of ['Opt', 'Divination']) { s = act(s, 0, { type: 'cast', id: find(s, n) }); for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s); }
+  for (let i = 0; i < 12 && !s.battlefield.some(id => s.objs[id].token); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const t = s.battlefield.find(id => s.objs[id].token);
+  assert.equal(ch(s, s.objs[t]).p, 3, 'X: Divination, mana value 3');
+});
