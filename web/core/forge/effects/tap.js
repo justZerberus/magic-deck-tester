@@ -38,7 +38,7 @@ effect('TapOrUntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Turnabout:
   for (const id of ids) how ? untap(s, id) : tap(s, id);
 });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['RandomType', 'UniqueType', 'Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
+effect('PutCounter', ['RemovePhase', 'RandomType', 'UniqueType', 'Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
   if (p.ForColor === 'True') { // "for each color, put a +1/+1 counter on a Dragon you control of that color" (Call the Spirit Dragons): each color in turn is the chosen one
     const had = sa.chosen, before = sa.remembered.length;
     for (const color of ['W', 'U', 'B', 'R', 'G']) { sa.chosen = { ...had, color }; putCounter(s, sa, { ...p, ForColor: undefined }); }
@@ -89,6 +89,7 @@ effect('PutCounter', ['RandomType', 'UniqueType', 'Evolves', 'TypeList', 'MaxFro
     if (p.RandomType) { const opts = type.split(',').filter(k => !(p.UniqueType && s.objs[r]?.counters?.[k] > 0)); kinds = opts.length ? [opts[int(s, opts.length)]] : []; } // "a kind of counter at random that it doesn't have" (Crystalline Giant)
     try { for (const k of kinds) put += addCounters(s, r, k === 'ChosenFromList' ? fromList() : k, share(sa, p, r, each)); } finally { s.actor = actor; if (s.actor === undefined) delete s.actor; }
     placed += put;
+    if (p.RemovePhase === 'Cleanup' && put > 0) (s.cleanupRemove ||= []).push([r, type, put]); // "remove those counters at the beginning of the next cleanup step" (Bounty of the Hunt): game.js cleanup
     if (p.Evolves && put > 0) s.events.push({ type: 'Evolved', card: r }); // 702.100b: it evolves (Evolve$: keywords.js)
     if (p.RememberCards || (p.RememberPut && put > 0)) sa.remembered.push(r); // RememberPut: "each creature that had a counter put on it this way"
     if (p.RememberAmount) sa.rememberedNumber = placed;

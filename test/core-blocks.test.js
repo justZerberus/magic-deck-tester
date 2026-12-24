@@ -11400,3 +11400,24 @@ test('Vote Secretly (Elrond): no vote shown until all have voted', () => {
   assert.ok(!(s.log || []).some(l => l.includes('stimmt für')), 'no single vote in the log');
   assert.ok((s.log || []).some(l => l.startsWith('Stimmen aufgedeckt')), 'revealed together');
 });
+
+test('Pump LeaveBattlefield Exile (Dreams of the Dead): the returned creature is exiled when it would leave', () => {
+  let s = table([{ battlefield: ['Dreams of the Dead', 'Island', 'Island'], graveyard: ['Black Knight'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Dreams of the Dead')));
+  for (let i = 0; i < 10 && s.decision; i++) s = answerDefault(s);
+  s = drain(s);
+  const k = find(s, 'Black Knight', 'battlefield');
+  dealDamage(s, find(s, 'Dreams of the Dead'), k, 5); s = drain(s);
+  assert.ok(find(s, 'Black Knight', 'exile'), 'exiled instead of dying');
+});
+
+test('PutCounter RemovePhase Cleanup (Bounty of the Hunt): the counters go away at the next cleanup step', () => {
+  let s = table([{ hand: ['Bounty of the Hunt'], battlefield: [...lands('Forest', 5), 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && !a.alt));
+  for (let i = 0; i < 10 && s.decision; i++) s = answerDefault(s);
+  s = drain(s);
+  assert.equal(s.objs[bears].counters?.P1P1, 3);
+  s = toStep(s, 1, 'upkeep');
+  assert.ok(!(s.objs[bears].counters?.P1P1 > 0), 'removed at cleanup');
+});

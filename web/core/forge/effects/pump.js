@@ -24,6 +24,7 @@ function pump(s, sa, p, ids) {
   if (p.KW) mod.AddKeyword = keywordsOf(s, sa, p);
   if (p.CanBlockAmount) mod.CanBlockAmount = amount(s, sa, p.CanBlockAmount); // "can block an additional creature this turn" (509.1a)
   if (p.CanBlockAny === 'True') mod.CanBlockAny = true; // "can block any number of creatures this turn" (Blaze of Glory)
+  if (p.LeaveBattlefield === 'Exile') for (const id of ids) s.objs[id].exileOnLeave = true; // "if it would leave the battlefield, exile it instead" (Dreams of the Dead)
   if (p.KWChoice) { const ks = p.KWChoice.split(','); mod.AddKeyword = [...(mod.AddKeyword || []), ks[ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Fähigkeit wählen', options: ks.map((k, i) => ({ i, label: k })), min: 1, max: 1, default: [0] })[0]]]; }
   const last = lasting(s, sa, p.Duration);
   if (p.NumAtt === 'Double' || p.NumDef === 'Double') for (const id of ids) s.effects.push({ ts: s.ts++, ids: [id], mod: { ...mod, AddPower: n(p.NumAtt, id, 'p'), AddToughness: n(p.NumDef, id, 't') }, ...last });
@@ -32,7 +33,7 @@ function pump(s, sa, p, ids) {
 }
 
 // CounterNum$: a stray param in Arwen, Mortal Queen's script, Forge's Pump ignores it
-effect('Pump', ['CounterNum', 'NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'CanBlockAny', 'ReplaceDyingDefined', 'RememberPumped', 'RandomKeyword', 'RandomKWNum'], (s, sa, p) => {
+effect('Pump', ['CounterNum', 'NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'CanBlockAny', 'LeaveBattlefield', 'ReplaceDyingDefined', 'RememberPumped', 'RandomKeyword', 'RandomKWNum'], (s, sa, p) => {
   const players = affectedPlayers(s, sa, p, 'Self'); // "you gain protection from everything": keywords of players (statics.js playerKeywords)
   if (players.length && p.KW) s.effects.push({ ts: s.ts++, ids: [], players, mod: { AddKeyword: keywordsOf(s, sa, p) }, ...lasting(s, sa, p.Duration) });
   const pumped = affectedObjects(s, sa, p);

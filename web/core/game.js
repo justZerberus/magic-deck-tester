@@ -310,6 +310,8 @@ function cleanup(s) {
     const pick = ask(s, { seat: p.seat, kind: 'choose', prompt: `${n} Karte(n) abwerfen (Handkartenlimit)`, options: [...p.hand], min: n, max: n, default: cheapest(s, p.hand, n, true) });
     for (const id of pick) discard(s, id, false);
   }
+  for (const [id, k, n] of s.cleanupRemove || []) if (s.objs[id]?.zone === 'battlefield') removeCounters(s, id, k, n); // shortcut: done as cleanup starts, not as a delayed trigger that gives priority (514.3a)
+  delete s.cleanupRemove;
   const keep = readOnly(s, () => new Set(s.battlefield.filter(id => keepsDamage(s, id))));
   for (const id of s.battlefield) { if (!keep.has(id)) s.objs[id].damage = 0; delete s.objs[id].deathtouched; delete s.objs[id].regen; delete s.objs[id].regenTags; } // 514.2: also "this turn" shields (701.19a)
   s.delayed = s.delayed.filter(d => d.t.Mode !== 'Regenerated'); // their shields are gone
