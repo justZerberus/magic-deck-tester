@@ -14601,3 +14601,10 @@ test('RemoveFromCombat UnblockCreaturesBlockedOnlyBy, Block: Balduvian Warlord m
   assert.equal(s.combat.attackers[hg].blocked, false, 'Hill Giant is unblocked again');
   assert.deepEqual(s.combat.attackers[gb].blockers, [le], 'the Elves block the Bears');
 });
+
+test('static CanBlockIfShadow: Heartwood Dryad can block a creature with shadow, Grizzly Bears can’t', () => {
+  const s = table([{ battlefield: ['Heartwood Dryad', 'Grizzly Bears'] }, { battlefield: ['Dauthi Slayer'] }]);
+  const ds = s.objs[find(s, 'Dauthi Slayer')];
+  assert.ok(canBlock(s, s.objs[find(s, 'Heartwood Dryad')], ds));
+  assert.ok(!canBlock(s, s.objs[find(s, 'Grizzly Bears')], ds));
+});

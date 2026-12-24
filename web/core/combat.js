@@ -51,6 +51,7 @@ export function enterAttacking(s, id, seat, prefer, same = false) {
 
 const ALONE = 'CARDNAME can only attack alone.', NOT_ALONE_A = ['CARDNAME can\'t attack alone.', 'CARDNAME can\'t attack or block alone.'], NOT_ALONE_B = ['CARDNAME can\'t block alone.', 'CARDNAME can\'t attack or block alone.'];
 const notAlone = (s, id, kws) => kws.some(k => hasKw(ch(s, s.objs[id]), k)); // 506.5: it can't be the only creature declared as an attacker (or blocker)
+support('static:CanBlockIfShadow', 'static:CanBlockIfShadow.ValidAttacker', 'static:CanBlockIfShadow.ValidBlocker');
 support(...[...new Set([...NOT_ALONE_A, ...NOT_ALONE_B])].map(k => `kw:${k}`));
 support('static:IgnoreLandWalk', 'static:IgnoreLandWalk.ValidKeyword', 'static:IgnoreLandWalk.ValidBlocker', ...['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].map(t => `valid:Landwalk:${t}`)); // ValidKeyword$: the keyword, compared as written
 support(`kw:${ALONE}`, `kw:${EXACTLY_ONE}`, 'kw:MustBeBlockedBy', 'kw:MustBeBlockedByAll', "kw:HIDDEN CARDNAME can't attack alone."); // "must be blocked by a … if able": requirements()
@@ -191,7 +192,7 @@ export function canBlock(s, b, a) {
   if (hasKw(bc, "CARDNAME can't block.") || hasKw(bc, "CARDNAME can't attack or block.") || hasKw(bc, 'Decayed')) return false; // 702.147a
   if (hasKw(ac, 'Flying') && !hasKw(bc, 'Flying') && !hasKw(bc, 'Reach')) return false;
   if (hasKw(ac, 'Horsemanship') && !hasKw(bc, 'Horsemanship')) return false; // 702.31b
-  if (hasKw(ac, 'Shadow') !== hasKw(bc, 'Shadow')) return false; // 702.28b
+  if (hasKw(ac, 'Shadow') !== hasKw(bc, 'Shadow') && !(hasKw(ac, 'Shadow') && activeStatics(s, 'CanBlockIfShadow').some(({ st, sa }) => valid(s, a.id, st.ValidAttacker, sa) && valid(s, b.id, st.ValidBlocker, sa)))) return false; // 702.28b; "can block creatures with shadow as though it had shadow" (Heartwood Dryad)
   if (hasKw(ac, 'Fear') && !is(bc, 'Artifact') && !bc.colors.includes('B')) return false; // 702.36b
   if (hasKw(ac, 'Intimidate') && !is(bc, 'Artifact') && !bc.colors.some(x => ac.colors.includes(x))) return false; // 702.13b
   if (hasKw(ac, 'Skulk') && (bc.p ?? 0) > (ac.p ?? 0)) return false; // 702.118b
