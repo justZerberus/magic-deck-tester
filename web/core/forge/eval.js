@@ -178,7 +178,7 @@ const PROPS = {
   equipping: (s, o) => o.attachedTo != null && ch(s, o).subtypes.includes('Equipment'), // 301.5: an Equipment attached to a creature
   EnchantedBy: (s, o, c, sa, arg) => (arg ? (o.lki ? o.attachedBy || [] : Object.values(s.objs).filter(a => a.attachedTo === o.id && a.zone === 'battlefield').map(a => a.id)).some(a => valid(s, a, arg, sa)) : attachedBySrc(s, o, sa)), // "EnchantedBy Aura.YouCtrl": an Aura you control is (was) attached to it
   withoutForetell: (s, o, c) => !hasKw(c, 'Foretell'), // Dream Devourer
-  EquippedBy: (s, o, c, sa) => attachedBySrc(s, o, sa),
+  EquippedBy: (s, o, c, sa) => attachedBySrc(s, o, sa), FortifiedBy: (s, o, c, sa) => attachedBySrc(s, o, sa), // 301.6
   EquippedByValid: (s, o, c, sa, arg) => s.battlefield.some(id => s.objs[id].attachedTo === o.id && ch(s, s.objs[id]).subtypes.includes('Equipment') && valid(s, id, arg, sa)), // "equipped by a legendary Equipment" (Kassandra)
   AttachedBy: (s, o, c, sa) => attachedBySrc(s, o, sa),
   AttachedTo: (s, o, c, sa, arg) => o.attachedTo != null && (arg ? !isPlayerRef(o.attachedTo) && valid(s, o.attachedTo, arg, sa) : o.attachedTo === sa.src), // "AttachedTo Creature"

@@ -46,6 +46,7 @@ export function sba(s) {
     if (c.subtypes.includes('Aura') && (gone(o.attachedTo) || !enchantable(s, o, c) || cantAttach(s, id, o.attachedTo))) { (o.bestowed ? unbestow : toGrave).push(id); continue; } // 704.5m; 702.103f: a bestowed Aura stays as a creature
     if (o.attachedTo != null && (is(c, 'Creature') || is(c, 'Battle') || !['Aura', 'Equipment', 'Fortification'].some(t => c.subtypes.includes(t)))) o.attachedTo = null; // 704.5p: a Licid that's a creature again
     else if ((c.subtypes.includes('Equipment')) && o.attachedTo != null && (!s.objs[o.attachedTo] || !is(ch(s, s.objs[o.attachedTo]), 'Creature') || cantAttach(s, id, o.attachedTo))) o.attachedTo = null; // 704.5n
+    else if (c.subtypes.includes('Fortification') && o.attachedTo != null && (!s.objs[o.attachedTo] || !is(ch(s, s.objs[o.attachedTo]), 'Land'))) o.attachedTo = null; // 704.5n
     if (c.supertypes.includes('Legendary') && !noLegend.some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa))) { const k = `${o.ctrl}|${c.name}`; legends.set(k, [...(legends.get(k) || []), id]); }
     const pw = o.pairedWith != null && s.objs[o.pairedWith]; // 702.95e: unpaired once either leaves, stops being a creature or changes controller
     if (o.pairedWith != null && (pw?.zone !== 'battlefield' || pw.ctrl !== o.ctrl || !is(c, 'Creature') || !is(ch(s, pw), 'Creature'))) unpair.push(id);

@@ -14397,3 +14397,17 @@ test('TriggeredExploited$CardToughness: Profaner of the Dead bounces opposing cr
   assert.equal(s.players[1].hand.length, 1, 'the Bears (toughness 2 < 3) return');
   assert.equal(s.objs[cw]?.zone, 'battlefield', 'Craw Wurm (toughness 4) stays');
 });
+
+test('Fortify (702.67a): Darksteel Garrison attaches to a land you control; a Fortification only fits a land and an Equipment only a creature (301.6, 701.3b)', () => {
+  let s = table([{ battlefield: ['Darksteel Garrison', 'Bonesplitter', ...lands('Plains', 3), 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const dg = find(s, 'Darksteel Garrison'), pl = find(s, 'Plains'), gb = find(s, 'Grizzly Bears');
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === dg);
+  assert.ok(a, 'Fortify is offered');
+  s = act(s, 0, a);
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'targets' || d.kind === 'choose' ? (assert.ok(!d.options.includes(gb), 'no creature as target'), answer(s, [d.options[0]])) : answerDefault(s); }
+  const land = s.objs[dg].attachedTo;
+  assert.ok(land != null && ch(s, s.objs[land]).types.includes('Land'), 'fortifies a land');
+  assert.ok(ch(s, s.objs[land]).keywords.includes('Indestructible'), 'the fortified land is indestructible');
+  s.objs[find(s, 'Bonesplitter')].attachedTo = pl; s = drain(s);
+  assert.equal(s.objs[find(s, 'Bonesplitter')].attachedTo, null, '704.5n: an Equipment on a land falls off');
+});

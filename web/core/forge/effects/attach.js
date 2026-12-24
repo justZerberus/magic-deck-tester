@@ -6,8 +6,8 @@ import { attach, playerRef, seatOf, isPlayerRef } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch, is, living } from '../../state.js';
 
-/** 701.3b: an Aura only onto what it can enchant, an Equipment only onto a creature. */
-const fits = (s, a, to) => { const o = s.objs[a], c = ch(s, o); return a !== to && (is(c, 'Aura') ? enchantable(s, { ...o, attachedTo: to }, c) : !is(c, 'Equipment') || is(ch(s, s.objs[to]), 'Creature')); };
+/** 701.3b: an Aura only onto what it can enchant, an Equipment only onto a creature, a Fortification only onto a land (301.6). */
+const fits = (s, a, to) => { const o = s.objs[a], c = ch(s, o), sub = t => c.subtypes.includes(t); return a !== to && (sub('Aura') ? enchantable(s, { ...o, attachedTo: to }, c) : sub('Fortification') ? is(ch(s, s.objs[to]), 'Land') : !sub('Equipment') || is(ch(s, s.objs[to]), 'Creature')); }; // subtypes: is() only knows card types, so before this every attach fit
 effect('Attach', ['Chooser', 'Object', 'Defined', 'Optional', 'Choices', 'PlayerChoices', 'ChoiceTitle', 'RememberAttached', 'Move'], (s, sa, p) => {
   const did = (a, to) => { attach(s, a, to); if (p.RememberAttached && s.objs[a]?.attachedTo === to) sa.remembered.push(a); }; // "if you do": what got attached
   if (p.PlayerChoices) { // "attach it to a player" (Curse of Leeches)
@@ -32,7 +32,7 @@ effect('Attach', ['Chooser', 'Object', 'Defined', 'Optional', 'Choices', 'Player
   const to = affected(s, sa, p, 'Self').find(r => typeof r === 'number' && s.objs[r]?.zone === 'battlefield');
   if (to == null) return;
   if (p.Optional === 'True' && what.length) what = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Beliebig viele anlegen', options: what, min: 0, max: what.length, // "attach any number of …"
-    default: s.objs[to].ctrl === sa.ctrl ? what.filter(id => is(ch(s, s.objs[id]), 'Equipment') && s.objs[id].attachedTo !== to) : [] });
+    default: s.objs[to].ctrl === sa.ctrl ? what.filter(id => ch(s, s.objs[id]).subtypes.includes('Equipment') && s.objs[id].attachedTo !== to) : [] });
   for (const id of what) if (id !== to) did(id, to); // 301.5c: an Equipment can't equip itself
 });
 
