@@ -12926,3 +12926,18 @@ test('Dig ForEachColorPair$ (Niv-Mizzet Reborn): one card of exactly each color 
   assert.deepEqual(s.players[0].hand.map(id => ch(s, s.objs[id]).name).sort(), ['Electrolyze', 'Lightning Helix', 'Terminate'], 'RW once, UR, BR');
   assert.equal(ch(s, s.objs[s.players[0].library[0]]).name, 'Plains', 'the eleventh card stays on top');
 });
+
+test("ChooseType TypesFromDefined$/Note$, count CardNumNotedTypes (Volo, Itinerant Scholar): Volo's Journal notes new creature types, Volo draws that many", () => {
+  let s = table([{ hand: ['Volo, Itinerant Scholar', 'Grizzly Bears', 'Runeclaw Bear', 'Hill Giant'], battlefield: [...lands('Forest', 9), ...lands('Island', 2), ...lands('Mountain', 3)], library: lands('Island', 5) }, {}], { step: 'main1' });
+  for (const n of ['Volo, Itinerant Scholar', 'Grizzly Bears', 'Runeclaw Bear', 'Hill Giant']) {
+    s = act(s, 0, { type: 'cast', id: find(s, n) });
+    for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  }
+  const j = s.battlefield.find(id => ch(s, s.objs[id]).name === "Volo's Journal");
+  assert.deepEqual(s.objs[j].notedTypes, ['Bear', 'Giant']);
+  s.objs[find(s, 'Volo, Itinerant Scholar')].since = -1;
+  const hand = s.players[0].hand.length;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Volo, Itinerant Scholar')));
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].hand.length, hand + 2);
+});

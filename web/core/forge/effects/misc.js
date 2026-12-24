@@ -165,14 +165,19 @@ function prominent(s, seat, opts, of) {
 }
 
 support(...Object.keys(TYPE_LISTS).map(t => `typelist:${t}`));
-effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes', 'ETB', 'Secretly', 'ChooseType2'], (s, sa, p) => {
+effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes', 'ETB', 'Secretly', 'ChooseType2', 'TypesFromDefined', 'Note'], (s, sa, p) => {
   let opts = p.ValidTypes ? p.ValidTypes.split(',').map(x => x.trim()) : TYPE_LISTS[p.Type.trim()]?.();
   if (!opts) throw new Error(`Typ-Auswahl nicht unterstützt: ${p.Type}`);
   if (p.InvalidTypes) opts = opts.filter(t => !p.InvalidTypes.split(',').includes(t));
+  const host = s.objs[sa.src];
+  if (p.TypesFromDefined) { const all = opts, have = defined(s, sa, p.TypesFromDefined).map(x => obj(s, x)).filter(Boolean).flatMap(o => (o.lki ? o : ch(s, o))).flatMap(c => (c.keywords?.includes('Changeling') ? all : c.subtypes || [])); opts = opts.filter(t => have.includes(t)); } // "one of its creature types"
+  if (p.Note === 'True') opts = opts.filter(t => !(host?.notedTypes || []).includes(t)); // "that hasn't been noted for CARDNAME" (Volo's Journal)
+  if (!opts.length) return;
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
   const [i] = ask(s, { seat, kind: 'mode', prompt: p.Type?.trim() === 'Creature' ? 'Kreaturtyp wählen' : 'Typ wählen', options: opts.map((label, i) => ({ i, label })), min: 1, max: 1,
     default: [prominent(s, seat, opts, c => [...c.subtypes, ...c.types])] });
-  setChosen(s, sa, p.ChooseType2 === 'True' ? 'type2' : 'type', opts[i]); // ChooseType2$: "choose two basic land types", the second one
+  setChosen(s, sa, p.ChooseType2 === 'True' ? 'type2' : 'type', opts[i]);
+  if (p.Note === 'True' && host) (host.notedTypes ||= []).push(opts[i]); // ChooseType2$: "choose two basic land types", the second one
   log(s, `${s.players[seat].name} wählt ${p.Secretly === 'True' ? 'geheim einen Typ' : opts[i]}`); // shortcut: Secretly only hides the log line, the state still holds the choice (LAN players could read it)
 });
 
