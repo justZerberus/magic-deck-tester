@@ -12266,3 +12266,13 @@ test('CantTransform (Immerwolf): a non-Human Werewolf you control stays on its n
     assert.equal(s.objs[k].face, wolf ? 1 : 0, wolf ? 'with Immerwolf' : 'without');
   }
 });
+
+test('fuzz 159: a creature that must block isn\u2019t forced alone onto a menace attacker (509.1c, 702.111b)', () => {
+  let s = table([{ battlefield: ['Alley Strangler'] }, { battlefield: ['Iron Golem'] }], { step: 'main1' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Alley Strangler'), target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision.ask.default, []);
+  s = answer(s, []);
+  assert.equal(s.decision?.ask.kind === 'blockers', false);
+});

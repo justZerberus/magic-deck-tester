@@ -264,15 +264,16 @@ function requirements(s, opts, mine) {
   const name = id => ch(s, s.objs[id]).name, same = (a, b) => String(a) === String(b);
   const bound = o => (m => (m?.turn === s.turn.n ? m.attackers : []))(s.objs[o.id].mustBlock); // "blocks this creature this turn if able" (MustBlock)
   const allBy = (o, a) => { const k = ch(s, s.objs[a]).keywords.find(k => k.startsWith('MustBeBlockedByAll:')); try { return !!k && valid(s, o.id, k.split(':')[1], { ctrl: s.objs[a].ctrl, src: a }); } catch { return false; } }; // "all Walls able to block it do so" (Marble Priest)
-  const lures = o => o.attackers.filter(a => kw(a, LURE) || bound(o).some(b => same(b, a)) || allBy(o, a));
+  const menace = a => hasKw(ch(s, s.objs[a]), 'Menace'); // shortcut: a requirement to block a menace attacker is dropped (one blocker alone can't, 509.1c), upgrade to pair forced blockers
+  const lures = o => o.attackers.filter(a => !menace(a) && (kw(a, LURE) || bound(o).some(b => same(b, a)) || allBy(o, a)));
   const forced = opts.filter(o => lures(o).length).map(o => ({ id: o.id, attacker: lures(o)[0] }));
   const free = opts.filter(o => !lures(o).length);
   for (const a of mine.filter(a => mustBy(a) && !forced.some(x => same(x.attacker, a)))) {
     const o = free.find(o => can(o, a) && !forced.some(x => same(x.id, o.id)));
     if (o) forced.push({ id: o.id, attacker: a });
   }
-  const musts = activeStatics(s, 'MustBlock'), mustBlock = o => musts.some(({ st, sa }) => { try { return valid(s, o.id, st.ValidCreature, sa); } catch { return false; } }); // "blocks this turn if able" (509.1c): any attacker
-  for (const o of free.filter(o => mustBlock(o) && !forced.some(x => same(x.id, o.id)))) forced.push({ id: o.id, attacker: o.attackers[0] });
+  const musts = activeStatics(s, 'MustBlock'), mustBlock = o => o.attackers.some(a => !menace(a)) && musts.some(({ st, sa }) => { try { return valid(s, o.id, st.ValidCreature, sa); } catch { return false; } }); // "blocks this turn if able" (509.1c): any attacker
+  for (const o of free.filter(o => mustBlock(o) && !forced.some(x => same(x.id, o.id)))) forced.push({ id: o.id, attacker: o.attackers.find(a => !menace(a)) });
   const error = v => {
     const blocks = id => v.find(x => same(x.id, id));
     for (const o of opts) if (lures(o).length && !lures(o).some(a => same(blocks(o.id)?.attacker, a))) return `${name(o.id)} muss ${name(lures(o)[0])} blocken`;
