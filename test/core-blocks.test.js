@@ -11265,3 +11265,21 @@ test('Blaze of Glory: DefendingPlayerCtrl before attacks, Pump CanBlockAny', () 
   for (let i = 0; i < 10 && s.stack.length; i++) s = s.decision ? answerDefault(s) : passRound(s);
   assert.equal(ch(s, s.objs[wall]).extraBlocks, Infinity, 'the Wall, not my own Bears, was the target');
 });
+
+test('small props: withMoreLandsThanYou, wasDealtDamageThisTurnBySource, dealtDamagetoAny, EnteredUnder, PlayerCountOther$HighestValid, TriggeredCardController$ValidGraveyard', () => {
+  const s = table([{ battlefield: ['Wicked Akuba', 'Mountain', 'Grizzly Bears'], graveyard: ['Grizzly Bears', 'Hill Giant'] }, { battlefield: ['Mountain', 'Mountain', 'Hill Giant', 'Hill Giant'] }, {}], { step: 'main1' });
+  const akuba = find(s, 'Wicked Akuba'), sa = { ctrl: 0, src: akuba, svars: {}, remembered: [], targets: {}, chain: [] };
+  assert.equal(valid(s, 'p1', 'Player.withMoreLandsThanYou', sa), true);
+  assert.equal(valid(s, 'p2', 'Player.withMoreLandsThanYou', sa), false);
+  assert.equal(valid(s, 'p1', 'Player.wasDealtDamageThisTurnBySource', sa), false);
+  assert.equal(valid(s, akuba, 'Card.dealtDamagetoAny', sa), false);
+  dealDamage(s, akuba, 'p1', 3);
+  assert.equal(valid(s, 'p1', 'Player.wasDealtDamageThisTurnBySource', sa), true);
+  assert.equal(valid(s, 'p1', 'Player.wasDealtDamageThisTurnBySource GE10', sa), false);
+  assert.equal(valid(s, akuba, 'Card.dealtDamagetoAny', sa), true);
+  const elves = move(s, s.players[0].hand[0] ?? find(s, 'Grizzly Bears', 'graveyard'), 'battlefield');
+  assert.equal(valid(s, elves.id, 'Creature.EnteredUnder You', sa), true);
+  assert.equal(valid(s, elves.id, 'Creature.EnteredUnder You', { ...sa, ctrl: 1 }), false);
+  assert.equal(amount(s, sa, 'PlayerCountOther$HighestValid Creature.YouCtrl'), 2, 'the opponent with two Hill Giants');
+  assert.equal(amount(s, { ...sa, ctrl: 1, trig: { Card: [akuba] } }, 'TriggeredCardController$ValidGraveyard Creature.YouOwn'), 1, 'counted in the graveyard of that card\u2019s controller (Hill Giant)');
+});

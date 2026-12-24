@@ -119,6 +119,7 @@ export function move(s, id, to, opts = {}) {
   if (opts.lookers && n.hidden) n.lookers = opts.lookers; // "you may look at it for as long as it remains exiled" (view.js)
   if (to === 'battlefield' && def(n.def)?.room) { if (opts.face == null) n.face = 3; else s.events.push({ type: 'UnlockDoor', card: n.id, player: n.ctrl, door: n.face }); } // 709.5d, 709.5h: the door cast is unlocked
   n.entered = [s.turn?.n, o.zone]; // "entered … this turn"
+  if (to === 'battlefield') n.enteredUnder = n.ctrl; // "entered under your control" (EnteredUnder)
   if (to === 'exile' && s.actor != null) n.exiledBy = s.actor; // "exiled by an ability you controlled" (ExiledByYou); shortcut: not set when exiled as a cost
   if (s.turn) (thisTurn(s).moved ||= []).push([n.id, o.zone, to]); // Count$ThisTurnEntered (read via LKI once it moved on)
   if (to === 'exile' && opts.by != null) n.exiledWith = opts.by; // 406.6: exiled with that source
