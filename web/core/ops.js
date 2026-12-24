@@ -162,8 +162,8 @@ function dealOne(s, d) {
       if (hasKw(sc, 'Infect') || hasKw(sc, 'Wither') || wither) addCounters(s, t.id, 'M1M1', n); else t.damage = (t.damage || 0) + n; // Everlasting Torment: "as though its source had wither"
       if (hasKw(sc, 'Deathtouch')) t.deathtouched = true; // 704.5h
     }
-    if (is(tc, 'Planeswalker')) t.counters.LOYALTY = Math.max(0, (t.counters.LOYALTY || 0) - n); // 120.3c
-    if (is(tc, 'Battle')) t.counters.DEFENSE = Math.max(0, (t.counters.DEFENSE || 0) - n); // 120.3h
+    if (is(tc, 'Planeswalker')) removeCounters(s, t.id, 'LOYALTY', n); // 120.3c: removed, so "whenever loyalty counters are removed" sees it (Chandra, Fire Artisan)
+    if (is(tc, 'Battle')) removeCounters(s, t.id, 'DEFENSE', n); // 120.3h
     log(s, `${sc.name} fügt ${tc.name} ${n} Schaden zu`);
   }
   s.events.push({ type: 'DamageDone', source: srcId, target, amount: n, combat });
@@ -382,6 +382,7 @@ export function removeCounters(s, id, kind, n) {
   if (zoneHooks.cantRemoveCounter?.(s, id, kind)) return; // "stun counters can't be removed from …" (Fear of Sleep Paralysis)
   let k = 0;
   for (; k < n && o.counters?.[kind] > 0; k++) { o.counters[kind]--; s.events.push({ type: 'CounterRemoved', card: id, kind, amount: 1, left: o.counters[kind], by: s.actor ?? o.ctrl }); } // by: who removes it
+  if (k) s.events.push({ type: 'CounterRemovedOnce', card: id, kind, amount: k, by: s.actor ?? o.ctrl }); // "whenever one or more … counters are removed"
   if (k && s.turn) (thisTurn(s).countersRemoved ||= []).push([id, kind, k]); // Count$CountersRemovedThisTurn
 }
 

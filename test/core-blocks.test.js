@@ -12743,3 +12743,14 @@ test('repl:Draw ActivePhases$/PlayerTurn$ (Island Sanctuary): skip the draw in y
   assert.throws(() => answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p0' }]));
   s = answer(s, [{ id: find(s, 'Wind Drake'), target: 'p0' }]);
 });
+
+test('trigger CounterRemovedOnce (Chandra, Fire Artisan): combat damage removes loyalty counters (120.3c), she deals that much to target opponent', () => {
+  let s = table([{ battlefield: ['Hill Giant'] }, { battlefield: ['Chandra, Fire Artisan'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Chandra, Fire Artisan')].counters = { LOYALTY: 4 };
+  s.objs[find(s, 'Hill Giant')].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Hill Giant'), target: find(s, 'Chandra, Fire Artisan') }]);
+  for (let i = 0; i < 20 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Chandra, Fire Artisan')].counters.LOYALTY, 1);
+  assert.equal(s.players[0].life + s.players[2].life, 80 - 3, 'three damage to an opponent of Chandra’s controller, once');
+});
