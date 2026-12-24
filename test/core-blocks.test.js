@@ -11561,3 +11561,28 @@ test('spectacle (702.137): Rafter Demon knows its spectacle cost was paid', () =
   s = drain(act(s, 0, cast));
   assert.equal(s.players[1].hand.length, 0, 'the opponent discarded');
 });
+
+test('Above/DirectlyAbove (Krovikan Horror): a creature card directly above it in the graveyard', () => {
+  const s = table([{ graveyard: ['Krovikan Horror', 'Grizzly Bears', 'Hill Giant'] }]);
+  const sa = { ctrl: 0, src: find(s, 'Krovikan Horror', 'graveyard'), svars: {}, remembered: [], targets: {}, chain: [] };
+  assert.equal(valid(s, find(s, 'Grizzly Bears', 'graveyard'), 'Creature.YouOwn+DirectlyAbove', sa), true, 'the graveyard lists bottom first');
+  assert.equal(valid(s, find(s, 'Hill Giant', 'graveyard'), 'Creature.YouOwn+Above', sa), true);
+  assert.equal(valid(s, find(s, 'Hill Giant', 'graveyard'), 'Creature.YouOwn+DirectlyAbove', sa), false);
+});
+
+test('Untap ReplaceWith (Bewitching Leechcraft): remove a +1/+1 counter instead of untapping; then untap', () => {
+  const run = counters => {
+    let s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: lands('Island', 2), hand: ['Bewitching Leechcraft'] }], { active: 1, step: 'main1' });
+    const bears = find(s, 'Grizzly Bears');
+    if (counters) s.objs[bears].counters = { P1P1: counters };
+    s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+    s = drain(s);
+    assert.ok(s.objs[bears].tapped, 'tapped as it enters');
+    s = toStep(s, 0, 'upkeep');
+    return s.objs[bears];
+  };
+  assert.ok(run(0).tapped, 'no counter: stays tapped');
+  const b = run(2);
+  assert.ok(!b.tapped, 'a counter removed: untapped');
+  assert.equal(b.counters.P1P1, 1);
+});

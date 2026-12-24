@@ -8,7 +8,7 @@ import { draw, mill, radiation, shuffleLibrary, loseLife, gainLife, dealDamage, 
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
-import { cantUntap, cantTurnFaceUp, skipsStep, skipsExtraTurn, lostManaBecomes } from './replace.js';
+import { cantUntap, untapReplaced, cantTurnFaceUp, skipsStep, skipsExtraTurn, lostManaBecomes } from './replace.js';
 import { keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, costFloor, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
@@ -218,7 +218,7 @@ function nextStep(s) {
         const keep = ask(s, { seat: a, kind: 'choose', prompt: `Höchstens ${m[2]} enttappen (${m[1]})`, options: hit, min: +m[2], max: +m[2], default: hit.slice(0, +m[2]) });
         ids = ids.filter(id => !hit.includes(id) || keep.includes(id));
       }
-      for (const id of ids) if (untapAnyway(s, id)) untap(s, id);
+      for (const id of ids) if (untapAnyway(s, id) && !(s.objs[id].tapped && untapReplaced(s, s.objs[id]))) untap(s, id);
       t.priority = null; // 502.4
       break;
     }

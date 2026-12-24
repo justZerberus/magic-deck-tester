@@ -406,9 +406,16 @@ hooks.cantTurnFaceUp = (s, o) => cantTurnFaceUp(s, o);
 support(...['Transform', 'TurnFaceUp'].flatMap(e => [`repl:${e}`, `repl:${e}.ValidCard`, `repl:${e}.ReplaceWith`, `repl:${e}.ActiveZones`]), 'repl:TurnFaceUp.Layer');
 
 /** "This permanent doesn't untap during your untap step" (Event$ Untap | Layer$ CantHappen). */
-export function cantUntap(s, o) {
-  return candidates(s, o, 'Untap').some(c => c.r.Layer === 'CantHappen' && valid(s, o.id, c.r.ValidCard || 'Card.Self', sourceSa(s, c)) &&
-    (!c.r.ValidStepTurnToController || (c.r.ValidStepTurnToController === 'You' ? s.turn.active === o.ctrl : valid(s, playerRef(s.turn.active), c.r.ValidStepTurnToController, sourceSa(s, c)))) && conditionsHold(s, sourceSa(s, c), c.r)); // "during your next untap step" (Player.Activator)
+export const cantUntap = (s, o) => candidates(s, o, 'Untap').some(c => c.r.Layer === 'CantHappen' && untapApplies(s, o, c));
+/** 614.1 "If this creature would untap during your untap step, remove a +1/+1 counter from it instead" (Bewitching Leechcraft): true if replaced. */
+export function untapReplaced(s, o) {
+  const c = candidates(s, o, 'Untap').find(c => c.r.Layer !== 'CantHappen' && c.r.ReplaceWith && untapApplies(s, o, c));
+  if (c) execute(s, sourceSa(s, c, { replaced: o.id }), nodes(sourceSa(s, c).face, c.r.ReplaceWith));
+  return !!c;
+}
+function untapApplies(s, o, c) {
+  return valid(s, o.id, c.r.ValidCard || 'Card.Self', sourceSa(s, c)) &&
+    (!c.r.ValidStepTurnToController || (c.r.ValidStepTurnToController === 'You' ? s.turn.active === o.ctrl : valid(s, playerRef(s.turn.active), c.r.ValidStepTurnToController, sourceSa(s, c)))) && conditionsHold(s, sourceSa(s, c), c.r); // "during your next untap step" (Player.Activator)
 }
 
 /** 500.4, 614.1: "if you would lose unspent mana, that mana becomes colorless instead" (Event$ LoseMana, ReplaceMana): the color it becomes, or null. */
@@ -456,7 +463,7 @@ support('repl:DamageDone.ExecuteMode');
 support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary', 'ValidCause'].map(p => `repl:Counter.${p}`));
 support('kw:ETBReplacement', ...['ExcludeDestination', 'ValidCard', 'ValidLKI', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime', 'Prevent', 'Discard', 'EffectOnly', 'Optional', 'ValidCause', 'Fizzle'].map(p => `repl:Moved.${p}`), 'repl:Moved',
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget', 'PlayerTurn'].map(p => `repl:DamageDone.${p}`),
-  'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
+  'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary', 'ReplaceWith'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'Condition'].map(c => `repl:*.${c}`),
   'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional', 'ValidSource'].map(p => `repl:AddCounter.${p}`),
   'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'PlayerTurn', 'ReplaceWith', 'EffectOnly', 'Optional', 'Layer'].map(p => `repl:CreateToken.${p}`),
