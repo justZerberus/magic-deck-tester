@@ -14362,3 +14362,13 @@ test('AddOrRemoveCounter DefinedPlayer: in their upkeep the active player decide
   while (!(s.turn.n === 2 && s.turn.step === 'draw')) { const d = s.decision; if (d && /Marke dazulegen/.test(d.ask.prompt)) seats.push(d.seat); s = d ? answerDefault(s) : pass(s); }
   assert.deepEqual(seats, [1]);
 });
+
+test('trig:Crewed/Saddled: Canyon Vaulter crewing a Vehicle in a main phase gives it flying', () => {
+  let s = table([{ battlefield: ['Canyon Vaulter', 'Untethered Express'] }, {}], { step: 'main1' });
+  const cv = find(s, 'Canyon Vaulter'), sc = find(s, 'Untethered Express');
+  assert.ok(!ch(s, s.objs[sc]).keywords.includes('Flying'));
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === sc));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.objs[cv].tapped);
+  assert.ok(ch(s, s.objs[sc]).keywords.includes('Flying'));
+});

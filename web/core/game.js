@@ -1696,7 +1696,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = 
           default: crewDefault(s, part.kind, opts, n), validate: v => (crewPower(s, part.kind, v) >= n ? null : `Zusammen mindestens Stärke ${n}`) });
         for (const id of pick) { tap(s, id); if (sa) (sa.tapped ||= []).push(id); } // "crewed by exactly two creatures" (Mighty Servant of Leuk-o)
         const t = (thisTurn(s)[part.kind === 'Saddle' ? 'saddlers' : 'crewers'] ||= {}); t[src] = [...(t[src] || []), ...pick]; // 702.171c, 702.122: they saddled (crewed) it this turn
-        if (part.kind === 'Crew') s.events.push({ type: 'Crewed', vehicle: src, crew: pick });
+        s.events.push({ type: part.kind === 'Crew' ? 'Crewed' : 'Saddled', vehicle: src, crew: pick }); // 702.122b, 702.171b: they crew (saddle) it as they're tapped to pay
         break;
       }
       case 'Sac': case 'Exile': case 'Return': case 'Discard': case 'tapXType': case 'untapYType': case 'ExileFromHand': case 'Reveal': case 'ExileFromGrave': case 'ExileAnyGrave': case 'ExileSameGrave': case 'ExiledMoveToGrave': case 'ExileCtrlOrGrave': case 'PutCardToLibFromBattlefield': case 'PutCardToLibFromGrave': case 'PutCardToLibFromHand': case 'ExileFromStack': {
