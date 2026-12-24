@@ -14493,3 +14493,13 @@ test('trig:Taps.Teamwork: Agent Maria Hill triggers only when tapped to pay a te
   assert.equal(s.objs[mh].counters?.P1P1, 1);
   assert.equal(s.players[0].hand.length, 1);
 });
+
+test('PlayerCountPlayers$ConditionGE1 CardsDiscardedThisTurn: Azula counts each player who discarded this turn', () => {
+  let s = table([{ battlefield: ['Azula, Ruthless Firebender'], hand: ['Island'] }, { hand: ['Forest'] }], { step: 'main1' });
+  s.players[1].discards = 1;
+  const az = find(s, 'Azula, Ruthless Firebender');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: az, target: 'p1' }]);
+  for (let i = 0; i < 20 && s.stack.length + (s.decision ? 1 : 0) && s.turn.step !== 'blockers'; i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'yesno' ? answer(s, true) : answerDefault(s); }
+  assert.equal(s.players[0].counters?.EXPERIENCE ?? s.players[0].counters?.Experience, 2, 'you and the opponent discarded');
+});
