@@ -93,7 +93,8 @@ function moveAll(s, sa, p, ids) {
   return out;
 }
 
-effect('ChangeZone', ['SameNameAsEach', 'Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'ExiledWithEffectSource', 'NoReveal', 'Reveal', 'Imprint',
+// LockInText$: "its color words can't be changed" (All Suns' Dawn): nothing changes text here, so it needs nothing
+effect('ChangeZone', ['LockInText', 'SameNameAsEach', 'Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'ExiledWithEffectSource', 'NoReveal', 'Reveal', 'Imprint',
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'AlreadyRevealed', 'SelectPrompt', 'StaticEffect', 'StaticEffectCheckSVar', 'StaticEffectSVarCompare', 'WithCountersType', 'WithCountersAmount', 'LeaveBattlefield', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames', 'DifferentCMC', 'DifferentPower', 'Exactly',

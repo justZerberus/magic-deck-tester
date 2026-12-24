@@ -1417,6 +1417,7 @@ function payable(s, seat, parts, src, spell, skip = []) {
       case 'Q': if (!o || !o.tapped || tapSick(s, o)) return false; break;
       case 'PayLife': { const n = amount(s, { ctrl: seat, svars: {} }, x.n); if (p.life < n || (n > 0 && (zoneHooks.lifeLocked?.(s, seat, 'lose') || ((spell ?? src) != null && zoneHooks.cantPayLife?.(s, seat))))) return false; break; } // 119.4, 119.8; Angel of Jubilation: not to cast or activate (payUnless passes neither)
       case 'PayEnergy': if ((p.counters?.ENERGY || 0) < num(x.n)) return false; break; // 107.14
+      case 'RevealChosen': if (o?.chosen?.[x.n.toLowerCase()] == null) return false; break; // "reveal the creature type you chose" (A Killer Among Us)
       case 'Sac': if (!x.self && (distinctNames(s, x, costChoices(s, seat, x, me)) ?? costChoices(s, seat, x, me)).length < num(x.n)) return false; if (x.self && (!o || !canSacrifice(s, src))) return false; break;
       case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'Crew': case 'Saddle': if (crewPower(s, seat, src, costChoices(s, seat, x, me)) < num(x.n)) return false; break; // 702.122a, 702.171a
@@ -1544,6 +1545,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         for (const id of ids) { if (sa) (sa.collected ||= []).push(move(s, id, 'exile')?.id ?? id); }
         break;
       }
+      case 'RevealChosen': log(s, `${s.players[seat].name} deckt auf: ${o?.chosen?.[part.n.toLowerCase()]}`); break;
       case 'Behold': case 'BeholdExile': { // 701.4a; BeholdExile: "behold an Elf and exile it", exiled with the spell (607.2q)
         const opts = costChoices(s, seat, part, src ?? spell).filter(id => id !== spell);
         for (const id of ask(s, { seat, kind: 'choose', prompt: `${label}: vorzeigen (${part.desc || part.valid})`, options: opts, min: n, max: n, default: opts.slice(0, n) })) {

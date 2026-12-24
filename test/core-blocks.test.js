@@ -11342,3 +11342,16 @@ test('GainControl Chooser (Infernal Denizen): without two Swamps the opponent ma
   assert.equal(s.objs[find(s, 'Hill Giant')].ctrl, 1, 'the opponent took the creature they chose');
   assert.equal(s.objs[find(s, 'Infernal Denizen')].tapped, true);
 });
+
+test('ChooseCard ControlAndNot + Secretly (Call to the Void); ChooseType Secretly + cost RevealChosen (A Killer Among Us)', () => {
+  let s = table([{ hand: ['Call to the Void'], battlefield: [...lands('Swamp', 5), 'Grizzly Bears', 'Hill Giant'] }, { battlefield: ['Elvish Visionary', 'Llanowar Elves'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Call to the Void') });
+  s = drain(s);
+  assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).types.includes('Creature')).length, 2, 'each player chose one own and one other creature: two survive');
+  let t = table([{ hand: ['A Killer Among Us'], battlefield: lands('Forest', 5) }, {}], { step: 'main1' });
+  t = act(t, 0, { type: 'cast', id: find(t, 'A Killer Among Us') });
+  t = drain(t);
+  const k = find(t, 'A Killer Among Us');
+  assert.ok(t.objs[k].chosen?.type, 'a type was chosen');
+  assert.ok(!(t.log || []).some(l => l.endsWith(`wählt ${t.objs[k].chosen.type}`)), 'not shown in the log');
+});

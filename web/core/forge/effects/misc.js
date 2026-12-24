@@ -164,7 +164,7 @@ function prominent(s, seat, opts, of) {
 }
 
 support(...Object.keys(TYPE_LISTS).map(t => `typelist:${t}`));
-effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes', 'ETB'], (s, sa, p) => {
+effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes', 'ETB', 'Secretly'], (s, sa, p) => {
   let opts = p.ValidTypes ? p.ValidTypes.split(',').map(x => x.trim()) : TYPE_LISTS[p.Type.trim()]?.();
   if (!opts) throw new Error(`Typ-Auswahl nicht unterstützt: ${p.Type}`);
   if (p.InvalidTypes) opts = opts.filter(t => !p.InvalidTypes.split(',').includes(t));
@@ -172,7 +172,7 @@ effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes', 'ETB'], (
   const [i] = ask(s, { seat, kind: 'mode', prompt: p.Type?.trim() === 'Creature' ? 'Kreaturtyp wählen' : 'Typ wählen', options: opts.map((label, i) => ({ i, label })), min: 1, max: 1,
     default: [prominent(s, seat, opts, c => [...c.subtypes, ...c.types])] });
   setChosen(s, sa, 'type', opts[i]);
-  log(s, `${s.players[seat].name} wählt ${opts[i]}`);
+  log(s, `${s.players[seat].name} wählt ${p.Secretly === 'True' ? 'geheim einen Typ' : opts[i]}`); // shortcut: Secretly only hides the log line, the state still holds the choice (LAN players could read it)
 });
 
 effect('ChooseColor', ['Defined', 'Exclude', 'OrColors'], (s, sa, p) => {
@@ -217,7 +217,7 @@ effect('ChoosePlayer', ['ChooseSubAbility', 'CantChooseSubAbility', 'Defined', '
 });
 
 const ZONE = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
-effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen', 'DefinedCards', 'ForgetChosen', 'WithTotalPower', 'WithDifferentPowers', 'StartingWith', 'Optional'], (s, sa, p) => {
+effect('ChooseCard', ['Secretly', 'ControlAndNot', 'Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen', 'DefinedCards', 'ForgetChosen', 'WithTotalPower', 'WithDifferentPowers', 'StartingWith', 'Optional'], (s, sa, p) => {
   const zones = (p.ChoiceZone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
   const all = (p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r) && s.objs[r]) // "choose one of them"
     : zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z]))).filter(id => !p.Choices || valid(s, id, p.Choices, sa));
@@ -244,6 +244,10 @@ effect('ChooseCard', ['Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount',
         if (of.length) pick.push(...ask(s, { seat, kind: 'choose', prompt: `${p.ChoiceTitle || 'Wähle'}: ${k}`, options: of, min: 1, max: 1, default: of.slice(0, 1) }));
       }
       pick = [...new Set(pick)];
+    }
+    else if (p.ControlAndNot === 'True') { // "a creature they control and a creature they don't control" (Call to the Void); shortcut: Secretly: chosen in turn order, the later choosers could read the state
+      pick = [];
+      for (const own of [true, false]) { const of = opts.filter(id => (s.objs[id].ctrl === seat) === own); if (of.length) pick.push(...ask(s, { seat, kind: 'choose', prompt: `${p.ChoiceTitle || 'Wähle'}: ${own ? 'eine eigene' : 'eine fremde'}`, options: of, min: 1, max: 1, default: of.slice(0, 1) })); }
     }
     else if (p.AtRandom) { const left = [...opts]; pick = Array.from({ length: max }, () => left.splice(int(s, left.length), 1)[0]); }
     else {
