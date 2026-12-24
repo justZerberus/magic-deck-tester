@@ -14193,3 +14193,14 @@ test('PayCumulativeUpkeep trigger: Balduvian Fallen pumps per {B} spent; Thought
   while (t.exile.length < 3 && t.turn.n < 4) { const d = t.decision?.ask; t = !d ? pass(t) : d.kind === 'yesno' && /bezahlen/.test(d.prompt) ? answer(t, false) : d.kind === 'attackers' ? answer(t, []) : answerDefault(t); }
   assert.deepEqual([t.turn.n, t.players[0].graveyard.length, t.players[0].library.length, t.exile.length], [3, 1, 0, 3], 'sacrificed, then the whole library is exiled');
 });
+
+test("NonReplacedPlayer: under Zur's Weirding another player may pay 2 life to mill the revealed card instead of the draw", () => {
+  const run = pay => {
+    let s = table([{ battlefield: ["Zur's Weirding"] }, { library: ['Island', 'Forest'] }], { step: 'main1' });
+    const asked = [];
+    while (!(s.turn.n === 2 && s.turn.step === 'main1' && !s.stack.length && !s.decision)) { const d = s.decision?.ask; if (d?.kind === 'yesno') asked.push(s.decision.seat); s = !d ? pass(s) : d.kind === 'yesno' && /bezahlen/.test(d.prompt) ? answer(s, pay) : answerDefault(s); }
+    return [asked, s.players[0].life, s.players[1].hand.length, s.players[1].graveyard.length];
+  };
+  assert.deepEqual(run(true), [[0], 38, 0, 1], 'P1 pays: the card goes to the graveyard');
+  assert.deepEqual(run(false), [[0], 40, 1, 0], 'nobody pays: P2 draws it');
+});

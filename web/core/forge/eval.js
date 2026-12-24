@@ -654,6 +654,7 @@ function definedOne(s, sa, d) {
     case 'ReplacedSource': return sa.replacing ? [sa.replacing.src] : [];
     case 'ReplacedTarget': return sa.replacing ? [sa.replacing.target] : [];
     case 'ReplacedPlayer': return sa.replacingLife ? [playerRef(sa.replacingLife.seat)] : sa.replacingDraw ? [playerRef(sa.replacingDraw.seat)] : [];
+    case 'NonReplacedPlayer': { const r = defined(s, sa, 'ReplacedPlayer'); return r.length ? living(s).map(playerRef).filter(q => !r.includes(q)) : []; } // "any other player may pay" (Zur's Weirding), in turn order
     case 'ReplacedCardLKIController': return sa.replaced == null ? [] : [toPlayer(s, sa.replaced, 'Controller')].filter(Boolean); // as it last existed (Ugin's Nexus)
     case 'ReplacedSourceController': case 'ReplacedTargetController': {
       const r = sa.replacing?.[d === 'ReplacedSourceController' ? 'src' : 'target'];
@@ -690,7 +691,7 @@ function definedOne(s, sa, d) {
   }
 }
 support('valid:blockingValid');
-support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedPlayer', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount', 'count:ReplaceCount.CounterNum', 'count:ReplaceCount.LifeGained', 'count:ReplaceCount.Amount');
+support(...['ReplacedSource', 'ReplacedTarget', 'ReplacedPlayer', 'NonReplacedPlayer', 'ReplacedSourceController', 'ReplacedTargetController'].map(d => `defined:${d}`), 'count:ReplaceCount.DamageAmount', 'count:ReplaceCount.CounterNum', 'count:ReplaceCount.LifeGained', 'count:ReplaceCount.Amount');
 support('valid:cmcM');
 support('valid:ManaFromTreasure', 'valid:ManaFromCard', 'valid:ManaFromCreature', 'valid:ManaFromArtifact'); // ManaFrom<Valid>[_N] in cardProp
 support('count:EnchantedControllerCreatures', ...['ActivePlayer', 'SourceController', 'EnchantedPlayer', 'ImprintedLKI', 'RememberedController', 'RememberedOwner', 'SelfController', 'SelfOwner', 'EnchantedController', 'EquippedController', 'ParentTargetController', 'ReplacedCard', 'ReplacedNewCard', 'Parent', 'DelayTriggerRemembered', 'DelayTriggerRememberedLKI', 'TriggeredCard', 'TriggeredCardLKICopy', 'TriggeredNewCardLKICopy', 'TriggeredPlayer', 'TriggeredTarget', 'TriggeredTargetLKICopy',
