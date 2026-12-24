@@ -13284,3 +13284,29 @@ test('valid webSlinged and CastSA>Returned$CardManaCost (Scarlet Spider, Ben Rei
   assert.equal(s.objs[sp].webSlinged, true);
   assert.equal(s.objs[sp].counters?.P1P1, 4);
 });
+
+test('count MaxCombatDamageThisTurn (Sidequest: Play Blitzball): transforms at end of combat if a player was dealt 6 or more combat damage', () => {
+  const go = names => {
+    let s = table([{ battlefield: ['Sidequest: Play Blitzball', ...names] }, {}], { step: 'main1' });
+    const ids = names.map(n => find(s, n));
+    for (const id of ids) s.objs[id].since = -1;
+    for (let i = 0; i < 20 && s.decision?.ask.kind !== 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, ids.map(id => ({ id, target: 'p1' })));
+    for (let i = 0; i < 30 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return [s.players[1].life, s.objs[s.battlefield.find(id => s.objs[id].def === s.objs[s.battlefield[0]].def)].face || 0];
+  };
+  assert.deepEqual(go(['Grizzly Bears', 'Hill Giant']), [33, 1]);
+  assert.deepEqual(go(['Grizzly Bears']), [36, 0]);
+});
+
+test('fuzz 170: sharesNameWith a Valid pool (Central Elevator): search for a Room that doesn’t share a name with a Room you control', () => {
+  let s = table([{ hand: ['Central Elevator // Promising Stairs'], battlefield: lands('Island', 4), library: ['Central Elevator // Promising Stairs', 'Unholy Annex // Ritual Chamber', 'Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: s.players[0].hand[0], face: 0 });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q?.kind === 'choose') assert.deepEqual(q.options.map(id => ch(s, s.objs[id]).name).filter(n => /Elevator|Annex/.test(n)).length, 1, 'only the other Room');
+    s = s.decision ? answerDefault(s) : pass(s);
+  }
+  assert.ok(!s.log.some(l => /nicht unterstützt/.test(l)));
+  assert.deepEqual(s.players[0].hand.map(id => def(s.objs[id].def).name), ['Unholy Annex // Ritual Chamber']);
+});
