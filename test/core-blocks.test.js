@@ -12142,3 +12142,12 @@ test('CopyPermanent WithDifferentNames (Battle for Bretagard): copy any number o
   const names = s.battlefield.filter(id => s.objs[id].token).map(id => ch(s, s.objs[id]).name).sort();
   assert.deepEqual(names, ['Elf Warrior', 'Elf Warrior', 'Human Warrior', 'Human Warrior', 'Human Warrior']);
 });
+
+test('Mana Clash (FlipCoin RememberResult, Player FlippedTails, ClearCoinFlips): 1 damage per tails, repeat until both heads', () => {
+  let s = table([{ hand: ['Mana Clash'], battlefield: lands('Mountain', 1) }, {}], { step: 'main1', seed: 3 });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Mana Clash') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const tails = seat => s.log.filter(l => l === `P${seat + 1} wirft eine Münze: Zahl`).length;
+  assert.ok(tails(0) + tails(1) > 0, 'this seed flips tails at least once');
+  assert.deepEqual([40 - s.players[0].life, 40 - s.players[1].life], [tails(0), tails(1)], 'one damage per tails');
+});

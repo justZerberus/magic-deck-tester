@@ -659,7 +659,7 @@ effect('RollDice', ['ETB', 'Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 
 });
 
 /** 705: flip coins. Calling heads or tails is no real choice (either call wins half the time), so the engine draws win or loss directly (705.2). */
-effect('FlipCoin', ['Flipper', 'Defined', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'FlipUntilYouLose', 'RememberWinner', 'RememberLoser', 'RememberNumber'], (s, sa, p) => {
+effect('FlipCoin', ['Flipper', 'Defined', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'FlipUntilYouLose', 'RememberWinner', 'RememberLoser', 'RememberNumber', 'RememberResult'], (s, sa, p) => {
   const flippers = p.Flipper || p.Defined ? defined(s, sa, p.Flipper || p.Defined).filter(isPlayerRef).map(seatOf) : [sa.ctrl], n = amount(s, sa, p.Amount ?? 1);
   for (const seat of flippers) {
     let wins = 0, losses = 0;
@@ -676,6 +676,7 @@ effect('FlipCoin', ['Flipper', 'Defined', 'NoCall', 'Amount', 'WinSubAbility', '
     const who = s.players[seat].name;
     log(s, p.NoCall ? `${who} wirft eine Münze: ${wins ? 'Kopf' : 'Zahl'}${n > 1 ? ` (${wins}× Kopf, ${losses}× Zahl)` : ''}`
       : `${who} ${wins + losses > 1 ? `gewinnt ${wins} von ${wins + losses} Münzwürfen` : wins ? 'gewinnt den Münzwurf' : 'verliert den Münzwurf'}`);
+    if (p.RememberResult === 'True') sa.coinFlips = { ...sa.coinFlips, [playerRef(seat)]: wins ? 'Heads' : 'Tails' }; // read by FlippedTails; shortcut: the last of several flips
     if (p.NoCall) {
       if (wins) runWith(s, sa, p.HeadsSubAbility, p.Amount && 'X', wins);
       if (losses) runWith(s, sa, p.TailsSubAbility, p.Amount && 'X', losses);
