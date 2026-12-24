@@ -80,6 +80,7 @@ export function phaseInObj(s, id) {
   o.zone = 'battlefield';
   delete o.phasedBy; delete o.indirect; delete o.noPhaseIn;
   s.battlefield.push(id);
+  s.events.push({ type: 'PhaseIn', card: id }); // "whenever … phases in" (King of the Oathbreakers)
   for (const a of Object.values(s.objs)) if (a.attachedTo === id && a.zone === 'phased' && a.indirect) phaseInObj(s, a.id);
 }
 

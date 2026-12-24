@@ -285,6 +285,7 @@ function beginTurn(s) {
   t.n++;
   s.players[t.active].lastTurn = t.n;
   for (const p of s.players) p.lifeAtTurn = p.life; // "that player's life total as the turn began" (Sengir, the Dark Baron)
+  t.monarchAtStart = s.players.findIndex(p => p.monarch && !p.lost); // "if you were the monarch as the turn began"
   s.players[t.active].turns = (s.players[t.active].turns || 0) + 1; // Count$YourTurns
   endEffects(s, `next:${t.active}`); // 611.2b "until your next turn"
   s.players[t.active].landsPlayed = 0;

@@ -13165,3 +13165,28 @@ test('count PlayerCountRememberedPlayer$HasPropertyisMonarch (Garland, Royal Kid
   s = drain(s);
   assert.equal(ch(s, s.objs[b]).ctrl ?? s.objs[b].ctrl, 1, 'back once P2 is no longer the monarch');
 });
+
+test('trigger PhaseIn (King of the Oathbreakers): targeted by a spell it phases out; as it phases in, a tapped 1/1 Spirit', () => {
+  let s = table([{ battlefield: ['King of the Oathbreakers'] }, { hand: ['Shock'], battlefield: ['Mountain'] }], { step: 'main1', active: 1 });
+  s = answer(act(s, 1, { type: 'cast', id: find(s, 'Shock') }), [find(s, 'King of the Oathbreakers')]);
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'King of the Oathbreakers', 'phased')]?.zone, 'phased');
+  for (let i = 0; i < 30 && s.turn.active !== 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length || s.turn.step === 'untap'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const t = s.battlefield.filter(id => s.objs[id].token);
+  assert.equal(t.length, 1);
+  assert.ok(s.objs[t[0]].tapped, 'created tapped');
+});
+
+test('trigger BecomeMonarch BeginTurn$ You (Knights of the Black Rose): drain 2 when an opponent takes the crown you had as the turn began', () => {
+  let s = table([{ battlefield: ['Knights of the Black Rose'] }, { battlefield: ['Hill Giant'] }], { step: 'upkeep', active: 1 });
+  becomeMonarch(s, 0);
+  s.turn.monarchAtStart = 0;
+  s = drain(s);
+  becomeMonarch(s, 1);
+  s = drain(s);
+  assert.deepEqual(s.players.map(p => p.life), [42, 38]);
+  s.turn.monarchAtStart = 1;
+  becomeMonarch(s, 0); s = drain(s); becomeMonarch(s, 1); s = drain(s);
+  assert.deepEqual(s.players.map(p => p.life), [42, 38], 'not the monarch as the turn began');
+});

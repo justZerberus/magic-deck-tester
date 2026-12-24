@@ -254,7 +254,8 @@ mode('LifeLostAll', ['ValidPlayer', 'ValidAmountEach'], 'LifeLostAll', (s, t, ev
   return seats.length ? { Player: seats.map(k => playerRef(+k)), Amount: seats.reduce((n, k) => n + by[k], 0) } : null;
 });
 mode('CounterTypeAddedAll', ['ValidObject', 'FirstTime'], 'CounterTypeAddedAll', (s, t, ev, ctx) => (!isPlayerRef(ev.card) && v(s, ev.card, t.ValidObject, ctx) && (!t.FirstTime || ev.first) ? { Object: [ev.card], Card: [ev.card], Amount: ev.amount } : null));
-mode('BecomeMonarch', ['ValidPlayer'], 'BecomeMonarch', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
+mode('BecomeMonarch', ['ValidPlayer', 'BeginTurn'], 'BecomeMonarch', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (t.BeginTurn !== 'You' || s.turn.monarchAtStart === ctx.ctrl) ? { Player: [playerRef(ev.player)] } : null)); // BeginTurn$ You: "if you were the monarch as the turn began" (Knights of the Black Rose)
+mode('PhaseIn', ['ValidCard'], 'PhaseIn', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null)); // 702.26
 // shortcut: a Static$ ForReveal trigger ("reveal it as you draw it", Inquisitor Eisenhorn) runs after the effect that drew; a card that effect already discarded may be missed. Upgrade: run it inside draw()
 mode('Drawn', ['ValidCard', 'ValidPlayer', 'Number', 'FirstCardInDrawStep', 'ForReveal'], 'Drawn', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.Number || +t.Number === ev.number)
   && (!t.FirstCardInDrawStep || (t.FirstCardInDrawStep === 'True') === !!ev.firstInStep) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
