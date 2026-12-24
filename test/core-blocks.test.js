@@ -14380,3 +14380,11 @@ test('TargetedObjectsDistinct$Valid: Battlefield Thaumaturge makes a spell {1} c
   for (let i = 0; i < 20 && s.decision; i++) { const d = s.decision.ask; s = d.kind === 'targets' || (d.kind === 'choose' && d.options.includes(gb)) ? answer(s, [gb, le]) : answerDefault(s); }
   assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 1, '{2}{R} minus two creatures');
 });
+
+test('ChooseNumber ChooseNumberSubAbility/Lowest: Goblin Game', () => {
+  let s = table([{ hand: ['Goblin Game'], battlefield: lands('Mountain', 7) }, {}, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  const picks = [3, 1, 1];
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision; s = !d ? pass(s) : d.ask.kind === 'number' ? answer(s, picks[d.seat]) : answerDefault(s); }
+  assert.deepEqual(s.players.map(p => p.life), [37, 19, 19], 'each loses their number; the tied lowest lose half, rounded up');
+});
