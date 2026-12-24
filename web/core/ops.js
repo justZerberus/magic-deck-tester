@@ -19,7 +19,9 @@ export function draw(s, seat, n = 1, stepDraw = false) {
   if (n > 0 && zoneHooks.drawingCards?.(s, seat, n)) return out; // 614.1: "would draw two or more cards" (Alms Collector), "one or more" (Quantum Riddler)
   for (let i = 0; i < n; i++) {
     if (zoneHooks.cantDraw?.(s, seat)) continue; // 121.3
-    if (zoneHooks.drawing?.(s, seat, stepDraw && i === 0)) continue; // 614.1: "if you would draw a card, … instead"; dredge (702.52a)
+    const firstExtra = !(stepDraw && i === 0) && p.extraDrawTurn !== s.turn.n; // "the first time you would draw a card each turn except the first card … during your draw step" (Reed Richards)
+    if (!(stepDraw && i === 0)) p.extraDrawTurn = s.turn.n;
+    if (zoneHooks.drawing?.(s, seat, stepDraw && i === 0, firstExtra)) continue; // 614.1: "if you would draw a card, … instead"; dredge (702.52a)
     if (!p.library.length) { p.drewEmpty = true; continue; } // 704.5b
     const bottom = activeStatics(s, 'DrawFromBottom').some(({ st, sa }) => !st.ValidPlayer || valid(s, P(seat), st.ValidPlayer, sa)); // "you draw cards from the bottom of your library" (River Song)
     const c = move(s, bottom ? p.library.at(-1) : p.library[0], 'hand');

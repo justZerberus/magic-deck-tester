@@ -298,11 +298,11 @@ hooks.creatingTokens = (s, batch) => guard(s, { def: null }, () => {
  * 614.1, 121.6: one card about to be drawn by seat: true if the draw was replaced. Applicable effects (R:Event$ Draw, and dredge cards
  * in the graveyard, 702.52a/b) are offered in the order the player chooses (616.1); an optional one declined lets the next apply.
  */
-hooks.drawing = (s, seat, first) => guard(s, { def: null }, () => {
+hooks.drawing = (s, seat, first, firstExtra) => guard(s, { def: null }, () => {
   const ref = playerRef(seat), pl = s.players[seat], done = new Set();
   const applies = c => {
     const r = c.r, sa = sourceSa(s, c);
-    return (!r.ValidPlayer || valid(s, ref, r.ValidPlayer, sa)) && !(r.NotFirstCardInDrawStep && first) && (!r.ActivePhases || inPhases(s.turn.step, r.ActivePhases)) // "during your draw step" (Island Sanctuary)
+    return (!r.ValidPlayer || valid(s, ref, r.ValidPlayer, sa)) && !(r.NotFirstCardInDrawStep && first) && (r.FirstExtraCardDrawnThisTurn !== 'True' || firstExtra) && (!r.ActivePhases || inPhases(s.turn.step, r.ActivePhases)) // "during your draw step" (Island Sanctuary)
       && (r.PlayerTurn !== 'True' || s.turn.active === sa.ctrl) && conditionsHold(s, sa, r);
   };
   const dredges = () => pl.graveyard.flatMap(id => ch(s, s.objs[id]).keywords.filter(k => k.startsWith('Dredge:')).map(k => +k.slice(7))
@@ -500,6 +500,6 @@ support('kw:ETBReplacement', ...['ExcludeDestination', 'ValidCard', 'ValidLKI', 
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'Condition'].map(c => `repl:*.${c}`),
   'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional', 'ValidSource'].map(p => `repl:AddCounter.${p}`),
   'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'PlayerTurn', 'ReplaceWith', 'EffectOnly', 'Optional', 'Layer'].map(p => `repl:CreateToken.${p}`),
-  'repl:Draw', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Optional', 'NotFirstCardInDrawStep', 'Prevent', 'ActivePhases', 'PlayerTurn'].map(p => `repl:Draw.${p}`), 'kw:Dredge',
+  'repl:Draw', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Optional', 'NotFirstCardInDrawStep', 'Prevent', 'ActivePhases', 'PlayerTurn', 'FirstExtraCardDrawnThisTurn'].map(p => `repl:Draw.${p}`), 'kw:Dredge',
   'repl:DrawCards', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Number'].map(p => `repl:DrawCards.${p}`),
   ...['GainLife', 'LifeReduced'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'PlayerTurn', 'IsDamage', 'ValidSource', 'Prevent', 'Result', 'Monarch', 'Layer'].map(p => `repl:${e}.${p}`)]));

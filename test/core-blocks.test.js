@@ -13227,3 +13227,14 @@ test('trigger DamageDone TargetRelativeToSource$ Player.CardOwner (The Beast, De
   assert.ok(!s.objs[beast].tapped);
   assert.equal(s.players[0].hand.length, 1, 'once: only the Bears hit its owner');
 });
+
+test('replacement Draw FirstExtraCardDrawnThisTurn$ (Reed Richards): the first card drawn each turn outside the draw step’s first draw becomes four', () => {
+  let s = table([{ battlefield: ['Reed Richards, Smartest Man'], library: lands('Island', 20) }, {}], { step: 'upkeep' });
+  for (let i = 0; i < 6 && s.turn.step !== 'main1'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].hand.length, 1, 'the draw step’s first card is a normal draw');
+  draw(s, 0, 2);
+  s = drain(s);
+  assert.equal(s.players[0].hand.length, 1 + 4 + 1, 'first extra draw becomes four, the second is normal');
+  draw(s, 0, 1);
+  assert.equal(s.players[0].hand.length, 7, 'only the first time each turn');
+});
