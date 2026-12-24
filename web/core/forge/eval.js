@@ -639,7 +639,7 @@ function definedOne(s, sa, d) {
     case 'DelayTriggerRemembered': case 'DelayTriggerRememberedLKI': return (sa.remembered || []).map(r => (isPlayerRef(r) ? r : current(s, r)));
     case 'TargetedPlayer.Controller': return tg.filter(isPlayerRef);
     case 'Parent': return [sa.src]; // Forge: the root ability, i.e. this spell ("shuffle it into its owner's library", "copy this spell")
-    case 'Enchanted': case 'Equipped': { const a = s.objs[sa.src]?.attachedTo; return a != null ? [a] : []; }
+    case 'Enchanted': case 'Equipped': { const a = obj(s, sa.src)?.attachedTo; return a != null ? [a] : []; } // LKI once it's gone: "sacrifice it and that land gains indestructible" (Crackling Emergence)
     case 'Player': return living(s).map(playerRef);
     case 'TriggeredCardOpponent': return [...new Set(defined(s, sa, 'TriggeredCardController').flatMap(r => opponents(s, seatOf(r)).map(playerRef)))]; // "each of that player's opponents"
     case 'Opponent': case 'Player.Opponent': return opponents(s, sa.ctrl).map(playerRef);

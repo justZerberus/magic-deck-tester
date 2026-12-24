@@ -224,6 +224,15 @@ export function hexproofFrom(s, tc, sc) {
 export function tap(s, id, attacker = false) { const o = s.objs[id]; if (!o || o.tapped) return; o.tapped = true; s.events.push({ type: 'Taps', card: id, player: o.ctrl, by: s.actor ?? o.ctrl, ...(attacker && { attacker }) }); } // shortcut: tapped as a cost counts as tapped by its controller, upgrade when a cost-tapper trigger needs it // attacker: tapped as it is declared (508.1f)
 export function untap(s, id) { const o = s.objs[id]; if (!o || !o.tapped) return; if (o.counters?.STUN > 0) { removeCounters(s, id, 'STUN', 1); return; } /* 122.1d: instead remove a stun counter */ o.tapped = false; s.events.push({ type: 'Untaps', card: id, step: s.turn?.step }); } // step: "during your untap step" (The Millennium Calendar)
 
+/** 701.19a: regenerate: remove all damage, tap it, remove it from combat. */
+export function regenerate(s, id, shield) {
+  const o = s.objs[id];
+  o.damage = 0; tap(s, id); delete o.deathtouched;
+  removeFromCombat(s, id);
+  log(s, `${ch(s, o).name} wird regeneriert`);
+  s.events.push({ type: 'Regenerated', card: id, ...(shield != null && { shield }) });
+}
+
 /** 701.8: destroy (indestructible 702.12b; regeneration with M4). Returns the new object (graveyard) or null. */
 export function destroy(s, id, noRegen = false, causer = null) { // causer: seat whose spell or ability destroys it (none for state-based actions)
   const o = s.objs[id];
@@ -233,13 +242,8 @@ export function destroy(s, id, noRegen = false, causer = null) { // causer: seat
   const umbra = s.battlefield.find(a => s.objs[a].attachedTo === id && hasKw(ch(s, s.objs[a]), 'Umbra armor')); // shortcut: with several replacements the first applies (616.1 lets the controller choose)
   if (umbra != null) { o.damage = 0; delete o.deathtouched; destroy(s, umbra); return null; } // 702.89a
   const cantRegen = () => activeStatics(s, 'CantRegenerate').some(({ st, sa }) => { try { return valid(s, id, st.ValidCard, sa); } catch { return false; } }); // "it can't be regenerated this turn" (Carbonize)
-  if (o.regen > 0 && !noRegen && !cantRegen()) { // 701.19a: instead remove all damage, tap it, remove it from combat
-    o.regen--; o.damage = 0; tap(s, id); delete o.deathtouched;
-    removeFromCombat(s, id);
-    log(s, `${ch(s, o).name} wird regeneriert`);
-    s.events.push({ type: 'Regenerated', card: id, ...(o.regenTags?.length && { shield: o.regenTags.shift() }) }); // shield: the one with a RegenerationAbility (destroy.js)
-    return null;
-  }
+  if (zoneHooks.destroying?.(s, id, noRegen || cantRegen())) return null; // 614.1: "if it would be destroyed, instead …" (Dr. McCoy; Regeneration$: "regenerate it", Mossbridge Troll); shortcut: before regeneration shields
+  if (o.regen > 0 && !noRegen && !cantRegen()) { o.regen--; regenerate(s, id, o.regenTags?.length ? o.regenTags.shift() : undefined); return null; } // shield: the one with a RegenerationAbility (destroy.js)
   const n = move(s, id, 'graveyard');
   s.events.push({ type: 'Destroyed', id: n?.id, old: id, ...(causer != null && { causer }) });
   return n;

@@ -325,6 +325,13 @@ hooks.drawing = (s, seat, first, firstExtra) => guard(s, { def: null }, () => {
 });
 
 /** 614.1: "if a creature you control would explore (connive), instead …" (Topography Tracker, Leader, Super-Genius): true if replaced; each effect once. */
+/** 614.1: "if a creature would be destroyed, instead …": true if replaced. noRegen: it can't be regenerated, so Regeneration$ ones don't apply (701.19c). */
+hooks.destroying = (s, id, noRegen) => guard(s, s.objs[id] || { def: null }, () => {
+  const o = s.objs[id];
+  const c = o && candidates(s, o, 'Destroy').find(c => !applied.has(c.k) && !(c.r.Regeneration === 'True' && noRegen) && (!c.r.ValidCard || valid(s, id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)); // shortcut: the first that applies (616.1 lets its controller choose)
+  return !!c && runOnce(s, c, 'replaced', id, o.ctrl);
+});
+support('repl:Destroy', ...['ActiveZones', 'ValidCard', 'ReplaceWith', 'Regeneration', 'Description'].map(p => `repl:Destroy.${p}`));
 hooks.keywordAction = (s, event, id) => guard(s, s.objs[id] || { def: null }, () => {
   const o = s.objs[id];
   if (!o) return false;

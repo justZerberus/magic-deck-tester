@@ -1,7 +1,7 @@
 // Destroy (701.8), DestroyAll, Sacrifice (701.21), SacrificeAll.
 import { effect, affectedObjects, affectedPlayers, allValid } from '../ability.js';
 import { valid, amount, defined } from '../eval.js';
-import { destroy, sacrifice, canSacrifice } from '../../ops.js';
+import { destroy, sacrifice, canSacrifice, regenerate } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch } from '../../state.js';
 import { int } from '../../rng.js';
@@ -26,6 +26,8 @@ effect('DestroyAll', ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Zone', 'Hid
 
 // 701.19: a regeneration shield for this turn (used by destroy in ops.js; cleared in cleanup)
 const shield = (s, ids) => { for (const id of ids) if (s.objs[id]?.zone === 'battlefield') s.objs[id].regen = (s.objs[id].regen || 0) + 1; };
+effect('Regeneration', ['Defined'], (s, sa, p) => { for (const id of affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield')) regenerate(s, id); }); // "if it would be destroyed, regenerate it": now, no shield (701.19a)
+effect('HealDamage', ['Defined'], (s, sa, p) => { for (const id of affectedObjects(s, sa, p)) if (s.objs[id]) { s.objs[id].damage = 0; delete s.objs[id].deathtouched; } }); // "remove all damage from it" (Dr. McCoy)
 effect('Regenerate', ['Defined', 'RegenerationAbility'], (s, sa, p) => {
   const ids = affectedObjects(s, sa, p, 'Self');
   shield(s, ids);

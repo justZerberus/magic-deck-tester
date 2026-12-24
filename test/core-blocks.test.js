@@ -13457,3 +13457,33 @@ test('Licids (Gliding Licid): it loses the ability and becomes an Aura on target
   assert.ok(!ch(s, s.objs[b]).keywords.includes('Flying'));
   assert.ok(!legalActions(s, 0).some(a => a.type === 'revert'));
 });
+
+test('replacement Destroy Regeneration$ (Clergy of the Holy Nimbus): it regenerates instead, unless it can’t be regenerated', () => {
+  let s = table([{ battlefield: ['Clergy of the Holy Nimbus'] }, { battlefield: ['Island'] }], { step: 'main1' });
+  const c = find(s, 'Clergy of the Holy Nimbus');
+  destroy(s, c, false, 1);
+  assert.equal(s.objs[c]?.zone, 'battlefield');
+  assert.ok(s.objs[c].tapped, 'regenerated: tapped');
+  destroy(s, c, true, 1);
+  assert.equal(s.objs[find(s, 'Clergy of the Holy Nimbus')].zone, 'graveyard', 'NoRegen$: destroyed');
+});
+
+test('replacement Destroy, HealDamage (Dr. McCoy, Surly Surgeon): another creature with a +1/+1 counter loses its counters and damage instead of being destroyed', () => {
+  let s = table([{ battlefield: ['Dr. McCoy, Surly Surgeon', 'Grizzly Bears', 'Hill Giant'] }, {}], { step: 'main1' });
+  const b = find(s, 'Grizzly Bears'), g = find(s, 'Hill Giant');
+  Object.assign(s.objs[b], { counters: { P1P1: 2 }, damage: 3 });
+  destroy(s, b, false, 1);
+  assert.deepEqual([s.objs[b]?.zone, s.objs[b].counters.P1P1 || 0, s.objs[b].damage], ['battlefield', 0, 0]);
+  destroy(s, g, false, 1);
+  assert.equal(s.objs[find(s, 'Hill Giant')].zone, 'graveyard', 'no counter: destroyed');
+});
+
+test('replacement Destroy ValidCard$ Card.EnchantedBy (Crackling Emergence): sacrifice the Aura instead, the land gains indestructible', () => {
+  let s = table([{ battlefield: ['Crackling Emergence', 'Forest'] }, {}], { step: 'main1' });
+  const a = find(s, 'Crackling Emergence'), f = find(s, 'Forest');
+  s.objs[a].attachedTo = f;
+  destroy(s, f, false, 1);
+  assert.equal(s.objs[f]?.zone, 'battlefield');
+  assert.equal(s.objs[find(s, 'Crackling Emergence')].zone, 'graveyard');
+  assert.ok(ch(s, s.objs[f]).keywords.includes('Indestructible'));
+});
