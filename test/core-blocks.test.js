@@ -13758,3 +13758,19 @@ test('Fuzz 177: restricted mana is checked against the face a spell is cast with
   const casts = legalActions(s, 0).filter(a => a.type === 'cast');
   assert.deepEqual(casts.map(a => a.face), [0], 'only Jennifer Walters (Human): the Gamma Hero needs green the Pillar can’t give it');
 });
+
+test('Emrakul, the Exigent Doom (ValidTgts$ Land with an SVar named Land): the land taps for {C}{C}, Emrakul may be cast from exile', () => {
+  let s = table([{ hand: ['Emrakul, the Exigent Doom'], battlefield: lands('Wastes', 16) }, { battlefield: ['Forest'] }], { step: 'main1' });
+  const f = find(s, 'Forest');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate'));
+  s = resolve(s.decision?.ask.options?.includes(f) ? answer(s, [f]) : s);
+  const e = s.objs[find(s, 'Emrakul, the Exigent Doom')];
+  assert.equal(e.zone, 'exile');
+  const opts = () => manaSources(s, 1).find(x => x.id === f).options;
+  assert.deepEqual(opts(), [['G'], ['C', 'C']], 'the land gained "{T}: Add {C}{C}"');
+  const cast = legalActions(s, 0).find(a => a.type === 'cast' && a.id === e.id);
+  assert.ok(cast, 'castable from exile');
+  s = resolve(act(s, 0, cast));
+  assert.equal(ch(s, s.objs[find(s, 'Emrakul, the Exigent Doom')]).name, 'Emrakul, the Exigent Doom');
+  assert.deepEqual(opts(), [['G']], 'until it is cast from exile');
+});

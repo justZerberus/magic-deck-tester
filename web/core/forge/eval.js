@@ -86,7 +86,7 @@ const PROPS = {
   canBeTurnedFaceUp: (s, o) => !!o.hidden && !cantTurnFaceUp(s, o) && !def(o.hidden.def)?.faces[o.hidden.face || 0]?.types.some(t => t === 'Instant' || t === 'Sorcery'), // 701.40e: a manifested instant or sorcery stays face down
   exertedThisTurn: (s, o) => o.exerted === s.turn.n, notExertedThisTurn: (s, o) => o.exerted !== s.turn.n, // 701.43
   manifested: (s, o) => !!o.hidden && !!o.manifested && o.def === '@facedown', cloaked: (s, o) => !!o.hidden && !!o.manifested && o.def === '@facedown-ward',
-  IsImprinted: (s, o, c, sa) => (s.objs[sa.src]?.imprinted || []).includes(o.id),
+  IsImprinted: (s, o, c, sa) => (s.objs[sa.src]?.imprinted || []).some(r => r === o.id || (o.zone === 'stack' && current(s, r) === o.id)), // a spell cast from the remembered card is still it (Forge keeps a cast card's identity; "when you cast that card")
   EffectSource: (s, o, c, sa) => s.objs[sa.src]?.host === o.id,
   CanTransform: (s, o) => def(o.def)?.mode === 'DoubleFaced' && o.zone === 'battlefield' && !cantTransform(s, o.id), // 701.27d
   CanEnchantEquippedBy: (s, o, c, sa) => { // "Aura and Equipment cards that could be attached to enchanted creature" (Mantle of the Ancients); shortcut: protection not checked
@@ -189,7 +189,7 @@ const PROPS = {
   ControllerControlsMoreLand: (s, o, c, sa) => { const lands = x => s.battlefield.filter(id => s.objs[id].ctrl === x && is(ch(s, s.objs[id]), 'Land')).length; return lands(o.ctrl) > lands(sa.ctrl); },
   IsNotChosenType: (s, o, c, sa) => !chosenOf(s, sa).type || !typeMatch(c, chosenOf(s, sa).type),
   HauntedBy: (s, o, c, sa) => s.objs[sa.src]?.haunting === o.id, // 702.55b: "the creature it haunts" (sa.src: the haunting card in exile)
-  IsRemembered: (s, o, c, sa) => (sa.remembered || []).some(r => String(r) === String(o.id)),
+  IsRemembered: (s, o, c, sa) => (sa.remembered || []).some(r => String(r) === String(o.id) || (o.zone === 'stack' && String(current(s, r)) === String(o.id))), // as IsImprinted
   phasedOutIsRemembered: (s, o, c, sa) => o.zone === 'phased' && PROPS.IsRemembered(s, o, c, sa), // (The Phasing of Zhalfir)
   IsCommander: (s, o) => isCommander(s, o) || !!(o.merged && commanderCard(s, o)), // 903.3c
   evolves: (s, o, c, sa) => { const src = obj(s, sa.src), sc = src && ch(s, src); return !!sc && (c.p > sc.p || c.t > sc.t); }, // 702.100a: greater power and/or toughness than the evolver

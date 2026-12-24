@@ -107,7 +107,7 @@ function walk(p, kind, face, types, out, seen) {
     for (const [, r] of v.matchAll(/[a-z](?:EQ|NE|LT|LE|GT|GE)([A-Z]\w*)/g)) if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out, face.svars, seen); } // a Valid comparing with an amount: "Opponent.lifeEQX"
     if (pk === 'CheckOnTriggeredCard') { const [r] = v.trim().split(' '); if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out, face.svars, seen); } continue; } // "X GE4"
     const refs = v.split(/[,&]/).map(s => s.trim().replace(/^(?:[\d-]+|Else):/, '').replace(/^[+-](?=[A-Za-z])/, '')); // ResultSubAbilities$ 1-9:DBA,Else:DBB; NumAtt$ +X
-    if (refs.every(r => r in face.svars)) { // SubAbility$ DBDraw, Execute$ TrigToken, NumCards$ X …
+    if (!/^(Valid|Affected)/.test(pk) && refs.every(r => r in face.svars)) { // SubAbility$ DBDraw, Execute$ TrigToken, NumCards$ X …; not a Valid that is also an SVar's name (Emrakul, the Exigent Doom: ValidTgts$ Land, SVar:Land)
       const sub = /static/i.test(pk) ? 'static' : /Replacement/.test(pk) ? 'repl' : 'trig';
       for (const r of refs) {
         const sp = svarParams(face.svars[r]);

@@ -50,6 +50,7 @@ test('forge: features of a card, per top-level part', () => {
   for (const f of ['api:Token', 'api:Token.TokenAmount', 'count:Valid', 'valid:YouCtrl', 'cost:T']) assert.ok(krenko.has(f), f);
   assert.ok(!krenko.has('valid:Goblin'), 'subtypes are types, not properties');
   const aegar = scriptFeatures(scripts.get(key('Aegar, the Freezing Flame')), types);
+  assert.ok(!scriptFeatures(scripts.get(key('Emrakul, the Exigent Doom')), types).has('trig:Continuous'), 'ValidTgts$ Land is a type, not SVar:Land');
   assert.ok(aegar.has('valid:DamagedBy') && ![...aegar].some(f => f.includes(';')), 'DamagedByGiant.YouCtrl;Wizard.YouCtrl: a list of source Valids');
   const tithe = scriptParts(scripts.get(key('Smothering Tithe')), types);
   assert.deepEqual(tithe.map(p => p.id), ['T0']);
