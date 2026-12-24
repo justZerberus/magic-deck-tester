@@ -14483,3 +14483,13 @@ test('Teamwork (702.194): HULK SMASH! chooses both modes when cast using teamwor
   assert.equal(ch(s, s.objs[mt]).p, 25);
   assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 3, 'Craw Wurm 6 + Hill Giant 3 is short of 10: the Bears too');
 });
+
+test('trig:Taps.Teamwork: Agent Maria Hill triggers only when tapped to pay a teamwork cost', () => {
+  let s = table([{ hand: ['HULK SMASH!'], battlefield: ['Mountain', 'Mountain', 'Agent Maria Hill', 'Grizzly Bears'], library: ['Island', 'Island'] }, { battlefield: ['Mind Stone', 'Llanowar Elves'] }], { step: 'main1' });
+  const mh = find(s, 'Agent Maria Hill'), gb = find(s, 'Grizzly Bears');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'yesno' && /Teamwork/.test(d.prompt) ? answer(s, true) : answerDefault(s); }
+  assert.ok(s.objs[mh].tapped && s.objs[gb].tapped);
+  assert.equal(s.objs[mh].counters?.P1P1, 1);
+  assert.equal(s.players[0].hand.length, 1);
+});

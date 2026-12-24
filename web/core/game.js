@@ -711,7 +711,7 @@ function cast(s, seat, o, opt, parts, extra = {}) {
     const kick = parseCost(k.cost);
     if (canPay(s, seat, [...parts, ...kick], null, sp.id) && ask(s, { seat, kind: 'yesno', prompt: k.prompt || `${k.label} ${k.cost} bezahlen?`, default: k.flag === 'teamwork' ? !sorceryTime(s, seat) : k.default ?? true })) { // teamwork: tapping is cheap outside your main phase (and may be what grants flash)
       sp[k.flag] = k.n ? [...(sp[k.flag] || []), k.n] : true; // kicked: which kicker costs were paid (702.33d)
-      for (const part of kick) { const m = parts.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms = [...m.syms, ...part.syms]; else parts.push(part); }
+      for (const part of kick) { const m = parts.find(x => x.kind === 'mana'); if (part.kind === 'mana' && m) m.syms = [...m.syms, ...part.syms]; else parts.push(k.flag === 'teamwork' ? { ...part, teamwork: true } : part); }
     }
   }
   for (const st of extra.manual ? [] : optionalCosts(s, seat, sp, face)) { // 601.2b: "as an additional cost to cast this spell, you may …" (also the Defilers' "white permanent spells")
@@ -1725,7 +1725,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = 
           else if (part.kind === 'Return') { if (sa) (sa.returned ||= []).push({ id, target: s.combat?.attackers[id]?.target }); move(s, id, 'hand'); } // ninjutsu: what it attacked
           else if (part.kind === 'Discard') { discard(s, id, false); if (sa) (sa.discarded ||= []).push(id); } // "if the discarded card wasn't a land card"
           else if (part.kind === 'untapYType') untap(s, id);
-          else { tap(s, id); if (sa) (sa.tapped ||= []).push(id); } // "the tapped creature" (Station)
+          else { tap(s, id); if (sa) (sa.tapped ||= []).push(id); if (part.teamwork && s.events.at(-1)?.card === id) s.events.at(-1).teamwork = true; } // "the tapped creature" (Station); "tapped to pay a teamwork cost" (Agent Maria Hill)
         }
       }
     }
