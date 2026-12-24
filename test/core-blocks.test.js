@@ -14321,3 +14321,13 @@ test('trig:BlockersDeclared: Tide of War sacrifices the blockers or the blocked 
   assert.deepEqual([s.players[0].graveyard.length + s.players[1].graveyard.length, !!s.objs[gb] !== !!s.objs[hg]], [1, true], 'exactly one side is sacrificed');
   assert.ok(s.log.some(l => /Münzwurf/.test(l)));
 });
+
+test('trig:Shuffled: Widespread Panic punishes a player who shuffles by their own effect; Psychic Surgery looks at an opponent\'s shuffle', () => {
+  let s = table([{ hand: ["Evolving Wilds"], battlefield: ['Widespread Panic'], library: ['Forest', 'Island', 'Swamp'] }, { battlefield: ['Psychic Surgery'], hand: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'play'));
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate'));
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  assert.ok(s.log.some(l => /Auslöser: Widespread Panic/.test(l)), 'Panic triggers for P1\'s own shuffle');
+  assert.ok(s.log.some(l => /Auslöser: Psychic Surgery/.test(l)), 'Surgery sees an opponent shuffle');
+  assert.equal(s.players[0].hand.length + s.players[0].library.length + s.exile.length, 2, 'Panic: a card from hand on top; Surgery: one of the top two exiled');
+});

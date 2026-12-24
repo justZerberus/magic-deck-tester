@@ -165,10 +165,10 @@ effect('ChangeZone', ['LockInText', 'RandomOrder', 'Foretold', 'ForetoldCost', '
       validate: v => (p.Exactly && v.length && v.length !== n ? `Genau ${n} Karten oder keine` : share && !share(v) ? 'Die Karten müssen einen Landtyp gemeinsam haben' : key && !names(v) ? `Die Karten müssen verschiedene ${p.DifferentNames ? 'Namen' : p.DifferentCMC ? 'Manawerte' : 'Stärken'} haben`
         : cap !== false && mv(v) > cap ? `Zusammen höchstens Manawert ${cap}` : needTypes && v.length && typesOf(v) < needTypes ? `Zusammen mindestens ${needTypes} Kartentypen` : null) });
     const searched = origins.includes('library') && p.Shuffle !== 'False' && !p.NoShuffle; // 701.23a
-    if (searched && Z[p.Destination] === 'library') shuffleLibrary(s, seat); // "then shuffle and put that card on top": shuffle first
+    if (searched && Z[p.Destination] === 'library') shuffleLibrary(s, seat, sa.ctrl); // "then shuffle and put that card on top": shuffle first
     s.searching = searching; // the cards found: FoundSearchingLibrary$ replacements
     try { if (Z[p.Destination]) moveAll(s, sa, p, pick); else if (p.RememberChanged) sa.remembered.push(...pick); } finally { delete s.searching; } // no Destination$: found and revealed only, they stay (Turtles Forever; Fuzz 80)
-    if (searched && Z[p.Destination] !== 'library') shuffleLibrary(s, seat);
+    if (searched && Z[p.Destination] !== 'library') shuffleLibrary(s, seat, sa.ctrl);
   }
 });
 
@@ -181,7 +181,7 @@ support('kw:LimitSearchLibrary', 'static:Continuous.ControlOpponentsSearchingLib
 function shuffleInto(s, sa, p, out) {
   if (Z[p.Destination] !== 'library' || p.Shuffle !== 'True' || p.NoShuffle) return;
   const seats = p.TargetsWithDefinedController ? defined(s, sa, p.TargetsWithDefinedController).filter(isPlayerRef).map(seatOf) : out.map(id => s.objs[id]?.owner).filter(x => x != null);
-  for (const seat of new Set(seats)) shuffleLibrary(s, seat);
+  for (const seat of new Set(seats)) shuffleLibrary(s, seat, sa.ctrl);
 }
 
 /** Default pick for "cards that share a land type": the name with the most copies. */
@@ -207,7 +207,7 @@ effect('ChangeZoneAll', ['Hidden', 'Origin', 'Destination', 'ChangeType', 'Durat
   if (p.RandomOrder) ids = shuffle(s, [...ids]); // "in a random order" (401.4)
   else if (Z[p.Destination] === 'library' && p.Shuffle !== 'True') p = { ...p, Reorder: 'True' }; // 401.4: you choose the order (Scroll Rack; Forge orders these too)
   shuffleInto(s, sa, p, moveAll(s, sa, p, ids));
-  if (origins.includes('library') && p.Shuffle === 'True') for (const pl of s.players) if (!pl.lost) shuffleLibrary(s, pl.seat);
+  if (origins.includes('library') && p.Shuffle === 'True') for (const pl of s.players) if (!pl.lost) shuffleLibrary(s, pl.seat, sa.ctrl);
 });
 
 /** "Reveal cards from the top of your library until you reveal a … card": found cards and the rest go where the params say. */
@@ -259,7 +259,7 @@ effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedD
     }
     if (p.RevealRandomOrder === 'True') shuffle(s, rest);
     if (p.NoMoveRevealed !== 'True') for (const id of rest) imprint(move(s, id, Z[p.RevealedDestination || 'Graveyard'], { pos: p.RevealedLibraryPosition === '-1' ? 'bottom' : 'top', by: sa.src }));
-    if (p.Shuffle === 'True') shuffleLibrary(s, seat);
+    if (p.Shuffle === 'True') shuffleLibrary(s, seat, sa.ctrl);
   }
 });
 

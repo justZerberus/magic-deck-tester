@@ -30,7 +30,7 @@ export function draw(s, seat, n = 1, stepDraw = false) {
   return out;
 }
 
-export function shuffleLibrary(s, seat) { rngShuffle(s, s.players[seat].library); }
+export function shuffleLibrary(s, seat, by = null) { rngShuffle(s, s.players[seat].library); s.events?.push({ type: 'Shuffled', player: seat, by }); } // by: the controller of the spell or ability that made them shuffle
 
 /** 119.7–119.8: "your life total can't change", "… can't gain/lose life" (statics.js). */
 const lifeLocked = (s, seat, dir) => !!zoneHooks.lifeLocked?.(s, seat, dir);

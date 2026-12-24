@@ -128,7 +128,7 @@ effect('RearrangeTopOfLibrary', ['NumCards', 'Defined', 'MayShuffle'], (s, sa, p
   const n = amount(s, sa, p.NumCards ?? 1);
   for (const seat of affectedPlayers(s, sa, p)) {
     place(s, seat, order(s, sa.ctrl, top(s, seat, n), 'Reihenfolge oben (erste = oberste)'), 'top');
-    if (p.MayShuffle === 'True' && ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Bibliothek mischen?', default: false })) shuffleLibrary(s, seat);
+    if (p.MayShuffle === 'True' && ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Bibliothek mischen?', default: false })) shuffleLibrary(s, seat, sa.ctrl);
   }
 });
 
@@ -153,7 +153,7 @@ effect('PeekAndReveal', ['PeekAmount', 'Defined', 'RememberRevealed', 'NoPeek', 
 effect('Shuffle', ['Defined', 'Optional'], (s, sa, p) => { // 701.24a
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     if (p.Optional && !ask(s, { seat, kind: 'yesno', prompt: 'Bibliothek mischen?', default: true })) continue;
-    shuffleLibrary(s, seat);
+    shuffleLibrary(s, seat, sa.ctrl);
     log(s, `${s.players[seat].name} mischt die Bibliothek`);
   }
 });

@@ -1393,7 +1393,7 @@ function resolveTop(s) {
     so.resolved = true; // "as it resolves" replacements (Fizzle$ False): not when countered or all its targets are illegal
     const as = so.copy || !so.face ? null : d.mode; // a copy is an Adventure/Omen too, but ceases to exist (704.5e)
     if (as === 'Adventure') { const n = move(s, id, 'exile'); if (n?.zone === 'exile') n.onAdventure = true; } // 716.3d
-    else if (as === 'Omen') { move(s, id, 'library'); shuffleLibrary(s, so.owner); } // 721.3d
+    else if (as === 'Omen') { move(s, id, 'library'); shuffleLibrary(s, so.owner, so.ctrl); } // 721.3d
     else if (so.buyback) move(s, id, 'hand'); // 702.27a
     else if (so.from === 'hand' && !so.copy && ch(s, so).keywords.includes('Rebound')) { // also granted (Cast Through Time) // 702.88a: exile it; at your next upkeep you may cast it from exile for free
       const n = move(s, id, 'exile');

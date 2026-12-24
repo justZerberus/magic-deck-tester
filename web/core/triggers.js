@@ -107,6 +107,7 @@ mode('AttackersDeclaredOneTarget', ['AttackingPlayer', 'ValidAttackers', 'Attack
   return att.length ? { Attackers: att, AttackingPlayer: [playerRef(ev.player)], AttackedTarget: [ev.target], Amount: att.length } : null;
 });
 mode('CommitCrime', ['ValidPlayer'], 'CommitCrime', (s, t, ev, ctx) => v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
+mode('Shuffled', ['ValidPlayer', 'ShuffleFromEffect', 'ShuffleBySelfControlled'], 'Shuffled', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (t.ShuffleFromEffect !== 'True' || ev.by != null) && (t.ShuffleBySelfControlled !== 'True' || ev.by === ev.player) ? { Player: [playerRef(ev.player)] } : null)); // 701.24
 mode('BlockersDeclared', [], 'BlockersDeclared', (s, t, ev) => ({ Blockers: ev.blockers, Attackers: ev.attackers })); // 509
 mode('Blocks', ['ValidCard', 'ValidBlocked'], 'Blocks', (s, t, ev, ctx) =>
   v(s, ev.blocker, t.ValidCard, ctx) && v(s, ev.attacker, t.ValidBlocked, ctx) ? { Blocker: [ev.blocker], BlockerLKICopy: [ev.blocker], Attacker: [ev.attacker], Card: [ev.blocker] } : null);
