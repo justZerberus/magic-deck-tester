@@ -52,6 +52,7 @@ export function enterAttacking(s, id, seat, prefer, same = false) {
 const ALONE = 'CARDNAME can only attack alone.', NOT_ALONE_A = ['CARDNAME can\'t attack alone.', 'CARDNAME can\'t attack or block alone.'], NOT_ALONE_B = ['CARDNAME can\'t block alone.', 'CARDNAME can\'t attack or block alone.'];
 const notAlone = (s, id, kws) => kws.some(k => hasKw(ch(s, s.objs[id]), k)); // 506.5: it can't be the only creature declared as an attacker (or blocker)
 support(...[...new Set([...NOT_ALONE_A, ...NOT_ALONE_B])].map(k => `kw:${k}`));
+support('static:IgnoreLandWalk', 'static:IgnoreLandWalk.ValidKeyword', 'static:IgnoreLandWalk.ValidBlocker', ...['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].map(t => `valid:Landwalk:${t}`)); // ValidKeyword$: the keyword, compared as written
 support(`kw:${ALONE}`, 'kw:MustBeBlockedBy', 'kw:MustBeBlockedByAll', "kw:HIDDEN CARDNAME can't attack alone."); // "must be blocked by a … if able": requirements()
 /** 701.15b: a goaded creature attacks a player other than the goading players if able (508.1d: the most requirements). */
 function goadTargets(s, id, targets) {
@@ -197,7 +198,8 @@ export function canBlock(s, b, a) {
   if (protectedFrom(s, ac, { ...bc, ctrl: b.ctrl })) return false;
   if (hasKw(ac, 'Unblockable') || hasKw(ac, "CARDNAME can't be blocked.")) return false;
   const basics = () => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].filter(t => s.battlefield.some(id => s.objs[id].ctrl === a.ctrl && ch(s, s.objs[id]).subtypes.includes(t))); // domain: its controller's basic land types
-  for (const k of ac.keywords.filter(x => x.startsWith('Landwalk:'))) // 702.14c
+  const ignored = activeStatics(s, 'IgnoreLandWalk').filter(({ st, sa }) => !st.ValidBlocker || valid(s, b.id, st.ValidBlocker, sa)).map(({ st }) => st.ValidKeyword || 'Landwalk'); // "can be blocked as though they didn't have swampwalk" (Quagmire)
+  for (const k of ac.keywords.filter(x => x.startsWith('Landwalk:') && !ignored.some(i => i === 'Landwalk' || i === x))) // 702.14c
     for (const w of k === 'Landwalk:YourBasic' ? basics() : [k.split(':')[1]])
       if (s.battlefield.some(id => s.objs[id].ctrl === b.ctrl && valid(s, id, w.includes('.') ? w : `Land.${w}`, { ctrl: b.ctrl, src: b.id, svars: {} }))) return false;
   return true;

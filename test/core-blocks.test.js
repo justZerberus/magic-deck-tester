@@ -13487,3 +13487,12 @@ test('replacement Destroy ValidCard$ Card.EnchantedBy (Crackling Emergence): sac
   assert.equal(s.objs[find(s, 'Crackling Emergence')].zone, 'graveyard');
   assert.ok(ch(s, s.objs[f]).keywords.includes('Indestructible'));
 });
+
+test('static IgnoreLandWalk (Quagmire): creatures with swampwalk can be blocked as though they didn’t have swampwalk', () => {
+  const blockable = extra => {
+    const s = table([{ battlefield: ['Bog Wraith'] }, { battlefield: ['Swamp', 'Grizzly Bears', ...extra] }], { step: 'main1' });
+    return canBlock(s, s.objs[find(s, 'Grizzly Bears')], s.objs[find(s, 'Bog Wraith')]);
+  };
+  assert.equal(blockable([]), false, 'swampwalk');
+  assert.equal(blockable(['Quagmire']), true);
+});
