@@ -11494,3 +11494,28 @@ test('attackedThisCombat GE3 (Kytheon): transforms only if at least two other cr
   assert.equal(run(['Grizzly Bears']), false, 'one other attacker');
   assert.equal(run(['Grizzly Bears', 'Llanowar Elves']), true, 'two other attackers');
 });
+
+test('205.3m: Time Lord is one creature type of two words', () => {
+  const s = table([{ battlefield: ['The Tenth Doctor', 'Grizzly Bears'] }]);
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {}, chain: [] }, doc = find(s, 'The Tenth Doctor');
+  assert.deepEqual(ch(s, s.objs[doc]).subtypes, ['Time Lord', 'Doctor']);
+  assert.equal(valid(s, doc, 'Creature.Time Lord', sa), true);
+  assert.equal(valid(s, find(s, 'Grizzly Bears'), 'Time Lord.YouCtrl', sa), false);
+});
+
+test('Defined LastCastThisTurn (Mana Maze): no spell sharing a color with the last one cast this turn', () => {
+  let s = table([{ battlefield: ['Mana Maze', ...lands('Mountain', 2), 'Forest'], hand: ['Shock', 'Lightning Bolt', 'Giant Growth'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Shock') });
+  for (let i = 0; i < 5 && s.decision; i++) s = answerDefault(s);
+  s = drain(s);
+  const castable = n => legalActions(s, 0).some(a => a.type === 'cast' && a.id === find(s, n));
+  assert.equal(castable('Lightning Bolt'), false, 'red like Shock');
+  assert.equal(castable('Giant Growth'), true, 'green');
+});
+
+test('SharesColorWith ActivationColor (Protective Sphere): only sources of the color of the mana spent', () => {
+  let s = table([{ battlefield: ['Protective Sphere', 'Mountain'] }, { battlefield: ['Grizzly Bears', 'Goblin Piker'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Protective Sphere')));
+  s = drain(s);
+  assert.deepEqual(s.objs[find(s, 'Protective Sphere')].chosen.cards, [find(s, 'Goblin Piker')], 'paid with red: the Goblin is the only choice, not the green Bears');
+});

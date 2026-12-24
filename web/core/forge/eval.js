@@ -323,7 +323,8 @@ function cardProp(s, o, c, sa, p) {
     if (ref === 'MostProminentColor') { // "the most common color among all permanents or a color tied for most common"
       const n = {}; for (const id of s.battlefield) for (const k of ch(s, s.objs[id]).colors) n[k] = (n[k] || 0) + 1;
       const top = Math.max(0, ...Object.values(n)); r = top > 0 && c.colors.some(k => n[k] === top);
-    } else {
+    } else if (ref === 'ActivationColor') r = Object.keys(sa.costMana || {}).some(k => sa.costMana[k] > 0 && c.colors.includes(k)); // "shares a color with the mana spent on this activation cost" (Protective Sphere)
+    else {
       const refs = (ref ? defined(s, sa, ref) : [sa.src]).filter(x => !other || x !== o.id);
       r = refs.map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).colors.some(k => c.colors.includes(k)));
     }
@@ -422,7 +423,7 @@ function playerMatch(s, seat, sa, head, props) {
       if (other == null || !(cmp === 'More' ? stat(seat) >= stat(other) + +least : stat(seat) < stat(other))) return false; // "at least two more lands than you" (Surveyor's Scope)
     }
     else if (pr === 'TriggeredActivator') { if (!(sa.trig?.Activator || []).includes(playerRef(seat))) return false; } // The Lord of Pain
-    else if (pr === 'LostLifeThisTurn') { if (!(p.lostLife > 0)) return false; } // Papalymo Totolymo
+    else if (/^LostLifeThisTurn( (EQ|NE|LT|LE|GT|GE)\d+)?$/.test(pr)) { if (!compare(s, sa, p.lostLife || 0, pr.split(' ')[1] || 'GE1')) return false; } // "each opponent who lost 3 or more life this turn" (Davros) // Papalymo Totolymo
     else if (pr === 'IsCorrupted') { if (!(p.poison >= 3)) return false; } // corrupted (207.2c): three or more poison counters
     else if (pr === 'attackedYouTheirLastTurn') { if (!(p.attackedLast || []).includes(sa.ctrl)) return false; } // Weathered Sentinels (game.js beginTurn)
     else if (pr === 'attackedYouTheirCurrentTurn') { if (s.turn.active !== seat || !(thisTurn(s).attacked || []).some(([, a, d]) => a === seat && d === sa.ctrl)) return false; } // Faramir
@@ -514,6 +515,7 @@ function definedOne(s, sa, d) {
   switch (d) {
     case 'You': return [playerRef(sa.ctrl)];
     case 'OriginalHost': return sa.host != null ? [sa.host] : [];
+    case 'LastCastThisTurn': return (thisTurn(s).cast || []).slice(-1); // "the spell most recently cast this turn" (Mana Maze), read via LKI
     case 'Tapped': return sa.tapped || []; // "each creature tapped this way" (Cryptic Gateway)
     case 'Self': case 'Card.Self': return [sa.src];
     case 'Targeted': return tg.map(r => (isPlayerRef(r) ? r : current(s, r))); // the card where it is now ("exile target creature, then return it")

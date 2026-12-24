@@ -11,6 +11,9 @@ const COLOR_NAMES = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
 
 const db = { scripts: new Map(), tokens: new Map(), scry: {}, defs: new Map(), typeWords: new Set(), creatureTypes: new Set(), landTypes: new Set() };
 
+/** 205.3m: one creature type is two words long: Time Lord. */
+const twoWord = ws => ws.reduce((a, w) => (w === 'Lord' && a.at(-1) === 'Time' ? [...a.slice(0, -1), 'Time Lord'] : [...a, w]), []);
+
 export function loadForge(cardsText, tokensText = '') {
   db.scripts = indexScripts(cardsText);
   db.tokens = indexTokens(tokensText);
@@ -18,7 +21,7 @@ export function loadForge(cardsText, tokensText = '') {
   sortedCreatureTypes = null;
   const other = new Set();
   for (const m of `${cardsText}\n${tokensText}`.matchAll(/^Types:(.*)$/gm)) {
-    const ws = m[1].trim().split(/\s+/), kindred = ws.some(w => w === 'Creature' || w === 'Kindred' || w === 'Tribal');
+    const ws = twoWord(m[1].trim().split(/\s+/)), kindred = ws.some(w => w === 'Creature' || w === 'Kindred' || w === 'Tribal');
     for (const w of ws) {
       db.typeWords.add(w);
       if (CARD_TYPES.has(w) || SUPERTYPES.has(w)) continue;
@@ -78,7 +81,7 @@ export const colorsOf = cost => ['W', 'U', 'B', 'R', 'G'].filter(c => cost.some(
 const num = v => (v == null || v === '' ? null : /^-?\d+$/.test(v) ? +v : v); // "*" and "1+*" stay strings
 
 function faceDef(f, scryFace) {
-  const words = f.types;
+  const words = twoWord(f.types);
   const cost = scryFace?.manaCost ? parseCost(scryFace.manaCost) : f.manaCost == null ? null : forgeCost(f.manaCost);
   const colors = f.colors ? f.colors.map(c => COLOR_NAMES[c]).filter(Boolean) : colorsOf(cost || []);
   return {
