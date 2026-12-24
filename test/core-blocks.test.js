@@ -14774,3 +14774,19 @@ test('PutCounter ChooseDifferent: Grimdancer enters with two different keyword c
   assert.deepEqual(Object.keys(g.counters).filter(k => g.counters[k] > 0).sort(), ['Deathtouch', 'Lifelink']);
   assert.ok(hasKw(ch(s, g), 'Lifelink'));
 });
+
+test('ChangeZone WithTotalPower: Moorland Rescuer returns creatures with total power up to its own', () => {
+  let s = table([{ battlefield: ['Moorland Rescuer'], graveyard: ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves'] }, {}], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears'), hg = find(s, 'Hill Giant');
+  const rescuer = find(s, 'Moorland Rescuer');
+  destroy(s, rescuer);
+  let checked = false;
+  for (let i = 0; i < 20 && (!checked || s.decision || s.stack.length); i++) {
+    const d = s.decision?.ask;
+    if (d?.kind === 'choose' && d.options.includes(gb)) { assert.ok(!d.options.includes(current(s, rescuer)), 'not itself'); assert.throws(() => answer(s, [gb, hg]), /Stärke 4/); checked = true; s = answer(s, [gb, find(s, 'Llanowar Elves')]); }
+    else s = d ? answerDefault(s) : pass(s);
+  }
+  assert.ok(checked);
+  assert.ok(find(s, 'Grizzly Bears', 'battlefield') && find(s, 'Llanowar Elves', 'battlefield'));
+  assert.ok(find(s, 'Hill Giant', 'graveyard'));
+});

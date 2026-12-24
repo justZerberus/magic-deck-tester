@@ -131,7 +131,7 @@ const PROPS = {
   YouDontCtrl: (s, o, c, sa) => o.ctrl !== sa.ctrl,
   OwnerDoesntControl: (s, o) => o.ctrl !== o.owner, // Bronze Bombshell
   FoughtThisTurn: (s, o) => o.fought === s.turn.n,
-  Other: (s, o, c, sa) => o.id !== sa.src,
+  Other: (s, o, c, sa) => o.id !== sa.src && (sa.src == null || current(s, sa.src) !== o.id), // a dies trigger's "other creature cards" (Moorland Rescuer): not the card it became
   otherAbility: (s, o, c, sa) => o.id !== sa.id, // "all other activated and triggered abilities": not the resolving one (Ulalek)
   StrictlyOther: (s, o, c, sa) => o.id !== sa.src, // ids change with zones (400.7), so "other" never matches an older self
   Above: (s, o, c, sa) => { const g = o.zone === 'graveyard' ? s.players[o.owner].graveyard : []; return g.includes(sa.src) && g.indexOf(o.id) > g.indexOf(sa.src); }, // "above this card in your graveyard" (Ashen Ghoul): later cards are on top
