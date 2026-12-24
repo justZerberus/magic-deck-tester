@@ -254,9 +254,12 @@ effect('ChooseCard', ['ChoiceTitleAppend', 'EachBasicType', 'Secretly', 'Control
     const each = p.EachBasicType === 'True' ? 'Card.Plains & Card.Island & Card.Swamp & Card.Mountain & Card.Forest' : p.ChooseEach; // "a land of each basic land type" (Global Ruin)
     if (each) { // "a permanent of each permanent type": one choice per type, one permanent may count for several (Liliana, Dreadhorde General)
       const kinds = each.split('&').map(k => k.trim());
-      if (kinds.includes('Party')) throw new Error('ChooseEach Party nicht unterstützt');
       pick = [];
-      for (const k of kinds) {
+      if (kinds.includes('Party')) for (const role of ['Cleric', 'Rogue', 'Warrior', 'Wizard']) { // 700.8: up to one each, a creature fills one role only (Stick Together)
+        const of = opts.filter(id => !pick.includes(id) && hasSubtype(ch(s, s.objs[id]), role));
+        if (of.length) pick.push(...ask(s, { seat, kind: 'choose', prompt: `Party wählen: ${role}`, options: of, min: 0, max: 1, default: of.slice(0, 1) }));
+      }
+      else for (const k of kinds) {
         const of = opts.filter(id => valid(s, id, k, sa));
         if (of.length) pick.push(...ask(s, { seat, kind: 'choose', prompt: `${p.ChoiceTitle || 'Wähle'}: ${k.replace(/^Card\./, '')}`, options: of, min: 1, max: 1, default: of.slice(0, 1) }));
       }

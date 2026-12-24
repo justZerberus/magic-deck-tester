@@ -14014,3 +14014,11 @@ test('DraftNotesHighest: without a draft nothing was noted (Lurking Automaton en
   assert.equal(s.objs[find(s, 'Lurking Automaton')].zone, 'graveyard');
   assert.ok(!s.log.some(l => /Nicht automatisch/.test(l)));
 });
+
+test('ChooseEach Party: Stick Together keeps up to one each of Cleric, Rogue, Warrior and Wizard', () => {
+  let s = table([{ hand: ['Stick Together'], battlefield: ['Changeling Outcast', 'Elite Vanguard', 'Prodigal Sorcerer', 'Grizzly Bears', ...lands('Plains', 5)] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = drain(s);
+  const alive = n => s.objs[find(s, n)].zone === 'battlefield';
+  assert.deepEqual(['Changeling Outcast', 'Prodigal Sorcerer', 'Grizzly Bears'].map(alive), [true, true, false], 'the changeling is the Cleric, the Sorcerer the Wizard; the Bears go');
+});
