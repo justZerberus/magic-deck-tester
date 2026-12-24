@@ -33,14 +33,15 @@ export function shuffleLibrary(s, seat) { rngShuffle(s, s.players[seat].library)
 /** 119.7–119.8: "your life total can't change", "… can't gain/lose life" (statics.js). */
 const lifeLocked = (s, seat, dir) => !!zoneHooks.lifeLocked?.(s, seat, dir);
 
-export function gainLife(s, seat, n) {
+/** source: what causes the gain (an effect's source, a lifelink source), when known. */
+export function gainLife(s, seat, n, source = null) {
   if (n <= 0 || s.players[seat].lost || lifeLocked(s, seat, 'gain')) return 0;
   n = zoneHooks.lifeChanging?.(s, seat, n, 'GainLife') ?? n; // 614.1: "you gain twice that much life instead"
   if (n <= 0) return 0;
   s.players[seat].life += n;
   const first = !s.players[seat].gained; // "for the first time each turn"
   s.players[seat].gained = (s.players[seat].gained || 0) + n;
-  s.events.push({ type: 'LifeGained', player: seat, amount: n, first });
+  s.events.push({ type: 'LifeGained', player: seat, amount: n, first, source, spell: source != null && s.objs[source]?.zone === 'stack' }); // spell: "a … spell causes you to gain life" (Firesong and Sunspeaker)
   log(s, `${s.players[seat].name} erhält ${n} Leben`);
   return n;
 }
@@ -108,9 +109,9 @@ export function dealDamages(s, list) {
   for (const d of ds) {
     if (!(d.n > 0)) continue;
     d.dealt = dealOne(s, d);
-    if (d.dealt && lifelinked.has(d.src)) { const c = obj(s, d.src).ctrl; lifelink.set(c, (lifelink.get(c) || 0) + d.dealt); }
+    if (d.dealt && lifelinked.has(d.src)) { const k = `${obj(s, d.src).ctrl}:${d.src}`; lifelink.set(k, (lifelink.get(k) || 0) + d.dealt); } // 119.9: one life gain event per source
   }
-  for (const [seat, n] of lifelink) gainLife(s, seat, n); // 702.15b
+  for (const [k, n] of lifelink) { const [seat, src] = k.split(':').map(Number); gainLife(s, seat, n, src); } // 702.15b
   const done = ds.filter(d => d.dealt > 0).map(d => ({ source: d.src, target: d.target, amount: d.dealt, combat: !!d.combat }));
   if (s.turn) (thisTurn(s).damage ||= []).push(...done.map(d => [d.source, d.target, d.combat, d.amount])); // "was dealt damage this turn", "damaged by"
   for (const d of done) if (d.amount > 0 && s.objs[d.source]) s.objs[d.source].dealtDamage = true; // "hasn't dealt damage yet" (Karakyk Guardian)

@@ -20,7 +20,7 @@ effect('Draw', ['NumCards', 'Defined', 'Upto', 'RememberDrawn', 'Reveal'], (s, s
 
 effect('GainLife', ['LifeAmount', 'Defined'], (s, sa, p) => {
   const n = amount(s, sa, p.LifeAmount);
-  for (const seat of affectedPlayers(s, sa, p)) gainLife(s, seat, n);
+  for (const seat of affectedPlayers(s, sa, p)) gainLife(s, seat, n, sa.src);
 });
 
 effect('LoseLife', ['LifeAmount', 'Defined', 'NumCards'], (s, sa, p) => { // NumCards$: a stray parameter in one script (Baba Lysaga), Forge ignores it too

@@ -13073,3 +13073,15 @@ test('static BlockTapped (Masako the Humorless): your tapped creatures can block
   assert.equal(s.players[0].life, 40, 'blocked');
   assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
 });
+
+test('trigger LifeGained ValidSource$/Spell$ (Firesong and Sunspeaker): a white instant that gains life triggers 3 damage; lifelink of a red spell is a gain from that spell (119.9)', () => {
+  let s = table([{ hand: ['Lightning Helix'], battlefield: ['Firesong and Sunspeaker', 'Mountain', 'Plains'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Lightning Helix') });
+  for (let i = 0; i < 16 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : /target|Ziel/.test(q.prompt) ? answer(s, ['p1']) : answerDefault(s);
+  }
+  assert.equal(s.log.filter(l => l === 'Auslöser: Firesong and Sunspeaker').length, 2, 'its own life gain and the lifelink gain');
+  assert.equal(s.players[1].life, 40 - 3 - 3 - 3);
+  assert.equal(s.players[0].life, 46);
+});

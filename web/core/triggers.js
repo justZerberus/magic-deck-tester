@@ -263,7 +263,8 @@ mode('Scry', ['ValidPlayer', 'ToBottom'], 'Scry', (s, t, ev, ctx) => (v(s, playe
 mode('FacesDilemma', ['ValidPlayer'], 'FacesDilemma', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
 mode('Proliferate', ['ValidPlayer'], 'Proliferate', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
 mode('Surveil', ['ValidPlayer'], 'Surveil', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], Amount: ev.amount } : null));
-mode('LifeGained', ['ValidPlayer', 'FirstTime'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.FirstTime || ev.first) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
+mode('LifeGained', ['ValidPlayer', 'FirstTime', 'ValidSource', 'Spell'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.FirstTime || ev.first)
+  && (!t.ValidSource || (ev.source != null && v(s, ev.source, t.ValidSource, ctx))) && (t.Spell !== 'True' || ev.spell) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
 mode('LosesGame', ['ValidPlayer'], 'LosesGame', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, { ...ctx, lookBack: true }) ? { Player: [playerRef(ev.player)] } : null));
 mode('PayLife', ['ValidPlayer'], 'PayLife', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null)); // 119.4
 mode('LifeLost', ['ValidPlayer', 'FirstTime'], 'LifeLost', (s, t, ev, ctx) => ((!t.FirstTime || ev.first) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
