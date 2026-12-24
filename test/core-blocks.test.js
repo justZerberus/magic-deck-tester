@@ -13689,3 +13689,14 @@ test('Aegar, the Freezing Flame (DamagedBy a list of sources): your spell deals 
   s = resolve(answer(s, [le]));
   assert.equal(s.players[0].hand.length, 1, 'drew a card');
 });
+
+test('replacement AddCounter ValidCause$ Triggered.Modular (Zabaz): a modular trigger puts one more +1/+1 counter, other effects don’t', () => {
+  let s = table([{ battlefield: ['Zabaz, the Glimmerwasp', 'Arcbound Worker', 'Ornithopter'] }, {}], { step: 'main1' });
+  const orn = find(s, 'Ornithopter');
+  for (const n of ['Zabaz, the Glimmerwasp', 'Arcbound Worker']) s.objs[find(s, n)].counters = { P1P1: 1 }; // modular 1: they enter with a counter
+  destroy(s, find(s, 'Arcbound Worker'));
+  for (let i = 0; i < 12 && (s.decision || !s.objs[orn]?.counters?.P1P1); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : s.decision.ask.options?.includes?.(orn) ? answer(s, [orn]) : answerDefault(s)) : pass(s);
+  assert.equal(s.objs[orn].counters.P1P1, 2, 'modular 1, plus one');
+  addCounters(s, orn, 'P1P1', 1);
+  assert.equal(s.objs[orn].counters.P1P1, 3, 'not a modular trigger: no extra');
+});

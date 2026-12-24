@@ -267,6 +267,7 @@ hooks.addingCounters = (s, ref, kind, n, opts) => (cantPutCounter(s, ref, kind) 
     if (r.ValidCard && (isPlayerRef(ref) || !valid(s, ref, r.ValidCard, sa))) return false;
     if (r.ValidPlayer && (!isPlayerRef(ref) || !valid(s, ref, r.ValidPlayer, sa))) return false;
     if (r.ValidSource && !valid(s, playerRef(d.by), r.ValidSource, sa)) return false; // "if you would put …", "if an opponent would put …"
+    if (r.ValidCause && !(s.cause != null && s.objs[s.cause] && valid(s, s.cause, r.ValidCause, sa))) return false; // the resolving spell or ability (Zabaz: a modular trigger)
     return (!r.ValidObject || valid(s, ref, r.ValidObject, sa)) && conditionsHold(s, sa, r);
   };
   while (d.n > 0) {
@@ -515,7 +516,7 @@ support('kw:ETBReplacement', ...['ExcludeDestination', 'ValidCard', 'ValidLKI', 
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget', 'PlayerTurn'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary', 'ReplaceWith'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'Condition'].map(c => `repl:*.${c}`),
-  'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional', 'ValidSource'].map(p => `repl:AddCounter.${p}`),
+  'repl:AddCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'ValidPlayer', 'ValidObject', 'ReplaceWith', 'EffectOnly', 'Optional', 'ValidSource', 'ValidCause'].map(p => `repl:AddCounter.${p}`),
   'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'PlayerTurn', 'ReplaceWith', 'EffectOnly', 'Optional', 'Layer'].map(p => `repl:CreateToken.${p}`),
   'repl:Draw', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Optional', 'NotFirstCardInDrawStep', 'Prevent', 'ActivePhases', 'PlayerTurn', 'FirstExtraCardDrawnThisTurn'].map(p => `repl:Draw.${p}`), 'kw:Dredge',
   'repl:DrawCards', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Number'].map(p => `repl:DrawCards.${p}`),

@@ -217,7 +217,8 @@ const PROPS = {
   wasDealtDamageByThisGame: (s, o, c, sa) => (obj(s, sa.src)?.dealtTo || []).includes(String(o.id)), // "each planeswalker it has dealt damage to this game" (The Fallen)
   webSlinged: (s, o) => !!o.webSlinged || o.alt === 'Web-slinging', // 702.188
   wasDealtExcessDamageThisTurn: (s, o) => (thisTurn(s).excess?.[o.id] || 0) > 0, // 120.10
-  Modal: (s, o) => Array.isArray(o.modes), // 700.2: a spell whose modes were chosen (Riku of Many Paths)
+  Modal: (s, o) => Array.isArray(o.modes),
+  Modular: (s, o) => !!o.trigger && o.ab === 'ModularMove', // "a modular triggered ability" (Zabaz; keywords.js names it ModularMove) // 700.2: a spell whose modes were chosen (Riku of Many Paths)
   sneaked: (s, o) => !!o.sneaked || (o.zone === 'stack' && o.alt === 'Sneak'), // 702.190
   evoked: (s, o) => !!o.evoked, echoDue: (s, o) => !!o.echoDue, // keywords.js
   wasDealtDamageThisTurn: (s, o) => damageTo(s, o.id).length > 0,
