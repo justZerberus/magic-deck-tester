@@ -13373,3 +13373,15 @@ test('valid TriggeredCrew (Mindlink Mech): crewed for the first time, it becomes
   assert.equal(ch(s, s.objs[mech]).name, 'Hill Giant');
   assert.deepEqual([ch(s, s.objs[mech]).p, ch(s, s.objs[mech]).t], [4, 3]);
 });
+
+test('valid CanEnchantRemembered (Sovereigns of Lost Alara): a creature attacking alone fetches an Aura that could enchant it, attached to it', () => {
+  let s = table([{ battlefield: ['Sovereigns of Lost Alara', 'Grizzly Bears'], library: ['Pacifism', 'Island', 'Forest'] }, {}], { step: 'main1' });
+  const b = find(s, 'Grizzly Bears');
+  s.objs[b].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: b, target: 'p1' }]);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const aura = find(s, 'Pacifism');
+  assert.equal(s.objs[aura].zone, 'battlefield');
+  assert.equal(s.objs[aura].attachedTo, b);
+});
