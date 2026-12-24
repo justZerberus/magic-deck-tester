@@ -454,9 +454,9 @@ effect('Vote', ['Secretly', 'Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'V
   else if (choices) for (const c of most) execute(s, sa, nodes(sa.face, c));
 });
 
-effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random', 'ChooseAnyNumber', 'Secretly', 'Highest', 'NotLowest'], (s, sa, p) => { // ChooseAnyNumber$: 0 or more, like no Max$
+effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random', 'ChooseAnyNumber', 'Secretly', 'Highest', 'NotLowest', 'Notify'], (s, sa, p) => { // ChooseAnyNumber$: 0 or more, like no Max$
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
-  const min = amount(s, sa, p.Min ?? 0), max = p.Max != null ? Math.max(min, amount(s, sa, p.Max)) : min + 20; // no Max$: "a number greater than 0"
+  const min = amount(s, sa, p.Min ?? 0), max = p.Max != null ? Math.max(min, amount(s, sa, p.Max)) : min + Math.max(20, s.battlefield.length, s.players[seat].life); // no Max$: "a number"; shortcut: capped at what can matter (permanents, life)
   if (p.Secretly === 'True') { // "each player secretly chooses a number, then all reveal them" (Wheel of Misfortune): nothing is logged before all have chosen
     const seats = affectedPlayers(s, sa, p), nums = seats.map(x => ask(s, { seat: x, kind: 'number', prompt: 'Zahl geheim wählen', min, max, default: min }));
     log(s, `Aufgedeckt: ${seats.map((x, i) => `${s.players[x].name} ${nums[i]}`).join(', ')}`);
@@ -466,7 +466,9 @@ effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random', 'ChooseAnyNumber', 'S
     run(p.NotLowest, seats.filter((x, i) => nums[i] !== lo), lo);
     return;
   }
-  const n = p.Random === 'True' ? min + int(s, max - min + 1) : ask(s, { seat, kind: 'number', prompt: 'Zahl wählen', min, max, default: p.Max != null && !/Life/.test(p.Max) ? max : min }); // Max$ LifeTotal: the life to pay, not all of it by default (Plague of Vermin)
+  const n = p.Random === 'True' ? min + int(s, max - min + 1) : ask(s, { seat, kind: 'number', prompt: 'Zahl wählen', min, max,
+    default: p.AILogic === 'Damnation' ? Math.max(min, Math.min(s.battlefield.filter(id => s.objs[id].ctrl === seat).length, s.players[seat].life - 1)) // keep all permanents, survive the life loss (Choice of Damnations)
+      : p.Max != null && !/Life/.test(p.Max) ? max : min }); // Max$ LifeTotal: the life to pay, not all of it by default (Plague of Vermin)
   if (p.Random === 'True') log(s, `Zufällig gewählt: ${n}`);
   setChosen(s, sa, 'number', sa.chosenNumber = n); // "cmcEQChosen"
 });

@@ -13190,3 +13190,18 @@ test('trigger BecomeMonarch BeginTurn$ You (Knights of the Black Rose): drain 2 
   becomeMonarch(s, 0); s = drain(s); becomeMonarch(s, 1); s = drain(s);
   assert.deepEqual(s.players.map(p => p.life), [42, 38], 'not the monarch as the turn began');
 });
+
+test('ChooseNumber Notify$ (Choice of Damnations): the target opponent chooses a number; lose that much life or sacrifice all but that many permanents', () => {
+  const go = (n, mode) => {
+    let s = table([{ hand: ['Choice of Damnations'], battlefield: lands('Swamp', 6) }, { battlefield: ['Grizzly Bears', 'Hill Giant', 'Forest'] }], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Choice of Damnations') });
+    for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) {
+      const q = s.decision?.ask;
+      if (q?.kind === 'number') { assert.equal(q.default, 3, 'keeps all three permanents by default'); s = answer(s, n); continue; }
+      s = !q ? pass(s) : q.kind === 'mode' ? answer(s, [q.options[mode].i]) : answerDefault(s);
+    }
+    return [s.players[1].life, s.battlefield.filter(id => s.objs[id].ctrl === 1).length];
+  };
+  assert.deepEqual(go(1, 1), [40, 1], 'sacrifices all but one');
+  assert.deepEqual(go(5, 0), [35, 3], 'loses 5 life');
+});
