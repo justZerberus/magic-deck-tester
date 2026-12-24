@@ -946,7 +946,7 @@ effect('ControlSpell', ['Remember', 'Defined', 'Mode', 'NewController'], (s, sa,
  * 115.7: choose new targets for a spell or ability on the stack; the player of this effect chooses, the old targets are preselected.
  * shortcut: "change the target" (without Optional$) may also keep it (115.7a wants a different one if possible); upgrade with a validate
  */
-effect('ChangeTargets', ['RandomTarget', 'RandomTargetRestriction', 'Chooser', 'Defined', 'Optional', 'TargetType', 'DefinedMagnet', 'ChangeSingleTarget'], (s, sa, p) => {
+effect('ChangeTargets', ['TargetRestriction', 'RandomTarget', 'RandomTargetRestriction', 'Chooser', 'Defined', 'Optional', 'TargetType', 'DefinedMagnet', 'ChangeSingleTarget'], (s, sa, p) => {
   const who = (p.Chooser && defined(s, sa, p.Chooser).filter(isPlayerRef).map(seatOf)[0]) ?? sa.ctrl; // "the spell's controller may choose new targets" (Sudden Substitution)
   for (const id of stackTargets(s, sa, p)) {
     const o = s.objs[id];
@@ -956,7 +956,8 @@ effect('ChangeTargets', ['RandomTarget', 'RandomTargetRestriction', 'Chooser', '
     if (p.Optional === 'True' && !ask(s, { seat: who, kind: 'yesno', prompt: `Neue Ziele für ${o.ability ? o.name : ch(s, o).name} wählen?`, default: true })) continue;
     const osa = runtime(s, o), keep = o.targets;
     osa.targets = {};
-    try { chooseTargets(s, osa, treeOf(o), who, null, keep); o.targets = osa.targets; } catch (e) { if (!(e instanceof Illegal) || e instanceof BadAnswer) throw e; }
+    const only = p.TargetRestriction && (r => p.TargetRestriction.split(',').some(v => valid(s, r, v.trim(), sa))); // "the new target must be a player" (Rebound)
+    try { chooseTargets(s, osa, treeOf(o), who, null, keep, false, only); o.targets = osa.targets; } catch (e) { if (!(e instanceof Illegal) || e instanceof BadAnswer) throw e; }
   }
 });
 

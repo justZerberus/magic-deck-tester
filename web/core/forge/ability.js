@@ -169,13 +169,13 @@ export function overloadTargets(s, sa, tree) {
 /** 601.2c: choose targets for every node of the tree that targets. Throws Illegal if a required target is missing. */
 /** payable(targets): false if the cost could not be paid with these targets (601.2f reductions that depend on them). */
 /** keep: earlier targets by ability key, preselected if still possible (707.10c: a copy may keep any of its targets). */
-export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, optional = false) {
+export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, optional = false, only = null) { // only: a filter on the new targets (ChangeTargets TargetRestriction$)
   for (const { key, p } of tree) {
     if (!p.ValidTgts) continue;
     const may = optional && !Object.keys(sa.targets).length; // "you may … target …": no target chosen = declined (stackTrigger)
     sa.chain.push(key);
     const chooser = p.TargetingPlayer ? defined(s, sa, p.TargetingPlayer).filter(isPlayerRef).map(seatOf)[0] ?? seat : seat; // "that player chooses target …" (Oath of Druids, The Abyss); shortcut: "an opponent" is the first one, upgrade when the controller should name them
-    const opts = targetOptions(s, sa, p).filter(r => p.TargetingPlayerControls !== 'True' || s.objs[r]?.ctrl === chooser); // "target creature of an opponent's choice they control" (Arena)
+    const opts = targetOptions(s, sa, p).filter(r => (p.TargetingPlayerControls !== 'True' || s.objs[r]?.ctrl === chooser) && (!only || only(r))); // "target creature of an opponent's choice they control" (Arena)
     const total = p.DividedAsYouChoose != null ? amount(s, sa, p.DividedAsYouChoose) : Infinity; // 601.2d: at least one to each target
     const min = p.TargetMin != null ? amount(s, sa, p.TargetMin) : 1, max = Math.max(min, Math.min(total, p.TargetMax != null ? amount(s, sa, p.TargetMax) : 1));
     const used = p.TargetUnique ? Object.values(sa.targets).flat().map(String) : [];

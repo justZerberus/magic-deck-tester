@@ -11848,3 +11848,14 @@ test('RestrictValid$ CumulativeUpkeep (Adarkar Unicorn): its mana pays cumulativ
   s = table([{ battlefield: ['Adarkar Unicorn'], hand: ['Opt'] }, {}], { step: 'main1' });
   assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'), 'its mana can\u2019t cast Opt');
 });
+
+test('ChangeTargets TargetRestriction$ Player (Rebound): the new target must be a player', () => {
+  let s = table([{ hand: ['Rebound'], battlefield: ['Island', 'Island', 'Grizzly Bears'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain'] }], { active: 1 });
+  s.turn.priority = 1;
+  s = pass(answer(act(s, 1, { type: 'cast', id: find(s, 'Lightning Bolt') }), ['p0']));
+  s = passRound(act(s, 0, { type: 'cast', id: find(s, 'Rebound') }));
+  assert.equal(s.decision?.ask.kind, 'choose');
+  assert.ok(!s.decision.ask.options.includes(find(s, 'Grizzly Bears')) && s.decision.ask.options.includes('p1'), 'players only');
+  s = drain(answer(s, ['p1']));
+  assert.deepEqual(s.players.map(p => p.life), [40, 37]);
+});
