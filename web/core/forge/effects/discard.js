@@ -1,10 +1,10 @@
 // Discard (701.9).
 import { effect, affectedPlayers, affectedObjects } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
-import { discard, draw, addCounters, playerRef, createTokens } from '../../ops.js';
+import { discard, draw, addCounters, playerRef, createTokens, sacrifice } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { int } from '../../rng.js';
-import { ch } from '../../state.js';
+import { ch, living } from '../../state.js';
 import { hooks as zoneHooks } from '../../zones.js';
 
 const cheapest = (s, ids, n) => [...ids].sort((a, b) => ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc).slice(0, n);
@@ -75,4 +75,13 @@ effect('Learn', [], (s, sa) => {
   if (id == null) return;
   discard(s, id);
   draw(s, sa.ctrl, 1);
+});
+
+// "each player chooses as many lands they control as the player who controls the fewest, then sacrifices the rest"; Zone$ Hand: discards (Balance, Restore Balance)
+effect('Balance', ['Valid', 'Zone'], (s, sa, p) => {
+  const hand = p.Zone === 'Hand', seats = living(s);
+  const own = seat => (hand ? [...s.players[seat].hand] : s.battlefield.filter(id => s.objs[id].ctrl === seat && valid(s, id, p.Valid || 'Permanent', sa)));
+  const keep = Math.min(...seats.map(seat => own(seat).length));
+  const gone = seats.flatMap(seat => { const ids = own(seat), n = ids.length - keep; return n > 0 ? ask(s, { seat, kind: 'choose', prompt: hand ? `${n} Karte(n) abwerfen` : `${n} opfern`, options: ids, min: n, max: n, default: cheapest(s, ids, n) }) : []; });
+  for (const id of gone) if (hand) discard(s, id); else sacrifice(s, id); // all at once, after every choice
 });

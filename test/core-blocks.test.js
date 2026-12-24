@@ -14565,3 +14565,12 @@ test('cost XMin4 (Ore-Rich Stalactite: craft with four or more red instant and/o
   assert.equal(min, 4);
   assert.equal(s.exile.length, 5, 'X = 5 cards exiled');
 });
+
+test('Balance: Balancing Act leaves each player as many permanents and cards in hand as the one with the fewest', () => {
+  let s = table([{ hand: ['Balancing Act', 'Island', 'Forest'], battlefield: [...lands('Plains', 4), 'Grizzly Bears'] }, { hand: ['Swamp'], battlefield: ['Mountain', 'Mountain', 'Hill Giant'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 0).length, 3, 'P1 sacrifices down to 3 permanents');
+  assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 1).length, 3);
+  assert.deepEqual(s.players.map(p => p.hand.length), [1, 1], 'hands down to the smallest');
+});
