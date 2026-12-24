@@ -200,7 +200,7 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
             : p.MaxTotalTargetPower != null && v.reduce((n, r) => n + (ch(s, s.objs[r]).p || 0), 0) > amount(s, sa, p.MaxTotalTargetPower) ? `Zusammen höchstens Stärke ${amount(s, sa, p.MaxTotalTargetPower)}` : null); // "with total mana value X or less", "total power 10 or less" (Nethroi)
     // "an opponent must choose at least one Flagbearer as a target if able" (Standard Bearer); shortcut: required in the first target slot that can take one, ValidSA$ read as "spells and activated abilities of an opponent"
     const flags = sa.trig || Object.values(sa.targets).flat().some(r => flagOf(s, sa, r)) ? [] : free.filter(r => flagOf(s, sa, r));
-    const together = v => (flags.length && !v.some(r => flags.includes(r)) ? 'Mindestens ein Fahnenträger muss Ziel sein' : apart(v));
+    const together = v => (flags.length && v.length && !v.some(r => flags.includes(r)) ? 'Mindestens ein Fahnenträger muss Ziel sein' : apart(v)); // none at all: "up to one" or declining a "may"
     const fit = v => { // a valid default: as many targets as v, filled up from the other options
       if (flags.length && !v.some(r => flags.includes(r))) v = [flags[0], ...v.slice(0, Math.max(0, v.length - 1))];
       if (!together(v)) return v;
