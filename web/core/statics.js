@@ -2,7 +2,7 @@
 // ch() in state.js calls applyLayers for objects on the battlefield.
 import { layers, ch, thisTurn, is, sick, hasKw, seatInDirection } from './state.js';
 import { def, isLandType, creatureTypes } from './db.js';
-import { amount, valid, defined, conditionsHold, chosenOf, ZONES, isCasting } from './forge/eval.js';
+import { amount, valid, defined, conditionsHold, chosenOf, ZONES, isCasting, castFaceDown } from './forge/eval.js';
 import { runtime } from './forge/ability.js';
 import { svarParams } from './forge/parse.js';
 import { move, obj, hooks as zoneHooks } from './zones.js';
@@ -441,7 +441,7 @@ export function colorReduction(s, seat, id) {
 /** "each spell that would cost less than three mana to cast costs three mana to cast" (Trinisphere, SetCost RaiseTo$): the least total mana, or 0. */
 export const costFloor = (s, seat, id) => Math.max(0, ...statics(s, 'SetCost', id).filter(({ st, sa }) => st.RaiseTo === 'True' && costApplies(s, seat, id, st, sa, true, {}, null)).map(({ sa, st }) => amount(s, sa, st.Amount ?? 0)));
 support('static:SetCost', ...['ValidCard', 'Type', 'Amount', 'RaiseTo'].map(p => `static:SetCost.${p}`));
-support('static:RaiseCost.Amount', 'static:ReduceCost.Color', 'static:ReduceCost.IgnoreGeneric', 'valid:Static', 'valid:Plotting', 'valid:Unlock'); // ValidSpell$ Static.Plotting: read in costApplies, never by valid()
+support('valid:isCastFaceDown', 'static:RaiseCost.Amount', 'static:ReduceCost.Color', 'static:ReduceCost.IgnoreGeneric', 'valid:Static', 'valid:Plotting', 'valid:Unlock'); // ValidSpell$ Static.Plotting: read in costApplies, never by valid()
 
 /** 601.2f: additional costs other than generic mana from RaiseCost statics (Cost$ PayLife<3>, Cost$ B …), as cost strings; only once targets are known. */
 /** "PayLife<X>" with X a count the game knows (Liesa: Count$CommanderCastFromCommandZone), not a value announced while casting. */
@@ -456,6 +456,7 @@ export const extraCosts = (s, seat, id, { spell, params = {}, targets }) =>
 function costApplies(s, seat, id, st, sa, spell, params, targets) {
   const forSpells = st.ValidSpell ? /^Spell/.test(st.ValidSpell) : !st.Type || st.Type === 'Spell', vs = st.ValidSpell;
   if (spell !== forSpells) return false;
+  if (vs === 'Spell.isCastFaceDown' && !s.objs[id]?.hidden && !castFaceDown(id)) return false; // "face-down creature spells you cast" (Dream Chisel)
   if ((params.Static || vs?.startsWith('Static.')) && vs !== `Static.${params.Static}`) return false; // special actions: "plotting cards costs {2} less", "unlock costs"
   if (!spell && vs && !(['Activated', 'Activated.!ManaAbility'].includes(vs) || vs === `Static.${params.Static}` || (vs === 'Activated.Equip' && params.Equip) || (vs === 'Activated.Loyalty' && params.Planeswalker))) return false;
   try {

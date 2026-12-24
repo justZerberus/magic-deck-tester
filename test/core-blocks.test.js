@@ -11355,3 +11355,26 @@ test('ChooseCard ControlAndNot + Secretly (Call to the Void); ChooseType Secretl
   assert.ok(t.objs[k].chosen?.type, 'a type was chosen');
   assert.ok(!(t.log || []).some(l => l.endsWith(`wählt ${t.objs[k].chosen.type}`)), 'not shown in the log');
 });
+
+test('TargetsWithSharedCardType (Daring Thief): only a permanent that shares a card type with the first target', () => {
+  let s = table([{ battlefield: ['Daring Thief', 'Grizzly Bears'] }, { battlefield: ['Sol Ring', 'Hill Giant'] }], { active: 1, step: 'end' });
+  s.objs[find(s, 'Daring Thief')].tapped = true;
+  const asked = [];
+  for (let i = 0; i < 40 && !(s.turn.active === 0 && s.turn.step === 'main1'); i++) {
+    if (s.decision) { if (s.decision.ask.prompt?.includes('shares a card type')) asked.push(s.decision.ask.options); s = s.decision.ask.prompt?.includes('nonland permanent you control') ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s); } else s = pass(s);
+  }
+  assert.equal(asked.length, 0, 'only the Hill Giant qualifies: no choice');
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].ctrl, 1, 'exchanged');
+  assert.equal(s.objs[find(s, 'Hill Giant')].ctrl, 0, 'with the creature, not the artifact');
+});
+
+test('ReduceCost ValidSpell Spell.isCastFaceDown (Dream Chisel): a face-down spell costs {1} less', () => {
+  let s = table([{ hand: ['Grim Haruspex'], battlefield: ['Dream Chisel', ...lands('Swamp', 3)] }, {}], { step: 'main1' });
+  const morph = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Morph');
+  assert.ok(morph, 'face-down cast offered');
+  s = act(s, 0, morph);
+  for (let i = 0; i < 10 && s.decision; i++) s = answerDefault(s);
+  assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 2, 'two lands for {2}');
+  const t = table([{ hand: ['Grim Haruspex'], battlefield: ['Dream Chisel', ...lands('Swamp', 2)] }, {}], { step: 'main1' });
+  assert.ok(legalActions(t, 0).some(a => a.type === 'cast' && a.alt === 'Morph'), 'offered with two lands');
+});

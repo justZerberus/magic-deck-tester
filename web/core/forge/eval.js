@@ -223,7 +223,8 @@ const castInfo = o => o.cast ?? (o.zone === 'stack' && !o.ability && !o.copy && 
 /** 601.2f: the total cost is determined with the spell already on the stack; game.js finds it before moving the card, as this spell would be ("spells you cast from exile cost less"). */
 let casting = null;
 export const isCasting = id => casting?.id === id;
-export function asCast(id, by, fn) { const was = casting; casting = { id, by }; try { return fn(); } finally { casting = was; } }
+export function asCast(id, by, fn, faceDown = false) { const was = casting; casting = { id, by, faceDown }; try { return fn(); } finally { casting = was; } }
+export const castFaceDown = id => casting?.id === id && casting.faceDown; // the cost of a face-down cast is counted from the hand (Dream Chisel)
 for (const z of ['', 'Hand', 'Graveyard', 'Exile', 'Library', 'Command']) for (const w of z ? ['', 'Your', 'Their'] : ['']) for (const b of ['', 'ByYou']) {
   PROPS[`wasCast${z && `From${w}${z}`}${b}`] = (s, o, c, sa) => {
     const k = castInfo(o);
