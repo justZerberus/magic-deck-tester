@@ -12207,3 +12207,13 @@ test('TwoPiles DefinedPiles$ (Hostile Negotiations): two face-down piles of thre
   assert.equal(p.graveyard.length, 4, 'the other pile and the spell');
   assert.equal(p.life, 37);
 });
+
+test('DigMultiple ChangeLater$/ImprintRest$ (Green Sun\u2019s Twilight): a creature and a land to hand, the rest to the bottom', () => {
+  let s = table([{ hand: ["Green Sun's Twilight"], battlefield: lands('Forest', 3), library: ['Grizzly Bears', 'Island', 'Shock', 'Hill Giant', 'Plains'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, "Green Sun's Twilight"), x: 2 });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const p = s.players[0], names = ids => ids.map(id => ch(s, s.objs[id]).name).sort().join(',');
+  assert.equal(names(p.hand), 'Grizzly Bears,Island');
+  assert.equal(names(p.library.slice(0, 2)), 'Hill Giant,Plains');
+  assert.equal(ch(s, s.objs[p.library.at(-1)]).name, 'Shock');
+});

@@ -65,7 +65,7 @@ function chooserOf(s, sa, p) {
 effect('Dig', ['ImprintRevealed', 'WithCounters', 'Choser', 'SetChosenPlayer', 'ExileWithCounters', 'DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
   'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'DestZone2Optional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed', 'WithTotalCMC', 'GainControl', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness'], (s, sa, p) => dig(s, sa, p));
 /** "You may put a creature card and/or a land card from among them into your hand": at most one card for each ChangeValid$ part; each player picks their own. */
-effect('DigMultiple', ['DigNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Reveal', 'Defined', 'Optional', 'RestRandomOrder', 'SourceZone'], (s, sa, p) => dig(s, sa, p, true));
+effect('DigMultiple', ['DigNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Reveal', 'Defined', 'Optional', 'RestRandomOrder', 'SourceZone', 'ChangeLater', 'RememberChanged', 'ImprintRest'], (s, sa, p) => dig(s, sa, p, true));
 const assignable = (s, sa, ids, parts) => !ids.length || parts.some((v, i) => valid(s, ids[0], v, sa) && assignable(s, sa, ids.slice(1), parts.filter((_, j) => j !== i)));
 
 function dig(s, sa, p, multi = false) {
@@ -87,6 +87,11 @@ function dig(s, sa, p, multi = false) {
       : p.ChangeNum === 'All' ? (p.Optional === 'True' && ok.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, ok)}: ${p.OptionalAbilityPrompt || 'nehmen?'}`, default: true }) ? [] : ok) : ask(s, { seat: chooser, kind: 'choose', prompt: `${k} Karte(n) wählen`, options: ok,
         min: p.Optional === 'True' || p.AnyNumber === 'True' || any ? 0 : k, max: k, default: cap == null ? ok.slice(0, k) : underCap(s, ok.slice(0, k), cap),
         ...(cap != null && { validate: v => (totalMv(s, v) > cap ? `Zusammen höchstens Manawert ${cap}` : null) }) }); // "with total mana value 4 or less" (Ao)
+    if (p.ChangeLater === 'True') { // the chosen cards stay put for a later ChangeZone (Green Sun's Twilight: hand, or battlefield if X >= 5)
+      sa.remembered.push(...pick);
+      if (p.ImprintRest === 'True' && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...cards.filter(id => !pick.includes(id)));
+      continue;
+    }
     const dest = ZONES[p.DestinationZone || 'Hand'], moved = [];
     for (const id of pick) {
       if (dest === 'library') { place(s, seat, [id], (p.LibraryPosition ?? '-1') === '-1' ? 'bottom' : 'top'); continue; } // Forge: bottom unless given
