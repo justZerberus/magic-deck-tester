@@ -130,7 +130,7 @@ function walk(p, kind, face, types, out, seen) {
       else validFeats(v, types, out);
       for (const [, r] of v.matchAll(/(?:EQ|NE|LT|LE|GT|GE)([A-Za-z]\w*)/g)) if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out, face.svars, seen); } // "cmcLEX": X is an amount
     }
-    else if (DEFINED.test(pk)) for (const d of v.split('&').map(x => x.trim())) { // "Remembered & Imprinted", "Imprinted.ExiledWithSource"
+    else if (DEFINED.test(pk)) for (const d of v.split('&').map(x => x.trim().replace(/^Spawner>/, ''))) { // "Remembered & Imprinted", "Imprinted.ExiledWithSource"; Spawner>: the same, read from the spawning trigger (eval.js definedOne)
       if (/^\.\w+,/.test(d)) { for (const x of d.split(',')) if (x.startsWith('.')) validFeats(`Player${x}`, types, out); else out.add(`defined:${x}`); continue; } // ".Chosen,You" (eval.js definedOne)
       const [h, ...rest] = d.split(/[ .,]/);
       out.add(`defined:${h}`);

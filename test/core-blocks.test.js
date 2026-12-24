@@ -12686,3 +12686,11 @@ test('mana RestrictValid$ nonSpell (Thran Turbine), valid:madness (Grave Scrabbl
   const fromGy = legalActions(s, 0).filter(a => a.type === 'cast' && s.objs[a.id]?.zone === 'graveyard').map(a => ch(s, s.objs[a.id]).name);
   assert.deepEqual([...new Set(fromGy)], ['Grizzly Bears'], 'only the surveilled card, not Hill Giant');
 });
+
+test('defined:Spawner>TriggeredCardLKICopy (Halana): pay {2}, the entering creature deals damage equal to its power to target creature', () => {
+  let s = table([{ hand: ['Grizzly Bears'], battlefield: ['Halana, Kessig Ranger', ...lands('Forest', 4)] }, { battlefield: ['Llanowar Elves'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') });
+  for (let i = 0; i < 16 && (s.decision || s.stack.length); i++) s = !s.decision ? pass(s) : s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s);
+  assert.ok(find(s, 'Llanowar Elves', 'graveyard'));
+  assert.ok(s.log.some(l => /^Grizzly Bears fügt Llanowar Elves 2 Schaden zu/.test(l)), 'the creature is the source');
+});
