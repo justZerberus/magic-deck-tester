@@ -13681,3 +13681,11 @@ test('Fuzz 176: created tokens count as entered this turn (Mirrormind Crown copi
   assert.equal(amount(s, { ctrl: 0, svars: {} }, 'Count$ThisTurnEntered_Battlefield_Card.tokenCreated+YouOwn'), 2);
   assert.ok(valid(s, find(s, 'Soldier'), 'Card.ThisTurnEntered', { ctrl: 0 }));
 });
+
+test('Aegar, the Freezing Flame (DamagedBy a list of sources): your spell deals excess damage to an opponent’s creature, you draw a card', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Aegar, the Freezing Flame', 'Mountain'], library: ['Island', 'Island'] }, { battlefield: ['Llanowar Elves'] }], { step: 'main1' });
+  const le = find(s, 'Llanowar Elves');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = resolve(answer(s, [le]));
+  assert.equal(s.players[0].hand.length, 1, 'drew a card');
+});

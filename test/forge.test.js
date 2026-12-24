@@ -49,6 +49,8 @@ test('forge: features of a card, per top-level part', () => {
   const krenko = scriptFeatures(scripts.get(key('Krenko, Mob Boss')), types);
   for (const f of ['api:Token', 'api:Token.TokenAmount', 'count:Valid', 'valid:YouCtrl', 'cost:T']) assert.ok(krenko.has(f), f);
   assert.ok(!krenko.has('valid:Goblin'), 'subtypes are types, not properties');
+  const aegar = scriptFeatures(scripts.get(key('Aegar, the Freezing Flame')), types);
+  assert.ok(aegar.has('valid:DamagedBy') && ![...aegar].some(f => f.includes(';')), 'DamagedByGiant.YouCtrl;Wizard.YouCtrl: a list of source Valids');
   const tithe = scriptParts(scripts.get(key('Smothering Tithe')), types);
   assert.deepEqual(tithe.map(p => p.id), ['T0']);
   assert.ok(tithe[0].feats.has('api:Token.UnlessCost'), 'sub-abilities behind Execute$ belong to the trigger');

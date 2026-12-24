@@ -33,7 +33,9 @@ function prop(p, types) {
 }
 
 export function validFeats(v, types, out) {
-  for (const alt of v.replace(/~/g, '+').split(/[,&]/)) { // '~' is '+' inside a nested Valid ("IsTargeting Valid Permanent.YouCtrl~Other", Orvar)
+  for (let alt of v.replace(/~/g, '+').split(/[,&]/)) { // '~' is '+' inside a nested Valid ("IsTargeting Valid Permanent.YouCtrl~Other", Orvar)
+    const dm = alt.match(/DamagedBy([A-Z][^+]*)/); // "DamagedByGiant.YouCtrl;Wizard.YouCtrl" (Aegar): the sources, each a Valid (eval.js)
+    if (dm) { for (const x of dm[1].split(';')) validFeats(x, types, out); alt = alt.replace(dm[0], 'DamagedBy'); }
     const parts = alt.trim().split(/[.+]/), head = parts[0];
     if (head === 'Player' || head === 'Opponent' || head === 'You') { // players: split once after the type, then by '+' (eval.js splitValid); "controlsLegendary.Creature_EQ0" checks its own Valid
       for (const p of alt.trim().slice(head.length + 1).split('+').filter(Boolean)) {
