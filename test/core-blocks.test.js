@@ -13654,3 +13654,11 @@ test('excess damage this turn (Overclocked Electromancer): it attacks with doubl
   }
   assert.equal(s.players[0].counters?.ENERGY, 3, '4 damage to a 1/1: 3 excess');
 });
+
+test('count NumPowerSurgeLands (Power Surge): damage equal to the untapped lands that player controlled as the turn began', () => {
+  let s = table([{ battlefield: ['Power Surge'] }, { battlefield: lands('Forest', 4) }], { step: 'main1' });
+  const f = s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Forest');
+  s.objs[f[0]].tapped = true; // it untaps in the untap step, after the count
+  s = toStep(s, 1, 'draw');
+  assert.equal(s.players[1].life, 37, 'three untapped Forests');
+});
