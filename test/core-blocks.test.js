@@ -13821,3 +13821,16 @@ test('static FlipCoinMod (Edgar, King of Figaro): the first time you flip coins 
   flipCoin(s, { ctrl: 0, src: find(s, 'Edgar, King of Figaro'), svars: {}, remembered: [] }, { Amount: '8' });
   assert.ok(results().includes('Lose'), 'the second time: a fair coin');
 });
+
+test('DelayedTrigger ValidSource$/ValidTarget$/CombatDamage$ (Optimus Prime, Autobot Leader): when the bolstered creature deals combat damage to a player, convert', () => {
+  let s = table([{ battlefield: ['Optimus Prime, Hero', 'Llanowar Elves', 'Hill Giant'] }, {}], { step: 'main1' });
+  const op = find(s, 'Optimus Prime, Hero'), le = find(s, 'Llanowar Elves');
+  s.objs[op].face = 1;
+  assert.equal(ch(s, s.objs[op]).name, 'Optimus Prime, Autobot Leader');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: le, target: 'p1' }]);
+  s = toStep(s, 0, 'main2');
+  assert.equal(s.objs[le].counters.P1P1, 2, 'bolster 2: the least toughness');
+  assert.equal(s.players[1].life, 37);
+  assert.equal(ch(s, s.objs[op]).name, 'Optimus Prime, Hero', 'converted');
+});
