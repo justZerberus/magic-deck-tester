@@ -11686,3 +11686,15 @@ test('TargetsWithRelatedProperty LEPower (Spawnbroker): only a creature with pow
   s = run(['Craw Wurm']);
   assert.deepEqual([s.objs[find(s, 'Grizzly Bears')].ctrl, s.objs[find(s, 'Craw Wurm')].ctrl], [0, 1], 'no legal second target: no exchange');
 });
+
+test('ValidCause of "enters" replacements: Uphill Battle (opponents\u2019 played creatures), Fetching Garden (played from hand)', () => {
+  let s = table([{ battlefield: ['Uphill Battle'] }, { battlefield: lands('Forest', 2), hand: ['Grizzly Bears'] }], { active: 1, step: 'main1' });
+  s = drain(act(s, 1, legalActions(s, 1).find(a => a.type === 'cast')));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].tapped, true, 'an opponent\u2019s creature spell: enters tapped');
+  s = table([{ battlefield: ['Uphill Battle', ...lands('Forest', 2)], hand: ['Grizzly Bears'] }], { step: 'main1' });
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].tapped, false, 'my own: untapped');
+  s = table([{ hand: ['Fetching Garden'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'play', id: find(s, 'Fetching Garden', 'hand') });
+  assert.equal(s.objs[find(s, 'Fetching Garden')].tapped, true, 'played from hand: tapped');
+});

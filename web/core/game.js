@@ -1193,7 +1193,9 @@ function playLand(s, seat, a) {
   const perm = ownLand(s, seat, o) ? null : playPermission(s, seat, o.id);
   usePermission(s, perm);
   s.players[seat].landsPlayed++;
-  const from = o.zone, land = move(s, o.id, 'battlefield', { face: opt.face });
+  const from = o.zone;
+  s.entryCause = { land: true, ctrl: seat, via: perm?.src.id }; // ValidCause$ LandAbility (Fetching Garden)
+  let land; try { land = move(s, o.id, 'battlefield', { face: opt.face }); } finally { delete s.entryCause; }
   if (land && perm) land.mayPlayVia = perm.src.id; // MayPlaySource
   if (land) s.events.push({ type: 'LandPlayed', card: land.id, player: seat, origin: from });
   s.turn.passes = 0;
@@ -1253,7 +1255,8 @@ function resolveTop(s) {
     if (so.chosen) carry.chosen = { ...so.chosen }; // chosen as it was cast (Caller of the Hunt's creature type)
     if (so.copy && so.copyMod) carry.copyMod = so.copyMod; // 707.10: the token a copied permanent spell becomes keeps the copy's exceptions
     if (face.keywords.some(k => k.startsWith('Echo:'))) carry.echoDue = true; // 702.30a
-    const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
+    s.entryCause = { spell: true, ctrl: so.ctrl, via: so.mayPlayVia }; // ValidCause$ of "enters" replacements (Uphill Battle)
+    let n; try { n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry }); } finally { delete s.entryCause; }
     if (n && so.alt === 'Dash') { s.effects.push({ ts: s.ts++, ids: [n.id], mod: { AddKeyword: ['Haste'] }, until: null }); atEOT(s, sa, 'Hand', [n.id]); } // 702.109a
     if (n && so.alt === 'Warp') atEOT(s, sa, 'Warp', [n.id]); // 702.185a
     if (n && so.alt === 'Sneak') { n.tapped = true; enterAttacking(s, n.id, so.ctrl, so.returned?.[0]?.target, true); } // 702.190b: tapped and attacking what the returned creature attacked

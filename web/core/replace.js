@@ -130,6 +130,23 @@ function discardCause(s, c) {
   if (c.r.Discard !== 'True' || c.r.ValidCause !== 'SpellAbility.OppCtrl') throw new Error(`ValidCause nicht unterstützt: ${c.r.ValidCause}`);
   return s.discarding?.by != null && s.discarding.by !== (c.src.ctrl ?? c.src.owner);
 }
+/** ValidCause$ of an "enters" replacement: how it got there (game.js s.entryCause: a land play or a resolving permanent spell).
+ * "LandAbility.YouCtrl" (Fetching Garden), "Spell.wasCast+Permanent+CastSa Spell.OppCtrl" (Uphill Battle), "…MayPlaySource" (Jorn, Lightstall Inquisitor). */
+function entryCause(s, c) {
+  if (!c.r.ValidCause) return true;
+  const e = s.entryCause, me = c.src.ctrl ?? c.src.owner;
+  return !!e && c.r.ValidCause.split(',').some(v => {
+    const [head, ...rest] = v.trim().split('.'), kind = { LandAbility: !!e.land, Spell: !!e.spell, SpellAbility: !!(e.land || e.spell) }[head];
+    if (kind === undefined) throw new Error(`ValidCause nicht unterstützt: ${v}`);
+    return !!kind && rest.join('.').split('+').filter(Boolean).every(x => {
+      if (/(^|\.)YouCtrl$/.test(x)) return e.ctrl === me;
+      if (/(^|\.)OppCtrl$/.test(x)) return e.ctrl !== me;
+      if (x === 'MayPlaySource') return e.via === c.src.id;
+      if (['wasCast', 'Permanent', 'CastSa Spell'].includes(x)) return !!e.spell;
+      throw new Error(`ValidCause nicht unterstützt: ${v}`);
+    });
+  });
+}
 function moving(s, o, to) {
   const list = candidates(s, o, 'Moved').filter(c => !applied.has(c.k) && (to !== 'battlefield' || movesItself(c) || c.r.Prevent === 'True') && zoneOk(c.r.Destination, to) && !(c.r.ExcludeDestination && zoneOk(c.r.ExcludeDestination, to)) && zoneOk(c.r.Origin, o.zone) && (c.r.Fizzle !== 'False' || o.resolved) &&
     (c.r.FoundSearchingLibrary !== 'True' || s.searching != null) && (c.r.Discard !== 'True' || (s.discarding && (c.r.EffectOnly !== 'True' || s.discarding.effect))) && discardCause(s, c) && (!c.r.ValidCard || valid(s, o.id, c.r.ValidCard, sourceSa(s, c))) && (!c.r.ValidLKI || valid(s, o.id, c.r.ValidLKI, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)); // ValidLKI: as it last existed, i.e. now
@@ -148,7 +165,7 @@ function moving(s, o, to) {
 hooks.entering = (s, n, from) => {
   for (const [k, v] of Object.entries(n.counters || {})) n.counters[k] = hooks.addingCounters(s, n.id, k, v, {}); // 122.6: "enters with" counters, doubled etc. (614.1)
   const entering = () => guard(s, n, () => candidates(s, n, 'Moved').filter(c => !movesItself(c) && c.r.Prevent !== 'True' && zoneOk(c.r.Destination, 'battlefield') && (!c.r.Origin || zoneOk(c.r.Origin, from)) &&
-    (!c.r.ValidCard || valid(s, n.id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r))) || [];
+    (!c.r.ValidCard || valid(s, n.id, c.r.ValidCard, sourceSa(s, c))) && entryCause(s, c) && conditionsHold(s, sourceSa(s, c), c.r))) || [];
   const apply = c => { const sa = sourceSa(s, c, { replaced: n.id, etb: n.id }); execute(s, sa, nodes(sa.face, c.r.ReplaceWith)); };
   const list = entering();
   applyAll(s, n, list, apply);

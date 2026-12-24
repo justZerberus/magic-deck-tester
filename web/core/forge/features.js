@@ -100,7 +100,7 @@ function walk(p, kind, face, types, out, seen) {
   for (const [pk, v] of Object.entries(p).slice(1)) {
     if (IGNORE.test(pk)) continue;
     ids.forEach(id => out.add(`${id}.${pk}`));
-    if (k === 'repl' && name === 'Moved' && pk === 'ValidCause' && p.Discard !== 'True') out.add('repl:Moved.ValidCause.NotDiscard'); // replace.js discardCause: only the cause of a discard
+    if (k === 'repl' && name === 'Moved' && pk === 'ValidCause' && p.Discard !== 'True' && (p.Destination || '').trim() !== 'Battlefield') out.add('repl:Moved.ValidCause.NotDiscard'); // replace.js discardCause: only the cause of a discard
     for (const [, r] of v.matchAll(/[a-z](?:EQ|NE|LT|LE|GT|GE)([A-Z]\w*)/g)) if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out, face.svars, seen); } // a Valid comparing with an amount: "Opponent.lifeEQX"
     if (pk === 'CheckOnTriggeredCard') { const [r] = v.trim().split(' '); if (r in face.svars && !seen.has(r)) { seen.add(r); countFeats(face.svars[r], types, out, face.svars, seen); } continue; } // "X GE4"
     const refs = v.split(/[,&]/).map(s => s.trim().replace(/^(?:[\d-]+|Else):/, '').replace(/^[+-](?=[A-Za-z])/, '')); // ResultSubAbilities$ 1-9:DBA,Else:DBB; NumAtt$ +X
