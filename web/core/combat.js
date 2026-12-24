@@ -15,7 +15,7 @@ support(...['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deat
   "HIDDEN CARDNAME can't block.", "HIDDEN CARDNAME can't attack or block.", ...[LURE, MUST].flatMap(k => [k, `HIDDEN ${k}`]), "HIDDEN CARDNAME can't attack.", "CARDNAME can't block.", "CARDNAME can't attack.", "HIDDEN This card doesn't untap during your next untap step.", 'You may choose not to untap CARDNAME during your untap step.'].map(k => `kw:${k}`));
 
 /** Who a target ref belongs to (attacked player, or controller of an attacked planeswalker/battle). */
-const defenderOf = (s, t) => (t == null ? null : isPlayerRef(t) ? seatOf(t) : s.objs[t]?.protector ?? s.objs[t]?.ctrl ?? null); // 310.9d: a battle's protector
+export const defenderOf = (s, t) => (t == null ? null : isPlayerRef(t) ? seatOf(t) : s.objs[t]?.protector ?? s.objs[t]?.ctrl ?? null); // 310.9d: a battle's protector
 
 /** A creature that came under its controller's control this turn attacks this target only as though it had haste: "can attack your opponents … as though those creatures had haste" (Frenzied Saddlebrute). */
 const hasteFor = (s, o, t) => !sick(s, o) || hasKw(ch(s, o), 'Haste') || activeStatics(s, 'CanAttackIfHaste').some(({ st, sa }) => (!st.ValidCard || valid(s, o.id, st.ValidCard, sa)) && (!st.ValidTarget || valid(s, t, st.ValidTarget, sa)));

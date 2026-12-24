@@ -11601,3 +11601,17 @@ test('106.6 mana for special actions: Karfell Harbinger (Static.Foretelling), Cr
   assert.ok(!morph([]), 'three Plains: {2}{W}{W} is too much');
   assert.ok(morph(['Creeping Peeper']), 'with Creeping Peeper: four mana, one only for turning face up');
 });
+
+test('BecomesBlocked (509.1h, Curtain of Light): the attacker is blocked by nothing and deals no combat damage', () => {
+  let s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: lands('Plains', 2), hand: ['Curtain of Light'] }], { step: 'begincombat' });
+  const bears = find(s, 'Grizzly Bears');
+  s = passRound(s);
+  s = answer(s, [{ id: bears, target: 'p1' }]);
+  for (let i = 0; i < 30 && !(s.turn.step === 'blockers' && s.turn.priority === 1 && !s.decision); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const cast = legalActions(s, 1).find(a => a.type === 'cast');
+  assert.ok(cast, 'castable after blockers');
+  s = drain(act(s, 1, cast));
+  assert.equal(s.combat.attackers[bears].blocked, true);
+  while (s.turn.step !== 'endcombat' && s.turn.step !== 'main2') s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 40, 'no damage');
+});

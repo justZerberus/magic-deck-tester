@@ -9,7 +9,7 @@ import { ask, Illegal, BadAnswer } from '../../ask.js';
 import { ch, is, hasKw, log, newObj, opponents, living, apnap, nextSeat, seatInDirection, STEPS, thisTurn } from '../../state.js';
 import { leave } from '../../sba.js';
 import { phaseOut, phaseInObj, removeFromCombat, move, vanish, current, obj, hooks as zoneHooks } from '../../zones.js';
-import { enterAttacking, attackTargets } from '../../combat.js';
+import { enterAttacking, attackTargets, defenderOf } from '../../combat.js';
 import { modOf, tapSick, playerStatics, endEffects, activeStatics } from '../../statics.js';
 import { def, creatureTypes, landTypes } from '../../db.js';
 import { int } from '../../rng.js';
@@ -1198,3 +1198,13 @@ function timeTravel(s, sa) {
     if (i === 0) removeCounters(s, id, 'TIME', 1); else if (i === 1) addCounters(s, id, 'TIME', 1);
   }
 }
+
+/** 509.1h: "an effect says that it becomes blocked" (Curtain of Light, Fog Patch): blocked by no creature, so it deals no combat damage (510.1c). */
+effect('BecomesBlocked', ['Defined'], (s, sa, p) => {
+  for (const id of defined(s, sa, p.Defined || 'Targeted')) {
+    const a = s.combat?.attackers[id];
+    if (!a || a.blocked) continue;
+    a.blocked = true;
+    s.events.push({ type: 'AttackerBlocked', attacker: +id, blockers: [], defender: defenderOf(s, a.target) }); // 509.3c
+  }
+});
