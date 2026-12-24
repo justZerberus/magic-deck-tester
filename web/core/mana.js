@@ -107,15 +107,25 @@ export function restrictionOk(s, seat, r, ctx) {
 
 support('valid:CantPayGenericCosts', 'valid:CantCastSpellFromHand', 'valid:CantCastNonArtifactSpells', 'valid:CostContainsX', 'valid:nonSpell');
 
+/** "Spend only mana produced by creatures to cast this spell" (Myr Superion; Hogaak: no mana at all): which sources may pay for ctx.spell, or null. */
+export function onlyFrom(s, seat, ctx) {
+  const o = ctx?.spell != null && s.objs[ctx.spell], st = o && def(o.def)?.faces[o.face || 0]?.statics.find(x => x.Mode === 'ManaRestriction');
+  if (!st) return null;
+  const sa = { ctrl: seat, src: o.id, svars: {} };
+  return id => { try { return valid(s, id, st.ValidSource, sa) !== (st.InvertValidSource === 'True'); } catch { return false; } };
+}
+support('static:ManaRestriction', 'static:ManaRestriction.ValidSource', 'static:ManaRestriction.InvertValidSource');
+
 /** Restricted mana that may pay for ctx; "can't be spent to pay generic mana costs" (Jegantha): at most the cost's symbols of that color. */
 function offered(s, seat, ctx) {
-  const used = {};
-  return ctx ? (s.players[seat].restricted || []).filter(r => restrictionOk(s, seat, r, ctx) && (!/CantPayGenericCosts/.test(r.valid || '') || (used[r.c] = (used[r.c] || 0) + 1) <= (ctx.colored?.[r.c] || 0))) : [];
+  const used = {}, only = onlyFrom(s, seat, ctx);
+  return ctx ? (s.players[seat].restricted || []).filter(r => (!only || only(r.src)) && restrictionOk(s, seat, r, ctx) && (!/CantPayGenericCosts/.test(r.valid || '') || (used[r.c] = (used[r.c] || 0) + 1) <= (ctx.colored?.[r.c] || 0))) : [];
 }
 
 /** Pool usable for ctx: free mana plus restricted mana that may pay for it. */
-export function poolFor(s, seat, ctx) {
+export function poolFor(s, seat, ctx, fresh = false) { // fresh: the free pool holds only mana just made from allowed sources (payMana)
   const pool = { ...s.players[seat].pool };
+  if (!fresh && onlyFrom(s, seat, ctx)) for (const c of Object.keys(pool)) pool[c] = 0; // shortcut: floating mana doesn't know its source, so it can't pay such a spell
   for (const r of offered(s, seat, ctx)) pool[r.c]++;
   return pool;
 }
@@ -139,10 +149,10 @@ const activeNow = (s, o, p, key) => (!p.ActivationLimit || (o.turnAb?.[key] || 0
   && (!(p.IsPresent || p.CheckSVar || p.Activation || p.OpponentTurn) || conditionsHold(s, runtime(s, { src: o.id, ctrl: o.ctrl, def: o.def, face: o.face, ability: true }), restriction(p)));
 export const manaSources = (s, seat, except = [], ctx = null) => readOnly(s, () => sourcesOf(s, seat, except, ctx));
 function sourcesOf(s, seat, except, ctx) {
-  const out = [], bonus = tapBonus(s, seat);
+  const out = [], bonus = tapBonus(s, seat), only = onlyFrom(s, seat, ctx);
   for (const id of s.battlefield) {
     const o = s.objs[id];
-    if (o.ctrl !== seat || o.tapped || except.includes(id)) continue;
+    if (o.ctrl !== seat || o.tapped || except.includes(id) || only && !only(id)) continue;
     if (tapSick(s, o)) continue; // 302.6
     const utility = (def(o.def)?.faces[o.face || 0]?.abilities || []).filter(p => p.AB && p.AB !== 'Mana').length; // keep utility lands (War Room) for their other abilities
     const src = { id, options: [], own: [], pen: [], abil: [], costs: [], utility }; // own: what the ability itself makes (options add the bonus below)

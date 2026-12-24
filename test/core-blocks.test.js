@@ -13539,3 +13539,18 @@ test('hidden ChangeZone from Graveyard without DefinedPlayer$ looks at every gra
   s = resolve(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')));
   assert.equal(s.players[1].graveyard.length, 0, 'the opponent’s card is exiled');
 });
+
+test('static ManaRestriction (Myr Superion): spend only mana produced by creatures to cast it', () => {
+  const castable = bf => { const s = table([{ hand: ['Myr Superion'], battlefield: bf }, {}], { step: 'main1' }); return legalActions(s, 0).some(a => a.type === 'cast'); };
+  assert.equal(castable(lands('Forest', 4)), false, 'lands: no');
+  assert.equal(castable(['Llanowar Elves', ...lands('Forest', 2)]), false, 'one creature: not enough for {2}');
+  let s = table([{ hand: ['Myr Superion'], battlefield: ['Llanowar Elves', ...lands('Forest', 2)] }, {}], { step: 'main1' });
+  s.players[0].pool.G = 2; // floating mana: its source unknown
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'));
+  s = table([{ hand: ['Myr Superion'], battlefield: ['Llanowar Elves', 'Elvish Mystic', ...lands('Forest', 2)] }, {}], { step: 'main1' });
+  s.players[0].pool.G = 1;
+  s = resolve(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')));
+  assert.equal(s.objs[find(s, 'Myr Superion')].zone, 'battlefield');
+  assert.equal(s.players[0].pool.G, 1, 'the floating mana stays');
+  assert.ok(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Forest').every(id => !s.objs[id].tapped), 'the elves paid');
+});

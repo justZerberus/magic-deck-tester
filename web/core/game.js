@@ -12,7 +12,7 @@ import { cantUntap, untapReplaced, cantTurnFaceUp, skipsStep, skipsExtraTurn, lo
 import { zoneConversions, tapPower, ignores, keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, costFloor, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, flashOnlyIf, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
-import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
+import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost, onlyFrom } from './mana.js';
 import { parseCost, manaOf, tapsSelf, COST_KINDS } from './costs.js';
 import { manual, editError, applyEdits } from './manual.js';
 import { runtime, nodes, modeNodes, repeatModes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf, atEOT, usedModes, noteModes } from './forge/ability.js';
@@ -1740,11 +1740,13 @@ function payMana(s, seat, cost, except, label, ctx) {
       validate: v => checkPlan(pool, cost, srcs, v) });
   }
   if (!choice) throw new Illegal(`${label}: nicht genug Mana.`);
-  const steps = orderPlan(choice, srcs);
+  const steps = orderPlan(choice, srcs), held = onlyFrom(s, seat, ctx) && { ...p.pool }; // held: floating mana, set aside while a "spend only mana produced by …" spell is paid
+  if (held) for (const c of Object.keys(p.pool)) p.pool[c] = 0;
   for (const { src, opt } of steps) runMana(s, seat, s.objs[src.id], src.abil[opt], src.own[opt]);
-  const before = poolFor(s, seat, ctx), r = pay(before, cost, 0);
+  const before = poolFor(s, seat, ctx, !!held), r = pay(before, cost, 0);
   if (!r.ok) throw new Illegal(`${label}: nicht genug Mana.`);
   const spentR = settlePool(s, seat, ctx, r.pool), so = ctx?.spell != null ? s.objs[ctx.spell] : null;
+  if (held) for (const [c, n] of Object.entries(held)) p.pool[c] = (p.pool[c] || 0) + n;
   // which sources the mana came from ("if mana from a Treasure was spent"); shortcut: what was tapped for this payment plus restricted mana, not unrestricted mana floating from before
   if (ctx) {
     const restricted = spentR.map(m => m.src), left = [...restricted]; // restricted mana knows its source; don't count a tapped source twice for it
