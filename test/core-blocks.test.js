@@ -12953,15 +12953,15 @@ test('valid ManaCostPartialBlue, count TriggeredCard$ChromaSource (Namor the Sub
 });
 
 test('GenericChoice Guess$ (Master of Predicaments): the damaged player guesses; on a wrong guess you may cast the chosen card for free', () => {
-  let s = table([{ hand: ['Hill Giant'], battlefield: ['Master of Predicaments'] }, {}], { step: 'main1' });
+  let s = table([{ hand: ['Craw Wurm'], battlefield: ['Master of Predicaments'] }, {}], { step: 'main1' });
   s.objs[find(s, 'Master of Predicaments')].since = -1;
   while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
   s = answer(s, [{ id: find(s, 'Master of Predicaments'), target: 'p1' }]);
   for (let i = 0; i < 20 && s.decision?.seat !== 1; i++) s = s.decision ? answerDefault(s) : pass(s);
   const q = s.decision.ask;
   assert.equal(q.kind, 'mode');
-  assert.equal(q.default[0], 0, 'no hint in the default');
-  s = answer(s, [q.options.find(o => /greater than 4$/.test(o.label) && !/not/.test(o.label)).i]); // wrong: Hill Giant has mana value 4
+  assert.equal(q.default[0], 0, 'no hint in the default (the right guess here)');
+  s = answer(s, [q.options.find(o => /not greater than 4$/.test(o.label)).i]); // wrong: Craw Wurm has mana value 6
   for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
-  assert.ok(find(s, 'Hill Giant', 'battlefield'));
+  assert.ok(find(s, 'Craw Wurm', 'battlefield'));
 });
