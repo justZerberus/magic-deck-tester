@@ -13984,3 +13984,16 @@ test('Charm Random$ Compare: Typhoid Mary picks at random, unless you discarded 
   assert.ok(r.log.some(l => /zufällig/.test(l)));
   assert.equal(attack(1).decision?.ask.kind, 'mode', 'discarded: you choose');
 });
+
+test('CountersRemovedToPay: Way of the Mind Sculptor draws after a loyalty ability that removed two or more counters', () => {
+  const use = minus => {
+    let s = table([{ battlefield: ['Way of the Mind Sculptor', 'Liliana of the Veil'], library: ['Island', 'Island', 'Island'] }, { battlefield: ['Grizzly Bears'], hand: ['Island'] }], { step: 'main1' });
+    s.objs[find(s, 'Liliana of the Veil')].counters.LOYALTY = 3;
+    const hand = s.players[0].hand.length;
+    const ab = legalActions(s, 0).filter(a => a.type === 'activate' && a.id === find(s, 'Liliana of the Veil'))[minus ? 1 : 0];
+    s = drain(act(s, 0, ab));
+    return s.players[0].hand.length - hand;
+  };
+  assert.equal(use(false), 0, '+1: nothing removed');
+  assert.equal(use(true), 1, '−2: draw a card');
+});
