@@ -11878,3 +11878,14 @@ test('FacesDilemma (Seven of Nine), Count$YouFaceDilemmaThisTurn: choosing modes
   assert.equal(amount(s, sa, 'Count$YouFaceDilemmaThisTurn'), 1);
   assert.equal(s.players[0].hand.length, 3, 'two from the Charm, one from Seven of Nine');
 });
+
+test('attackedYouCtrlTheirCurrentTurn_Planeswalker (Unstable Glyphbridge): an opponent who attacked a planeswalker you control', () => {
+  let s = table([{ battlefield: ['Ajani Goldmane'] }, { battlefield: ['Grizzly Bears'] }], { active: 1, step: 'begincombat' });
+  const aj = find(s, 'Ajani Goldmane'), sa = { ctrl: 0, svars: {} }, v = 'Player.Opponent+attackedYouCtrlTheirCurrentTurn_Planeswalker';
+  s.objs[aj].counters.LOYALTY = 4;
+  assert.equal(valid(s, 'p1', v, sa), false);
+  s = passRound(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: aj }]);
+  assert.equal(valid(s, 'p1', v, sa), true);
+  assert.equal(valid(s, 'p1', 'Player.Opponent+attackedYouTheirCurrentTurn', sa), true, 'the defending player is you (defenderOf)');
+});

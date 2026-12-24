@@ -116,7 +116,7 @@ export function declareAttackers(s) {
   for (const { id, target } of decl) s.combat.attackers[id] = { target: isPlayerRef(target) ? target : +target, blockers: [], blocked: false, ...(must.includes(+id) && { forced: true }) }; // forced: it had to attack (Firkraag's hadToAttackThisCombat)
   formBands(s, a, decl);
   const before = new Set((thisTurn(s).attacked || []).map(([id]) => id));
-  (thisTurn(s).attacked ||= []).push(...decl.map(d => [+d.id, a, defenderOf(s, s.combat.attackers[d.id].target)])); // [attacker, attacking player, defending player]: Count$AttackersDeclared, OpponentsAttackedThisTurn
+  (thisTurn(s).attacked ||= []).push(...decl.map(d => [+d.id, a, defenderOf(s, s.combat.attackers[d.id].target), s.combat.attackers[d.id].target])); // [attacker, attacking player, defending player, what it attacked]: Count$AttackersDeclared, OpponentsAttackedThisTurn
   const defenders = [...new Set(decl.map(({ id }) => defenderOf(s, s.combat.attackers[id].target)).filter(d => d != null))];
   for (const { id, target } of decl) s.events.push({ type: 'Attacks', defenders, attacker: +id, target: s.combat.attackers[id].target, defender: defenderOf(s, s.combat.attackers[id].target), count: decl.length, first: !before.has(+id), firstCombat: (thisTurn(s).combats || 1) === 1 }); // 508.1m
   if (decl.length) {
