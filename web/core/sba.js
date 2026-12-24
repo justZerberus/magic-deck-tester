@@ -1,6 +1,6 @@
 // State-based actions (704) and leaving the game (800.4a, 104.3).
 import { ch, is, hasKw, living, log, nextSeat, opponents } from './state.js';
-import { move, vanish, hooks } from './zones.js';
+import { move, vanish, hooks, snapshot } from './zones.js';
 import { destroy, sacrifice, becomeMonarch, takeInitiative, dungeonDone, completeDungeon, cantAttach } from './ops.js';
 import { ask } from './ask.js';
 import { def } from './db.js';
@@ -116,7 +116,8 @@ export function leave(s, seat, why = 'gibt auf') {
   log(s, `${p.name} scheidet aus (${why}).`);
   if (p.monarch) { p.monarch = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) becomeMonarch(s, next); } // 724.4
   if (p.initiative) { p.initiative = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) takeInitiative(s, next); } // 727.4
-  for (const o of Object.values(s.objs)) if (o.owner === seat) vanish(s, o.id); // owned objects leave the game
+  const owned = Object.values(s.objs).filter(o => o.owner === seat), lkis = readOnly(s, () => owned.map(o => snapshot(s, o))); // as they were, all at once
+  owned.forEach((o, i) => vanish(s, o.id, lkis[i])); // owned objects leave the game
   for (const id of [...s.stack]) { const o = s.objs[id]; if (o?.ability && o.ctrl === seat) vanish(s, id); }
   for (const id of [...s.battlefield]) if (s.objs[id].ctrl === seat) move(s, id, 'exile'); // still controlled -> exiled
   if (s.combat) for (const [id, a] of Object.entries(s.combat.attackers)) if (a.target === `p${seat}`) a.target = null; // 800.4e

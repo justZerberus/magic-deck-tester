@@ -170,10 +170,10 @@ export function entryCounters(s, o) {
 }
 
 /** Remove an object from the game entirely (tokens off the battlefield 704.5d, players leaving 800.4a). */
-export function vanish(s, id) {
+export function vanish(s, id, lki) {
   const o = s.objs[id];
   if (!o) return;
-  s.lki[id] = snapshot(s, o);
+  s.lki[id] = lki || snapshot(s, o);
   unlink(s, o);
   delete s.objs[id];
 }

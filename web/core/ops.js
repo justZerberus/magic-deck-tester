@@ -66,38 +66,48 @@ export const dealDamage = (s, src, target, n, combat = false) => dealDamages(s, 
  */
 /** 615: this much of the damage event is prevented (counted for "whenever damage … is prevented"). */
 export const prevent = (d, k = d.n) => { d.prevented = (d.prevented || 0) + k; d.n -= k; };
+/** Why this damage event is prevented before replacement effects: 'shield', another reason (true), or null. Reads only. */
+function preventedHow(s, d, t) {
+  if (cantPrevent(s, d)) return null; // 615.12: "damage can't be prevented"
+  const on = t?.zone === 'battlefield', tc = on && ch(s, t), sc = sourceChars(s, d.src);
+  if (on && protectedFrom(s, tc, sc)) return true; // 702.16e: damage is prevented
+  if (on && (hasKw(tc, 'Prevent all damage that would be dealt to CARDNAME.') || (d.combat && hasKw(tc, 'Prevent all combat damage that would be dealt to CARDNAME.')))) return true; // 615
+  if (!t && zoneHooks.playerProtected?.(s, seatOf(d.target), d.src)) return true; // a player with protection
+  if (on && t.counters?.SHIELD > 0) return 'shield'; // 122.1c
+  const FOG = 'Prevent all combat damage that would be dealt to and dealt by CARDNAME.', ALL = 'Prevent all damage that would be dealt to and dealt by CARDNAME.'; // Fog Bank
+  if (d.combat && (hasKw(sc, FOG) || (on && hasKw(tc, FOG)))) return true;
+  if (hasKw(sc, ALL) || (on && hasKw(tc, ALL))) return true;
+  return hasKw(sc, 'Prevent all damage that would be dealt by CARDNAME.') || (d.combat && hasKw(sc, 'Prevent all combat damage that would be dealt by CARDNAME.')) || null; // 615: granted to a source (Chain of Silence, Temporal Isolation)
+}
 export function dealDamages(s, list) {
   const ds = list.map(x => ({ ...x, dealt: 0 })), lifelink = new Map(), shielded = new Set();
   for (const d of ds) {
     if (!(d.n > 0) || !obj(s, d.src)) { d.n = 0; continue; }
     const t = isPlayerRef(d.target) ? null : s.objs[d.target];
     if (!t && !isPlayerRef(d.target)) { d.n = 0; continue; } // the object is gone: no damage (and not a player)
-    const prevents = !cantPrevent(s, d); // 615.12: "damage can't be prevented"
-    if (prevents && t?.zone === 'battlefield' && protectedFrom(s, ch(s, t), sourceChars(s, d.src))) { prevent(d); continue; } // 702.16e: damage is prevented
-    if (prevents && t?.zone === 'battlefield' && (hasKw(ch(s, t), 'Prevent all damage that would be dealt to CARDNAME.') || (d.combat && hasKw(ch(s, t), 'Prevent all combat damage that would be dealt to CARDNAME.')))) { prevent(d); continue; } // 615
-    if (prevents && !t && zoneHooks.playerProtected?.(s, seatOf(d.target), d.src)) { prevent(d); continue; } // a player with protection
-    if (prevents && t?.zone === 'battlefield' && (shielded.has(t.id) || t.counters?.SHIELD > 0)) { // 122.1c: prevent that damage, remove a shield counter (once for damage dealt at the same time)
+    const how = shielded.has(t?.id) ? (cantPrevent(s, d) ? null : 'shield') : readOnly(s, () => preventedHow(s, d, t)); // only reads: statics and characteristics once per event (big boards)
+    if (how === 'shield') { // 122.1c: prevent that damage, remove a shield counter (once for damage dealt at the same time)
       if (!shielded.has(t.id)) { shielded.add(t.id); removeCounters(s, t.id, 'SHIELD', 1); log(s, `${ch(s, t).name}: Schildmarke verhindert den Schaden`); }
       prevent(d); continue;
     }
-    const FOG = 'Prevent all combat damage that would be dealt to and dealt by CARDNAME.', ALL = 'Prevent all damage that would be dealt to and dealt by CARDNAME.'; // Fog Bank
-    if (prevents && d.combat && (hasKw(sourceChars(s, d.src), FOG) || (t?.zone === 'battlefield' && hasKw(ch(s, t), FOG)))) { prevent(d); continue; }
-    if (prevents && (hasKw(sourceChars(s, d.src), ALL) || (t?.zone === 'battlefield' && hasKw(ch(s, t), ALL)))) { prevent(d); continue; }
-    if (prevents && (hasKw(sourceChars(s, d.src), 'Prevent all damage that would be dealt by CARDNAME.') || (d.combat && hasKw(sourceChars(s, d.src), 'Prevent all combat damage that would be dealt by CARDNAME.')))) { prevent(d); continue; } // 615: granted to a source (Chain of Silence, Temporal Isolation)
+    if (how) { prevent(d); continue; }
     zoneHooks.damage?.(s, d); // may change amount and target (redirection), or replace the event (d.n = 0)
     if (d.split) { ds.push(...d.split.map(x => ({ ...x, dealt: 0 }))); delete d.split; } // part of it redirected (ReplaceSplitDamage): dealt at the same time, checked like the rest
   }
   for (const t of new Set(ds.filter(d => d.prevented > 0).map(d => d.target))) // "whenever damage that would be dealt to you is prevented" (Selfless Squire)
     s.events.push({ type: 'DamagePrevented', target: t, amount: ds.filter(d => d.target === t).reduce((a, d) => a + (d.prevented || 0), 0), sources: ds.filter(d => d.target === t && d.prevented > 0).map(d => d.src) });
   const before = new Map(); // 120.10: lethal damage, loyalty and defense before the damage, for "is dealt excess damage"
-  for (const d of ds) if (d.n > 0 && !isPlayerRef(d.target) && s.objs[d.target] && !before.has(d.target)) {
-    const o = s.objs[d.target], c = ch(s, o);
-    before.set(d.target, [is(c, 'Creature') ? Math.max(0, c.t - (o.damage || 0)) : null, is(c, 'Planeswalker') ? o.counters?.LOYALTY || 0 : null, is(c, 'Battle') ? o.counters?.DEFENSE || 0 : null]);
-  }
+  const lifelinked = readOnly(s, () => {
+    for (const d of ds) if (d.n > 0 && !isPlayerRef(d.target) && s.objs[d.target] && !before.has(d.target)) {
+      const o = s.objs[d.target], c = ch(s, o);
+      before.set(d.target, [is(c, 'Creature') ? Math.max(0, c.t - (o.damage || 0)) : null, is(c, 'Planeswalker') ? o.counters?.LOYALTY || 0 : null, is(c, 'Battle') ? o.counters?.DEFENSE || 0 : null]);
+    }
+    return new Set(ds.filter(d => d.n > 0 && hasKw(sourceChars(s, d.src), 'Lifelink')).map(d => d.src)); // as the damage is dealt (simultaneous)
+  });
   for (const d of ds) {
     if (!(d.n > 0)) continue;
     d.dealt = dealOne(s, d);
-    if (d.dealt && hasKw(sourceChars(s, d.src), 'Lifelink')) { const c = obj(s, d.src).ctrl; lifelink.set(c, (lifelink.get(c) || 0) + d.dealt); }
+    if (d.dealt && lifelinked.has(d.src)) { const c = obj(s, d.src).ctrl; lifelink.set(c, (lifelink.get(c) || 0) + d.dealt); }
   }
   for (const [seat, n] of lifelink) gainLife(s, seat, n); // 702.15b
   const done = ds.filter(d => d.dealt > 0).map(d => ({ source: d.src, target: d.target, amount: d.dealt, combat: !!d.combat }));
@@ -108,12 +118,12 @@ export function dealDamages(s, list) {
   for (const src of new Set(done.map(d => d.source))) s.events.push({ type: 'DamageDealtBatch', deals: done.filter(d => d.source === src) }); // "deals damage to one or more …"
   if (done.length) s.events.push({ type: 'DamageAll', deals: done }); // "whenever one or more … deal damage to one or more …"
   const excess = [];
-  for (const [t, [left, loyalty, defense]] of before) { // 120.10: the greatest excess over the permanent's types; deathtouch makes 1 lethal (702.2b)
+  readOnly(s, () => { for (const [t, [left, loyalty, defense]] of before) { // 120.10: the greatest excess over the permanent's types; deathtouch makes 1 lethal (702.2b)
     const deals = done.filter(d => d.target === t), n = deals.reduce((a, d) => a + d.amount, 0);
     const lethal = left != null && deals.some(d => hasKw(sourceChars(s, d.source), 'Deathtouch')) ? Math.min(1, left) : left;
     const ex = Math.max(...[lethal, loyalty, defense].filter(x => x != null).map(x => n - x));
     if (n > 0 && ex > 0) excess.push({ type: 'ExcessDamage', target: t, amount: ex, combat: deals.some(d => d.combat), sources: deals.map(d => d.source) });
-  }
+  } });
   s.events.push(...excess);
   if (excess.length) s.events.push({ type: 'ExcessDamageAll', excess }); // "whenever one or more creatures … are dealt excess damage" (Magmatic Galleon)
   return ds.map(d => d.dealt);
@@ -128,11 +138,13 @@ function speedUp(s, seat) {
 }
 
 function dealOne(s, d) {
-  const { src: srcId, target, n, combat } = d, src = obj(s, srcId), sc = sourceChars(s, srcId);
+  const { src: srcId, target, n, combat } = d, src = obj(s, srcId);
+  const [sc, infect, wither, tc] = readOnly(s, () => [sourceChars(s, srcId), isPlayerRef(target) && activeStatics(s, 'InfectDamage').some(({ st, sa }) => valid(s, target, st.ValidTarget || 'You', sa)),
+    activeStatics(s, 'WitherDamage').length > 0, s.objs[target]?.zone === 'battlefield' && ch(s, s.objs[target])]); // only reads: once (big boards)
   if (isPlayerRef(target)) {
     const p = s.players[seatOf(target)];
     if (p.lost) return 0; // 800.4e
-    if (hasKw(sc, 'Infect') || activeStatics(s, 'InfectDamage').some(({ st, sa }) => valid(s, target, st.ValidTarget || 'You', sa))) addPoison(s, p.seat, n); // 120.3b, 702.90b; "as though its source had infect" (Phyrexian Unlife)
+    if (hasKw(sc, 'Infect') || infect) addPoison(s, p.seat, n); // 120.3b, 702.90b; "as though its source had infect" (Phyrexian Unlife)
     else if (!lifeLocked(s, p.seat, 'lose')) { // 120.3a; dealt, but no life lost (119.7)
       const lost = zoneHooks.lifeChanging?.(s, p.seat, n, 'LifeReduced', { damage: true, src: srcId }) ?? n;
       if (lost > 0) { p.life -= lost; p.lostLife = (p.lostLife || 0) + lost; s.events.push({ type: 'LifeLost', player: p.seat, amount: lost, first: p.lostLife === lost }); speedUp(s, p.seat); }
@@ -146,9 +158,8 @@ function dealOne(s, d) {
   } else {
     const t = s.objs[target];
     if (!t || t.zone !== 'battlefield') return 0;
-    const tc = ch(s, t);
     if (is(tc, 'Creature')) { // 120.3d–e, 702.90c infect / 702.80c wither: -1/-1 counters instead
-      if (hasKw(sc, 'Infect') || hasKw(sc, 'Wither') || activeStatics(s, 'WitherDamage').length) addCounters(s, t.id, 'M1M1', n); else t.damage = (t.damage || 0) + n; // Everlasting Torment: "as though its source had wither"
+      if (hasKw(sc, 'Infect') || hasKw(sc, 'Wither') || wither) addCounters(s, t.id, 'M1M1', n); else t.damage = (t.damage || 0) + n; // Everlasting Torment: "as though its source had wither"
       if (hasKw(sc, 'Deathtouch')) t.deathtouched = true; // 704.5h
     }
     if (is(tc, 'Planeswalker')) t.counters.LOYALTY = Math.max(0, (t.counters.LOYALTY || 0) - n); // 120.3c

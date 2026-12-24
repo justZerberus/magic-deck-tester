@@ -285,8 +285,8 @@ function requirements(s, opts, mine) {
 }
 
 const strikes = (c, first) => (first ? hasKw(c, 'First Strike') || hasKw(c, 'Double Strike') : true);
-export const anyFirstStrike = s => [...Object.keys(s.combat?.attackers || {}), ...Object.keys(s.combat?.blockers || {})]
-  .some(id => s.objs[id] && (hasKw(ch(s, s.objs[id]), 'First Strike') || hasKw(ch(s, s.objs[id]), 'Double Strike')));
+export const anyFirstStrike = s => readOnly(s, () => [...Object.keys(s.combat?.attackers || {}), ...Object.keys(s.combat?.blockers || {})]
+  .some(id => s.objs[id] && (hasKw(ch(s, s.objs[id]), 'First Strike') || hasKw(ch(s, s.objs[id]), 'Double Strike'))));
 
 /** Lethal damage for assignment (702.2c deathtouch: 1 is lethal; damage already marked counts, 510.1c). */
 const lethal = (s, b, src) => { const c = ch(s, b); return hasKw(ch(s, src), 'Deathtouch') ? 1 : Math.max(0, (c.lethalByPower ? c.p : c.t) - (b.damage || 0)); };
@@ -301,14 +301,15 @@ export function combatDamage(s, first) {
     if (first) return strikes(oc, true);
     return !c.dealtFirst.includes(id) || hasKw(oc, 'Double Strike'); // 510.4
   };
+  const info = readOnly(s, () => Object.fromEntries([...Object.keys(c.attackers), ...Object.keys(c.blockers)].map(Number).map(id => [id, takesPart(id) && { oc: ch(s, s.objs[id]), power: combatPower(s, id),
+    asUnblocked: c.attackers[id]?.blocked && activeStatics(s, 'AssignCombatDamageAsUnblocked').find(({ st, sa }) => { try { return valid(s, id, st.ValidCard, sa); } catch { return false; } }) }]))); // only reads: computed once (big boards)
   for (const [id, a] of Object.entries(c.attackers).map(([k, v]) => [+k, v])) {
-    if (!takesPart(id)) continue;
-    const o = s.objs[id], oc = ch(s, o), power = combatPower(s, id);
+    if (!info[id]) continue;
+    const o = s.objs[id], { oc, power, asUnblocked } = info[id];
     if (power <= 0) continue;
     const blockers = a.blockers.filter(b => s.objs[b]);
     const trample = hasKw(oc, 'Trample');
-    if (!a.blocked) { if (a.target != null) deals.push([id, a.target, power]); continue; } // 510.1a
-    const asUnblocked = activeStatics(s, 'AssignCombatDamageAsUnblocked').find(({ st, sa }) => { try { return valid(s, id, st.ValidCard, sa); } catch { return false; } }); // "you may have it assign its combat damage as though it weren't blocked" (Thorn Elemental)
+    if (!a.blocked) { if (a.target != null) deals.push([id, a.target, power]); continue; } // 510.1a // "you may have it assign its combat damage as though it weren't blocked" (Thorn Elemental)
     if (asUnblocked && a.target != null && (asUnblocked.st.Optional !== 'True' || ask(s, { seat: o.ctrl, kind: 'yesno', prompt: `${oc.name}: Kampfschaden zuteilen, als wäre sie nicht geblockt?`, default: true }))) { deals.push([id, a.target, power]); continue; }
     if (!blockers.length) { if (trample && a.target != null) deals.push([id, a.target, power]); continue; } // 510.1c, 702.19e
     if (blockers.length === 1 && !trample) { deals.push([id, blockers[0], power]); continue; }
@@ -330,7 +331,7 @@ export function combatDamage(s, first) {
     for (const [k, n] of Object.entries(split)) if (n > 0) deals.push([id, isPlayerRef(k) ? k : +k, n]);
   }
   for (const id of Object.keys(c.blockers).map(Number)) {
-    const p = takesPart(id) ? combatPower(s, id) : 0, them = blocked(s, id).filter(a => s.objs[a]);
+    const p = info[id] ? info[id].power : 0, them = blocked(s, id).filter(a => s.objs[a]);
     if (p <= 0 || !them.length) continue;
     if (them.length === 1) { deals.push([id, them[0], p]); continue; } // 510.1d
     const dflt = { [them[0]]: p }; // 510.1d: a creature blocking several attackers divides its damage among them
