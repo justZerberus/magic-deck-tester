@@ -14952,3 +14952,18 @@ test('Fuzz 195: a lure (Elvish Bard) under a block limit (Silent Arbiter): one b
   s = answerDefault(s);
   assert.equal(s.combat.attackers[eb].blockers.length, 1);
 });
+
+test('kw Absorb (702.64: Lymph Sliver), count RegeneratedThisTurn, valid BottomGraveyard/withAwaken/MaxSpeed', async () => {
+  const { regenerate } = await import('../web/core/ops.js');
+  let s = table([{ battlefield: ['Lymph Sliver', 'Spiny Starfish'], graveyard: ['Coastal Discovery', 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const ls = find(s, 'Lymph Sliver'), st = find(s, 'Spiny Starfish'), sa = { ctrl: 0, src: st, svars: {}, remembered: [], targets: {} };
+  dealDamage(s, find(s, 'Hill Giant'), ls, 3);
+  assert.equal(s.objs[ls].damage, 2, 'absorb 1');
+  regenerate(s, st); regenerate(s, st);
+  assert.equal(amount(s, sa, 'Count$RegeneratedThisTurn'), 2);
+  const [bottom, top] = s.players[0].graveyard;
+  assert.ok(valid(s, bottom, 'Card.BottomGraveyard', sa) && !valid(s, top, 'Card.BottomGraveyard', sa));
+  assert.ok(valid(s, find(s, 'Coastal Discovery'), 'Card.withAwaken', sa) && !valid(s, find(s, 'Grizzly Bears'), 'Card.withAwaken', sa));
+  s.players[1].speed = 4;
+  assert.deepEqual(defined(s, sa, 'Player.!MaxSpeed'), ['p0']);
+});

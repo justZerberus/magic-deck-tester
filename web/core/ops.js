@@ -95,6 +95,8 @@ export function dealDamages(s, list) {
       prevent(d); continue;
     }
     if (how) { prevent(d); continue; }
+    const absorb = t?.zone === 'battlefield' && !cantPrevent(s, d) ? readOnly(s, () => ch(s, t).keywords.filter(k => /^Absorb:\d+$/.test(k)).reduce((a, k) => a + +k.slice(7), 0)) : 0; // 702.64: prevent N of the damage from each source; shortcut: before the other prevention effects, not in the order the player chooses (616.1)
+    if (absorb) { prevent(d, Math.min(absorb, d.n)); if (!d.n) continue; }
     zoneHooks.damage?.(s, d); // may change amount and target (redirection), or replace the event (d.n = 0)
     if (d.split) { ds.push(...d.split.map(x => ({ ...x, dealt: 0 }))); delete d.split; } // part of it redirected (ReplaceSplitDamage): dealt at the same time, checked like the rest
   }
@@ -232,6 +234,7 @@ export function regenerate(s, id, shield) {
   removeFromCombat(s, id);
   log(s, `${ch(s, o).name} wird regeneriert`);
   s.events.push({ type: 'Regenerated', card: id, ...(shield != null && { shield }) });
+  const r = (thisTurn(s).regenerated ||= {}); r[id] = (r[id] || 0) + 1;
 }
 
 /** 701.8: destroy (indestructible 702.12b; regeneration with M4). Returns the new object (graveyard) or null. */
