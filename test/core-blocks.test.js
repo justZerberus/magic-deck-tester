@@ -12728,3 +12728,18 @@ test("Token AtEOTCondition$ (Tilonalli's Summoner): the attacking tokens are exi
   assert.deepEqual(run(false), [40 - 1 - 2, 0], 'the 1/1 and two 1/1 tokens attacked, then the tokens were exiled');
   assert.deepEqual(run(true), [40 - 1 - 2, 2], 'with the blessing they stay');
 });
+
+test('repl:Draw ActivePhases$/PlayerTurn$ (Island Sanctuary): skip the draw in your draw step; then creatures without flying or islandwalk can’t attack you', () => {
+  let s = table([{ hand: ['Divination'], battlefield: ['Island Sanctuary', ...lands('Island', 3)], library: lands('Island', 4) }, { battlefield: ['Grizzly Bears', 'Wind Drake'] }], { step: 'untap' });
+  for (let i = 0; i < 8 && !s.decision; i++) s = pass(s);
+  assert.equal(s.decision.ask.kind, 'yesno');
+  s = answer(s, true);
+  assert.equal(s.players[0].hand.length, 1, 'the draw was skipped');
+  while (s.turn.step !== 'main1') s = s.decision ? answerDefault(s) : pass(s);
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Divination') }));
+  assert.equal(s.players[0].hand.length, 2, 'outside the draw step: no replacement');
+  for (const id of s.battlefield) s.objs[id].since = -1;
+  for (let i = 0; i < 80 && !(s.turn.active === 1 && s.decision?.ask.kind === 'attackers'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.throws(() => answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p0' }]));
+  s = answer(s, [{ id: find(s, 'Wind Drake'), target: 'p0' }]);
+});
