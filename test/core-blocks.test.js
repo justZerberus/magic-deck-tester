@@ -14503,3 +14503,17 @@ test('PlayerCountPlayers$ConditionGE1 CardsDiscardedThisTurn: Azula counts each 
   for (let i = 0; i < 20 && s.stack.length + (s.decision ? 1 : 0) && s.turn.step !== 'blockers'; i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'yesno' ? answer(s, true) : answerDefault(s); }
   assert.equal(s.players[0].counters?.EXPERIENCE ?? s.players[0].counters?.Experience, 2, 'you and the opponent discarded');
 });
+
+test('TriggeredAttackedTargetAndYou: Undercellar Sweep makes soldiers if you or the attacked player has the initiative', () => {
+  const run = holder => {
+    let s = table([{ battlefield: ['Undercellar Sweep', 'Grizzly Bears'] }, {}], { step: 'main1' });
+    if (holder != null) s.players[holder].initiative = true;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+    for (let i = 0; i < 10 && (s.stack.length || s.decision) && s.turn.step === 'attackers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.battlefield.filter(id => s.objs[id].token).length;
+  };
+  assert.equal(run(1), 2, 'the attacked player has it');
+  assert.equal(run(0), 2, 'you have it');
+  assert.equal(run(null), 0);
+});
