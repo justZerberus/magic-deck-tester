@@ -1285,6 +1285,7 @@ function resolveTop(s) {
     if (so.alt === 'Surge') carry.surged = true;
     if (so.alt === 'Madness') carry.madness = true; // "if its madness cost was paid" (Grave Scrabbler)
     if (so.alt === 'Spectacle') carry.spectacle = true; // 702.137
+    if (so.alt === 'Web-slinging') Object.assign(carry, { webSlinged: true, returned: so.returned }); // "if they were cast using web-slinging"; "the returned creature's mana value" (Scarlet Spider)
     if (so.alt === 'Sneak') carry.sneaked = true; // 702.190: "if it was sneaked"
     if (so.alt === 'Impending') { carry.impending = true; (carry.extraCounters ||= {}).TIME = (carry.extraCounters.TIME || 0) + +face.keywords.find(k => k.startsWith('Impending:')).split(':')[1]; } // 702.176a: enters with N time counters
     if (so.bestowed) carry.bestowed = true; // 702.103b

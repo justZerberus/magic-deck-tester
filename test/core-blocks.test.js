@@ -13266,3 +13266,21 @@ test('defined TriggeredAttackerOwner (Nihiloor): attacking with a creature an op
   for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual(s.players.map(p => p.life), [42, 38, 40]);
 });
+
+test('count Valid$DifferentColorPair (Niv-Mizzet, Guildpact): different two-color combinations among your permanents that are exactly two colors', () => {
+  const s = table([{ battlefield: ['Niv-Mizzet, Guildpact', 'Azorius Signet', 'Boros Reckoner', 'Lightning Helix', 'Hill Giant'] }, {}], { step: 'main1' });
+  const sa = { ctrl: 0, src: find(s, 'Niv-Mizzet, Guildpact'), svars: {}, remembered: [], targets: {}, chain: [] };
+  assert.equal(amount(s, sa, 'Count$Valid Card.YouCtrl$DifferentColorPair'), 1, 'Boros Reckoner (R/W) and Lightning Helix (RW) share a pair; Signet and Giant are not two-colored');
+});
+
+test('valid webSlinged and CastSA>Returned$CardManaCost (Scarlet Spider, Ben Reilly): cast with web-slinging, it enters with counters equal to the returned creature’s mana value', () => {
+  let s = table([{ hand: ['Scarlet Spider, Ben Reilly'], battlefield: ['Mountain', 'Forest', 'Hill Giant'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Hill Giant')].tapped = true;
+  const ws = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Web-slinging');
+  assert.ok(ws);
+  s = act(s, 0, ws);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const sp = find(s, 'Scarlet Spider, Ben Reilly');
+  assert.equal(s.objs[sp].webSlinged, true);
+  assert.equal(s.objs[sp].counters?.P1P1, 4);
+});
