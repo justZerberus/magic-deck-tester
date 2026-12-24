@@ -14574,3 +14574,16 @@ test('Balance: Balancing Act leaves each player as many permanents and cards in 
   assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 1).length, 3);
   assert.deepEqual(s.players.map(p => p.hand.length), [1, 1], 'hands down to the smallest');
 });
+
+test('AddOrRemoveCounter RemoveConditionSVar, valid OppProtect: Portent Tracker removes defense from a battle an opponent protects, else adds', () => {
+  const run = protector => {
+    let s = table([{ battlefield: ['Portent Tracker', ...(protector ? ['Invasion of Alara'] : [])] }, { battlefield: protector ? [] : ['Invasion of Alara'] }], { step: 'main1' });
+    const inv = find(s, 'Invasion of Alara'), pt = find(s, 'Portent Tracker');
+    s.objs[inv].protector = protector; s.objs[inv].counters = { DEFENSE: 5 };
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === pt && /counter/i.test(a.label)));
+    for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.objs[inv].counters.DEFENSE;
+  };
+  assert.equal(run(1), 4, 'an opponent protects it: remove');
+  assert.equal(run(0), 6, 'you protect it: put');
+});

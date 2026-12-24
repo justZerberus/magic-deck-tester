@@ -243,8 +243,8 @@ effect('Blight', ['Defined', 'Num'], (s, sa, p) => {
 });
 
 /** "Put a counter on it or remove one from it" (Clockspinning, Kilnmouth-style choices). No CounterType$: a kind already there (Clockspinning).
- *  EachExistingCounter$: once per kind on it. shortcut: RemoveConditionSVar$ (battles, Ancestral Mask-style conditions) is not read, add it when such a card is wanted */
-effect('AddOrRemoveCounter', ['Defined', 'CounterType', 'CounterNum', 'EachExistingCounter', 'Optional', 'DefinedPlayer'], (s, sa, p) => {
+ *  EachExistingCounter$: once per kind on it. RemoveConditionSVar$: remove when it is above 0, otherwise put ("if an opponent protects it", Portent Tracker) */
+effect('AddOrRemoveCounter', ['Defined', 'CounterType', 'CounterNum', 'EachExistingCounter', 'Optional', 'DefinedPlayer', 'RemoveConditionSVar'], (s, sa, p) => {
   const n = amount(s, sa, p.CounterNum ?? 1), who = p.DefinedPlayer ? seatOf(defined(s, sa, p.DefinedPlayer).find(isPlayerRef) ?? playerRef(sa.ctrl)) : sa.ctrl; // DefinedPlayer$: who decides (Lavabrink Floodgates)
   for (const id of affectedObjects(s, sa, p)) {
     const o = s.objs[id];
@@ -253,7 +253,7 @@ effect('AddOrRemoveCounter', ['Defined', 'CounterType', 'CounterNum', 'EachExist
     const kinds = p.EachExistingCounter === 'True' ? have : p.CounterType ? [p.CounterType] : have.length ? [have.length > 1 ? have[ask(s, { seat: who, kind: 'mode', prompt: 'Welche Marke?', options: have.map((k, i) => ({ i, label: k })), min: 1, max: 1, default: [0] })[0]] : have[0]] : [];
     for (const kind of kinds) {
       const opts = [{ i: 0, label: `${n} ${kind}-Marke(n) dazulegen` }, ...((o.counters?.[kind] ?? 0) >= 1 ? [{ i: 1, label: `${n} ${kind}-Marke(n) entfernen` }] : []), ...(p.Optional === 'True' ? [{ i: 2, label: 'Nichts tun' }] : [])];
-      const [how] = opts.length === 1 ? [0] : ask(s, { seat: who, kind: 'mode', prompt: `${ch(s, o).name}: Marke dazulegen oder entfernen?`, options: opts, min: 1, max: 1, default: [0] });
+      const [how] = p.RemoveConditionSVar ? [amount(s, sa, p.RemoveConditionSVar) > 0 ? 1 : 0] : opts.length === 1 ? [0] : ask(s, { seat: who, kind: 'mode', prompt: `${ch(s, o).name}: Marke dazulegen oder entfernen?`, options: opts, min: 1, max: 1, default: [0] });
       if (how === 0) addCounters(s, id, kind, n); else if (how === 1) removeCounters(s, id, kind, n);
     }
   }
