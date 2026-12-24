@@ -14431,3 +14431,13 @@ test('ChangeZone ReturnAbility/ReturnValid: Lagrella, the Magpie gives counters 
   assert.equal(bears.counters?.P1P1, 2);
   assert.ok(!giant.counters?.P1P1, 'the opponent’s card returns under their control');
 });
+
+test('ChooseType Note/ChooseNoted: Long List of the Ents gives the next creature spell of the noted type a +1/+1 counter', () => {
+  let s = table([{ hand: ['Long List of the Ents', 'Grizzly Bears'], battlefield: lands('Forest', 3) }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && /Long List/.test(a.label)));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'mode' && d.options.some(o => o.label === 'Bear') ? answer(s, [d.options.find(o => o.label === 'Bear').i]) : answerDefault(s); }
+  assert.deepEqual(s.objs[find(s, 'Long List of the Ents')].notedTypes, ['Bear']);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters?.P1P1, 1);
+});

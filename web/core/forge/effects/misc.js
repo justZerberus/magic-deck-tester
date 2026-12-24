@@ -187,7 +187,7 @@ function prominent(s, seat, opts, of) {
 }
 
 support(...Object.keys(TYPE_LISTS).map(t => `typelist:${t}`));
-effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes', 'ETB', 'Secretly', 'ChooseType2', 'TypesFromDefined', 'Note'], (s, sa, p) => {
+effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes', 'ETB', 'Secretly', 'ChooseType2', 'TypesFromDefined', 'Note', 'ChooseNoted'], (s, sa, p) => {
   let opts = p.ValidTypes ? p.ValidTypes.split(',').map(x => x.trim()) : TYPE_LISTS[p.Type.trim()]?.();
   if (!opts) throw new Error(`Typ-Auswahl nicht unterstützt: ${p.Type}`);
   if (p.InvalidTypes) opts = opts.filter(t => !p.InvalidTypes.split(',').includes(t));
@@ -198,7 +198,7 @@ effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes', 'ETB', 'S
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
   const [i] = ask(s, { seat, kind: 'mode', prompt: p.Type?.trim() === 'Creature' ? 'Kreaturtyp wählen' : 'Typ wählen', options: opts.map((label, i) => ({ i, label })), min: 1, max: 1,
     default: [prominent(s, seat, opts, c => [...c.subtypes, ...c.types])] });
-  setChosen(s, sa, p.ChooseType2 === 'True' ? 'type2' : 'type', opts[i]);
+  if (p.Note !== 'True' || p.ChooseNoted === 'True') setChosen(s, sa, p.ChooseType2 === 'True' ? 'type2' : 'type', opts[i]); // Forge: a noted type is only noted unless ChooseNoted$
   if (p.Note === 'True' && host) (host.notedTypes ||= []).push(opts[i]); // ChooseType2$: "choose two basic land types", the second one
   log(s, `${s.players[seat].name} wählt ${p.Secretly === 'True' ? 'geheim einen Typ' : opts[i]}`); // shortcut: Secretly only hides the log line, the state still holds the choice (LAN players could read it)
 });
