@@ -14977,3 +14977,10 @@ test('static PlayerMustAttack MustAttack: Trove of Temptation makes an opponent 
   s = answer(s, [{ id: hg, target: 'p2' }, { id: gb, target: 'p1' }]);
   assert.equal(s.combat.attackers[gb].target, 'p1');
 });
+
+test('count ThisTurnCast_…$CardTypes (April O’Neil): card types among the spells you cast this turn', () => {
+  let s = table([{ hand: ['Ornithopter', 'Lightning Bolt'], battlefield: ['Mountain'] }, {}], { step: 'main1' });
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {} };
+  for (const n of ['Ornithopter', 'Lightning Bolt']) { s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes(n))); for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.target ? answer(s, ['p1']) : answerDefault(s)) : pass(s); }
+  assert.equal(amount(s, sa, 'Count$ThisTurnCast_Card.YouCtrl$CardTypes'), 3, 'artifact, creature, instant');
+});
