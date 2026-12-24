@@ -129,7 +129,7 @@ effect('GainControlVariant', ['AllValid', 'ChangeController'], (s, sa, p) => {
 });
 support('changecontroller:CardOwner', 'changecontroller:NextPlayerInChosenDirection', 'changecontroller:ChooseNextPlayerInChosenDirection');
 
-function gainControl(s, sa, p, id, to) {
+export function gainControl(s, sa, p, id, to) {
   {
     const o = s.objs[id];
     if (!o || o.zone !== 'battlefield' || (o.ctrl === to && (o.baseCtrl ?? to) === to)) return;

@@ -23,6 +23,7 @@ import { svarParams } from './forge/parse.js';
 import { support } from './forge/registry.js';
 import { emptyPool, COLORS } from '../engine/mana.js';
 import './forge/effects/index.js';
+import { gainControl } from './forge/effects/misc.js';
 
 export { Illegal };
 const clone = x => structuredClone(x);
@@ -1516,6 +1517,7 @@ function payable(s, seat, parts, src, spell, skip = []) {
       case 'CollectEvidence': if (costChoices(s, seat, x, me).reduce((n, id) => n + ch(s, s.objs[id]).cmc, 0) < num(x.n)) return false; break; // 701.59a
       case 'Behold': case 'BeholdExile': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'DamageYou': break;
+      case 'GainControl': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break; // "gain control of a land you don't control" (Herald of Leshrac)
       case 'untapYType': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'tapXType': if (costChoices(s, seat, x, me).filter(id => id !== src || !parts.some(c => c.kind === 'T')).length < num(x.n)) return false; break; // {T} taps the source already (Heap Gate)
       case 'ExileFromHand': case 'Reveal': if (x.self ? o?.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
@@ -1559,6 +1561,7 @@ function totalReachable(s, seat, x, src) { // shortcut: EQX is checked once X is
 function costChoices(s, seat, x, src) {
   const sa = { ctrl: seat, src, svars: {}, remembered: [], trig: x.trig };
   const v = x.valid.replace(/;/g, ',').replace('+WithDifferentNames', '').replace(/\+withTotalCMC\w+/, ''); // group conditions: distinctNames, totalCmc
+  if (x.kind === 'GainControl') return s.battlefield.filter(id => valid(s, id, v, sa));
   if (x.kind === 'Discard') return s.players[seat].hand.filter(id => x.valid === 'Hand' || x.valid === 'Random' || valid(s, id, v, sa));
   if (x.kind === 'ExileFromHand' || x.kind === 'Reveal' || x.kind === 'PutCardToLibFromHand') return s.players[seat].hand.filter(id => valid(s, id, v.replace('+cmcEQX', ''), sa)); // the Shoals: X is announced later (announce() puts in the value)
   if (x.kind === 'CollectEvidence') return s.players[seat].graveyard.filter(id => id !== src);
@@ -1636,6 +1639,11 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = 
         const ids = ask(s, { seat, kind: 'choose', prompt: `${label}: Beweise sammeln ${n} – Karten mit zusammen Manawert ${n} oder mehr ins Exil`, options: opts, min: n > 0 ? 1 : 0, max: opts.length, default: greedy, // 701.59a: any number; for 0 none (Fuzz 102)
           validate: v => (mv(v) >= n ? null : `Zusammen mindestens Manawert ${n}`) });
         for (const id of ids) { if (sa) (sa.collected ||= []).push(move(s, id, 'exile')?.id ?? id); }
+        break;
+      }
+      case 'GainControl': { // a cost (Herald of Leshrac's cumulative upkeep); shortcut: for good, as its leave trigger gives the lands back
+        const opts = costChoices(s, seat, part, src ?? spell);
+        for (const id of ask(s, { seat, kind: 'choose', prompt: `${label}: Kontrolle übernehmen (${part.desc || part.valid})`, options: opts, min: n, max: n, default: opts.slice(0, n) })) gainControl(s, { src, ctrl: seat }, {}, id, seat);
         break;
       }
       case 'RevealChosen': log(s, `${s.players[seat].name} deckt auf: ${o?.chosen?.[part.n.toLowerCase()]}`); break;

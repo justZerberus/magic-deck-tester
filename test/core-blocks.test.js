@@ -13715,3 +13715,15 @@ test('count NumCombatDamageThisTurn (Excess): each creature you controlled that 
   thisTurn(s).damage = [[gb, 'p1', true, 2], [gb, 'p1', true, 1], [hg, 'p1', true, 3], [le, 'p1', false, 1], [hg, cw, true, 3], [cw, 'p0', true, 6]];
   assert.equal(amount(s, { ctrl: 0, svars: {} }, 'Count$NumCombatDamageThisTurn Creature.YouCtrl Player'), 2);
 });
+
+test('cost GainControl (Herald of Leshrac): cumulative upkeep gains control of a land you don’t control; when it leaves, the lands go back', () => {
+  let s = table([{ battlefield: ['Herald of Leshrac'] }, { battlefield: ['Forest', 'Forest'] }], { active: 1, step: 'main1' });
+  const h = find(s, 'Herald of Leshrac');
+  for (let i = 0; i < 40 && !(s.turn.active === 0 && s.turn.step === 'draw'); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  const mine = s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Forest' && s.objs[id].ctrl === 0);
+  assert.equal(mine.length, 1, 'one age counter: one land');
+  assert.equal(ch(s, s.objs[h]).p, 3, '2/3 plus one land you control but don’t own');
+  destroy(s, h);
+  s = drain(s);
+  assert.equal(s.objs[mine[0]].ctrl, 1, 'back to its owner');
+});
