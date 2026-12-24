@@ -157,6 +157,11 @@ mode('SpellAbilityCast', ['ValidSA', 'ValidActivatingPlayer', 'TargetsValid', 'H
   return ok && (t.HasXManaCost !== 'True' || xCost(s, sa)) && (t.IsSingleTarget !== 'True' || oneTarget(s, sa)) && v(s, ev.source ?? ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, sa, t.TargetsValid, ctx)
     ? { Card: [ev.source ?? ev.card], SpellAbility: [sa], Activator: [playerRef(ev.player)], Player: [playerRef(ev.player)] } : null;
 });
+// "whenever a spell or ability is put onto the stack" as a copy (Grip of Chaos; 707.10)
+mode('SpellAbilityCopy', ['IsSingleTarget'], ['SpellCopy', 'AbilityCopy'], (s, t, ev, ctx) => {
+  const sa = ev.ability ?? ev.card;
+  return t.IsSingleTarget !== 'True' || oneTarget(s, sa) ? { Card: [ev.source ?? ev.card], SpellAbility: [sa], Activator: [playerRef(ev.player)], Player: [playerRef(ev.player)] } : null;
+});
 // ValidSAonCard$ Activated.YouCtrl: "an ability of an artifact they control" (Avalanche of Sector 7); shortcut: that is the only Activated form in use, others aren't read
 mode('AbilityCast', ['ValidCard', 'ValidActivatingPlayer', 'TargetsValid', 'ValidSA', 'ValidSAonCard'], 'AbilityCast', (s, t, ev, ctx) =>
   v(s, ev.source, t.ValidCard, ctx) && (t.ValidSAonCard !== 'Activated.YouCtrl' || obj(s, ev.source)?.ctrl === ev.player) && (!t.ValidSA || t.ValidSA.split(',').some(a => !/^Spell\b/.test(a) && v(s, ev.ability, a.replace(/^(SpellAbility|Activated)/, 'Card'), ctx))) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.ability, t.TargetsValid, ctx)

@@ -912,7 +912,7 @@ effect('CopySpellAbility', ['DefinedTarget', 'Defined', 'Amount', 'MayChooseTarg
         const { id: _, ts: __, ...rest } = structuredClone(o);
         const c = newObj(s, { ...rest, card: null, ctrl: to, owner: to, copy: !o.ability, ts: s.ts++, targets: { ...rest.targets, [node.key]: [t] } });
         s.stack.push(c.id);
-        if (!o.ability) s.events.push({ type: 'SpellCopy', card: c.id, player: to }); // 707.10: copied, not cast (Magecraft)
+        s.events.push(o.ability ? { type: 'AbilityCopy', ability: c.id, source: o.src, player: to } : { type: 'SpellCopy', card: c.id, player: to }); // 707.10: copied, not cast (Magecraft)
         log(s, `${s.players[to].name} kopiert ${o.ability ? o.name : ch(s, o).name} → ${ch(s, s.objs[t]).name}`);
       }
       continue;
@@ -924,7 +924,7 @@ effect('CopySpellAbility', ['DefinedTarget', 'Defined', 'Amount', 'MayChooseTarg
       const c = newObj(s, { ...rest, card: null, ctrl: to, owner: to, copy: !o.ability, ts: s.ts++, ...(Object.keys(ex).length && { copyMod: { ...rest.copyMod, ...ex } }) });
       if (p.DefinedTarget) { const t = defined(s, sa, p.DefinedTarget)[0], k = Object.keys(c.targets || {}).find(x => c.targets[x].length); if (t != null && k) c.targets = { ...c.targets, [k]: [t] }; } // "copy that spell. The copy targets Ivy"
       s.stack.push(c.id);
-      if (!o.ability) s.events.push({ type: 'SpellCopy', card: c.id, player: to }); // 707.10: copied, not cast (Magecraft)
+      s.events.push(o.ability ? { type: 'AbilityCopy', ability: c.id, source: o.src, player: to } : { type: 'SpellCopy', card: c.id, player: to }); // 707.10: copied, not cast (Magecraft)
       if (p.RememberCopies === 'True' || p.RememberNewCard === 'True') sa.remembered.push(c.id);
       log(s, `${s.players[to].name} kopiert ${o.ability ? o.name : ch(s, o).name}`);
       if (p.MayChooseTarget !== 'True' || !Object.keys(c.targets || {}).length) continue;

@@ -12785,3 +12785,13 @@ test('static DrawFromBottom (River Song): you draw from the bottom of your libra
   draw(s, 1);
   assert.deepEqual(s.players[1].hand.map(id => ch(s, s.objs[id]).name), ['Forest'], 'ValidPlayer$ You: not the opponent');
 });
+
+test('trigger SpellAbilityCopy IsSingleTarget$ (Grip of Chaos): cast spells and copies with a single target get a random new target', () => {
+  let s = table([{ hand: ['Shock', 'Twincast'], battlefield: ['Grip of Chaos', ...lands('Mountain', 1), ...lands('Island', 2)] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = answer(act(s, 0, { type: 'cast', id: find(s, 'Shock') }), ['p1']);
+  s.turn.priority = 0;
+  for (let i = 0; i < 6 && s.decision; i++) s = answerDefault(s);
+  s = act(s, 0, { type: 'cast', id: find(s, 'Twincast') });
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.log.filter(l => l === 'Auslöser: Grip of Chaos').length, 3, 'Shock, Twincast and the copy');
+});
