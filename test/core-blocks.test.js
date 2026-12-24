@@ -14712,3 +14712,12 @@ test('valid activated (Cut Short): a planeswalker whose loyalty ability was acti
   assert.ok(valid(s, ajani, 'Planeswalker.activated', sa));
   assert.equal(amount(s, sa, 'PlayerCountOpponents$HasPropertycontrolsArtifact/Plus.1'), 2, 'one opponent controls an artifact');
 });
+
+test('trigger SpellCast NoColoredMana: Void Mirror counters Ornithopter, not Grizzly Bears', () => {
+  let s = table([{ hand: ['Ornithopter', 'Grizzly Bears'], battlefield: ['Void Mirror', 'Forest', 'Forest'] }, {}], { step: 'main1' });
+  const cast = name => { s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes(name))); for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s); };
+  cast('Ornithopter');
+  assert.ok(find(s, 'Ornithopter', 'graveyard'), '{0}: no colored mana, countered');
+  cast('Grizzly Bears');
+  assert.ok(find(s, 'Grizzly Bears', 'battlefield'), '{1}{G}: green was spent');
+});
