@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
 import { cantUntap, untapReplaced, cantTurnFaceUp, skipsStep, skipsExtraTurn, lostManaBecomes } from './replace.js';
-import { zoneConversions, tapPower, ignores, keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, costFloor, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
+import { zoneConversions, tapPower, ignores, keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, costFloor, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, flashOnlyIf, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -609,8 +609,10 @@ function castSpell(s, seat, a) {
   if (!opt) throw new Illegal(`${ch(s, o).name} kann jetzt nicht gewirkt werden.`);
   const face = def(o.def).faces[opt.face], parts = spellParts(s, seat, o, face, opt); // 601.2f
   const perm = permissionFor(s, seat, o, opt);
+  const onlyIf = !sorceryTime(s, seat) && !face.types.includes('Instant') && !hasKw({ keywords: face.keywords }, 'Flash') ? flashOnlyIf(s, seat, o.id) : null; // shortcut: other flash sources (MayPlayWithFlash) beside it aren't considered, add when a card combines them
   usePermission(s, perm);
   cast(s, seat, o, opt, parts);
+  if (onlyIf && !valid(s, s.stack.at(-1), onlyIf.st.ValidSA.replace(/^Spell\b/, 'Card'), onlyIf.sa)) throw new Illegal(`${ch(s, o).name} darf jetzt nur so gewirkt werden: ${onlyIf.st.Description || onlyIf.st.ValidSA}`);
   if (perm) s.objs[s.stack.at(-1)].mayPlayVia = perm.src.id; // MayPlaySource: cast with this permission
   if (perm?.st.ReplaceGraveyard === 'Exile') s.objs[s.stack.at(-1)].exileInstead = true; // "if a spell cast this way would be put into your graveyard, exile it instead" (Kess)
   const after = perm?.st.ValidAfterStack; // the spell on the stack has to fit as well (X counts, 202.3e); otherwise the cast is undone (601.2e)

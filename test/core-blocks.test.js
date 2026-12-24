@@ -12530,3 +12530,13 @@ test('ChangeZone Foretold$ (The Foretold Soldier): exiled face down after dealin
   for (let i = 0; i < 80 && !(s.turn.active === 0 && s.turn.n > 1 && s.turn.step === 'main1'); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === id && a.alt === 'Foretell'));
 });
+
+test('CastWithFlash ValidSA$ Spell.XCostLE3 (Silver Scrutiny): at instant speed only with X of 3 or less', () => {
+  let s = table([{ hand: ['Silver Scrutiny'], battlefield: lands('Island', 6), library: lands('Island', 6) }, {}], { step: 'upkeep', active: 1 });
+  s.turn.priority = 0;
+  const cast = x => { const t = structuredClone(s); return answer(act(t, 0, { type: 'cast', id: find(t, 'Silver Scrutiny') }), x); };
+  assert.throws(() => cast(4), /nur so gewirkt/);
+  let t = cast(3);
+  for (let i = 0; i < 6 && t.stack.length; i++) t = t.decision ? answerDefault(t) : pass(t);
+  assert.equal(t.players[0].hand.length, 3);
+});
