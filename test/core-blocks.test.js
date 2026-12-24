@@ -11481,3 +11481,16 @@ test('AnnounceType (601.2b): Bargaining Table names an opponent, Aphetto Dredgin
   t = drain(answer(t, t.decision.ask.options));
   assert.equal(t.players[0].hand.length, 2, 'both Elves came back');
 });
+
+test('attackedThisCombat GE3 (Kytheon): transforms only if at least two other creatures attacked too', () => {
+  const run = others => {
+    let s = table([{ battlefield: ['Kytheon, Hero of Akros', ...others] }, {}], { step: 'main1' });
+    for (const id of s.battlefield) s.objs[id].since = -1;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, s.battlefield.map(id => ({ id, target: 'p1' })));
+    for (let i = 0; i < 40 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.battlefield.some(id => ch(s, s.objs[id]).name === 'Gideon, Battle-Forged');
+  };
+  assert.equal(run(['Grizzly Bears']), false, 'one other attacker');
+  assert.equal(run(['Grizzly Bears', 'Llanowar Elves']), true, 'two other attackers');
+});
