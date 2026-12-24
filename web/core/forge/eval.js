@@ -645,7 +645,7 @@ function definedOne(s, sa, d) {
     case 'EnchantedPlayer': { const at = obj(s, sa.src)?.attachedTo; return isPlayerRef(at) ? [at] : []; } // a Curse: the player it enchants
     case 'DirectRemembered': return [...(sa.remembered || [])];
     case 'Promised': { const o = obj(s, sa.src); return o?.promised != null ? [playerRef(o.promised)] : []; } // the opponent chosen for the gift
-    case 'ExiledWith': case 'ExiledWithSource': return s.exile.filter(id => s.objs[id].exiledWith === sa.src);
+    case 'ExiledWith': case 'ExiledWithSource': { const cost = (sa.exiled || []).map(id => current(s, id)).filter(id => s.objs[id]?.zone === 'exile'); return [...new Set([...s.exile.filter(id => s.objs[id].exiledWith === sa.src), ...cost])]; } // also those exiled to pay its cost (Baron Helmut Zemo)
     case 'ChosenCard': return [...(chosenOf(s, sa).cards || [])].filter(id => obj(s, id));
     case 'ChosenCardController': return [...new Set((chosenOf(s, sa).cards || []).map(id => obj(s, id) || s.lki[id]).filter(Boolean).map(o => playerRef(o.ctrl ?? o.owner)))];
     case 'ChosenPlayer': return chosenOf(s, sa).player ? [chosenOf(s, sa).player] : [];

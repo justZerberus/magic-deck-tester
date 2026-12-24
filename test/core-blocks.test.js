@@ -14237,3 +14237,20 @@ test('Diligent Farmhand in a graveyard counts for Muscle Burst (+3, +1 per Burst
   g.players[0].speed = 4;
   assert.ok(can(), "the Surveyor's graveyard ability at max speed");
 });
+
+test('withTotalManaSymbols: Baron Helmut Zemo boasts by exiling black cards with 15+ black mana symbols', () => {
+  const run = n => {
+    let s = table([{ battlefield: ['Baron Helmut Zemo'], graveyard: Array(n).fill('Phyrexian Obliterator') }, {}], { step: 'main1' });
+    const z = find(s, 'Baron Helmut Zemo');
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: z, target: 'p1' }]);
+    while (s.decision) s = answerDefault(s);
+    return [s, legalActions(s, 0).find(a => a.type === 'activate' && a.id === z)];
+  };
+  assert.ok(!run(3)[1], 'three Obliterators: 12 black symbols');
+  let [s, a] = run(4);
+  assert.ok(a, 'four: 16');
+  s = act(s, 0, a);
+  for (let i = 0; i < 40 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  assert.equal(s.battlefield.filter(id => s.objs[id].token && /Obliterator/.test(ch(s, s.objs[id]).name)).length, 3, 'three copies cast for free');
+});

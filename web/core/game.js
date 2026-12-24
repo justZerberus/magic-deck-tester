@@ -1484,7 +1484,7 @@ hooks.payOptional = (s, seat, costStr, src, what) => {
 
 support('static:NumLoyaltyAct', 'static:NumLoyaltyAct.ValidCard', 'static:NumLoyaltyAct.Twice', 'static:NumLoyaltyAct.Additional', 'static:NumLoyaltyAct.OnlySourceAbs'); // OnlySourceAbs: ValidCard names the source already (Comet)
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Optional', 'api:*.NonBasicSpell', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum', 'api:Charm.CanRepeatModes',
-  'api:*.ActivationAfterBlockers', 'api:*.AnnounceType', 'valid:withTotalCMC#cmp', // "cast only during combat after blockers are declared": ActivationPhases$ Declare Blockers-> already says it
+  'api:*.ActivationAfterBlockers', 'api:*.AnnounceType', 'valid:withTotalCMC#cmp', 'valid:withTotalManaSymbols', // "cast only during combat after blockers are declared": ActivationPhases$ Declare Blockers-> already says it
   'api:*.SorcerySpeed', 'api:*.AlternateCost', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.GameActivationLimit', 'api:*.Forecast', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.OpponentTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1562,15 +1562,16 @@ function unattachable(s, x, src) {
 }
 const foods = (s, seat) => s.battlefield.filter(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).subtypes.includes('Food') && canSacrifice(s, id));
 /** "any number of cards with total mana value 30 or greater" (The Capitoline Triad: <1+/…+withTotalCMCGE30>, Fabrication Foundry: EQX). */
-const totalCmc = x => x.valid?.match(/\+withTotalCMC(EQ|NE|LT|LE|GT|GE)(\d+|X)/);
-const cmcSum = (s, ids) => ids.reduce((n, id) => n + ch(s, s.objs[id]).cmc, 0);
+// [match, comparator, amount, color]: also "with fifteen or more black mana symbols among their mana costs" (Baron Helmut Zemo: withTotalManaSymbols_Black_GE15)
+const totalCmc = x => { const m = x.valid?.match(/\+withTotal(?:CMC|ManaSymbols_(\w+?)_)(EQ|NE|LT|LE|GT|GE)(\d+|X)/); return m && [m[0], m[2], m[3], m[1]]; };
+const cmcSum = (s, ids, color) => ids.reduce((n, id) => n + (color ? (ch(s, s.objs[id]).face?.cost || []).filter(y => y.split('/').includes({ White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' }[color])).length : ch(s, s.objs[id]).cmc), 0);
 function totalReachable(s, seat, x, src) { // shortcut: EQX is checked once X is announced (payCost validates); GE/GT with all choices together
   const m = totalCmc(x);
-  return !m || m[2] === 'X' || !/^G/.test(m[1]) || CMP[m[1]](cmcSum(s, costChoices(s, seat, x, src)), +m[2]);
+  return !m || m[2] === 'X' || !/^G/.test(m[1]) || CMP[m[1]](cmcSum(s, costChoices(s, seat, x, src), m[3]), +m[2]);
 }
 function costChoices(s, seat, x, src) {
   const sa = { ctrl: seat, src, svars: {}, remembered: [], trig: x.trig };
-  const v = x.valid.replace(/;/g, ',').replace('+WithDifferentNames', '').replace(/\+withTotalCMC\w+/, ''); // group conditions: distinctNames, totalCmc
+  const v = x.valid.replace(/;/g, ',').replace('+WithDifferentNames', '').replace(/\+withTotal\w+/, ''); // group conditions: distinctNames, totalCmc
   if (x.kind === 'GainControl') return s.battlefield.filter(id => valid(s, id, v, sa));
   if (x.kind === 'Discard') return s.players[seat].hand.filter(id => x.valid === 'Hand' || x.valid === 'Random' || valid(s, id, v, sa));
   if (x.kind === 'ExileFromHand' || x.kind === 'Reveal' || x.kind === 'PutCardToLibFromHand') return s.players[seat].hand.filter(id => valid(s, id, v.replace('+cmcEQX', ''), sa)); // the Shoals: X is announced later (announce() puts in the value)
@@ -1704,8 +1705,8 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = 
         else if (part.valid === 'Hand') ids = [...s.players[seat].hand];
         else {
           const opts = costChoices(s, seat, part, src ?? spell), one = distinctNames(s, part, opts), tot = totalCmc(part);
-          if (tot) { const goal = tot[2] === 'X' ? x : +tot[2], ok = v => CMP[tot[1]](cmcSum(s, v), goal);
-            const greedy = [...opts].sort((a, b) => ch(s, s.objs[b]).cmc - ch(s, s.objs[a]).cmc).reduce((acc, id) => (ok(acc) ? acc : [...acc, id]), []);
+          if (tot) { const goal = tot[2] === 'X' ? x : +tot[2], ok = v => CMP[tot[1]](cmcSum(s, v, tot[3]), goal);
+            const greedy = [...opts].sort((a, b) => cmcSum(s, [b], tot[3]) - cmcSum(s, [a], tot[3])).reduce((acc, id) => (ok(acc) ? acc : [...acc, id]), []);
             ids = ask(s, { seat, kind: 'choose', prompt: `${label}: ${COST_WORD[part.kind]} (${part.desc || part.valid})`, options: opts, min: 1, max: opts.length, default: ok(greedy) ? greedy : opts.slice(0, 1),
               validate: v => (ok(v) ? null : `Zusammen Manawert ${tot[1]} ${goal}`) });
           } else if (part.kind === 'ExileSameGrave') { // "exile two creature cards from a single graveyard" (Night Soil): an opponent's first by default
