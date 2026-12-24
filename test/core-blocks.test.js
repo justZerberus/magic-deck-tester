@@ -11811,3 +11811,30 @@ test('MustBeBlockedByAll (Marble Priest): all Walls able to block it do so; APla
   t.players[2].life = 41;
   assert.equal(conditionsHold(t, sa, { APlayerHasMoreLifeThanEachOther: 'True' }), true);
 });
+
+test('LookAt (Aven Soulgazer), Pump ThisDefinedAndTgts (Ballroom Brawlers), Attach Chooser (Kudzu)', () => {
+  let s = table([{ battlefield: [...lands('Plains', 3), 'Aven Soulgazer'] }, { battlefield: lands('Plains', 3), hand: ['Exalted Angel'] }], { active: 1, step: 'main1' });
+  s = drain(act(s, 1, legalActions(s, 1).find(a => a.type === 'cast' && a.alt === 'Morph')));
+  const fd = s.battlefield.find(id => s.objs[id].hidden);
+  assert.equal(view(s, 0).objs[fd].real, undefined, 'hidden from P1');
+  s = pass(s);
+  assert.equal(s.turn.priority, 0);
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Aven Soulgazer'))));
+  assert.equal(view(s, 0).objs[fd].real?.name, 'Exalted Angel', 'P1 looked at it');
+  let b = table([{ battlefield: ['Ballroom Brawlers', 'Grizzly Bears'] }, {}], { step: 'begincombat' });
+  const bb = find(b, 'Ballroom Brawlers'), bears = find(b, 'Grizzly Bears');
+  while (b.decision?.ask.kind !== 'attackers') b = b.decision ? answerDefault(b) : pass(b);
+  b = answer(b, [{ id: bb, target: 'p1' }]);
+  for (let i = 0; i < 10 && (b.decision || b.stack.length); i++) { const q = b.decision?.ask; b = !q ? passRound(b) : answer(b, q.kind === 'choose' && q.options.includes(bears) ? [bears] : q.default); }
+  assert.ok(hasKw(ch(b, b.objs[bb]), 'First Strike') && hasKw(ch(b, b.objs[bears]), 'First Strike'), 'both gain the chosen keyword');
+  let k = table([{ battlefield: lands('Forest', 3), hand: ['Kudzu'] }, { battlefield: ['Plains', 'Island'] }], { step: 'main1' });
+  const plains = find(k, 'Plains');
+  k = act(k, 0, legalActions(k, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && (k.decision || k.stack.length); i++) { const q = k.decision?.ask; k = !q ? passRound(k) : answer(k, q.options.includes(plains) ? [plains] : q.default); }
+  assert.equal(k.objs[find(k, 'Kudzu')].attachedTo, plains);
+  tap(k, plains);
+  k = passRound(k);
+  let seat = null;
+  for (let i = 0; i < 10 && (k.decision || k.stack.length); i++) { const q = k.decision?.ask; if (q?.prompt === 'Woran anlegen?') seat = k.decision.seat; k = !q ? passRound(k) : answerDefault(k); }
+  assert.equal(seat, 1, 'the destroyed land\u2019s controller chooses');
+});

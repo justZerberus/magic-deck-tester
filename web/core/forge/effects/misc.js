@@ -1210,3 +1210,8 @@ effect('BecomesBlocked', ['Defined'], (s, sa, p) => {
     s.events.push({ type: 'AttackerBlocked', attacker: +id, blockers: [], defender: defenderOf(s, a.target) }); // 509.3c
   }
 });
+
+/** "Look at target face-down creature" (Aven Soulgazer): its activator may see it from now on (view.js lookers, 708.5). */
+effect('LookAt', ['Defined'], (s, sa, p) => {
+  for (const id of defined(s, sa, p.Defined || 'Targeted')) { const o = s.objs[id]; if (o?.hidden && !(o.lookers || []).includes(sa.ctrl)) o.lookers = [...(o.lookers || []), sa.ctrl]; }
+});

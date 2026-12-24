@@ -33,10 +33,10 @@ function pump(s, sa, p, ids) {
 }
 
 // CounterNum$: a stray param in Arwen, Mortal Queen's script, Forge's Pump ignores it
-effect('Pump', ['CounterNum', 'NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'CanBlockAny', 'LeaveBattlefield', 'ReplaceDyingDefined', 'RememberPumped', 'RandomKeyword', 'RandomKWNum', 'ValidCard'], (s, sa, p) => { // ValidCard$ Card.Self (Lightning Mare): Forge ignores it, the default is the source
+effect('Pump', ['CounterNum', 'NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'CanBlockAny', 'LeaveBattlefield', 'ReplaceDyingDefined', 'RememberPumped', 'RandomKeyword', 'RandomKWNum', 'ValidCard', 'ThisDefinedAndTgts'], (s, sa, p) => { // ValidCard$ Card.Self (Lightning Mare): Forge ignores it, the default is the source
   const players = affectedPlayers(s, sa, p, 'Self'); // "you gain protection from everything": keywords of players (statics.js playerKeywords)
   if (players.length && p.KW) s.effects.push({ ts: s.ts++, ids: [], players, mod: { AddKeyword: keywordsOf(s, sa, p) }, ...lasting(s, sa, p.Duration) });
-  const pumped = affectedObjects(s, sa, p);
+  const pumped = [...new Set([...affectedObjects(s, sa, p), ...(p.ThisDefinedAndTgts ? defined(s, sa, p.ThisDefinedAndTgts).filter(r => !isPlayerRef(r) && s.objs[r]?.zone === 'battlefield') : [])])]; // "it and up to one other target creature" (Ballroom Brawlers)
   pump(s, sa, p, pumped);
   if (p.RememberPumped === 'True') sa.remembered.push(...pumped);
   const dying = p.ReplaceDyingDefined && defined(s, sa, p.ReplaceDyingDefined).filter(r => !isPlayerRef(r)); // "if that creature would die this turn, exile it instead" (614.1a, zones.js); before the SBA that kills it
