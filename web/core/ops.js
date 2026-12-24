@@ -265,6 +265,7 @@ export function sacrifice(s, id) {
 /** 724.1: the monarch is a designation; only one player has it. */
 export function becomeMonarch(s, seat) {
   if (seat == null || s.players[seat].monarch) return;
+  if (activeStatics(s, 'CantBecomeMonarch').some(({ st, sa }) => valid(s, P(seat), st.ValidPlayer, sa))) return; // "you can't become the monarch this turn" (Jared Carthalion)
   for (const p of s.players) p.monarch = false;
   s.players[seat].monarch = true;
   log(s, `${s.players[seat].name} wird Monarch`);

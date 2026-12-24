@@ -338,7 +338,7 @@ hooks.destroying = (s, id, noRegen) => guard(s, s.objs[id] || { def: null }, () 
   const c = o && candidates(s, o, 'Destroy').find(c => !applied.has(c.k) && !(c.r.Regeneration === 'True' && noRegen) && (!c.r.ValidCard || valid(s, id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)); // shortcut: the first that applies (616.1 lets its controller choose)
   return !!c && runOnce(s, c, 'replaced', id, o.ctrl);
 });
-support('repl:DamageDone.ValidCause', 'repl:DamageDone.CauseIsSource');
+support('repl:DamageDone.ValidCause', 'repl:DamageDone.CauseIsSource', 'repl:DamageDone.CheckDefinedPlayer'); // the last: conditionsHold
 support('repl:Destroy', ...['ActiveZones', 'ValidCard', 'ReplaceWith', 'Regeneration', 'Description'].map(p => `repl:Destroy.${p}`));
 hooks.keywordAction = (s, event, id) => guard(s, s.objs[id] || { def: null }, () => {
   const o = s.objs[id];

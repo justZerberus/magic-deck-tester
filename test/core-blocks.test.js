@@ -14854,3 +14854,18 @@ test('valid CrewedBySourceThisTurn: Balthier and Fran trigger when a Vehicle the
   assert.equal(run('Balthier and Fran'), true);
   assert.equal(run('Grizzly Bears'), false);
 });
+
+test('static CantBecomeMonarch, repl DamageDone CheckDefinedPlayer: Jared Carthalion', () => {
+  let s = table([{ hand: ['Jared Carthalion, True Heir'], battlefield: ['Mountain', 'Forest', 'Plains'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.players[1].monarch, 'the opponent is the monarch');
+  becomeMonarch(s, 0);
+  assert.ok(!s.players[0].monarch, 'you can’t become the monarch this turn');
+  s.players[1].monarch = false; s.players[0].monarch = true;
+  const jc = find(s, 'Jared Carthalion, True Heir');
+  dealDamage(s, find(s, 'Hill Giant'), jc, 2);
+  s = drain(s);
+  assert.equal(s.objs[jc].damage, 0);
+  assert.equal(s.objs[jc].counters?.P1P1, 2, 'prevented, +1/+1 counters instead');
+});
