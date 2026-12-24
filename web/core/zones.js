@@ -127,6 +127,8 @@ export function move(s, id, to, opts = {}) {
   if (to === 'exile' && opts.exiler != null) n.exiler = opts.exiler; // the player who exiled it ("cards they exiled with Shared Fate")
   if (o.copy) { if (to === 'battlefield') n.token = true; else n.copy = true; } // 608.3f; elsewhere it ceases to exist (704.5e)
   if (to === 'battlefield') { Object.assign(n, { tapped: !!opts.tapped, since: s.turn.n, damage: 0 }, opts.carry, s.resolving && { via: s.resolving }); n.counters = entryCounters(s, n); } // after carry: compleated reads it
+  // "counters remain on it as it moves to any zone other than a player's hand or library" (Skullbriar); shortcut: only its own static (ValidCard$ Card.Self), as all such cards have
+  if (!['hand', 'library'].includes(to) && !o.hidden && def(o.def)?.faces[o.face || 0]?.statics.some(st => st.Mode === 'CountersRemain')) n.counters = Object.fromEntries(Object.entries({ ...o.counters, ...n.counters }).map(([k]) => [k, (o.counters?.[k] || 0) + (n.counters?.[k] || 0)]));
   if (n.extraCounters) { for (const [k, v] of Object.entries(n.extraCounters)) n.counters[k] = (n.counters[k] || 0) + v; delete n.extraCounters; } // "enters with additional counters" (614.1c)
   if (to === 'graveyard' || to === 'exile') { if (isCommander(s, n)) n.cmdReturn = true; } // 704.6d
   s.objs[n.id] = n;

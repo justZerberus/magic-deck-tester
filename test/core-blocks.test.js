@@ -12841,3 +12841,14 @@ test('ChangeZone ForetoldCost$ (Ethereal Valkyrie): the card exiled face down is
   assert.ok(find(s, 'Hill Giant', 'battlefield'));
   assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 2, 'Hill Giant {3}{R} reduced by {2}: {1}{R}… paid with two lands');
 });
+
+test('static CountersRemain (Skullbriar): counters stay as it moves to the graveyard and back, not into a hand', () => {
+  let s = table([{ battlefield: ['Skullbriar, the Walking Grave'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Skullbriar, the Walking Grave')].counters = { P1P1: 2 };
+  destroy(s, find(s, 'Skullbriar, the Walking Grave'));
+  assert.equal(s.objs[find(s, 'Skullbriar, the Walking Grave', 'graveyard')].counters.P1P1, 2);
+  const o = move(s, find(s, 'Skullbriar, the Walking Grave', 'graveyard'), 'battlefield');
+  assert.equal(ch(s, o).p, 3);
+  const h = move(s, o.id, 'hand');
+  assert.ok(!h.counters?.P1P1);
+});

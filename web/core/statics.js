@@ -613,6 +613,7 @@ support('static:CantPlayLand', ...['Player', 'ValidCard', 'Origin'].map(p => `st
 /** "Players can't get counters", "creatures you control can't have -1/-1 counters put on them" (Solemnity, Darksteel Angel). AffectedZone$ Battlefield: ValidCard$ says it too. */
 export const cantPutCounter = (s, ref, kind) => activeStatics(s, 'CantPutCounter').some(({ st, sa }) => (!st.CounterType || st.CounterType.split(',').includes(kind))
   && (isPlayerRef(ref) ? !!st.ValidPlayer && valid(s, ref, st.ValidPlayer, sa) : !!st.ValidCard && valid(s, ref, st.ValidCard, sa)));
+support('static:CountersRemain', 'static:CountersRemain.ValidCard', 'static:CountersRemain.EffectZone'); // zones.js move()
 support('static:DrawFromBottom', 'static:DrawFromBottom.ValidPlayer'); // ops.js draw()
 support('static:CantPutCounter', ...['ValidPlayer', 'ValidCard', 'CounterType', 'AffectedZone'].map(p => `static:CantPutCounter.${p}`));
 /** "Damage isn't removed from this creature during cleanup steps" (Ancient Adamantoise, 514.2). */
