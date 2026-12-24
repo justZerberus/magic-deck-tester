@@ -335,6 +335,7 @@ hooks.cascading = (s, seat, cards) => guard(s, { def: null }, () => {
   for (const c of candidates(s, null, 'Cascade')) if (!applied.has(c.k) && (!c.r.ValidPlayer || valid(s, playerRef(seat), c.r.ValidPlayer, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)) runOnce(s, c, 'replacedCards', cards, seat);
 });
 support('repl:Cascade', 'repl:Cascade.ValidPlayer', 'repl:Cascade.ActiveZones', 'repl:Cascade.ReplaceWith', 'repl:Cascade.ReplacementResult', 'defined:ReplacedCards');
+support('repl:Moved.EffectZone'); // EffectZone$ Command: an emblem's replacement (Jaya Ballard); effects in the command zone are always candidates
 support('repl:Explore', 'repl:Explore.ActiveZones', 'repl:Explore.ValidExplorer', 'repl:Explore.ReplaceWith', 'repl:Connive', 'repl:Connive.ActiveZones', 'repl:Connive.ValidCard', 'repl:Connive.ReplaceWith');
 
 /** 614.1: "if an opponent would draw two or more cards, instead …" (Alms Collector): the whole draw of n cards is replaced; each effect once. */

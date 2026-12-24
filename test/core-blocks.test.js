@@ -12452,3 +12452,17 @@ test('trigger Championed (Mistbind Clique): champion a Faerie, tap all lands of 
   assert.ok(find(s, 'Spellstutter Sprite', 'exile'));
   assert.ok(s.battlefield.filter(id => s.objs[id].ctrl === 1).every(id => s.objs[id].tapped), 'the opponent\u2019s lands');
 });
+
+test('repl:Moved EffectZone$ Command (Jaya Ballard emblem): cast an instant from your graveyard, it is exiled afterwards', () => {
+  let s = table([{ battlefield: ['Jaya Ballard', 'Mountain'], graveyard: ['Lightning Bolt'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Jaya Ballard')].counters = { LOYALTY: 8 };
+  const ult = legalActions(s, 0).filter(a => a.type === 'activate' && a.id === find(s, 'Jaya Ballard')).at(-1);
+  s = act(s, 0, ult);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const cast = legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Lightning Bolt', 'graveyard'));
+  assert.ok(cast, 'castable from the graveyard');
+  s = answer(act(s, 0, cast), ['p1']);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 37);
+  assert.ok(find(s, 'Lightning Bolt', 'exile'), 'exiled instead of the graveyard');
+});
