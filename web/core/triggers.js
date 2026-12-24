@@ -575,17 +575,16 @@ export function tapBonus(s, seat) {
  */
 export function tappedForMana(s, src, seat, produced, tapped = true) {
   const ev = { type: 'TapsForMana', card: src, player: seat, produced }, added = { type: 'ManaAdded', source: src, player: seat, produced, manaAbility: true }; // Caged Sun: any mana ability
-  for (const id of [...s.battlefield]) {
+  const hits = readOnly(s, () => s.battlefield.flatMap(id => triggersOf(s, s.objs[id]) // reading only: characteristics once, not all statics per permanent
+    .filter(({ t }) => t.Static === 'True' && ((t.Mode === 'TapsForMana' && tapped) || t.Mode === 'ManaAdded')).map(x => [id, x])));
+  for (const [id, { key, t, svars }] of hits) {
     const o = s.objs[id];
     if (!o) continue;
-    for (const { key, t, svars } of triggersOf(s, o)) {
-      if (t.Static !== 'True' || !((t.Mode === 'TapsForMana' && tapped) || t.Mode === 'ManaAdded')) continue;
-      const ctx = { src: id, ctrl: o.ctrl, svars, remembered: o.remembered || [] };
-      const data = MODES[t.Mode].match(s, t, t.Mode === 'ManaAdded' ? added : ev, ctx);
-      if (!data || !conditionHolds(s, t, { ...ctx, trig: data })) continue;
-      const sa = runtime(s, { src: id, ctrl: o.ctrl, def: o.def, face: o.face || 0, ab: t.Execute, data, extraSvars: /^[KG]:/.test(key) ? svars : null, ability: true });
-      execute(s, sa, nodes(sa.face, t.Execute));
-    }
+    const ctx = { src: id, ctrl: o.ctrl, svars, remembered: o.remembered || [] };
+    const data = MODES[t.Mode].match(s, t, t.Mode === 'ManaAdded' ? added : ev, ctx);
+    if (!data || !conditionHolds(s, t, { ...ctx, trig: data })) continue;
+    const sa = runtime(s, { src: id, ctrl: o.ctrl, def: o.def, face: o.face || 0, ab: t.Execute, data, extraSvars: /^[KG]:/.test(key) ? svars : null, ability: true });
+    execute(s, sa, nodes(sa.face, t.Execute));
   }
   if (tapped) s.events.push(ev);
   s.events.push(added, { type: 'AbilityResolves', card: src, mana: true, amount: produced.length });

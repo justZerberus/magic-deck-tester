@@ -8,7 +8,7 @@ import { support } from './registry.js';
 import { isTypeWord, isCreatureType, creatureTypes, def } from '../db.js';
 import { identity } from '../mana.js';
 import { enchantable } from '../sba.js';
-import { activeStatics } from '../statics.js';
+import { activeStatics, readOnly } from '../statics.js';
 
 const COLORS = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
 // All: any card, as in "ExileFromHand<1/All>" (Herigast, Erupting Nullkite)
@@ -573,7 +573,7 @@ function definedOne(s, sa, d) {
       if (zoned) {
         const z = zoned[1] === 'All' ? null : ZONES[zoned[1] || 'Battlefield'];
         const ids = z == null ? Object.keys(s.objs).map(Number) : ['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : [...s[z]];
-        return ids.filter(id => valid(s, id, zoned[2], sa));
+        return readOnly(s, () => ids.filter(id => valid(s, id, zoned[2], sa)));
       }
       if (/^Player\.\w+$/.test(d)) return living(s).map(playerRef).filter(r => valid(s, r, d, sa)); // "Player.IsRemembered"
       if (d.startsWith('AttachedBy ')) return definedOne(s, sa, d.slice(11)).map(id => obj(s, id)?.attachedTo).filter(x => x != null); // what those are attached to
@@ -612,11 +612,11 @@ function attackingYourSide(s, o, sa) {
   if (t == null) return false;
   return isPlayerRef(t) ? seatOf(t) === sa.ctrl : s.objs[t]?.ctrl === sa.ctrl && is(ch(s, s.objs[t]), 'Planeswalker');
 }
-const zoneCount = (s, sa, zone, expr) => {
+const zoneCount = (s, sa, zone, expr) => readOnly(s, () => { // reading only: characteristics once, not all statics per object
   const [v, fn] = expr.split('$');
   const ids = [].concat(zone).flatMap(zone => (zone === 'battlefield' ? s.battlefield : zone === 'exile' ? s.exile : zone === 'stack' ? s.stack.filter(id => !s.objs[id].ability) : zone === 'command' ? s.command : s.players.flatMap(p => p[zone]))).filter(id => valid(s, id, v, sa));
   return fn ? listFn(s, ids, fn) : ids.length;
-};
+});
 /** "…$GreatestCardManaCost": a function over these cards (Count$Valid, TriggerObjectsCards$, ExiledWith$ …). */
 const listFn = (s, ids, fn) => {
   ids = ids.filter(id => obj(s, id));
@@ -1021,7 +1021,7 @@ support(...['Targeted', 'TriggeredAttacker', 'TriggeredAttackers', 'TriggeredCar
 export const ZONES = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
 const zoneIds = (s, zone) => (zone === 'battlefield' ? s.battlefield : zone === 'stack' ? s.stack : zone === 'exile' ? s.exile : zone === 'command' ? s.command : s.players.flatMap(p => p[zone]));
 /** Number of objects in a Forge zone matching a Valid expression. */
-export const present = (s, sa, expr, zone = 'Battlefield', who = null) => zoneIds(s, ZONES[zone] || 'battlefield').filter(id => (who == null || (s.objs[id].ctrl ?? s.objs[id].owner) === who) && valid(s, id, expr, sa)).length; // who: PresentPlayer$ You
+export const present = (s, sa, expr, zone = 'Battlefield', who = null) => readOnly(s, () => zoneIds(s, ZONES[zone] || 'battlefield').filter(id => (who == null || (s.objs[id].ctrl ?? s.objs[id].owner) === who) && valid(s, id, expr, sa)).length); // who: PresentPlayer$ You
 const NAMED = { // Forge Condition$ words (ability words)
   PlayerTurn: (s, sa) => s.turn.active === sa.ctrl,
   Surge: (s, sa) => obj(s, sa.src)?.alt === 'Surge' || !!obj(s, sa.src)?.surged, // 702.117b "if its surge cost was paid"

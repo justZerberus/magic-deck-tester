@@ -269,7 +269,8 @@ layers.apply = (s, o, c) => {
       if (o.zone !== 'battlefield' && !x.st.AffectedZone) continue; // cheap: most statics only reach the battlefield
       busy++;
       // AffectedX: an amount counted from the affected object ("+2/+0 for each Equipment attached to it")
-      try { if (affects(s, x, s.objs[o.id] === o ? o.id : o)) mods.push({ ts: x.src.ts, mod: modOf(s, Object.values(x.st).includes('AffectedX') ? { ...x.sa, src: o.id } : x.sa, x.st) }); } catch { /* unsupported part: skipped */ } finally { busy--; }
+      // x lives as long as its readOnly scope (or this call): without AffectedX the mod is the same for every object it affects
+      try { if (affects(s, x, s.objs[o.id] === o ? o.id : o)) mods.push({ ts: x.src.ts, mod: Object.values(x.st).includes('AffectedX') ? modOf(s, { ...x.sa, src: o.id }, x.st) : (x.mod ??= modOf(s, x.sa, x.st)) }); } catch { /* unsupported part: skipped */ } finally { busy--; }
     }
     // 604.3: a characteristic-defining ability (no Affected$) defines the object itself, in every zone (Tarmogoyf, Cruel Somnophage)
     // ExcludeZone$: "as long as Grist isn't on the battlefield, it's a 1/1 Insect creature" (in the library, the graveyard, the command zone, on the stack)

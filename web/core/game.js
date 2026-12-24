@@ -183,7 +183,7 @@ function nextStep(s) {
   t.ending = false;
   const inCombat = ['begincombat', 'attackers', 'blockers', 'firststrike', 'damage'].includes(t.step);
   // 500.4; firebending: until end of combat; persistent mana: until end of turn
-  for (const [i, p] of s.players.entries()) { const keep = keptMana(s, i), pool = emptyPool(), as = Object.values(p.pool).some(Boolean) && lostManaBecomes(s, i); for (const c of keep) pool[c] = p.pool[c] || 0; if (as) pool[as] += Object.keys(pool).reduce((n, c) => n + (keep.has(c) ? 0 : p.pool[c] || 0), 0); const lost = as ? 0 : Object.keys(pool).reduce((n, c) => n + (keep.has(c) ? 0 : p.pool[c] || 0), 0); p.pool = pool; if (lost && !p.lost && readOnly(s, () => activeStatics(s, 'ManaBurn').length)) loseLife(s, i, lost); p.restricted = (p.restricted || []).filter(r => (r.eot && t.step !== 'cleanup') || (inCombat && r.combat)); } // 500.4; shortcut: restricted mana is still lost (LoseMana), upgrade if a card needs it
+  for (const [i, p] of s.players.entries()) { if (Object.values(p.pool).some(Boolean)) { const keep = keptMana(s, i), pool = emptyPool(), as = Object.values(p.pool).some(Boolean) && lostManaBecomes(s, i); for (const c of keep) pool[c] = p.pool[c] || 0; if (as) pool[as] += Object.keys(pool).reduce((n, c) => n + (keep.has(c) ? 0 : p.pool[c] || 0), 0); const lost = as ? 0 : Object.keys(pool).reduce((n, c) => n + (keep.has(c) ? 0 : p.pool[c] || 0), 0); p.pool = pool; if (lost && !p.lost && readOnly(s, () => activeStatics(s, 'ManaBurn').length)) loseLife(s, i, lost); } p.restricted = (p.restricted || []).filter(r => (r.eot && t.step !== 'cleanup') || (inCombat && r.combat)); } // 500.4; shortcut: restricted mana is still lost (LoseMana), upgrade if a card needs it
   if (t.step === 'endcombat') { s.combat = null; endEffects(s, 'combat'); } // 511.3
   if (t.step === 'end') thisTurn(s).endsDone = (thisTurn(s).endsDone || 0) + 1; // "if it's the first end step of the turn" (Y'shtola Rhul)
   if (t.step === 'main2') thisTurn(s).postMainsDone = (thisTurn(s).postMainsDone || 0) + 1; // "after the first postcombat main phase this turn" (World at War)
@@ -303,7 +303,7 @@ function cleanup(s) {
     const pick = ask(s, { seat: p.seat, kind: 'choose', prompt: `${n} Karte(n) abwerfen (Handkartenlimit)`, options: [...p.hand], min: n, max: n, default: cheapest(s, p.hand, n, true) });
     for (const id of pick) discard(s, id, false);
   }
-  const keep = new Set(s.battlefield.filter(id => keepsDamage(s, id)));
+  const keep = readOnly(s, () => new Set(s.battlefield.filter(id => keepsDamage(s, id))));
   for (const id of s.battlefield) { if (!keep.has(id)) s.objs[id].damage = 0; delete s.objs[id].deathtouched; delete s.objs[id].regen; delete s.objs[id].regenTags; } // 514.2: also "this turn" shields (701.19a)
   s.delayed = s.delayed.filter(d => d.t.Mode !== 'Regenerated'); // their shields are gone
   endEffects(s, 'eot');
