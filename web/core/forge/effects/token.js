@@ -11,7 +11,7 @@ import { def } from '../../db.js';
 import { key } from '../../../engine/deck.js';
 
 effect('Token', ['RememberSource', 'TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'ImprintTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
-  'TokenAttacking', 'AtEOT', 'AttachedTo', 'RememberOriginalTokens', 'TokenBlocking', 'WithCountersType', 'WithCountersAmount'], (s, sa, p) => {
+  'TokenAttacking', 'AtEOT', 'AttachedTo', 'RememberOriginalTokens', 'TokenBlocking', 'WithCountersType', 'WithCountersAmount', 'TokenRemembered'], (s, sa, p) => {
   const n = amount(s, sa, p.TokenAmount ?? 1);
   const owners = p.TokenOwner ? defined(s, sa, p.TokenOwner).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
   const made = [];
@@ -22,6 +22,7 @@ effect('Token', ['RememberSource', 'TokenAmount', 'TokenScript', 'LockTokenScrip
     if (p.RememberOriginalTokens) sa.remembered.push(...mine.slice(0, n * scripts.length)); // not those a replacement added. shortcut: the first ones made count as the originals
   }
   if (!made.length) return;
+  if (p.TokenRemembered) { const r = defined(s, sa, p.TokenRemembered); for (const id of made) s.objs[id].remembered = [...r]; } // "return the exiled card" later (Timothar)
   if (p.AttachedTo) { const [to] = defined(s, sa, p.AttachedTo); if (to != null) for (const id of made) attach(s, id, to); } // an Aura/Equipment token created attached (303.4f)
   // "create an X/X token": the X is fixed as the token is created
   if (p.TokenPower != null || p.TokenToughness != null) s.effects.push({ ts: s.ts++, ids: made, mod: modOf(s, sa, { SetPower: p.TokenPower, SetToughness: p.TokenToughness }), until: null });

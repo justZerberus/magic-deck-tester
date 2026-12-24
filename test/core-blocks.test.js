@@ -12410,3 +12410,19 @@ test('Duration$ UntilEndOfCombatYourNextTurn (Brazen Cannonade): the exiled card
   for (let i = 0; i < 30 && s.turn.step !== 'main2'; i++) s = s.decision ? answer(s, s.decision.ask.kind === 'attackers' ? [] : s.decision.ask.default) : pass(s);
   assert.equal(eff(), 0, 'ended with that combat');
 });
+
+test('Token TokenRemembered$ (Timothar, Baron of Bats): the bat remembers the exiled vampire and returns it after combat damage', () => {
+  let s = table([{ battlefield: ['Timothar, Baron of Bats', 'Child of Night', 'Swamp'] }, {}], { step: 'main1' });
+  destroy(s, find(s, 'Child of Night'));
+  for (let i = 0; i < 10 && !s.battlefield.some(id => s.objs[id].token); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const bat = s.battlefield.find(id => s.objs[id].token);
+  const vamp = find(s, 'Child of Night', 'exile');
+  assert.deepEqual(s.objs[bat].remembered, [vamp]);
+  s.objs[bat].since = -1; // not summoning sick
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bat, target: 'p1' }]);
+  for (let i = 0; i < 20 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!s.objs[bat], 'the bat is sacrificed');
+  const back = find(s, 'Child of Night');
+  assert.deepEqual([s.objs[back].zone, s.objs[back].ctrl, s.objs[back].tapped], ['battlefield', 0, true]);
+});
