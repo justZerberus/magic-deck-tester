@@ -11134,6 +11134,12 @@ test('UnlessCost DefinedCost_Self (Essence Leak): sacrifice unless you pay its m
   };
   assert.equal(run(['Mountain', 'Mountain', 'Mountain', 'Mountain']), true, '{3}{R} paid');
   assert.equal(run(['Mountain']), false, 'cannot pay: sacrificed');
+  let s = table([{ battlefield: ['Forest'] }, { battlefield: ['Essence Leak'] }, {}], { step: 'untap' }); // Fuzz 191: a token has no mana cost, 118.6: unpayable
+  const plant = createToken(s, '@g_0_1_plant', 0).id;
+  s.objs[find(s, 'Essence Leak')].attachedTo = plant;
+  for (let i = 0; i < 20 && s.turn.step !== 'draw'; i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  assert.ok(!s.battlefield.includes(plant), 'a token: sacrificed');
+  assert.ok(!s.log.some(l => /Nicht automatisch/.test(l)));
 });
 
 test('ReplacedSource$Valid (Shadowbane): prevented damage from a black source gains that much life', () => {
