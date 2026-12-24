@@ -14893,3 +14893,21 @@ test('count TriggerCountMax$Result: Farideh draws only if a die result was 10 or
   }
   assert.equal(seen.size, 2, 'both cases came up');
 });
+
+test('valid CanBeTargetedByTriggeredSpellAbility: Feather copies a spell that targets only it for another creature', () => {
+  let s = table([{ hand: ['Giant Growth'], battlefield: ['Feather, Radiant Arbiter', 'Grizzly Bears', ...lands('Forest', 3)] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const fe = find(s, 'Feather, Radiant Arbiter'), gb = find(s, 'Grizzly Bears'), hg = find(s, 'Hill Giant');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  let offered = null;
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) {
+    const d = s.decision?.ask;
+    if (!d) s = pass(s);
+    else if (d.target && d.options.includes(fe) && !offered) s = answer(s, [fe]);
+    else if (d.kind === 'choose' && d.options.includes(gb)) { offered = d.options; s = answer(s, [gb]); }
+    else if (d.kind === 'yesno') s = answer(s, true);
+    else s = answerDefault(s);
+  }
+  assert.ok(offered.includes(hg) && !offered.includes(fe), 'any other creature Giant Growth could target');
+  assert.equal(ch(s, s.objs[gb]).p, 5, 'the copy pumped the Bears');
+  assert.equal(ch(s, s.objs[fe]).p, 7, 'Feather 4/3 got the original');
+});

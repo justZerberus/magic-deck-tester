@@ -11,6 +11,7 @@ import { enchantable } from '../sba.js';
 import { activeStatics, readOnly, cantPutCounter } from '../statics.js';
 import { cantTurnFaceUp } from '../replace.js';
 import { manaAbilities } from '../mana.js';
+import { treeOf, runtime, targetOptions } from './ability.js'; // circular: used at call time only
 
 const COLORS = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
 // All: any card, as in "ExileFromHand<1/All>" (Herigast, Erupting Nullkite)
@@ -225,6 +226,13 @@ const PROPS = {
   kicked: (s, o, c, sa, arg) => (arg ? [].concat(o.kicked || []).includes(+arg) : !!o.kicked), // "kicked 2": with its second kicker cost (702.33d)
   singleTarget: (s, o) => Object.values(o.targets || {}).flat().length === 1, // "spell with a single target" (115.7)
   numTargets: (s, o, c, sa, arg) => compare(s, sa, Object.values(o.targets || {}).flat().length, arg.trim()), // "numTargets EQ1"
+  CanBeTargetedByTriggeredSpellAbility: (s, o, c, sa) => { // "other creatures that spell could target" (Feather, Radiant Arbiter): its first targeted part
+    const sp = s.objs[sa.trig?.SpellAbility?.[0] ?? sa.trig?.Card?.[0]], node = sp && treeOf(sp).find(x => x.p.ValidTgts && sp.targets?.[x.key]?.length);
+    if (!node) return false;
+    const osa = runtime(s, sp);
+    osa.chain = [node.key];
+    return targetOptions(s, osa, node.p, false).includes(o.id);
+  },
   activated: (s, o) => thisTurn(s).activated.some(a => a.src === o.id && a.loyalty), // "target planeswalker that was activated this turn" (Cut Short): one of its loyalty abilities
   IsTargeting: (s, o, c, sa, arg) => defined(s, sa, arg.trim().replace(/~/g, '+')).some(r => Object.values(o.targets || {}).flat().map(String).includes(String(r))), // "IsTargeting Self"
   hasABasicLandType: (s, o, c) => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].some(t => c.subtypes.includes(t)), // Boseiju
