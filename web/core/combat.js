@@ -185,7 +185,7 @@ export const blocked = (s, id) => Object.entries(s.combat?.attackers || {}).filt
 /** Can blocker b block attacker a? (509.1a/b: flying 702.9b, reach, protection 702.16f, menace checked as a whole) */
 export function canBlock(s, b, a) {
   const bc = ch(s, b), ac = ch(s, a);
-  if (!is(bc, 'Creature') || b.tapped || cantBlock(s, b.id) || cantBeBlockedBy(s, a.id, b.id)) return false; // 509.1b
+  if (!is(bc, 'Creature') || (b.tapped && !activeStatics(s, 'BlockTapped').some(({ st, sa }) => valid(s, b.id, st.ValidCard, sa))) || cantBlock(s, b.id) || cantBeBlockedBy(s, a.id, b.id)) return false; // 509.1b; "tapped creatures you control can block as though they were untapped" (Masako)
   if (bc.keywords.includes('Unleash') && b.counters?.P1P1 > 0) return false; // 702.98a
   if (hasKw(bc, "CARDNAME can't block.") || hasKw(bc, "CARDNAME can't attack or block.") || hasKw(bc, 'Decayed')) return false; // 702.147a
   if (hasKw(ac, 'Flying') && !hasKw(bc, 'Flying') && !hasKw(bc, 'Reach')) return false;

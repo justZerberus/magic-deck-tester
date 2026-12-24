@@ -13060,3 +13060,16 @@ test('Sacrifice Random$ (Tyrant of Discord): random sacrifices, repeated while n
   assert.equal(go(['Grizzly Bears', 'Hill Giant', 'Sol Ring']), 0, 'only nonland permanents: all of them');
   assert.equal(go(lands('Forest', 5)), 4, 'a land: it stops');
 });
+
+test('static BlockTapped (Masako the Humorless): your tapped creatures can block', () => {
+  let s = table([{ battlefield: ['Masako the Humorless', 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main1', active: 1 });
+  s.objs[find(s, 'Hill Giant')].since = -1;
+  s.objs[find(s, 'Grizzly Bears')].tapped = true;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Hill Giant'), target: 'p0' }]);
+  for (let i = 0; i < 10 && s.decision?.ask.kind !== 'blockers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), attacker: find(s, 'Hill Giant') }]);
+  for (let i = 0; i < 10 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].life, 40, 'blocked');
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
+});
