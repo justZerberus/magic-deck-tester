@@ -242,6 +242,7 @@ mode('Drawn', ['ValidCard', 'ValidPlayer', 'Number', 'FirstCardInDrawStep', 'For
   && (!t.FirstCardInDrawStep || (t.FirstCardInDrawStep === 'True') === !!ev.firstInStep) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null));
 mode('Scry', ['ValidPlayer', 'ToBottom'], 'Scry', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (t.ToBottom !== 'True' || ev.bottom > 0) // 701.22b: scry 0 is no scry
   ? { Player: [playerRef(ev.player)], ScryNum: ev.amount, ScryBottom: ev.bottom, Amount: ev.amount } : null));
+mode('FacesDilemma', ['ValidPlayer'], 'FacesDilemma', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
 mode('Proliferate', ['ValidPlayer'], 'Proliferate', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null));
 mode('Surveil', ['ValidPlayer'], 'Surveil', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], Amount: ev.amount } : null));
 mode('LifeGained', ['ValidPlayer', 'FirstTime'], 'LifeGained', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.FirstTime || ev.first) ? { Player: [playerRef(ev.player)], LifeAmount: ev.amount, Amount: ev.amount } : null));
@@ -636,7 +637,7 @@ function stackTrigger(s, p) {
       if (root.Random === 'True') { so.modes = shuffle(s, [...opts]).slice(0, n).map(x => choices[x.i]); log(s, `${name}: zufällig – ${so.modes.map(c => paramsOf(face, c)?.SpellDescription || c).join('; ')}`); } // "choose one at random"
       else if (root.CanRepeatModes === 'True') so.modes = repeatModes(s, p.ctrl, `${name}: Modus wählen`, opts, amount(s, sa, root.CharmNum ?? 1)).map(i => choices[i]);
       else so.modes = ask(s, { seat: p.ctrl, kind: 'mode', prompt: `${name}: Modus wählen`, about: sa.about, options: opts, min: Math.min(root.MinCharmNum != null ? amount(s, sa, root.MinCharmNum) : n, n), max: n, default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
-      noteModes(s, sa.src, root, so.modes);
+      noteModes(s, sa.src, root, so.modes, p.ctrl);
     }
     const tree = so.modes ? modeNodes(face, so.modes) : nodes(face, so.ab);
     // 603.5: an optional trigger with targets is declined by choosing none; shortcut: decided when it goes on the stack, not on resolution (same outcome unless the game changes in between)

@@ -251,7 +251,8 @@ export function usedModes(s, src, root) {
   if (!k) throw new Error(`ChoiceRestriction ${root.ChoiceRestriction} nicht unterstützt`);
   return obj(s, src)?.chosenModes?.[k] || [];
 }
-export function noteModes(s, src, root, modes) {
+export function noteModes(s, src, root, modes, seat) {
+  if (modes.length && seat != null) { (thisTurn(s).dilemma ||= []).push(seat); s.events.push({ type: 'FacesDilemma', player: seat }); } // "you face a dilemma as you choose one or more modes" (Forge CharmEffect)
   const k = root.ChoiceRestriction && modeKey(s, root.ChoiceRestriction), o = s.objs[src];
   if (k && o) (o.chosenModes ||= {})[k] = [...(k === 'lastCombat' ? [] : o.chosenModes[k] || []), ...modes];
 }

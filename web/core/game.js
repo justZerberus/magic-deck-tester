@@ -817,7 +817,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
         ...(costly && { validate: v => (canPay(s, seat, total(v), src, so.id) ? null : 'Diese Modi sind nicht bezahlbar') }) }).map(i => choices[i]);
       if (costly) parts = total(so.modes.map(c => choices.indexOf(c)));
     }
-    noteModes(s, src ?? so.id, root, so.modes);
+    noteModes(s, src ?? so.id, root, so.modes, seat);
   }
   if (!so.ability && root?.Announce && root.Announce !== 'X') { // 601.2b: "you may pay … any number of times", "exile any number of white cards": how many, before X
     const o = s.objs[so.id], total = () => withExtraCosts(s, seat, so.id, reduceGeneric(parts, relativeReduction(s, seat, so.id, [])), root);

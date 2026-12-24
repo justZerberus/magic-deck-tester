@@ -11869,3 +11869,12 @@ test('Assimilate (Borg Queen, Perfection Manifest): onto the battlefield under y
   assert.equal(s.objs[elf].ctrl, 0);
   assert.deepEqual([c.p, c.t, c.types.includes('Artifact'), c.subtypes.includes('Borg'), c.subtypes.includes('Elf')], [4, 2, true, true, false], '1/1 + counter, +2/+0 from the Queen as an artifact creature');
 });
+
+test('FacesDilemma (Seven of Nine), Count$YouFaceDilemmaThisTurn: choosing modes of a spell is facing a dilemma', () => {
+  let s = table([{ hand: ['Abzan Charm'], battlefield: ['Seven of Nine', 'Plains', 'Swamp', 'Forest'], library: ['Island', 'Island', 'Island'] }, {}], { step: 'main1' });
+  const sa = { ctrl: 0, svars: {} };
+  assert.equal(amount(s, sa, 'Count$YouFaceDilemmaThisTurn'), 0);
+  s = drain(answer(act(s, 0, { type: 'cast', id: find(s, 'Abzan Charm') }), [1])); // draw two cards, lose 2 life
+  assert.equal(amount(s, sa, 'Count$YouFaceDilemmaThisTurn'), 1);
+  assert.equal(s.players[0].hand.length, 3, 'two from the Charm, one from Seven of Nine');
+});
