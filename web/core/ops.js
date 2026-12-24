@@ -129,6 +129,7 @@ export function dealDamages(s, list) {
     if (n > 0 && ex > 0) excess.push({ type: 'ExcessDamage', target: t, amount: ex, combat: deals.some(d => d.combat), sources: deals.map(d => d.source) });
   } });
   s.events.push(...excess);
+  for (const e of excess) { const x = (thisTurn(s).excess ||= {}); x[e.target] = (x[e.target] || 0) + e.amount; } // "was dealt excess damage this turn" (Overclocked Electromancer)
   if (excess.length) s.events.push({ type: 'ExcessDamageAll', excess }); // "whenever one or more creatures … are dealt excess damage" (Magmatic Galleon)
   return ds.map(d => d.dealt);
 }

@@ -13644,3 +13644,13 @@ test('Dig StaticEffect$ (Arbiter of the Ideal): the card put onto the battlefiel
   assert.equal(b.zone, 'battlefield');
   assert.deepEqual([ch(s, b).types.includes('Enchantment'), ch(s, b).types.includes('Creature'), b.counters?.MANIFESTATION], [true, true, 1]);
 });
+
+test('excess damage this turn (Overclocked Electromancer): it attacks with doubled power, the blocker is dealt excess damage, you get that much {E}', () => {
+  let s = table([{ battlefield: ['Overclocked Electromancer'] }, { battlefield: ['Llanowar Elves'] }], { step: 'main1' });
+  const oe = find(s, 'Overclocked Electromancer'), le = find(s, 'Llanowar Elves');
+  for (let i = 0; i < 30 && s.turn.step !== 'main2'; i++) {
+    const q = s.decision?.ask;
+    s = q?.kind === 'attackers' ? answer(s, [{ id: oe, target: 'p1' }]) : q?.kind === 'blockers' ? answer(s, [{ id: le, attacker: oe }]) : q ? answerDefault(s) : pass(s);
+  }
+  assert.equal(s.players[0].counters?.ENERGY, 3, '4 damage to a 1/1: 3 excess');
+});
