@@ -354,7 +354,7 @@ export function atEOT(s, sa, where, ids, cond = null) { // cond: AtEOTCondition$
 const DURATIONS = { EOT: 'eot', EndOfTurn: 'eot', UntilEndOfTurn: 'eot', UntilEndOfCombat: 'combat', Permanent: null,
   Perpetual: null, // shortcut: perpetual (digital only) ends when the card leaves the battlefield
   UntilYourNextTurn: 'next', UntilTheEndOfYourNextTurn: 'eotnext', UntilYourNextUpkeep: 'upkeep', UntilTheEndOfYourNextUntap: 'upkeep', UntilYourNextEndStep: 'end', UntilNextEndStep: 'anyend', UntilEndOfCombatYourNextTurn: 'combatnext', // the untap step has no priority: its end is the start of the upkeep
-  UntilHostLeavesPlay: null, AsLongAsInPlay: null, AsLongAsControl: null, UntilUntaps: null, UntilTargetedUntaps: null, UntilHostLeavesPlayOrEOT: 'eot', UntilHostLeavesPlayOrEndOfCombat: 'combat', UntilUnattached: null };
+  UntilHostLeavesPlay: null, AsLongAsInPlay: null, AsLongAsControl: null, UntilUntaps: null, UntilTargetedUntaps: null, UntilHostLeavesPlayOrEOT: 'eot', UntilHostLeavesPlayOrEndOfCombat: 'combat', UntilUnattached: null, UntilFacedown: null };
 export function lasting(s, sa, d = 'EOT') {
   if (!(d in DURATIONS)) throw new Error(`Duration$ ${d} nicht unterstützt`);
   const w = DURATIONS[d], seat = sa.ctrl, t = s.turn, mine = t.active === seat, out = {};
@@ -364,6 +364,7 @@ export function lasting(s, sa, d = 'EOT') {
   if (/Host|AsLong|Untaps|Unattached/.test(d)) out.dependsOn = sa.src;
   if (d === 'UntilUnattached') out.whileAttachedTo = s.objs[sa.src]?.attachedTo ?? null; // "for as long as this Equipment remains attached to it"
   if (d === 'AsLongAsControl') out.dependsCtrl = seat;
+  if (d === 'UntilFacedown') Object.assign(out, { dependsOn: sa.src, whileFaceUp: true }); // "until it is turned face down" (Vesuvan Shapeshifter)
   if (d === 'UntilUntaps' || d === 'UntilTargetedUntaps') out.whileTapped = true; // "for as long as it remains tapped"
   if (d === 'UntilTargetedUntaps') out.dependsOn = defined(s, sa, 'Targeted').find(r => !isPlayerRef(r)) ?? sa.src; // Braided Net: the tapped target, not the source
   return out;

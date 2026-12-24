@@ -14078,3 +14078,17 @@ test('Magar of the Magic Strings: the face-down spell card deals combat damage, 
   for (let i = 0; i < 30 && s.turn.step !== 'end' && s.players[1].life > 34; i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'choose' && d.options.includes('p1') ? answer(s, ['p1']) : d.kind === 'yesno' ? answer(s, true) : answerDefault(s); }
   assert.equal(s.players[1].life, 34, '3 combat damage and a copied Bolt');
 });
+
+test('Vesuvan Shapeshifter: a copy until turned face down; turned face up it may copy again (UntilFacedown, optional TurnFaceUp replacement)', () => {
+  let s = table([{ hand: ['Vesuvan Shapeshifter'], battlefield: ['Hill Giant', ...lands('Island', 7)] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && !a.faceDown));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'choose' && d.options.includes(find(s, 'Hill Giant')) ? answer(s, [find(s, 'Hill Giant')]) : d.kind === 'yesno' ? answer(s, true) : answerDefault(s); }
+  const v = s.battlefield.find(id => s.objs[id].copyMod);
+  assert.equal(ch(s, s.objs[v]).name, 'Hill Giant', 'a copy of Hill Giant');
+  while (!(s.turn.n === 3 && s.turn.step === 'main1' && !s.stack.length && !s.decision)) s = s.decision ? answerDefault(s) : pass(s); // your next upkeep: you may turn it face down (yes by default)
+  assert.ok(s.objs[v].hidden, 'face down');
+  assert.equal(s.objs[v].hidden.def, 'vesuvan shapeshifter', 'the copy ended: the card is the Shapeshifter again');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'turnUp' && a.id === v));
+  for (let i = 0; i < 10 && s.decision; i++) { const d = s.decision.ask; s = d.kind === 'yesno' ? answer(s, true) : d.kind === 'choose' && d.options.includes(find(s, 'Grizzly Bears')) ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s); }
+  assert.equal(ch(s, s.objs[v]).name, 'Grizzly Bears', 'turned face up as a copy of the Bears');
+});
