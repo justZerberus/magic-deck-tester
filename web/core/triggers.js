@@ -312,6 +312,10 @@ mode('CounterAdded', ['ValidCard', 'CounterType', 'CounterAmount', 'ValidSource'
 mode('CounterAddedOnce', ['ValidCard', 'CounterType', 'ValidSource', 'ValidPlayer'], 'CounterAdded', (s, t, ev, ctx) => ((t.ValidPlayer ? isPlayerRef(ev.card) && v(s, ev.card, t.ValidPlayer, ctx) : !isPlayerRef(ev.card) && v(s, ev.card, t.ValidCard, ctx)) // ValidPlayer$: "whenever you get one or more {E}" && (!t.CounterType || t.CounterType === ev.kind) && (!t.ValidSource || v(s, playerRef(ev.by), t.ValidSource, ctx))
   ? { Card: [ev.card], Amount: ev.amount, Source: [playerRef(ev.by)] } : null)); // "whenever you put one or more counters"
 // "whenever you put one or more counters on a permanent or player"; shortcut: once per counter kind, Forge once for all kinds put at once (rare)
+mode('CounterAddedAll', ['CounterType', 'Valid', 'ValidSource'], 'CounterAddedBatch', (s, t, ev, ctx) => { // "whenever you put one or more +1/+1 counters on one or more Humans you control" (Invisible Woman)
+  const hits = ev.adds.filter(a => (!t.CounterType || t.CounterType === a.kind) && v(s, a.card, t.Valid, ctx));
+  return hits.length && v(s, playerRef(ev.by), t.ValidSource, ctx) ? { Objects: [...new Set(hits.map(a => a.card))], Amount: hits.reduce((n, a) => n + a.amount, 0), Source: [playerRef(ev.by)] } : null;
+});
 mode('CounterPlayerAddedAll', ['ValidObject', 'ValidSource'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidObject, ctx) && v(s, playerRef(ev.by), t.ValidSource, ctx)
   ? { Object: [ev.card], Amount: ev.amount, Source: [playerRef(ev.by)], CounterMap: { [ev.kind]: ev.amount } } : null)); // CounterMap: TriggeredCounterMap$ (Captain Marvel)
 mode('UnlockDoor', ['ValidPlayer', 'ValidCard', 'ThisDoor'], 'UnlockDoor', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && v(s, ev.card, t.ValidCard, ctx) && (t.ThisDoor !== 'True' || t.Door === ev.door) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null)); // 709.5h
@@ -503,6 +507,7 @@ function collectNow(s) {
   if (of('AttackerBlocked').length) events.push({ type: 'AttackerBlockedOnce', cards: of('AttackerBlocked').map(e => e.attacker) });
   for (const sa of new Set(of('BecomesTarget').map(e => e.sa))) { const es = of('BecomesTarget').filter(e => e.sa === sa); events.push({ type: 'BecomesTargetOnce', sa, source: es[0].source, targets: es.map(e => e.target) }); } // once per spell or ability
   if (of('LifeLost').length) events.push({ type: 'LifeLostAll', losses: of('LifeLost') });
+  for (const by of new Set(of('CounterAdded').map(e => e.by))) events.push({ type: 'CounterAddedBatch', by, adds: of('CounterAdded').filter(e => e.by === by) }); // "one or more counters on one or more …", per player putting them
   for (const card of new Set(of('CounterAdded').map(e => e.card))) { // "whenever one or more counters are put on …" (for the first time each turn)
     const seen = s.turn ? (thisTurn(s).countersPut ||= {}) : {}, first = !seen[card];
     seen[card] = true;

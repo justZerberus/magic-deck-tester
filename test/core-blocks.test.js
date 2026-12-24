@@ -13727,3 +13727,13 @@ test('cost GainControl (Herald of Leshrac): cumulative upkeep gains control of a
   s = drain(s);
   assert.equal(s.objs[mine[0]].ctrl, 1, 'back to its owner');
 });
+
+test('trigger CounterAddedAll (Invisible Woman, Sue Storm): +1/+1 counters on two other Heroes at once trigger once', () => {
+  let s = table([{ hand: ['Travel Preparations'], battlefield: ['Invisible Woman, Sue Storm', 'Agent of Atlas', 'Agent Venom', ...lands('Forest', 2)] }, {}], { step: 'main1' });
+  const heroes = ['Agent of Atlas', 'Agent Venom'].map(n => find(s, n));
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = answer(s, heroes);
+  while (s.decision || s.stack.length) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  assert.deepEqual(heroes.map(id => s.objs[id].counters?.P1P1), [1, 1]);
+  assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Wall').length, 1, 'one Wall token');
+});
