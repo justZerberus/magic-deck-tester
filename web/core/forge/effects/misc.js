@@ -11,7 +11,7 @@ import { leave } from '../../sba.js';
 import { phaseOut, phaseInObj, removeFromCombat, move, vanish, current, obj, hooks as zoneHooks } from '../../zones.js';
 import { enterAttacking, attackTargets, defenderOf } from '../../combat.js';
 import { modOf, tapSick, playerStatics, endEffects, activeStatics, readOnly } from '../../statics.js';
-import { def, creatureTypes, landTypes, faceDownKey } from '../../db.js';
+import { def, creatureTypes, landTypes, planeswalkerTypes, faceDownKey } from '../../db.js';
 import { int } from '../../rng.js';
 import { support } from '../registry.js';
 
@@ -154,7 +154,7 @@ function setChosen(s, sa, key, v) {
 }
 const COLOR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, COLOR_NAME = { W: 'Weiß', U: 'Blau', B: 'Schwarz', R: 'Rot', G: 'Grün' };
 const BASIC_TYPES = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'];
-const TYPE_LISTS = { Creature: creatureTypes, Land: landTypes, 'Basic Land': () => BASIC_TYPES, 'Nonbasic Land': () => landTypes().filter(t => !BASIC_TYPES.includes(t)),
+const TYPE_LISTS = { Creature: creatureTypes, Land: landTypes, Planeswalker: planeswalkerTypes, 'Basic Land': () => BASIC_TYPES, 'Nonbasic Land': () => landTypes().filter(t => !BASIC_TYPES.includes(t)),
   Card: () => ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'] };
 
 /** The option most common among the chooser's own cards (Forge AI "MostProminent…"): a sensible default. */

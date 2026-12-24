@@ -12892,3 +12892,17 @@ test('count Valid$PlaneswalkerType (Tam, the Possibility): proliferate once per 
   }
   assert.equal(s.objs[j].counters.LOYALTY, 1 + 2, 'Jace and Chandra: two types (Tam is a creature)');
 });
+
+test('typelist:Planeswalker (Leori, Sparktouched Hunter): choose a planeswalker type; abilities of planeswalkers of that type are copied this turn', () => {
+  let s = table([{ battlefield: ['Leori, Sparktouched Hunter', 'Jace Beleren'], library: lands('Island', 6) }, { library: lands('Island', 6) }], { step: 'main1' });
+  s.objs[find(s, 'Leori, Sparktouched Hunter')].since = -1;
+  s.objs[find(s, 'Jace Beleren')].counters = { LOYALTY: 3 };
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Leori, Sparktouched Hunter'), target: 'p1' }]);
+  for (let i = 0; i < 20 && s.decision?.ask.prompt !== 'Typ wählen'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [s.decision.ask.options.find(o => o.label === 'Jace').i]);
+  for (let i = 0; i < 20 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  s = act(s, 0, legalActions(s, 0).filter(a => a.type === 'activate' && a.id === find(s, 'Jace Beleren'))[0]); // +2: each player draws a card
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].hand.length, 2, 'the ability and its copy');
+});
