@@ -97,7 +97,7 @@ export function restrictionOk(s, seat, r, ctx) {
     if (head === 'Static') { const [kind, ...more] = rest.join('.').split('+'); return (kind === ctx.special || (ctx.special === 'isTurnFaceUp' && /^(MorphUp|ManifestUp)$/.test(kind))) && (!more.length || valid(s, ctx.id, ['Card', ...more].join('+'), sa)); } // special actions; shortcut: MorphUp/ManifestUp count as any turning face up, split them when a card needs it
     try {
       const o = s.objs[ctx.spell];
-      if (head === 'Spell' && o && o.zone !== 'stack') return probe(s, { ...o, zone: 'stack', from: o.zone, ctrl: seat }, id => valid(s, id, what, sa)); // not cast yet: as it will be
+      if (head === 'Spell' && o && o.zone !== 'stack') return probe(s, { ...o, zone: 'stack', from: o.zone, ctrl: seat, ...(ctx.face != null && { face: ctx.face }) }, id => valid(s, id, what, sa)); // not cast yet: as it will be, with the face it is cast with (Fuzz 177: an MDFC's back face)
       if (head === 'Spell') return ctx.spell != null && valid(s, ctx.spell, what, sa);
       if (head === 'Activated') return ctx.spell == null && ctx.src != null && valid(s, ctx.src, what, sa);
     } catch { /* unsupported property: not allowed */ }
@@ -109,7 +109,7 @@ support('valid:CantPayGenericCosts', 'valid:CantCastSpellFromHand', 'valid:CantC
 
 /** "Spend only mana produced by creatures to cast this spell" (Myr Superion; Hogaak: no mana at all): which sources may pay for ctx.spell, or null. */
 export function onlyFrom(s, seat, ctx) {
-  const o = ctx?.spell != null && s.objs[ctx.spell], st = o && def(o.def)?.faces[o.face || 0]?.statics.find(x => x.Mode === 'ManaRestriction');
+  const o = ctx?.spell != null && s.objs[ctx.spell], st = o && def(o.def)?.faces[ctx.face ?? o.face ?? 0]?.statics.find(x => x.Mode === 'ManaRestriction');
   if (!st) return null;
   const sa = { ctrl: seat, src: o.id, svars: {} };
   return id => { try { return valid(s, id, st.ValidSource, sa) !== (st.InvertValidSource === 'True'); } catch { return false; } };

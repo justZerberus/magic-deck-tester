@@ -519,6 +519,7 @@ function castable(s, seat, o, opt, may) {
   if (costed?.length && costed.length === root.Choices.split(',').length && !costed.some(c => canPay(s, seat, withCost(parts, paramsOf(face, c).ModeCost), null, o.id) && targetsAvailable(s, sa, face, nodes(face, c)))) return false; // 702.172a spree, tiered: no mode affordable with its targets (Fuzz 69: Cloud's Limit Break)
   if (root?.ActivationPhases && !inPhases(s.turn.step, root.ActivationPhases)) return false; // "cast this spell only during combat"
   if (root?.ValidTgts && !canPay(s, seat, parts, null, o.id)) parts = reduceGeneric(parts, bestRelativeReduction(s, seat, o.id, () => targetOptions(s, sa, root)));
+  parts.face = opt.face; // the face it is cast with (106.6: "spend only on creature spells of the chosen type", an MDFC's back face)
   return canPay(s, seat, parts, null, o.id, skip) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null, o.id) : null))
     && conditionsHold(s, sa, restriction(root || {})); // "cast only if …"
 }
@@ -1539,7 +1540,7 @@ function payable(s, seat, parts, src, spell, skip = []) {
 /** What a payment is for (106.6 restricted mana): a spell (card or stack object) or an ability of src. */
 /** 106.6: the cost of a special action ("spend this mana only to unlock a door or turn a permanent face up"): its kind travels with the cost parts. */
 const specialAction = (parts, kind) => Object.assign(parts, { special: kind });
-const payCtx = (src, spell, parts) => ({ ...(spell != null ? { spell } : { src }), ...(parts?.special && { special: parts.special, id: spell ?? src }), ...(parts && manaOf(parts).includes('X') && { x: true }),
+const payCtx = (src, spell, parts) => ({ ...(spell != null ? { spell } : { src }), ...(parts?.face != null && { face: parts.face }), ...(parts?.special && { special: parts.special, id: spell ?? src }), ...(parts && manaOf(parts).includes('X') && { x: true }),
   colored: Object.fromEntries('WUBRG'.split('').map(c => [c, manaOf(parts || []).filter(y => String(y).split('/').includes(c)).length])) }); // colored symbols (Jegantha's mana) // x: the cost contains {X} (Elementalist's Palette)
 
 const num = n => (typeof n === 'number' ? n : 0); // shortcut: X in non-mana costs counts as 0 for the check

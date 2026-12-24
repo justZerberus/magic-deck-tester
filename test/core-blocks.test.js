@@ -13751,3 +13751,10 @@ test('static CantPhaseIn (The Phasing of Zhalfir): the phased-out permanent stay
   s = toStep(toStep(s, 0, 'upkeep'), 1, 'upkeep');
   assert.equal(s.objs[gb].zone, 'battlefield', 'phases in once you no longer control it');
 });
+
+test('Fuzz 177: restricted mana is checked against the face a spell is cast with (Pillar of Origins, Human; an MDFC’s back face isn’t one)', () => {
+  let s = table([{ hand: ['Jennifer Walters'], battlefield: ['Pillar of Origins', ...lands('Plains', 2), ...lands('Mountain', 3)] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Pillar of Origins')].chosen = { type: 'Human' };
+  const casts = legalActions(s, 0).filter(a => a.type === 'cast');
+  assert.deepEqual(casts.map(a => a.face), [0], 'only Jennifer Walters (Human): the Gamma Hero needs green the Pillar can’t give it');
+});
