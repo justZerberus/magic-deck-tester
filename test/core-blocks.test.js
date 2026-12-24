@@ -13554,3 +13554,14 @@ test('static ManaRestriction (Myr Superion): spend only mana produced by creatur
   assert.equal(s.players[0].pool.G, 1, 'the floating mana stays');
   assert.ok(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Forest').every(id => !s.objs[id].tapped), 'the elves paid');
 });
+
+test('cost RevealOrChoose (Monstrous Emergence, Dragon’s Fire): choose a creature you control or reveal one from your hand; damage equal to its power', () => {
+  let s = table([{ hand: ['Monstrous Emergence', 'Hill Giant'], battlefield: lands('Forest', 2) }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && ch(s, s.objs[a.id]).name === 'Monstrous Emergence'));
+  s = resolve(s.decision ? answer(s, [find(s, 'Craw Wurm')]) : s);
+  assert.equal(s.objs[find(s, 'Craw Wurm')].damage, 3, 'Hill Giant revealed: 3');
+  s = table([{ hand: ["Dragon's Fire", 'Shivan Dragon'], battlefield: lands('Mountain', 2) }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && ch(s, s.objs[a.id]).name === "Dragon's Fire"));
+  s = resolve(s.decision?.ask.kind === 'yesno' ? answer(s, true) : s);
+  assert.equal(s.objs[find(s, 'Craw Wurm')]?.zone ?? 'graveyard', 'graveyard', 'Shivan Dragon revealed: 5 damage kills the 6/4');
+});

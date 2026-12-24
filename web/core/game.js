@@ -1647,6 +1647,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = 
         const opts = costChoices(s, seat, part, src ?? spell).filter(id => id !== spell);
         for (const id of ask(s, { seat, kind: 'choose', prompt: `${label}: vorzeigen (${part.desc || part.valid})`, options: opts, min: n, max: n, default: opts.slice(0, n) })) {
           log(s, `${s.players[seat].name} zeigt ${ch(s, s.objs[id]).name} vor`);
+          if (sa) (sa.revealed ||= []).push(id); // "the power of the creature you chose or the card you revealed" (Monstrous Emergence)
           if (part.kind === 'BeholdExile') move(s, id, 'exile', { by: spell ?? src });
         }
         break;

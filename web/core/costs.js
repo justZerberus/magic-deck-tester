@@ -16,7 +16,7 @@ export function parseCost(str) {
     }
     const lib = /^PutCardToLibFrom(Grave|Hand|Battlefield)$/.test(m[1]) && m[2].split('/'); // <n/position/valid/desc>: position -1 the bottom, 0 the top
     const [n, valid = '', desc = ''] = lib ? [lib[0], lib[2], lib[3]] : m[2].split('/');
-    const part = { kind: m[1], n: /^\d+$/.test(n) ? +n : n, valid, desc, ...(lib && { pos: lib[1] === '0' ? 'top' : 'bottom', self: valid === 'CARDNAME' }) };
+    const part = { kind: m[1] === 'RevealOrChoose' ? 'Behold' : m[1], n: /^\d+$/.test(n) ? +n : n, valid, desc, ...(lib && { pos: lib[1] === '0' ? 'top' : 'bottom', self: valid === 'CARDNAME' }) }; // RevealOrChoose: behold's older wording (701.4a)
     if (['Sac', 'Exile', 'Return', 'Discard', 'ExileFromGrave', 'ExileFromHand', 'Exert', 'ExileCtrlOrGrave', 'Reveal'].includes(m[1])) part.self = valid === 'CARDNAME' || valid === 'NICKNAME'; // Reveal<1/CARDNAME>: forecast (702.57b)
     if (m[1] === 'AddCounter' || m[1] === 'SubCounter') part.counter = valid;
     if (m[1] === 'RemoveAnyCounter') { const [, type, v = 'CARDNAME', d = ''] = m[2].split('/'); Object.assign(part, { counter: type, valid: v, desc: d, self: v === 'CARDNAME' || v === 'NICKNAME' }); } // <n/type|Any/Valid/desc>
@@ -31,4 +31,4 @@ export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q
 
 // Cost parts the engine pays (game.js payCost).
 export const COST_KINDS = ['ChooseCreatureType', 'RevealChosen', 'ExileFromStack', 'PutCardToLibFromBattlefield', 'PutCardToLibFromGrave', 'PutCardToLibFromHand', 'AddMana', 'BeholdExile', 'Saddle', 'ExileCtrlOrGrave', 'Forage', 'GainLife', 'Unattach', 'Waterbend', 'ExileAnyGrave', 'ExileSameGrave', 'ExiledMoveToGrave', 'T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'untapYType', 'Blight', 'DamageYou', 'CollectEvidence', 'Behold', 'XMin1', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert', 'Mill', 'ExileFromTop'];
-support('cost:Mana', 'cost:X', 'cost:Mandatory', 'cost:LifeTotalHalfUp', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost', 'api:*.TapCreaturesForMana'); // TapCreaturesForMana: paid in announce() (game.js)
+support('cost:Mana', 'cost:X', 'cost:Mandatory', 'cost:LifeTotalHalfUp', 'cost:RevealOrChoose', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost', 'api:*.TapCreaturesForMana'); // TapCreaturesForMana: paid in announce() (game.js)
