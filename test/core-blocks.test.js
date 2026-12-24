@@ -14742,3 +14742,10 @@ test('TapOrUntap Tapper: Curse of Inertia lets the attacking player tap or untap
   s = answer(s, true);
   assert.ok(s.objs[find(s, 'Forest')].tapped);
 });
+
+test('static Panharmonicon ValidPlayer: with Dr. Beverly Crusher, Ajani’s Pridemate triggers twice on your life gain', () => {
+  let s = table([{ battlefield: ['Dr. Beverly Crusher', "Ajani's Pridemate"] }, {}], { step: 'main1' });
+  gainLife(s, 0, 2);
+  s = drain(s);
+  assert.equal(s.objs[find(s, "Ajani's Pridemate")].counters?.P1P1, 2);
+});
