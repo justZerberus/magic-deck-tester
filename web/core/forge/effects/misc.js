@@ -958,10 +958,11 @@ function prepare(s, o, on) {
 support('attr:Prepared', 'attr:Suspected', 'attr:Solved', 'attr:Harnessed', 'attr:Saddled', 'attr:Plotted');
 support('trig:Phase.ThisTurn', 'definedkw:ChosenColor', 'definedkw:ChosenType', 'definedkw:ChosenPlayer', 'definedkw:TargetedPlayer', 'definedkw:Opponent', 'definedkw:You', 'definedkw:RememberedController.Opponent'); // the delayed trigger of an extra turn (AddTurn) watches that turn only
 
-effect('TapOrUntap', ['Defined'], (s, sa, p) => {
+effect('TapOrUntap', ['Defined', 'Tapper'], (s, sa, p) => {
+  const seat = (p.Tapper && defined(s, sa, p.Tapper).filter(isPlayerRef).map(seatOf)[0]) ?? sa.ctrl; // "that player may tap or untap target permanent" (Curse of Inertia)
   for (const id of affectedObjects(s, sa, p)) {
     const o = s.objs[id];
-    if (o) o.tapped = ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${ch(s, o).name} tappen? (Nein: enttappen)`, default: !o.tapped });
+    if (o) o.tapped = ask(s, { seat, kind: 'yesno', prompt: `${ch(s, o).name} tappen? (Nein: enttappen)`, default: !o.tapped });
   }
 });
 

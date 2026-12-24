@@ -14721,3 +14721,24 @@ test('trigger SpellCast NoColoredMana: Void Mirror counters Ornithopter, not Gri
   cast('Grizzly Bears');
   assert.ok(find(s, 'Grizzly Bears', 'battlefield'), '{1}{G}: green was spent');
 });
+
+test('static PlayerMustAttack: Seeker of Slaanesh makes an opponent attack with one creature', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant'] }, { battlefield: ['Seeker of Slaanesh'] }], { active: 0, step: 'main1' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.decision.ask.default.length, 1);
+  assert.throws(() => answer(s, []), /Mindestens eine Kreatur/);
+  s = answer(s, [{ id: find(s, 'Hill Giant'), target: 'p1' }]);
+  assert.ok(s.combat.attackers[find(s, 'Hill Giant')]);
+});
+
+test('TapOrUntap Tapper: Curse of Inertia lets the attacking player tap or untap', () => {
+  let s = table([{ battlefield: ['Curse of Inertia'] }, { battlefield: ['Forest'] }, { battlefield: ['Grizzly Bears'] }], { active: 2, step: 'main1' });
+  s.objs[find(s, 'Curse of Inertia')].attachedTo = 'p1';
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+  let seen = null;
+  for (let i = 0; i < 20 && !seen; i++) { const d = s.decision; if (d?.ask.kind === 'yesno') seen = d.seat; else s = d ? (d.ask.target ? answer(s, [find(s, 'Forest')]) : answerDefault(s)) : pass(s); }
+  assert.equal(seen, 2, 'the attacking player decides');
+  s = answer(s, true);
+  assert.ok(s.objs[find(s, 'Forest')].tapped);
+});
