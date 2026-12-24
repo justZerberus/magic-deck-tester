@@ -11838,3 +11838,13 @@ test('LookAt (Aven Soulgazer), Pump ThisDefinedAndTgts (Ballroom Brawlers), Atta
   for (let i = 0; i < 10 && (k.decision || k.stack.length); i++) { const q = k.decision?.ask; if (q?.prompt === 'Woran anlegen?') seat = k.decision.seat; k = !q ? passRound(k) : answerDefault(k); }
   assert.equal(seat, 1, 'the destroyed land\u2019s controller chooses');
 });
+
+test('RestrictValid$ CumulativeUpkeep (Adarkar Unicorn): its mana pays cumulative upkeep, nothing else', () => {
+  let s = table([{ battlefield: ['Adarkar Unicorn', 'Mystic Remora'], hand: ['Opt'] }, {}], { step: 'untap' });
+  let asked = null;
+  for (let i = 0; i < 20 && s.turn.step !== 'draw'; i++) { const q = s.decision?.ask; if (q?.kind === 'yesno' && /bezahlen/.test(q.prompt)) asked = q.prompt; s = q ? answerDefault(s) : pass(s); }
+  assert.match(asked || '', /bezahlen/, 'the upkeep could be paid with the Unicorn');
+  assert.ok(find(s, 'Mystic Remora', 'battlefield') != null, 'paid, not sacrificed');
+  s = table([{ battlefield: ['Adarkar Unicorn'], hand: ['Opt'] }, {}], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'), 'its mana can\u2019t cast Opt');
+});

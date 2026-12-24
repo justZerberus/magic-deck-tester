@@ -1397,6 +1397,7 @@ hooks.payUnless = (s, seat, costStr, sa, p) => {
   if (s.players[seat].lost) return false;
   const str = unlessStr(s, sa, costStr);
   const parts = parseCost(str).map(x => ({ ...x, trig: sa.trig, host: sa.src })); // "tapXType<1/Card.TriggeredCard/that card>" (Charismatic Conqueror); host: "exile this spell" (Dragon's Approach)
+  if (p.special) specialAction(parts, p.special); // whose restricted mana may pay it ("only to pay cumulative upkeep costs")
   if (!canPay(s, seat, parts, null)) return false;
   const what = p.SpellDescription || p.StackDescription || (p.ETB ? 'kommt getappt ins Spiel' : apiOf(p));
   const shown = costLabel(str);

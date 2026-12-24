@@ -717,7 +717,7 @@ effect('BecomeMonarch', ['Defined'], (s, sa, p) => becomeMonarch(s, affectedPlay
 
 /** Remembering and imprinting without another effect (Forge BookkeepingEffect; RememberObjects$ is handled for every node). */
 // NoteCards$ … NoteCardsFor$ Money: notes on the Defined$ players ("for each player who chose money": Player.NotedForMoney); shortcut: GenericChoice Secretly$ shows the choices to all
-support(...['Fame', 'Fortune', 'Money', 'Friends', 'Secrets', 'Silence', 'Snitch', 'Discard'].flatMap(k => [`valid:NotedFor${k}`, `count:PlayerCountOpponents.HasPropertyNotedFor${k}`]), 'api:GenericChoice.Secretly');
+support(...['Fame', 'Fortune', 'Money', 'Friends', 'Secrets', 'Silence', 'Snitch', 'Discard', 'Stargate'].flatMap(k => [`valid:NotedFor${k}`, `count:PlayerCountOpponents.HasPropertyNotedFor${k}`]), 'api:GenericChoice.Secretly');
 effect('Bookkeeping', ['Defined', 'ImprintCards', 'ForgetObjects', 'ForgetImprinted', 'RememberAll', 'RememberZone', 'NoteCards', 'NoteCardsFor', 'ClearNotedCardsFor'], (s, sa, p) => {
   const host = s.objs[sa.src], refs = v => defined(s, sa, v), z = ZONE[p.RememberZone || 'Battlefield'];
   if (p.Defined && (p.NoteCardsFor || p.ClearNotedCardsFor)) for (const seat of refs(p.Defined).filter(isPlayerRef).map(seatOf)) {

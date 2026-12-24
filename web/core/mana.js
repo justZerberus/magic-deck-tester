@@ -81,7 +81,7 @@ export const simpleCost = cost => cost.every(x => x.kind === 'T' || x.kind === '
 
 /**
  * 106.6: may mana with this restriction (Forge RestrictValid$, from source src) pay for ctx: {spell: id} or {src: id} (an ability)?
- * shortcut: restrictions other than "Spell…"/"Activated…" (CostContainsX, CumulativeUpkeep …) never allow spending.
+ * shortcut: restrictions other than "Spell…"/"Activated…" and the ones named below never allow spending.
  */
 export function restrictionOk(s, seat, r, ctx) {
   if (!r.valid) return true; // only tagged (TriggersWhenSpent$, AddsCounters$ …): spendable on anything
@@ -89,6 +89,7 @@ export function restrictionOk(s, seat, r, ctx) {
   return r.valid.split(',').some(v => {
     if (v.trim() === 'CantPayGenericCosts') return true; // capped by offered()
     if (v.trim() === 'CostContainsX') return !!ctx.x; // "spend this mana only on costs that contain {X}"
+    if (v.trim() === 'CumulativeUpkeep') return ctx.special === 'CumulativeUpkeep'; // Snowfall, Adarkar Unicorn
     if (v.trim() === 'CantCastSpellFromHand') { const o = s.objs[ctx.spell]; return ctx.spell == null || (!!o && (o.zone === 'stack' ? o.from : o.zone) !== 'hand'); } // "can't be spent to cast spells from your hand" (Archaeomancer's Spade)
     if (v.trim() === 'CantCastNonArtifactSpells') return ctx.spell == null || restrictionOk(s, seat, { ...r, valid: 'Spell.Artifact' }, ctx); // Karn, Legacy Reforged: abilities or artifact spells
     const [head, ...rest] = v.trim().split('.'), what = ['Card', ...rest].join('.');
