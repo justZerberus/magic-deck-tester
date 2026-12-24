@@ -14753,3 +14753,15 @@ test('static Panharmonicon ValidPlayer: with Dr. Beverly Crusher, Ajani’s Prid
   s = drain(s);
   assert.equal(s.objs[find(s, 'Kavu Predator')].counters?.P1P1, 2, 'an opponent gained the life: only Kavu Predator’s own trigger');
 });
+
+test('trigger Attached TargetRelativeToSource: Eriette takes a permanent an Aura with at least its mana value enchants', () => {
+  const run = name => {
+    let s = table([{ hand: ['Pacifism'], battlefield: ['Eriette, the Beguiler', 'Plains', 'Plains'] }, { battlefield: [name] }], { step: 'main1' });
+    const it = find(s, name);
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+    for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.target ? answer(s, [it]) : answerDefault(s)) : pass(s);
+    return s.objs[it].ctrl;
+  };
+  assert.equal(run('Grizzly Bears'), 0, 'mana value 2 ≤ 2: yours');
+  assert.equal(run('Hill Giant'), 1, 'mana value 4 > 2: stays');
+});

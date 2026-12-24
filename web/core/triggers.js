@@ -368,7 +368,8 @@ mode('BecomesCrewed', ['ValidCard', 'FirstTimeCrewed', 'ValidCrewAmount'], 'Beco
 mode('BecomesSaddled', ['ValidSaddled', 'FirstTimeSaddled'], 'BecomesSaddled', (s, t, ev, ctx) => (v(s, ev.card, t.ValidSaddled, ctx) && (t.FirstTimeSaddled !== 'True' || ev.first) ? { Card: [ev.card] } : null));
 mode('Untaps', ['ValidCard'], 'Untaps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('Unattached', ['ValidAttachment', 'ValidObject'], 'Unattached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidAttachment, ctx) && v(s, ev.object, t.ValidObject, ctx) ? { Attach: [ev.attachment], Object: [ev.object], Card: [ev.object] } : null));
-mode('Attached', ['ValidSource', 'ValidTarget'], 'Attached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidSource, ctx) && v(s, ev.object, t.ValidTarget, ctx) ? { Source: [ev.attachment], Target: [ev.object] } : null));
+mode('Attached', ['ValidSource', 'ValidTarget', 'TargetRelativeToSource'], 'Attached', (s, t, ev, ctx) => (v(s, ev.attachment, t.ValidSource, ctx) && v(s, ev.object, t.ValidTarget, ctx)
+  && v(s, ev.object, t.TargetRelativeToSource, { ...ctx, src: ev.attachment }) ? { Source: [ev.attachment], Target: [ev.object] } : null)); // "with mana value less than or equal to that Aura's" (Eriette)
 mode('SearchedLibrary', ['ValidPlayer', 'SearchOwnLibrary'], 'SearchedLibrary', (s, t, ev, ctx) => // 701.23
   v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (t.SearchOwnLibrary !== 'True' || ev.player === ev.owner) ? { Player: [playerRef(ev.player)] } : null);
 mode('BecomeRenowned', ['ValidCard'], 'BecomeRenowned', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
