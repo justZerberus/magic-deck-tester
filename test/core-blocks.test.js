@@ -11672,3 +11672,17 @@ test('cost ChooseCreatureType (Caller of the Hunt): the type chosen while castin
   assert.equal(s.objs[caller].chosen.type, 'Bear');
   assert.equal(ch(s, s.objs[caller]).p, 2);
 });
+
+test('TargetsWithRelatedProperty LEPower (Spawnbroker): only a creature with power less than or equal to yours', () => {
+  const run = theirs => {
+    let s = table([{ battlefield: [...lands('Island', 3), 'Grizzly Bears'], hand: ['Spawnbroker'] }, { battlefield: theirs }], { step: 'main1' });
+    const bears = find(s, 'Grizzly Bears');
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+    for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? passRound(s) : answer(s, q.kind === 'yesno' ? true : q.options.includes(bears) ? [bears] : q.default); }
+    return s;
+  };
+  let s = run(['Llanowar Elves', 'Craw Wurm']);
+  assert.deepEqual([s.objs[find(s, 'Llanowar Elves')].ctrl, s.objs[find(s, 'Craw Wurm')].ctrl], [0, 1], 'the Elves (1), the only creature with power 2 or less');
+  s = run(['Craw Wurm']);
+  assert.deepEqual([s.objs[find(s, 'Grizzly Bears')].ctrl, s.objs[find(s, 'Craw Wurm')].ctrl], [0, 1], 'no legal second target: no exchange');
+});
