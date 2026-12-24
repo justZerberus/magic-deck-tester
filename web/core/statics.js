@@ -742,7 +742,11 @@ export function endEffects(s, when) {
   for (const id of [...s.command]) if (s.objs[id].effect && ends(s.objs[id])) removeEffect(s, id);
 }
 function endOne(s, e) {
-  if (e.back) for (const { id, from } of e.back.cards) if (s.objs[id]?.zone === 'exile') move(s, id, from); // 610.3: back to its previous zone, under its owner's control (610.3c)
+  if (e.back) for (const { id, from } of e.back.cards) if (s.objs[id]?.zone === 'exile') { // 610.3: back to its previous zone, under its owner's control (610.3c)
+    const n = move(s, id, from), r = e.back.ret; // ReturnAbility$: "when an exiled card enters under your control this way" (Lagrella)
+    if (n?.zone === 'battlefield' && r && valid(s, n.id, (r.valid || 'Card').replace(/IsTriggerRemembered\+?/, ''), { ctrl: r.ctrl, src: r.src, svars: {} }))
+      s.pending.push({ src: r.src, ctrl: r.ctrl, def: r.def, face: r.face || 0, key: 'delayed', exec: r.exec, svars: null, data: { Card: [n.id], CardLKICopy: [n.id] } });
+  }
   if (e.control) undoControl(s, e);
   if (e.box) e.box.ids.forEach((id, i) => { if (s.objs[id]?.def.includes('#box:')) s.objs[id].def = e.box.prev[i]; }); // 612.5: the exchange ends
   if (e.text && s.objs[e.text.id]) s.objs[e.text.id].def = s.objs[e.text.id].def.replace(e.text.seg, ''); // 612: the text change ends

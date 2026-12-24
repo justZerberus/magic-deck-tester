@@ -14418,3 +14418,16 @@ test('Grandeur: a Valid with a comma name ("Card.namedKorlash, Heir to Blackblad
   assert.ok(legalActions(s, 0).some(a => a.type === 'activate' && /Search your library/.test(a.label)), 'discard another Korlash');
   assert.ok(valid(s, s.players[0].hand[0], 'Card.namedKorlash, Heir to Blackblade', { ctrl: 0, src: k, svars: {}, remembered: [] }));
 });
+
+test('ChangeZone ReturnAbility/ReturnValid: Lagrella, the Magpie gives counters only to the card that returns under your control', () => {
+  let s = table([{ hand: ['Lagrella, the Magpie'], battlefield: ['Forest', 'Plains', 'Island', 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears'), hg = find(s, 'Hill Giant');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'targets' || (d.kind === 'choose' && d.options.includes(hg)) ? answer(s, [gb, hg]) : answerDefault(s); }
+  assert.equal(s.exile.length, 2);
+  destroy(s, find(s, 'Lagrella, the Magpie')); s = drain(s);
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const bears = s.objs[find(s, 'Grizzly Bears')], giant = s.objs[find(s, 'Hill Giant')];
+  assert.equal(bears.counters?.P1P1, 2);
+  assert.ok(!giant.counters?.P1P1, 'the opponent’s card returns under their control');
+});

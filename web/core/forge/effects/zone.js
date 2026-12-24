@@ -69,7 +69,7 @@ function moveAll(s, sa, p, ids) {
       svars: { UnearthExile: 'DB$ ChangeZone | Defined$ DelayTriggerRemembered | Origin$ Battlefield | Destination$ Exile' }, remembered: [id] });
   }
   if (p.Imprint && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...out); // the source remembers them across its abilities
-  if (p.Duration && out.length) s.effects.push({ ts: s.ts++, ids: [], mod: {}, back: { cards: out.map((id, i) => ({ id, from: from[i] })) }, ...lasting(s, sa, p.Duration) }); // 610.3
+  if (p.Duration && out.length) s.effects.push({ ts: s.ts++, ids: [], mod: {}, back: { cards: out.map((id, i) => ({ id, from: from[i] })), ...(p.ReturnAbility && { ret: { exec: p.ReturnAbility, valid: p.ReturnValid, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex } }) }, ...lasting(s, sa, p.Duration) }); // 610.3
   const live = out.filter(id => s.objs[id]?.zone === 'battlefield');
   atEOT(s, sa, p.AtEOT, live);
   if (p.StaticEffect && live.length && (!p.StaticEffectCheckSVar || compare(s, sa, amount(s, sa, p.StaticEffectCheckSVar), p.StaticEffectSVarCompare || 'GE1'))) s.effects.push({ ts: s.ts++, ids: live, mod: modOf(s, sa, svarParams(sa.svars[p.StaticEffect])), until: null }); // "that creature is a Vampire in addition …"
