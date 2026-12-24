@@ -14007,3 +14007,10 @@ test('CanBeEnchantedBy: Infectious Rage returns attached to a random creature it
   const rage = find(s, 'Infectious Rage');
   assert.deepEqual([s.objs[rage].zone, s.objs[rage].attachedTo, s.objs[rage].ctrl], ['battlefield', find(s, 'Hill Giant'), 0]);
 });
+
+test('DraftNotesHighest: without a draft nothing was noted (Lurking Automaton enters as a 0/0 and dies)', () => {
+  let s = table([{ hand: ['Lurking Automaton'], battlefield: lands('Plains', 5) }, {}], { step: 'main1' });
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')));
+  assert.equal(s.objs[find(s, 'Lurking Automaton')].zone, 'graveyard');
+  assert.ok(!s.log.some(l => /Nicht automatisch/.test(l)));
+});
