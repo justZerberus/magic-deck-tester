@@ -12852,3 +12852,16 @@ test('static CountersRemain (Skullbriar): counters stay as it moves to the grave
   const h = move(s, o.id, 'hand');
   assert.ok(!h.counters?.P1P1);
 });
+
+test('valid sharesAllCardTypesWithOther (Demonic Covenant): end step: a Demon, mill two; sacrificed only if the two share all card types', () => {
+  const go = lib => {
+    let s = table([{ battlefield: ['Demonic Covenant'], library: lib }, {}], { step: 'main2' });
+    for (let i = 0; i < 10 && s.turn.step !== 'cleanup' && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s;
+  };
+  let s = go(['Grizzly Bears', 'Hill Giant', 'Forest']);
+  assert.ok(find(s, 'Demonic Covenant', 'graveyard'), 'two creatures');
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Demon'));
+  s = go(['Grizzly Bears', 'Forest', 'Forest']);
+  assert.ok(find(s, 'Demonic Covenant', 'battlefield'), 'a creature and a land');
+});

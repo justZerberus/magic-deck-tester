@@ -62,7 +62,7 @@ effect('Radiation', ['Num', 'Defined'], (s, sa, p) => { // 122.1i, 729: rad coun
   }
 });
 
-effect('Mill', ['NumCards', 'Defined', 'RememberMilled', 'Optional', 'Mode', 'Imprint'], (s, sa, p) => { // Mode$ TgtChoose (Vicious Rumors): copied from its Discard, milling has no choice
+effect('Mill', ['NumCards', 'Defined', 'RememberMilled', 'Optional', 'Mode', 'Imprint', 'ShowMilledCards'], (s, sa, p) => { // Mode$ TgtChoose (Vicious Rumors): copied from its Discard, milling has no choice
   const n = amount(s, sa, p.NumCards ?? 1);
   for (const seat of affectedPlayers(s, sa, p)) {
     if (p.Optional && !ask(s, { seat, kind: 'yesno', prompt: `${n} Karte(n) millen?`, default: true })) continue;
