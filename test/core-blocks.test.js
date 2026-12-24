@@ -14339,3 +14339,26 @@ test('valid:SacrificedToPay: Ashnod the Uncaring copies an ability whose cost sa
   for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
   assert.equal(s.players[0].hand.length, 2, 'the draw and its copy');
 });
+
+test('withMostTypeCreature (No Witnesses), sharesCardTypeWithOther (The Tale of Tamiyo), Vote Zone$ Graveyard (Custodi Squire)', () => {
+  let s = table([{ hand: ['No Witnesses'], battlefield: [...lands('Plains', 4), 'Grizzly Bears'] }, { battlefield: ['Hill Giant', 'Llanowar Elves'] }, { battlefield: ['Goblin Piker', 'Raging Goblin'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = drain(s);
+  const clues = q => s.battlefield.filter(id => s.objs[id].ctrl === q && ch(s, s.objs[id]).subtypes.includes('Clue')).length;
+  assert.deepEqual([clues(0), clues(1), clues(2)], [0, 1, 1], 'the tied players with the most creatures investigate');
+  const t = table([{ graveyard: ['Grizzly Bears', 'Hill Giant', 'Island'] }, {}], { step: 'main1' }), [a, b, c] = t.players[0].graveyard;
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [a, c] };
+  assert.equal(amount(t, sa, 'Remembered$Valid Card.sharesCardTypeWithOther Remembered'), 0, 'a creature and a land');
+  assert.equal(amount(t, { ...sa, remembered: [a, b] }, 'Remembered$Valid Card.sharesCardTypeWithOther Remembered'), 2, 'two creatures');
+  let u = table([{ hand: ['Custodi Squire'], battlefield: lands('Plains', 5), graveyard: ['Grizzly Bears', 'Island'] }, {}], { step: 'main1' });
+  u = act(u, 0, legalActions(u, 0).find(a => a.type === 'cast'));
+  u = drain(u);
+  assert.deepEqual(u.players[0].hand.map(id => ch(u, u.objs[id]).name), ['Grizzly Bears'], 'the voted card returns to the hand');
+});
+
+test('AddOrRemoveCounter DefinedPlayer: in their upkeep the active player decides about Lavabrink Floodgates\' doom counter', () => {
+  let s = table([{ battlefield: ['Lavabrink Floodgates'] }, { library: ['Island'] }], { step: 'main1' });
+  const seats = [];
+  while (!(s.turn.n === 2 && s.turn.step === 'draw')) { const d = s.decision; if (d && /Marke dazulegen/.test(d.ask.prompt)) seats.push(d.seat); s = d ? answerDefault(s) : pass(s); }
+  assert.deepEqual(seats, [1]);
+});

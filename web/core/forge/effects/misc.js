@@ -480,9 +480,9 @@ support('static:Continuous.ControlVote', 'static:Continuous.AdditionalVote', 'st
 support('static:FlipCoinDoubler', 'static:FlipCoinDoubler.ValidPlayer'); // Krark's Thumb: FlipCoin
 
 // 701.38a: each player votes, starting with you and proceeding in turn order (Will of the Council, Council's dilemma)
-effect('Vote', ['UpTo', 'Secretly', 'Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'VotePlayer', 'RememberVotedObjects'], (s, sa, p) => {
+effect('Vote', ['Zone', 'UpTo', 'Secretly', 'Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'VotePlayer', 'RememberVotedObjects'], (s, sa, p) => {
   const choices = p.Choices?.split(',').map(c => c.trim()), name = v => (choices ? paramsOf(sa.face, v)?.SpellDescription || v : isPlayerRef(v) ? s.players[seatOf(v)].name : ch(s, s.objs[v]).name);
-  const opts = choices ? choices.map((c, i) => ({ i, label: name(c) })) : p.VotePlayer ? living(s).map(playerRef) : s.battlefield.filter(id => valid(s, id, p.VoteCard, sa)); // VotePlayer$: "votes for a player" (Círdan), Other: "for another player" (Mob Verdict)
+  const opts = choices ? choices.map((c, i) => ({ i, label: name(c) })) : p.VotePlayer ? living(s).map(playerRef) : (p.Zone === 'Graveyard' ? s.players.flatMap(q => q.graveyard) : s.battlefield).filter(id => valid(s, id, p.VoteCard, sa)); // Zone$: "for a … card in your graveyard" (Custodi Squire); VotePlayer$: "votes for a player" (Círdan), Other: "for another player" (Mob Verdict)
   if (!opts.length) return;
   const seats = affectedPlayers(s, sa, p), at = Math.max(0, seats.indexOf(sa.ctrl)), votes = [];
   const boss = living(s).find(q => playerStatics(s, q).some(x => x.st.ControlVote === 'True')); // "you choose how each player votes this turn" (Illusion of Choice)
