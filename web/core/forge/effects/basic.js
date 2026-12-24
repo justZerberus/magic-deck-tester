@@ -148,10 +148,10 @@ effect('ImmediateTrigger', ['Execute', 'RememberObjects', 'RememberEach', 'Trigg
 });
 
 // svars: a keyword's own svars (Decayed), which the card's face doesn't have
-effect('DelayedTrigger', ['Mode', 'Phase', 'ValidPlayer', 'ValidActivatingPlayer', 'Execute', 'RememberObjects', 'ThisTurn', 'ValidCard', 'Origin', 'Destination', 'DelayedTriggerDefinedPlayer', 'NextTurn', 'RememberNumber', 'Static', 'Stackable', 'ValidOriginalController', 'ValidSA', 'AttackingPlayer', 'TriggerZones'], (s, sa, p) => { // TriggerZones: a delayed trigger doesn't need its source (603.7)
+effect('DelayedTrigger', ['Mode', 'Phase', 'ValidPlayer', 'ValidActivatingPlayer', 'Execute', 'RememberObjects', 'ThisTurn', 'ValidCard', 'Origin', 'Destination', 'DelayedTriggerDefinedPlayer', 'NextTurn', 'UpcomingTurn', 'RememberNumber', 'Static', 'Stackable', 'ValidOriginalController', 'ValidSA', 'AttackingPlayer', 'TriggerZones'], (s, sa, p) => { // TriggerZones: a delayed trigger doesn't need its source (603.7)
   const t = { ...p };
   delete t.DB; delete t.AB; delete t.SP;
-  s.delayed.push({ t, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, svars: sa.extraSvars, ...(sa.trig && { spawner: sa.trig }), remembered: p.RememberObjects ? defined(s, sa, p.RememberObjects) : [...sa.remembered], thisTurn: p.ThisTurn === 'True', after: p.NextTurn === 'True' ? s.turn.n : null,
+  s.delayed.push({ t, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, svars: sa.extraSvars, ...(sa.trig && { spawner: sa.trig }), remembered: p.RememberObjects ? defined(s, sa, p.RememberObjects) : [...sa.remembered], thisTurn: p.ThisTurn === 'True', after: p.NextTurn === 'True' || p.UpcomingTurn === 'True' ? s.turn.n : null,
     number: p.RememberNumber === 'True' ? sa.rememberedNumber ?? 0 : null });
 });
 

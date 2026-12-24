@@ -25,7 +25,7 @@ export const PHASES = { untap: ['Untap'], upkeep: ['Upkeep'], draw: ['Draw'], ma
 /** "ActivationPhases$ Upkeep->BeginCombat,Main2->Cleanup": is step one of them (ranges include both ends)? */
 export function inPhases(step, spec) {
   const at = name => STEPS.findIndex(k => PHASES[k].includes(name.trim())), i = STEPS.indexOf(step);
-  return spec.split(',').some(part => { const [a, b = a] = part.split('->'); return at(a) >= 0 && at(a) <= i && i <= at(b); });
+  return spec.split(',').some(part => { const [a, b = a] = part.split('->'); return at(a) >= 0 && at(a) <= i && i <= (b.trim() ? at(b) : STEPS.length - 1); }); // "Upkeep->": from the upkeep on
 }
 
 /** 700.13: casting a spell, activating an ability or putting a trigger on the stack that targets an opponent, or a spell, permanent or graveyard card of theirs, is a crime. */
@@ -83,7 +83,7 @@ const lastTurnOk = (s, t) => (!t.WerewolfTransformCondition || s.turn.lastSpells
   && (!t.WerewolfUntransformCondition || s.turn.lastSpells?.some(n => n >= 2)); // "if a player cast two or more spells last turn"
 mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep', 'FirstCombat', 'PhaseCount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition'], 'Phase', (s, t, ev, ctx) => !(t.FirstUpkeep === 'True' && ev.extra) && !(t.FirstCombat === 'True' && ev.count !== 1) && lastTurnOk(s, t) && // FirstCombat: "at the end of the first combat phase" (Zariel)
   !(t.PhaseCount && ev.count !== +t.PhaseCount) &&
-  (t.Phase || 'Upkeep').split(',').some(p => PHASES[ev.step].includes(p.trim())) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
+  (t.Phase || 'Upkeep').split(',').some(p => (p.includes('->') ? inPhases(ev.step, p) : PHASES[ev.step].includes(p.trim()))) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
 mode('Attacks', ['ValidCard', 'Attacked', 'Alone', 'FirstAttack', 'FirstCombat', 'ValidSource', 'TargetMin', 'TargetMax'], 'Attacks', // TargetMin/Max: written on the trigger, its Execute targets one creature anyway (The Tarrasque). ValidSource: unused by Forge's Attacks trigger (Tectonic Giant shares it with its BecomesTarget twin)
   (s, t, ev, ctx) => {
   if (!v(s, ev.attacker, t.ValidCard, ctx) || (t.Attacked && !v(s, ev.target, t.Attacked, ctx))) return null;

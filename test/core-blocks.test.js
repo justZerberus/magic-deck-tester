@@ -11318,3 +11318,16 @@ test('CantBeActivated Phases (Hand to Hand): no non-mana abilities during combat
   const sa = { ctrl: 0, src: tim, svars: {}, remembered: [], targets: {}, chain: [] };
   assert.equal(amount(s, sa, 'PlayerCountOpponents$HasPropertywithMoreLandsThanYou'), 1, 'one opponent with more lands');
 });
+
+test('DelayedTrigger UpcomingTurn (Wall of Dust): the blocked creature can\u2019t attack during its controller\u2019s next turn', () => {
+  let s = table([{ battlefield: ['Wall of Dust'] }, { battlefield: ['Grizzly Bears'] }], { active: 1, step: 'main1' });
+  const bears = find(s, 'Grizzly Bears'); s.objs[bears].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bears, target: 'p0' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Wall of Dust'), attacker: bears }]);
+  s = toStep(s, 1, 'main1');
+  assert.equal(canAttack(s, s.objs[bears]), false, 'its controller\u2019s next turn');
+  s = toStep(s, 0, 'main1'); s = toStep(s, 1, 'main1');
+  assert.equal(canAttack(s, s.objs[bears]), true, 'the turn after');
+});
