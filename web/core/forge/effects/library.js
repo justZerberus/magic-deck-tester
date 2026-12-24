@@ -62,7 +62,7 @@ function chooserOf(s, sa, p) {
   if (seats.length < 2) return seats[0] ?? sa.ctrl;
   return seatOf(ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Welcher Spieler wählt?', options: seats.map(x => `p${x}`), min: 1, max: 1, default: [`p${seats[0]}`] })[0]);
 }
-effect('Dig', ['ImprintRevealed', 'WithCounters', 'Choser', 'SetChosenPlayer', 'ExileWithCounters', 'DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
+effect('Dig', ['WithDifferentPowers', 'ImprintRevealed', 'WithCounters', 'Choser', 'SetChosenPlayer', 'ExileWithCounters', 'DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
   'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'DestZone2Optional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed', 'WithTotalCMC', 'GainControl', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness'], (s, sa, p) => dig(s, sa, p));
 /** "You may put a creature card and/or a land card from among them into your hand": at most one card for each ChangeValid$ part; each player picks their own. */
 effect('DigMultiple', ['DigNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Reveal', 'Defined', 'Optional', 'RestRandomOrder', 'SourceZone', 'ChangeLater', 'RememberChanged', 'ImprintRest'], (s, sa, p) => dig(s, sa, p, true));
@@ -79,14 +79,15 @@ function dig(s, sa, p, multi = false) {
     if (p.RememberRevealed && shown) sa.remembered.push(...cards);
     const ok = p.ChangeValid ? cards.filter(id => valid(s, id, p.ChangeValid, sa)) : cards;
     const cap = p.WithTotalCMC != null ? amount(s, sa, p.WithTotalCMC) : null;
+    const pw = p.WithDifferentPowers === 'True' ? id => ch(s, s.objs[id]).p ?? 0 : null, distinct = v => new Set(v.map(pw)).size === v.length; // "any number of creature cards with different powers" (Rip, Spawn Hunter)
     const any = p.ChangeNum === 'Any', k = p.ChangeNum === 'All' || any ? ok.length : Math.min(amount(s, sa, p.ChangeNum ?? 1), ok.length); // "Any": any number of them
     const parts = multi ? p.ChangeValid.split(',') : null, best = parts && ok.reduce((a, id) => (assignable(s, sa, [...a, id], parts) ? [...a, id] : a), []);
     // ChangeNum$ All + Optional: "you may put it onto the battlefield" (Explorer's Scope), all or none; the controller sees them
     const pick = multi ? ask(s, { seat, kind: 'choose', prompt: `Je eine Karte: ${parts.join(', ')}`, options: ok, min: p.Optional === 'True' ? 0 : best.length, max: best.length, default: best,
       validate: v => (assignable(s, sa, v, parts) ? null : 'Höchstens eine Karte jeder Art') })
       : p.ChangeNum === 'All' ? (p.Optional === 'True' && ok.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, ok)}: ${p.OptionalAbilityPrompt || 'nehmen?'}`, default: true }) ? [] : ok) : ask(s, { seat: chooser, kind: 'choose', prompt: `${k} Karte(n) wählen`, options: ok,
-        min: p.Optional === 'True' || p.AnyNumber === 'True' || any ? 0 : k, max: k, default: cap == null ? ok.slice(0, k) : underCap(s, ok.slice(0, k), cap),
-        ...(cap != null && { validate: v => (totalMv(s, v) > cap ? `Zusammen höchstens Manawert ${cap}` : null) }) }); // "with total mana value 4 or less" (Ao)
+        min: p.Optional === 'True' || p.AnyNumber === 'True' || any ? 0 : k, max: k, default: pw ? ok.filter((id, i) => ok.findIndex(x => pw(x) === pw(id)) === i).slice(0, k) : cap == null ? ok.slice(0, k) : underCap(s, ok.slice(0, k), cap),
+        ...((cap != null || pw) && { validate: v => (cap != null && totalMv(s, v) > cap ? `Zusammen höchstens Manawert ${cap}` : pw && !distinct(v) ? 'Die Karten brauchen verschiedene Stärken' : null) }) }); // "with total mana value 4 or less" (Ao) // "with total mana value 4 or less" (Ao)
     if (p.ChangeLater === 'True') { // the chosen cards stay put for a later ChangeZone (Green Sun's Twilight: hand, or battlefield if X >= 5)
       sa.remembered.push(...pick);
       if (p.ImprintRest === 'True' && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...cards.filter(id => !pick.includes(id)));

@@ -12795,3 +12795,12 @@ test('trigger SpellAbilityCopy IsSingleTarget$ (Grip of Chaos): cast spells and 
   for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.log.filter(l => l === 'Auslöser: Grip of Chaos').length, 3, 'Shock, Twincast and the copy');
 });
+
+test('Dig WithDifferentPowers$ (Rip, Spawn Hunter): any number of creature cards with different powers', () => {
+  let s = table([{ battlefield: ['Rip, Spawn Hunter'], library: ['Forest', 'Grizzly Bears', 'Runeclaw Bear', 'Hill Giant', 'Forest', 'Forest'] }, {}], { step: 'upkeep' }); // from upkeep: main1 counts as the first main phase
+  s.objs[find(s, 'Rip, Spawn Hunter')].tapped = true;
+  for (let i = 0; i < 20 && !s.decision; i++) s = pass(s);
+  assert.throws(() => answer(s, ['Grizzly Bears', 'Runeclaw Bear'].map(n => find(s, n, 'library'))), /verschiedene Stärken/);
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.players[0].hand.map(id => ch(s, s.objs[id]).name).sort(), ['Forest', 'Grizzly Bears', 'Hill Giant'], 'Forest: drawn in the draw step');
+});
