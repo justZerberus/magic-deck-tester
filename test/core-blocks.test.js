@@ -12906,3 +12906,14 @@ test('typelist:Planeswalker (Leori, Sparktouched Hunter): choose a planeswalker 
   for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[1].hand.length, 2, 'the ability and its copy');
 });
+
+test('ImmediateTrigger RememberDiscarded$ (Ill-Timed Explosion): discard two, then X damage to each creature, X the highest mana value discarded', () => {
+  let s = table([{ hand: ['Ill-Timed Explosion', 'Runeclaw Bear', 'Shock'], battlefield: [...lands('Island', 2), ...lands('Mountain', 2)], library: lands('Island', 2) }, { battlefield: ['Craw Wurm', 'Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Ill-Timed Explosion') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.kind === 'choose' && q.options.includes(find(s, 'Shock', 'hand')) ? answer(s, [find(s, 'Runeclaw Bear', 'hand'), find(s, 'Shock', 'hand')]) : answerDefault(s);
+  }
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'), '2 damage: Runeclaw Bear has mana value 2');
+  assert.ok(find(s, 'Hill Giant', 'battlefield') && find(s, 'Craw Wurm', 'battlefield'));
+});

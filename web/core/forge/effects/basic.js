@@ -148,7 +148,8 @@ effect('MiracleCast', [], (s, sa) => {
 effect('EchoPaid', [], (s, sa) => { if (s.objs[sa.src]) delete s.objs[sa.src].echoDue; }); // 702.30a: paid once
 
 // 603.12 reflexive trigger ("when you do, …"): triggers now, goes on the stack the next time a player would receive priority
-effect('ImmediateTrigger', ['Execute', 'RememberObjects', 'RememberEach', 'TriggerAmount', 'RememberSVarAmount', 'XColor', 'XAnnounceTitle', 'Announce', 'AnnounceMax'], (s, sa, p) => {
+effect('ImmediateTrigger', ['RememberDiscarded', 'Execute', 'RememberObjects', 'RememberEach', 'TriggerAmount', 'RememberSVarAmount', 'XColor', 'XAnnounceTitle', 'Announce', 'AnnounceMax'], (s, sa, p) => {
+  if (p.RememberDiscarded === 'True') sa.remembered.push(...(sa.discarded || [])); // discarded for its UnlessCost$ (Ill-Timed Explosion)
   const remembered = p.RememberObjects ? defined(s, sa, p.RememberObjects) : [...sa.remembered];
   const number = p.RememberSVarAmount ? amount(s, sa, p.RememberSVarAmount) : sa.rememberedNumber;
   // RememberEach: one trigger for each of them, "attach it to …" (Dáin Ironfoot)
