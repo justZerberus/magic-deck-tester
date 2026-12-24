@@ -12614,3 +12614,11 @@ test('DamageDone ValidCause$/TargetRelativeToCause$ (Imodane): a single-target s
   assert.ok(s.log.slice(n).some(l => /^Arc Trail fügt Grizzly Bears/.test(l)), 'the creature was damaged');
   assert.ok(!s.log.slice(n).some(l => /^Imodane/.test(l)), 'two targets: no trigger');
 });
+
+test('Panharmonicon ValidTurned$ (Panoptic Projektor): a turned-face-up trigger triggers an additional time', () => {
+  let s = table([{ hand: ['Fathom Seer'], battlefield: ['Panoptic Projektor', ...lands('Island', 5)], library: lands('Island', 6) }, {}], { step: 'main1' });
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Morph')));
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'turnUp'));
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].hand.length, 2 + 4, 'two Islands back, two cards drawn twice');
+});
