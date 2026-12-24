@@ -11534,3 +11534,30 @@ test('Cosmos Charger: foretelling costs {1} less (Static.Foretelling) and works 
   const t = table([{ battlefield: ['Island'], hand: ['Saw It Coming'] }, {}], { active: 1, step: 'main1' });
   assert.ok(!legalActions({ ...t, turn: { ...t.turn, priority: 0 } }, 0).some(a => a.type === 'foretell'), 'not without Cosmos Charger');
 });
+
+test('combat and misc props: attackingAlone, ControllerControlsIsland, blockedRemembered, hasKeywordEnchant:Creature, DomainPlayer', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant', 'Island', 'Forest'] }, { battlefield: ['Craw Wurm', 'Mountain'], hand: ['Pacifism'] }], { step: 'main1' });
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {}, chain: [] };
+  const bears = find(s, 'Grizzly Bears'), giant = find(s, 'Hill Giant'), wurm = find(s, 'Craw Wurm');
+  assert.equal(valid(s, bears, 'Creature.ControllerControlsIsland', sa), true);
+  assert.equal(valid(s, wurm, 'Creature.ControllerControlsIsland', sa), false);
+  assert.equal(valid(s, find(s, 'Pacifism', 'hand'), 'Aura.hasKeywordEnchant:Creature', sa), true);
+  assert.equal(amount(s, sa, 'Player$DomainPlayer'), 3, 'Island + Forest of P1, Mountain of P2');
+  s = { ...s, combat: { attackers: { [bears]: { target: 'p1', blockers: [] } }, blockers: {} } };
+  assert.equal(valid(s, bears, 'Creature.attackingAlone', sa), true);
+  s = { ...s, combat: { attackers: { [bears]: { target: 'p1', blockers: [] }, [giant]: { target: 'p1', blockers: [] } }, blockers: {} } };
+  assert.equal(valid(s, bears, 'Creature.attackingAlone', sa), false);
+  s.turn.record = { activated: [], resolved: {}, blocks: [[wurm, bears]] };
+  assert.equal(valid(s, wurm, 'Creature.blockedRemembered', { ...sa, remembered: [bears] }), true);
+  assert.equal(valid(s, bears, 'Creature.blockedByRemembered', { ...sa, remembered: [wurm] }), true);
+  assert.equal(valid(s, giant, 'Creature.blockedRemembered', { ...sa, remembered: [bears] }), false);
+});
+
+test('spectacle (702.137): Rafter Demon knows its spectacle cost was paid', () => {
+  let s = table([{ battlefield: lands('Swamp', 3).concat(lands('Mountain', 2)), hand: ['Rafter Demon'] }, { hand: ['Grizzly Bears'] }], { step: 'main1' });
+  s.players[1].lostLife = 1;
+  const cast = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Spectacle');
+  assert.ok(cast, 'spectacle offered after an opponent lost life');
+  s = drain(act(s, 0, cast));
+  assert.equal(s.players[1].hand.length, 0, 'the opponent discarded');
+});
