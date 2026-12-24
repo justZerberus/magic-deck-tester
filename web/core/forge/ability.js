@@ -353,13 +353,13 @@ export function atEOT(s, sa, where, ids, cond = null) { // cond: AtEOTCondition$
  * the battlefield (dependsCtrl: or changes controller; whileTapped: or untaps); skip: the turn in which `until` doesn't count yet. */
 const DURATIONS = { EOT: 'eot', EndOfTurn: 'eot', UntilEndOfTurn: 'eot', UntilEndOfCombat: 'combat', Permanent: null,
   Perpetual: null, // shortcut: perpetual (digital only) ends when the card leaves the battlefield
-  UntilYourNextTurn: 'next', UntilTheEndOfYourNextTurn: 'eotnext', UntilYourNextUpkeep: 'upkeep', UntilTheEndOfYourNextUntap: 'upkeep', UntilYourNextEndStep: 'end', UntilNextEndStep: 'anyend', // the untap step has no priority: its end is the start of the upkeep
+  UntilYourNextTurn: 'next', UntilTheEndOfYourNextTurn: 'eotnext', UntilYourNextUpkeep: 'upkeep', UntilTheEndOfYourNextUntap: 'upkeep', UntilYourNextEndStep: 'end', UntilNextEndStep: 'anyend', UntilEndOfCombatYourNextTurn: 'combatnext', // the untap step has no priority: its end is the start of the upkeep
   UntilHostLeavesPlay: null, AsLongAsInPlay: null, AsLongAsControl: null, UntilUntaps: null, UntilTargetedUntaps: null, UntilHostLeavesPlayOrEOT: 'eot', UntilHostLeavesPlayOrEndOfCombat: 'combat', UntilUnattached: null };
 export function lasting(s, sa, d = 'EOT') {
   if (!(d in DURATIONS)) throw new Error(`Duration$ ${d} nicht unterstützt`);
   const w = DURATIONS[d], seat = sa.ctrl, t = s.turn, mine = t.active === seat, out = {};
-  out.until = w === 'next' ? `next:${seat}` : w === 'eotnext' ? `eot:${seat}` : w === 'upkeep' ? `upkeep:${seat}` : w === 'end' ? `end:${seat}` : w;
-  if (mine && (w === 'eotnext' || (w === 'upkeep' && t.step === 'upkeep') || (w === 'end' && (t.step === 'end' || t.step === 'cleanup')))) out.skip = t.n; // "your next …": not this one
+  out.until = w === 'next' ? `next:${seat}` : w === 'eotnext' ? `eot:${seat}` : w === 'combatnext' ? `combat:${seat}` : w === 'upkeep' ? `upkeep:${seat}` : w === 'end' ? `end:${seat}` : w;
+  if (mine && (w === 'eotnext' || w === 'combatnext' || (w === 'upkeep' && t.step === 'upkeep') || (w === 'end' && (t.step === 'end' || t.step === 'cleanup')))) out.skip = t.n; // "your next …": not this one
   if (w === 'anyend' && (t.step === 'end' || t.step === 'cleanup')) out.skip = t.n; // "until the next end step" (Niko, Light of Hope): not this one
   if (/Host|AsLong|Untaps|Unattached/.test(d)) out.dependsOn = sa.src;
   if (d === 'UntilUnattached') out.whileAttachedTo = s.objs[sa.src]?.attachedTo ?? null; // "for as long as this Equipment remains attached to it"

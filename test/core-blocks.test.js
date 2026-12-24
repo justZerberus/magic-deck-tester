@@ -12395,3 +12395,18 @@ test('trigger Fight (Foe-Razer Regent): two counters at the next end step; Count
   assert.equal(s.objs[find(s, 'Watcher of Hours', 'exile')].counters.TIME, 5);
   assert.ok(s.log.some(l => /Watcher of Hours/.test(l) && /Auslöser/.test(l)), 'surveil 1 on its own upkeep');
 });
+
+test('Duration$ UntilEndOfCombatYourNextTurn (Brazen Cannonade): the exiled card stays playable until combat ends on your next turn', () => {
+  let s = table([{ battlefield: ['Brazen Cannonade', 'Grizzly Bears'], library: lands('Mountain', 6) }, { library: lands('Island', 6) }], { step: 'main1' });
+  s.objs[find(s, 'Grizzly Bears')].sick = false;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+  for (let i = 0; i < 20 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  for (let i = 0; i < 6 && !s.exile.length; i++) s = s.decision ? answerDefault(s) : pass(s);
+  const eff = () => s.command.filter(id => s.objs[id].effect && s.objs[id].until === 'combat:0').length;
+  assert.equal(eff(), 1);
+  for (let i = 0; i < 80 && !(s.turn.active === 0 && s.turn.n > 1 && s.turn.step === 'main1'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(eff(), 1, 'still there in the next turn before combat');
+  for (let i = 0; i < 30 && s.turn.step !== 'main2'; i++) s = s.decision ? answer(s, s.decision.ask.kind === 'attackers' ? [] : s.decision.ask.default) : pass(s);
+  assert.equal(eff(), 0, 'ended with that combat');
+});
