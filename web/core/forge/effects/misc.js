@@ -292,7 +292,12 @@ effect('ChooseSource', ['Choices', 'RememberChosen', 'ChoiceTitle'], (s, sa, p) 
 effect('StoreSVar', ['SVar', 'Type', 'Expression'], (s, sa, p) => {
   const e = p.Expression, prefix = { Count: 'Count$', CountSVar: 'SVar$', Targeted: 'Targeted$', Triggered: 'TriggeredCard$', Calculate: '', AdditiveForEach: '' }[p.Type];
   if (p.Type !== 'Number' && prefix == null) throw new Error(`StoreSVar Type$ ${p.Type} nicht unterstützt`);
-  const n = p.Type === 'Number' ? +e : amount(s, sa, prefix + e) + (p.Type === 'AdditiveForEach' && sa.svars[p.SVar] ? amount(s, sa, p.SVar) : 0);
+  if (p.Type === 'AdditiveForEach') { // per player of the RepeatEach, summed over the repeats: "the total life they paid this way" (Plague of Vermin; PlayerCountRemembered$SVarAmount)
+    const [r] = (sa.remembered || []).filter(isPlayerRef);
+    if (r != null) (sa.perPlayer ||= {})[seatOf(r)] = (sa.perPlayer[seatOf(r)] || 0) + amount(s, sa, e);
+    return;
+  }
+  const n = p.Type === 'Number' ? +e : amount(s, sa, prefix + e);
   const v = `Number$${n}`;
   if (s.objs[sa.src]) (s.objs[sa.src].stored ||= {})[p.SVar] = v;
   sa.svars = { ...sa.svars, [p.SVar]: v }; // the rest of this ability sees it too (face svars are shared: copy)
@@ -461,7 +466,7 @@ effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random', 'ChooseAnyNumber', 'S
     run(p.NotLowest, seats.filter((x, i) => nums[i] !== lo), lo);
     return;
   }
-  const n = p.Random === 'True' ? min + int(s, max - min + 1) : ask(s, { seat, kind: 'number', prompt: 'Zahl wählen', min, max, default: p.Max != null ? max : min });
+  const n = p.Random === 'True' ? min + int(s, max - min + 1) : ask(s, { seat, kind: 'number', prompt: 'Zahl wählen', min, max, default: p.Max != null && !/Life/.test(p.Max) ? max : min }); // Max$ LifeTotal: the life to pay, not all of it by default (Plague of Vermin)
   if (p.Random === 'True') log(s, `Zufällig gewählt: ${n}`);
   setChosen(s, sa, 'number', sa.chosenNumber = n); // "cmcEQChosen"
 });

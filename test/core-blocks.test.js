@@ -12965,3 +12965,16 @@ test('GenericChoice Guess$ (Master of Predicaments): the damaged player guesses;
   for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(find(s, 'Craw Wurm', 'battlefield'));
 });
+
+test('StoreSVar AdditiveForEach, count PlayerCountRemembered$SVarAmount (Plague of Vermin): rounds of paying life, then a Rat per life paid', () => {
+  let s = table([{ hand: ['Plague of Vermin'], battlefield: lands('Swamp', 7) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Plague of Vermin') });
+  const plan = [3, 2, 1, 0, 0, 0];
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q?.kind === 'number') assert.equal(q.default, 0, 'no life paid by default');
+    s = !q ? pass(s) : q.kind === 'number' ? answer(s, plan.shift()) : answerDefault(s);
+  }
+  assert.deepEqual(s.players.map(p => p.life), [36, 38]);
+  assert.deepEqual([0, 1].map(seat => s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === seat).length), [4, 2]);
+});
