@@ -13084,4 +13084,9 @@ test('trigger LifeGained ValidSource$/Spell$ (Firesong and Sunspeaker): a white 
   assert.equal(s.log.filter(l => l === 'Auslöser: Firesong and Sunspeaker').length, 2, 'its own life gain and the lifelink gain');
   assert.equal(s.players[1].life, 40 - 3 - 3 - 3);
   assert.equal(s.players[0].life, 46);
+  s = table([{ hand: ['Lightning Bolt'], battlefield: ['Firesong and Sunspeaker', 'Mountain'] }, {}], { step: 'main1' });
+  s = answer(act(s, 0, { type: 'cast', id: find(s, 'Lightning Bolt') }), ['p1']);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].life, 43, 'lifelink from a red spell');
+  assert.ok(!s.log.includes('Auslöser: Firesong and Sunspeaker'), 'not a white spell');
 });
