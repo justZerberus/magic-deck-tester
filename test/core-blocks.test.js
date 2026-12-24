@@ -11859,3 +11859,13 @@ test('ChangeTargets TargetRestriction$ Player (Rebound): the new target must be 
   s = drain(answer(s, ['p1']));
   assert.deepEqual(s.players.map(p => p.life), [40, 37]);
 });
+
+test('Assimilate (Borg Queen, Perfection Manifest): onto the battlefield under your control with a +1/+1 counter, a Borg artifact creature', () => {
+  let s = table([{ hand: ['Borg Queen, Perfection Manifest'], battlefield: lands('Swamp', 6) }, { graveyard: ['Llanowar Elves'] }], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Borg Queen, Perfection Manifest') }));
+  const elf = find(s, 'Llanowar Elves', 'battlefield');
+  assert.ok(elf != null, 'assimilated');
+  const c = ch(s, s.objs[elf]);
+  assert.equal(s.objs[elf].ctrl, 0);
+  assert.deepEqual([c.p, c.t, c.types.includes('Artifact'), c.subtypes.includes('Borg'), c.subtypes.includes('Elf')], [4, 2, true, true, false], '1/1 + counter, +2/+0 from the Queen as an artifact creature');
+});

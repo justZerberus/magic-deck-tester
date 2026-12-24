@@ -1216,3 +1216,19 @@ effect('BecomesBlocked', ['Defined'], (s, sa, p) => {
 effect('LookAt', ['Defined'], (s, sa, p) => {
   for (const id of defined(s, sa, p.Defined || 'Targeted')) { const o = s.objs[id]; if (o?.hidden && !(o.lookers || []).includes(sa.ctrl)) o.lookers = [...(o.lookers || []), sa.ctrl]; }
 });
+
+/**
+ * Assimilate (Forge AssimilateEffect): you control it; on the battlefield it gets a +1/+1 counter, else it enters under your
+ * control with one; from then on it is an Artifact Creature Borg without its other creature types.
+ * shortcut: counter and types come right after it enters, so "whenever an artifact enters" misses it; upgrade with entry modifications
+ */
+effect('Assimilate', ['Defined'], (s, sa, p) => {
+  for (const id of affectedObjects(s, sa, p)) {
+    let o = s.objs[id];
+    if (!o) continue;
+    if (o.zone === 'battlefield') gainControl(s, sa, {}, id, sa.ctrl);
+    else if (!(o = move(s, id, 'battlefield', { ctrl: sa.ctrl, by: sa.src }))) continue;
+    addCounters(s, o.id, 'P1P1', 1);
+    animate(s, sa, { Types: 'Artifact,Creature,Borg', RemoveCreatureTypes: 'True', Duration: 'Permanent' }, [o.id]);
+  }
+});
