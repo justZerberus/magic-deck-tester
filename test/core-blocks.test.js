@@ -14869,3 +14869,12 @@ test('static CantBecomeMonarch, repl DamageDone CheckDefinedPlayer: Jared Cartha
   assert.equal(s.objs[jc].damage, 0);
   assert.equal(s.objs[jc].counters?.P1P1, 2, 'prevented, +1/+1 counters instead');
 });
+
+test('count TriggerObjectsSpellAbilityTargets$Valid: Arcee gets a counter per creature of yours the spell targets', () => {
+  let s = table([{ hand: ['Giant Growth'], battlefield: ['Arcee, Sharpshooter', 'Grizzly Bears', 'Forest'] }, {}], { step: 'main1' });
+  const arcee = find(s, 'Arcee, Sharpshooter'), gb = find(s, 'Grizzly Bears');
+  s.objs[arcee].face = 1; s.objs[arcee].transformed = true; // the trigger is on Arcee, Acrobatic Coupe
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.target ? answer(s, [gb]) : answerDefault(s)) : pass(s);
+  assert.equal(s.objs[current(s, arcee)].counters?.P1P1, 1);
+});
