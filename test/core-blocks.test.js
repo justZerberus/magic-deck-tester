@@ -13344,3 +13344,17 @@ test('valid wasDealtDamageThisGameBy Self (The Fallen): each upkeep 1 damage to 
   for (let i = 0; i < 80 && !(s.turn.active === 0 && s.turn.step === 'draw'); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual(s.players.map(p => p.life), [40, 37, 40], '2 combat damage, then 1 at your next upkeep; not P3');
 });
+
+test('keyword Transfigure (702.71a, Fleshwrither): sacrifice it, put a creature card with the same mana value from your library onto the battlefield', () => {
+  let s = table([{ battlefield: ['Fleshwrither', ...lands('Swamp', 3)], library: ['Grizzly Bears', 'Hill Giant', 'Serra Angel', 'Swamp'] }, {}], { step: 'main1' });
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === find(s, 'Fleshwrither'));
+  assert.ok(a);
+  s = act(s, 0, a);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q?.kind === 'choose' && q.options.length && q.options.every(id => s.objs[id]?.zone === 'library')) assert.deepEqual(q.options.map(id => def(s.objs[id].def).name), ['Hill Giant'], 'mana value 4 only');
+    s = s.decision ? answerDefault(s) : pass(s);
+  }
+  assert.ok(s.battlefield.includes(find(s, 'Hill Giant')));
+  assert.equal(s.objs[find(s, 'Fleshwrither')].zone, 'graveyard');
+});
