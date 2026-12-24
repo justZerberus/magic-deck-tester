@@ -14748,4 +14748,8 @@ test('static Panharmonicon ValidPlayer: with Dr. Beverly Crusher, Ajani’s Prid
   gainLife(s, 0, 2);
   s = drain(s);
   assert.equal(s.objs[find(s, "Ajani's Pridemate")].counters?.P1P1, 2);
+  s = table([{ battlefield: ['Dr. Beverly Crusher', 'Kavu Predator'] }, {}], { step: 'main1' });
+  gainLife(s, 1, 2);
+  s = drain(s);
+  assert.equal(s.objs[find(s, 'Kavu Predator')].counters?.P1P1, 2, 'an opponent gained the life: only Kavu Predator’s own trigger');
 });
