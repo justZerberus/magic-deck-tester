@@ -12337,3 +12337,33 @@ test('trigger Exiled WhileKeyword$ Ability.Craft (Market Gnome): exiled as craft
   for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[0].hand.length, 0, 'exiled otherwise: no trigger');
 });
+
+test('FoughtThisTurn (Boxing Ring), OwnerDoesntControl (Bronze Bombshell), Attacks DefendingPlayerPoisoned$ (Septic Rats), Player.!TriggeredCardController (Lucy MacLean)', () => {
+  let s = table([{ hand: ['Prey Upon'], battlefield: ['Boxing Ring', 'Forest', 'Craw Wurm'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const ring = () => legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'Boxing Ring'));
+  assert.ok(!ring(), 'nothing fought yet');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Prey Upon'), targets: [find(s, 'Craw Wurm'), find(s, 'Grizzly Bears')] });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(ring(), 'Craw Wurm fought');
+
+  s = table([{ battlefield: ['Bronze Bombshell'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Bronze Bombshell')].ctrl = 1;
+  for (let i = 0; i < 8 && s.players[1].life === 40; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Bronze Bombshell', 'graveyard'));
+  assert.equal(s.players[1].life, 33);
+
+  for (const poison of [0, 1]) {
+    s = table([{ battlefield: ['Septic Rats'] }, {}], { step: 'main1' });
+    s.objs[find(s, 'Septic Rats')].sick = false;
+    s.players[1].poison = poison;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, 'Septic Rats'), target: 'p1' }]);
+    for (let i = 0; i < 6 && s.turn.step !== 'blockers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+    assert.equal(ch(s, s.objs[find(s, 'Septic Rats')]).p, 2 + poison, `poison ${poison}`);
+  }
+
+  s = table([{ battlefield: ['Lucy MacLean, Positively Armed'] }, {}, {}], { step: 'main1' });
+  createToken(s, '@c_a_treasure_sac', 0);
+  for (let i = 0; i < 6 && !/other than the token/.test(s.decision?.ask.prompt); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision?.ask.options.map(String).sort(), ['p1', 'p2'], 'not the token\u2019s controller');
+});

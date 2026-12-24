@@ -84,10 +84,11 @@ const lastTurnOk = (s, t) => (!t.WerewolfTransformCondition || s.turn.lastSpells
 mode('Phase', ['Phase', 'ValidPlayer', 'FirstUpkeep', 'FirstCombat', 'PhaseCount', 'WerewolfTransformCondition', 'WerewolfUntransformCondition'], 'Phase', (s, t, ev, ctx) => !(t.FirstUpkeep === 'True' && ev.extra) && !(t.FirstCombat === 'True' && ev.count !== 1) && lastTurnOk(s, t) && // FirstCombat: "at the end of the first combat phase" (Zariel)
   !(t.PhaseCount && ev.count !== +t.PhaseCount) &&
   (t.Phase || 'Upkeep').split(',').some(p => (p.includes('->') ? inPhases(ev.step, p) : PHASES[ev.step].includes(p.trim()))) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null);
-mode('Attacks', ['ValidCard', 'Attacked', 'Alone', 'FirstAttack', 'FirstCombat', 'ValidSource', 'TargetMin', 'TargetMax'], 'Attacks', // TargetMin/Max: written on the trigger, its Execute targets one creature anyway (The Tarrasque). ValidSource: unused by Forge's Attacks trigger (Tectonic Giant shares it with its BecomesTarget twin)
+mode('Attacks', ['ValidCard', 'Attacked', 'Alone', 'FirstAttack', 'FirstCombat', 'ValidSource', 'TargetMin', 'TargetMax', 'DefendingPlayerPoisoned'], 'Attacks', // TargetMin/Max: written on the trigger, its Execute targets one creature anyway (The Tarrasque). ValidSource: unused by Forge's Attacks trigger (Tectonic Giant shares it with its BecomesTarget twin)
   (s, t, ev, ctx) => {
   if (!v(s, ev.attacker, t.ValidCard, ctx) || (t.Attacked && !v(s, ev.target, t.Attacked, ctx))) return null;
-  if ((t.Alone && ev.count !== 1) || (t.FirstAttack === 'True' && !ev.first) || (t.FirstCombat === 'True' && ev.firstCombat === false)) return null; // "attacks for the first time each turn", "during the first combat phase"
+  if ((t.Alone && ev.count !== 1) || (t.FirstAttack === 'True' && !ev.first) || (t.FirstCombat === 'True' && ev.firstCombat === false)) return null;
+  if (t.DefendingPlayerPoisoned === 'True' && !(s.players[ev.defender]?.poison > 0)) return null; // "if defending player is poisoned" (Septic Rats) // "attacks for the first time each turn", "during the first combat phase"
   return { Attacker: [ev.attacker], AttackerLKICopy: [ev.attacker], Card: [ev.attacker], Defender: [ev.target], DefendingPlayer: [playerRef(ev.defender)], Attacked: [ev.target],
     PlayersDefenders: (ev.defenders || []).map(playerRef) }; // melee (702.121a): the players attacked this combat
 });

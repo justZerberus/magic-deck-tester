@@ -247,6 +247,7 @@ export function sacrifice(s, id) {
   const o = s.objs[id];
   if (!o || o.zone !== 'battlefield' || !canSacrifice(s, id)) return null;
   const n = move(s, id, 'graveyard');
+  if (n && o.ctrl !== o.owner) n.sacrificedBy = o.ctrl; // 608.2h: "its controller" is who sacrificed it (Bronze Bombshell), not its owner
   s.events.push({ type: 'Sacrificed', id: n?.id, old: id, player: o.ctrl });
   (thisTurn(s).sacrificed ||= []).push([o.ctrl, id]);
   return n;
