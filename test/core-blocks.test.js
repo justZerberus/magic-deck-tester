@@ -12622,3 +12622,11 @@ test('Panharmonicon ValidTurned$ (Panoptic Projektor): a turned-face-up trigger 
   for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[0].hand.length, 2 + 4, 'two Islands back, two cards drawn twice');
 });
+
+test('fuzz 165: Isildur’s Fateful Strike with fewer than four cards in hand exiles none (ChangeNum below 0)', () => {
+  let s = table([{ hand: ["Isildur's Fateful Strike"], battlefield: lands('Swamp', 4) }, { hand: ['Forest', 'Forest'], battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: s.players[0].hand[0] }); // the only creature: the target needs no question
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
+  assert.equal(s.players[1].hand.length, 2);
+});

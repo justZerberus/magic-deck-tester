@@ -132,7 +132,7 @@ effect('ChangeZone', ['LockInText', 'RandomOrder', 'Foretold', 'SameNameAsEach',
     const cands = p.ChooseFromDefined ? defined(s, sa, p.ChooseFromDefined).filter(id => origins.includes(s.objs[id]?.zone)) // "put one of them onto the battlefield"
       : origins.flatMap(z => (z === 'library' && top4 ? s.players[seat].library.slice(0, 4) : ['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
       .filter(id => !p.ChangeType || (each ? each.some(type => fits(id, type)) : fits(id, p.ChangeType)));
-    const n = Math.min(p.ChangeNum === 'All' || p.ChangeNum === 'Any' ? cands.length : amount(s, sa, p.ChangeNum ?? 1), cands.length);
+    const n = Math.max(0, Math.min(p.ChangeNum === 'All' || p.ChangeNum === 'Any' ? cands.length : amount(s, sa, p.ChangeNum ?? 1), cands.length)); // "cards in hand minus 4" can be negative (Isildur's Fateful Strike; Fuzz 165)
     const hidden = origins.includes('library') || origins.includes('hand') || p.Hidden === 'True'; // Forge Hidden$ without Mandatory$: "any number" / "you may" (Yorion, Sweep)
     const optionalHere = hidden && !p.Mandatory && origins.includes('battlefield') && n > 1; // "any number of" your own permanents: bots choose none (a single "you may", as for champion, they take)
     const min = p.AnyNumber || p.ChangeNum === 'Any' ? 0 : p.Mandatory || !hidden ? n : 0;
