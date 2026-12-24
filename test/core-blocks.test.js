@@ -11421,3 +11421,12 @@ test('PutCounter RemovePhase Cleanup (Bounty of the Hunt): the counters go away 
   s = toStep(s, 1, 'upkeep');
   assert.ok(!(s.objs[bears].counters?.P1P1 > 0), 'removed at cleanup');
 });
+
+test('PutCounter RemovePhase End of Turn (Shambling Swarm): the -1/-1 counters go away at the next end step', () => {
+  let s = table([{ battlefield: ['Shambling Swarm'] }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  const giant = find(s, 'Craw Wurm');
+  dealDamage(s, giant, find(s, 'Shambling Swarm'), 5); s = drain(s);
+  assert.equal(s.objs[giant].counters?.M1M1, 3, 'all three on the Giant');
+  s = toStep(s, 1, 'upkeep');
+  assert.ok(!(s.objs[giant].counters?.M1M1 > 0), 'removed at the end step');
+});

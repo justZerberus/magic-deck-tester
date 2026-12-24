@@ -90,6 +90,8 @@ effect('PutCounter', ['RemovePhase', 'RandomType', 'UniqueType', 'Evolves', 'Typ
     try { for (const k of kinds) put += addCounters(s, r, k === 'ChosenFromList' ? fromList() : k, share(sa, p, r, each)); } finally { s.actor = actor; if (s.actor === undefined) delete s.actor; }
     placed += put;
     if (p.RemovePhase === 'Cleanup' && put > 0) (s.cleanupRemove ||= []).push([r, type, put]); // "remove those counters at the beginning of the next cleanup step" (Bounty of the Hunt): game.js cleanup
+    else if (p.RemovePhase && put > 0) s.delayed.push({ t: { Mode: 'Phase', Phase: p.RemovePhase, Execute: 'RemoveThem' }, src: sa.src, ctrl: sa.ctrl, def: sa.def, face: sa.faceIndex, // "at the beginning of the next end step" (Shambling Swarm)
+      svars: { RemoveThem: `DB$ RemoveCounter | Defined$ DelayTriggerRemembered | CounterType$ ${type} | CounterNum$ ${put}` }, remembered: [r], thisTurn: false, after: null, number: null });
     if (p.Evolves && put > 0) s.events.push({ type: 'Evolved', card: r }); // 702.100b: it evolves (Evolve$: keywords.js)
     if (p.RememberCards || (p.RememberPut && put > 0)) sa.remembered.push(r); // RememberPut: "each creature that had a counter put on it this way"
     if (p.RememberAmount) sa.rememberedNumber = placed;
