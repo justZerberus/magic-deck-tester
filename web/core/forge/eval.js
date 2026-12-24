@@ -453,6 +453,11 @@ function playerMatch(s, seat, sa, head, props) {
       if (other == null || !(cmp === 'More' ? stat(seat) >= stat(other) + +least : stat(seat) < stat(other))) return false; // "at least two more lands than you" (Surveyor's Scope)
     }
     else if (pr === 'TriggeredActivator') { if (!(sa.trig?.Activator || []).includes(playerRef(seat))) return false; } // The Lord of Pain
+    else if (/^damageDoneSingleSource (EQ|NE|LT|LE|GT|GE)\d+$/.test(pr)) { // "if a source you controlled dealt 5 or more damage this turn" (Dragon Cultist)
+      const by = {};
+      for (const [src, , , n] of thisTurn(s).damage || []) if (obj(s, src)?.ctrl === seat) by[src] = (by[src] || 0) + n;
+      if (!compare(s, sa, Math.max(0, ...Object.values(by)), pr.split(' ')[1])) return false;
+    }
     else if (/^LostLifeThisTurn( (EQ|NE|LT|LE|GT|GE)\d+)?$/.test(pr)) { if (!compare(s, sa, p.lostLife || 0, pr.split(' ')[1] || 'GE1')) return false; } // "each opponent who lost 3 or more life this turn" (Davros) // Papalymo Totolymo
     else if (pr === 'IsCorrupted') { if (!(p.poison >= 3)) return false; } // corrupted (207.2c): three or more poison counters
     else if (pr === 'attackedYouTheirLastTurn') { if (!(p.attackedLast || []).includes(sa.ctrl)) return false; } // Weathered Sentinels (game.js beginTurn)
@@ -658,7 +663,7 @@ support('count:ThisTurnCast.CardManaCost', 'count:PlayerCountOpponents.HasProper
 support('valid:Activator', 'count:BloodthirstAmount', 'defined:TargetedSource', 'count:TriggeredTarget.Counters', 'count:PlayerCountDefinedTriggeredPlayer.HasPropertyattackedYouTheirCurrentTurn', 'valid:attackedYouTheirCurrentTurn', 'valid:castSpellThisTurn', 'valid:attackedWithCreaturesThisTurn', 'count:SpellTargeted.CardManaCostLKI', 'count:Targeted.CardManaCostLKI', 'count:ReplacedCard.CastTotalManaSpent', 'count:ReplacedCardLKI.CastTotalManaSpent', 'count:CastTotalManaSpent.Snow', 'count:CastTotalManaSpent.Treasure', 'count:CastTotalManaSpent.Artifact');
 support(...['HighestCardsInHand', 'HighestValid', 'HighestLifeTotal'].map(w => `count:PlayerCountDefinedNonTriggeredTarget.${w}`), 'count:PlayerCountDefinedNonTriggeredPlayer.HighestValid', 'count:TriggeredTarget.Valid'); // eval.js: PlayerCount groups of defined players
 support('valid:SharesColorWithOther', 'count:Foretold', 'count:TriggeredSource.Valid', 'count:SVar', 'count:TriggeredAttacker.Valid', 'count:TriggeredObject.Valid', 'count:TriggeredCardLKI.Valid'); // eval.js: any Triggered…$Valid of objects
-support('defined:True', 'defined:DefendingPlayer', 'defined:TriggeredAttackedTarget', 'count:TopOfLibraryCMC', 'count:ChosenCard.CardManaCost', 'count:ChosenCard.Amount', 'count:TargetedObjectsDistinct.Amount', 'count:ThisTurnCast.GreatestCardManaCost', 'count:Remembered.CardManaCostLKI', 'count:ReplacedCardLKI.CardPower', 'count:HasNumChosenColors', 'count:Revealed.CardPower', 'valid:LostLifeThisTurn', 'valid:attackedYouTheirLastTurn'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
+support('valid:damageDoneSingleSource', 'defined:True', 'defined:DefendingPlayer', 'defined:TriggeredAttackedTarget', 'count:TopOfLibraryCMC', 'count:ChosenCard.CardManaCost', 'count:ChosenCard.Amount', 'count:TargetedObjectsDistinct.Amount', 'count:ThisTurnCast.GreatestCardManaCost', 'count:Remembered.CardManaCostLKI', 'count:ReplacedCardLKI.CardPower', 'count:HasNumChosenColors', 'count:Revealed.CardPower', 'valid:LostLifeThisTurn', 'valid:attackedYouTheirLastTurn'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
 
 /** "Count$Valid Creature.YouCtrl[$Fn]": how many match, or Fn over them (sum of power, greatest power, different names). */
 /** Attacking you or a planeswalker you control (506.2). */

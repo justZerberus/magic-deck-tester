@@ -12701,3 +12701,16 @@ test('PutCounter Choices$ Mandatory$ (Galadriel, Elven-Queen): Dominion — the 
   for (let i = 0; i < 20 && s.turn.step !== 'declareAttackers' && s.turn.step !== 'attackers'; i++) s = !s.decision ? pass(s) : s.decision.ask.kind === 'mode' && s.decision.ask.options.some(o => /Dominion/.test(o.label)) ? answer(s, [s.decision.ask.options.find(o => /Dominion/.test(o.label)).i]) : s.decision.ask.kind === 'attackers' ? answer(s, []) : answerDefault(s);
   assert.ok(s.battlefield.some(id => s.objs[id].counters?.P1P1 === 1), 'a +1/+1 counter on the Ring-bearer');
 });
+
+test('player valid damageDoneSingleSource GE5 (Dragon Cultist): a source you controlled dealt 5 or more damage this turn', () => {
+  const run = spells => {
+    let s = table([{ hand: spells, battlefield: ['Dragon Cultist', 'Grizzly Bears', ...lands('Mountain', 5)] }, {}], { step: 'main1' });
+    s.cards[s.objs[find(s, 'Grizzly Bears')].card].commander = true; // the Background grants the trigger to your commander
+    for (const n of spells) { s = act(s, 0, { type: 'cast', id: find(s, n) }); for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = !s.decision ? pass(s) : /target|Ziel/.test(s.decision.ask.prompt) ? answer(s, ['p1']) : answerDefault(s); }
+    assert.equal(s.players[1].life, 35);
+    for (let i = 0; i < 40 && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Dragon').length;
+  };
+  assert.equal(run(['Lava Axe']), 1, 'one source, 5 damage');
+  assert.equal(run(['Lightning Bolt', 'Shock']), 0, 'two sources, 3 and 2');
+});
