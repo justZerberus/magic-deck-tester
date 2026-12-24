@@ -13024,3 +13024,25 @@ test('Discard Mandatory$ (Chains of Mephistopheles): a draw outside the first in
   assert.equal(s.players[1].hand.length, 1, 'two discards, two draws');
   assert.equal(s.players[1].library.length, 3);
 });
+
+test('count IsPrime (Zimone, All-Questioning): a land entered and a prime number of lands: Primo with that many counters', () => {
+  const go = n => {
+    let s = table([{ hand: ['Forest'], battlefield: ['Zimone, All-Questioning', ...lands('Forest', n - 1)] }, {}], { step: 'main1' });
+    s = act(s, 0, { type: 'play', id: find(s, 'Forest', 'hand') });
+    for (let i = 0; i < 40 && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+    const t = s.battlefield.find(id => s.objs[id].token);
+    return t == null ? null : s.objs[t].counters.P1P1;
+  };
+  assert.equal(go(3), 3);
+  assert.equal(go(4), null, '4 is not prime');
+});
+
+test('count TargetedPlayer$Amount (Hollow Marauder): draw a card for each targeted opponent who discarded no card with mana value 4 or greater', () => {
+  let s = table([{ hand: ['Hollow Marauder'], battlefield: lands('Swamp', 7), library: lands('Swamp', 4) }, { hand: ['Shock'] }, { hand: ['Craw Wurm'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Hollow Marauder') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : /target|Ziel/.test(q.prompt) ? answer(s, ['p1', 'p2']) : answerDefault(s);
+  }
+  assert.equal(s.players[0].hand.length, 1, 'two opponents, one discarded Craw Wurm');
+});
