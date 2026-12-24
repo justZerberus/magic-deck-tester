@@ -14272,3 +14272,18 @@ test('NotPlayerTurn (Lighthouse Chronologist takes an extra turn after each othe
   b.objs[bw].imprinted = [bw];
   assert.equal(amount(b, { ...sa, src: bw }, 'Count$ImprintedSize'), 1);
 });
+
+test('ValidSpell Spell.Flashback: Catalyst Stone makes your flashback {2} cheaper and opponents\' {2} dearer; other spells unchanged', () => {
+  const can = (stoneOwner, lands, from) => {
+    const me = { battlefield: lands, ...(from === 'gy' ? { graveyard: ['Think Twice'] } : { hand: ['Think Twice'] }) };
+    const s = table([me, {}].map((p, i) => (i === stoneOwner ? { ...p, battlefield: [...(p.battlefield || []), 'Catalyst Stone'] } : p)), { step: 'main1' });
+    return legalActions(s, 0).some(a => a.type === 'cast');
+  };
+  assert.deepEqual([can(0, ['Island'], 'gy'), can(0, ['Island'], 'hand'), can(0, ['Island', 'Island'], 'hand')], [true, false, true], 'flashback {2}{U} for {U}; the hand cast stays {1}{U}');
+  assert.deepEqual([can(1, ['Island', 'Island', 'Island', 'Island'], 'gy'), can(1, Array(5).fill('Island'), 'gy')], [false, true], "an opponent's stone: {4}{U}");
+});
+
+test('ValidSpell is checked for spells: Hamlet Glutton no longer costs {2} less unbargained', () => {
+  const s = table([{ hand: ['Hamlet Glutton'], battlefield: Array(5).fill('Forest') }, {}], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'));
+});

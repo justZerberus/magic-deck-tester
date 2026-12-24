@@ -541,7 +541,7 @@ const permissionFor = (s, seat, o, opt, may) => (opt.alt === 'MayPlay' ? playPer
 /** 601.2f: the total cost of casting o with this option, after reductions and what a permission changes. */
 /** For legality checks: a spell's cost plus the extra costs that don't depend on targets (Alabaster Leech); announce adds them for real (601.2f). */
 const withExtraCosts = (s, seat, id, parts, params) => extraCosts(s, seat, id, { spell: true, params, targets: null }).reduce(withCost, parts);
-const spellParts = (s, seat, o, face, opt, may) => asCast(o.id, seat, () => lifeFor(s, seat, permittedCost(spellReduction(s, seat, o.id, flashTax(s, seat, o, face, spellCost(s, o, face, opt.ab, o.zone, opt.alt))), permissionFor(s, seat, o, opt, may), face.cmc, o.zone === 'command' && opt.alt === 'MayPlay' ? 2 * s.cards[o.card].tax : 0)), !!(opt.alt && kwAltCosts(face.keywords).find(a => a.alt === opt.alt)?.faceDown));
+const spellParts = (s, seat, o, face, opt, may) => asCast(o.id, seat, () => lifeFor(s, seat, permittedCost(spellReduction(s, seat, o.id, flashTax(s, seat, o, face, spellCost(s, o, face, opt.ab, o.zone, opt.alt))), permissionFor(s, seat, o, opt, may), face.cmc, o.zone === 'command' && opt.alt === 'MayPlay' ? 2 * s.cards[o.card].tax : 0)), !!(opt.alt && kwAltCosts(face.keywords).find(a => a.alt === opt.alt)?.faceDown), null, opt.alt);
 /** 601.2f: a spell's cost with generic and colored reductions (and generic increases). */
 // shortcut: X counts as 0 and a hybrid or Phyrexian symbol as 1 for the floor; relative reductions applied once targets are known (601.2f) are not raised again, add it when a card needs it
 const raiseTo = (s, seat, id, ps) => {

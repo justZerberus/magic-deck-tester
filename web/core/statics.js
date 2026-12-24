@@ -507,6 +507,8 @@ function costApplies(s, seat, id, st, sa, spell, params, targets) {
   const forSpells = st.ValidSpell ? /^Spell/.test(st.ValidSpell) : !st.Type || st.Type === 'Spell', vs = st.Type === 'Foretell' ? 'Static.Foretelling' : st.ValidSpell; // Type$ Foretell: the foretell special action (Ranar)
   if (spell !== forSpells) return false;
   if (vs === 'Spell.isCastFaceDown' && !s.objs[id]?.hidden && !castFaceDown(id)) return false; // "face-down creature spells you cast" (Dream Chisel)
+  else if (spell && vs && vs !== 'Spell' && vs !== 'Spell.isCastFaceDown' && !vs.split(',').some(v => v === 'Spell' || (/^Spell\./.test(v) && valid(s, id, v.replace(/^Spell/, 'Card'), sa)))) return false; // "flashback costs" (Catalyst Stone); was ignored before
+  // shortcut: the cost is totaled before optional additional costs are chosen, so "if it's bargained" / "the first kicked spell" (Hamlet Glutton, Vine Gecko) never reduce; upgrade by totaling after the kicker loop in cast()
   if ((params.Static || vs?.startsWith('Static.')) && vs !== `Static.${params.Static}`) return false; // special actions: "plotting cards costs {2} less", "unlock costs"
   if (!spell && vs && !(['Activated', 'Activated.!ManaAbility'].includes(vs) || vs === `Static.${params.Static}` || (vs === 'Activated.Equip' && params.Equip) || (vs === 'Activated.Loyalty' && params.Planeswalker))) return false;
   try {
