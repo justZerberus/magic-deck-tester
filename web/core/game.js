@@ -856,7 +856,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
     parts = reduceGeneric(r > 0 && so.x ? parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(y => (y === 'X' ? String(so.x) : y)) } : p)) : parts, r);
   }
   for (const c of extraCosts(s, seat, so.ability ? src : so.id, { spell: !so.ability, params: root ?? {}, targets: Object.values(so.targets).flat() })) parts = withCost(parts, c); // 601.2f
-  payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id });
+  payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id, craft: root?.Craft === 'True' });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;
   if (sa.counterPut) so.counterPut = sa.counterPut;
   if (sa.costMana) so.costMana = sa.costMana;
@@ -1550,7 +1550,7 @@ const counterKinds = (s, id, type) => Object.entries(s.objs[id]?.counters || {})
 const counterHolders = (s, seat, x, src) => (x.self ? [src].filter(id => s.objs[id]) : costChoices(s, seat, x, src)).filter(id => counterKinds(s, id, x.counter).length);
 
 /** Pay a cost: mana first (601.2g: mana abilities), then the other parts. */
-function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
+function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = false }) {
   if (!canPay(s, seat, parts, src, spell)) throw new Illegal(`${label}: Kosten können nicht bezahlt werden.`);
   const mana = [...withX(manaOf(parts), x, xColorOf(parts)), ...waterbend(s, seat, parts, { src, x, label, sa })];
   const pc = payCtx(src, spell, parts), spent = mana.length ? payMana(s, seat, convertMana(s, seat, pc, mana), tapsSelf(parts) && src != null ? [src] : [], label, pc) : null;
@@ -1657,7 +1657,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         }
         for (const id of ids) {
           if (part.kind === 'Sac') { sacrifice(s, id); if (sa) (sa.sacrificed ||= []).push(id); } // old id stays readable via LKI
-          else if (part.kind === 'Exile' || part.kind === 'ExileFromHand' || part.kind === 'ExileFromGrave' || part.kind === 'ExileAnyGrave' || part.kind === 'ExileCtrlOrGrave' || part.kind === 'ExileFromStack') { move(s, id, 'exile'); if (sa) (sa.exiled ||= []).push(id); } // "the exiled creature's mana value" (Food Chain), via LKI
+          else if (part.kind === 'Exile' || part.kind === 'ExileFromHand' || part.kind === 'ExileFromGrave' || part.kind === 'ExileAnyGrave' || part.kind === 'ExileCtrlOrGrave' || part.kind === 'ExileFromStack') { move(s, id, 'exile', { craft }); if (sa) (sa.exiled ||= []).push(id); } // "the exiled creature's mana value" (Food Chain), via LKI
           else if (part.kind === 'ExiledMoveToGrave') move(s, id, 'graveyard');
           else if (part.pos) move(s, id, 'library', { pos: part.pos }); // "put a card from your hand on top of your library" (PutCardToLib…)
           else if (part.kind === 'Reveal') { log(s, `${s.players[seat].name} deckt ${ch(s, s.objs[id]).name} auf`); if (sa) (sa.revealed ||= []).push(id); } // "the revealed card's power" (Titan's Presence)

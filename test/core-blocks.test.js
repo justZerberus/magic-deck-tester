@@ -12324,3 +12324,16 @@ test('DealDamage DividerOnResolution$ (Master of the Wild Hunt): wolves hit the 
   assert.equal(s.objs[find(s, 'Hill Giant', 'graveyard')]?.zone, 'graveyard', '2 + 2 damage');
   assert.deepEqual(wolves.map(id => s.objs[id] ? s.objs[id].damage : 'dead'), ['dead', 1], 'Hill Giant: 2 to the first wolf, 1 to the second');
 });
+
+test('trigger Exiled WhileKeyword$ Ability.Craft (Market Gnome): exiled as craft material, gain 1 and draw', () => {
+  let s = table([{ battlefield: ['Tithing Blade', 'Market Gnome', ...lands('Swamp', 5)], library: lands('Swamp', 3) }, {}], { step: 'main1' });
+  const life = s.players[0].life;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Tithing Blade')));
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Market Gnome', 'exile')].zone, 'exile');
+  assert.deepEqual([s.players[0].life, s.players[0].hand.length], [life + 1, 1]);
+  s = table([{ battlefield: ['Market Gnome', 'Plains'], hand: ['Swords to Plowshares'], library: lands('Swamp', 3) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Swords to Plowshares'), targets: [find(s, 'Market Gnome')] });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].hand.length, 0, 'exiled otherwise: no trigger');
+});

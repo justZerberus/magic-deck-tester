@@ -135,7 +135,7 @@ export function move(s, id, to, opts = {}) {
     for (const x of s.exile) if (s.objs[x].exiledWith === id) s.objs[x].exiledWith = n.id; // 607.2q: cards exiled while paying its cost are "exiled with" the permanent
   }
   if (to === 'battlefield') hooks.entering?.(s, n, o.zone); // 614.12
-  s.events.push({ type: 'ChangesZone', id: n.id, old: id, origin: o.zone, destination: to, ...(opts.by != null && { by: opts.by }) }); // by: the source of the spell or ability that moved it
+  s.events.push({ type: 'ChangesZone', id: n.id, old: id, origin: o.zone, destination: to, ...(opts.by != null && { by: opts.by }), ...(opts.craft && { craft: true }) }); // craft: exiled paying a craft cost (Market Gnome) // by: the source of the spell or ability that moved it
   if (o.zone === 'battlefield') { s.left.push(id); const t = thisTurn(s); if (!(t.leftCtrl ||= []).includes(o.ctrl)) t.leftCtrl.push(o.ctrl); if (!ch(s, o).types.includes('Land')) t.leftNonland = true; } // 603.10a look-back; revolt, void
   if (to === 'battlefield' && s.turn && ch(s, n).types.includes('Land')) { const t = thisTurn(s); if (!(t.landfall ||= []).includes(n.ctrl)) t.landfall.push(n.ctrl); } // landfall: "if you had a land enter the battlefield under your control this turn"
   const list = zoneOf(s, to, n.owner);

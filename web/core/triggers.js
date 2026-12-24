@@ -57,8 +57,8 @@ mode('ChangesZone', ['ValidCard', 'Origin', 'Destination', 'ExcludedDestinations
   if (!v(s, ref, t.ValidCard, ctx)) return null;
   return { Card: [ev.id ?? ev.old], CardLKICopy: [ev.destination === 'battlefield' ? ref : ev.old ?? ev.id], NewCardLKICopy: [ev.id ?? ev.old], CardController: [playerRef(obj(s, ref)?.ctrl ?? 0)] };
 });
-mode('Exiled', ['ValidCard', 'Origin'], 'ChangesZone', (s, t, ev, ctx) => { // "whenever a creature is exiled from the battlefield"
-  if (ev.destination !== 'exile' || !inZones(t.Origin, ev.origin)) return null;
+mode('Exiled', ['ValidCard', 'Origin', 'WhileKeyword'], 'ChangesZone', (s, t, ev, ctx) => { // "whenever a creature is exiled from the battlefield"
+  if (ev.destination !== 'exile' || !inZones(t.Origin, ev.origin) || (t.WhileKeyword === 'Ability.Craft' && !ev.craft)) return null; // "while you're activating a craft ability" (Market Gnome)
   const ref = ev.origin === 'battlefield' || ev.id == null ? ev.old : ev.id;
   return v(s, ref, t.ValidCard, ctx) ? { Card: [ev.id ?? ev.old], CardLKICopy: [ev.old ?? ev.id] } : null;
 });
