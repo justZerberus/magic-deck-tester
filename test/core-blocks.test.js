@@ -13205,3 +13205,11 @@ test('ChooseNumber Notify$ (Choice of Damnations): the target opponent chooses a
   assert.deepEqual(go(1, 1), [40, 1], 'sacrifices all but one');
   assert.deepEqual(go(5, 0), [35, 3], 'loses 5 life');
 });
+
+test('valid withModular (Arcbound Overseer): each upkeep a +1/+1 counter on each creature you control with modular', () => {
+  let s = table([{ battlefield: ['Arcbound Overseer', 'Arcbound Worker', 'Grizzly Bears'] }, {}], { step: 'untap' });
+  s.objs[find(s, 'Arcbound Overseer')].counters = { P1P1: 6 };
+  s.objs[find(s, 'Arcbound Worker')].counters = { P1P1: 1 };
+  for (let i = 0; i < 6 && s.turn.step !== 'draw'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(['Arcbound Overseer', 'Arcbound Worker', 'Grizzly Bears'].map(n => s.objs[find(s, n)].counters?.P1P1 || 0), [7, 2, 0]);
+});

@@ -269,7 +269,7 @@ function controllers(s, sa, d) {
 for (const [n, c] of Object.entries(COLORS)) { PROPS[n] = PROPS[`${n}Source`] = (s, o, cc) => cc.colors.includes(c); PROPS[`non${n}`] = (s, o, cc) => !cc.colors.includes(c); }
 const KW = ['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender', 'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Suspend', 'Skulk', 'Phasing', 'Foretell', 'Fading', 'Eternalize', 'Emerge', 'Embalm', 'Devoid', 'Warp',
   'Flanking', 'Shadow', 'Toxic', 'Infect', 'Cycling', 'TypeCycling', 'Flashback', 'Morph', 'Megamorph', 'Kicker', 'Multikicker', 'Fear', 'Intimidate', 'Horsemanship', 'Prowess', 'Ward',
-  'Changeling', 'Undying', 'Persist', 'Wither', 'Decayed', 'Bushido', 'Exalted', 'Convoke', 'Cascade', 'Storm', 'Rampage', 'Partner', 'Unearth', 'Escape', 'Disguise', 'Mutate', 'Ninjutsu', 'Bestow', 'Disturb', 'Freerunning'];
+  'Changeling', 'Undying', 'Persist', 'Wither', 'Decayed', 'Bushido', 'Exalted', 'Convoke', 'Cascade', 'Storm', 'Rampage', 'Partner', 'Unearth', 'Escape', 'Disguise', 'Mutate', 'Ninjutsu', 'Bestow', 'Disturb', 'Freerunning', 'Modular'];
 for (const k of KW) { const n = k.replace(' ', ''); PROPS[`with${n}`] = PROPS[`hasKeyword${n}`] = (s, o, c) => hasKw(c, k); PROPS[`without${n}`] = (s, o, c) => !hasKw(c, k); }
 for (const w of ['First', 'Double']) { PROPS[`with${w}`] = (s, o, c, sa, arg) => hasKw(c, `${w} ${arg}`); PROPS[`without${w}`] = (s, o, c, sa, arg) => !hasKw(c, `${w} ${arg}`); } // "withFirst Strike"
 
