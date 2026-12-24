@@ -592,6 +592,7 @@ function definedOne(s, sa, d) {
     case 'ChosenCard': return [...(chosenOf(s, sa).cards || [])].filter(id => obj(s, id));
     case 'ChosenCardController': return [...new Set((chosenOf(s, sa).cards || []).map(id => obj(s, id) || s.lki[id]).filter(Boolean).map(o => playerRef(o.ctrl ?? o.owner)))];
     case 'ChosenPlayer': return chosenOf(s, sa).player ? [chosenOf(s, sa).player] : [];
+    case 'ReplacedCards': return (sa.replacedCards || []).filter(id => s.objs[id]); // the cards exiled by the cascade (Averna)
     case 'ReplacedCard': case 'ReplacedNewCard': case 'ReplacedCardLKI': if (sa.replaced == null && sa.trig?.Regenerated) return [...sa.trig.Card]; return sa.replaced ? [current(s, sa.replaced)] : []; // a RegenerationAbility: the regenerated creature // as it enters, the old and the new card are the same here; where the replacement put it
     case 'ReplacedSource': return sa.replacing ? [sa.replacing.src] : [];
     case 'ReplacedTarget': return sa.replacing ? [sa.replacing.target] : [];

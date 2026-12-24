@@ -12174,3 +12174,11 @@ test('repl:Explore (Topography Tracker): explores twice; repl:Connive (Leader, S
   s = drain(act(s, 0, { type: 'cast', id: find(s, "Raffine's Informant") }));
   assert.equal(s.players[0].hand.length, 1, 'draw 1, then connive: draw 1, discard 1');
 });
+
+test('repl:Cascade, Defined$ ReplacedCards (Averna, the Chaos Bloom): as you cascade, put an exiled land onto the battlefield tapped', () => {
+  let s = table([{ hand: ['Bloodbraid Elf'], battlefield: ['Averna, the Chaos Bloom', ...lands('Mountain', 2), ...lands('Forest', 2)], library: ['Swamp', 'Grizzly Bears', 'Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Bloodbraid Elf') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const swamp = s.battlefield.find(id => ch(s, s.objs[id]).name === 'Swamp');
+  assert.ok(swamp != null && s.objs[swamp].tapped, 'the exiled Swamp, tapped');
+});

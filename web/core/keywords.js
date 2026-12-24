@@ -201,7 +201,8 @@ export function kwTriggers(k) {
       RippleCast: 'DB$ Play | Defined$ Remembered | ValidSA$ Spell | WithoutManaCost$ True | Optional$ True | Amount$ All | SubAbility$ RippleBottom',
       RippleBottom: 'DB$ ChangeZoneAll | ChangeType$ Card.IsRemembered | Origin$ Exile | Destination$ Library | LibraryPosition$ -1 | SubAbility$ RippleCleanup', RippleCleanup: 'DB$ Cleanup | ClearRemembered$ True' } };
   if (name === 'Cascade') return { t: { Mode: 'SpellCast', ValidCard: 'Card.Self', Execute: 'CascadeDig' }, // 702.85a
-    svars: { CascadeDig: 'DB$ DigUntil | Defined$ You | Valid$ Card.nonLand+cmcLTCascadeX | FoundDestination$ Exile | RevealedDestination$ Exile | RememberFound$ True | SubAbility$ CascadeCast',
+    svars: { CascadeDig: 'DB$ DigUntil | Defined$ You | Valid$ Card.nonLand+cmcLTCascadeX | FoundDestination$ Exile | RevealedDestination$ Exile | RememberFound$ True | SubAbility$ CascadeRepl',
+      CascadeRepl: 'DB$ CascadeReplacements | SubAbility$ CascadeCast', // 614.1: "as you cascade" (Averna), after the last card is exiled
       CascadeCast: 'DB$ Play | Defined$ Remembered | WithoutManaCost$ True | Optional$ True | SubAbility$ CascadeBottom',
       CascadeBottom: 'DB$ ChangeZoneAll | ChangeType$ Card.ExiledWithSource | Origin$ Exile | Destination$ Library | LibraryPosition$ -1 | RandomOrder$ True', CascadeX: 'Count$CardManaCost' } };
   if (name === 'Tribute') return { t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self', IsPresent: 'Card.Self+!tributed', Execute: 'TrigNotTribute' }, svars: {} }; // 702.104b: "if tribute wasn't paid" (the card's own TrigNotTribute)

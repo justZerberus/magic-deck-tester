@@ -1253,6 +1253,9 @@ effect('Assimilate', ['Defined'], (s, sa, p) => {
 });
 
 /** 724.1: "you control target player during that player's next turn"; 724.1a: a later effect on the same player replaces an earlier one. game.js beginTurn starts it. */
+// "As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped" (Averna, the Chaos Bloom): replace.js hooks.cascading
+effect('CascadeReplacements', [], (s, sa) => { zoneHooks.cascading?.(s, sa.ctrl, s.exile.filter(id => s.objs[id]?.exiledWith === sa.src)); });
+
 effect('ControlPlayer', ['Controller', 'Combat', 'Defined'], (s, sa, p) => {
   const by = p.Controller ? defined(s, sa, p.Controller).filter(isPlayerRef).map(seatOf)[0] : sa.ctrl;
   if (by == null) return;
