@@ -1626,6 +1626,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = 
         if (grave.length >= 3 && (!food.length || ask(s, { seat, kind: 'yesno', prompt: `${label}: Futtersuche – drei Karten aus deinem Friedhof ins Exil? (Nein: ein Food opfern)`, default: true })))
           for (const id of ask(s, { seat, kind: 'choose', prompt: `${label}: Futtersuche – drei Karten aus deinem Friedhof ins Exil`, options: grave, min: 3, max: 3, default: grave.slice(0, 3) })) move(s, id, 'exile');
         else sacrifice(s, ask(s, { seat, kind: 'choose', prompt: `${label}: Futtersuche – welches Food opfern?`, options: food, min: 1, max: 1, default: food.slice(0, 1) })[0]);
+        s.events.push({ type: 'Forage', player: seat }); // "whenever you forage" (Corpseberry Cultivator)
         break;
       }
       case 'CollectEvidence': { // 701.59a: exile cards with total mana value N or greater from your graveyard

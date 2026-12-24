@@ -13599,3 +13599,17 @@ test('ChoosePlayer Choices$ ChosenCardController (Dawnbreak Reclaimer): the owne
   assert.equal(s.objs[find(s, 'Hill Giant')].zone, 'battlefield');
   assert.equal(s.objs[find(s, 'Grizzly Bears')].ctrl, 1, 'under its owner’s control');
 });
+
+test('trigger Forage (Corpseberry Cultivator): at the beginning of combat it may forage; whenever you forage, it gets a +1/+1 counter', () => {
+  let s = table([{ battlefield: ['Corpseberry Cultivator'], graveyard: ['Island', 'Island', 'Island'] }, {}], { step: 'main1' });
+  for (let i = 0; i < 20 && s.turn.step !== 'attackers' && s.turn.step !== 'main2'; i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  while (s.decision || s.stack.length) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  assert.equal(s.players[0].graveyard.length, 0, 'foraged');
+  assert.equal(s.objs[find(s, 'Corpseberry Cultivator')].counters?.P1P1, 1);
+});
+
+test('count YourStartingLibrarySize (Whtz): the number of cards in the starting deck, commanders included', () => {
+  const pl = (name, n) => ({ name, cards: [{ name: 'Whtz, the Bibliophile', qty: 1 }, { name: 'Island', qty: n }], commanders: ['Whtz, the Bibliophile'] });
+  const s = newGame({ players: [pl('A', 99), pl('B', 199)], seed: 1 });
+  assert.deepEqual(s.players.map(p => amount(s, { ctrl: p.seat, svars: {} }, 'Count$YourStartingLibrarySize')), [100, 200]);
+});

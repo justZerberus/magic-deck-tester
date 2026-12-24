@@ -44,6 +44,7 @@ export function createState({ players, seed = 1 }) {
       const o = newObj(s, { card, def: k, owner: seat, ctrl: seat, zone: isCmd ? 'command' : 'library' });
       if (isCmd) { pl.commanders.push(card); s.command.push(o.id); } else pl.library.push(o.id); // 903.6
     }
+    pl.startingDeck = pl.library.length + pl.commanders.length; // "cards in your starting deck" (Whtz)
   });
   return s;
 }
