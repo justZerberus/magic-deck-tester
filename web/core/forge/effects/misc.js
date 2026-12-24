@@ -1244,3 +1244,4 @@ effect('ControlPlayer', ['Controller'], (s, sa, p) => {
     log(s, `${s.players[by].name} steuert ${s.players[seat].name} im nächsten Zug von ${s.players[seat].name}`);
   }
 });
+support('api:GenericChoice.LockInText', 'static:Continuous.LockInText'); // text-changing effects (612) can't change it; there are none in this engine

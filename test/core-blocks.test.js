@@ -11973,3 +11973,11 @@ test('ControlPlayer (724, Mindslaver): you control target player during their ne
   s = toStep(s, 0, 'upkeep');
   assert.equal(playerController(s, 1), 1, 'over');
 });
+
+test('Mirrodin Besieged (LockInText): Mirran makes a Myr for each artifact spell', () => {
+  let s = table([{ hand: ['Mirrodin Besieged', 'Ornithopter'], battlefield: lands('Island', 3) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Mirrodin Besieged') });
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? passRound(s) : answer(s, q.kind === 'mode' ? [q.options.find(o => /Mirran/.test(o.label)).i] : q.default); }
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Ornithopter') }));
+  assert.equal(s.battlefield.filter(id => s.objs[id].token && ch(s, s.objs[id]).name === 'Myr').length, 1);
+});
