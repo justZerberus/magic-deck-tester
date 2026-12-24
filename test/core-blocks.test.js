@@ -14940,3 +14940,15 @@ test('defined AttackingPlayer (Souls of the Faultless), EnchantedOwner, valid bl
   assert.equal(s.players[1].life, 37, 'the attacking player lost 3');
   assert.ok(valid(s, hg, 'Creature.blockedByThisTurn', sa) && !valid(s, souls, 'Creature.blockedByThisTurn', sa));
 });
+
+test('Fuzz 195: a lure (Elvish Bard) under a block limit (Silent Arbiter): one blocker, the default is legal', () => {
+  let s = table([{ battlefield: ['Elvish Bard'] }, { battlefield: ['Silent Arbiter', 'Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+  const eb = find(s, 'Elvish Bard');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: eb, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.decision.ask.default.length, 1);
+  assert.throws(() => answer(s, [{ id: find(s, 'Grizzly Bears'), attacker: eb }, { id: find(s, 'Hill Giant'), attacker: eb }]), /Höchstens 1/);
+  s = answerDefault(s);
+  assert.equal(s.combat.attackers[eb].blockers.length, 1);
+});

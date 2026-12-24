@@ -222,7 +222,7 @@ export function declareBlockers(s) {
     const need = Object.fromEntries(mine.map(a => [a, blockerLimits(s, a).min ?? 99]).filter(([, n]) => n > 1)); // attackers that need several blockers (bots skip them)
     const by = playerStatics(s, d).find(x => x.st.DeclaresBlockers), seat = !by ? d : by.st.DeclaresBlockers === 'AttackingPlayer' ? s.turn.active : by.sa.ctrl; // "you choose which creatures block this combat" (Odric, Melee)
     // shortcut: a bot that chooses another player's blocks uses its usual blocking plan, upgrade if bots should exploit Odric
-    const decl = [...ask(s, { seat, kind: 'blockers', prompt: seat === d ? 'Blocker bestimmen' : `Blocker für ${s.players[d].name} bestimmen`, options: opts, default: req.forced, limit: max === Infinity ? null : Math.max(0, max), need,
+    const decl = [...ask(s, { seat, kind: 'blockers', prompt: seat === d ? 'Blocker bestimmen' : `Blocker für ${s.players[d].name} bestimmen`, options: opts, default: req.forced.filter((x, i, v) => new Set(v.slice(0, i + 1).map(y => String(y.id))).size <= max), limit: max === Infinity ? null : Math.max(0, max), need, // Fuzz 195: requirements, but no more blockers than allowed (509.1c)
       validate: v => {
         if (!Array.isArray(v)) return 'Liste erwartet';
         if (new Set(v.map(x => `${x.id}:${x.attacker}`)).size !== v.length) return 'doppelt';
@@ -238,7 +238,8 @@ export function declareBlockers(s) {
           if (n < (min ?? all)) return `${ch(s, s.objs[a]).name}: mindestens ${min ?? all} Blocker`;
           if (n > max) return `${ch(s, s.objs[a]).name}: höchstens ${max} Blocker`;
         }
-        return req.error(v);
+        // shortcut: with as many blockers as the limit allows (Silent Arbiter), any of them are accepted, not only those that obey the most requirements (509.1c); upgrade if a deck pairs a lure with a block limit
+        return new Set(v.map(x => String(x.id))).size >= max ? null : req.error(v);
       } })]; // a copy: payTaxes may take blockers out, the journal keeps the answer
     payTaxes(s, d, decl, x => blockTaxes(s, +x.id, decl.filter(y => String(y.id) === String(x.id)).map(y => +y.attacker)), 'blocken', 'Blockkosten');
     for (const { id, attacker } of decl) {
