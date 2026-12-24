@@ -31,4 +31,4 @@ export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q
 
 // Cost parts the engine pays (game.js payCost).
 export const COST_KINDS = ['ChooseCreatureType', 'RevealChosen', 'ExileFromStack', 'PutCardToLibFromBattlefield', 'PutCardToLibFromGrave', 'PutCardToLibFromHand', 'AddMana', 'BeholdExile', 'Saddle', 'ExileCtrlOrGrave', 'Forage', 'GainLife', 'Unattach', 'Waterbend', 'ExileAnyGrave', 'ExileSameGrave', 'ExiledMoveToGrave', 'T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'untapYType', 'Blight', 'DamageYou', 'CollectEvidence', 'Behold', 'XMin1', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert', 'Mill', 'ExileFromTop'];
-support('cost:Mana', 'cost:X', 'cost:Mandatory', 'cost:LifeTotalHalfUp', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost');
+support('cost:Mana', 'cost:X', 'cost:Mandatory', 'cost:LifeTotalHalfUp', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost', 'api:*.TapCreaturesForMana'); // TapCreaturesForMana: paid in announce() (game.js)

@@ -12581,3 +12581,14 @@ test('cost ExileSameGrave<2/Creature> (Night Soil): two creature cards from a si
   s = table([{ battlefield: ['Night Soil', 'Forest'], graveyard: ['Grizzly Bears'] }, { graveyard: ['Hill Giant'] }], { step: 'main1' });
   assert.ok(!ab(), 'no graveyard with two creature cards');
 });
+
+test('TapCreaturesForMana$ (Heirloom Epic): creatures tapped instead of paying the ability’s mana', () => {
+  let s = table([{ battlefield: ['Heirloom Epic', 'Forest', 'Grizzly Bears', 'Hill Giant', 'Craw Wurm'], library: lands('Forest', 3) }, {}], { step: 'main1' });
+  for (const n of ['Grizzly Bears', 'Hill Giant', 'Craw Wurm']) s.objs[find(s, n)].since = -1;
+  const ab = legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Heirloom Epic'));
+  assert.ok(ab, 'one land and three creatures pay {4}');
+  s = act(s, 0, ab);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].hand.length, 1);
+  assert.ok(['Grizzly Bears', 'Hill Giant', 'Craw Wurm', 'Forest'].every(n => s.objs[find(s, n)].tapped));
+});

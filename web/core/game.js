@@ -859,6 +859,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
     parts = reduceGeneric(r > 0 && so.x ? parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(y => (y === 'X' ? String(so.x) : y)) } : p)) : parts, r);
   }
   for (const c of extraCosts(s, seat, so.ability ? src : so.id, { spell: !so.ability, params: root ?? {}, targets: Object.values(so.targets).flat() })) parts = withCost(parts, c); // 601.2f
+  if (so.ability && root?.TapCreaturesForMana === 'True') { parts = parts.map(p => (p.kind === 'mana' ? { ...p } : p)); convoke(s, seat, parts, null); } // "for each mana in this ability's activation cost, you may tap an untapped creature you control rather than pay that mana" (Heirloom Epic)
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id, craft: root?.Craft === 'True' });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;
   if (sa.counterPut) so.counterPut = sa.counterPut;
@@ -1014,9 +1015,10 @@ function activatable(s, seat, o, x) {
   if (p.Boast && (!(thisTurn(s).attacked || []).some(([id]) => id === o.id) || (o.boasted || 0) >= activationLimit(s, seat, o, 'Boast'))) return false; // 702.142a: attacked this turn, once each turn
   if (p.ClassLevelUp && (o.classLevel || 1) !== +p.ClassLevelUp - 1) return false; // 717.2a
   const sa = { ...runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }) };
-  const cost = abilityCost(s, seat, o, x), face = abilityFace(ch(s, o), x);
+  const tapFor = parts => (x.params.TapCreaturesForMana ? reduceGeneric(parts, convokers(s, seat).length) : parts); // Heirloom Epic: creatures may pay its mana
+  const cost = tapFor(abilityCost(s, seat, o, x)), face = abilityFace(ch(s, o), x);
   if (!canPay(s, seat, cost, o.id)) return false;
-  if (!canPay(s, seat, abilityCost(s, seat, o, x, []), o.id)) { // payable only with a reduction for some targets (Ghostfire Blade: colorless creatures; Fuzz 96)
+  if (!canPay(s, seat, tapFor(abilityCost(s, seat, o, x, [])), o.id)) { // payable only with a reduction for some targets (Ghostfire Blade: colorless creatures; Fuzz 96)
     const tp = nodes(face, x.ab).find(n => n.p.ValidTgts)?.p;
     if (!tp || !targetOptions(s, sa, tp).some(t => canPay(s, seat, abilityCost(s, seat, o, x, [t]), o.id))) return false;
   }
