@@ -11186,3 +11186,14 @@ test('Epic (702.50a, Enduring Ideal): no more spells, and a copy each upkeep for
   assert.equal(anthems(), 2, 'the copy searched again');
   assert.equal(s.players[0].epic.length, 1, 'the copy has no epic of its own');
 });
+
+test('Count$NumInAllHands (Multani), Count$UnlockedDoors, NotDefinedOriginalHost', () => {
+  const s = table([{ hand: ['Island', 'Island'], battlefield: ['Central Elevator // Promising Stairs', 'Ornithopter', 'Ornithopter'] }, { hand: ['Island'] }], { step: 'main1' });
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {}, chain: [] };
+  assert.equal(amount(s, sa, 'Count$NumInAllHands'), 3);
+  s.objs[find(s, 'Central Elevator')].face = 2;
+  assert.equal(amount(s, sa, 'Count$UnlockedDoors'), 2, 'both doors');
+  const [a, b] = s.battlefield.filter(id => s.objs[id].def === 'ornithopter');
+  assert.equal(valid(s, b, 'Artifact.NotDefinedOriginalHost', { ...sa, host: a }), true);
+  assert.equal(valid(s, a, 'Artifact.NotDefinedOriginalHost', { ...sa, host: a }), false);
+});
