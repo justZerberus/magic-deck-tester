@@ -12114,4 +12114,11 @@ test('SetState RevealFirst/ValidNewFace (Hauntwoods Shrieker): reveal a face-dow
   s = drain(s);
   assert.equal(s.objs[bears].hidden, undefined, 'a creature card: face up');
   assert.equal(ch(s, s.objs[bears]).name, 'Grizzly Bears');
+  s = table([{ battlefield: ['Hauntwoods Shrieker', 'Shock', ...lands('Forest', 2)] }, {}], { step: 'main1' }); // a manifested instant
+  const shock = find(s, 'Shock'), q = s.objs[shock];
+  Object.assign(q, { hidden: { def: q.def, face: q.face }, def: '@facedown', face: 0 });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Hauntwoods Shrieker')));
+  if (s.decision?.ask.kind === 'targets' || s.decision?.ask.kind === 'choose') s = answer(s, [shock]);
+  s = drain(s);
+  assert.ok(s.objs[shock].hidden, 'not a creature card: stays face down');
 });
