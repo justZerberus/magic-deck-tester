@@ -13903,3 +13903,13 @@ test('trigger PhaseOutAll (The War Doctor): other permanents phasing out at once
   s = drain(s);
   assert.equal(s.objs[wd].counters.TIME, 2, 'a card put into exile');
 });
+
+test('GainControlVariant ChangeController$ Random (Scrambleverse): each nonland permanent goes to a random player, untapped', () => {
+  let s = table([{ hand: ['Scrambleverse'], battlefield: [...lands('Mountain', 8), ...Array(10).fill('Grizzly Bears')] }, { battlefield: Array(10).fill('Hill Giant') }], { step: 'main1' });
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')));
+  const nonland = s.battlefield.filter(id => !ch(s, s.objs[id]).types.includes('Land'));
+  const mine = nonland.filter(id => s.objs[id].ctrl === 0).length;
+  assert.ok(mine > 0 && mine < 20, `shuffled: ${mine} of 20 to seat 0`);
+  assert.ok(s.battlefield.filter(id => ch(s, s.objs[id]).types.includes('Land')).every(id => s.objs[id].ctrl === 0), 'lands stay');
+  assert.ok(nonland.every(id => !s.objs[id].tapped));
+});

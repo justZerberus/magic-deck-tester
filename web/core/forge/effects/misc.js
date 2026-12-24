@@ -126,9 +126,12 @@ effect('GainControlVariant', ['AllValid', 'ChangeController'], (s, sa, p) => {
       if (next !== seat && opts.length) picks.push([ask(s, { seat, kind: 'choose', prompt: `Kreatur von ${s.players[next].name} wählen`, options: opts, min: 1, max: 1, default: [opts[0]] })[0], seat]);
     }
     for (const [id, to] of picks) gainControl(s, sa, {}, id, to);
+  } else if (p.ChangeController === 'Random') { // Scrambleverse: a player at random for each permanent, then all at once
+    const alive = living(s), to = all.map(id => [id, alive[int(s, alive.length)]]);
+    for (const [id, seat] of to) gainControl(s, sa, {}, id, seat);
   } else throw new Error(`ChangeController ${p.ChangeController} nicht unterstützt`);
 });
-support('changecontroller:CardOwner', 'changecontroller:NextPlayerInChosenDirection', 'changecontroller:ChooseNextPlayerInChosenDirection');
+support('changecontroller:Random', 'changecontroller:CardOwner', 'changecontroller:NextPlayerInChosenDirection', 'changecontroller:ChooseNextPlayerInChosenDirection');
 
 export function gainControl(s, sa, p, id, to) {
   {
