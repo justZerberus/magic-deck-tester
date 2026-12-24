@@ -116,6 +116,18 @@ effect('ExchangeControl', ['Defined', 'CantFizzle', 'RememberExchanged'], (s, sa
   if (p.RememberExchanged) sa.remembered.push(a.id, b.id); // "if you do"
 });
 
+// "choose any number of creatures target player controls, then the same number another target player controls; they exchange control of those creatures" (Cultural Exchange)
+effect('ExchangeControlVariant', ['Zone', 'Type'], (s, sa, p) => {
+  const [a, b] = (sa.targets[sa.cur] || []).filter(isPlayerRef).map(seatOf);
+  if (a == null || b == null || a === b) return;
+  const of = q => s.battlefield.filter(id => s.objs[id].ctrl === q && valid(s, id, p.Type || 'Creature', sa));
+  const pa = of(a), pb = of(b), max = Math.min(pa.length, pb.length);
+  const xa = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `Kreaturen von ${s.players[a].name} für den Tausch`, options: pa, min: 0, max, default: pa.slice(0, max) });
+  const xb = xa.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `Ebenso viele Kreaturen von ${s.players[b].name} (${xa.length})`, options: pb, min: xa.length, max: xa.length, default: pb.slice(0, xa.length) }) : [];
+  for (const id of xa) gainControl(s, sa, {}, id, b);
+  for (const id of xb) gainControl(s, sa, {}, id, a);
+});
+
 // "Each player gains control of all creatures they own" (Homeward Path)
 effect('GainControlVariant', ['AllValid', 'ChangeController'], (s, sa, p) => {
   const all = s.battlefield.filter(x => valid(s, x, p.AllValid || 'Card', sa)), dir = chosenOf(s, sa).direction || 'Left';

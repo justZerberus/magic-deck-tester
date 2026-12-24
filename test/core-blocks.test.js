@@ -14204,3 +14204,11 @@ test("NonReplacedPlayer: under Zur's Weirding another player may pay 2 life to m
   assert.deepEqual(run(true), [[0], 38, 0, 1], 'P1 pays: the card goes to the graveyard');
   assert.deepEqual(run(false), [[0], 40, 1, 0], 'nobody pays: P2 draws it');
 });
+
+test('ExchangeControlVariant: Cultural Exchange swaps the same number of creatures between two target players', () => {
+  let s = table([{ hand: ['Cultural Exchange'], battlefield: [...lands('Island', 6), 'Grizzly Bears'] }, { battlefield: ['Hill Giant', 'Llanowar Elves'] }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears'), hg = find(s, 'Hill Giant'), le = find(s, 'Llanowar Elves');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : /Ebenso viele/.test(d.prompt ?? '') ? answer(s, [hg]) : answerDefault(s); }
+  assert.deepEqual([gb, hg, le].map(id => s.objs[id].ctrl), [1, 0, 1]);
+});
