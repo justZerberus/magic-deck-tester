@@ -13213,3 +13213,17 @@ test('valid withModular (Arcbound Overseer): each upkeep a +1/+1 counter on each
   for (let i = 0; i < 6 && s.turn.step !== 'draw'; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual(['Arcbound Overseer', 'Arcbound Worker', 'Grizzly Bears'].map(n => s.objs[find(s, n)].counters?.P1P1 || 0), [7, 2, 0]);
 });
+
+test('trigger DamageDone TargetRelativeToSource$ Player.CardOwner (The Beast, Deathless Prince): a creature dealing combat damage to its owner untaps the Beast and draws', () => {
+  let s = table([{ battlefield: ['The Beast, Deathless Prince', 'Hill Giant'], library: lands('Swamp', 3) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const beast = find(s, 'The Beast, Deathless Prince'), bear = find(s, 'Grizzly Bears'), giant = find(s, 'Hill Giant');
+  s.objs[beast].tapped = true;
+  s.objs[bear].ctrl = 0;
+  for (const id of [bear, giant]) s.objs[id].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bear, target: 'p1' }, { id: giant, target: 'p1' }]);
+  for (let i = 0; i < 12 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 35);
+  assert.ok(!s.objs[beast].tapped);
+  assert.equal(s.players[0].hand.length, 1, 'once: only the Bears hit its owner');
+});

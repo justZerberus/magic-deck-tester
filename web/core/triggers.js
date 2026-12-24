@@ -174,7 +174,7 @@ mode('AbilityTriggered', ['ValidSpellAbility', 'ValidMode', 'ValidSource', 'Trig
   const causes = ev.cards.filter(c => (t.TriggeredOwnAbility !== 'True' || obj(s, c)?.id === obj(s, ev.source)?.id || c === ev.source) && v(s, c, t.ValidSource, ctx));
   return causes.length ? { SpellAbility: [ev.ability], Card: causes, Source: [ev.source] } : null;
 });
-mode('DamageDone', ['ValidSource', 'ValidTarget', 'CombatDamage', 'DamageAmount', 'ValidCause', 'TargetRelativeToCause'], 'DamageDone', (s, t, ev, ctx) => {
+mode('DamageDone', ['ValidSource', 'ValidTarget', 'CombatDamage', 'DamageAmount', 'ValidCause', 'TargetRelativeToCause', 'TargetRelativeToSource'], 'DamageDone', (s, t, ev, ctx) => {
   if (t.CombatDamage === 'True' && !ev.combat) return null;
   const tough = () => { const o = !isPlayerRef(ev.target) && obj(s, ev.target); return o ? (o.lki ? o : ch(s, o)).t ?? 0 : NaN; }; // "damage equal to that creature's toughness" (Taii Wakeen)
   if (t.DamageAmount && !CMP[t.DamageAmount.slice(0, 2)](ev.amount, t.DamageAmount.slice(2) === 'TargetToughness' ? tough() : amount(s, ctx, t.DamageAmount.slice(2)))) return null; // "deals 5 or more damage"
@@ -182,6 +182,7 @@ mode('DamageDone', ['ValidSource', 'ValidTarget', 'CombatDamage', 'DamageAmount'
   if (!v(s, ev.source, t.ValidSource, ctx) || !v(s, ev.target, t.ValidTarget, ctx)) return null;
   // "an instant or sorcery spell … that targets only a single creature deals damage to that creature" (Imodane): the cause is the spell dealing it; shortcut: no separate cause for abilities
   if (t.ValidCause && !v(s, ev.source, t.ValidCause.replace(/^Spell\b/, 'Card'), ctx)) return null;
+  if (t.TargetRelativeToSource === 'Player.CardOwner' && String(ev.target) !== playerRef(obj(s, ev.source)?.owner)) return null; // "deals combat damage to its owner" (The Beast, Deathless Prince); shortcut: the only form on a DamageDone trigger
   if (t.TargetRelativeToCause && !(v(s, ev.target, t.TargetRelativeToCause.replace(/\.targetedBy$/, ''), ctx) && Object.values(obj(s, ev.source)?.targets || {}).flat().map(String).includes(String(ev.target)))) return null;
   return { Source: [ev.source], SourceLKICopy: [ev.source], Target: [ev.target], Card: [ev.source], DamageAmount: ev.amount, Amount: ev.amount };
 });
