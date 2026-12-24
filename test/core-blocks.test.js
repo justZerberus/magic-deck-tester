@@ -12505,3 +12505,17 @@ test('FlipCoin ForEachPlayer$ (Mutalith Vortex Beast): one flip per opponent, a 
   assert.equal(s.players[0].hand.length, 3 - lost, 'a card per won flip');
   assert.equal([1, 2, 3].reduce((n, i) => n + 40 - s.players[i].life, 0), 3 * lost);
 });
+
+test('PutCounter PutOnEachOther$ (Contractual Safeguard): a shield counter, then a counter of a chosen kind on each other creature', () => {
+  let s = table([{ hand: ['Contractual Safeguard'], battlefield: [...lands('Plains', 3), 'Grizzly Bears', 'Hill Giant', 'Craw Wurm'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Hill Giant')].counters = { P1P1: 1 };
+  s = act(s, 0, { type: 'cast', id: find(s, 'Contractual Safeguard') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : /Kreatur mit Marke/.test(q.prompt) ? answer(s, [find(s, 'Hill Giant')]) : q.prompt === 'Markenart' ? answer(s, [q.options.find(o => o.label === 'P1P1').i]) : answerDefault(s);
+  }
+  const c = n => s.objs[find(s, n)].counters || {};
+  assert.equal(Object.values(c('Grizzly Bears')).concat(Object.values(c('Craw Wurm'))).filter(Boolean).length >= 2, true);
+  assert.equal(c('Craw Wurm').P1P1, 1, 'each other creature gets the chosen kind');
+  assert.equal(c('Hill Giant').P1P1, 1, 'not the chosen creature itself');
+});

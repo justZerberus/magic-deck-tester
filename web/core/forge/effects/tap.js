@@ -44,7 +44,7 @@ effect('TapOrUntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Turnabout:
   for (const id of ids) how ? untap(s, id) : tap(s, id);
 });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['RemovePhase', 'RandomType', 'UniqueType', 'Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
+effect('PutCounter', ['PutOnEachOther', 'RemovePhase', 'RandomType', 'UniqueType', 'Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
   if (p.ForColor === 'True') { // "for each color, put a +1/+1 counter on a Dragon you control of that color" (Call the Spirit Dragons): each color in turn is the chosen one
     const had = sa.chosen, before = sa.remembered.length;
     for (const color of ['W', 'U', 'B', 'R', 'G']) { sa.chosen = { ...had, color }; putCounter(s, sa, { ...p, ForColor: undefined }); }
@@ -57,6 +57,15 @@ effect('PutCounter', ['RemovePhase', 'RandomType', 'UniqueType', 'Evolves', 'Typ
   if (p.CounterType === 'EachFromSource') { // 122.8: the same number of each kind the other object had (as it last existed)
     const from = defined(s, sa, p.EachFromSource).map(r => obj(s, r)).find(Boolean)?.counters || {};
     for (const r of affectedObjects(s, sa, p)) for (const [k, n] of Object.entries(from)) if (n > 0) addCounters(s, r, k, n);
+    return;
+  }
+  if (p.CounterType === 'ExistingCounter' && p.PutOnEachOther) { // "choose a kind of counter on a creature you control and put a counter of that kind on each other creature you control" (Contractual Safeguard)
+    const opts = s.battlefield.filter(id => valid(s, id, p.Choices, sa) && Object.values(s.objs[id].counters || {}).some(v => v > 0));
+    const [from] = opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Kreatur mit Marke wählen', options: opts, min: 1, max: 1, default: opts.slice(0, 1) }) : [];
+    if (from == null) return;
+    const kinds = Object.keys(s.objs[from].counters).filter(k => s.objs[from].counters[k] > 0);
+    const [i] = kinds.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Markenart', options: kinds.map((k, i) => ({ i, label: k })), min: 1, max: 1, default: [0] }) : [0];
+    for (const id of s.battlefield.filter(id => id !== from && valid(s, id, p.PutOnEachOther, sa))) addCounters(s, id, kinds[i], 1);
     return;
   }
   if (p.CounterType === 'ExistingCounter' && p.EachExistingCounter === 'True') { // "for each kind of counter on target permanent or player, give it another" (Maulfist Revolutionary)
