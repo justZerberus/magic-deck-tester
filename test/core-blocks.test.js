@@ -13923,3 +13923,14 @@ test('Martyrdom: the creature gains "{0}: the next 1 damage to target … is dea
   dealDamage(s, find(s, 'Hill Giant'), 'p0', 3);
   assert.deepEqual([s.players[0].life, s.objs[gb].damage], [38, 1]);
 });
+
+test('Fuzz 179: tokens created at once enter at once; none sees the others (Rite of Replication kicked on Unbreathing Horde)', () => {
+  let s = table([{ hand: ['Rite of Replication'], battlefield: ['Unbreathing Horde', ...lands('Island', 9)] }, {}], { step: 'main1' });
+  const h = find(s, 'Unbreathing Horde');
+  s.objs[h].counters = { P1P1: 3 }; // a 0/0 that entered with its counters
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'yesno' ? answer(s, true) : d.options?.includes(h) ? answer(s, [h]) : answerDefault(s); }
+  const copies = all(s, 'Unbreathing Horde', 'battlefield').filter(id => id !== h);
+  assert.equal(copies.length, 5, 'kicked: five copies');
+  assert.deepEqual(copies.map(id => s.objs[id].counters.P1P1), [1, 1, 1, 1, 1], 'each counts the original Horde only');
+});

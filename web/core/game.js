@@ -1894,8 +1894,10 @@ function autoPass(s, seat) {
   const p = s.players[seat];
   if (p.dummy) return true;
   if (p.settings.fullControl) return false;
+  const top = s.stack.length && (s.objs[s.stack.at(-1)].ctrl === seat || (p.settings.oppRespond === false && s.turn.active !== seat)); // your own spell on top: let it resolve
+  if (top) return true; // before listing actions: the answer is the same, and a hundred own triggers stay fast (Fuzz 179)
   if (legalActions(s, seat).filter(a => !a.mana).length <= 1) return true; // a mana ability alone is no reason to stop (Arena)
-  if (s.stack.length) return s.objs[s.stack.at(-1)].ctrl === seat || (p.settings.oppRespond === false && s.turn.active !== seat); // your own spell on top: let it resolve
+  if (s.stack.length) return false;
   return !p.settings.stops[s.turn.active === seat ? 'own' : 'opp'].includes(s.turn.step);
 }
 

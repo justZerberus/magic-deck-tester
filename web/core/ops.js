@@ -351,17 +351,25 @@ export function radiation(s, seat) {
 
 /** 111: create a token from a definition key ("@w_1_1_soldier") under `ctrl`. */
 export function createToken(s, defKey, ctrl, opts = {}) {
+  const o = makeToken(s, defKey, ctrl, opts);
+  if (o) placeToken(s, o);
+  return o;
+}
+/** The token as it would enter, replacement effects applied (614.12), not yet on the battlefield. */
+function makeToken(s, defKey, ctrl, opts) {
   if (s.players[ctrl].lost) return null; // 800.4b
   const o = newObj(s, { card: null, def: defKey, owner: ctrl, ctrl, zone: 'battlefield', token: true, face: opts.face || 0,
     tapped: !!opts.tapped, since: s.turn.n, damage: 0, counters: {}, ...(opts.copyMod && { copyMod: opts.copyMod }), ...(opts.by && { by: opts.by }) }); // by: the card whose effect made a token copy (shown)
   o.counters = entryCounters(s, o);
   for (const [k, v] of Object.entries(opts.counters || {})) if (v > 0) o.counters[k] = (o.counters[k] || 0) + v; // "a token copy with N counters on it" (614.1c)
   zoneHooks.entering?.(s, o, null); // 614.12
+  return o;
+}
+function placeToken(s, o) {
   s.battlefield.push(o.id);
   o.entered = [s.turn?.n, null]; // entered this turn from no zone, as zones.js records a move (Fuzz 176: Mirrormind Crown's "the first time each turn" saw no token and copied Guarded Heir 182 times)
   if (s.turn) (thisTurn(s).moved ||= []).push([o.id, null, 'battlefield']);
   s.events.push({ type: 'ChangesZone', id: o.id, old: null, origin: null, destination: 'battlefield' }, { type: 'TokenCreated', card: o.id });
-  return o;
 }
 
 /** 111.1, 701.7: create tokens, items [{def, face, copyMod, n}] under ctrl; token replacement effects (614.1, replace.js) may change the batch first. */
@@ -369,8 +377,9 @@ export function createTokens(s, items, ctrl, opts = {}) {
   const batch = { ctrl, items: items.map(x => ({ ...x })) };
   zoneHooks.creatingTokens?.(s, batch);
   const made = [];
-  for (const it of batch.items) for (let i = 0; i < it.n; i++) { const t = createToken(s, it.def, batch.ctrl, { ...opts, face: it.face, copyMod: it.copyMod }); if (t) made.push(t.id); }
-  return made;
+  for (const it of batch.items) for (let i = 0; i < it.n; i++) { const t = makeToken(s, it.def, batch.ctrl, { ...opts, face: it.face, copyMod: it.copyMod }); if (t) made.push(t); }
+  made.forEach(t => placeToken(s, t)); // all at once: each enters as seen without the others (Fuzz 179: 1024 Robots, each one re-reading a growing battlefield)
+  return made.map(t => t.id);
 }
 
 /** 701.3: attach an Aura/Equipment to an object (moving it from where it was attached). */
