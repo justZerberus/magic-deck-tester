@@ -13834,3 +13834,15 @@ test('DelayedTrigger ValidSource$/ValidTarget$/CombatDamage$ (Optimus Prime, Aut
   assert.equal(s.players[1].life, 37);
   assert.equal(ch(s, s.objs[op]).name, 'Optimus Prime, Hero', 'converted');
 });
+
+test('Fuzz 178: a spell without targets cast with Mavinda’s permission costs {8} more, already when it is offered', () => {
+  for (const [n, ok] of [[7, false], [12, true]]) {
+    let s = table([{ graveyard: ['Depopulate'], battlefield: ["Mavinda, Students' Advocate", ...lands('Plains', n)] }, {}], { step: 'main1' });
+    const d = find(s, 'Depopulate');
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, "Mavinda, Students' Advocate")));
+    s = resolve(s.decision?.ask.options?.includes(d) ? answer(s, [d]) : s);
+    const cast = legalActions(s, 0).find(a => a.type === 'cast' && a.id === d);
+    assert.equal(!!cast, ok, `${n} lands`);
+    if (ok) { s = act(s, 0, cast); assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 12, 'paid {2}{W}{W} and {8}'); }
+  }
+});

@@ -172,7 +172,7 @@ const PROPS = {
   AdventureCard: (s, o) => def(o.def)?.mode === 'Adventure', // 715
   Equipped: (s, o) => Object.values(s.objs).some(x => x.attachedTo === o.id && ch(s, x).subtypes.includes('Equipment')),
   Paired: (s, o) => o.pairedWith != null, // 702.95
-  MayPlaySource: (s, o, c, sa) => o.mayPlayVia != null && o.mayPlayVia === sa.src, // cast (or played) with a play permission of the source
+  MayPlaySource: (s, o, c, sa) => { const via = o.mayPlayVia ?? (casting?.id === o.id ? casting.via : null); return via != null && via === sa.src; }, // cast (or played, or about to be cast) with a play permission of the source
   CanEnchantRemembered: (s, o, c, sa) => c.subtypes.includes('Aura') && (sa.remembered || []).some(r => !isPlayerRef(r) && enchantable(s, { ...o, attachedTo: r }, c)), // "an Aura card that could enchant that creature" (Sovereigns of Lost Alara)
   CanEnchantSource: (s, o, c, sa) => c.subtypes.includes('Aura') && enchantable(s, { ...o, attachedTo: sa.src }, c), // "an Aura card that could enchant it" (Academy Researchers, 303.4)
   CastSa: (s, o, c, sa, arg) => !!castInfo(o) && valid(s, o.id, arg.replace(/^Spell\b/, 'Card'), sa), // "CastSa Spell.ManaSpent EQ0": about the spell it was cast as (Satoru, Urabrask)
@@ -258,7 +258,7 @@ const castInfo = o => o.cast ?? (o.zone === 'stack' && !o.ability && !o.copy && 
 /** 601.2f: the total cost is determined with the spell already on the stack; game.js finds it before moving the card, as this spell would be ("spells you cast from exile cost less"). */
 let casting = null;
 export const isCasting = id => casting?.id === id;
-export function asCast(id, by, fn, faceDown = false) { const was = casting; casting = { id, by, faceDown }; try { return fn(); } finally { casting = was; } }
+export function asCast(id, by, fn, faceDown = false, via = null) { const was = casting; casting = { id, by, faceDown, via }; try { return fn(); } finally { casting = was; } } // via: the source whose play permission it would be cast with
 export const castFaceDown = id => casting?.id === id && casting.faceDown; // the cost of a face-down cast is counted from the hand (Dream Chisel)
 for (const z of ['', 'Hand', 'Graveyard', 'Exile', 'Library', 'Command']) for (const w of z ? ['', 'Your', 'Their'] : ['']) for (const b of ['', 'ByYou']) {
   PROPS[`wasCast${z && `From${w}${z}`}${b}`] = (s, o, c, sa) => {

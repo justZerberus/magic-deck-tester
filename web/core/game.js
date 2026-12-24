@@ -519,6 +519,7 @@ function castable(s, seat, o, opt, may) {
   if (costed?.length && costed.length === root.Choices.split(',').length && !costed.some(c => canPay(s, seat, withCost(parts, paramsOf(face, c).ModeCost), null, o.id) && targetsAvailable(s, sa, face, nodes(face, c)))) return false; // 702.172a spree, tiered: no mode affordable with its targets (Fuzz 69: Cloud's Limit Break)
   if (root?.ActivationPhases && !inPhases(s.turn.step, root.ActivationPhases)) return false; // "cast this spell only during combat"
   if (root?.ValidTgts && !canPay(s, seat, parts, null, o.id)) parts = reduceGeneric(parts, bestRelativeReduction(s, seat, o.id, () => targetOptions(s, sa, root)));
+  else if (!root?.ValidTgts) parts = reduceGeneric(parts, asCast(o.id, seat, () => relativeReduction(s, seat, o.id, []), false, permissionFor(s, seat, o, opt, may)?.src.id)); // no targets: known now (Fuzz 178: Mavinda's {8} more)
   parts.face = opt.face; // the face it is cast with (106.6: "spend only on creature spells of the chosen type", an MDFC's back face)
   return canPay(s, seat, parts, null, o.id, skip) && (opt.alt === 'Overload' || targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : [], hasX(parts) ? xMax(s, seat, parts, null, o.id) : null))
     && conditionsHold(s, sa, restriction(root || {})); // "cast only if …"
