@@ -13882,3 +13882,12 @@ test('count ThisTurnEntered_…$CardPower (Genesis of the Daleks): the total pow
   for (const id of [...daleks, find(t, 'Grizzly Bears')]) destroy(t, id);
   assert.equal(amount(t, { ctrl: 0, svars: {} }, 'Count$ThisTurnEntered_Graveyard_from_Battlefield_Dalek$CardPower'), 3);
 });
+
+test('valid NotedFor<word> (Wheel of Potential): only the players who chose it exile their hand and draw', () => {
+  let s = table([{ hand: ['Wheel of Potential', 'Island', 'Island'], battlefield: lands('Mountain', 3), library: Array(10).fill('Forest') }, { hand: ['Plains'], library: Array(10).fill('Swamp') }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'mode' && d.seat === 1 ? answer(s, [1]) : answerDefault(s); }
+  const names = seat => s.players[seat].hand.map(id => ch(s, s.objs[id]).name);
+  assert.deepEqual(names(0), ['Forest', 'Forest', 'Forest'], 'exiled two Islands, drew three');
+  assert.deepEqual(names(1), ['Plains'], 'kept their hand');
+});

@@ -28,7 +28,8 @@ function prop(p, types) {
   if (m) return `${m[1]}#cmp`;
   if (/^(not)?named/.test(n)) return n.startsWith('not') ? 'notnamed' : 'named'; // a card name follows
   if (/^ChosenMode[A-Z]/.test(n)) return 'ChosenMode#'; // "ChosenModeMardu"
-  if (/^controls[A-Z]/.test(n)) return 'controls'; // player: "controlsElf_EQ0", the type is checked like any Valid
+  if (/^controls[A-Z]/.test(n)) return 'controls';
+  if (/^NotedFor[A-Z]/.test(n)) return 'NotedFor'; // a player with cards noted for that word (eval.js, Bookkeeping) // player: "controlsElf_EQ0", the type is checked like any Valid
   return n.replace(/_.*$/, '').replace(/\d.*$/, '');
 }
 
