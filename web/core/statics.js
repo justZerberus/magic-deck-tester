@@ -397,8 +397,7 @@ const MANA_WORD = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', C: 
  */
 export function convertMana(s, seat, ctx, mana) {
   const what = ctx?.spell ?? ctx?.src, kind = ctx?.spell != null ? 'Spell' : 'Activated';
-  const conv = activeStatics(s, 'ManaConvert').filter(({ st, sa }) => (!st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa))
-    && (!st.ValidCard || (what != null && valid(s, what, st.ValidCard, sa))) && (!st.ValidSA || st.ValidSA.split(',').includes(kind))).flatMap(x => x.st.ManaConversion.split(' '))
+  const conv = zoneConversions(s, seat, what, kind).flatMap(c => c.split(' '))
     // "… has all activated abilities of … You may spend mana as though it were mana of any color to activate those abilities" (Drana and Linvala)
     .concat(obj(s, what)?.manaConversion?.split(' ') || []) // a Play effect's conversion, on the spell (misc.js convWhile)
     .concat(kind === 'Activated' ? activeStatics(s, 'Continuous').filter(x => x.st.ManaConversion && x.st.GainsAbilitiesOf && x.src.id === what).flatMap(x => x.st.ManaConversion.split(' ')) : []); // shortcut: all its activated abilities, not only the gained ones; fine while such a card has none of its own
@@ -408,7 +407,12 @@ export function convertMana(s, seat, ctx, mana) {
   return mana.map(c => (c === 'C' ? (anyType ? '1' : c) : !'WUBRG'.includes(c) || c.length !== 1 ? c : only ? MANA_WORD[only] ?? c : any ? '1' : extra.length ? [c, ...extra.filter(x => x !== c)].join('/') : c));
 }
 support('kw:Undaunted');
-support('static:ManaConvert', ...['ValidPlayer', 'ValidCard', 'ValidSA', 'ManaConversion'].map(p => `static:ManaConvert.${p}`));
+/** ManaConvert statics for paying for what (a card or spell id; kind Spell or Activated): their ManaConversion strings. AffectedZone$: the card is in that zone
+ * ("cast that card … from exile", Abstruse Appropriation); cast() keeps them on the spell. shortcut: ValidSA's ".MayPlaySource" isn't checked (any way of casting it) */
+export const zoneConversions = (s, seat, what, kind, zoned = false) => activeStatics(s, 'ManaConvert').filter(({ st, sa }) => (!zoned || st.AffectedZone) && (!st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa))
+  && (!st.ValidCard || (what != null && valid(s, what, st.ValidCard, sa))) && (!st.ValidSA || st.ValidSA.split(',').some(v => v.split('.')[0] === kind))
+  && (!st.AffectedZone || st.AffectedZone.toLowerCase() === obj(s, what)?.zone)).map(x => x.st.ManaConversion);
+support('static:ManaConvert', ...['ValidPlayer', 'ValidCard', 'ValidSA', 'ManaConversion', 'AffectedZone'].map(p => `static:ManaConvert.${p}`));
 
 export function costReduction(s, seat, id, { spell, params = {}, targets = null }) {
   let n = 0;

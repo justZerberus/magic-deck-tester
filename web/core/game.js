@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
 import { cantUntap, untapReplaced, cantTurnFaceUp, skipsStep, skipsExtraTurn, lostManaBecomes } from './replace.js';
-import { tapPower, ignores, keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, costFloor, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
+import { zoneConversions, tapPower, ignores, keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, costFloor, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -641,8 +641,10 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   if (o.prepareOf != null && s.objs[o.prepareOf]) delete s.objs[o.prepareOf].prepared; // 723.3c: unprepared as the copy becomes cast
   let face = def(o.def).faces[opt.face];
   const down = opt.alt && kwAltCosts(face.keywords).find(a => a.alt === opt.alt)?.faceDown ? (opt.alt === 'Disguise' ? '@facedown-ward' : '@facedown') : undefined; // 702.37c
+  const fromZone = readOnly(s, () => zoneConversions(s, seat, o.id, 'Spell', true)); // "spend colorless mana as though it were any color to cast that spell" (from exile)
   const sp = Object.assign(move(s, o.id, 'stack', { ctrl: seat, face: opt.face, faceDown: down }), extra); // 601.2a
-  if (o.manaConversion) sp.manaConversion = o.manaConversion; // Tinybones: mana of any type for this spell
+  const conv = [o.manaConversion, ...fromZone].filter(Boolean).join(' ');
+  if (conv) sp.manaConversion = conv; // Tinybones: mana of any type for this spell
   if (down) face = def(sp.def).faces[0];
   if (s.turn.active === seat && (s.turn.step === 'main1' || s.turn.step === 'main2')) sp.mainPhase = true; // "if you cast it during your main phase"
   Object.assign(sp, { ab: opt.ab, targets: {}, x: 0, from });

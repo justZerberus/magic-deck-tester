@@ -12079,3 +12079,14 @@ test('ManaReflected Produced$ Combo (Omnath, Locus of All): three mana in any co
   assert.deepEqual([pool.R, pool.W, pool.B], [1, 1, 1]);
   assert.equal(s.objs[find(s, 'Kaalia of the Vast')].zone, 'hand');
 });
+
+test('ManaConvert AffectedZone$ Exile (Abstruse Appropriation): cast the exiled card with colorless mana as any color', () => {
+  let s = table([{ hand: ['Abstruse Appropriation'], battlefield: ['Plains', 'Swamp', ...lands('Wastes', 4)] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' }); // {2}{W}{B}, then two Wastes left
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Abstruse Appropriation') }));
+  const bears = find(s, 'Grizzly Bears', 'exile');
+  const cast = legalActions(s, 0).find(a => a.type === 'cast' && a.id === bears);
+  assert.ok(cast, '{1}{G} from two Wastes');
+  s = drain(act(s, 0, cast));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'battlefield');
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].ctrl, 0);
+});
