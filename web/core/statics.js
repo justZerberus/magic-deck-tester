@@ -43,8 +43,9 @@ export function modOf(s, sa, p) {
   if (p.CanBlockAny === 'True') m.CanBlockAny = true;
   if (p.LethalDamageByPower === 'True') m.LethalByPower = true;
   for (const k of ['SetColor', 'AddColor']) if (p[k]) m[k] = words(p[k]).flatMap(c => (c === 'All' ? Object.values(COLOR) : c === 'ChosenColor' ? (chosenOf(s, sa).colors || [chosenOf(s, sa).color]).filter(Boolean) : COLOR[c] ? [COLOR[c]] : []));
-  for (const k of ['RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveArtifactTypes', 'RemoveAllAbilities', 'CharacteristicDefining', 'AddAllCreatureTypes'])
+  for (const k of ['RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveArtifactTypes', 'RemoveEnchantmentTypes', 'RemoveAllAbilities', 'CharacteristicDefining', 'AddAllCreatureTypes'])
     if (p[k] === 'True') m[k] = true;
+  if (p.RemoveAbility) m.RemoveAbility = [p.RemoveAbility]; // "loses this ability" (Licids): that activated ability's key
   return m;
 }
 
@@ -92,6 +93,7 @@ function gainedAbilities(s, sa, p) {
 }
 support(...['GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsAbilitiesOfDefined', 'GainsAbilitiesLimitPerTurn', 'GainsTriggerAbsOf', 'KeywordDefined'].map(k => `static:Continuous.${k}`)); // KeywordDefined: modOf
 
+const ENCHANTMENT_TYPES = ['Aura', 'Background', 'Cartouche', 'Case', 'Class', 'Curse', 'Plan', 'Role', 'Room', 'Rune', 'Saga', 'Shard', 'Shrine']; // 205.3h
 const ARTIFACT_TYPES = ['Attraction', 'Blood', 'Bobblehead', 'Book', 'Clue', 'Communicator', 'Contraption', 'Equipment', 'Food', 'Fortification', 'Gold', 'Heartwood', 'Incubator', 'Infinity', 'Junk', 'Lander',
   'Map', 'Mutagen', 'Powerstone', 'Spacecraft', 'Stone', 'Treasure', 'Vehicle', 'Vibranium']; // 205.3g
 /** 613.1: apply modifications (each {ts, mod}) layer by layer, in timestamp order within a layer (613.7). */
@@ -108,6 +110,7 @@ export function applyMods(c, mods, counters) {
     if (m.RemoveCreatureTypes || m.RemoveSubTypes) c.subtypes = [];
     if (m.RemoveLandTypes) c.subtypes = c.subtypes.filter(t => !isLandType(t)); // 305.7
     if (m.RemoveArtifactTypes) c.subtypes = c.subtypes.filter(t => !ARTIFACT_TYPES.includes(t)); // Swift Reconfiguration: no longer Equipment
+    if (m.RemoveEnchantmentTypes) c.subtypes = c.subtypes.filter(t => !ENCHANTMENT_TYPES.includes(t));
     if (m.AddAllCreatureTypes) c.subtypes = [...new Set([...c.subtypes, ...creatureTypes()])]; // "is every creature type" (as changeling, 702.73a)
     for (const w of m.AddType || []) {
       if (w === 'AllBasicLandType') c.subtypes.push(...BASIC_TYPES.filter(t => !c.subtypes.includes(t)));
@@ -123,6 +126,7 @@ export function applyMods(c, mods, counters) {
   for (const { mod: m } of mods) { // layer 6: abilities
     if (m.RemoveAllAbilities) { c.keywords = []; c.noAbilities = true; c.grantedAbilities = []; c.grantedTriggers = []; c.grantedReplacements = []; }
     if (m.RemoveKeyword) c.keywords = c.keywords.filter(k => !m.RemoveKeyword.includes(k));
+    if (m.RemoveAbility) c.removedAbilities = [...(c.removedAbilities || []), ...m.RemoveAbility];
     if (m.AddKeyword) c.keywords.push(...m.AddKeyword);
     if (m.AddAbility) c.grantedAbilities = [...(c.grantedAbilities || []), ...m.AddAbility];
     if (m.CanBlockAmount) c.extraBlocks = (c.extraBlocks || 0) + m.CanBlockAmount;

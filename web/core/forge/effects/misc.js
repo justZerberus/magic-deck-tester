@@ -17,19 +17,20 @@ import { support } from '../registry.js';
 
 // --- Animate ------------------------------------------------------------------------------------------------------
 const ANIMATE = ['Power', 'Toughness', 'Types', 'Colors', 'OverwriteColors', 'Keywords', 'RemoveKeywords', 'RemoveAllAbilities', 'OverwriteTypes',
-  'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveLandTypes', 'RemoveTypes', 'CantHaveKeyword', 'LeaveBattlefield', 'Duration', 'Triggers', 'Abilities', 'AtEOT', 'AddAllCreatureTypes', 'Replacements', 'staticAbilities', 'Name', 'HiddenKeywords'];
+  'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveLandTypes', 'RemoveTypes', 'RemoveEnchantmentTypes', 'RemoveThisAbility', 'RevertCost', 'CantHaveKeyword', 'LeaveBattlefield', 'Duration', 'Triggers', 'Abilities', 'AtEOT', 'AddAllCreatureTypes', 'Replacements', 'staticAbilities', 'Name', 'HiddenKeywords'];
 /** Animate params -> layer modification (Power/Toughness set the base, 7b). */
 function animateMod(s, sa, p) {
   return modOf(s, sa, {
     SetPower: p.Power, SetToughness: p.Toughness, AddType: p.Types, AddKeyword: p.Keywords, AddHiddenKeyword: p.HiddenKeywords, RemoveKeyword: p.RemoveKeywords, CantHaveKeyword: p.CantHaveKeyword,
     RemoveAllAbilities: p.RemoveAllAbilities, RemoveCardTypes: p.OverwriteTypes === 'True' ? 'True' : p.RemoveCardTypes, RemoveCreatureTypes: p.RemoveCreatureTypes, RemoveLandTypes: p.RemoveLandTypes, RemoveType: p.RemoveTypes,
     [p.OverwriteColors === 'True' ? 'SetColor' : 'AddColor']: p.Colors, AddTrigger: p.Triggers?.replace(/\s*,\s*/g, ' & '), AddReplacementEffect: p.Replacements?.replace(/\s*,\s*/g, ' & '),
-    AddAbility: p.Abilities?.replace(/\s*,\s*/g, ' & '), AddAllCreatureTypes: p.AddAllCreatureTypes, SetName: p.Name,
+    AddAbility: p.Abilities?.replace(/\s*,\s*/g, ' & '), AddAllCreatureTypes: p.AddAllCreatureTypes, SetName: p.Name, RemoveEnchantmentTypes: p.RemoveEnchantmentTypes,
+    RemoveAbility: p.RemoveThisAbility === 'True' ? sa.ab : undefined,
   });
 }
 function animate(s, sa, p, ids) {
   ids = ids.filter(id => s.objs[id]?.zone === 'battlefield' || (p.Duration === 'Permanent' && s.objs[id]?.zone === 'stack')); // a permanent spell: lasts on the permanent (game.js resolveTop)
-  if (ids.length) s.effects.push({ ts: s.ts++, ids, mod: animateMod(s, sa, p), ...lasting(s, sa, p.Duration), ...(p.staticAbilities && { addStatic: p.staticAbilities.split(/\s*[&,]\s*/).map(n => sa.svars[n]).filter(Boolean) }) }); // 611.2c: the set is locked in; addStatic: read in computeStatics
+  if (ids.length) s.effects.push({ ts: s.ts++, ids, mod: animateMod(s, sa, p), ...lasting(s, sa, p.Duration), ...(p.RevertCost && { revert: { cost: p.RevertCost, seat: sa.ctrl, src: sa.src } }), ...(p.staticAbilities && { addStatic: p.staticAbilities.split(/\s*[&,]\s*/).map(n => sa.svars[n]).filter(Boolean) }) }); // 611.2c: the set is locked in; addStatic: read in computeStatics
   if (p.LeaveBattlefield === 'Exile') for (const id of ids) s.objs[id].exileOnLeave = true; // "exile it if it would leave the battlefield" (Whip of Erebos)
   atEOT(s, sa, p.AtEOT, ids);
 }

@@ -13440,3 +13440,20 @@ test('EndOfTurn Defined$ Targeted (Slave of Bolas): gain control of target creat
   for (let i = 0; i < 40 && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(s.players[1].graveyard.includes(find(s, 'Hill Giant')), 'sacrificed, into its owner’s graveyard');
 });
+
+test('Licids (Gliding Licid): it loses the ability and becomes an Aura on target creature; pay {U} to end the effect (116.2c), then it is an unattached creature (704.5p)', () => {
+  let s = table([{ battlefield: ['Gliding Licid', 'Grizzly Bears', 'Island', 'Island'] }, {}], { step: 'main1' });
+  const l = find(s, 'Gliding Licid'), b = find(s, 'Grizzly Bears');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === l));
+  if (s.decision) s = answer(s, [b]);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([ch(s, s.objs[l]).types, ch(s, s.objs[l]).subtypes.includes('Aura'), s.objs[l].attachedTo], [['Enchantment'], true, b]);
+  assert.ok(ch(s, s.objs[b]).keywords.includes('Flying'), 'enchanted creature has flying');
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === l), 'lost this ability');
+  const rv = legalActions(s, 0).find(a => a.type === 'revert');
+  assert.ok(rv, 'pay {U} to end the effect');
+  s = drain(act(s, 0, rv));
+  assert.deepEqual([ch(s, s.objs[l]).types, s.objs[l].attachedTo ?? null], [['Creature'], null]);
+  assert.ok(!ch(s, s.objs[b]).keywords.includes('Flying'));
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'revert'));
+});

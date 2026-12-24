@@ -114,6 +114,7 @@ function doAction(s, seat, a) {
     case 'turnUp': return turnUp(s, seat, a);
     case 'unlock': return unlock(s, seat, a);
     case 'ignore': return ignoreEffect(s, seat, a);
+    case 'revert': return revertEffect(s, seat, a);
     default: throw new Illegal(`Unbekannte Aktion ${a.type}`);
   }
 }
@@ -990,6 +991,7 @@ export function activatedAbilities(s, o) {
     .map(x => ({ ...x, params: { ...x.params, AB: x.params.AB || x.params.ST }, cost: parseCost(x.params.Cost || '') })); // shortcut: ST$ (no stack in Forge) uses the stack here, upgrade when a card's timing depends on it
   return [...c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p })), ...kwActivated(c.keywords, o.zone),
     ...(c.grantedAbilities || []).map(g => ({ ab: g.key, params: g.params, svars: g.svars, host: g.src }))] // 613.1f: svars of the granting card
+    .filter(x => !(c.removedAbilities || []).includes(x.ab)) // "loses this ability" (Licids)
     .filter(x => x.params.AB && (x.params.ActivationZone || (x.params.Forecast ? 'Hand' : 'Battlefield')).toLowerCase() === o.zone) // 702.57a: forecast from the hand
     .map(x => ({ ...x, cost: xColored(onlyChosenColor(parseCost(x.params.Cost || ''), x.params.ManaRestriction, o), x.params.XColor) }))
     .filter(x => !isManaAbility(x.params) || !simpleCost(x.cost) || o.zone !== 'battlefield' || /CantPayGenericCosts/.test(x.params.RestrictValid || '')) // Jegantha: automatic payment leaves it out (mana.js)
@@ -1160,6 +1162,16 @@ function unlockable(s, seat, o) {
 /** 116.2d: pay to ignore a static ability's effect until end of turn ("any player may pay {2} …", Leonin Arbiter): a special action. */
 const ignorable = (s, seat) => activeStatics(s, 'Continuous').filter(x => x.st.IgnoreEffectCost && x.st.Affected && valid(s, playerRef(seat), x.st.Affected, x.sa) && !ignores(s, seat, x)
   && canPay(s, seat, parseCost(x.st.IgnoreEffectCost), null));
+/** 116.2c: "you may pay {U} to end this effect" (Licids): a special action of the effect's controller, any time they have priority. */
+const revertible = (s, seat) => s.effects.filter(e => e.revert?.seat === seat && canPay(s, seat, parseCost(e.revert.cost), null));
+function revertEffect(s, seat, a) {
+  const e = revertible(s, seat).find(e => e.ts === a.ts);
+  if (!e) throw new Illegal('Dieser Effekt kann jetzt nicht beendet werden.');
+  payCost(s, seat, parseCost(e.revert.cost), { src: null, x: 0, label: ch(s, obj(s, e.revert.src) || { def: null }).name, sa: null });
+  s.effects = s.effects.filter(x => x !== e);
+  log(s, `${s.players[seat].name} beendet den Effekt von ${def(obj(s, e.revert.src)?.def)?.name || '?'}`);
+  s.turn.passes = 0;
+}
 function ignoreEffect(s, seat, a) {
   const x = ignorable(s, seat).find(x => x.src.id === a.id);
   if (!x) throw new Illegal('Dieser Effekt kann jetzt nicht ignoriert werden.');
@@ -1842,6 +1854,7 @@ function actionsOf(s, seat) {
   for (const id of p.hand) if (safe(() => suspendable(s, seat, s.objs[id]))) out.push({ type: 'suspend', id, label: `${def(s.objs[id].def).name} aussetzen` });
   for (const id of [...p.hand, ...p.library.slice(0, 1)]) { const x = safe(() => exileActionFor(s, seat, s.objs[id])); if (x) out.push({ type: x.kind, id, label: `${def(s.objs[id].def).name} ${x.label}` }); }
   for (const id of s.battlefield) for (const door of safe(() => unlockable(s, seat, s.objs[id])) || []) out.push({ type: 'unlock', id, door, label: `${def(s.objs[id].def).faces[door].name} aufschließen ({${def(s.objs[id].def).faces[door].cost.join('}{')}})` });
+  for (const e of safe(() => revertible(s, seat)) || []) out.push({ type: 'revert', ts: e.ts, id: e.revert.src, label: `${costLabel(e.revert.cost)} zahlen: Effekt von ${def(obj(s, e.revert.src)?.def)?.name || '?'} beenden` });
   for (const x of safe(() => ignorable(s, seat)) || []) out.push({ type: 'ignore', id: x.src.id, label: `${costLabel(x.st.IgnoreEffectCost)} zahlen: ${ch(s, x.src).name} bis zum Zugende ignorieren` });
   for (const id of s.battlefield) { const up = s.objs[id].hidden && safe(() => unmorphable(s, seat, s.objs[id])); if (up) out.push({ type: 'turnUp', id, label: `${def(s.objs[id].hidden.def).name} aufdecken (${up.cost})` }); }
   for (const id of [...s.battlefield, ...p.hand, ...p.graveyard, ...s.command.filter(id => s.objs[id].abilities?.length)]) { // abilities of cards in hand/graveyard: ActivationZone$; of effects
