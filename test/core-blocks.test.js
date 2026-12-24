@@ -11915,3 +11915,11 @@ test('GainsAbilitiesLimitPerTurn (Mairsil, the Pretender): each gained ability o
   assert.equal(ch(s, s.objs[mairsil]).p, 5, '4/4 + 1');
   assert.equal(pump(), undefined, 'once each turn');
 });
+
+test('GainsTriggerAbsOf (Idris, Soul of the TARDIS): the triggered abilities of the card exiled with it', () => {
+  let s = table([{ battlefield: ['Idris, Soul of the TARDIS', ...lands('Forest', 2)], hand: ['Soul Warden', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const idris = find(s, 'Idris, Soul of the TARDIS'), warden = move(s, find(s, 'Soul Warden', 'hand'), 'exile').id;
+  s.objs[warden].exiledWith = idris;
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') }));
+  assert.equal(s.players[0].life, 41, 'Idris gains life as Soul Warden would');
+});

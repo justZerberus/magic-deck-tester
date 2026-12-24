@@ -32,6 +32,7 @@ export function modOf(s, sa, p) {
     for (const g of m[k]) if (g.params.Cost?.includes('OriginalHost')) g.params = { ...g.params, Cost: g.params.Cost.replace(/OriginalHost(?!:)/g, `OriginalHost:${sa.src}`) }; // "Unattach Leonin Bola", "Sacrifice Blazing Torch": which one
   }
   if (p.GainsAbilitiesOf || p.GainsAbilitiesOfDefined) m.AddAbility = [...(m.AddAbility || []), ...gainedAbilities(s, sa, p)];
+  if (p.GainsTriggerAbsOf) m.AddTrigger = [...(m.AddTrigger || []), ...gainedTriggers(s, sa, p)];
   if (p.SetName) m.SetName = p.SetName; // 'loses all other card types and creature types … named Legitimate Businessperson' (applied with layer 1 in applyMods)
   if (p.RemoveType) m.RemoveType = words(p.RemoveType); // "RemoveType$ Creature": no longer that type (205.1b)
   if (p.CanBlockAmount != null) m.CanBlockAmount = amount(s, sa, p.CanBlockAmount); // "can block an additional creature each combat" (509.1a)
@@ -61,10 +62,18 @@ function mergedMod(o) {
   return m;
 }
 
-function gainedAbilities(s, sa, p) {
+function gainedFrom(s, sa, p, what) {
   const zones = (p.GainsAbilitiesOfZones || 'Battlefield').split(',').map(z => ZONES[z.trim()]);
-  const ids = p.GainsAbilitiesOfDefined ? defined(s, sa, p.GainsAbilitiesOfDefined).filter(r => !isPlayerRef(r))
-    : zones.flatMap(z => (z === 'battlefield' || z === 'exile' ? s[z] : s.players.flatMap(pl => pl[z]))).filter(id => id !== sa.src && valid(s, id, p.GainsAbilitiesOf, sa));
+  return p.GainsAbilitiesOfDefined && !what ? defined(s, sa, p.GainsAbilitiesOfDefined).filter(r => !isPlayerRef(r))
+    : zones.flatMap(z => (z === 'battlefield' || z === 'exile' ? s[z] : s.players.flatMap(pl => pl[z]))).filter(id => id !== sa.src && valid(s, id, what || p.GainsAbilitiesOf, sa));
+}
+/** "… and triggered abilities of the exiled card" (GainsTriggerAbsOf$: Idris, Koh): printed triggers, with that card's svars. */
+const gainedTriggers = (s, sa, p) => gainedFrom(s, sa, p, p.GainsTriggerAbsOf).flatMap(id => {
+  const o = obj(s, id), f = o && def(o.def)?.faces[o.face || 0];
+  return (f?.triggers || []).map((t, j) => ({ key: `G:Gained${id}T${j}`, params: t, svars: f.svars, src: sa.src }));
+});
+function gainedAbilities(s, sa, p) {
+  const ids = gainedFrom(s, sa, p);
   return ids.flatMap(id => {
     const o = obj(s, id), f = o && def(o.def)?.faces[o.face || 0];
     return (f?.abilities || []).flatMap((q, i) => {
@@ -77,7 +86,7 @@ function gainedAbilities(s, sa, p) {
     });
   });
 }
-support(...['GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsAbilitiesOfDefined', 'GainsAbilitiesLimitPerTurn'].map(k => `static:Continuous.${k}`));
+support(...['GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsAbilitiesOfDefined', 'GainsAbilitiesLimitPerTurn', 'GainsTriggerAbsOf'].map(k => `static:Continuous.${k}`));
 
 const ARTIFACT_TYPES = ['Attraction', 'Blood', 'Bobblehead', 'Book', 'Clue', 'Communicator', 'Contraption', 'Equipment', 'Food', 'Fortification', 'Gold', 'Heartwood', 'Incubator', 'Infinity', 'Junk', 'Lander',
   'Map', 'Mutagen', 'Powerstone', 'Spacecraft', 'Stone', 'Treasure', 'Vehicle', 'Vibranium']; // 205.3g
