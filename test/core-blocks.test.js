@@ -11698,3 +11698,23 @@ test('ValidCause of "enters" replacements: Uphill Battle (opponents\u2019 played
   s = act(s, 0, { type: 'play', id: find(s, 'Fetching Garden', 'hand') });
   assert.equal(s.objs[find(s, 'Fetching Garden')].tapped, true, 'played from hand: tapped');
 });
+
+test('NotedForDiscard (Borderland Explorer): only players who chose to discard do, then search', () => {
+  let s = table([{ battlefield: lands('Forest', 2), hand: ['Borderland Explorer', 'Island'], library: ['Plains'] }, { hand: ['Mountain'], library: ['Swamp'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (!q) { s = passRound(s); continue; }
+    if (q.kind === 'mode') { const want = s.decision.seat === 0 ? /Discard/ : /Do not/; s = answer(s, [q.options.find(o => want.test(o.label)).i]); continue; }
+    s = answerDefault(s);
+  }
+  assert.deepEqual(s.players[0].hand.map(id => s.objs[id].def), [s.objs[find(s, 'Plains')].def], 'P1 discarded the Island and found the Plains');
+  assert.equal(s.players[1].hand.length, 1, 'P2 kept the Mountain and searched nothing');
+});
+
+test('Defined NonRememberedOwner: players who own none of the remembered cards, you included', () => {
+  const s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: ['Hill Giant'] }, {}]);
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [find(s, 'Hill Giant')], targets: {}, chain: [] };
+  assert.deepEqual(defined(s, sa, 'NonRememberedOwner'), ['p0', 'p2']);
+  assert.deepEqual(defined(s, sa, 'OppNonRememberedOwner'), ['p2']);
+});
