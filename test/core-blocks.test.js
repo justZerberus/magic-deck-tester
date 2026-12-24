@@ -12426,3 +12426,14 @@ test('Token TokenRemembered$ (Timothar, Baron of Bats): the bat remembers the ex
   const back = find(s, 'Child of Night');
   assert.deepEqual([s.objs[back].zone, s.objs[back].ctrl, s.objs[back].tapped], ['battlefield', 0, true]);
 });
+
+test('Count TargetedObjectsDistinct$Amount (Hinata, Dawn-Crowned): your spells cost {1} less per target, opponents\u2019 {1} more', () => {
+  let s = table([{ hand: ['Lightning Strike'], battlefield: ['Hinata, Dawn-Crowned', 'Mountain', 'Mountain'] }, {}], { step: 'main1' });
+  s = answer(act(s, 0, { type: 'cast', id: find(s, 'Lightning Strike') }), ['p1']);
+  for (let i = 0; i < 4 && s.decision; i++) s = answerDefault(s);
+  assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 0 && s.objs[id].tapped).length, 1, '{1}{R} − 1');
+  s = table([{ battlefield: ['Hinata, Dawn-Crowned'] }, { hand: ['Lightning Strike'], battlefield: ['Mountain', 'Mountain', 'Mountain'] }], { step: 'main1', active: 1 });
+  s = answer(act(s, 1, { type: 'cast', id: find(s, 'Lightning Strike') }), ['p0']);
+  for (let i = 0; i < 4 && s.decision; i++) s = answerDefault(s);
+  assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 1 && s.objs[id].tapped).length, 3, '{1}{R} + 1');
+});
