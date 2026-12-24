@@ -14254,3 +14254,21 @@ test('withTotalManaSymbols: Baron Helmut Zemo boasts by exiling black cards with
   for (let i = 0; i < 40 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
   assert.equal(s.battlefield.filter(id => s.objs[id].token && /Obliterator/.test(ch(s, s.objs[id]).name)).length, 3, 'three copies cast for free');
 });
+
+test('NotPlayerTurn (Lighthouse Chronologist takes an extra turn after each other turn); YouScryThisTurn, YouSurveilThisTurn, FinishedUpkeepsThisTurn, ImprintedSize', () => {
+  let s = table([{ battlefield: ['Lighthouse Chronologist'], library: Array(6).fill('Island') }, { library: Array(6).fill('Island') }], { step: 'main1' });
+  s.objs[find(s, 'Lighthouse Chronologist')].counters = { LEVEL: 7 };
+  const who = [];
+  while (s.turn.n < 5) { if (who.length < s.turn.n) who.push(s.turn.active); const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'attackers' ? answer(s, []) : answerDefault(s); }
+  assert.deepEqual(who, [0, 1, 0, 0], 'the extra turn after P2\'s turn, none after its own');
+
+  let t = table([{ hand: ['Opt'], battlefield: ['Island'], library: ['Island', 'Island'] }, {}], { step: 'main1' });
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [] };
+  assert.equal(amount(t, sa, 'Count$FinishedUpkeepsThisTurn'), 1, 'main phase: after the upkeep');
+  t = act(t, 0, legalActions(t, 0).find(a => a.type === 'cast'));
+  t = drain(t);
+  assert.deepEqual([amount(t, sa, 'Count$YouScryThisTurn'), amount(t, sa, 'Count$YouSurveilThisTurn')], [1, 0]);
+  const b = table([{ battlefield: ['Oblivious Bookworm'] }, {}], { step: 'main1' }), bw = find(b, 'Oblivious Bookworm');
+  b.objs[bw].imprinted = [bw];
+  assert.equal(amount(b, { ...sa, src: bw }, 'Count$ImprintedSize'), 1);
+});

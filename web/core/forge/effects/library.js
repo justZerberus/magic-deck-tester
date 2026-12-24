@@ -8,7 +8,7 @@ import { shuffle } from '../../rng.js';
 import { ask } from '../../ask.js';
 import { enterAttacking } from '../../combat.js';
 import { faceDownKey } from '../../db.js';
-import { ch, is, log } from '../../state.js';
+import { ch, is, log, thisTurn } from '../../state.js';
 import { surveilExtra, modOf } from '../../statics.js';
 import { svarParams } from '../parse.js';
 
@@ -33,6 +33,7 @@ effect('Scry', ['ScryNum', 'Defined', 'Optional'], (s, sa, p) => { // 701.22a
     place(s, seat, order(s, seat, up, 'Reihenfolge oben (erste = oberste)'), 'top');
     log(s, `${s.players[seat].name}: Hellsicht ${n} (${up.length} oben, ${down.length} unten)`);
     s.events.push({ type: 'Scry', player: seat, amount: cards.length, bottom: down.length }); // "whenever you scry" (Matoya, The Temporal Anchor)
+    const tt = thisTurn(s).scried ||= {}; tt[seat] = (tt[seat] || 0) + 1; // "for each time you've scried this turn" (Proctor of Potential)
   }
 });
 
@@ -47,6 +48,7 @@ effect('Surveil', ['RememberKept', 'Amount', 'Defined', 'RememberMoved'], (s, sa
     if (p.RememberKept === 'True') sa.remembered.push(...kept); // "for each card you put on top of your library" (Starving Revenant)
     for (const id of gy) { const n = move(s, id, 'graveyard'); if (n) n.surveilled = s.turn.n; if (n && p.RememberMoved === 'True') sa.remembered.push(n.id); } // "if you put a noncreature card into your graveyard this way"
     s.events.push({ type: 'Surveil', player: seat, amount: cards.length, graveyard: gy.length });
+    const tt = thisTurn(s).surveilled ||= {}; tt[seat] = (tt[seat] || 0) + 1;
   }
 });
 
