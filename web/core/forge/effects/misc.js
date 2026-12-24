@@ -41,7 +41,7 @@ effect('AnimateAll', ['ValidCards', 'Defined', ...ANIMATE], (s, sa, p) => animat
 
 // --- Effect: an object in the command zone that carries static abilities (Forge "Effect") ----------------------------
 // ForgetOnMoved$: an object that moves is a new object (400.7), so remembered ids are forgotten by themselves; Name$/Stackable$: display only
-effect('Effect', ['Unique', 'RememberLKI', 'StaticAbilities', 'ReplacementEffects', 'Triggers', 'Abilities', 'OneOff', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable', 'ForgetOnCast', 'SetChosenNumber', 'ForgetCounter', 'EffectOwner', 'ImprintOnHost', 'ImprintCards', 'Defined', 'ForgetOnPhasedIn'], (s, sa, p) => { // ForgetOnPhasedIn$: shortcut: kept, enough when the object only phases in through this effect (Oubliette) // Defined$: names what the effect is about (Vines: Targeted); RememberObjects$ carries it, nothing else to do
+effect('Effect', ['AtEOT', 'Unique', 'RememberLKI', 'StaticAbilities', 'ReplacementEffects', 'Triggers', 'Abilities', 'OneOff', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable', 'ForgetOnCast', 'SetChosenNumber', 'ForgetCounter', 'EffectOwner', 'ImprintOnHost', 'ImprintCards', 'Defined', 'ForgetOnPhasedIn'], (s, sa, p) => { // ForgetOnPhasedIn$: shortcut: kept, enough when the object only phases in through this effect (Oubliette) // Defined$: names what the effect is about (Vines: Targeted); RememberObjects$ carries it, nothing else to do
   const list = k => (p[k] || '').split(',').map(x => svarParams(sa.svars[x.trim()])).filter(Boolean);
   const statics = list('StaticAbilities'), replacements = list('ReplacementEffects'), triggers = list('Triggers'); // statics.js, replace.js, triggers.js find these on the effect
   const remembered = [...(p.RememberObjects ? defined(s, sa, p.RememberObjects) : []), ...(p.RememberLKI ? defined(s, sa, p.RememberLKI) : [])], imprinted = p.ImprintCards ? defined(s, sa, p.ImprintCards).filter(r => !isPlayerRef(r)) : undefined; // the effect's own "Imprinted"
@@ -57,6 +57,7 @@ effect('Effect', ['Unique', 'RememberLKI', 'StaticAbilities', 'ReplacementEffect
     s.command.push(o.id);
     if (p.ImprintOnHost && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(o.id); // the host can end it later ("until you exile another card with it")
   }
+  if (p.AtEOT && s.objs[sa.src]?.zone === 'battlefield') atEOT(s, sa, p.AtEOT, [sa.src]); // "exile it at the beginning of the next end step" (Dark Maze)
 });
 
 effect('Detain', ['Defined'], (s, sa, p) => { // 701.35a: until your next turn, they can't attack or block and their activated abilities can't be activated

@@ -11773,3 +11773,26 @@ test('counts: TriggeredSpellAbility>TargetedObjects$Amount (Voracious Bibliophil
   s.players[2].lostLife = 1;
   assert.equal(amount(s, sa, lud), 1);
 });
+
+test('small props: Remembered$ChromaSource, dealtDamageToOppThisTurn, Damaged, hasKeywordCARDNAME …', () => {
+  const s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant'], graveyard: ['Flame Burst'] }, { battlefield: ['Craw Wurm'] }]);
+  const bears = find(s, 'Grizzly Bears'), giant = find(s, 'Hill Giant'), wurm = find(s, 'Craw Wurm');
+  const sa = { ctrl: 0, src: bears, svars: {}, remembered: [wurm], targets: {}, chain: [] };
+  assert.equal(amount(s, sa, 'Remembered$ChromaSource.Green'), 2, 'Craw Wurm {4}{G}{G}');
+  assert.equal(amount(s, sa, 'Sacrificed$ChromaSource.Green'), 0);
+  dealDamage(s, giant, 'p1', 1);
+  dealDamage(s, wurm, bears, 1);
+  assert.equal(valid(s, giant, 'Card.dealtDamageToOppThisTurn', sa), true);
+  assert.equal(valid(s, bears, 'Card.dealtDamageToOppThisTurn', sa), false);
+  assert.equal(valid(s, wurm, 'Creature.Damaged', sa), true, 'it dealt damage to the Bears');
+  assert.equal(valid(s, giant, 'Creature.Damaged', sa), false);
+  assert.equal(valid(s, find(s, 'Flame Burst', 'graveyard'), 'Card.hasKeywordCARDNAME count as Flame Burst.', sa), false, 'Flame Burst itself has no such keyword (Pyre does)');
+});
+
+test('Effect AtEOT (Dark Maze): exile it at the beginning of the next end step', () => {
+  let s = table([{ battlefield: ['Dark Maze'] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Dark Maze'))));
+  assert.equal(s.delayed.length, 1);
+  s = drain(toStep(s, 0, 'end'));
+  assert.ok(find(s, 'Dark Maze', 'exile') != null, 'exiled at end of turn');
+});
