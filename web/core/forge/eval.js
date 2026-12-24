@@ -48,6 +48,8 @@ const PROPS = {
   escaped: (s, o) => !!o.escaped, // 702.138c
   surged: (s, o) => !!o.surged || o.alt === 'Surge', // 702.117b: a permanent or a spell
   prowled: (s, o) => o.alt === 'Prowl', // 702.76: the spell, cast for its prowl cost
+  madness: (s, o) => !!o.madness || o.alt === 'Madness', // 702.35: cast for its madness cost
+  surveilledThisTurn: (s, o) => o.surveilled === s.turn.n, // put into the graveyard by surveil this turn (Eye of Duskmantle)
   FullyUnlocked: (s, o) => !!def(o.def)?.room && o.face === 2, // 709.5i
   IsSaddled: (s, o) => o.saddled != null && o.saddled === s.turn?.n, // 702.171b
   SaddledThisTurn: (s, o, c, sa) => (thisTurn(s).saddlers?.[sa.src] || []).includes(o.id), // "a creature that saddled it this turn" (The Gitrog)

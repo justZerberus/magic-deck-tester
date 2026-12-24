@@ -44,7 +44,7 @@ effect('Surveil', ['RememberKept', 'Amount', 'Defined', 'RememberMoved'], (s, sa
     const kept = cards.filter(id => !gy.includes(id));
     place(s, seat, order(s, seat, kept, 'Reihenfolge oben (erste = oberste)'), 'top');
     if (p.RememberKept === 'True') sa.remembered.push(...kept); // "for each card you put on top of your library" (Starving Revenant)
-    for (const id of gy) { const n = move(s, id, 'graveyard'); if (n && p.RememberMoved === 'True') sa.remembered.push(n.id); } // "if you put a noncreature card into your graveyard this way"
+    for (const id of gy) { const n = move(s, id, 'graveyard'); if (n) n.surveilled = s.turn.n; if (n && p.RememberMoved === 'True') sa.remembered.push(n.id); } // "if you put a noncreature card into your graveyard this way"
     s.events.push({ type: 'Surveil', player: seat, amount: cards.length, graveyard: gy.length });
   }
 });

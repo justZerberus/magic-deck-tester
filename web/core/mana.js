@@ -88,6 +88,7 @@ export function restrictionOk(s, seat, r, ctx) {
   const sa = { ctrl: seat, src: r.src, svars: def(s.objs[r.src]?.def ?? s.lki[r.src]?.def)?.faces[0]?.svars || {} };
   return r.valid.split(',').some(v => {
     if (v.trim() === 'CantPayGenericCosts') return true; // capped by offered()
+    if (v.trim() === 'nonSpell') return ctx.spell == null; // "can't be spent to cast spells" (Thran Turbine)
     if (v.trim() === 'CostContainsX') return !!ctx.x; // "spend this mana only on costs that contain {X}"
     if (v.trim() === 'CumulativeUpkeep') return ctx.special === 'CumulativeUpkeep'; // Snowfall, Adarkar Unicorn
     if (v.trim() === 'CantCastSpellFromHand') { const o = s.objs[ctx.spell]; return ctx.spell == null || (!!o && (o.zone === 'stack' ? o.from : o.zone) !== 'hand'); } // "can't be spent to cast spells from your hand" (Archaeomancer's Spade)
@@ -104,7 +105,7 @@ export function restrictionOk(s, seat, r, ctx) {
   });
 }
 
-support('valid:CantPayGenericCosts', 'valid:CantCastSpellFromHand', 'valid:CantCastNonArtifactSpells', 'valid:CostContainsX');
+support('valid:CantPayGenericCosts', 'valid:CantCastSpellFromHand', 'valid:CantCastNonArtifactSpells', 'valid:CostContainsX', 'valid:nonSpell');
 
 /** Restricted mana that may pay for ctx; "can't be spent to pay generic mana costs" (Jegantha): at most the cost's symbols of that color. */
 function offered(s, seat, ctx) {

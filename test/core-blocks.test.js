@@ -12664,3 +12664,25 @@ test('Casualty X (Ob Nixilis, the Adversary): sacrifice any creature, the copy i
   assert.deepEqual(obs.map(o => o.counters.LOYALTY).sort(), [3, 6], 'the card has 3, the copy X = 6 (Craw Wurm)');
   assert.ok(find(s, 'Craw Wurm', 'graveyard'));
 });
+
+test('mana RestrictValid$ nonSpell (Thran Turbine), valid:madness (Grave Scrabbler), valid:surveilledThisTurn (Eye of Duskmantle)', () => {
+  let s = table([{ hand: ['Warping Wail'], battlefield: ['Thran Turbine', 'Icy Manipulator'] }, { battlefield: ['Grizzly Bears'] }], { step: 'untap' });
+  for (let i = 0; i < 6 && !s.decision; i++) s = pass(s);
+  s = answer(s, true);
+  assert.equal(s.turn.step, 'upkeep');
+  const acts = legalActions(s, 0);
+  assert.ok(!acts.some(a => a.type === 'cast' && a.id === find(s, 'Warping Wail')), 'not for spells');
+  assert.ok(acts.some(a => a.type === 'activate' && a.id === find(s, 'Icy Manipulator')), 'abilities');
+
+  s = table([{ hand: ['Grave Scrabbler'], battlefield: ['Wild Mongrel', ...lands('Swamp', 2)], graveyard: ['Craw Wurm'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Wild Mongrel')));
+  for (let i = 0; i < 16 && (s.decision || s.stack.length); i++) s = !s.decision ? pass(s) : s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s);
+  assert.ok(find(s, 'Grave Scrabbler', 'battlefield') != null && s.objs[find(s, 'Grave Scrabbler', 'battlefield')].madness);
+  assert.ok(find(s, 'Craw Wurm', 'hand'), 'madness paid: the creature card returns');
+
+  s = table([{ hand: ['Consider'], battlefield: ['Eye of Duskmantle', 'Island'], graveyard: ['Hill Giant'], library: ['Grizzly Bears', 'Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Consider') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = !s.decision ? pass(s) : /Überwachen/.test(s.decision.ask.prompt) ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s);
+  const fromGy = legalActions(s, 0).filter(a => a.type === 'cast' && s.objs[a.id]?.zone === 'graveyard').map(a => ch(s, s.objs[a.id]).name);
+  assert.deepEqual([...new Set(fromGy)], ['Grizzly Bears'], 'only the surveilled card, not Hill Giant');
+});
