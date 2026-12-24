@@ -13452,6 +13452,8 @@ test('Licids (Gliding Licid): it loses the ability and becomes an Aura on target
   assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === l), 'lost this ability');
   const rv = legalActions(s, 0).find(a => a.type === 'revert');
   assert.ok(rv, 'pay {U} to end the effect');
+  const gone = structuredClone(s); destroy(gone, l);
+  assert.ok(!legalActions(gone, 0).some(a => a.type === 'revert'), 'the Licid is gone: nothing to end (Fuzz 174)');
   s = drain(act(s, 0, rv));
   assert.deepEqual([ch(s, s.objs[l]).types, s.objs[l].attachedTo ?? null], [['Creature'], null]);
   assert.ok(!ch(s, s.objs[b]).keywords.includes('Flying'));

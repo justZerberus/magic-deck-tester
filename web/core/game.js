@@ -1163,7 +1163,7 @@ function unlockable(s, seat, o) {
 const ignorable = (s, seat) => activeStatics(s, 'Continuous').filter(x => x.st.IgnoreEffectCost && x.st.Affected && valid(s, playerRef(seat), x.st.Affected, x.sa) && !ignores(s, seat, x)
   && canPay(s, seat, parseCost(x.st.IgnoreEffectCost), null));
 /** 116.2c: "you may pay {U} to end this effect" (Licids): a special action of the effect's controller, any time they have priority. */
-const revertible = (s, seat) => s.effects.filter(e => e.revert?.seat === seat && canPay(s, seat, parseCost(e.revert.cost), null));
+const revertible = (s, seat) => s.effects.filter(e => e.revert?.seat === seat && s.objs[e.revert.src]?.zone === 'battlefield' && canPay(s, seat, parseCost(e.revert.cost), null)); // gone: the effect applies to nothing any more (Fuzz 174)
 function revertEffect(s, seat, a) {
   const e = revertible(s, seat).find(e => e.ts === a.ts);
   if (!e) throw new Illegal('Dieser Effekt kann jetzt nicht beendet werden.');
