@@ -214,9 +214,11 @@ effect('NameCard', ['Defined', 'ValidCards', 'ValidDescription', 'AtRandom', 'Ch
   log(s, `${pl.name} nennt ${name}`);
 });
 
+const CHOICES_DEFINED = ['ThisTargetedPlayer', 'ChosenCardController'];
+support(...CHOICES_DEFINED.map(d => `valid:${d}`)); // only as ChoosePlayer Choices$ (Forge reads them as defined players)
 effect('ChoosePlayer', ['Secretly', 'ChooseSubAbility', 'CantChooseSubAbility', 'Defined', 'Choices', 'RememberChosen', 'ChoiceTitle', 'Random', 'DontNotify'], (s, sa, p) => { // DontNotify: Forge's message to the others
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
-  const opts = living(s).map(playerRef).filter(r => !p.Choices || valid(s, r, p.Choices, sa));
+  const opts = CHOICES_DEFINED.includes(p.Choices) ? defined(s, sa, p.Choices).filter(isPlayerRef) : living(s).map(playerRef).filter(r => !p.Choices || valid(s, r, p.Choices, sa)); // a Defined$ name: those players (Dawnbreak Reclaimer, Captain's Maneuver)
   if (!opts.length) { if (p.CantChooseSubAbility) execute(s, sa, nodes(sa.face, p.CantChooseSubAbility)); return; } // Territorial Hellkite: no opponent left to choose, it taps
   const [r] = p.Random ? [opts[int(s, opts.length)]] : ask(s, { seat, kind: 'choose', prompt: 'Spieler wählen', options: opts, min: 1, max: 1, default: opts.slice(0, 1) }); // "an opponent chosen at random"
   setChosen(s, sa, 'player', r);

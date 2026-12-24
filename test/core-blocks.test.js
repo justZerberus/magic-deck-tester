@@ -13591,3 +13591,11 @@ test('DestroyAll NoRegenValid$ (Catastrophe, destroy all lands): a land creature
   assert.equal(s.objs[forest]?.zone, 'battlefield', 'the Forest regenerates');
   assert.equal(s.players[0].graveyard.filter(id => ch(s, s.objs[id]).name === 'Plains').length, 6, 'all lands chosen');
 });
+
+test('ChoosePlayer Choices$ ChosenCardController (Dawnbreak Reclaimer): the owner of the chosen card chooses one in your graveyard, both return', () => {
+  let s = table([{ battlefield: ['Dawnbreak Reclaimer'], graveyard: ['Hill Giant'] }, { graveyard: ['Grizzly Bears'] }], { step: 'main2' });
+  for (let i = 0; i < 40 && !(s.turn.step === 'cleanup' || s.turn.active !== 0); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'battlefield');
+  assert.equal(s.objs[find(s, 'Hill Giant')].zone, 'battlefield');
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].ctrl, 1, 'under its owner’s control');
+});
