@@ -44,7 +44,7 @@ effect('TapOrUntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Turnabout:
   for (const id of ids) how ? untap(s, id) : tap(s, id);
 });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['Mandatory', 'SharedKeywords', 'SharedKeywordsDefined', 'PutOnEachOther', 'RemovePhase', 'RandomType', 'UniqueType', 'Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
+effect('PutCounter', ['PutOnDefined', 'OnlyNewKind', 'Mandatory', 'SharedKeywords', 'SharedKeywordsDefined', 'PutOnEachOther', 'RemovePhase', 'RandomType', 'UniqueType', 'Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
   if (p.SharedKeywords) { // "a flying counter if a card discarded this way has flying; the same is true for first strike, …" (Indominus Rex, 122.1b)
     const cards = defined(s, sa, p.SharedKeywordsDefined).map(r => obj(s, r)).filter(Boolean);
     for (const k of p.SharedKeywords.split(/\s*&\s*/).filter(k => cards.some(c => hasKw(ch(s, c), k)))) putCounter(s, sa, { ...p, SharedKeywords: undefined, CounterType: k });
@@ -64,13 +64,15 @@ effect('PutCounter', ['Mandatory', 'SharedKeywords', 'SharedKeywordsDefined', 'P
     for (const r of affectedObjects(s, sa, p)) for (const [k, n] of Object.entries(from)) if (n > 0) addCounters(s, r, k, n);
     return;
   }
-  if (p.CounterType === 'ExistingCounter' && p.PutOnEachOther) { // "choose a kind of counter on a creature you control and put a counter of that kind on each other creature you control" (Contractual Safeguard)
+  if (p.CounterType === 'ExistingCounter' && (p.PutOnEachOther || p.PutOnDefined)) { // PutOnDefined$: on the target instead, OnlyNewKind$ if it has none of that kind (Aven Courier) // "choose a kind of counter on a creature you control and put a counter of that kind on each other creature you control" (Contractual Safeguard)
     const opts = s.battlefield.filter(id => valid(s, id, p.Choices, sa) && Object.values(s.objs[id].counters || {}).some(v => v > 0));
-    const [from] = opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Kreatur mit Marke wählen', options: opts, min: 1, max: 1, default: opts.slice(0, 1) }) : [];
+    const [from] = opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Bleibende Karte mit Marke wählen', options: opts, min: 1, max: 1, default: opts.slice(0, 1) }) : [];
     if (from == null) return;
     const kinds = Object.keys(s.objs[from].counters).filter(k => s.objs[from].counters[k] > 0);
     const [i] = kinds.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Markenart', options: kinds.map((k, i) => ({ i, label: k })), min: 1, max: 1, default: [0] }) : [0];
-    for (const id of s.battlefield.filter(id => id !== from && valid(s, id, p.PutOnEachOther, sa))) addCounters(s, id, kinds[i], 1);
+    const to = p.PutOnDefined ? defined(s, sa, p.PutOnDefined).filter(id => s.objs[id]?.zone === 'battlefield' && !(p.OnlyNewKind === 'True' && s.objs[id].counters?.[kinds[i]] > 0))
+      : s.battlefield.filter(id => id !== from && valid(s, id, p.PutOnEachOther, sa));
+    for (const id of to) addCounters(s, id, kinds[i], 1);
     return;
   }
   if (p.CounterType === 'ExistingCounter' && p.EachExistingCounter === 'True') { // "for each kind of counter on target permanent or player, give it another" (Maulfist Revolutionary)

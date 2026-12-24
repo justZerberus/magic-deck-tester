@@ -12512,7 +12512,7 @@ test('PutCounter PutOnEachOther$ (Contractual Safeguard): a shield counter, then
   s = act(s, 0, { type: 'cast', id: find(s, 'Contractual Safeguard') });
   for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) {
     const q = s.decision?.ask;
-    s = !q ? pass(s) : /Kreatur mit Marke/.test(q.prompt) ? answer(s, [find(s, 'Hill Giant')]) : q.prompt === 'Markenart' ? answer(s, [q.options.find(o => o.label === 'P1P1').i]) : answerDefault(s);
+    s = !q ? pass(s) : /Karte mit Marke/.test(q.prompt) ? answer(s, [find(s, 'Hill Giant')]) : q.prompt === 'Markenart' ? answer(s, [q.options.find(o => o.label === 'P1P1').i]) : answerDefault(s);
   }
   const c = n => s.objs[find(s, n)].counters || {};
   assert.equal(Object.values(c('Grizzly Bears')).concat(Object.values(c('Craw Wurm'))).filter(Boolean).length >= 2, true);
@@ -12803,4 +12803,22 @@ test('Dig WithDifferentPowers$ (Rip, Spawn Hunter): any number of creature cards
   assert.throws(() => answer(s, ['Grizzly Bears', 'Runeclaw Bear'].map(n => find(s, n, 'library'))), /verschiedene Stärken/);
   for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.deepEqual(s.players[0].hand.map(id => ch(s, s.objs[id]).name).sort(), ['Forest', 'Grizzly Bears', 'Hill Giant'], 'Forest: drawn in the draw step');
+});
+
+test('PutCounter PutOnDefined$/OnlyNewKind$ (Aven Courier): a counter of a chosen existing kind on the target, unless it already has that kind', () => {
+  const go = tgt => {
+    let s = table([{ battlefield: ['Aven Courier', 'Grizzly Bears', 'Runeclaw Bear'] }, {}], { step: 'main1' });
+    s.objs[find(s, 'Grizzly Bears')].counters = { P1P1: 1 };
+    s.objs[find(s, 'Aven Courier')].since = -1;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, 'Aven Courier'), target: 'p1' }]);
+    for (let i = 0; i < 6 && !/target|Ziel/.test(s.decision?.ask.prompt ?? ''); i++) s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [find(s, tgt)]);
+    for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s;
+  };
+  let s = go('Runeclaw Bear');
+  assert.equal(s.objs[find(s, 'Runeclaw Bear')].counters?.P1P1, 1);
+  s = go('Grizzly Bears');
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.P1P1, 1, 'already had that kind');
 });
