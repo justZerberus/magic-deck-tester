@@ -53,7 +53,9 @@ effect('PumpAll', ['NumAtt', 'NumDef', 'KW', 'ValidCards', 'Defined', 'Duration'
 });
 
 /** "Target creature loses flying until end of turn" (Forge Debuff). */
-effect('Debuff', ['Keywords', 'Defined', 'Duration'], (s, sa, p) => {
+effect('Debuff', ['Keywords', 'Defined', 'Duration', 'AllSuffixKeywords'], (s, sa, p) => {
   const ids = affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield');
-  if (ids.length) s.effects.push({ ts: s.ts++, ids, mod: { RemoveKeyword: p.Keywords.split(/\s*&\s*/) }, ...lasting(s, sa, p.Duration) });
+  // AllSuffixKeywords$ walk: "loses all landwalk abilities" (Hammerheim); shortcut: the ones it has now, not landwalk gained later this turn
+  const kws = p.AllSuffixKeywords ? [...new Set(ids.flatMap(id => ch(s, s.objs[id]).keywords.filter(k => k.split(':')[0].endsWith(p.AllSuffixKeywords))))] : p.Keywords.split(/\s*&\s*/);
+  if (ids.length && kws.length) s.effects.push({ ts: s.ts++, ids, mod: { RemoveKeyword: kws }, ...lasting(s, sa, p.Duration) });
 });

@@ -12466,3 +12466,20 @@ test('repl:Moved EffectZone$ Command (Jaya Ballard emblem): cast an instant from
   assert.equal(s.players[1].life, 37);
   assert.ok(find(s, 'Lightning Bolt', 'exile'), 'exiled instead of the graveyard');
 });
+
+test('CopySpellAbility SetPower$/SetToughness$ (Donal): the copy is a 1/1 Spirit; Debuff AllSuffixKeywords$ walk (Hammerheim)', () => {
+  let s = table([{ hand: ['Wind Drake'], battlefield: ['Donal, Herald of Wings', ...lands('Island', 3)] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Wind Drake') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const drakes = s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Wind Drake').map(id => ch(s, s.objs[id]));
+  assert.deepEqual(drakes.map(c => [c.p, c.t, c.subtypes.includes('Spirit')]).sort(), [[1, 1, true], [2, 2, false]]);
+  s = table([{ battlefield: ['Hammerheim'] }, { battlefield: ['Bog Wraith'] }], { step: 'main1' });
+  const wraith = find(s, 'Bog Wraith');
+  const walk = () => ch(s, s.objs[wraith]).keywords.some(k => k.startsWith('Landwalk'));
+  assert.ok(walk());
+  const ab = legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Hammerheim') && !a.mana);
+  s = act(s, 0, ab);
+  if (s.decision) s = answer(s, [wraith]);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!walk(), 'swampwalk lost');
+});
