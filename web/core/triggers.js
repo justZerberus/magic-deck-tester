@@ -497,7 +497,7 @@ function collectNow(s) {
       if (!m || (t.Static === 'True' && (t.Mode === 'TapsForMana' || t.Mode === 'ManaAdded'))) continue; // those resolve as the mana is made (tappedForMana)
       if (!o.effect && !homeZones(t).includes(zone)) continue;
       if (key.startsWith('K:Ward') && dis.some(({ st, sa }) => { try { return st.ValidTrigger === 'Triggered.Ward' && (!st.ValidCard || valid(s, o.id, st.ValidCard, sa)); } catch { return false; } })) continue; // "ward abilities of those creatures don't trigger" (Nowhere to Run)
-      const ctx = { src: o.id, ctrl: o.ctrl, svars, remembered: o.remembered || [] };
+      const ctx = { src: o.id, ctrl: o.ctrl, svars, remembered: o.remembered || [], ...(host != null && { host }) }; // host: who granted it (OriginalHostRemembered)
       for (const ev0 of events) {
         if (![m.event].flat().includes(ev0.type)) continue;
         if (late(ev0)) continue;

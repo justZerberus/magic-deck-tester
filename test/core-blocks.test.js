@@ -12015,3 +12015,17 @@ test('PlotZone (Fblthp, Lost on the Range, 702.170f): plot the top card of your 
   assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 1, 'paid {R}');
   assert.ok(!legalActions(s, 0).some(a => a.type === 'plot'), 'a land on top: no');
 });
+
+test('Hellish Rebuke (Defined$ Caster, Player.OriginalHostRemembered): a permanent that damages the caster is sacrificed, its controller loses 2', () => {
+  let s = table([{ hand: ['Hellish Rebuke'], battlefield: lands('Swamp', 3) }, { battlefield: ['Grizzly Bears'] }], { active: 1, step: 'main1' });
+  s.turn.priority = 0;
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Hellish Rebuke') }));
+  const bears = find(s, 'Grizzly Bears');
+  s = toStep(s, 1, 'begincombat');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bears, target: 'p0' }]);
+  for (let i = 0; i < 30 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].life, 38);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard') != null, 'sacrificed');
+  assert.equal(s.players[1].life, 38, 'its controller loses 2');
+});
