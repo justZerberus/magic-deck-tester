@@ -14765,3 +14765,12 @@ test('trigger Attached TargetRelativeToSource: Eriette takes a permanent an Aura
   assert.equal(run('Grizzly Bears'), 0, 'mana value 2 ≤ 2: yours');
   assert.equal(run('Hill Giant'), 1, 'mana value 4 > 2: stays');
 });
+
+test('PutCounter ChooseDifferent: Grimdancer enters with two different keyword counters of your choice', () => {
+  let s = table([{ hand: ['Grimdancer'], battlefield: ['Swamp', 'Swamp', 'Swamp'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : /verschiedene Marken/.test(d.prompt) ? answer(s, [1, 2]) : answerDefault(s); }
+  const g = s.objs[find(s, 'Grimdancer')];
+  assert.deepEqual(Object.keys(g.counters).filter(k => g.counters[k] > 0).sort(), ['Deathtouch', 'Lifelink']);
+  assert.ok(hasKw(ch(s, g), 'Lifelink'));
+});
