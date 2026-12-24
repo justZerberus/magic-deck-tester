@@ -5,6 +5,7 @@ import { isPlayerRef, seatOf } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch, hasKw } from '../../state.js';
 import { int } from '../../rng.js';
+import { sharedKeywords } from '../../statics.js';
 
 const COLOR_WORD = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
 /** KW$ with DefinedKW$ ChosenColor/ChosenType: "hexproof from that color", "landwalk of the chosen type". */
@@ -44,8 +45,7 @@ effect('Pump', ['CounterNum', 'NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', '
 });
 effect('PumpAll', ['NumAtt', 'NumDef', 'KW', 'ValidCards', 'Defined', 'Duration', 'AtEOT', 'SharedKeywordsZone', 'SharedRestrictions'], (s, sa, p) => {
   if (p.SharedKeywordsZone && p.KW) { // "gain first strike if a creature you control has first strike; the same for flying, …" (Odric, Lunarch Marshal)
-    const have = s.battlefield.filter(id => !p.SharedRestrictions || valid(s, id, p.SharedRestrictions, sa)).map(id => ch(s, s.objs[id]));
-    const kw = p.KW.split(/\s*&\s*/).filter(k => have.some(c => hasKw(c, k))).join(' & ');
+    const kw = sharedKeywords(s, sa, p, p.KW.split(/\s*&\s*/)).join(' & '); // in that zone (Bleeding Effect: your graveyard)
     if (!kw && !p.NumAtt && !p.NumDef) return;
     p = { ...p, KW: kw || undefined };
   }

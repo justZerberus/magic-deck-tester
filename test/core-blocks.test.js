@@ -13496,3 +13496,12 @@ test('static IgnoreLandWalk (Quagmire): creatures with swampwalk can be blocked 
   assert.equal(blockable([]), false, 'swampwalk');
   assert.equal(blockable(['Quagmire']), true);
 });
+
+test('static SharedKeywordsZone$ Graveyard (Cairn Wanderer): it has each listed keyword a creature card in a graveyard has', () => {
+  const s = table([{ battlefield: ['Cairn Wanderer'], graveyard: ['Serra Angel'] }, { graveyard: ['Grizzly Bears', 'Llanowar Elves'] }], { step: 'main1' });
+  const k = ch(s, s.objs[find(s, 'Cairn Wanderer')]).keywords;
+  assert.ok(k.includes('Flying') && k.includes('Vigilance'), 'Serra Angel: flying, vigilance');
+  assert.ok(!k.includes('Trample') && !k.includes('Haste'));
+  const t = table([{ battlefield: ['Cairn Wanderer'] }, {}], { step: 'main1' });
+  assert.ok(!ch(t, t.objs[find(t, 'Cairn Wanderer')]).keywords.includes('Flying'));
+});

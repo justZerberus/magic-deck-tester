@@ -20,10 +20,17 @@ const words = v => String(v).split(/\s*&\s*|\s*,\s*/).filter(Boolean);
 
 const KEYWORD_COUNTERS = ['Flying', 'First Strike', 'Double Strike', 'Deathtouch', 'Decayed', 'Exalted', 'Haste', 'Hexproof', 'Indestructible', 'Lifelink', 'Menace', 'Reach', 'Shadow', 'Trample', 'Vigilance']; // 122.1b
 /** Evaluate the layer parameters of a static or effect into a modification {AddPower: 2, AddKeyword: […] …}. */
+/** "has flying as long as a card exiled with it has flying; the same is true for …": the listed keywords some card in that zone has. */
+export function sharedKeywords(s, sa, p, list) {
+  const zone = (p.SharedKeywordsZone || 'Battlefield').toLowerCase(), ids = zone === 'battlefield' ? s.battlefield : zone === 'exile' ? s.exile : s.players.flatMap(pl => pl[zone] || []);
+  const have = ids.filter(id => !p.SharedRestrictions || valid(s, id, p.SharedRestrictions, sa)).map(id => ch(s, s.objs[id]));
+  return list.filter(k => have.some(c => hasKw(c, k)));
+}
 export function modOf(s, sa, p) {
   const m = {};
   for (const k of ['AddPower', 'AddToughness', 'SetPower', 'SetToughness']) if (p[k] != null) m[k] = amount(s, sa, p[k]);
   for (const k of ['AddKeyword', 'RemoveKeyword', 'CantHaveKeyword']) if (p[k]) m[k] = p[k].split(/\s*&\s*/);
+  if (p.SharedKeywordsZone && m.AddKeyword) m.AddKeyword = sharedKeywords(s, sa, p, m.AddKeyword); // Cairn Wanderer, Soulflayer
   if (p.KeywordDefined && m.AddKeyword) { // "protection from each mana value among artifacts you control" (Rebbec): the values now, as Protection:Card.cmcEQn
     const cmcs = [...new Set(s.battlefield.filter(id => valid(s, id, p.KeywordDefined, sa)).map(id => ch(s, s.objs[id]).cmc || 0))].sort((a, b) => a - b);
     m.AddKeyword = m.AddKeyword.map(k => (k === 'Protection from EachCMCAmongDefined' ? `Protection:${cmcs.map(n => `Card.cmcEQ${n}`).join(',') || 'Card.cmcEQ-1'}:Protection from mana value ${cmcs.join(', ')}` : k));
@@ -91,7 +98,7 @@ function gainedAbilities(s, sa, p) {
     });
   });
 }
-support(...['GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsAbilitiesOfDefined', 'GainsAbilitiesLimitPerTurn', 'GainsTriggerAbsOf', 'KeywordDefined'].map(k => `static:Continuous.${k}`)); // KeywordDefined: modOf
+support(...['GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsAbilitiesOfDefined', 'GainsAbilitiesLimitPerTurn', 'GainsTriggerAbsOf', 'KeywordDefined', 'SharedKeywordsZone', 'SharedRestrictions'].map(k => `static:Continuous.${k}`)); // KeywordDefined: modOf
 
 const ENCHANTMENT_TYPES = ['Aura', 'Background', 'Cartouche', 'Case', 'Class', 'Curse', 'Plan', 'Role', 'Room', 'Rune', 'Saga', 'Shard', 'Shrine']; // 205.3h
 const ARTIFACT_TYPES = ['Attraction', 'Blood', 'Bobblehead', 'Book', 'Clue', 'Communicator', 'Contraption', 'Equipment', 'Food', 'Fortification', 'Gold', 'Heartwood', 'Incubator', 'Infinity', 'Junk', 'Lander',
