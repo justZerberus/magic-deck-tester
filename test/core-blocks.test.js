@@ -14538,3 +14538,14 @@ test('DigUntil NoMoveFound/NoneFound…/ShuffleCondition: Tunnel Vision; FoundLi
   assert.ok(s.players[0].hand.some(id => ch(s, s.objs[id]).name === 'Hill Giant'), 'mana value 4 > 0 lands: to your hand');
   assert.deepEqual(s.players[0].library.map(id => ch(s, s.objs[id]).name), ['Forest', 'Island'], 'the other revealed card goes to the bottom');
 });
+
+test('ChooseType Type$ Shared: Apex Observatory offers only a card type the two crafting cards share', () => {
+  let s = table([{ battlefield: ['Eye of Ojer Taq', 'Mind Stone', 'Grizzly Bears', ...lands('Wastes', 6)], graveyard: ['Ornithopter'] }, {}], { step: 'main1' });
+  const eye = find(s, 'Eye of Ojer Taq');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === eye));
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) {
+    const d = s.decision?.ask;
+    s = !d ? pass(s) : d.kind === 'choose' && d.options.includes(find(s, 'Grizzly Bears')) ? answer(s, [find(s, 'Grizzly Bears'), s.players[0].graveyard[0]]) : answerDefault(s);
+  }
+  assert.equal(s.objs[find(s, 'Apex Observatory')].chosen?.type, 'Creature', 'Grizzly Bears and Ornithopter share only Creature');
+});

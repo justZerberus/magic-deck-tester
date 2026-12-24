@@ -178,6 +178,7 @@ const COLOR = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' }, COLOR
 const BASIC_TYPES = ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'];
 const TYPE_LISTS = { Creature: creatureTypes, Land: landTypes, Planeswalker: planeswalkerTypes, 'Basic Land': () => BASIC_TYPES, 'Nonbasic Land': () => landTypes().filter(t => !BASIC_TYPES.includes(t)),
   Card: () => ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Instant', 'Kindred', 'Land', 'Planeswalker', 'Sorcery'] };
+TYPE_LISTS.Shared = TYPE_LISTS.Card; // "a card type shared among two exiled cards" (Apex Observatory): TypesFromDefined keeps those at least two have
 
 /** The option most common among the chooser's own cards (Forge AI "MostProminent…"): a sensible default. */
 function prominent(s, seat, opts, of) {
@@ -192,7 +193,8 @@ effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes', 'ETB', 'S
   if (!opts) throw new Error(`Typ-Auswahl nicht unterstützt: ${p.Type}`);
   if (p.InvalidTypes) opts = opts.filter(t => !p.InvalidTypes.split(',').includes(t));
   const host = s.objs[sa.src];
-  if (p.TypesFromDefined) { const all = opts, have = defined(s, sa, p.TypesFromDefined).map(x => obj(s, x)).filter(Boolean).flatMap(o => (o.lki ? o : ch(s, o))).flatMap(c => (c.keywords?.includes('Changeling') ? all : c.subtypes || [])); opts = opts.filter(t => have.includes(t)); } // "one of its creature types"
+  if (p.TypesFromDefined && p.Type?.trim() === 'Shared') { const cs = defined(s, sa, p.TypesFromDefined).map(x => obj(s, x)).filter(Boolean).map(o => (o.lki ? o : ch(s, o))); opts = opts.filter(t => cs.filter(c => c.types?.includes(t)).length >= 2); }
+  else if (p.TypesFromDefined) { const all = opts, have = defined(s, sa, p.TypesFromDefined).map(x => obj(s, x)).filter(Boolean).flatMap(o => (o.lki ? o : ch(s, o))).flatMap(c => (c.keywords?.includes('Changeling') ? all : c.subtypes || [])); opts = opts.filter(t => have.includes(t)); } // "one of its creature types"
   if (p.Note === 'True') opts = opts.filter(t => !(host?.notedTypes || []).includes(t)); // "that hasn't been noted for CARDNAME" (Volo's Journal)
   if (!opts.length) return;
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);

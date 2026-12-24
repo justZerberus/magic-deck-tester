@@ -1515,7 +1515,7 @@ function payable(s, seat, parts, src, spell, skip = []) {
       case 'ExileFromGrave': case 'PutCardToLibFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, me).length < num(x.n) || !totalReachable(s, seat, x, me)) return false; break;
       case 'PutCardToLibFromHand': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'PutCardToLibFromBattlefield': if (!x.self || o?.zone !== 'battlefield') return false; break; // "put this on the bottom of its owner's library" (Timestream Navigator)
-      case 'ExileCtrlOrGrave': case 'ExileFromStack': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
+      case 'ExileCtrlOrGrave': case 'ExileFromStack': { const c = costChoices(s, seat, x, me); if (c.length < num(x.n) || (x.valid?.includes('withSharedCardType') && !c.some((a, i) => c.some((b, j) => j > i && sharesType(s, [a, b]))))) return false; break; } // shortcut: a shared pair is enough, also for more than two
       case 'ExileAnyGrave': case 'ExiledMoveToGrave': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'ExileSameGrave': if (!sameGraves(s, costChoices(s, seat, x, me), num(x.n)).length) return false; break;
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
@@ -1571,7 +1571,7 @@ function totalReachable(s, seat, x, src) { // shortcut: EQX is checked once X is
 }
 function costChoices(s, seat, x, src) {
   const sa = { ctrl: seat, src, svars: {}, remembered: [], trig: x.trig };
-  const v = x.valid.replace(/;/g, ',').replace('+WithDifferentNames', '').replace(/\+withTotal\w+/, ''); // group conditions: distinctNames, totalCmc
+  const v = x.valid.replace(/;/g, ',').replace('+WithDifferentNames', '').replace('+withSharedCardType', '').replace(/\+withTotal\w+/, ''); // group conditions: distinctNames, sharesType, totalCmc
   if (x.kind === 'GainControl') return s.battlefield.filter(id => valid(s, id, v, sa));
   if (x.kind === 'Discard') return s.players[seat].hand.filter(id => x.valid === 'Hand' || x.valid === 'Random' || valid(s, id, v, sa));
   if (x.kind === 'ExileFromHand' || x.kind === 'Reveal' || x.kind === 'PutCardToLibFromHand') return s.players[seat].hand.filter(id => valid(s, id, v.replace('+cmcEQX', ''), sa)); // the Shoals: X is announced later (announce() puts in the value)
@@ -1591,6 +1591,8 @@ function costChoices(s, seat, x, src) {
 
 /** "Sacrifice three artifact tokens with different names" (Transmutation Font): ids that keep one per name, or null without the condition. */
 support('valid:WithDifferentNames');
+/** "two that share a card type" (Eye of Ojer Taq's craft): every chosen card shares one card type. */
+const sharesType = (s, ids) => !ids.length || ch(s, s.objs[ids[0]]).types.some(t => ids.every(id => ch(s, s.objs[id]).types.includes(t)));
 const distinctNames = (s, x, ids) => (x.valid?.includes('WithDifferentNames') ? ids.filter((id, i) => ids.findIndex(o => ch(s, s.objs[o]).name === ch(s, s.objs[id]).name) === i) : null);
 
 /** RemoveAnyCounter: kinds of counters on a permanent that qualify ("Any": every kind), and the permanents that have them. */
@@ -1714,7 +1716,8 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = 
             ids = ask(s, { seat, kind: 'choose', prompt: `${label}: ${COST_WORD[part.kind]} (${part.desc || part.valid})`, options: opts, min: n, max: n, default: opts.filter(id => s.objs[id].owner === from).slice(0, n),
               validate: v => (new Set(v.map(id => s.objs[id].owner)).size > 1 ? 'Alle aus demselben Friedhof' : null) });
           } else ids = ask(s, { seat, kind: 'choose', prompt: `${label}: ${COST_WORD[part.kind]} (${part.desc || part.valid})`, options: opts, min: n, max: n, default: cheapest(s, one ?? opts, n),
-            ...(one && { validate: v => (distinctNames(s, part, v).length < v.length ? 'Die Karten brauchen verschiedene Namen' : null) }) });
+            ...(one && { validate: v => (distinctNames(s, part, v).length < v.length ? 'Die Karten brauchen verschiedene Namen' : null) }),
+            ...(part.valid?.includes('withSharedCardType') && { default: (opts.flatMap((a, i) => opts.filter((b, j) => j > i && sharesType(s, [a, b])).map(b => [a, b]))[0] || opts).slice(0, n), validate: v => (sharesType(s, v) ? null : 'Die Karten brauchen einen gemeinsamen Kartentyp') }) });
         }
         for (const id of ids) {
           if (part.kind === 'Sac') { sacrifice(s, id); if (sa) (sa.sacrificed ||= []).push(id); } // old id stays readable via LKI

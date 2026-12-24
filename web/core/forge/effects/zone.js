@@ -52,7 +52,7 @@ function moveAll(s, sa, p, ids) {
   const tf = p.Transformed === 'True' && dest === 'battlefield';
   for (const id of ids) {
     if (tf && def(s.objs[id]?.def)?.mode !== 'DoubleFaced') continue; // 712.11a: a card that isn't double-faced stays where it is
-    const old = s.objs[id]?.zone, n = move(s, id, dest, { ...moveOpts(s, sa, p), pos, face: tf ? 1 : undefined });
+    const old = s.objs[id]?.zone, n = move(s, id, dest, { ...moveOpts(s, sa, p), pos, face: tf ? 1 : undefined, ...(p.Craft && { materials: sa.exiled || [] }) });
     if (n) { out.push(n.id); from.push(old); if (p.RememberLKI) sa.remembered.push(id); } // the card as it last was (LKI)
     if (n && p.Craft) for (const e of sa.exiled || []) { const m = s.objs[current(s, e)]; if (m && m.zone === 'exile' && m.id !== n.id) m.exiledWith = n.id; } // 702.167c: the materials it was crafted with
     const imp = s.objs[sa.src]?.imprinted; if (n && imp?.includes(id)) imp[imp.indexOf(id)] = n.id; // Forge keeps a card's identity across zones: the imprint follows it
