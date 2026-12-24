@@ -13891,3 +13891,15 @@ test('valid NotedFor<word> (Wheel of Potential): only the players who chose it e
   assert.deepEqual(names(0), ['Forest', 'Forest', 'Forest'], 'exiled two Islands, drew three');
   assert.deepEqual(names(1), ['Plains'], 'kept their hand');
 });
+
+test('trigger PhaseOutAll (The War Doctor): other permanents phasing out at once give one time counter; a card exiled gives one', async () => {
+  const { phaseOut } = await import('../web/core/zones.js');
+  let s = table([{ battlefield: ['The War Doctor', 'Grizzly Bears', 'Hill Giant'] }, { hand: ['Shock'] }], { step: 'main1' });
+  const wd = find(s, 'The War Doctor');
+  phaseOut(s, find(s, 'Grizzly Bears')); phaseOut(s, find(s, 'Hill Giant'));
+  s = drain(s);
+  assert.equal(s.objs[wd].counters?.TIME, 1, 'two at once: one counter');
+  move(s, find(s, 'Shock'), 'exile');
+  s = drain(s);
+  assert.equal(s.objs[wd].counters.TIME, 2, 'a card put into exile');
+});

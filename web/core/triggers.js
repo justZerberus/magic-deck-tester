@@ -257,6 +257,7 @@ mode('LifeLostAll', ['ValidPlayer', 'ValidAmountEach'], 'LifeLostAll', (s, t, ev
 mode('CounterTypeAddedAll', ['ValidObject', 'FirstTime'], 'CounterTypeAddedAll', (s, t, ev, ctx) => (!isPlayerRef(ev.card) && v(s, ev.card, t.ValidObject, ctx) && (!t.FirstTime || ev.first) ? { Object: [ev.card], Card: [ev.card], Amount: ev.amount } : null));
 mode('BecomeMonarch', ['ValidPlayer', 'BeginTurn'], 'BecomeMonarch', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (t.BeginTurn !== 'You' || s.turn.monarchAtStart === ctx.ctrl) ? { Player: [playerRef(ev.player)] } : null)); // BeginTurn$ You: "if you were the monarch as the turn began" (Knights of the Black Rose)
 mode('Forage', ['ValidPlayer'], 'Forage', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null)); // 701.61
+mode('PhaseOutAll', ['ValidCards'], 'PhaseOutAll', (s, t, ev, ctx) => { const hit = ev.cards.filter(c => v(s, c, t.ValidCards, ctx)); return hit.length ? { Cards: hit } : null; }); // 702.26, once for all at a time
 mode('PhaseIn', ['ValidCard'], 'PhaseIn', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null)); // 702.26
 // shortcut: a Static$ ForReveal trigger ("reveal it as you draw it", Inquisitor Eisenhorn) runs after the effect that drew; a card that effect already discarded may be missed. Upgrade: run it inside draw()
 mode('Drawn', ['ValidCard', 'ValidPlayer', 'Number', 'FirstCardInDrawStep', 'ForReveal'], 'Drawn', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.Number || +t.Number === ev.number)
@@ -500,6 +501,7 @@ function collectNow(s) {
   const of = type => events.filter(e => e.type === type); // more "one or more …" batches (same batch shortcut)
   if (of('TokenCreated').length) events.push({ type: 'TokenCreatedOnce', cards: of('TokenCreated').map(e => e.card) });
   if (of('Taps').length) events.push({ type: 'TapAll', cards: of('Taps').map(e => e.card) });
+  if (of('PhaseOut').length) events.push({ type: 'PhaseOutAll', cards: of('PhaseOut').map(e => e.card) });
   for (const e of events.filter(x => x.type === 'SpellCast' || x.type === 'AbilityCast')) events.push({ ...e, type: 'SpellAbilityCast' });
   for (const step of new Set(of('Untaps').map(e => e.step))) events.push({ type: 'UntapAll', step, cards: of('Untaps').filter(e => e.step === step).map(e => e.card) });
   if (of('Sacrificed').length) events.push({ type: 'SacrificedOnce', sacs: of('Sacrificed') });

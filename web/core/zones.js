@@ -67,6 +67,7 @@ export function phaseOut(s, id, indirect = false) {
   unlink(s, o); // removed from combat (506.4)
   Object.assign(o, { zone: 'phased', phasedBy: o.ctrl, indirect });
   (s.phased ||= []).push(id);
+  s.events.push({ type: 'PhaseOut', card: id }); // "whenever one or more other permanents phase out" (The War Doctor)
   for (const a of Object.values(s.objs)) if (a.attachedTo === id && a.zone === 'battlefield') phaseOut(s, a.id, true);
 }
 /** 502.1: what phased out under the active player's control phases in, with what phased out indirectly along with it. */
