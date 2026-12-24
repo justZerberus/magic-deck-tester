@@ -14608,3 +14608,15 @@ test('static CanBlockIfShadow: Heartwood Dryad can block a creature with shadow,
   assert.ok(canBlock(s, s.objs[find(s, 'Heartwood Dryad')], ds));
   assert.ok(!canBlock(s, s.objs[find(s, 'Grizzly Bears')], ds));
 });
+
+test('static MustTarget: with an opponent’s Standard Bearer out, your Lightning Bolt must target the Flagbearer', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Mountain'] }, { battlefield: ['Standard Bearer', 'Hill Giant'] }], { step: 'main1' });
+  const sb = find(s, 'Standard Bearer'), hg = find(s, 'Hill Giant');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  while (s.decision && !s.decision.ask.target) s = answerDefault(s);
+  assert.deepEqual(s.decision.ask.default, [sb]);
+  assert.throws(() => answer(s, [hg]), /Fahnenträger/);
+  s = answer(s, [sb]);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Standard Bearer', 'graveyard'));
+});

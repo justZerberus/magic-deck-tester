@@ -189,7 +189,7 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
     const old = keep?.[key]?.filter(r => free.some(o => String(o) === String(r)));
     const ctrls = v => v.map(r => (isPlayerRef(r) ? seatOf(r) : s.objs[r]?.zone === 'battlefield' ? s.objs[r].ctrl : s.objs[r]?.owner)); // "controlled by / in the graveyard of the same / different players"
     const cmcs = v => v.map(r => (isPlayerRef(r) ? null : ch(s, s.objs[r]).cmc)); // "each with a different mana value" (Agadeem's Awakening)
-    const together = v => (p.TargetsWithSameController && new Set(ctrls(v)).size > 1 ? 'Die Ziele müssen denselben Beherrscher haben'
+    const apart = v => (p.TargetsWithSameController && new Set(ctrls(v)).size > 1 ? 'Die Ziele müssen denselben Beherrscher haben'
       : (p.TargetsWithDifferentControllers || p.TargetsForEachPlayer) && new Set(ctrls(v)).size < v.length ? 'Die Ziele müssen verschiedene Beherrscher haben'
         : p.TargetsWithDifferentCMC && new Set(cmcs(v)).size < v.length ? 'Die Ziele brauchen verschiedene Manawerte'
         : p.TargetsWithDifferentNames && new Set(v.map(r => ch(s, s.objs[r]).name)).size < v.length ? 'Die Ziele brauchen verschiedene Namen' // Behold the Sinister Six!
@@ -198,7 +198,11 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
           : p.TargetsWithSameCardType && v.length > 1 && !CARD_TYPES.some(t => v.every(r => ch(s, s.objs[r]).types.includes(t))) ? 'Die Ziele müssen einen Kartentyp gemeinsam haben' // "that share a permanent type" (Shifting Loyalties)
             : p.MaxTotalTargetCMC != null && cmcs(v).reduce((n, k) => n + (k || 0), 0) > amount(s, sa, p.MaxTotalTargetCMC) ? `Zusammen höchstens Manawert ${amount(s, sa, p.MaxTotalTargetCMC)}`
             : p.MaxTotalTargetPower != null && v.reduce((n, r) => n + (ch(s, s.objs[r]).p || 0), 0) > amount(s, sa, p.MaxTotalTargetPower) ? `Zusammen höchstens Stärke ${amount(s, sa, p.MaxTotalTargetPower)}` : null); // "with total mana value X or less", "total power 10 or less" (Nethroi)
+    // "an opponent must choose at least one Flagbearer as a target if able" (Standard Bearer); shortcut: required in the first target slot that can take one, ValidSA$ read as "spells and activated abilities of an opponent"
+    const flags = sa.trig || Object.values(sa.targets).flat().some(r => flagOf(s, sa, r)) ? [] : free.filter(r => flagOf(s, sa, r));
+    const together = v => (flags.length && !v.some(r => flags.includes(r)) ? 'Mindestens ein Fahnenträger muss Ziel sein' : apart(v));
     const fit = v => { // a valid default: as many targets as v, filled up from the other options
+      if (flags.length && !v.some(r => flags.includes(r))) v = [flags[0], ...v.slice(0, Math.max(0, v.length - 1))];
       if (!together(v)) return v;
       const out = [];
       for (const r of [...v, ...free]) if (out.length < v.length && !out.includes(r) && !together([...out, r])) out.push(r);
@@ -220,6 +224,10 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
     s.events.push({ type: 'BecomesTarget', target: r, source: sa.src, sa: sa.id, spell, first: !before.length, valiant: !before.includes(sa.ctrl) }); // 115.10, ward
   }
 }
+
+/** Is r a Flagbearer that a MustTarget static of an opponent of sa's controller points to? */
+const flagOf = (s, sa, r) => !isPlayerRef(r) && s.objs[r]?.zone === 'battlefield' && activeStatics(s, 'MustTarget').some(({ st, sa: own }) => own.ctrl !== sa.ctrl && valid(s, r, st.ValidTarget, own));
+support('static:MustTarget', 'static:MustTarget.ValidSA', 'static:MustTarget.ValidTarget', 'static:MustTarget.ValidZone');
 
 /** Do these objects share a creature type (changelings have all of them, 702.73a)? */
 const CARD_TYPES = ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Kindred', 'Land', 'Planeswalker', 'Instant', 'Sorcery'];
