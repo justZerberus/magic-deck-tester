@@ -14703,3 +14703,12 @@ test('trigger BecomesTargetOnce ValidCause: Psychic Battle lets the higher revea
   s = run('Hill Giant', 'Forest');
   assert.ok(find(s, 'Grizzly Bears', 'graveyard'), 'you revealed more: the target stays');
 });
+
+test('valid activated (Cut Short): a planeswalker whose loyalty ability was activated this turn; count HasPropertycontrolsArtifact (Journey On)', () => {
+  let s = table([{ hand: ['Cut Short'], battlefield: ['Plains', 'Plains', 'Plains'] }, { battlefield: ['Ajani Goldmane', 'Ornithopter'] }, { battlefield: ['Forest'] }], { active: 1, step: 'main1' });
+  const ajani = find(s, 'Ajani Goldmane'), sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {} };
+  assert.ok(!valid(s, ajani, 'Planeswalker.activated', sa));
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'activate' && a.id === ajani && /gain 2 life/.test(a.label)));
+  assert.ok(valid(s, ajani, 'Planeswalker.activated', sa));
+  assert.equal(amount(s, sa, 'PlayerCountOpponents$HasPropertycontrolsArtifact/Plus.1'), 2, 'one opponent controls an artifact');
+});
