@@ -14800,3 +14800,16 @@ test('Effect Execute$ (ignored as in Forge): Kumano Faces Kakkazan chapter II gi
   assert.equal(s.objs[find(s, 'Grizzly Bears')].counters?.P1P1, 1);
   assert.ok(!s.log.some(l => /Nicht automatisch/.test(l)));
 });
+
+test('trigger GiveGift (702.174c): Jolly Gerbils draws when a gift spell resolves and when a permanent’s gift trigger resolves', () => {
+  let s = table([{ hand: ['Crumb and Get It', 'Scrapshooter'], battlefield: ['Jolly Gerbils', 'Plains', ...lands('Forest', 3)], library: ['Island', 'Island', 'Island'] }, { library: ['Swamp', 'Swamp'] }], { step: 'main1' });
+  const play = (name, promise) => {
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes(name)));
+    for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : /Geschenk versprechen/.test(d.prompt) ? answer(s, [promise ? 1 : 0]) : answerDefault(s); }
+  };
+  play('Crumb and Get It', true);
+  assert.equal(s.players[0].hand.length, 2, 'Scrapshooter and the card drawn');
+  play('Scrapshooter', true);
+  assert.equal(s.players[0].hand.length, 2, 'Crumb’s card plus one more from Scrapshooter’s gift');
+  assert.equal(s.players[1].hand.length, 1, 'the opponent drew the gift card');
+});
