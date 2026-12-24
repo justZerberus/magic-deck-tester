@@ -11626,3 +11626,11 @@ test('small forms: ExileFromGrave<2/card> (Psychatog), Pump ValidCard$ Card.Self
   s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === mare)));
   assert.equal(ch(s, s.objs[mare]).p, 4, 'Lightning Mare 3/1 gets +1/+0');
 });
+
+test('ChooseCard EachBasicType (Global Ruin): each player keeps one land of each basic type, sacrifices the rest', () => {
+  let s = table([{ battlefield: [...lands('Plains', 5), 'Island', 'Island'], hand: ['Global Ruin'] }, { battlefield: ['Forest', 'Forest', 'Mountain'] }], { step: 'main1' });
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')));
+  const left = seat => s.battlefield.filter(id => s.objs[id].ctrl === seat).map(id => ch(s, s.objs[id]).name).sort();
+  assert.deepEqual(left(0), ['Island', 'Plains']);
+  assert.deepEqual(left(1), ['Forest', 'Mountain']);
+});

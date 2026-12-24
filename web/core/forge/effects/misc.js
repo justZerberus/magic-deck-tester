@@ -217,7 +217,7 @@ effect('ChoosePlayer', ['Secretly', 'ChooseSubAbility', 'CantChooseSubAbility', 
 });
 
 const ZONE = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
-effect('ChooseCard', ['Secretly', 'ControlAndNot', 'Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen', 'DefinedCards', 'ForgetChosen', 'WithTotalPower', 'WithDifferentPowers', 'StartingWith', 'Optional'], (s, sa, p) => {
+effect('ChooseCard', ['EachBasicType', 'Secretly', 'ControlAndNot', 'Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen', 'DefinedCards', 'ForgetChosen', 'WithTotalPower', 'WithDifferentPowers', 'StartingWith', 'Optional'], (s, sa, p) => {
   const zones = (p.ChoiceZone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
   const all = (p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r) && s.objs[r]) // "choose one of them"
     : zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z]))).filter(id => !p.Choices || valid(s, id, p.Choices, sa));
@@ -235,13 +235,14 @@ effect('ChooseCard', ['Secretly', 'ControlAndNot', 'Defined', 'Choices', 'Choice
     const opts = all.filter(id => !ctl || ctl.includes(s.objs[id].ctrl ?? s.objs[id].owner)), max = Math.min(n, opts.length);
     if (!max) continue;
     let pick;
-    if (p.ChooseEach) { // "a permanent of each permanent type": one choice per type, one permanent may count for several (Liliana, Dreadhorde General)
-      const kinds = p.ChooseEach.split('&').map(k => k.trim());
+    const each = p.EachBasicType === 'True' ? 'Card.Plains & Card.Island & Card.Swamp & Card.Mountain & Card.Forest' : p.ChooseEach; // "a land of each basic land type" (Global Ruin)
+    if (each) { // "a permanent of each permanent type": one choice per type, one permanent may count for several (Liliana, Dreadhorde General)
+      const kinds = each.split('&').map(k => k.trim());
       if (kinds.includes('Party')) throw new Error('ChooseEach Party nicht unterstützt');
       pick = [];
       for (const k of kinds) {
         const of = opts.filter(id => valid(s, id, k, sa));
-        if (of.length) pick.push(...ask(s, { seat, kind: 'choose', prompt: `${p.ChoiceTitle || 'Wähle'}: ${k}`, options: of, min: 1, max: 1, default: of.slice(0, 1) }));
+        if (of.length) pick.push(...ask(s, { seat, kind: 'choose', prompt: `${p.ChoiceTitle || 'Wähle'}: ${k.replace(/^Card\./, '')}`, options: of, min: 1, max: 1, default: of.slice(0, 1) }));
       }
       pick = [...new Set(pick)];
     }
