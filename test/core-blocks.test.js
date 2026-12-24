@@ -12978,3 +12978,40 @@ test('StoreSVar AdditiveForEach, count PlayerCountRemembered$SVarAmount (Plague 
   assert.deepEqual(s.players.map(p => p.life), [36, 38]);
   assert.deepEqual([0, 1].map(seat => s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === seat).length), [4, 2]);
 });
+
+test('defined BottomOfLibrary (Grenzo, Dungeon Warden): mill the bottom card; a creature with power up to Grenzo’s enters', () => {
+  let s = table([{ battlefield: ['Grenzo, Dungeon Warden', ...lands('Mountain', 2)], library: ['Forest', 'Craw Wurm', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Grenzo, Dungeon Warden')].counters = { P1P1: 2 };
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Grenzo, Dungeon Warden')));
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Grizzly Bears', 'battlefield'));
+  assert.equal(s.players[0].library.length, 2);
+});
+
+test('cond Foretold (Poison the Cup): scry 2 only when cast foretold', () => {
+  const go = foretell => {
+    let s = table([{ hand: ['Poison the Cup'], battlefield: lands('Swamp', 3), library: lands('Forest', 3) }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+    let id = find(s, 'Poison the Cup');
+    if (foretell) { const o = move(s, id, 'exile', { faceDown: '@facedown' }); o.foretold = s.turn.n - 1; id = o.id; }
+    s = act(s, 0, foretell ? legalActions(s, 0).find(a => a.type === 'cast' && a.id === id && a.alt === 'Foretell') : { type: 'cast', id });
+    let scry = false;
+    for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) {
+      const q = s.decision?.ask;
+      if (q && /^Hellsicht/.test(q.prompt)) scry = true;
+      s = !q ? pass(s) : /target|Ziel/.test(q.prompt) ? answer(s, [find(s, 'Hill Giant')]) : answerDefault(s);
+    }
+    assert.ok(find(s, 'Hill Giant', 'graveyard'));
+    return scry;
+  };
+  assert.equal(go(true), true);
+  assert.equal(go(false), false);
+});
+
+test('count LifeStartedThisTurnWith (Sengir, the Dark Baron): gain the life the losing player had as the turn began', () => {
+  let s = table([{ battlefield: ['Sengir, the Dark Baron'] }, {}, {}], { step: 'main1' });
+  s.players[1].lifeAtTurn = 7;
+  s.players[1].life = 0;
+  for (let i = 0; i < 6 && (s.decision || s.stack.length || !s.players[1].lost); i++) s = s.decision ? answerDefault(s) : pass(s);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].life, 47);
+});

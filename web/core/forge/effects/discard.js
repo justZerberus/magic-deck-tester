@@ -9,7 +9,7 @@ import { hooks as zoneHooks } from '../../zones.js';
 
 const cheapest = (s, ids, n) => [...ids].sort((a, b) => ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc).slice(0, n);
 
-effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDiscarded', 'AnyNumber', 'Optional', 'UnlessType', 'RememberDiscardingPlayers', 'RevealNumber', 'DefinedCards'], (s, sa, p) => {
+effect('Discard', ['Mandatory', 'Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDiscarded', 'AnyNumber', 'Optional', 'UnlessType', 'RememberDiscardingPlayers', 'RevealNumber', 'DefinedCards'], (s, sa, p) => {
   const mode = p.Mode || 'TgtChoose';
   if (mode === 'Defined') { // "discard that card": the defined cards still in a hand
     const ids = defined(s, sa, p.DefinedCards || 'Self').filter(r => s.objs[r]?.zone === 'hand');

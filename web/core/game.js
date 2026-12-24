@@ -284,6 +284,7 @@ function beginTurn(s) {
   } else { t.first = t.active; t.round = 1; }
   t.n++;
   s.players[t.active].lastTurn = t.n;
+  for (const p of s.players) p.lifeAtTurn = p.life; // "that player's life total as the turn began" (Sengir, the Dark Baron)
   s.players[t.active].turns = (s.players[t.active].turns || 0) + 1; // Count$YourTurns
   endEffects(s, `next:${t.active}`); // 611.2b "until your next turn"
   s.players[t.active].landsPlayed = 0;
