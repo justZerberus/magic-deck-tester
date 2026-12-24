@@ -488,7 +488,7 @@ export const extraCosts = (s, seat, id, { spell, params = {}, targets }) =>
     }).filter(c => c && !/<0[/>]/.test(c));
 
 function costApplies(s, seat, id, st, sa, spell, params, targets) {
-  const forSpells = st.ValidSpell ? /^Spell/.test(st.ValidSpell) : !st.Type || st.Type === 'Spell', vs = st.ValidSpell;
+  const forSpells = st.ValidSpell ? /^Spell/.test(st.ValidSpell) : !st.Type || st.Type === 'Spell', vs = st.Type === 'Foretell' ? 'Static.Foretelling' : st.ValidSpell; // Type$ Foretell: the foretell special action (Ranar)
   if (spell !== forSpells) return false;
   if (vs === 'Spell.isCastFaceDown' && !s.objs[id]?.hidden && !castFaceDown(id)) return false; // "face-down creature spells you cast" (Dream Chisel)
   if ((params.Static || vs?.startsWith('Static.')) && vs !== `Static.${params.Static}`) return false; // special actions: "plotting cards costs {2} less", "unlock costs"
@@ -496,6 +496,7 @@ function costApplies(s, seat, id, st, sa, spell, params, targets) {
   try {
     if (!who(s, seat, sa, st.Activator)) return false;
     if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) return false;
+    if (st.FirstForetell === 'True' && s.players[seat].foretoldTurn === s.turn.n) return false; // "the first card you foretell each turn"
     if (st.OnlyFirstSpell === 'True' && (thisTurn(s).cast || []).some(c => c !== id && obj(s, c)?.ctrl === seat && (!st.ValidCard || valid(s, c, st.ValidCard, sa)))) return false; // "the first creature spell you cast each turn"
     if (st.AffectedZone && s.objs[id]?.zone !== st.AffectedZone.toLowerCase()) return false; // "activated abilities of creatures you control" (on the battlefield)
     if (st.ValidTarget && (targets || st.Cost) && !(targets || []).some(t => valid(s, t, st.ValidTarget, sa))) return false; // extra costs need a matching target
@@ -504,7 +505,7 @@ function costApplies(s, seat, id, st, sa, spell, params, targets) {
   } catch { return false; } // unsupported part: no change
 }
 support('static:CantRegenerate', 'static:CantRegenerate.ValidCard'); // checked in ops.js destroy
-support('static:ReduceCost.Relative', 'static:ReduceCost.OnlyFirstSpell', 'static:RaiseCost.Cost', 'static:RaiseCost.Relative', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone', 'static:RaiseCost.AffectedZone');
+support('static:ReduceCost.FirstForetell', 'static:ReduceCost.Type', 'static:ReduceCost.Relative', 'static:ReduceCost.OnlyFirstSpell', 'static:RaiseCost.Cost', 'static:RaiseCost.Relative', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone', 'static:RaiseCost.AffectedZone');
 
 /** 601.3e, 702.8: "you may cast … as though it had flash". */
 const flashStatics = (s, seat, id) => statics(s, 'CastWithFlash', id).filter(({ st, sa }) => who(s, seat, sa, st.Caster) && (!st.ValidCard || valid(s, id, st.ValidCard, sa))

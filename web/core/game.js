@@ -1191,6 +1191,7 @@ function exileAction(s, seat, a) {
   if (!x || x.kind !== a.type) throw new Illegal('Das geht mit dieser Karte jetzt nicht.');
   payCost(s, seat, specialCost(s, seat, o, x), { src: null, x: 0, label: def(o.def).name, sa: null });
   const n = move(s, o.id, 'exile', x.kind === 'foretell' ? { faceDown: '@facedown' } : {});
+  if (x.kind === 'foretell') s.players[seat].foretoldTurn = s.turn.n; // "the first card you foretell each turn" (Ranar)
   if (n) { n[x.kind === 'foretell' ? 'foretold' : 'plotted'] = s.turn.n; s.events.push({ type: x.kind === 'foretell' ? 'Foretell' : 'BecomesPlotted', card: n.id, player: seat }); }
   s.turn.passes = 0;
 }

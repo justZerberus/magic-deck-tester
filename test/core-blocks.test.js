@@ -13238,3 +13238,13 @@ test('replacement Draw FirstExtraCardDrawnThisTurn$ (Reed Richards): the first c
   draw(s, 0, 1);
   assert.equal(s.players[0].hand.length, 7, 'only the first time each turn');
 });
+
+test('ReduceCost Type$ Foretell FirstForetell$ (Ranar the Ever-Watchful): the first card you foretell each turn costs {0}', () => {
+  let s = table([{ battlefield: ['Ranar the Ever-Watchful'], hand: ['Saw It Coming', 'Demon Bolt'] }, {}], { step: 'main1' });
+  const f = legalActions(s, 0).find(a => a.type === 'foretell');
+  assert.ok(f, 'offered without lands');
+  s = drain(act(s, 0, f));
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'foretell'), 'the second one costs {2} again');
+  const t = table([{ hand: ['Saw It Coming'] }, {}], { step: 'main1' });
+  assert.ok(!legalActions(t, 0).some(a => a.type === 'foretell'), 'not without Ranar');
+});
