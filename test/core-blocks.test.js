@@ -12311,3 +12311,16 @@ test('ChooseColor TwoColors$, AnyChosenColor, HasNumChosenColors (Tablet of the 
   for (let i = 0; i < 4 && s.stack.length > 1; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[0].life, life + 2);
 });
+
+test('DealDamage DividerOnResolution$ (Master of the Wild Hunt): wolves hit the target, its controller divides its power among them', () => {
+  let s = table([{ battlefield: ['Master of the Wild Hunt'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  s.objs[find(s, 'Master of the Wild Hunt')].sick = false;
+  createToken(s, '@g_2_2_wolf', 0);
+  createToken(s, '@g_2_2_wolf', 0);
+  const wolves = s.battlefield.filter(id => s.objs[id].token);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Master of the Wild Hunt')));
+  if (s.decision?.ask.kind === 'target') s = answer(s, [find(s, 'Hill Giant')]);
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = !s.decision ? pass(s) : answer(s, s.decision.ask.kind === 'number' ? 2 : s.decision.ask.default);
+  assert.equal(s.objs[find(s, 'Hill Giant', 'graveyard')]?.zone, 'graveyard', '2 + 2 damage');
+  assert.deepEqual(wolves.map(id => s.objs[id] ? s.objs[id].damage : 'dead'), ['dead', 1], 'Hill Giant: 2 to the first wolf, 1 to the second');
+});

@@ -1,17 +1,18 @@
 // DealDamage (120), DamageAll.
 import { effect, affected, share, allValid } from '../ability.js';
 import { amount, valid, defined } from '../eval.js';
-import { dealDamages, playerRef, isPlayerRef } from '../../ops.js';
+import { dealDamages, playerRef, isPlayerRef, seatOf } from '../../ops.js';
 import { living, ch, is, hasKw } from '../../state.js';
 import { obj, current } from '../../zones.js';
 import { ask } from '../../ask.js';
 
-effect('DealDamage', ['CardChoices', 'PlayerChoices', 'NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DivideEvenly', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition', 'RememberAmount', 'NoPrevention', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => {
+effect('DealDamage', ['DividerOnResolution', 'CardChoices', 'PlayerChoices', 'NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DivideEvenly', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition', 'RememberAmount', 'NoPrevention', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => {
   const n = amount(s, sa, p.NumDmg);
   const src = p.DamageSource ? defined(s, sa, p.DamageSource)[0] : sa.src;
   const opts = p.CardChoices || p.PlayerChoices ? [...(p.CardChoices ? s.battlefield.filter(id => valid(s, id, p.CardChoices, sa)) : []), ...(p.PlayerChoices ? living(s).map(playerRef).filter(r => valid(s, r, p.PlayerChoices, sa)) : [])] : null;
   const chosen = opts && (opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Wem Schaden zufügen?', options: opts, min: 1, max: 1, default: [opts.find(r => isPlayerRef(r) && r !== playerRef(sa.ctrl)) ?? opts[0]] }) : []); // "to a creature or player of your choice": chosen, not targeted (Comet)
-  const list = excess(s, sa, p, (chosen ?? affected(s, sa, p)).map(target => ({ src, target, n: share(sa, p, target, n), ...(p.NoPrevention === 'True' && { noPrevent: true }) }))); // "this damage can't be prevented"
+  const split = p.DividerOnResolution && divideNow(s, sa, p, affected(s, sa, p), n);
+  const list = excess(s, sa, p, (chosen ?? affected(s, sa, p)).map(target => ({ src, target, n: split ? split.get(target) : share(sa, p, target, n), ...(p.NoPrevention === 'True' && { noPrevent: true }) })).filter(d => !split || d.n > 0)); // "this damage can't be prevented"
   if (p.DamageMap) sa.damageMap ||= []; // dealt together by DamageResolve (120.3)
   if (sa.damageMap) { sa.damageMap.push(...list); return; } // RepeatEach DamageMap$: dealt together afterwards
   const dealt = dealNoting(s, sa, p, list); // 120.3: at once
@@ -19,6 +20,18 @@ effect('DealDamage', ['CardChoices', 'PlayerChoices', 'NumDmg', 'Defined', 'Dama
   if (p.RememberAmount === 'True') sa.rememberedNumber = (sa.rememberedNumber ?? 0) + sa.lastAmount; // "you gain life equal to the damage dealt this way"
   afterDamage(s, sa, p, list, dealt);
 });
+
+/** "divided as its controller chooses among any number of those Wolves" (Master of the Wild Hunt): that player splits n at resolution. */
+function divideNow(s, sa, p, targets, n) {
+  const seat = defined(s, sa, p.DividerOnResolution).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl, out = new Map();
+  let left = n;
+  targets.forEach((t, i) => {
+    const k = i === targets.length - 1 ? left : ask(s, { seat, kind: 'number', prompt: `Schaden für ${isPlayerRef(t) ? s.players[seatOf(t)].name : ch(s, obj(s, t)).name} (noch ${left})`, min: 0, max: left, default: left });
+    out.set(t, k);
+    left -= k;
+  });
+  return out;
+}
 
 /** Deal the damage at once; ExcessSVar$ notes the excess damage dealt to creatures (120.10: "if … is dealt excess damage this way"). */
 function dealNoting(s, sa, p, list) {
