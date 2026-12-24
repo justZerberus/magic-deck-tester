@@ -98,7 +98,7 @@ function moveAll(s, sa, p, ids) {
 effect('ChangeZone', ['LockInText', 'RandomOrder', 'Foretold', 'SameNameAsEach', 'Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'ExiledWithEffectSource', 'NoReveal', 'Reveal', 'Imprint',
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'AlreadyRevealed', 'SelectPrompt', 'StaticEffect', 'StaticEffectCheckSVar', 'StaticEffectSVarCompare', 'WithCountersType', 'WithCountersAmount', 'LeaveBattlefield', 'Duration', 'Transformed',
-  'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames', 'DifferentCMC', 'DifferentPower', 'Exactly',
+  'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames', 'DifferentCMC', 'DifferentPower', 'Exactly', 'WithTotalCardTypes',
   'ForgetOtherRemembered', 'AttachedTo', 'AttachedToPlayer', 'Attacking', 'ExileFaceDown', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'TargetsWithDefinedController', 'NoShuffle', 'WithMayLook', 'ThisDefinedAndTgts', 'WithTotalCMC', 'DestAltSVar', 'DestAltSVarCompare', 'Unimprint', 'ImprintLast', 'ChooseFromDefined',
   'NumCards', 'ChoiceZone', 'Amount'], (s, sa, p) => { // ImprintLast (merged cards), NumCards, ChoiceZone, Amount: Forge ignores them here
   // shortcut: OriginAlternative zones are always searched together with Origin (Forge asks first), fine for "library and/or graveyard"
@@ -141,6 +141,9 @@ effect('ChangeZone', ['LockInText', 'RandomOrder', 'Foretold', 'SameNameAsEach',
     const names = v => new Set(v.map(id => key(ch(s, s.objs[id])))).size === v.length;
     const cap = p.WithTotalCMC ? amount(s, sa, p.WithTotalCMC) : false, mv = v => v.reduce((a, id) => a + ch(s, s.objs[id]).cmc, 0); // "with total mana value 4 or less": up to n
     const capped = v => v.reduce((a, id) => (mv([...a, id]) <= cap ? [...a, id] : a), []);
+    // "any number of cards … with four or more card types among them" (Winter, delirium): none, or enough types; the default adds cards with new types until it is
+    const needTypes = p.WithTotalCardTypes ? amount(s, sa, p.WithTotalCardTypes) : 0, typesOf = v => new Set(v.flatMap(id => ch(s, s.objs[id]).types)).size;
+    const typed = () => { const v = []; for (const id of cands) if (typesOf(v) < needTypes && typesOf([...v, id]) > typesOf(v)) v.push(id); return typesOf(v) >= needTypes ? v : []; };
     let pick;
     if (p.SameNameAsEach) { // "for each creature you control, … a creature card with the same name as that creature" (Doubling Chant, Dichotomancy): up to one card per object
       pick = [];
@@ -156,9 +159,9 @@ effect('ChangeZone', ['LockInText', 'RandomOrder', 'Foretold', 'SameNameAsEach',
       }
     } else if (p.AtRandom) { const left = [...cands]; pick = Array.from({ length: n }, () => left.splice(int(s, left.length), 1)[0]); }
     else pick = ask(s, { seat: chooser, kind: 'choose', prompt: p.SelectPrompt || `${p.ChangeTypeDesc || p.ChangeType || 'Karte'}: ${min < n ? 'bis zu ' : ''}${n} wählen`, options: cands, min: cap === false ? min : 0, max: n,
-      default: optionalHere ? [] : share ? sameName(s, cands, n) : cap !== false ? capped(pickDefault(s, cands, cands.length)).slice(0, n) : pickDefault(s, cands, key ? Math.min(n, new Set(cands.map(id => key(ch(s, s.objs[id])))).size) : n, key || undefined).filter((_, i, a) => !p.Exactly || a.length === n), // distinct names come first; Exactly: all n or none
+      default: optionalHere ? [] : needTypes ? typed() : share ? sameName(s, cands, n) : cap !== false ? capped(pickDefault(s, cands, cands.length)).slice(0, n) : pickDefault(s, cands, key ? Math.min(n, new Set(cands.map(id => key(ch(s, s.objs[id])))).size) : n, key || undefined).filter((_, i, a) => !p.Exactly || a.length === n), // distinct names come first; Exactly: all n or none
       validate: v => (p.Exactly && v.length && v.length !== n ? `Genau ${n} Karten oder keine` : share && !share(v) ? 'Die Karten müssen einen Landtyp gemeinsam haben' : key && !names(v) ? `Die Karten müssen verschiedene ${p.DifferentNames ? 'Namen' : p.DifferentCMC ? 'Manawerte' : 'Stärken'} haben`
-        : cap !== false && mv(v) > cap ? `Zusammen höchstens Manawert ${cap}` : null) });
+        : cap !== false && mv(v) > cap ? `Zusammen höchstens Manawert ${cap}` : needTypes && v.length && typesOf(v) < needTypes ? `Zusammen mindestens ${needTypes} Kartentypen` : null) });
     const searched = origins.includes('library') && p.Shuffle !== 'False' && !p.NoShuffle; // 701.23a
     if (searched && Z[p.Destination] === 'library') shuffleLibrary(s, seat); // "then shuffle and put that card on top": shuffle first
     s.searching = searching; // the cards found: FoundSearchingLibrary$ replacements

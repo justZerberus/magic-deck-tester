@@ -12555,3 +12555,15 @@ test('AbilityCast ValidSAonCard$ Activated.YouCtrl (Avalanche of Sector 7): only
   assert.equal(run(1), 39, 'their own artifact: 1 damage');
   assert.equal(run(2), 40, 'another player’s artifact: no trigger');
 });
+
+test('ChangeZone WithTotalCardTypes$ (Winter, Cynical Opportunist): exile cards with four card types among them, return a permanent card', () => {
+  let s = table([{ battlefield: ['Winter, Cynical Opportunist'], graveyard: ['Grizzly Bears', 'Sol Ring', 'Lightning Bolt', 'Forest', 'Shock'] }, {}], { step: 'main2' });
+  for (let i = 0; i < 12 && !s.decision; i++) s = pass(s);
+  assert.match(s.decision.ask.prompt, /wählen/);
+  assert.throws(() => answer(s, ['Grizzly Bears', 'Lightning Bolt'].map(n => find(s, n, 'graveyard'))), /Kartentypen/);
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.exile.length, 3, 'four cards with four types exiled, one returned');
+  assert.ok(find(s, 'Shock', 'graveyard'), 'not needed for the types');
+  const back = s.battlefield.find(id => s.objs[id].counters?.FINALITY);
+  assert.ok(back != null, 'a permanent card returned with a finality counter');
+});
