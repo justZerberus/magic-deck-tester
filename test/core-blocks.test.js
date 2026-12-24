@@ -13662,3 +13662,15 @@ test('count NumPowerSurgeLands (Power Surge): damage equal to the untapped lands
   s = toStep(s, 1, 'draw');
   assert.equal(s.players[1].life, 37, 'three untapped Forests');
 });
+
+test('replacement Counter ReplaceWith$ (Guile): your counterspell exiles the spell instead, and you may cast it without paying its mana cost', () => {
+  let s = table([{ hand: ['Counterspell'], battlefield: ['Guile', ...lands('Island', 2)] }, { hand: ['Lightning Bolt'], battlefield: lands('Mountain', 1) }], { active: 1, step: 'main1' });
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  s = answer(s, ['p0']);
+  s = pass(s);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  if (s.decision) s = answerDefault(s);
+  while (s.decision || s.stack.length) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : s.decision.ask.kind === 'choose' && s.decision.ask.options?.includes?.('p1') ? answer(s, ['p1']) : answerDefault(s)) : pass(s);
+  assert.equal(s.players[0].life, 40, 'not hit');
+  assert.equal(s.players[1].life, 37, 'Guile’s controller cast the Bolt at its owner');
+});

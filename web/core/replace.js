@@ -501,10 +501,16 @@ support('repl:GameLoss.ReplaceWith');
 hooks.uncounterable = (s, o, cause) => candidates(s, o, 'Counter').some(c => c.r.Layer === 'CantHappen' && v(s, o.id, c.r.ValidCard, sourceSa(s, c)) &&
   v(s, o.id, c.r.ValidSA, sourceSa(s, c)) && (!c.r.ValidCause || (cause != null && valid(s, cause, c.r.ValidCause, sourceSa(s, c)))) && conditionsHold(s, sourceSa(s, c), c.r)); // ValidCause: "by blue or black spells" (Autumn's Veil)
 const v = (s, id, expr, sa) => !expr || valid(s, id, expr, sa);
+/** 614.1: "if a spell or ability you control would counter a spell, instead exile that spell …" (Guile): true if replaced. */
+hooks.countering = (s, o, cause) => guard(s, o, () => {
+  const c = candidates(s, o, 'Counter').find(c => c.r.ReplaceWith && !applied.has(c.k) && v(s, o.id, c.r.ValidCard, sourceSa(s, c)) && v(s, o.id, c.r.ValidSA, sourceSa(s, c))
+    && (!c.r.ValidCause || (cause != null && valid(s, cause, c.r.ValidCause, sourceSa(s, c)))) && conditionsHold(s, sourceSa(s, c), c.r)); // shortcut: the first that applies (616.1)
+  return !!c && runOnce(s, c, 'replaced', o.id, c.src.ctrl);
+});
 
 // shortcut: ExecuteMode$ PerTarget/PerSource (Forge groups simultaneous damage by recipient or source) runs once per damage event here: same totals, more events; group if a trigger counts them
 support('repl:DamageDone.ExecuteMode');
-support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary', 'ValidCause'].map(p => `repl:Counter.${p}`));
+support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary', 'ValidCause', 'ReplaceWith', 'Description'].map(p => `repl:Counter.${p}`));
 support('kw:ETBReplacement', ...['ExcludeDestination', 'ValidCard', 'ValidLKI', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime', 'Prevent', 'Discard', 'EffectOnly', 'Optional', 'ValidCause', 'Fizzle'].map(p => `repl:Moved.${p}`), 'repl:Moved',
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget', 'PlayerTurn'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary', 'ReplaceWith'].map(p => `repl:Untap.${p}`),

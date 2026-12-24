@@ -415,6 +415,7 @@ export function counter(s, id, cause = null, to = 'graveyard', opts = {}) {
   if (!o || o.zone !== 'stack') return null;
   if (o.ability) { s.stack.splice(s.stack.indexOf(id), 1); delete s.objs[id]; return null; }
   if (o.noCounter || zoneHooks.uncounterable?.(s, o, cause)) { log(s, `${ch(s, o).name} kann nicht neutralisiert werden`); return null; } // 101.2
+  if (zoneHooks.countering?.(s, o, cause)) return null; // 614.1: "if … would counter a spell, instead …" (Guile)
   const n = move(s, id, to, opts);
   s.events.push({ type: 'Countered', id: n?.id, old: id, cause });
   return n;
