@@ -14650,3 +14650,17 @@ test('GameDrawn (104.4c): Divine Intervention; Celestial Convergence draws on a 
   for (let i = 0; i < 40 && !s.over; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(s.over && s.winner === null, 'both at 40: a draw');
 });
+
+test('repl DamageDone ValidCause: Silhouette prevents damage from a spell that targets the creature, not from one that doesn’t', () => {
+  let s = table([{ hand: ['Silhouette', 'Lightning Bolt', 'Pyroclasm'], battlefield: ['Island', ...lands('Mountain', 4), 'Hill Giant'] }, {}], { step: 'main1' });
+  const hg = find(s, 'Hill Giant');
+  const cast = (name, target) => {
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes(name)));
+    for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.target && target != null ? answer(s, [target]) : answerDefault(s); }
+  };
+  cast('Silhouette', hg);
+  cast('Lightning Bolt', hg);
+  assert.equal(s.objs[hg].damage, 0, 'Bolt targets it: prevented');
+  cast('Pyroclasm');
+  assert.equal(s.objs[hg].damage, 2, 'Pyroclasm doesn’t target: dealt');
+});

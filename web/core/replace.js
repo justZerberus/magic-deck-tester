@@ -94,6 +94,8 @@ function damageApplies(s, c, d) {
   const sa = sourceSa(s, c, { replacing: d });
   if (r.ValidSource && !valid(s, d.src, r.ValidSource, sa)) return false;
   if (r.ValidTarget && !valid(s, d.target, r.ValidTarget, sa)) return false;
+  if (r.ValidCause && (s.cause == null || !valid(s, s.cause, r.ValidCause.replace(/^SpellAbility\b/, 'Card'), sa))) return false; // "a spell or ability that targets that creature" (Silhouette): the resolving object
+  if (r.CauseIsSource === 'True' && String(d.src) !== String(s.cause)) return false; // "damage dealt by spells that target it" (Bronze Horse)
   if (r.DamageTarget) { // 614.9: damage is only redirected to a player in the game or a creature, planeswalker or battle on the battlefield
     const to = r.DamageTarget === 'ReplacedSourceController' ? [playerRef(obj(s, d.src)?.ctrl)] : defined(s, sa, r.DamageTarget);
     if (to.some(x => (isPlayerRef(x) ? s.players[seatOf(x)]?.lost !== false : obj(s, x)?.zone !== 'battlefield' || !['Creature', 'Planeswalker', 'Battle'].some(t => ch(s, obj(s, x)).types.includes(t))))) return false;
@@ -336,6 +338,7 @@ hooks.destroying = (s, id, noRegen) => guard(s, s.objs[id] || { def: null }, () 
   const c = o && candidates(s, o, 'Destroy').find(c => !applied.has(c.k) && !(c.r.Regeneration === 'True' && noRegen) && (!c.r.ValidCard || valid(s, id, c.r.ValidCard, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)); // shortcut: the first that applies (616.1 lets its controller choose)
   return !!c && runOnce(s, c, 'replaced', id, o.ctrl);
 });
+support('repl:DamageDone.ValidCause', 'repl:DamageDone.CauseIsSource');
 support('repl:Destroy', ...['ActiveZones', 'ValidCard', 'ReplaceWith', 'Regeneration', 'Description'].map(p => `repl:Destroy.${p}`));
 hooks.keywordAction = (s, event, id) => guard(s, s.objs[id] || { def: null }, () => {
   const o = s.objs[id];
