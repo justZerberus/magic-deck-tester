@@ -14372,3 +14372,11 @@ test('trig:Crewed/Saddled: Canyon Vaulter crewing a Vehicle in a main phase give
   assert.ok(s.objs[cv].tapped);
   assert.ok(ch(s, s.objs[sc]).keywords.includes('Flying'));
 });
+
+test('TargetedObjectsDistinct$Valid: Battlefield Thaumaturge makes a spell {1} cheaper per creature it targets', () => {
+  let s = table([{ hand: ['Arc Lightning'], battlefield: ['Battlefield Thaumaturge', ...lands('Mountain', 3)] }, { battlefield: ['Grizzly Bears', 'Llanowar Elves'] }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears'), le = find(s, 'Llanowar Elves');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && s.decision; i++) { const d = s.decision.ask; s = d.kind === 'targets' || (d.kind === 'choose' && d.options.includes(gb)) ? answer(s, [gb, le]) : answerDefault(s); }
+  assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 1, '{2}{R} minus two creatures');
+});
