@@ -480,10 +480,11 @@ effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPi
 });
 
 // --- counters, tokens, players ------------------------------------------------------------------------------------
-effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'ValidCards2', 'Placer', 'RememberPut'], (s, sa, p) => {
+effect('PutCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'CounterType2', 'CounterNum2', 'ValidCards2', 'Placer', 'RememberPut', 'ValidZone'], (s, sa, p) => {
   const n = amount(s, sa, p.CounterNum ?? 1), n2 = p.CounterType2 || p.ValidCards2 ? amount(s, sa, p.CounterNum2 ?? p.CounterNum ?? 1) : 0;
   const second = p.ValidCards2 && s.battlefield.filter(id => valid(s, id, p.ValidCards2, sa)); // the second counters go on these instead (Ajani: "a loyalty counter on each other planeswalker")
-  for (const id of allValid(s, sa, p)) {
+  const zone = ZONES[p.ValidZone] || 'battlefield'; // "put two time counters on each suspended card" (Dust of Moments: in exile)
+  for (const id of zone === 'battlefield' ? allValid(s, sa, p) : (['exile', 'stack', 'command'].includes(zone) ? [...s[zone]] : s.players.flatMap(pl => pl[zone])).filter(id => valid(s, id, p.ValidCards, sa))) {
     const actor = s.actor; // Placer$ Controller/Owner: each permanent's controller (owner) puts them ("put on it by a player")
     if (p.Placer) s.actor = p.Placer === 'Owner' ? s.objs[id].owner : p.Placer === 'Controller' ? s.objs[id].ctrl : defined(s, sa, p.Placer).filter(isPlayerRef).map(seatOf)[0] ?? actor;
     let put;

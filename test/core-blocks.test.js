@@ -11217,3 +11217,22 @@ test('ExiledByYou (Evelyn, the Covetous): play a card exiled by your ability, no
   s.objs[bears].exiledBy = 1;
   assert.ok(!legalActions(s, 0).some(a => a.type === 'cast' && a.id === bears), 'exiled by someone else');
 });
+
+test('PutCounterAll ValidZone Exile (Dust of Moments), Clone CloneZone (Permeating Mass)', () => {
+  let s = table([{ hand: ['Dust of Moments', 'Ancestral Vision'], battlefield: ['Plains', 'Plains', 'Plains', 'Island'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'suspend'));
+  for (let i = 0; i < 10 && s.decision; i++) s = answerDefault(s);
+  const av = find(s, 'Ancestral Vision', 'exile'), before = s.objs[av].counters.TIME;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && s.decision; i++) s = s.decision.ask.kind === 'mode' ? answer(s, [1]) : answerDefault(s);
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(s.objs[av].counters.TIME, before + 2, 'two time counters added in exile');
+  let t = table([{ battlefield: ['Permeating Mass'] }, { battlefield: ['Grizzly Bears'] }, {}], { step: 'main1' });
+  t.objs[find(t, 'Permeating Mass')].since = -1;
+  while (t.decision?.ask.kind !== 'attackers') t = t.decision ? answerDefault(t) : pass(t);
+  t = answer(t, [{ id: find(t, 'Permeating Mass'), target: 'p1' }]);
+  while (t.decision?.ask.kind !== 'blockers') t = t.decision ? answerDefault(t) : pass(t);
+  t = answer(t, [{ id: find(t, 'Grizzly Bears'), attacker: find(t, 'Permeating Mass') }]);
+  for (let i = 0; i < 30 && t.turn.step !== 'main2'; i++) t = t.decision ? answerDefault(t) : pass(t);
+  assert.equal(t.battlefield.filter(id => ch(t, t.objs[id]).name === 'Permeating Mass').length, 2, 'the Bears became a copy');
+});
