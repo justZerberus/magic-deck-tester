@@ -14457,3 +14457,29 @@ test('OrOtherConditionSVarCompare: Multiple Choice with X=4 does all modes, with
   assert.equal(s.players[1].hand.length, 1, 'the chosen player returns a creature');
   assert.ok(s.battlefield.some(id => s.objs[id].token), 'and the 4/4 token');
 });
+
+test('Teamwork (702.194): HULK SMASH! chooses both modes when cast using teamwork; Quantum Reduction has flash only with teamwork; Mossbridge Troll taps total power 10', () => {
+  let s = table([{ hand: ['HULK SMASH!'], battlefield: ['Mountain', 'Mountain', 'Hill Giant', 'Grizzly Bears'] }, { battlefield: ['Craw Wurm', 'Mind Stone'] }], { step: 'main1' });
+  const hg = find(s, 'Hill Giant'), gb = find(s, 'Grizzly Bears'), cw = find(s, 'Craw Wurm'), ms = find(s, 'Mind Stone');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) {
+    const d = s.decision?.ask;
+    s = !d ? pass(s) : d.kind === 'yesno' && /Teamwork/.test(d.prompt) ? answer(s, true) : d.kind === 'choose' && d.options.includes(hg) && d.options.includes(gb) && /Teamwork|tappen/.test(d.prompt) ? answer(s, [hg, gb])
+      : d.kind === 'targets' || d.kind === 'choose' ? answer(s, d.options.includes(ms) ? [ms] : d.options.includes(cw) ? [cw] : d.options.includes(hg) ? [hg] : d.default) : answerDefault(s);
+  }
+  assert.ok(s.objs[hg].tapped && s.objs[gb].tapped, 'tapped for teamwork 4');
+  assert.ok(!s.objs[ms] || s.objs[ms].zone !== 'battlefield', 'Mind Stone destroyed');
+  assert.equal(s.objs[cw].damage, 3, 'Hill Giant deals 3 to Craw Wurm');
+
+  s = table([{ hand: ['Quantum Reduction'], battlefield: ['Island', 'Island', 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { active: 1, step: 'main1' });
+  s = pass(s);
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast'), 'offered at instant speed');
+  assert.throws(() => { let t = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')); for (let i = 0; i < 10 && t.decision; i++) t = t.decision.ask.kind === 'yesno' ? answer(t, false) : answerDefault(t); });
+
+  s = table([{ battlefield: ['Mossbridge Troll', 'Craw Wurm', 'Hill Giant', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const mt = find(s, 'Mossbridge Troll');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === mt));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(ch(s, s.objs[mt]).p, 25);
+  assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 3, 'Craw Wurm 6 + Hill Giant 3 is short of 10: the Bears too');
+});

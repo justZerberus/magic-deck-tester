@@ -532,7 +532,7 @@ const flashStatics = (s, seat, id) => statics(s, 'CastWithFlash', id).filter(({ 
   && (!st.Phases || inPhases(s.turn.step, st.Phases))); // "during each opponent's end step" (Final-Word Phantom)
 export const castWithFlash = (s, seat, id) => flashStatics(s, seat, id).length > 0;
 /** "as though it had flash if X is 3 or less" (Silver Scrutiny): when every flash permission asks that of the spell, the ValidSA (and its static) the spell on the stack has to fit (601.2e). */
-export const flashOnlyIf = (s, seat, id) => { const xs = flashStatics(s, seat, id); return xs.length && xs.every(x => /XCost/.test(x.st.ValidSA || '')) ? xs[0] : null; };
+export const flashOnlyIf = (s, seat, id) => { const xs = flashStatics(s, seat, id); return xs.length && xs.every(x => /XCost|Teamwork/.test(x.st.ValidSA || '')) ? xs[0] : null; };
 
 /** Alternative costs a card grants itself (Forge AlternativeCost with ValidSA$ Spell.Self / ValidCard$ Card.Self): [{alt, cost, st}]. */
 export function ownAltCosts(face) {

@@ -89,6 +89,7 @@ const PROPS = {
   casualty: (s, o) => !!o.casualty, // 702.153a: its casualty cost was paid
   tributed: (s, o) => !!o.tributed, // 702.104b
   conspired: (s, o) => !!o.conspired, // 702.78a: its conspire cost was paid
+  Teamwork: (s, o) => !!o.teamwork, // 702.194b: cast using teamwork
   faceDown: (s, o) => !!o.hidden, faceUp: (s, o) => !o.hidden, // 708.2
   canReceiveCounters: (s, o, c, sa, arg) => !cantPutCounter(s, o.id, arg.trim()), // "if it can have a +1/+1 counter put on it" (Experimental Lab; 122.1)
   canBeTurnedFaceUp: (s, o) => !!o.hidden && !cantTurnFaceUp(s, o) && !def(o.hidden.def)?.faces[o.hidden.face || 0]?.types.some(t => t === 'Instant' || t === 'Sorcery'), // 701.40e: a manifested instant or sorcery stays face down
@@ -951,6 +952,7 @@ function countBase(s, sa, e) {
       case 'NumCombatDamageThisTurn': { const [src = 'Card', tgt = 'Any'] = arg.trim().split(/\s+/); return new Set((thisTurn(s).damage || []).filter(([a, t, c, n]) => c && n > 0 && valid(s, a, src, sa) && (tgt === 'Any' || valid(s, t, tgt, sa))).map(([a]) => String(a))).size; } // "each creature you controlled that dealt combat damage to a player this turn" (Excess)
       case 'Escaped': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.escaped ? +a : +b; } // "Count$Escaped.12.6" (Polukranos, Unchained; 702.138c)
       case 'Kicked': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.kicked ? +a : +b; } // "Count$Kicked.2.1"
+      case 'Teamwork': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.teamwork ? +a : +b; } // 702.194b: "if this spell was cast using teamwork"
       case 'AltCost': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.alt ? +a : +b; } // 118.9: an alternative cost was paid
       case 'FinishedEndOfTurnsThisTurn': return thisTurn(s).endsDone || 0;
       case 'SearchedLibrary': { const who = defined(s, sa, arg.replace(/^\./, '').trim() || 'You').filter(isPlayerRef).map(seatOf); return new Set((thisTurn(s).searched || []).filter(([p, o]) => p === o && who.includes(p)).map(([p]) => p)).size; } // "if an opponent searched their library this turn" (Archive Trap)
