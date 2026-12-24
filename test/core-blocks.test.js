@@ -14688,3 +14688,18 @@ test('ChangeTargets ConditionTargetsSingleTarget/ValidTargeting: Meddle moves a 
   s = run('face');
   assert.equal(s.players[0].life, 37, 'aimed at a player: unchanged');
 });
+
+test('trigger BecomesTargetOnce ValidCause: Psychic Battle lets the higher reveal choose new targets', () => {
+  const run = (mine, theirs) => {
+    let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Psychic Battle', 'Mountain'], library: [mine] }, { battlefield: ['Grizzly Bears'], library: [theirs] }], { step: 'main1' });
+    const bears = find(s, 'Grizzly Bears');
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+    for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) { const d = s.decision; s = !d ? pass(s) : d.ask.target && d.seat === 0 ? answer(s, [bears]) : d.ask.target && d.seat === 1 ? answer(s, ['p0']) : answerDefault(s); }
+    return s;
+  };
+  let s = run('Forest', 'Hill Giant');
+  assert.equal(s.players[0].life, 37, 'the opponent revealed more: the Bolt hit its caster');
+  assert.ok(find(s, 'Grizzly Bears', 'battlefield'));
+  s = run('Hill Giant', 'Forest');
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'), 'you revealed more: the target stays');
+});

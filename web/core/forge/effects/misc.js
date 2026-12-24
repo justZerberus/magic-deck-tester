@@ -1100,7 +1100,9 @@ effect('ChangeTargets', ['TargetRestriction', 'RandomTarget', 'RandomTargetRestr
     const osa = runtime(s, o), keep = o.targets;
     osa.targets = {};
     const only = p.TargetRestriction && (r => p.TargetRestriction.split(',').some(v => valid(s, r, v.trim(), sa)) && !(p.ConditionTargetsSingleTarget === 'True' && now.includes(String(r)))); // "the new target must be a player" (Rebound); 115.7a "change that spell's target": to another one
+    const from = s.events.length;
     try { chooseTargets(s, osa, treeOf(o), who, null, keep, false, only); o.targets = osa.targets; } catch (e) { if (!(e instanceof Illegal) || e instanceof BadAnswer) throw e; }
+    for (const ev of s.events.slice(from)) if (ev.type === 'BecomesTarget') ev.cause = sa.src; // chosen by this effect, not by the spell (Psychic Battle: its own changes don't trigger it)
   }
 });
 

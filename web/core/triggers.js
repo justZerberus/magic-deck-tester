@@ -345,9 +345,9 @@ mode('BecomesTarget', ['ValidTarget', 'ValidSource', 'SourceType', 'FirstTime', 
   if (t.SourceType === 'Spell' && !ev.spell) return null;
   return { Target: [ev.target], Source: [ev.source], SourceSA: [ev.sa], SpellAbility: [ev.sa] };
 });
-mode('BecomesTargetOnce', ['ValidTarget', 'ValidSource'], 'BecomesTargetOnce', (s, t, ev, ctx) => { // "whenever one or more … become the target of …"
+mode('BecomesTargetOnce', ['ValidTarget', 'ValidSource', 'ValidCause'], 'BecomesTargetOnce', (s, t, ev, ctx) => { // "whenever one or more … become the target of …"
   const ids = ev.targets.filter(r => v(s, r, t.ValidTarget, ctx));
-  return ids.length && targetSource(s, t, ev, ctx) ? { Targets: ids, Source: [ev.source], SourceSA: [ev.sa], SpellAbility: [ev.sa] } : null;
+  return ids.length && targetSource(s, t, ev, ctx) && (!t.ValidCause || v(s, ev.cause, t.ValidCause, ctx)) ? { Targets: ids, Source: [ev.source], SourceSA: [ev.sa], SpellAbility: [ev.sa] } : null;
 });
 for (const [m, key] of [['FightOnce', 'Fighters'], ['AttackerBlockedOnce', 'Attackers']]) mode(m, ['ValidCard'], m, (s, t, ev, ctx) => { const ids = ev.cards.filter(id => v(s, id, t.ValidCard, ctx)); return ids.length ? { [key]: ids, Cards: ids } : null; });
 mode('CounterRemoved', ['ValidCard', 'CounterType', 'NewCounterAmount', 'ValidPlayer'], 'CounterRemoved', (s, t, ev, ctx) => // once per counter (ops.js removeCounters)
@@ -519,7 +519,7 @@ function collectNow(s) {
   if (of('Sacrificed').length) events.push({ type: 'SacrificedOnce', sacs: of('Sacrificed') });
   if (of('Fight').length) events.push({ type: 'FightOnce', cards: [...new Set(of('Fight').flatMap(e => e.cards))] });
   if (of('AttackerBlocked').length) events.push({ type: 'AttackerBlockedOnce', cards: of('AttackerBlocked').map(e => e.attacker) });
-  for (const sa of new Set(of('BecomesTarget').map(e => e.sa))) { const es = of('BecomesTarget').filter(e => e.sa === sa); events.push({ type: 'BecomesTargetOnce', sa, source: es[0].source, targets: es.map(e => e.target) }); } // once per spell or ability
+  for (const sa of new Set(of('BecomesTarget').map(e => e.sa))) { const es = of('BecomesTarget').filter(e => e.sa === sa); events.push({ type: 'BecomesTargetOnce', sa, source: es[0].source, cause: es[0].cause ?? es[0].source, targets: es.map(e => e.target) }); } // once per spell or ability
   if (of('LifeLost').length) events.push({ type: 'LifeLostAll', losses: of('LifeLost') });
   for (const by of new Set(of('CounterAdded').map(e => e.by))) events.push({ type: 'CounterAddedBatch', by, adds: of('CounterAdded').filter(e => e.by === by) }); // "one or more counters on one or more …", per player putting them
   for (const card of new Set(of('CounterAdded').map(e => e.card))) { // "whenever one or more counters are put on …" (for the first time each turn)
