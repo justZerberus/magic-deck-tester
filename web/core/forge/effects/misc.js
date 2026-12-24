@@ -468,7 +468,7 @@ support('static:Continuous.ControlVote', 'static:Continuous.AdditionalVote', 'st
 support('static:FlipCoinDoubler', 'static:FlipCoinDoubler.ValidPlayer'); // Krark's Thumb: FlipCoin
 
 // 701.38a: each player votes, starting with you and proceeding in turn order (Will of the Council, Council's dilemma)
-effect('Vote', ['Secretly', 'Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'VotePlayer', 'RememberVotedObjects'], (s, sa, p) => {
+effect('Vote', ['UpTo', 'Secretly', 'Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'VotePlayer', 'RememberVotedObjects'], (s, sa, p) => {
   const choices = p.Choices?.split(',').map(c => c.trim()), name = v => (choices ? paramsOf(sa.face, v)?.SpellDescription || v : isPlayerRef(v) ? s.players[seatOf(v)].name : ch(s, s.objs[v]).name);
   const opts = choices ? choices.map((c, i) => ({ i, label: name(c) })) : p.VotePlayer ? living(s).map(playerRef) : s.battlefield.filter(id => valid(s, id, p.VoteCard, sa)); // VotePlayer$: "votes for a player" (Círdan), Other: "for another player" (Mob Verdict)
   if (!opts.length) return;
@@ -478,8 +478,9 @@ effect('Vote', ['Secretly', 'Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'V
     const mine = p.VotePlayer === 'Other' ? opts.filter(r => r !== playerRef(seat)) : opts, who = boss ?? seat, of = who === seat ? '' : ` (für ${s.players[seat].name})`;
     if (!mine.length) continue;
     const v = choices ? choices[ask(s, { seat: who, kind: 'mode', prompt: `Abstimmung${of}: wofür stimmst du?`, options: opts, min: 1, max: 1, default: [0] })[0]]
-      : ask(s, { seat: who, kind: 'choose', prompt: p.VotePlayer ? 'Abstimmung: für welchen Spieler stimmst du?' : 'Abstimmung: für welche bleibende Karte stimmst du?', options: mine, min: 1, max: 1,
+      : ask(s, { seat: who, kind: 'choose', prompt: p.VotePlayer ? 'Abstimmung: für welchen Spieler stimmst du?' : 'Abstimmung: für welche bleibende Karte stimmst du?', options: mine, min: p.UpTo === 'True' ? 0 : 1, max: 1, // UpTo$: "votes for up to one creature" (Vault 11)
         default: [p.VotePlayer ? mine.find(r => r !== playerRef(seat) && r !== playerRef(sa.ctrl)) ?? mine[0] : mine[0]] })[0];
+    if (v == null) continue; // abstained (UpTo$)
     votes.push([seat, v]);
     if (p.Secretly !== 'True') log(s, `${s.players[seat].name} stimmt für ${name(v)}`); // shortcut: Secretly hides only the log line until all have voted
   }

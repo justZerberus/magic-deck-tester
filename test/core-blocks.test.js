@@ -14162,3 +14162,13 @@ test('SetLife Redistribute: Reverse the Sands hands the chosen players their lif
   }
   assert.deepEqual(s.players.map(p => p.life), [40, 5, 12]);
 });
+
+test("Vote UpTo: in Vault 11: Voter's Dilemma players may vote for no creature; with no votes everyone draws", () => {
+  let s = table([{ battlefield: ["Vault 11: Voter's Dilemma"], library: ['Island', 'Island', 'Island'] }, { battlefield: ['Grizzly Bears', 'Hill Giant'], library: ['Island', 'Island', 'Island'] }], { step: 'main1' });
+  s.objs[find(s, "Vault 11: Voter's Dilemma")].counters = { LORE: 1 };
+  let voted = 0;
+  while (!(s.turn.n === 3 && s.turn.step === 'main1' && !s.stack.length && !s.decision)) { const d = s.decision?.ask; if (d && /Abstimmung/.test(d.prompt)) voted++; s = !d ? pass(s) : /Abstimmung/.test(d.prompt) ? answer(s, []) : d.kind === 'attackers' ? answer(s, []) : answerDefault(s); }
+  assert.equal(voted, 2, 'both players vote');
+  assert.deepEqual(['Grizzly Bears', 'Hill Giant'].map(n => s.objs[find(s, n)].zone), ['battlefield', 'battlefield'], 'nothing destroyed');
+  assert.deepEqual(s.players.map(p => p.hand.length), [2, 2], 'each player draws: one draw step each and the vote');
+});
