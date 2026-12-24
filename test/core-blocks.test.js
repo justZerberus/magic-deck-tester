@@ -12592,3 +12592,12 @@ test('TapCreaturesForMana$ (Heirloom Epic): creatures tapped instead of paying t
   assert.equal(s.players[0].hand.length, 1);
   assert.ok(['Grizzly Bears', 'Hill Giant', 'Craw Wurm', 'Forest'].every(n => s.objs[find(s, n)].tapped));
 });
+
+test('PutCounter SharedKeywords$ (Indominus Rex): a counter for each listed keyword among the discarded creature cards, then draw that many', () => {
+  let s = table([{ hand: ['Indominus Rex, Alpha', 'Serra Angel', 'Typhoid Rats'], battlefield: [...lands('Island', 2), ...lands('Swamp', 2), ...lands('Forest', 2)], library: lands('Island', 5) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Indominus Rex, Alpha') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = !s.decision ? pass(s) : answer(s, s.decision.ask.kind === 'choose' && /abwerfen|Abwerfen/.test(s.decision.ask.prompt) ? ['Serra Angel', 'Typhoid Rats'].map(n => find(s, n)) : s.decision.ask.default);
+  const rex = s.objs[find(s, 'Indominus Rex, Alpha')];
+  assert.deepEqual(Object.keys(rex.counters).filter(k => rex.counters[k] > 0).sort(), ['Deathtouch', 'Flying', 'Vigilance']);
+  assert.equal(s.players[0].hand.length, 3, 'a card for each counter');
+});

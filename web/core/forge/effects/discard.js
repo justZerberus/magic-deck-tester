@@ -20,8 +20,9 @@ effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDisca
     let hand = s.players[seat].hand;
     if (p.RevealNumber) { const k = Math.min(amount(s, sa, p.RevealNumber), hand.length); hand = ask(s, { seat, kind: 'choose', prompt: `${k} Karte(n) aus der Hand offenlegen`, options: hand, min: k, max: k, default: cheapest(s, hand, k) }); } // "reveals three cards from their hand and you choose one of them"
     let ids = hand.filter(id => !p.DiscardValid || valid(s, id, p.DiscardValid, { ...sa, ctrl: seat }));
-    const n = mode === 'Hand' ? ids.length : Math.max(0, Math.min(amount(s, sa, p.NumCards ?? 1), ids.length)); // "keep X, discard the rest" (Breakthrough): never below 0
-    if (p.Optional && ((!n && mode !== 'Hand') || !ask(s, { seat, kind: 'yesno', prompt: mode === 'Hand' ? 'Hand abwerfen?' : `${n} Karte(n) abwerfen?`, default: true }))) continue; // an empty hand may be "discarded" too (Forge)
+    const any = p.AnyNumber && p.NumCards == null; // "discard any number of cards" (Indominus Rex, 22 cards): up to all of them, none is the choice itself
+    const n = mode === 'Hand' || any ? ids.length : Math.max(0, Math.min(amount(s, sa, p.NumCards ?? 1), ids.length)); // "keep X, discard the rest" (Breakthrough): never below 0
+    if (p.Optional && ((!n && mode !== 'Hand') || (!any && !ask(s, { seat, kind: 'yesno', prompt: mode === 'Hand' ? 'Hand abwerfen?' : `${n} Karte(n) abwerfen?`, default: true })))) continue; // an empty hand may be "discarded" too (Forge)
     if (p.RememberDiscardingPlayers) sa.remembered.push(playerRef(seat)); // "each player who discarded their hand this way draws five"
     let pick;
     if (mode === 'Hand') pick = [...ids];
@@ -32,7 +33,7 @@ effect('Discard', ['Mode', 'NumCards', 'Defined', 'DiscardValid', 'RememberDisca
       pick = ask(s, { seat, kind: 'choose', prompt: `${n} Karten abwerfen oder eine Karte vom Typ ${p.UnlessType}`, options: ids, min: 1, max: n, default: cheapest(s, typed, 1),
         validate: v => (v.length === n || (v.length === 1 && typed.includes(v[0])) ? null : `${n} Karten oder eine Karte vom Typ ${p.UnlessType}`) });
     }
-    else pick = ask(s, { seat, kind: 'choose', prompt: `${n} Karte(n) abwerfen`, options: ids, min: p.AnyNumber ? 0 : n, max: n, default: cheapest(s, ids, n) });
+    else pick = ask(s, { seat, kind: 'choose', prompt: any ? 'Beliebig viele Karten abwerfen' : `${n} Karte(n) abwerfen`, options: ids, min: p.AnyNumber ? 0 : n, max: n, default: cheapest(s, ids, n) });
     for (const id of pick) { const o = discard(s, id); if (o && p.RememberDiscarded) sa.remembered.push(o.id); }
   }
 });
