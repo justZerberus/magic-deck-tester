@@ -14984,3 +14984,11 @@ test('count ThisTurnCast_…$CardTypes (April O’Neil): card types among the sp
   for (const n of ['Ornithopter', 'Lightning Bolt']) { s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes(n))); for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.target ? answer(s, ['p1']) : answerDefault(s)) : pass(s); }
   assert.equal(amount(s, sa, 'Count$ThisTurnCast_Card.YouCtrl$CardTypes'), 3, 'artifact, creature, instant');
 });
+
+test('valid TappedLandForManaThisTurn (Desolation): only players who tapped a land for mana this turn', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Mountain'] }, { battlefield: ['Mountain'] }], { step: 'main1' });
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {} };
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.target ? answer(s, ['p1']) : answerDefault(s)) : pass(s);
+  assert.deepEqual(defined(s, sa, 'Player.TappedLandForManaThisTurn'), ['p0']);
+});

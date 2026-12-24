@@ -641,6 +641,7 @@ export function tappedForMana(s, src, seat, produced, tapped = true) {
     execute(s, sa, nodes(sa.face, t.Execute));
   }
   if (tapped) s.events.push(ev);
+  if (tapped && s.turn && is(ch(s, s.objs[src] || { def: null }), 'Land')) (thisTurn(s).landForMana ||= []).push(seat); // "each player who tapped a land for mana this turn" (Desolation)
   s.events.push(added, { type: 'AbilityResolves', card: src, mana: true, amount: produced.length });
 }
 
