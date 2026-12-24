@@ -12714,3 +12714,17 @@ test('player valid damageDoneSingleSource GE5 (Dragon Cultist): a source you con
   assert.equal(run(['Lava Axe']), 1, 'one source, 5 damage');
   assert.equal(run(['Lightning Bolt', 'Shock']), 0, 'two sources, 3 and 2');
 });
+
+test("Token AtEOTCondition$ (Tilonalli's Summoner): the attacking tokens are exiled at end step unless you have the city's blessing", () => {
+  const run = blessed => {
+    let s = table([{ battlefield: ["Tilonalli's Summoner", ...lands('Mountain', 3)] }, {}], { step: 'main1' });
+    s.objs[find(s, "Tilonalli's Summoner")].since = -1;
+    if (blessed) s.players[0].blessing = true;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, "Tilonalli's Summoner"), target: 'p1' }]);
+    for (let i = 0; i < 40 && s.turn.active === 0; i++) s = !s.decision ? pass(s) : s.decision.ask.kind === 'yesno' ? answer(s, true) : s.decision.ask.kind === 'number' ? answer(s, 2) : answerDefault(s);
+    return [s.players[1].life, s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Elemental').length];
+  };
+  assert.deepEqual(run(false), [40 - 1 - 2, 0], 'the 1/1 and two 1/1 tokens attacked, then the tokens were exiled');
+  assert.deepEqual(run(true), [40 - 1 - 2, 2], 'with the blessing they stay');
+});
