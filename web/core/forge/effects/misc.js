@@ -662,7 +662,12 @@ effect('RollDice', ['ETB', 'Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 
 });
 
 /** 705: flip coins. Calling heads or tails is no real choice (either call wins half the time), so the engine draws win or loss directly (705.2). */
-effect('FlipCoin', ['Flipper', 'Defined', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'FlipUntilYouLose', 'RememberWinner', 'RememberLoser', 'RememberNumber', 'RememberResult'], (s, sa, p) => {
+effect('FlipCoin', ['Flipper', 'Defined', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'FlipUntilYouLose', 'RememberWinner', 'RememberLoser', 'RememberNumber', 'RememberResult', 'ForEachPlayer'], function flipCoin(s, sa, p) {
+  if (p.ForEachPlayer) { // "flip a coin for each opponent you have … 3 damage to that opponent" (Mutalith Vortex Beast): one flip each, that player remembered
+    const had = sa.remembered;
+    try { for (const r of defined(s, sa, p.ForEachPlayer).filter(isPlayerRef)) { sa.remembered = [r]; flipCoin(s, sa, { ...p, ForEachPlayer: undefined }); } } finally { sa.remembered = had; }
+    return;
+  }
   const flippers = p.Flipper || p.Defined ? defined(s, sa, p.Flipper || p.Defined).filter(isPlayerRef).map(seatOf) : [sa.ctrl], n = amount(s, sa, p.Amount ?? 1);
   for (const seat of flippers) {
     let wins = 0, losses = 0;

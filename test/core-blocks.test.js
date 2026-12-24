@@ -12494,3 +12494,14 @@ test('RemoveCounter CounterNumShared$ (Sensational Spider-Man): up to three stun
   assert.equal(stun('Grizzly Bears') + stun('Hill Giant'), 1, '4 stun counters, 3 removed');
   assert.equal(s.players[0].hand.length, 3);
 });
+
+test('FlipCoin ForEachPlayer$ (Mutalith Vortex Beast): one flip per opponent, a lost flip deals 3 damage to that opponent', () => {
+  let s = table([{ hand: ['Mutalith Vortex Beast'], battlefield: [...lands('Mountain', 5), 'Island'], library: lands('Mountain', 4) }, {}, {}, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Mutalith Vortex Beast') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const flips = s.log.filter(l => /Münzwurf/.test(l));
+  assert.equal(flips.length, 3, 'three opponents');
+  const lost = flips.filter(l => /verliert/.test(l)).length;
+  assert.equal(s.players[0].hand.length, 3 - lost, 'a card per won flip');
+  assert.equal([1, 2, 3].reduce((n, i) => n + 40 - s.players[i].life, 0), 3 * lost);
+});
