@@ -212,6 +212,7 @@ const PROPS = {
   ManaCostPartialBlue: (s, o, c) => (c.cost || []).some(y => y.split('/').includes('U')), // "one or more blue mana symbols in its mana cost", hybrid included (Namor)
   hasANonBasicLandType: (s, o, c) => ['Cave', 'Desert', 'Gate', 'Lair', 'Locus', 'Mine', 'Planet', 'Power-Plant', 'Sphere', 'Tower', 'Town', "Urza's"].some(t => c.subtypes.includes(t)), // 205.3i (Wonderscape Sage)
   Outlaw: (s, o, c) => ['Assassin', 'Mercenary', 'Pirate', 'Rogue', 'Warlock'].some(t => typeMatch(c, t)), // 700.12
+  TriggeredCrew: (s, o, c, sa) => (sa.trig?.Crew || []).map(String).includes(String(o.id)), // "a creature that crewed it" (Mindlink Mech)
   wasDealtDamageByThisGame: (s, o, c, sa) => (obj(s, sa.src)?.dealtTo || []).includes(String(o.id)), // "each planeswalker it has dealt damage to this game" (The Fallen)
   webSlinged: (s, o) => !!o.webSlinged || o.alt === 'Web-slinging', // 702.188
   sneaked: (s, o) => !!o.sneaked || (o.zone === 'stack' && o.alt === 'Sneak'), // 702.190

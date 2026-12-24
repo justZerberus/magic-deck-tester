@@ -13358,3 +13358,18 @@ test('keyword Transfigure (702.71a, Fleshwrither): sacrifice it, put a creature 
   assert.ok(s.battlefield.includes(find(s, 'Hill Giant')));
   assert.equal(s.objs[find(s, 'Fleshwrither')].zone, 'graveyard');
 });
+
+test('valid TriggeredCrew (Mindlink Mech): crewed for the first time, it becomes a copy of a creature that crewed it (4/3, flying)', () => {
+  let s = table([{ battlefield: ['Mindlink Mech', 'Hill Giant', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const mech = find(s, 'Mindlink Mech'), giant = find(s, 'Hill Giant');
+  const crew = legalActions(s, 0).find(a => a.type === 'activate' && a.id === mech);
+  s = act(s, 0, crew);
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q?.kind === 'choose' && q.options.includes(giant) && !s.objs[giant].tapped) { s = answer(s, [giant]); continue; } // crew with the Giant
+    if (q?.kind === 'choose' && /target|Ziel/i.test(q.prompt)) { assert.deepEqual(q.options, [giant], 'only the creature that crewed it'); }
+    s = s.decision ? answerDefault(s) : pass(s);
+  }
+  assert.equal(ch(s, s.objs[mech]).name, 'Hill Giant');
+  assert.deepEqual([ch(s, s.objs[mech]).p, ch(s, s.objs[mech]).t], [4, 3]);
+});
