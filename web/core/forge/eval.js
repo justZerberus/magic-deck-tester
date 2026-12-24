@@ -8,7 +8,8 @@ import { support } from './registry.js';
 import { isTypeWord, isCreatureType, creatureTypes, def } from '../db.js';
 import { identity } from '../mana.js';
 import { enchantable } from '../sba.js';
-import { activeStatics, readOnly } from '../statics.js';
+import { activeStatics, readOnly, cantPutCounter } from '../statics.js';
+import { cantTurnFaceUp } from '../replace.js';
 import { manaAbilities } from '../mana.js';
 
 const COLORS = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
@@ -79,6 +80,8 @@ const PROPS = {
   tributed: (s, o) => !!o.tributed, // 702.104b
   conspired: (s, o) => !!o.conspired, // 702.78a: its conspire cost was paid
   faceDown: (s, o) => !!o.hidden, faceUp: (s, o) => !o.hidden, // 708.2
+  canReceiveCounters: (s, o, c, sa, arg) => !cantPutCounter(s, o.id, arg.trim()), // "if it can have a +1/+1 counter put on it" (Experimental Lab; 122.1)
+  canBeTurnedFaceUp: (s, o) => !!o.hidden && !cantTurnFaceUp(s, o) && !def(o.hidden.def)?.faces[o.hidden.face || 0]?.types.some(t => t === 'Instant' || t === 'Sorcery'), // 701.40e: a manifested instant or sorcery stays face down
   exertedThisTurn: (s, o) => o.exerted === s.turn.n, notExertedThisTurn: (s, o) => o.exerted !== s.turn.n, // 701.43
   manifested: (s, o) => !!o.hidden && !!o.manifested && o.def === '@facedown', cloaked: (s, o) => !!o.hidden && !!o.manifested && o.def === '@facedown-ward',
   IsImprinted: (s, o, c, sa) => (s.objs[sa.src]?.imprinted || []).includes(o.id),
@@ -1165,6 +1168,6 @@ export function conditionsHold(s, sa, p) {
 }
 const CONDS = ['ConditionManaSpent', 'ConditionManaNotSpent', 'ConditionOpponentTurn', 'ConditionOptionalPaid', 'ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionPresent2', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
 support(...['trig', 'static', 'api'].flatMap(k => ['CheckSecondSVar', 'SecondSVarCompare', 'CheckThirdSVar', 'ThirdSVarCompare', 'CheckFourthSVar', 'FourthSVarCompare'].map(p => `${k}:*.${p}`)));
-support(...['trig', 'static', 'api'].flatMap(k => [`${k}:*.PresentPlayer`, `${k}:*.PresentPlayer2`]));
+support(...['trig', 'static', 'api'].flatMap(k => [`${k}:*.PresentPlayer`, `${k}:*.PresentPlayer2`]), 'api:*.PresentDefined'); // PresentDefined$: whose presence IsPresent$ checks (conditionsHold)
 support('valid:ChosenMode#', 'count:TriggerObjectsCurrentCastSpells.Valid', 'valid:OpponentOf', 'valid:NonChosenPlayer', 'trig:*.ActiveZones', 'trig:*.LifeTotal', 'trig:*.LifeAmount', 'static:*.LifeTotal', 'static:*.LifeAmount', 'count:RememberedNumber', 'trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'IsPresent2', 'PresentCompare2', 'PresentZone2'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
   ...Object.keys(NAMED).map(n => `cond:${n}`), ...FLAGS.flatMap(f => [`trig:*.${f}`, `static:*.${f}`, `repl:*.${f}`]));

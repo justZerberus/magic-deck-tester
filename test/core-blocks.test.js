@@ -12630,3 +12630,16 @@ test('fuzz 165: Isildur’s Fateful Strike with fewer than four cards in hand ex
   assert.ok(find(s, 'Grizzly Bears', 'graveyard'));
   assert.equal(s.players[1].hand.length, 2);
 });
+
+test('valid:canBeTurnedFaceUp, canReceiveCounters, PresentDefined$ (Staff Room): a face-down attacker that hit a player turns face up', () => {
+  let s = table([{ hand: ['Experimental Lab // Staff Room', 'Fathom Seer'], battlefield: [...lands('Forest', 3), ...lands('Island', 3)], library: lands('Island', 4) }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: s.players[0].hand[0], face: 1 })); // the Room first: green mana
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Morph')));
+  const seer = s.battlefield.find(id => s.objs[id].hidden);
+  s.objs[seer].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: seer, target: 'p1' }]);
+  for (let i = 0; i < 20 && s.turn.step !== 'main2'; i++) s = !s.decision ? pass(s) : s.decision.ask.kind === 'mode' ? answer(s, [s.decision.ask.options.find(o => /face up/i.test(o.label)).i]) : answerDefault(s);
+  assert.ok(!s.objs[seer].hidden, 'turned face up');
+  assert.equal(s.players[0].hand.length, 2, 'Fathom Seer: draw two');
+});
