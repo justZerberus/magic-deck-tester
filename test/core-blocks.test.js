@@ -14042,3 +14042,25 @@ test('Mana Web: tapping an opponent land for mana taps their lands that could ma
   assert.deepEqual(['Savannah', 'Plains'].map(n => s.objs[find(s, n)].tapped), [true, false]);
   assert.equal(all(s, 'Forest', 'battlefield').every(id => s.objs[id].tapped), true);
 });
+
+test('Garth One-Eye: names a card not chosen before and casts a copy of it', () => {
+  let s = table([{ battlefield: ['Garth One-Eye', ...lands('Island', 7)] }, {}], { step: 'main1' });
+  const g = find(s, 'Garth One-Eye');
+  s.objs[g].since = 0;
+  const use = (s, name) => {
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === g));
+    s = passRound(s);
+    const d = s.decision.ask;
+    s = answer(s, [d.options.find(o => o.label === name).i]);
+    for (let i = 0; i < 10 && s.decision; i++) s = s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s);
+    return [s, d.options.map(o => o.label)];
+  };
+  let names;
+  [s, names] = use(s, 'Braingeyser');
+  assert.equal(names.length, 6);
+  assert.equal(ch(s, s.objs[s.stack.at(-1)]).name, 'Braingeyser', 'the copy is cast');
+  s = drain(s);
+  s.objs[g].tapped = false;
+  [s, names] = use(s, 'Disenchant');
+  assert.deepEqual(names.includes('Braingeyser'), false, 'not chosen again');
+});

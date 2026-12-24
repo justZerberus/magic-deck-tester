@@ -4,6 +4,7 @@
 import { effect, affectedObjects, affectedPlayers, allValid, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf, targetOptions } from '../ability.js';
 import { amount, valid, defined, CMP, hasSubtype, chosenOf, ZONES, conditionsHold } from '../eval.js';
 import { svarParams } from '../parse.js';
+import { key } from '../../../engine/deck.js';
 import { createTokens, addCounters, removeCounters, addPoison, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative, cantTransform } from '../../ops.js';
 import { ask, Illegal, BadAnswer } from '../../ask.js';
 import { ch, is, hasKw, log, newObj, opponents, living, apnap, nextSeat, seatInDirection, STEPS, thisTurn } from '../../state.js';
@@ -200,12 +201,13 @@ effect('ChooseColor', ['Defined', 'Exclude', 'OrColors', 'TwoColors'], (s, sa, p
 });
 
 /** "Choose a card name" (201.3). shortcut: with no visible name to suggest (and default to) nothing is named, until bots know a card list. */
-effect('NameCard', ['Defined', 'ValidCards', 'ValidDescription', 'AtRandom', 'ChooseFromList'], (s, sa, p) => {
+effect('NameCard', ['Defined', 'ValidCards', 'ValidDescription', 'AtRandom', 'ChooseFromList', 'ExcludeChosen'], (s, sa, p) => {
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p, 'You');
   const pl = s.players[seat];
   const seen = [...s.battlefield, ...s.exile, ...s.stack, ...s.command, ...s.players.flatMap(x => x.graveyard), ...pl.hand, ...pl.library].filter(id => s.objs[id] && !s.objs[id].hidden && !s.objs[id].ability && !s.objs[id].effect);
   let names = p.ChooseFromList ? p.ChooseFromList.split(',').map(x => x.trim())
     : [...new Set(seen.filter(id => valid(s, id, p.ValidCards || 'Card', sa)).map(id => ch(s, s.objs[id]).name).filter(Boolean))].sort();
+  if (p.ExcludeChosen === 'True') names = names.filter(n => !(s.objs[sa.src]?.namedBefore || []).includes(n)); // "a card name that hasn't been chosen" (Garth One-Eye): for this object
   const foe = s.battlefield.filter(id => s.objs[id].ctrl !== seat).map(id => ch(s, s.objs[id]).name); // default: a name the opponents use
   const def = names.find(n => foe.includes(n)) ?? names[0];
   if (def == null) return;
@@ -216,6 +218,7 @@ effect('NameCard', ['Defined', 'ValidCards', 'ValidDescription', 'AtRandom', 'Ch
   // shortcut: ValidCards is not checked against typed names (needs the full card list), add once the app ships one
   else name = ask(s, { seat, kind: 'name', prompt: p.ValidDescription ? `Kartennamen nennen (${p.ValidDescription})` : 'Kartennamen nennen', options: names, default: def }).trim();
   setChosen(s, sa, 'name', name);
+  if (p.ExcludeChosen === 'True' && s.objs[sa.src]) (s.objs[sa.src].namedBefore ||= []).push(name);
   log(s, `${pl.name} nennt ${name}`);
 });
 
@@ -915,8 +918,17 @@ function convWhile(s, id, conv, fn) {
   s.objs[id].manaConversion = conv;
   try { return fn(); } finally { if (s.objs[id]) delete s.objs[id].manaConversion; }
 }
-effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ForgetPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'ReplaceGraveyardValid', 'CopyCard', 'ShowCardToActivator', 'ForgetRemembered', 'ShowCards', 'AllowRepeats', 'WithTotalCMC', 'ManaConversion', 'PlayCost', 'PlayReduceCost'], (s, sa, p) => { // ShowCards$: the choice shows the options already // ShowCardToActivator$: the exiled card is visible anyway
+effect('Play', ['CopyFromChosenName', 'Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ForgetPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'ReplaceGraveyardValid', 'CopyCard', 'ShowCardToActivator', 'ForgetRemembered', 'ShowCards', 'AllowRepeats', 'WithTotalCMC', 'ManaConversion', 'PlayCost', 'PlayReduceCost'], (s, sa, p) => { // ShowCards$: the choice shows the options already // ShowCardToActivator$: the exiled card is visible anyway
   const seat = playerOf(s, sa, p.Controller), free = p.WithoutManaCost === 'True', zones = (p.ValidZone || 'Hand').split(',').map(z => z.trim().toLowerCase()); // "from your graveyard and/or hand"
+  if (p.CopyFromChosenName === 'True') { // "create a copy of the card with the chosen name. You may cast the copy" (Garth One-Eye): a new card copy in exile (707.12; 704.5e ends it if it isn't cast)
+    const name = chosenOf(s, sa).name, d = name && def(key(name));
+    if (!d) return;
+    const c = newObj(s, { card: null, def: d.key, face: 0, owner: seat, ctrl: seat, zone: 'exile', copy: true });
+    s.exile.push(c.id);
+    if (!hooks.castNow(s, seat, c.id, { free, check: true }) || !ask(s, { seat, kind: 'yesno', prompt: `Kopie von ${name} wirken?`, default: true })) return;
+    hooks.castNow(s, seat, c.id, { free });
+    return;
+  }
   const pool = p.Defined ? defined(s, sa, p.Defined).filter(r => typeof r === 'number') : p.ValidTgts ? sa.targets[sa.cur] || [] : zones.flatMap(zone => (zone === 'exile' ? s.exile : s.players.flatMap(pl => pl[zone] || [])));
   const ok = pool.filter(id => s.objs[id] && (!p.Valid || valid(s, id, p.Valid, sa)) && (!p.ValidSA || valid(s, id, p.ValidSA.replace(/\bSpell\b/g, 'Card'), sa))
     && convWhile(s, id, p.ManaConversion, () => hooks.castNow(s, seat, id, { free, check: true, cost: p.PlayCost, reduce: p.PlayReduceCost ? amount(s, sa, p.PlayReduceCost) : 0 })));
