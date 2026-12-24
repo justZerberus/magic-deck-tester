@@ -626,6 +626,7 @@ support('static:ReduceCost', ...['ValidCard', 'Type', 'Amount', 'Activator', 'Va
  * shortcut: applied with the state-based actions (checkState), not in the middle of a resolution; enough for auras and lords
  */
 export function controlLayer(s) {
+  if (!s.battlefield.some(id => s.objs[id].baseCtrl != null) && !mayGainControl(s)) return false; // cheap: no static could change control, skip computing them all
   const sts = activeStatics(s, 'Continuous').filter(x => x.st.GainControl);
   if (!sts.length && !s.battlefield.some(id => s.objs[id].baseCtrl != null)) return false;
   let any = false;
@@ -639,6 +640,11 @@ export function controlLayer(s) {
   }
   return any;
 }
+/** Could any static now give control (the sources computeStatics reads; granted or copied statics count as "maybe")? */
+const mayGainControl = s => s.effects.some(e => e.addStatic) || [...s.battlefield, ...s.command].some(id => {
+  const o = s.objs[id], f = def(o.def)?.faces[o.face || 0];
+  return o.statics || o.copyMod?.AddStatic || o.merged || (f && [...f.statics, ...classStatics(f)].some(st => st.GainControl));
+});
 function newController(s, { st, sa }) {
   try {
     if (st.GainControl === 'You') return sa.ctrl;
