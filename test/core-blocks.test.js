@@ -11759,3 +11759,17 @@ test('NextOpponentToYourLeft (101.4), sharesOwnerWith, wasDealtCombatDamageThisT
   dealDamage(s, sa.src, 'p1', 2, true);
   assert.equal(valid(s, 'p1', 'Player.wasDealtCombatDamageThisTurnBySourceTimes EQ1', sa), false, 'the second time');
 });
+
+test('counts: TriggeredSpellAbility>TargetedObjects$Amount (Voracious Bibliophile), PlayerCountDefinedRegistered.Other (Ludevic)', () => {
+  const s = table([{ battlefield: ['Grizzly Bears'], hand: ['Shock'] }, { battlefield: ['Hill Giant'] }, {}]);
+  const shock = find(s, 'Shock', 'hand');
+  s.objs[shock].targets = { A0: ['p1', find(s, 'Hill Giant')], A1: ['p1'] };
+  const sa = { ctrl: 0, src: find(s, 'Grizzly Bears'), svars: {}, remembered: [], targets: {}, chain: [], trig: { SpellAbility: [shock] } };
+  assert.equal(amount(s, sa, 'TriggeredSpellAbility>TargetedObjects$Amount'), 2, 'two different targets');
+  const lud = 'PlayerCountDefinedRegistered.Other$HasPropertyLostLifeThisTurn';
+  assert.equal(amount(s, sa, lud), 0);
+  s.players[0].lostLife = 2;
+  assert.equal(amount(s, sa, lud), 0, 'only you lost life');
+  s.players[2].lostLife = 1;
+  assert.equal(amount(s, sa, lud), 1);
+});
