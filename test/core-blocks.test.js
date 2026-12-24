@@ -11331,3 +11331,14 @@ test('DelayedTrigger UpcomingTurn (Wall of Dust): the blocked creature can\u2019
   s = toStep(s, 0, 'main1'); s = toStep(s, 1, 'main1');
   assert.equal(canAttack(s, s.objs[bears]), true, 'the turn after');
 });
+
+test('GainControl Chooser (Infernal Denizen): without two Swamps the opponent may take a creature of their choice', () => {
+  let s = table([{ battlefield: ['Infernal Denizen', 'Swamp', 'Grizzly Bears', 'Hill Giant'] }, {}], { active: 1, step: 'end' });
+  const seen = [];
+  for (let i = 0; i < 40 && !(s.turn.active === 0 && s.turn.step === 'draw'); i++) {
+    if (s.decision) { seen.push([s.decision.seat, s.decision.ask.kind]); s = s.decision.seat === 1 && s.decision.ask.kind === 'choose' && s.decision.ask.prompt.includes('Kontrolle') ? answer(s, [find(s, 'Hill Giant')]) : answerDefault(s); } else s = pass(s);
+  }
+  assert.ok(seen.some(([q, k]) => q === 1 && k === 'yesno') && !seen.some(([q, k]) => q === 0 && k === 'yesno'), 'the opponent decides');
+  assert.equal(s.objs[find(s, 'Hill Giant')].ctrl, 1, 'the opponent took the creature they chose');
+  assert.equal(s.objs[find(s, 'Infernal Denizen')].tapped, true);
+});

@@ -88,10 +88,11 @@ effect('RingTemptsYou', [], (s, sa) => {
 });
 
 // --- GainControl (layer 2; shortcut: applied by changing ctrl directly, undone by the recorded effect) -----------------
-effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddKWs', 'AllValid', 'RememberControlled', 'Choices'], (s, sa, p) => {
+effect('GainControl', ['Defined', 'NewController', 'LoseControl', 'Untap', 'AddKWs', 'AllValid', 'RememberControlled', 'Choices', 'Chooser'], (s, sa, p) => {
   const to = p.NewController ? defined(s, sa, p.NewController).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl;
   const opts = p.Choices ? s.battlefield.filter(x => valid(s, x, p.Choices, sa)) : null; // "gain control of a creature that player controls" (Seize the Spotlight)
-  const chosen = opts ? (opts.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Kontrolle übernehmen über', options: opts, min: 1, max: 1, default: [opts[0]] }) : opts) : null;
+  const chooser = p.Chooser ? defined(s, sa, p.Chooser).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl; // "an opponent … of their choice" (Infernal Denizen)
+  const chosen = opts ? (opts.length > 1 ? ask(s, { seat: chooser, kind: 'choose', prompt: 'Kontrolle übernehmen über', options: opts, min: 1, max: 1, default: [opts[0]] }) : opts) : null;
   for (const id of chosen ?? (p.AllValid ? s.battlefield.filter(x => valid(s, x, p.AllValid, sa)) : affectedObjects(s, sa, p))) {
     gainControl(s, sa, p, id, to);
     if (p.RememberControlled && s.objs[id]?.ctrl === to) sa.remembered.push(id); // "those creatures" (control changes keep the object, 400.7 doesn't apply)

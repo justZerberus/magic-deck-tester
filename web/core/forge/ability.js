@@ -295,7 +295,7 @@ export function execute(s, sa, tree) {
         last = !rest;
       }
       if (p.OptionalDecider && p.OptionalDecider !== 'True' && !optionalYes(s, sa, p)) continue; // "you may"; True: the effect asks each player
-      if (p.Optional === 'True' && !p.OptionalDecider && !SUPPORTED.has(`api:${api}.Optional`) && !optionalYes(s, sa, { ...p, OptionalDecider: 'You' })) continue; // "you may …" where the effect has no Optional$ of its own
+      if (p.Optional === 'True' && !p.OptionalDecider && !SUPPORTED.has(`api:${api}.Optional`) && !optionalYes(s, sa, { ...p, OptionalDecider: (api === 'GainControl' && p.Chooser) || 'You' })) continue; // "you may …" where the effect has no Optional$ of its own
       if (p.ForgetOtherTargets === 'True') sa.remembered.length = 0; // only these targets are remembered
       if (p.RememberTargets === 'True') sa.remembered.push(...(sa.targets[key] || [])); // before fn: the old ids stay readable as LKI
       const kept = sa.remembered.length;
