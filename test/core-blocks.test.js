@@ -14670,3 +14670,21 @@ test('repl DamageDone ValidCause: Silhouette prevents damage from a spell that t
   cast('Pyroclasm');
   assert.equal(s.objs[hg].damage, 2, 'Pyroclasm doesn’t target: dealt');
 });
+
+test('ChangeTargets ConditionTargetsSingleTarget/ValidTargeting: Meddle moves a Bolt from a creature to another, not from a player', () => {
+  const run = boltAt => {
+    let s = table([{ hand: ['Meddle'], battlefield: ['Island', 'Island', 'Hill Giant'] }, { hand: ['Lightning Bolt'], battlefield: ['Mountain', 'Llanowar Elves'] }], { active: 1, step: 'main1' });
+    const to = boltAt === 'giant' ? find(s, 'Hill Giant') : 'p0', elves = find(s, 'Llanowar Elves');
+    s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+    while (s.decision) s = s.decision.ask.target ? answer(s, [to]) : answerDefault(s);
+    s = pass(s);
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+    for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.target && d.options.includes(elves) ? answer(s, [elves]) : d.target ? answer(s, [d.options.find(o => s.objs[o]?.zone === 'stack')]) : answerDefault(s); }
+    return s;
+  };
+  let s = run('giant');
+  assert.ok(find(s, 'Llanowar Elves', 'graveyard'), 'the Bolt hit the Elves');
+  assert.ok(find(s, 'Hill Giant', 'battlefield'));
+  s = run('face');
+  assert.equal(s.players[0].life, 37, 'aimed at a player: unchanged');
+});

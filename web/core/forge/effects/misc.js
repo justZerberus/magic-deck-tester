@@ -1086,17 +1086,20 @@ effect('ControlSpell', ['Remember', 'Defined', 'Mode', 'NewController'], (s, sa,
  * 115.7: choose new targets for a spell or ability on the stack; the player of this effect chooses, the old targets are preselected.
  * shortcut: "change the target" (without Optional$) may also keep it (115.7a wants a different one if possible); upgrade with a validate
  */
-effect('ChangeTargets', ['TargetRestriction', 'RandomTarget', 'RandomTargetRestriction', 'Chooser', 'Defined', 'Optional', 'TargetType', 'DefinedMagnet', 'ChangeSingleTarget'], (s, sa, p) => {
+effect('ChangeTargets', ['TargetRestriction', 'RandomTarget', 'RandomTargetRestriction', 'Chooser', 'Defined', 'Optional', 'TargetType', 'DefinedMagnet', 'ChangeSingleTarget', 'ConditionTargetValidTargeting', 'ConditionTargetsSingleTarget'], (s, sa, p) => {
   const who = (p.Chooser && defined(s, sa, p.Chooser).filter(isPlayerRef).map(seatOf)[0]) ?? sa.ctrl; // "the spell's controller may choose new targets" (Sudden Substitution)
   for (const id of stackTargets(s, sa, p)) {
     const o = s.objs[id];
     if (o?.zone !== 'stack' || !Object.keys(o.targets || {}).length) continue;
+    const now = [...new Set(Object.values(o.targets).flat().map(String))];
+    if (p.ConditionTargetsSingleTarget === 'True' && now.length !== 1) continue; // "if target spell has only one target and that target is a creature" (Meddle)
+    if (p.ConditionTargetValidTargeting && !now.some(r => valid(s, r, p.ConditionTargetValidTargeting, sa))) continue; // "if it targets you or a permanent you control" (Emissary of Grudges)
     if (p.DefinedMagnet) { magnet(s, sa, o, defined(s, sa, p.DefinedMagnet)[0]); continue; }
     if (p.RandomTarget === 'True') { randomTargets(s, sa, o, p.RandomTargetRestriction); continue; }
     if (p.Optional === 'True' && !ask(s, { seat: who, kind: 'yesno', prompt: `Neue Ziele für ${o.ability ? o.name : ch(s, o).name} wählen?`, default: true })) continue;
     const osa = runtime(s, o), keep = o.targets;
     osa.targets = {};
-    const only = p.TargetRestriction && (r => p.TargetRestriction.split(',').some(v => valid(s, r, v.trim(), sa))); // "the new target must be a player" (Rebound)
+    const only = p.TargetRestriction && (r => p.TargetRestriction.split(',').some(v => valid(s, r, v.trim(), sa)) && !(p.ConditionTargetsSingleTarget === 'True' && now.includes(String(r)))); // "the new target must be a player" (Rebound); 115.7a "change that spell's target": to another one
     try { chooseTargets(s, osa, treeOf(o), who, null, keep, false, only); o.targets = osa.targets; } catch (e) { if (!(e instanceof Illegal) || e instanceof BadAnswer) throw e; }
   }
 });
