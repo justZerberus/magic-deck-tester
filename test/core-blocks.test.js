@@ -12754,3 +12754,11 @@ test('trigger CounterRemovedOnce (Chandra, Fire Artisan): combat damage removes 
   assert.equal(s.objs[find(s, 'Chandra, Fire Artisan')].counters.LOYALTY, 1);
   assert.equal(s.players[0].life + s.players[2].life, 80 - 3, 'three damage to an opponent of Chandra’s controller, once');
 });
+
+test('trigger ManifestDread (Paranormal Analyst): the card put into the graveyard this way goes to your hand', () => {
+  let s = table([{ hand: ['Manifest Dread'], battlefield: ['Paranormal Analyst', ...lands('Forest', 2)], library: ['Grizzly Bears', 'Shock', 'Forest'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Manifest Dread') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.battlefield.some(id => s.objs[id].hidden), 'one manifested');
+  assert.ok(find(s, 'Shock', 'hand'), 'the other came back to hand');
+});

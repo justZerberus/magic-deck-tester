@@ -195,7 +195,7 @@ effect('ManifestDread', ['Amount', 'DefinedPlayer', 'RememberManifested'], (s, s
     const [pick] = two.length > 1 ? ask(s, { seat, kind: 'choose', prompt: 'Grauen manifestieren: welche Karte verdeckt ins Spiel?', options: two, min: 1, max: 1, default: [two.find(id => is(ch(s, s.objs[id]), 'Creature')) ?? two[0]] }) : two;
     const o = move(s, pick, 'battlefield', { faceDown: '@facedown', ctrl: seat, by: sa.src });
     if (o) { o.manifested = true; if (p.RememberManifested) sa.remembered.push(o.id); }
-    for (const id of two.filter(id => id !== pick)) move(s, id, 'graveyard');
-    s.events.push({ type: 'ManifestDread', player: seat });
+    const gy = two.filter(id => id !== pick).map(id => move(s, id, 'graveyard')?.id).filter(id => id != null);
+    s.events.push({ type: 'ManifestDread', player: seat, cards: gy, card: o?.id }); // cards: put into the graveyard this way (Paranormal Analyst)
   }
 });
