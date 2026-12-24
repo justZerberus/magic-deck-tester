@@ -11378,3 +11378,25 @@ test('ReduceCost ValidSpell Spell.isCastFaceDown (Dream Chisel): a face-down spe
   const t = table([{ hand: ['Grim Haruspex'], battlefield: ['Dream Chisel', ...lands('Swamp', 2)] }, {}], { step: 'main1' });
   assert.ok(legalActions(t, 0).some(a => a.type === 'cast' && a.alt === 'Morph'), 'offered with two lands');
 });
+
+test('Count$Night, LifeLostLastTurn, hasNonManaActivatedAbility', () => {
+  let s = table([{ battlefield: ['Prodigal Sorcerer', 'Llanowar Elves'] }, {}], { step: 'main1' });
+  const sa = { ctrl: 0, src: find(s, 'Prodigal Sorcerer'), svars: {}, remembered: [], targets: {}, chain: [] };
+  assert.equal(amount(s, sa, 'Count$Night.2.0'), 0);
+  s.dayNight = 'night';
+  assert.equal(amount(s, sa, 'Count$Night.2.0'), 2);
+  assert.equal(valid(s, find(s, 'Prodigal Sorcerer'), 'Creature.hasNonManaActivatedAbility', sa), true);
+  assert.equal(valid(s, find(s, 'Llanowar Elves'), 'Creature.hasNonManaActivatedAbility', sa), false);
+  dealDamage(s, find(s, 'Prodigal Sorcerer'), 'p1', 1); s = drain(s);
+  assert.equal(amount(s, sa, 'PlayerCountOpponents$LifeLostLastTurn'), 0, 'this turn, not last turn');
+  s = toStep(s, 1, 'main1');
+  assert.equal(amount(s, sa, 'PlayerCountOpponents$LifeLostLastTurn'), 1, 'lost 1 last turn');
+});
+
+test('Vote Secretly (Elrond): no vote shown until all have voted', () => {
+  let s = table([{ hand: ['Elrond of the White Council'], battlefield: [...lands('Island', 4), 'Forest'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Elrond of the White Council') });
+  s = drain(s);
+  assert.ok(!(s.log || []).some(l => l.includes('stimmt für')), 'no single vote in the log');
+  assert.ok((s.log || []).some(l => l.startsWith('Stimmen aufgedeckt')), 'revealed together');
+});

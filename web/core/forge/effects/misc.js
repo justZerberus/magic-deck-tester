@@ -205,14 +205,14 @@ effect('NameCard', ['Defined', 'ValidCards', 'ValidDescription', 'AtRandom', 'Ch
   log(s, `${pl.name} nennt ${name}`);
 });
 
-effect('ChoosePlayer', ['ChooseSubAbility', 'CantChooseSubAbility', 'Defined', 'Choices', 'RememberChosen', 'ChoiceTitle', 'Random', 'DontNotify'], (s, sa, p) => { // DontNotify: Forge's message to the others
+effect('ChoosePlayer', ['Secretly', 'ChooseSubAbility', 'CantChooseSubAbility', 'Defined', 'Choices', 'RememberChosen', 'ChoiceTitle', 'Random', 'DontNotify'], (s, sa, p) => { // DontNotify: Forge's message to the others
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
   const opts = living(s).map(playerRef).filter(r => !p.Choices || valid(s, r, p.Choices, sa));
   if (!opts.length) { if (p.CantChooseSubAbility) execute(s, sa, nodes(sa.face, p.CantChooseSubAbility)); return; } // Territorial Hellkite: no opponent left to choose, it taps
   const [r] = p.Random ? [opts[int(s, opts.length)]] : ask(s, { seat, kind: 'choose', prompt: 'Spieler wählen', options: opts, min: 1, max: 1, default: opts.slice(0, 1) }); // "an opponent chosen at random"
   setChosen(s, sa, 'player', r);
   if (p.RememberChosen) sa.remembered.push(r);
-  log(s, `${s.players[seat].name} wählt ${s.players[seatOf(r)].name}`);
+  log(s, `${s.players[seat].name} wählt ${p.Secretly === 'True' ? 'geheim einen Spieler' : s.players[seatOf(r)].name}`); // shortcut: Secretly hides only the log line
   if (p.ChooseSubAbility) execute(s, sa, nodes(sa.face, p.ChooseSubAbility));
 });
 
@@ -407,7 +407,7 @@ support('static:Continuous.AdditionalVote', 'static:Continuous.AdditionalOptiona
 support('static:FlipCoinDoubler', 'static:FlipCoinDoubler.ValidPlayer'); // Krark's Thumb: FlipCoin
 
 // 701.38a: each player votes, starting with you and proceeding in turn order (Will of the Council, Council's dilemma)
-effect('Vote', ['Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility'], (s, sa, p) => {
+effect('Vote', ['Secretly', 'Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility'], (s, sa, p) => {
   const choices = p.Choices?.split(',').map(c => c.trim()), name = v => (choices ? paramsOf(sa.face, v)?.SpellDescription || v : ch(s, s.objs[v]).name);
   const opts = choices ? choices.map((c, i) => ({ i, label: name(c) })) : s.battlefield.filter(id => valid(s, id, p.VoteCard, sa));
   if (!opts.length) return;
@@ -416,8 +416,9 @@ effect('Vote', ['Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'VoteCard', 'V
     const v = choices ? choices[ask(s, { seat, kind: 'mode', prompt: 'Abstimmung: wofür stimmst du?', options: opts, min: 1, max: 1, default: [0] })[0]]
       : ask(s, { seat, kind: 'choose', prompt: 'Abstimmung: für welche bleibende Karte stimmst du?', options: opts, min: 1, max: 1, default: opts.slice(0, 1) })[0];
     votes.push([seat, v]);
-    log(s, `${s.players[seat].name} stimmt für ${name(v)}`);
+    if (p.Secretly !== 'True') log(s, `${s.players[seat].name} stimmt für ${name(v)}`); // shortcut: Secretly hides only the log line until all have voted
   }
+  if (p.Secretly === 'True') log(s, `Stimmen aufgedeckt: ${votes.map(([q, v]) => `${s.players[q].name} für ${name(v)}`).join(', ')}`);
   const count = v => votes.filter(x => x[1] === v).length, voted = [...new Set(votes.map(x => x[1]))];
   const withRemembered = (refs, ab) => { sa.remembered.push(...refs); try { execute(s, sa, nodes(sa.face, ab)); } finally { for (const r of refs) sa.remembered.splice(sa.remembered.lastIndexOf(r), 1); } };
   if (p.EachVote === 'True') { for (const v of voted) for (const [seat] of votes.filter(x => x[1] === v)) withRemembered([playerRef(seat)], v); return; } // "for each money vote, … owned by the voter"
