@@ -444,6 +444,7 @@ effect('Vote', ['Secretly', 'Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'V
     votes.push([seat, v]);
     if (p.Secretly !== 'True') log(s, `${s.players[seat].name} stimmt für ${name(v)}`); // shortcut: Secretly hides only the log line until all have voted
   }
+  s.events.push({ type: 'Vote', votes }); // triggers.js Vote: "whenever players finish voting"
   if (p.Secretly === 'True') log(s, `Stimmen aufgedeckt: ${votes.map(([q, v]) => `${s.players[q].name} für ${name(v)}`).join(', ')}`);
   const count = v => votes.filter(x => x[1] === v).length, voted = [...new Set(votes.map(x => x[1]))];
   const withRemembered = (refs, ab) => { sa.remembered.push(...refs); try { execute(s, sa, nodes(sa.face, ab)); } finally { for (const r of refs) sa.remembered.splice(sa.remembered.lastIndexOf(r), 1); } };

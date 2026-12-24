@@ -3,7 +3,7 @@
 // abilities go on the stack in APNAP order, each player ordering their own (603.3b).
 // Leaves-the-battlefield triggers "look back in time" (603.10a): objects that left the battlefield since the last
 // check (s.left, with their last known information) still see the events.
-import { ch, hasKw, apnap, log, living, is, thisTurn, STEPS } from './state.js';
+import { ch, hasKw, apnap, log, living, is, thisTurn, STEPS, opponents } from './state.js';
 import { def } from './db.js';
 import { ask, Illegal, BadAnswer } from './ask.js';
 import { shuffle } from './rng.js';
@@ -257,6 +257,11 @@ mode('LifeLostAll', ['ValidPlayer', 'ValidAmountEach'], 'LifeLostAll', (s, t, ev
 mode('CounterTypeAddedAll', ['ValidObject', 'FirstTime'], 'CounterTypeAddedAll', (s, t, ev, ctx) => (!isPlayerRef(ev.card) && v(s, ev.card, t.ValidObject, ctx) && (!t.FirstTime || ev.first) ? { Object: [ev.card], Card: [ev.card], Amount: ev.amount } : null));
 mode('BecomeMonarch', ['ValidPlayer', 'BeginTurn'], 'BecomeMonarch', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (t.BeginTurn !== 'You' || s.turn.monarchAtStart === ctx.ctrl) ? { Player: [playerRef(ev.player)] } : null)); // BeginTurn$ You: "if you were the monarch as the turn began" (Knights of the Black Rose)
 mode('Forage', ['ValidPlayer'], 'Forage', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null)); // 701.61
+mode('Vote', ['List'], 'Vote', (s, t, ev, ctx) => { // "whenever players finish voting" (Model of Unity, Grudge Keeper): opponents who voted for a choice you voted for, or for one you didn't
+  const mine = new Set(ev.votes.filter(([q]) => q === ctx.ctrl).map(x => x[1])), opp = ev.votes.filter(([q]) => q !== ctx.ctrl && opponents(s, ctx.ctrl).includes(q));
+  const by = same => [...new Set(opp.filter(x => mine.has(x[1]) === same).map(([q]) => playerRef(q)))];
+  return { OpponentVotedSame: by(true), OpponentVotedDiff: by(false), PlayersOpponentVotedDiff: by(false) };
+});
 mode('PhaseOutAll', ['ValidCards'], 'PhaseOutAll', (s, t, ev, ctx) => { const hit = ev.cards.filter(c => v(s, c, t.ValidCards, ctx)); return hit.length ? { Cards: hit } : null; }); // 702.26, once for all at a time
 mode('PhaseIn', ['ValidCard'], 'PhaseIn', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null)); // 702.26
 // shortcut: a Static$ ForReveal trigger ("reveal it as you draw it", Inquisitor Eisenhorn) runs after the effect that drew; a card that effect already discarded may be missed. Upgrade: run it inside draw()

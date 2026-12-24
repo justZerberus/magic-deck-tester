@@ -13934,3 +13934,17 @@ test('Fuzz 179: tokens created at once enter at once; none sees the others (Rite
   assert.equal(copies.length, 5, 'kicked: five copies');
   assert.deepEqual(copies.map(id => s.objs[id].counters.P1P1), [1, 1, 1, 1, 1], 'each counts the original Horde only');
 });
+
+test('Vote trigger: Grudge Keeper and Erestor read who voted with you and who did not', () => {
+  let s = table([{ hand: ['Plea for Power'], battlefield: ['Grudge Keeper', 'Erestor of the Council', ...lands('Island', 5)], library: ['Island', 'Island', 'Island', 'Island', 'Island', 'Island'] }, {}, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = passRound(s);
+  const votes = { 0: 0, 1: 1, 2: 0 }; // you and p2 Time, p1 Knowledge
+  for (let i = 0; i < 40 && (s.decision || s.stack.length); i++) {
+    const d = s.decision?.ask;
+    s = !d ? passRound(s) : /Abstimmung/.test(d.prompt) ? answer(s, [votes[d.seat]]) : answerDefault(s);
+  }
+  assert.deepEqual(s.players.map(p => p.life), [40, 38, 40], 'Grudge Keeper: only the opponent who voted otherwise');
+  assert.equal(all(s, 'Treasure', 'battlefield').filter(id => s.objs[id].ctrl === 2).length, 1, 'Erestor: a Treasure for p2, who voted with you');
+  assert.equal(all(s, 'Treasure', 'battlefield').filter(id => s.objs[id].ctrl === 1).length, 0);
+});
