@@ -176,13 +176,14 @@ effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes', 'ETB', 'S
   log(s, `${s.players[seat].name} wählt ${p.Secretly === 'True' ? 'geheim einen Typ' : opts[i]}`); // shortcut: Secretly only hides the log line, the state still holds the choice (LAN players could read it)
 });
 
-effect('ChooseColor', ['Defined', 'Exclude', 'OrColors'], (s, sa, p) => {
+effect('ChooseColor', ['Defined', 'Exclude', 'OrColors', 'TwoColors'], (s, sa, p) => { // TwoColors$: "choose two colors" (Tablet of the Guilds)
   const excl = (p.Exclude || '').split(',').map(x => COLOR[x.trim().toLowerCase()]);
   const opts = ['W', 'U', 'B', 'R', 'G'].filter(c => !excl.includes(c));
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
-  const is = ask(s, { seat, kind: 'mode', prompt: p.OrColors ? 'Farbe oder Farben wählen' : 'Farbe wählen', options: opts.map((c, i) => ({ i, label: COLOR_NAME[c] })), min: 1, max: p.OrColors ? opts.length : 1, default: [prominent(s, seat, opts, c => c.colors)] });
+  const is = ask(s, { seat, kind: 'mode', prompt: p.OrColors ? 'Farbe oder Farben wählen' : 'Farbe wählen', options: opts.map((c, i) => ({ i, label: COLOR_NAME[c] })), min: p.TwoColors ? 2 : 1, max: p.OrColors ? opts.length : p.TwoColors ? 2 : 1,
+    default: p.TwoColors ? [...new Set([prominent(s, seat, opts, c => c.colors), 0, 1])].slice(0, 2) : [prominent(s, seat, opts, c => c.colors)] });
   setChosen(s, sa, 'color', opts[is[0]]);
-  setChosen(s, sa, 'colors', p.OrColors ? is.map(i => opts[i]) : undefined); // "the color or colors of your choice": ChosenColor sets them all (statics.js modOf)
+  setChosen(s, sa, 'colors', p.OrColors || p.TwoColors ? is.map(i => opts[i]) : undefined); // "the color or colors of your choice": ChosenColor sets them all (statics.js modOf)
   log(s, `${s.players[seat].name} wählt ${is.map(i => COLOR_NAME[opts[i]]).join(', ')}`);
 });
 

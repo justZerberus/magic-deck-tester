@@ -227,6 +227,7 @@ const PROPS = {
   NamedCard: (s, o, c, sa) => !!chosenOf(s, sa).name && c.name === chosenOf(s, sa).name, // 201.3
   ChosenType: (s, o, c, sa) => !!chosenOf(s, sa).type && typeMatch(c, chosenOf(s, sa).type),
   ChosenColor: (s, o, c, sa) => c.colors.includes(chosenOf(s, sa).color),
+  AnyChosenColor: (s, o, c, sa) => c.colors.some(x => (chosenOf(s, sa).colors || [chosenOf(s, sa).color]).includes(x)), // Tablet of the Guilds
   ChosenColorSource: (s, o, c, sa) => c.colors.includes(chosenOf(s, sa).color), // "a source of the chosen color" (Prismatic Circle)
   ChosenCard: (s, o, c, sa) => (chosenOf(s, sa).cards || []).includes(o.id),
   nonChosenCard: (s, o, c, sa) => !(chosenOf(s, sa).cards || []).includes(o.id),
@@ -648,7 +649,7 @@ support('count:ThisTurnCast.CardManaCost', 'count:PlayerCountOpponents.HasProper
 support('valid:Activator', 'count:BloodthirstAmount', 'defined:TargetedSource', 'count:TriggeredTarget.Counters', 'count:PlayerCountDefinedTriggeredPlayer.HasPropertyattackedYouTheirCurrentTurn', 'valid:attackedYouTheirCurrentTurn', 'valid:castSpellThisTurn', 'valid:attackedWithCreaturesThisTurn', 'count:SpellTargeted.CardManaCostLKI', 'count:Targeted.CardManaCostLKI', 'count:ReplacedCard.CastTotalManaSpent', 'count:ReplacedCardLKI.CastTotalManaSpent', 'count:CastTotalManaSpent.Snow', 'count:CastTotalManaSpent.Treasure', 'count:CastTotalManaSpent.Artifact');
 support(...['HighestCardsInHand', 'HighestValid', 'HighestLifeTotal'].map(w => `count:PlayerCountDefinedNonTriggeredTarget.${w}`), 'count:PlayerCountDefinedNonTriggeredPlayer.HighestValid', 'count:TriggeredTarget.Valid'); // eval.js: PlayerCount groups of defined players
 support('valid:SharesColorWithOther', 'count:Foretold', 'count:TriggeredSource.Valid', 'count:SVar', 'count:TriggeredAttacker.Valid', 'count:TriggeredObject.Valid', 'count:TriggeredCardLKI.Valid'); // eval.js: any Triggered…$Valid of objects
-support('defined:True', 'defined:DefendingPlayer', 'defined:TriggeredAttackedTarget', 'count:TopOfLibraryCMC', 'count:ChosenCard.CardManaCost', 'count:ChosenCard.Amount', 'count:Revealed.CardPower', 'valid:LostLifeThisTurn', 'valid:attackedYouTheirLastTurn'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
+support('defined:True', 'defined:DefendingPlayer', 'defined:TriggeredAttackedTarget', 'count:TopOfLibraryCMC', 'count:ChosenCard.CardManaCost', 'count:ChosenCard.Amount', 'count:HasNumChosenColors', 'count:Revealed.CardPower', 'valid:LostLifeThisTurn', 'valid:attackedYouTheirLastTurn'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
 
 /** "Count$Valid Creature.YouCtrl[$Fn]": how many match, or Fn over them (sum of power, greatest power, different names). */
 /** Attacking you or a planeswalker you control (506.2). */
@@ -764,6 +765,7 @@ function countBase(s, sa, e) {
             ? activeStatics(s, 'Devotion').filter(({ st, sa: x }) => valid(s, playerRef(sa.ctrl), st.ValidPlayer || 'You', x)).length : 0); // 700.5a: "your devotion … is increased by one" (Altar of the Pantheon); shortcut: only your own permanents' statics, the one card that has it says "You"
       }
       case 'ManaPool': { const pool = s.players[sa.ctrl].pool, c = arg.replace(/^:/, ''); return c === 'All' ? Object.values(pool).reduce((a, b) => a + b, 0) : pool[COLORS[c[0].toUpperCase() + c.slice(1)]] || 0; } // shortcut: mana with spending restrictions isn't counted (Omnath: green mana)
+      case 'HasNumChosenColors': { const [r] = defined(s, sa, arg.replace(/^\./, '')), o = r != null && obj(s, r), cs = chosenOf(s, sa).colors || [chosenOf(s, sa).color]; return o ? view(s, o).colors.filter(c => cs.includes(c)).length : 0; } // Tablet of the Guilds
       case 'xPaid': return sa.x || obj(s, sa.src)?.x || 0; // a trigger reads its source's X (Forge: the host card)
       case 'TriggerRememberAmount': case 'RememberedNumber': return sa.rememberedNumber ?? 0;
       case 'IfCastInOwnMainPhase': { const [a, b] = arg.split('.').filter(Boolean); return obj(s, sa.src)?.mainPhase ? +a : +b; } // "Count$IfCastInOwnMainPhase.2.1"

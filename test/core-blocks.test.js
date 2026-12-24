@@ -12297,3 +12297,17 @@ test('CantDiscard (Tamiyo, Collector of Tales): an opponent\u2019s spell can\u20
   for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[1].hand.length, 0, 'Tamiyo protects only its controller');
 });
+
+test('ChooseColor TwoColors$, AnyChosenColor, HasNumChosenColors (Tablet of the Guilds): 1 life per chosen color of the spell', () => {
+  let s = table([{ hand: ['Tablet of the Guilds', 'Azorius Guildmage', 'Shock'], battlefield: [...lands('Plains', 3), ...lands('Island', 3), 'Mountain'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Tablet of the Guilds') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = !s.decision ? pass(s) : answer(s, s.decision.ask.prompt === 'Farbe wählen' ? [0, 1] : s.decision.ask.default);
+  const life = s.players[0].life;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Shock'), targets: ['p1'] });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].life, life, 'red: not a chosen color');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Azorius Guildmage') });
+  assert.equal(s.stack.length, 2, 'the trigger on Azorius Guildmage (W and U)');
+  for (let i = 0; i < 4 && s.stack.length > 1; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].life, life + 2);
+});
