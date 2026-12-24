@@ -532,7 +532,7 @@ effect('BidLife', ['OtherBidder', 'StartBidding', 'BidSubAbility', 'AIBidMax'], 
   if (p.BidSubAbility) execute(s, { ...sa, remembered: [playerRef(top)], chosenNumber: high }, nodes(sa.face, p.BidSubAbility)); // "the high bidder loses life equal to the high bid"
 });
 
-effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random', 'ChooseAnyNumber', 'Secretly', 'Highest', 'NotLowest', 'Notify', 'ChooseNumberSubAbility', 'Lowest'], (s, sa, p) => { // ChooseAnyNumber$: 0 or more, like no Max$
+effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random', 'ChooseAnyNumber', 'Secretly', 'Highest', 'NotLowest', 'Notify', 'ChooseNumberSubAbility', 'Lowest', 'MatchedAbility', 'UnmatchedAbility'], (s, sa, p) => { // ChooseAnyNumber$: 0 or more, like no Max$
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
   const min = amount(s, sa, p.Min ?? 0), max = p.Max != null ? Math.max(min, amount(s, sa, p.Max)) : min + Math.max(20, s.battlefield.length, s.players[seat].life); // no Max$: "a number"; shortcut: capped at what can matter (permanents, life)
   if (p.Secretly === 'True') { // "each player secretly chooses a number, then all reveal them" (Wheel of Misfortune): nothing is logged before all have chosen
@@ -544,6 +544,8 @@ effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random', 'ChooseAnyNumber', 'S
     run(p.Highest, seats.filter((x, i) => nums[i] === hi), hi);
     run(p.NotLowest, seats.filter((x, i) => nums[i] !== lo), lo);
     run(p.Lowest, seats.filter((x, i) => nums[i] === lo), lo);
+    const branch = hi === lo ? p.MatchedAbility : p.UnmatchedAbility; // "if they match …, otherwise …" (Expert-Level Safe)
+    if (branch) execute(s, sa, nodes(sa.face, branch));
     return;
   }
   const n = p.Random === 'True' ? min + int(s, max - min + 1) : ask(s, { seat, kind: 'number', prompt: 'Zahl wählen', min, max,

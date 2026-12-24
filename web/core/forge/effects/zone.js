@@ -198,13 +198,14 @@ function pickDefault(s, ids, n, key = c => c.name) {
 }
 
 // DefinedPlayer$: who orders the cards put into a library. shortcut: they keep their order, no question
-effect('ChangeZoneAll', ['Hidden', 'Origin', 'Destination', 'ChangeType', 'Duration', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'RememberLKI', 'LibraryPosition', 'Imprint', 'Transformed', 'RandomOrder', 'UseAllOriginZones', 'AtEOT', 'GainControl', 'ForgetChanged', 'DefinedPlayer', 'ForgetOtherRemembered', 'FaceDown', 'ExileFaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'WithCountersType', 'WithCountersAmount', 'StaticEffect'], (s, sa, p) => {
+effect('ChangeZoneAll', ['ChangeNum', 'Hidden', 'Origin', 'Destination', 'ChangeType', 'Duration', 'Defined', 'Shuffle', 'Tapped', 'RememberChanged', 'RememberLKI', 'LibraryPosition', 'Imprint', 'Transformed', 'RandomOrder', 'UseAllOriginZones', 'AtEOT', 'GainControl', 'ForgetChanged', 'DefinedPlayer', 'ForgetOtherRemembered', 'FaceDown', 'ExileFaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'WithCountersType', 'WithCountersAmount', 'StaticEffect'], (s, sa, p) => {
   const origins = zones(p.Origin), whose = (p.Defined || p.ValidTgts) && !p.UseAllOriginZones ? affectedPlayers(s, sa, p) : null; // "target player's graveyard"
   let ids = origins.flatMap(z => (['library', 'hand', 'graveyard'].includes(z) ? s.players.filter(pl => !whose || whose.includes(pl.seat)).flatMap(pl => pl[z])
     : s[z].filter(id => !whose || whose.includes(s.objs[id].ctrl))))
     .filter(id => !s.objs[id].ability && (!p.ChangeType || valid(s, id, p.ChangeType, sa))); // abilities on the stack are no cards (113.7): they don't move
   if (p.ForgetOtherRemembered) sa.remembered = []; // after finding them: "ChangeType$ Card.IsRemembered | ForgetOtherRemembered$ True" (Olórin's Searing Light)
   if (p.RandomOrder) ids = shuffle(s, [...ids]); // "in a random order" (401.4)
+  if (p.ChangeNum && p.ChangeNum !== 'All') ids = ids.slice(0, amount(s, sa, p.ChangeNum)); // "the top creature card of defending player's graveyard" (Bone Dancer): already one
   else if (Z[p.Destination] === 'library' && p.Shuffle !== 'True') p = { ...p, Reorder: 'True' }; // 401.4: you choose the order (Scroll Rack; Forge orders these too)
   shuffleInto(s, sa, p, moveAll(s, sa, p, ids));
   if (origins.includes('library') && p.Shuffle === 'True') for (const pl of s.players) if (!pl.lost) shuffleLibrary(s, pl.seat, sa.ctrl);

@@ -14620,3 +14620,20 @@ test('static MustTarget: with an opponent’s Standard Bearer out, your Lightnin
   for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(find(s, 'Standard Bearer', 'graveyard'));
 });
+
+test('ChooseNumber Matched/UnmatchedAbility, ChangeZoneAll ChangeNum: Expert-Level Safe', () => {
+  let s = table([{ battlefield: ['Expert-Level Safe', 'Mountain'], library: ['Island', 'Forest', 'Plains', 'Swamp'] }, {}], { step: 'main1' });
+  const safe = find(s, 'Expert-Level Safe');
+  const use = (mine, theirs) => {
+    for (const id of s.battlefield) s.objs[id].tapped = false;
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === safe));
+    for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision; s = !d ? pass(s) : d.ask.kind === 'number' ? answer(s, d.seat === 0 ? mine : theirs) : d.ask.kind === 'targets' || (d.ask.kind === 'choose' && d.ask.options.includes('p1')) ? answer(s, ['p1']) : answerDefault(s); }
+  };
+  use(2, 3);
+  assert.equal(s.exile.length, 1, 'no match: the top card is exiled face down');
+  assert.ok(find(s, 'Expert-Level Safe', 'battlefield'));
+  use(1, 1);
+  assert.ok(find(s, 'Expert-Level Safe', 'graveyard'), 'a match: sacrificed');
+  assert.equal(s.players[0].hand.length, 1, 'and the exiled card goes to your hand');
+});
+
