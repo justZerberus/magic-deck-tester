@@ -452,6 +452,7 @@ export function relativeReduction(s, seat, id, targets) {
       n += sign * (full - pos(at({ ...sa, svars: { ...sa.svars, ...zero } }, st, [])));
     } catch { /* unsupported amount: no change */ } finally { Object.assign(o, keep); }
   }
+  for (const { st, sa } of statics(s, 'RaiseCost', id)) if (st.UnlessValidTarget === 'True' && costApplies(s, seat, id, st, sa, true, {}, targets)) try { n -= amount(s, { ...sa, ctrl: seat }, st.Amount ?? 1); } catch { /* no change */ } // Mavinda: decided by the chosen targets
   return n;
 }
 
@@ -499,13 +500,14 @@ function costApplies(s, seat, id, st, sa, spell, params, targets) {
     if (st.FirstForetell === 'True' && s.players[seat].foretoldTurn === s.turn.n) return false; // "the first card you foretell each turn"
     if (st.OnlyFirstSpell === 'True' && (thisTurn(s).cast || []).some(c => c !== id && obj(s, c)?.ctrl === seat && (!st.ValidCard || valid(s, c, st.ValidCard, sa)))) return false; // "the first creature spell you cast each turn"
     if (st.AffectedZone && s.objs[id]?.zone !== st.AffectedZone.toLowerCase()) return false; // "activated abilities of creatures you control" (on the battlefield)
-    if (st.ValidTarget && (targets || st.Cost) && !(targets || []).some(t => valid(s, t, st.ValidTarget, sa))) return false; // extra costs need a matching target
+    if (st.UnlessValidTarget === 'True') { if (!targets || targets.some(t => valid(s, t, st.ValidTarget, sa))) return false; } // "if that spell doesn't target a creature you control, it costs {8} more" (Mavinda): only once its targets are known
+    else if (st.ValidTarget && (targets || st.Cost) && !(targets || []).some(t => valid(s, t, st.ValidTarget, sa))) return false; // extra costs need a matching target
     if (st.Cost && /X|Y/.test(st.Cost) && !s.objs[id]?.announced && !counted(sa, st.Cost)) return false; // shortcut: variable extra costs (PayLife<X>, Discard<X/…>) are skipped unless announced (601.2b), add them with cards that need them
     return true;
   } catch { return false; } // unsupported part: no change
 }
 support('static:CantRegenerate', 'static:CantRegenerate.ValidCard'); // checked in ops.js destroy
-support('static:ReduceCost.FirstForetell', 'static:ReduceCost.Type', 'static:ReduceCost.Relative', 'static:ReduceCost.OnlyFirstSpell', 'static:RaiseCost.Cost', 'static:RaiseCost.Relative', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone', 'static:RaiseCost.AffectedZone');
+support('static:RaiseCost.UnlessValidTarget', 'static:ReduceCost.FirstForetell', 'static:ReduceCost.Type', 'static:ReduceCost.Relative', 'static:ReduceCost.OnlyFirstSpell', 'static:RaiseCost.Cost', 'static:RaiseCost.Relative', 'static:ReduceCost.MinMana', 'static:ReduceCost.AffectedZone', 'static:RaiseCost.AffectedZone');
 
 /** 601.3e, 702.8: "you may cast … as though it had flash". */
 const flashStatics = (s, seat, id) => statics(s, 'CastWithFlash', id).filter(({ st, sa }) => who(s, seat, sa, st.Caster) && (!st.ValidCard || valid(s, id, st.ValidCard, sa))

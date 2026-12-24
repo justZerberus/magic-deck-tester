@@ -13385,3 +13385,20 @@ test('valid CanEnchantRemembered (Sovereigns of Lost Alara): a creature attackin
   assert.equal(s.objs[aura].zone, 'battlefield');
   assert.equal(s.objs[aura].attachedTo, b);
 });
+
+test('RaiseCost UnlessValidTarget$ (Mavinda): cast an instant from your graveyard; {8} more unless it targets a creature you control', () => {
+  const go = target => {
+    let s = table([{ battlefield: ["Mavinda, Students' Advocate", 'Grizzly Bears', 'Mountain'], graveyard: ['Shock'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+    const m = find(s, "Mavinda, Students' Advocate");
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === m));
+    if (s.decision) s = answer(s, [find(s, 'Shock')]);
+    for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    const cast = legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Shock'));
+    assert.ok(cast, 'castable from the graveyard');
+    try { s = act(s, 0, cast); s = answer(s, [find(s, target)]); } catch (e) { if (e.name !== 'Illegal' && !/bezahl|Mana/i.test(e.message)) throw e; return 'refused'; }
+    for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return [s.objs[find(s, target)].zone, s.objs[find(s, 'Shock')].zone];
+  };
+  assert.deepEqual(go('Grizzly Bears'), ['graveyard', 'exile'], 'targets your creature: {R}, then exiled');
+  assert.equal(go('Hill Giant'), 'refused', 'another target: {8} more, not payable');
+});

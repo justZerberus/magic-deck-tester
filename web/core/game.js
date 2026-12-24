@@ -616,7 +616,7 @@ function castSpell(s, seat, a) {
   const perm = permissionFor(s, seat, o, opt);
   const onlyIf = !sorceryTime(s, seat) && !face.types.includes('Instant') && !hasKw({ keywords: face.keywords }, 'Flash') ? flashOnlyIf(s, seat, o.id) : null; // shortcut: other flash sources (MayPlayWithFlash) beside it aren't considered, add when a card combines them
   usePermission(s, perm);
-  cast(s, seat, o, opt, parts);
+  cast(s, seat, o, opt, parts, perm ? { mayPlayVia: perm.src.id } : {}); // MayPlaySource already while its costs are determined (601.2f)
   if (onlyIf && !valid(s, s.stack.at(-1), onlyIf.st.ValidSA.replace(/^Spell\b/, 'Card'), onlyIf.sa)) throw new Illegal(`${ch(s, o).name} darf jetzt nur so gewirkt werden: ${onlyIf.st.Description || onlyIf.st.ValidSA}`);
   if (perm) s.objs[s.stack.at(-1)].mayPlayVia = perm.src.id; // MayPlaySource: cast with this permission
   if (perm?.st.ReplaceGraveyard === 'Exile') s.objs[s.stack.at(-1)].exileInstead = true; // "if a spell cast this way would be put into your graveyard, exile it instead" (Kess)
@@ -651,6 +651,8 @@ function cast(s, seat, o, opt, parts, extra = {}) {
   const down = opt.alt && kwAltCosts(face.keywords).find(a => a.alt === opt.alt)?.faceDown ? (opt.alt === 'Disguise' ? '@facedown-ward' : '@facedown') : undefined; // 702.37c
   const fromZone = readOnly(s, () => zoneConversions(s, seat, o.id, 'Spell', true)); // "spend colorless mana as though it were any color to cast that spell" (from exile)
   const sp = Object.assign(move(s, o.id, 'stack', { ctrl: seat, face: opt.face, faceDown: down }), extra); // 601.2a
+  const via = sp && s.objs[sp.mayPlayVia];
+  if (via?.remembered?.some(r => String(r) === String(o.id))) via.remembered.push(sp.id); // the permission's "that card" is still "that spell" (Forge keeps one card object; Mavinda)
   const conv = [o.manaConversion, ...fromZone].filter(Boolean).join(' ');
   if (conv) sp.manaConversion = conv; // Tinybones: mana of any type for this spell
   if (down) face = def(sp.def).faces[0];
