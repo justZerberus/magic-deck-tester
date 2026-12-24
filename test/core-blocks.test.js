@@ -14517,3 +14517,24 @@ test('TriggeredAttackedTargetAndYou: Undercellar Sweep makes soldiers if you or 
   assert.equal(run(0), 2, 'you have it');
   assert.equal(run(null), 0);
 });
+
+test('DigUntil NoMoveFound/NoneFound…/ShuffleCondition: Tunnel Vision; FoundLibraryPosition: Part in Friendship', () => {
+  const run = name => {
+    let s = table([{ hand: ['Tunnel Vision'], battlefield: lands('Island', 6) }, { library: ['Island', 'Forest', 'Grizzly Bears', 'Mountain'] }], { step: 'main1' });
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+    for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'name' ? answer(s, name) : d.kind === 'targets' || (d.kind === 'choose' && d.options.includes('p1')) ? answer(s, ['p1']) : answerDefault(s); }
+    return s;
+  };
+  let s = run('Grizzly Bears');
+  assert.deepEqual(s.players[1].library.map(id => ch(s, s.objs[id]).name), ['Grizzly Bears', 'Mountain']);
+  assert.equal(s.players[1].graveyard.length, 2);
+  s = run('Llanowar Elves');
+  assert.equal(s.players[1].library.length, 4, 'none found: everything stays');
+  assert.equal(s.players[1].graveyard.length, 0);
+
+  s = table([{ battlefield: ['Part in Friendship', 'Grizzly Bears'], library: ['Island', 'Hill Giant', 'Forest'] }, {}], { step: 'main1' });
+  destroy(s, find(s, 'Grizzly Bears'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length || i === 0); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.players[0].hand.some(id => ch(s, s.objs[id]).name === 'Hill Giant'), 'mana value 4 > 0 lands: to your hand');
+  assert.deepEqual(s.players[0].library.map(id => ch(s, s.objs[id]).name), ['Forest', 'Island'], 'the other revealed card goes to the bottom');
+});

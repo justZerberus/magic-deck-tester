@@ -236,7 +236,7 @@ effect('Discover', ['Num', 'Defined', 'RememberDiscovered'], (s, sa, p) => {
 const NO_SEARCH = "Spells and abilities you control can't cause you to search your library.";
 support(`kw:${NO_SEARCH}`, 'kw:CantSearchLibrary');
 effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
-  'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed', 'Tapped', 'MinTotalCMC', 'ImprintFound', 'OptionalFoundMove', 'OptionalNoDestination', 'Attacking', 'GainControl', 'Optional', 'NoMoveRevealed'], (s, sa, p) => {
+  'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed', 'Tapped', 'MinTotalCMC', 'ImprintFound', 'OptionalFoundMove', 'OptionalNoDestination', 'Attacking', 'GainControl', 'Optional', 'NoMoveRevealed', 'NoMoveFound', 'FoundLibraryPosition', 'NoneFoundDestination', 'NoneFoundLibraryPosition', 'ShuffleCondition'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     if (p.Optional === 'True' && !ask(s, { seat, kind: 'yesno', prompt: `${p.ValidDescription || p.Valid}: Karten aufdecken, bis eine gefunden ist?`, default: true })) continue; // "that player may reveal cards until …" (Oath of Druids)
     const want = amount(s, sa, p.Amount ?? 1), found = [], rest = [], min = p.MinTotalCMC != null ? amount(s, sa, p.MinTotalCMC) : null;
@@ -250,16 +250,18 @@ effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedD
     if (p.RememberRevealed) sa.remembered.push(...rest, ...found);
     const imprint = n => { if (n && p.ImprintRevealed === 'True' && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(n.id); }; // "then put the exiled cards …"
     for (const id of found) { // without FoundDestination the card stays on top for the next part (Forge)
-      const to = p.OptionalFoundMove === 'True' && !ask(s, { seat, kind: 'yesno', prompt: `${ch(s, s.objs[id]).name}: ${p.FoundDestination === 'Battlefield' ? 'aufs Schlachtfeld legen' : 'bewegen'}?`, default: true }) ? p.OptionalNoDestination : p.FoundDestination; // "you may put it onto the battlefield; if you don't, put it into your hand" (Songbirds' Blessing)
-      const n = to ? move(s, id, Z[to], { by: sa.src, tapped: p.Tapped === 'True', ctrl: p.GainControl ? sa.ctrl : undefined }) : s.objs[id]; // GainControl: "under your control"
+      const to = p.NoMoveFound === 'True' ? null : p.OptionalFoundMove === 'True' && !ask(s, { seat, kind: 'yesno', prompt: `${ch(s, s.objs[id]).name}: ${p.FoundDestination === 'Battlefield' ? 'aufs Schlachtfeld legen' : 'bewegen'}?`, default: true }) ? p.OptionalNoDestination : p.FoundDestination; // "you may put it onto the battlefield; if you don't, put it into your hand" (Songbirds' Blessing)
+      const n = to ? move(s, id, Z[to], { by: sa.src, tapped: p.Tapped === 'True', ctrl: p.GainControl ? sa.ctrl : undefined, pos: p.FoundLibraryPosition === '-1' ? 'bottom' : 'top' }) : s.objs[id]; // GainControl: "under your control"; FoundLibraryPosition$: "put it on the bottom of your library"
       if (n && to === 'Battlefield' && p.Attacking === 'True') enterAttacking(s, n.id, n.ctrl, s.combat?.attackers[sa.src]?.target); // "tapped and attacking" (Fireflux Squad, 508.4)
       if (n && p.RememberFound) sa.remembered.push(n.id);
       if (n && p.ImprintFound === 'True' && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(n.id); // Jodah: "you may cast it" (Defined$ Imprinted)
       imprint(n);
     }
     if (p.RevealRandomOrder === 'True') shuffle(s, rest);
-    if (p.NoMoveRevealed !== 'True') for (const id of rest) imprint(move(s, id, Z[p.RevealedDestination || 'Graveyard'], { pos: p.RevealedLibraryPosition === '-1' ? 'bottom' : 'top', by: sa.src }));
-    if (p.Shuffle === 'True') shuffleLibrary(s, seat, sa.ctrl);
+    const none = !found.length && p.NoneFoundDestination; // "otherwise …" (Tunnel Vision): revealed cards that stay in the library stay where they are
+    if (p.NoMoveRevealed === 'True') for (const id of rest) imprint(s.objs[id]); // they stay, still imprinted (Part in Friendship: "the rest on the bottom in a random order")
+    else if (!(none && p.NoneFoundDestination === 'Library')) for (const id of rest) imprint(move(s, id, Z[none ? p.NoneFoundDestination : p.RevealedDestination || 'Graveyard'], { pos: (none ? p.NoneFoundLibraryPosition : p.RevealedLibraryPosition) === '-1' ? 'bottom' : 'top', by: sa.src }));
+    if (p.Shuffle === 'True' && (p.ShuffleCondition !== 'NoneFound' || !found.length)) shuffleLibrary(s, seat, sa.ctrl);
   }
 });
 
