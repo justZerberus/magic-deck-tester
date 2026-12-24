@@ -12131,3 +12131,14 @@ test('Vote VotePlayer$ Other, StoreVoteNum, RepeatEach AmountFromVotes (Mob Verd
   assert.deepEqual([s.players[1].life, s.players[2].life], [36, 38], 'p1 two votes, p2 one');
   assert.equal(s.objs[find(s, 'Colossal Dreadmaw')].damage, 4);
 });
+
+test('CopyPermanent WithDifferentNames (Battle for Bretagard): copy any number of tokens with different names', () => {
+  let s = table([{ battlefield: ['Battle for Bretagard'] }, {}], { step: 'main1' });
+  const saga = find(s, 'Battle for Bretagard');
+  for (const k of ['@w_1_1_human_warrior', '@w_1_1_human_warrior', '@g_1_1_elf_warrior']) createToken(s, k, 0);
+  s.objs[saga].counters = { LORE: 2 };
+  s = toStep(s, 1, 'main1');
+  s = toStep(s, 0, 'main1'); // our next turn: chapter III
+  const names = s.battlefield.filter(id => s.objs[id].token).map(id => ch(s, s.objs[id]).name).sort();
+  assert.deepEqual(names, ['Elf Warrior', 'Elf Warrior', 'Human Warrior', 'Human Warrior', 'Human Warrior']);
+});
