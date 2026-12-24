@@ -381,7 +381,7 @@ export function removeCounters(s, id, kind, n) {
   const o = s.objs[id];
   if (zoneHooks.cantRemoveCounter?.(s, id, kind)) return; // "stun counters can't be removed from …" (Fear of Sleep Paralysis)
   let k = 0;
-  for (; k < n && o.counters?.[kind] > 0; k++) { o.counters[kind]--; s.events.push({ type: 'CounterRemoved', card: id, kind, amount: 1, left: o.counters[kind] }); }
+  for (; k < n && o.counters?.[kind] > 0; k++) { o.counters[kind]--; s.events.push({ type: 'CounterRemoved', card: id, kind, amount: 1, left: o.counters[kind], by: s.actor ?? o.ctrl }); } // by: who removes it
   if (k && s.turn) (thisTurn(s).countersRemoved ||= []).push([id, kind, k]); // Count$CountersRemovedThisTurn
 }
 

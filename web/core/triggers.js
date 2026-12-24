@@ -319,8 +319,9 @@ mode('BecomesTargetOnce', ['ValidTarget', 'ValidSource'], 'BecomesTargetOnce', (
   return ids.length && targetSource(s, t, ev, ctx) ? { Targets: ids, Source: [ev.source], SourceSA: [ev.sa], SpellAbility: [ev.sa] } : null;
 });
 for (const [m, key] of [['FightOnce', 'Fighters'], ['AttackerBlockedOnce', 'Attackers']]) mode(m, ['ValidCard'], m, (s, t, ev, ctx) => { const ids = ev.cards.filter(id => v(s, id, t.ValidCard, ctx)); return ids.length ? { [key]: ids, Cards: ids } : null; });
-mode('CounterRemoved', ['ValidCard', 'CounterType', 'NewCounterAmount'], 'CounterRemoved', (s, t, ev, ctx) => // once per counter (ops.js removeCounters)
-  v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) && (t.NewCounterAmount == null || +t.NewCounterAmount === ev.left) ? { Card: [ev.card] } : null);
+mode('CounterRemoved', ['ValidCard', 'CounterType', 'NewCounterAmount', 'ValidPlayer'], 'CounterRemoved', (s, t, ev, ctx) => // once per counter (ops.js removeCounters)
+  v(s, ev.card, t.ValidCard, ctx) && (!t.CounterType || t.CounterType === ev.kind) && (t.NewCounterAmount == null || +t.NewCounterAmount === ev.left) && (!t.ValidPlayer || (ev.by != null && v(s, playerRef(ev.by), t.ValidPlayer, ctx))) ? { Card: [ev.card] } : null); // ValidPlayer: "whenever you remove a time counter" (Watcher of Hours)
+mode('Fight', ['ValidCard'], 'Fighter', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Fighter: [ev.card], Card: [ev.card] } : null)); // "whenever a creature you control fights": once per creature (Foe-Razer Regent)
 mode('ManaExpend', ['Amount', 'Player'], 'ManaExpend', (s, t, ev, ctx) => (ev.before < +t.Amount && ev.after >= +t.Amount && v(s, playerRef(ev.player), t.Player, ctx) ? { Player: [playerRef(ev.player)] } : null)); // 700.14 "whenever you expend 4"
 // shortcut: ValidActivatingPlayer$ reads the tapped permanent's controller (who taps it nearly always), upgrade if a card taps others' permanents for a Taps trigger
 mode('Taps', ['ValidCard', 'Attacker', 'ValidActivatingPlayer', 'ValidPlayer'], 'Taps', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (t.Attacker == null || (t.Attacker === 'True') === !!ev.attacker) && (!t.ValidPlayer || v(s, playerRef(ev.by), t.ValidPlayer, ctx)) // ValidPlayer$: who tapped it (Hylda)

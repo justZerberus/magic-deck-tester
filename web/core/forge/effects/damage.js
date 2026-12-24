@@ -97,7 +97,7 @@ effect('Fight', ['Defined', 'ExcessSVar', 'ExcessSVarCondition', 'ReplaceDyingDe
   if (a == null || b == null || !ok(a) || !ok(b)) return; // 701.14b
   const pw = id => Math.max(0, ch(s, s.objs[id]).p ?? 0);
   s.events.push({ type: 'Fight', cards: a === b ? [a] : [a, b] });
-  for (const id of [a, b]) s.objs[id].fought = s.turn.n; // "a creature that fought this turn" (Boxing Ring) // "whenever one or more creatures you control fight" (Neyith)
+  for (const id of new Set([a, b])) { s.objs[id].fought = s.turn.n; s.events.push({ type: 'Fighter', card: id }); } // "a creature that fought this turn" (Boxing Ring) // "whenever one or more creatures you control fight" (Neyith)
   const list = a === b ? [{ src: a, target: a, n: 2 * pw(a) }] : [{ src: a, target: b, n: pw(a) }, { src: b, target: a, n: pw(b) }]; // 701.14c, d: not combat damage
   afterDamage(s, sa, p, list, dealNoting(s, sa, p, list)); // ReplaceDyingDefined$: "if that creature would die this turn, exile it instead"
 });

@@ -12380,3 +12380,18 @@ test('Count ReplacedCardLKI$CardPower (Ravenous Slime), ThisTurnCast$GreatestCar
   const t = s.battlefield.find(id => s.objs[id].token);
   assert.equal(ch(s, s.objs[t]).p, 3, 'X: Divination, mana value 3');
 });
+
+test('trigger Fight (Foe-Razer Regent): two counters at the next end step; CounterRemoved ValidPlayer$ You (Watcher of Hours: surveil while suspended)', () => {
+  let s = table([{ hand: ['Foe-Razer Regent'], battlefield: lands('Forest', 7) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Foe-Razer Regent') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Grizzly Bears', 'graveyard'), 'fought');
+  for (let i = 0; i < 20 && s.turn.step !== 'cleanup' && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Foe-Razer Regent')].counters.P1P1, 2);
+
+  s = table([{ hand: ['Watcher of Hours'], battlefield: lands('Island', 2), library: lands('Island', 6) }, { library: lands('Island', 6) }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(x => x.type === 'suspend'));
+  for (let i = 0; i < 80 && !s.players[0].graveyard.length && !s.decision?.ask.prompt?.includes('Friedhof'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Watcher of Hours', 'exile')].counters.TIME, 5);
+  assert.ok(s.log.some(l => /Watcher of Hours/.test(l) && /Auslöser/.test(l)), 'surveil 1 on its own upkeep');
+});
