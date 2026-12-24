@@ -92,6 +92,7 @@ export function restrictionOk(s, seat, r, ctx) {
     if (v.trim() === 'CantCastSpellFromHand') { const o = s.objs[ctx.spell]; return ctx.spell == null || (!!o && (o.zone === 'stack' ? o.from : o.zone) !== 'hand'); } // "can't be spent to cast spells from your hand" (Archaeomancer's Spade)
     if (v.trim() === 'CantCastNonArtifactSpells') return ctx.spell == null || restrictionOk(s, seat, { ...r, valid: 'Spell.Artifact' }, ctx); // Karn, Legacy Reforged: abilities or artifact spells
     const [head, ...rest] = v.trim().split('.'), what = ['Card', ...rest].join('.');
+    if (head === 'Static') { const [kind, ...more] = rest.join('.').split('+'); return (kind === ctx.special || (ctx.special === 'isTurnFaceUp' && /^(MorphUp|ManifestUp)$/.test(kind))) && (!more.length || valid(s, ctx.id, ['Card', ...more].join('+'), sa)); } // special actions; shortcut: MorphUp/ManifestUp count as any turning face up, split them when a card needs it
     try {
       const o = s.objs[ctx.spell];
       if (head === 'Spell' && o && o.zone !== 'stack') return probe(s, { ...o, zone: 'stack', from: o.zone, ctrl: seat }, id => valid(s, id, what, sa)); // not cast yet: as it will be

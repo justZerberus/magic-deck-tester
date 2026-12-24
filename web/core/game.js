@@ -1122,7 +1122,7 @@ function suspend(s, seat, a) {
 }
 
 /** 709.5e: the locked doors of a Room you control that you can unlock now (a special action at sorcery timing, paying that door's mana cost). */
-const doorCost = (s, o, door) => reduceGeneric(parseCost(def(o.def).faces[door].cost?.join(' ') || '0'), costReduction(s, o.ctrl, o.id, { spell: false, params: { Static: 'Unlock' } })); // Inquisitive Glimmer
+const doorCost = (s, o, door) => specialAction(reduceGeneric(parseCost(def(o.def).faces[door].cost?.join(' ') || '0'), costReduction(s, o.ctrl, o.id, { spell: false, params: { Static: 'Unlock' } })), 'Unlock'); // Inquisitive Glimmer
 function unlockable(s, seat, o) {
   if (!def(o.def)?.room || o.zone !== 'battlefield' || o.ctrl !== seat || o.face === 2 || !sorceryTime(s, seat)) return [];
   return [0, 1].filter(door => door !== o.face && canPay(s, seat, doorCost(s, o, door), null, o.id));
@@ -1149,7 +1149,7 @@ function exileActionFor(s, seat, o) {
   if (!x || (x.kind === 'foretell' ? s.turn.active !== seat && !readOnly(s, () => activeStatics(s, 'ForetellAnyTurn').some(({ st, sa }) => valid(s, playerRef(seat), st.ValidPlayer || 'You', sa))) : !sorceryTime(s, seat))) return null; // "can be done on any player's turn" (Cosmos Charger)
   return canPay(s, seat, specialCost(s, seat, o, x), null, o.id) ? x : null;
 }
-const specialCost = (s, seat, o, x) => reduceGeneric(parseCost(x.cost), x.kind === 'plot' || x.kind === 'foretell' ? costReduction(s, seat, o.id, { spell: false, params: { Static: x.kind === 'plot' ? 'Plotting' : 'Foretelling' } }) : 0); // Doc Aurlock, Cosmos Charger
+const specialCost = (s, seat, o, x) => specialAction(reduceGeneric(parseCost(x.cost), x.kind === 'plot' || x.kind === 'foretell' ? costReduction(s, seat, o.id, { spell: false, params: { Static: x.kind === 'plot' ? 'Plotting' : 'Foretelling' } }) : 0), x.kind === 'plot' ? 'Plotting' : 'Foretelling'); // Doc Aurlock, Cosmos Charger
 function exileAction(s, seat, a) {
   const o = s.objs[a.id], x = exileActionFor(s, seat, o);
   if (!x || x.kind !== a.type) throw new Illegal('Das geht mit dieser Karte jetzt nicht.');
@@ -1164,12 +1164,13 @@ function unmorphable(s, seat, o) {
   const face = o?.hidden && def(o.hidden.def).faces[o.hidden.face || 0];
   const up = o?.zone === 'battlefield' && o.hidden && o.ctrl === seat && (unmorphCost(face.keywords) // 701.40b, 701.58b: a manifested or cloaked creature card also for its mana cost
     || (o.manifested && face.types.includes('Creature') && face.cost ? { cost: face.cost.join(' ') || '0' } : null));
-  return up && !cantTurnFaceUp(s, o) && canPay(s, seat, parseCost(up.cost), o.id) ? up : null;
+  return up && !cantTurnFaceUp(s, o) && canPay(s, seat, upCost(s, seat, o, up), o.id) ? up : null;
 }
+const upCost = (s, seat, o, up) => specialAction(reduceGeneric(parseCost(up.cost), costReduction(s, seat, o.id, { spell: false, params: { Static: 'isTurnFaceUp' } })), 'isTurnFaceUp'); // "costs {2} less to turn face up"
 function turnUp(s, seat, a) {
   const o = s.objs[a.id], up = unmorphable(s, seat, o);
   if (!up) throw new Illegal('Diese Karte kann jetzt nicht aufgedeckt werden.');
-  payCost(s, seat, parseCost(up.cost), { src: o.id, x: 0, label: 'Aufdecken', sa: null });
+  payCost(s, seat, upCost(s, seat, o, up), { src: o.id, x: 0, label: 'Aufdecken', sa: null });
   Object.assign(o, o.hidden);
   delete o.hidden;
   log(s, `${s.players[seat].name} deckt ${ch(s, o).name} auf`);
@@ -1468,7 +1469,9 @@ function payable(s, seat, parts, src, spell, skip = []) {
   return !!plan(poolFor(s, seat, ctx), convertMana(s, seat, ctx, mana), manaSources(s, seat, [...(tapsSelf(parts) && src != null ? [src] : []), ...skip], ctx));
 }
 /** What a payment is for (106.6 restricted mana): a spell (card or stack object) or an ability of src. */
-const payCtx = (src, spell, parts) => ({ ...(spell != null ? { spell } : { src }), ...(parts && manaOf(parts).includes('X') && { x: true }),
+/** 106.6: the cost of a special action ("spend this mana only to unlock a door or turn a permanent face up"): its kind travels with the cost parts. */
+const specialAction = (parts, kind) => Object.assign(parts, { special: kind });
+const payCtx = (src, spell, parts) => ({ ...(spell != null ? { spell } : { src }), ...(parts?.special && { special: parts.special, id: spell ?? src }), ...(parts && manaOf(parts).includes('X') && { x: true }),
   colored: Object.fromEntries('WUBRG'.split('').map(c => [c, manaOf(parts || []).filter(y => String(y).split('/').includes(c)).length])) }); // colored symbols (Jegantha's mana) // x: the cost contains {X} (Elementalist's Palette)
 
 const num = n => (typeof n === 'number' ? n : 0); // shortcut: X in non-mana costs counts as 0 for the check

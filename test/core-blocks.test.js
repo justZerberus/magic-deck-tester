@@ -11586,3 +11586,18 @@ test('Untap ReplaceWith (Bewitching Leechcraft): remove a +1/+1 counter instead 
   assert.ok(!b.tapped, 'a counter removed: untapped');
   assert.equal(b.counters.P1P1, 1);
 });
+
+test('106.6 mana for special actions: Karfell Harbinger (Static.Foretelling), Creeping Peeper (Static.isTurnFaceUp)', () => {
+  let s = table([{ battlefield: ['Karfell Harbinger', 'Island'], hand: ['Saw It Coming'] }], { step: 'main1' });
+  assert.ok(legalActions(s, 0).some(a => a.type === 'foretell'), 'Harbinger mana pays for foretelling');
+  s = table([{ battlefield: ['Karfell Harbinger', 'Island'], hand: ['Grizzly Bears'] }], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'), 'but not for a creature spell');
+  const morph = extra => {
+    let s = table([{ battlefield: lands('Plains', 3).concat(extra), hand: ['Exalted Angel'] }], { step: 'main1' });
+    s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Morph')));
+    for (const x of s.battlefield) s.objs[x].tapped = false;
+    return legalActions(s, 0).some(a => a.type === 'turnUp');
+  };
+  assert.ok(!morph([]), 'three Plains: {2}{W}{W} is too much');
+  assert.ok(morph(['Creeping Peeper']), 'with Creeping Peeper: four mana, one only for turning face up');
+});
