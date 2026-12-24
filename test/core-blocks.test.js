@@ -11923,3 +11923,11 @@ test('GainsTriggerAbsOf (Idris, Soul of the TARDIS): the triggered abilities of 
   s = drain(act(s, 0, { type: 'cast', id: find(s, 'Grizzly Bears') }));
   assert.equal(s.players[0].life, 41, 'Idris gains life as Soul Warden would');
 });
+
+test('CopyPermanent AttachedTo$ (Domesticated Mammoth): enters with a token copy of Pacifism attached', () => {
+  let s = table([{ battlefield: lands('Forest', 2), hand: ['Domesticated Mammoth'] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Domesticated Mammoth') }));
+  const m = find(s, 'Domesticated Mammoth'), pac = s.battlefield.find(id => s.objs[id].token);
+  assert.equal(ch(s, s.objs[pac]).name, 'Pacifism');
+  assert.equal(s.objs[pac].attachedTo, m);
+});

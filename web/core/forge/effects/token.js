@@ -85,7 +85,7 @@ const inZone = (s, zone) => (['graveyard', 'hand'].includes(zone) ? s.players.fl
 const pick = (s, sa, ids, prompt, optional = false) => (ids.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt, options: ids, min: optional ? 0 : 1, max: 1, default: ids.slice(0, 1) })[0] : undefined);
 
 /** 111.10, 707.2: "create a token that's a copy of …"; Populate: of a creature token you control (701.36). */
-effect('CopyPermanent', ['TokenRemembered', 'WithCountersType', 'WithCountersAmount', 'Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'AtEOTCondition', 'ImprintTokens', 'AtEOTTrig', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', 'Optional', 'DefinedName', ...EXCEPTIONS], (s, sa, p) => {
+effect('CopyPermanent', ['AttachedTo', 'TokenRemembered', 'WithCountersType', 'WithCountersAmount', 'Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'AtEOTCondition', 'ImprintTokens', 'AtEOTTrig', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', 'Optional', 'DefinedName', ...EXCEPTIONS], (s, sa, p) => {
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Kopie als Spielstein erschaffen?', default: true })) return;
   let from;
   if (p.Populate) from = [pick(s, sa, s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === sa.ctrl && ch(s, s.objs[id]).types.includes('Creature')), 'Spielstein zum Bevölkern')];
@@ -95,6 +95,7 @@ effect('CopyPermanent', ['TokenRemembered', 'WithCountersType', 'WithCountersAmo
   const named = p.DefinedName && def(key(p.DefinedName.trim())) ? { def: key(p.DefinedName.trim()), face: 0, copyMod: Object.keys(ex).length ? ex : undefined } : null; // "create a Mutavault token": a copy of a card by name (Mutable Explorer)
   const vs = p.DefinedName ? [named].filter(Boolean) : from.filter(x => x != null).map(id => copiable(s, id, ex)).filter(Boolean);
   for (const ctrl of p.Controller ? ctrls : [sa.ctrl]) made.push(...createTokens(s, vs.map(v => ({ ...v, n })), ctrl, { tapped: p.TokenTapped === 'True', by: sa.def, ...(p.WithCountersType && { counters: { [p.WithCountersType]: amount(s, sa, p.WithCountersAmount ?? 1) } }) })); // "each player other than its controller" (Fractured Identity)
+  if (p.AttachedTo) { const [to] = defined(s, sa, p.AttachedTo); if (to != null) for (const id of made) attach(s, id, to); } // "a token that's a copy of Pacifism attached to it" (303.4f)
   if (made.length) created(s, sa, p, made);
 });
 
