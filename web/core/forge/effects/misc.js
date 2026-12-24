@@ -709,7 +709,7 @@ effect('Clash', ['Defined', 'WinSubAbility', 'OtherwiseSubAbility', 'RememberCla
 });
 
 /** 706: roll dice; the result (natural result plus modifiers, 706.2) picks a line of the results table (706.3a). */
-effect('RollDice', ['ETB', 'Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'ResultSVar', 'Defined', 'SubsForEach', 'IgnoreLower', 'EvenOddResults', 'MaxRollsResults', 'DifferentResults', 'ChosenSVar', 'OtherSVar', 'RememberHighestPlayer', 'NoteDoubles', 'UseHighestRoll'], (s, sa, p) => {
+export function rollDice(s, sa, p) { // 706; also the RollDice<n/sides/X> cost (Clay Golem)
   const sides = amount(s, sa, p.Sides ?? 6), n = amount(s, sa, p.Amount ?? 1), mod = amount(s, sa, p.Modifier ?? 0);
   const table = (p.ResultSubAbilities || '').split(',').filter(Boolean).map(x => x.trim().split(':'));
   const inRange = (k, r) => { const [a, b = a] = k.split('-'); return +a <= r && r <= +b; };
@@ -736,7 +736,8 @@ effect('RollDice', ['ETB', 'Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 
     if (p.SubsForEach) rolls.forEach(run); else run(p.UseHighestRoll ? Math.max(...rolls) + mod : total); // "ignore all but the highest roll" (Iron Mastiff)
   }
   if (p.RememberHighestPlayer) { const top = Math.max(...totals.map(([, t]) => t)); sa.remembered.push(...totals.filter(([, t]) => t === top).map(([seat]) => playerRef(seat))); } // Chaos Dragon
-});
+}
+effect('RollDice', ['ETB', 'Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 'ResultSVar', 'Defined', 'SubsForEach', 'IgnoreLower', 'EvenOddResults', 'MaxRollsResults', 'DifferentResults', 'ChosenSVar', 'OtherSVar', 'RememberHighestPlayer', 'NoteDoubles', 'UseHighestRoll'], rollDice);
 
 /** 705: flip coins. Calling heads or tails is no real choice (either call wins half the time), so the engine draws win or loss directly (705.2). */
 effect('FlipCoin', ['Flipper', 'Defined', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'FlipUntilYouLose', 'RememberWinner', 'RememberLoser', 'RememberNumber', 'RememberResult', 'ForEachPlayer'], flipCoin);

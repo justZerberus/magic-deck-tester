@@ -14172,3 +14172,13 @@ test("Vote UpTo: in Vault 11: Voter's Dilemma players may vote for no creature; 
   assert.deepEqual(['Grizzly Bears', 'Hill Giant'].map(n => s.objs[find(s, n)].zone), ['battlefield', 'battlefield'], 'nothing destroyed');
   assert.deepEqual(s.players.map(p => p.hand.length), [2, 2], 'each player draws: one draw step each and the vote');
 });
+
+test('RollDice cost: Clay Golem rolls a d8 for X, becomes monstrous and destroys a permanent', () => {
+  let s = table([{ battlefield: ['Clay Golem', ...lands('Plains', 6)] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const g = find(s, 'Clay Golem');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === g));
+  s = drain(s);
+  const r = +s.log.find(l => /würfelt \(W8\)/.test(l)).match(/: (\d)/)[1];
+  assert.equal(s.objs[g].counters.P1P1, r, 'X counters');
+  assert.equal(s.objs[find(s, 'Hill Giant')].zone, 'graveyard', 'Berserk');
+});

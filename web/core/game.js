@@ -23,7 +23,7 @@ import { svarParams } from './forge/parse.js';
 import { support } from './forge/registry.js';
 import { emptyPool, COLORS } from '../engine/mana.js';
 import './forge/effects/index.js';
-import { gainControl, flipCoin } from './forge/effects/misc.js';
+import { gainControl, flipCoin, rollDice } from './forge/effects/misc.js';
 
 export { Illegal };
 const clone = x => structuredClone(x);
@@ -885,6 +885,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   if (so.ability && root?.TapCreaturesForMana === 'True') { parts = parts.map(p => (p.kind === 'mana' ? { ...p } : p)); convoke(s, seat, parts, null); } // "for each mana in this ability's activation cost, you may tap an untapped creature you control rather than pay that mana" (Heirloom Epic)
   payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id, craft: root?.Craft === 'True' });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;
+  if (sa.rolled != null) so.x = sa.rolled;
   if (sa.counterPut) so.counterPut = sa.counterPut;
   if (sa.costMana) so.costMana = sa.costMana;
   if (sa.manaFrom && so.ability) so.manaFrom = sa.manaFrom;
@@ -1526,7 +1527,7 @@ function payable(s, seat, parts, src, spell, skip = []) {
       case 'Behold': case 'BeholdExile': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'DamageYou': break;
       case 'GainControl': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
-      case 'FlipCoin': break; // "flip a coin" as a cost (Karplusan Minotaur's cumulative upkeep) // "gain control of a land you don't control" (Herald of Leshrac)
+      case 'FlipCoin': case 'RollDice': break; // "flip a coin" as a cost (Karplusan Minotaur's cumulative upkeep) // "gain control of a land you don't control" (Herald of Leshrac)
       case 'untapYType': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'tapXType': if (costChoices(s, seat, x, me).filter(id => id !== src || !parts.some(c => c.kind === 'T')).length < num(x.n)) return false; break; // {T} taps the source already (Heap Gate)
       case 'ExileFromHand': case 'Reveal': if (x.self ? o?.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
@@ -1651,6 +1652,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = 
         break;
       }
       case 'FlipCoin': flipCoin(s, sa ?? { ctrl: seat, src, svars: {}, remembered: [] }, { Amount: String(n) }); break;
+      case 'RollDice': { const r = { ctrl: seat, src, svars: {}, remembered: [] }; rollDice(s, r, { Amount: String(n), Sides: part.valid, ResultSVar: 'R' }); if (sa) sa.rolled = +r.svars.R; break; } // RollDice<1/8/X>: X is the result (Clay Golem)
       case 'GainControl': { // a cost (Herald of Leshrac's cumulative upkeep); shortcut: for good, as its leave trigger gives the lands back
         const opts = costChoices(s, seat, part, src ?? spell);
         for (const id of ask(s, { seat, kind: 'choose', prompt: `${label}: Kontrolle übernehmen (${part.desc || part.valid})`, options: opts, min: n, max: n, default: opts.slice(0, n) })) gainControl(s, { src, ctrl: seat }, {}, id, seat);
