@@ -78,7 +78,9 @@ function copiable(s, id, extra) {
   const o = obj(s, id);
   if (!o) return null;
   const m = { ...o.copyMod };
-  for (const [k, v] of Object.entries(extra)) m[k] = Array.isArray(v) && Array.isArray(m[k]) ? [...m[k], ...v] : v;
+  // shortcut: an identical gained ability is kept once; strictly a copy of itself "with this ability" has it twice (707.9b), which doubles Vesuvan Doppelganger's upkeep triggers each turn (Fuzz 169)
+  const same = (x, y) => JSON.stringify(x?.params ?? x) === JSON.stringify(y?.params ?? y); // the same ability text, whoever granted it
+  for (const [k, v] of Object.entries(extra)) m[k] = Array.isArray(v) && Array.isArray(m[k]) ? [...m[k], ...v.filter(x => !m[k].some(y => same(x, y)))] : v;
   return { def: o.def, face: o.face || 0, copyMod: Object.keys(m).length ? m : undefined };
 }
 const ZONE = { Battlefield: 'battlefield', Graveyard: 'graveyard', Exile: 'exile', Hand: 'hand' };

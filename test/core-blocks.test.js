@@ -13103,3 +13103,17 @@ test('trigger TurnFaceUp ValidCause$ SpellAbility.YouCtrl (Growing Dread): a +1/
   s = drain(act(s, 1, { type: 'turnUp', id: theirs }));
   assert.ok(!s.objs[theirs].counters?.P1P1);
 });
+
+test('fuzz 169: Vesuvan Doppelganger copying itself each upkeep keeps one upkeep trigger (no doubling)', () => {
+  let s = table([{ hand: ['Vesuvan Doppelganger'], battlefield: [...lands('Island', 5), 'Grizzly Bears'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Vesuvan Doppelganger') });
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = q ? (q.kind === 'choose' ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s)) : pass(s); }
+  const me = s.battlefield.find(id => s.objs[id].copyMod);
+  const per = {};
+  for (let i = 0; i < 300 && s.turn.n < 10; i++) {
+    const q = s.decision?.ask;
+    if (q && /copy/.test(q.prompt)) { per[s.turn.n] = (per[s.turn.n] || 0) + 1; s = answer(s, [me]); continue; } // copies itself
+    s = q ? answerDefault(s) : pass(s);
+  }
+  assert.deepEqual(Object.values(per), [1, 1, 1, 1]);
+});
