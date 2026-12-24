@@ -8,7 +8,7 @@ import { def } from './db.js';
 import { ask, Illegal, BadAnswer } from './ask.js';
 import { shuffle } from './rng.js';
 import { obj, hooks } from './zones.js';
-import { valid, amount, conditionsHold, CMP, chosenOf, defined } from './forge/eval.js';
+import { valid, amount, conditionsHold, CMP, chosenOf, defined, compare } from './forge/eval.js';
 import { support } from './forge/registry.js';
 import { chooseTargets, runtime, nodes, modeNodes, repeatModes, paramsOf, apiOf, execute, usedModes, noteModes, treeOf, targetOptions } from './forge/ability.js';
 import { playerRef, isPlayerRef } from './ops.js';
@@ -675,7 +675,7 @@ function stackTrigger(s, p) {
       const choices = root.Choices.split(','), used = usedModes(s, sa.src, root), opts = choices.map((c, i) => ({ i, label: paramsOf(face, c)?.SpellDescription || c })).filter(o => !used.includes(choices[o.i]));
       const n = Math.min(amount(s, sa, root.CharmNum ?? 1), opts.length);
       if (root.Optional === 'True' && !ask(s, { seat: p.ctrl, kind: 'yesno', prompt: `${name}: ${n} Modi wählen? (sonst nichts)`, about: sa.about, default: true })) { s.stack.splice(s.stack.indexOf(so.id), 1); delete s.objs[so.id]; log(s, `${name}: verzichtet`); return; } // "you may choose two" (Shadrix)
-      if (root.Random === 'True') { so.modes = shuffle(s, [...opts]).slice(0, n).map(x => choices[x.i]); log(s, `${name}: zufällig – ${so.modes.map(c => paramsOf(face, c)?.SpellDescription || c).join('; ')}`); } // "choose one at random"
+      if (root.Random === 'True' || (root.Random === 'Compare' && compare(s, sa, amount(s, sa, root.RandomCompareSVar), root.RandomCompare))) { so.modes = shuffle(s, [...opts]).slice(0, n).map(x => choices[x.i]); log(s, `${name}: zufällig – ${so.modes.map(c => paramsOf(face, c)?.SpellDescription || c).join('; ')}`); } // "choose one at random"
       else if (root.CanRepeatModes === 'True') so.modes = repeatModes(s, p.ctrl, `${name}: Modus wählen`, opts, amount(s, sa, root.CharmNum ?? 1)).map(i => choices[i]);
       else so.modes = ask(s, { seat: p.ctrl, kind: 'mode', prompt: `${name}: Modus wählen`, about: sa.about, options: opts, min: Math.min(root.MinCharmNum != null ? amount(s, sa, root.MinCharmNum) : n, n), max: n, default: opts.slice(0, n).map(x => x.i) }).map(i => choices[i]);
       noteModes(s, sa.src, root, so.modes, p.ctrl);

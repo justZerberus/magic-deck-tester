@@ -259,7 +259,7 @@ export function noteModes(s, src, root, modes, seat) {
   const k = root.ChoiceRestriction && modeKey(s, root.ChoiceRestriction), o = s.objs[src];
   if (k && o) (o.chosenModes ||= {})[k] = [...(k === 'lastCombat' ? [] : o.chosenModes[k] || []), ...modes];
 }
-support('api:Charm.ChoiceRestriction', 'api:Charm.Random'); // Random: triggers only (triggers.js)
+support('api:Charm.ChoiceRestriction', 'api:Charm.Random', 'api:Charm.RandomCompareSVar', 'api:Charm.RandomCompare'); // Random$ Compare: at random only while the SVar compares true (Typhoid Mary: unless you discarded a card this turn) // Random: triggers only (triggers.js)
 
 export const harmful = p => p.IsCurse === 'True' || (p.IsCurse !== 'False' && /^(DealDamage|Destroy|ChangeZone|Counter|Discard|LoseLife|Sacrifice|Tap|Mill|PumpCurse|Debuff|TapAll|DamageAll|DestroyAll|SacrificeAll|ChangeZoneAll)$/.test(apiOf(p)));
 

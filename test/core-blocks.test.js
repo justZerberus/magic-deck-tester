@@ -13968,3 +13968,19 @@ test("BidLife: Mages' Contest counters the spell if you win the bidding; Illicit
   assert.equal(t.objs[find(t, 'Hill Giant')].ctrl, 2, 'p2, the high bidder, gains control');
   assert.equal(t.players[2].life, 36);
 });
+
+test('Charm Random$ Compare: Typhoid Mary picks at random, unless you discarded a card this turn', () => {
+  const attack = discards => {
+    let s = table([{ battlefield: ['Typhoid Mary, Fractured'] }, {}], { step: 'main1' });
+    s.objs[find(s, 'Typhoid Mary, Fractured')].since = 0;
+    s.players[0].discards = discards;
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: find(s, 'Typhoid Mary, Fractured'), target: 'p1' }]);
+    for (let i = 0; i < 10 && !s.decision?.ask.prompt?.includes('Modus'); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s;
+  };
+  const r = attack(0);
+  assert.ok(!r.decision?.ask.prompt?.includes('Modus'), 'no choice');
+  assert.ok(r.log.some(l => /zufällig/.test(l)));
+  assert.equal(attack(1).decision?.ask.kind, 'mode', 'discarded: you choose');
+});
