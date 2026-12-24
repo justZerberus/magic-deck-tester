@@ -1255,6 +1255,9 @@ effect('Assimilate', ['Defined'], (s, sa, p) => {
 });
 
 /** 724.1: "you control target player during that player's next turn"; 724.1a: a later effect on the same player replaces an earlier one. game.js beginTurn starts it. */
+// 702.72: the exiled card is championed with this ("when a Faerie is championed with Mistbind Clique")
+effect('Championed', [], (s, sa) => { for (const id of sa.remembered.filter(id => s.objs[id]?.zone === 'exile')) s.events.push({ type: 'Championed', card: id, source: sa.src }); });
+
 // "For each player, choose friend or foe" (Pir's Whim): each Defined$ player or object goes to one of Choices$, then each group resolves with them Remembered
 effect('AssignGroup', ['Defined', 'Choices'], (s, sa, p) => {
   const choices = p.Choices.split(',').map(c => c.trim()), groups = choices.map(() => []);

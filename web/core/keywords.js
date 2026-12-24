@@ -213,7 +213,7 @@ export function kwTriggers(k) {
   if (name === 'Champion') { // 702.72a: "sacrifice it unless you exile another [type] you control"; that card returns when it leaves the battlefield
     const type = k.split(':')[1].split(',').map(x => `${x}.Other+YouCtrl`).join(',');
     return [{ t: { Mode: 'ChangesZone', Destination: 'Battlefield', ValidCard: 'Card.Self', Execute: 'ChampionExile' },
-      svars: { ChampionExile: `DB$ ChangeZone | Origin$ Battlefield | Destination$ Exile | ChangeType$ ${type} | ChangeNum$ 1 | Hidden$ True | RememberChanged$ True | SubAbility$ ChampionSac`,
+      svars: { ChampionExile: `DB$ ChangeZone | Origin$ Battlefield | Destination$ Exile | ChangeType$ ${type} | ChangeNum$ 1 | Hidden$ True | RememberChanged$ True | SubAbility$ ChampionNote`, ChampionNote: 'DB$ Championed | SubAbility$ ChampionSac',
         ChampionSac: 'DB$ Sacrifice | Defined$ Self | ConditionDefined$ Remembered | ConditionPresent$ Card | ConditionCompare$ EQ0' } },
     { t: { Mode: 'ChangesZone', Origin: 'Battlefield', Destination: 'Any', ValidCard: 'Card.Self', Execute: 'ChampionReturn' },
       svars: { ChampionReturn: 'DB$ ChangeZoneAll | ChangeType$ Card.ExiledWithSource | Origin$ Exile | Destination$ Battlefield' } }];

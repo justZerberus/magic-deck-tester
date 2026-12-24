@@ -12437,3 +12437,18 @@ test('Count TargetedObjectsDistinct$Amount (Hinata, Dawn-Crowned): your spells c
   for (let i = 0; i < 4 && s.decision; i++) s = answerDefault(s);
   assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 1 && s.objs[id].tapped).length, 3, '{1}{R} + 1');
 });
+
+test('Baba Lysaga, Night Witch: three sacrificed permanents with three card types: each opponent loses 3, you gain 3 and draw 3', () => {
+  let s = table([{ battlefield: ['Baba Lysaga, Night Witch', 'Forest', 'Sol Ring', 'Grizzly Bears'], library: lands('Forest', 4) }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Baba Lysaga, Night Witch')));
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = !s.decision ? pass(s) : answer(s, s.decision.ask.kind === 'number' ? 3 : /opfern/.test(s.decision.ask.prompt) ? ['Forest', 'Sol Ring', 'Grizzly Bears'].map(n => find(s, n)) : s.decision.ask.default);
+  assert.deepEqual([s.players[0].life, s.players[1].life, s.players[0].hand.length], [43, 37, 3]);
+});
+
+test('trigger Championed (Mistbind Clique): champion a Faerie, tap all lands of target player', () => {
+  let s = table([{ hand: ['Mistbind Clique'], battlefield: [...lands('Island', 4), 'Spellstutter Sprite'] }, { battlefield: lands('Forest', 3) }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Mistbind Clique') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s); // TapAll on a target player is harmful: the opponent by default
+  assert.ok(find(s, 'Spellstutter Sprite', 'exile'));
+  assert.ok(s.battlefield.filter(id => s.objs[id].ctrl === 1).every(id => s.objs[id].tapped), 'the opponent\u2019s lands');
+});

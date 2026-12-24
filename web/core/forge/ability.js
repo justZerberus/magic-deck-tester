@@ -261,7 +261,7 @@ export function noteModes(s, src, root, modes, seat) {
 }
 support('api:Charm.ChoiceRestriction', 'api:Charm.Random'); // Random: triggers only (triggers.js)
 
-export const harmful = p => p.IsCurse === 'True' || (p.IsCurse !== 'False' && /^(DealDamage|Destroy|ChangeZone|Counter|Discard|LoseLife|Sacrifice|Tap|Mill|PumpCurse|Debuff)$/.test(apiOf(p)));
+export const harmful = p => p.IsCurse === 'True' || (p.IsCurse !== 'False' && /^(DealDamage|Destroy|ChangeZone|Counter|Discard|LoseLife|Sacrifice|Tap|Mill|PumpCurse|Debuff|TapAll|DamageAll|DestroyAll|SacrificeAll|ChangeZoneAll)$/.test(apiOf(p)));
 
 /** Default target choice: opponents' things for harmful effects, own for helpful ones. */
 function defaultTargets(s, sa, p, opts, min) {
