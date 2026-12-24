@@ -13117,3 +13117,51 @@ test('fuzz 169: Vesuvan Doppelganger copying itself each upkeep keeps one upkeep
   }
   assert.deepEqual(Object.values(per), [1, 1, 1, 1]);
 });
+
+test('count TargetedPlayer$StartingLife (Torgaar, Famine Incarnate): the target’s life becomes half their starting life total (903.7: 40)', () => {
+  let s = table([{ hand: ['Torgaar, Famine Incarnate'], battlefield: lands('Swamp', 8) }, {}], { step: 'main1' });
+  s.players[1].life = 33;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Torgaar, Famine Incarnate') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.kind === 'choose' && /target|Ziel/.test(q.prompt) ? answer(s, ['p1']) : q.kind === 'choose' ? answer(s, []) : answerDefault(s);
+  }
+  assert.equal(s.players[1].life, 20);
+});
+
+test('count Escaped (Polukranos, Unchained): six +1/+1 counters, twelve if it escaped', () => {
+  let s = table([{ hand: ['Polukranos, Unchained'], battlefield: [...lands('Swamp', 2), ...lands('Forest', 2)] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Polukranos, Unchained') }));
+  assert.equal(s.objs[find(s, 'Polukranos, Unchained')].counters.P1P1, 6);
+  s = table([{ graveyard: ['Polukranos, Unchained', ...lands('Island', 6)], battlefield: [...lands('Swamp', 4), ...lands('Forest', 3)] }, {}], { step: 'main1' });
+  const esc = legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Escape');
+  assert.ok(esc);
+  s = drain(act(s, 0, esc));
+  assert.equal(s.objs[find(s, 'Polukranos, Unchained')].counters.P1P1, 12);
+});
+
+test('count TriggerObjectsAttackers$CardPower (Witch-king, Sky Scourge): exile the top X cards, X the Wraiths’ total power', () => {
+  let s = table([{ battlefield: ['Witch-king, Sky Scourge'], library: lands('Swamp', 10) }, {}], { step: 'main1' });
+  const w = find(s, 'Witch-king, Sky Scourge');
+  s.objs[w].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: w, target: 'p1' }]);
+  for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].library.length, 10 - ch(s, s.objs[w]).p);
+});
+
+test('count PlayerCountRememberedPlayer$HasPropertyisMonarch (Garland, Royal Kidnapper): control of the creature lasts while that player is the monarch', () => {
+  let s = table([{ hand: ['Garland, Royal Kidnapper'], battlefield: [...lands('Island', 2), ...lands('Swamp', 2)] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Garland, Royal Kidnapper') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : /target|Ziel/.test(q.prompt) && q.options.includes('p1') ? answer(s, ['p1']) : answerDefault(s);
+  }
+  const b = find(s, 'Grizzly Bears');
+  assert.ok(s.players[1].monarch);
+  assert.equal(ch(s, s.objs[b]).ctrl ?? s.objs[b].ctrl, 0);
+  assert.equal(ch(s, s.objs[b]).p, 4, 'yours but not owned: +2/+2');
+  becomeMonarch(s, 0);
+  s = drain(s);
+  assert.equal(ch(s, s.objs[b]).ctrl ?? s.objs[b].ctrl, 1, 'back once P2 is no longer the monarch');
+});
