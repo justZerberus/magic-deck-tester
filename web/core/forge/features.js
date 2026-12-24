@@ -59,7 +59,7 @@ function countFeats(v, types, out, svars = {}, seen = new Set()) {
   const m = v.match(/^(\w+)\$(\w*)/);
   if (!m) { if (!/^-?\d+$/.test(v.trim())) out.add('count:?'); return; }
   const te = m[1] === 'Count' && v.match(/^Count\$(This|Last)TurnEntered_[A-Za-z]+(?:_from_[A-Za-z]+)?_([^/ ]+)/); // one feature, plus its Valid
-  if (te) { out.add(`count:${te[1]}TurnEntered`); validFeats(te[2], types, out); }
+  if (te) { const [vx, fn] = te[2].split('$'); out.add(`count:${te[1]}TurnEntered`); if (fn) out.add(`count:ThisTurnCast.${fn}`); validFeats(vx, types, out); } // "$CardPower": a sum, as with ThisTurnCast
   const tc = m[1] === 'Count' && v.match(/^Count\$ThisTurnCast_([^/ ]+)/); // "Count$ThisTurnCast_Instant.YouCtrl,Sorcery.YouCtrl"
   if (tc) { const [vx, fn] = tc[1].split('$'); out.add('count:ThisTurnCast'); if (fn) out.add(`count:ThisTurnCast.${fn}`); validFeats(vx, types, out); }
   const arg = m[1] === 'Count' && m[2] === 'CastTotalManaSpent' && v.slice(m[0].length).split('/')[0].trim(); // "… Treasure": only mana from Treasures

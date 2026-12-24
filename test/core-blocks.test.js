@@ -13871,3 +13871,14 @@ test('Nacatl War-Pride: must be blocked by exactly one creature if able (509.1b,
   assert.throws(() => answer(s, []), /muss geblockt werden/, 'one if able');
   assert.equal(s.decision.ask.default.length, 2, 'by default each blocker takes one');
 });
+
+test('count ThisTurnEntered_…$CardPower (Genesis of the Daleks): the total power of Daleks that died this turn', () => {
+  const s = table([{ battlefield: ['Genesis of the Daleks', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  const g = find(s, 'Genesis of the Daleks');
+  addCounters(s, g, 'LORE', 1);
+  const t = drain(s);
+  const daleks = t.battlefield.filter(id => ch(t, t.objs[id]).subtypes.includes('Dalek'));
+  assert.equal(daleks.length, 1);
+  for (const id of [...daleks, find(t, 'Grizzly Bears')]) destroy(t, id);
+  assert.equal(amount(t, { ctrl: 0, svars: {} }, 'Count$ThisTurnEntered_Graveyard_from_Battlefield_Dalek$CardPower'), 3);
+});
