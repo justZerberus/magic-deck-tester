@@ -12062,3 +12062,12 @@ test('CantBlockBy ValidDefender Player.Condition Counters.RAD (Nightkin Ambusher
   s.players[1].counters = { RAD: 1 };
   assert.equal(cantBeBlockedBy(s, a, b), true);
 });
+
+test('SetState MinAmount/Amount, CanTransform (Tovolar): at night, transform any number of Human Werewolves', () => {
+  let s = table([{ battlefield: ['Tovolar, Dire Overlord // Tovolar, the Midnight Scourge', 'Mayor of Avabruck // Howlpack Alpha', 'Kruin Outlaw // Terror of Kruin Pass'] }, {}], { active: 1, step: 'end' });
+  const ids = ['Mayor of Avabruck', 'Kruin Outlaw'].map(n => find(s, n));
+  s.players[1].spells = 1; // a spell last turn: their own werewolf triggers don't transform them
+  s = toStep(s, 0, 'draw');
+  assert.equal(s.dayNight, 'night');
+  assert.deepEqual(ids.map(id => s.objs[id].face), [1, 1]);
+});
