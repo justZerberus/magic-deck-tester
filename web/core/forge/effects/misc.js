@@ -429,7 +429,7 @@ function votesOf(s, seat) {
   return 1 + sum('AdditionalVote') + (may ? ask(s, { seat, kind: 'number', prompt: 'Wie viele zusätzliche Stimmen?', min: 0, max: may, default: may }) : 0);
 }
 support('static:CantBeCopied', 'static:CantBeCopied.ValidCard', 'static:CantBeCopied.EffectZone'); // CopySpellAbility: a spell that says so of itself
-support('static:Continuous.AdditionalVote', 'static:Continuous.AdditionalOptionalVote', 'static:Continuous.AdditionalVillainousChoice');
+support('static:Continuous.ControlVote', 'static:Continuous.AdditionalVote', 'static:Continuous.AdditionalOptionalVote', 'static:Continuous.AdditionalVillainousChoice');
 support('static:FlipCoinDoubler', 'static:FlipCoinDoubler.ValidPlayer'); // Krark's Thumb: FlipCoin
 
 // 701.38a: each player votes, starting with you and proceeding in turn order (Will of the Council, Council's dilemma)
@@ -438,11 +438,12 @@ effect('Vote', ['Secretly', 'Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'V
   const opts = choices ? choices.map((c, i) => ({ i, label: name(c) })) : p.VotePlayer ? living(s).map(playerRef) : s.battlefield.filter(id => valid(s, id, p.VoteCard, sa)); // VotePlayer$: "votes for a player" (Círdan), Other: "for another player" (Mob Verdict)
   if (!opts.length) return;
   const seats = affectedPlayers(s, sa, p), at = Math.max(0, seats.indexOf(sa.ctrl)), votes = [];
+  const boss = living(s).find(q => playerStatics(s, q).some(x => x.st.ControlVote === 'True')); // "you choose how each player votes this turn" (Illusion of Choice)
   for (const seat of [...seats.slice(at), ...seats.slice(0, at)]) for (let k = votesOf(s, seat); k > 0; k--) {
-    const mine = p.VotePlayer === 'Other' ? opts.filter(r => r !== playerRef(seat)) : opts;
+    const mine = p.VotePlayer === 'Other' ? opts.filter(r => r !== playerRef(seat)) : opts, who = boss ?? seat, of = who === seat ? '' : ` (für ${s.players[seat].name})`;
     if (!mine.length) continue;
-    const v = choices ? choices[ask(s, { seat, kind: 'mode', prompt: 'Abstimmung: wofür stimmst du?', options: opts, min: 1, max: 1, default: [0] })[0]]
-      : ask(s, { seat, kind: 'choose', prompt: p.VotePlayer ? 'Abstimmung: für welchen Spieler stimmst du?' : 'Abstimmung: für welche bleibende Karte stimmst du?', options: mine, min: 1, max: 1,
+    const v = choices ? choices[ask(s, { seat: who, kind: 'mode', prompt: `Abstimmung${of}: wofür stimmst du?`, options: opts, min: 1, max: 1, default: [0] })[0]]
+      : ask(s, { seat: who, kind: 'choose', prompt: p.VotePlayer ? 'Abstimmung: für welchen Spieler stimmst du?' : 'Abstimmung: für welche bleibende Karte stimmst du?', options: mine, min: 1, max: 1,
         default: [p.VotePlayer ? mine.find(r => r !== playerRef(seat) && r !== playerRef(sa.ctrl)) ?? mine[0] : mine[0]] })[0];
     votes.push([seat, v]);
     if (p.Secretly !== 'True') log(s, `${s.players[seat].name} stimmt für ${name(v)}`); // shortcut: Secretly hides only the log line until all have voted

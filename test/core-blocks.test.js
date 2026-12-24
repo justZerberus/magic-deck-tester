@@ -14022,3 +14022,13 @@ test('ChooseEach Party: Stick Together keeps up to one each of Cleric, Rogue, Wa
   const alive = n => s.objs[find(s, n)].zone === 'battlefield';
   assert.deepEqual(['Changeling Outcast', 'Prodigal Sorcerer', 'Grizzly Bears'].map(alive), [true, true, false], 'the changeling is the Cleric, the Sorcerer the Wizard; the Bears go');
 });
+
+test('ControlVote: after Illusion of Choice you cast every vote this turn', () => {
+  let s = table([{ hand: ['Illusion of Choice', 'Plea for Power'], battlefield: lands('Island', 5), library: ['Island', 'Island', 'Island', 'Island', 'Island'] }, {}, {}], { step: 'main1' });
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Illusion of Choice'))));
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Plea for Power')));
+  const askedSeats = [];
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; if (d && /Abstimmung/.test(d.prompt)) askedSeats.push(s.decision.seat); s = !d ? passRound(s) : /Abstimmung/.test(d.prompt) ? answer(s, [1]) : answerDefault(s); }
+  assert.deepEqual(askedSeats, [0, 0, 0]);
+  assert.ok(s.log.some(l => /P2 stimmt für Knowledge/.test(l)));
+});
