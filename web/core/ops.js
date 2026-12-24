@@ -382,6 +382,7 @@ export function attach(s, id, to) {
   const o = s.objs[id];
   if (!o || o.attachedTo === to || cantAttach(s, id, to)) return; // 701.3b: it can't, so nothing happens
   if (o.attachedTo != null) s.events.push({ type: 'Unattached', attachment: id, object: o.attachedTo });
+  zoneHooks.attaching?.(s, o, to);
   o.attachedTo = to;
   s.events.push({ type: 'Attached', attachment: id, object: to });
 }

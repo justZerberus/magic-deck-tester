@@ -13774,3 +13774,16 @@ test('Emrakul, the Exigent Doom (ValidTgts$ Land with an SVar named Land): the l
   assert.equal(ch(s, s.objs[find(s, 'Emrakul, the Exigent Doom')]).name, 'Emrakul, the Exigent Doom');
   assert.deepEqual(opts(), [['G']], 'until it is cast from exile');
 });
+
+test('replacement Attached (Psychic Paper): as it becomes attached, choose a creature card name and type; the creature has them', () => {
+  let s = table([{ hand: ['Llanowar Elves'], battlefield: ['Psychic Paper', 'Grizzly Bears', ...lands('Plains', 2)] }, {}], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Psychic Paper')));
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) {
+    const d = s.decision?.ask;
+    s = !d ? pass(s) : d.kind === 'name' ? answer(s, 'Llanowar Elves') : d.kind === 'mode' ? answer(s, [d.options.find(o => o.label === 'Wizard').i]) : answerDefault(s);
+  }
+  const c = ch(s, s.objs[gb]);
+  assert.equal(s.objs[find(s, 'Psychic Paper')].attachedTo, gb);
+  assert.deepEqual([c.name, c.subtypes], ['Llanowar Elves', ['Wizard']]);
+});

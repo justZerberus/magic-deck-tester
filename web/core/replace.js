@@ -509,6 +509,12 @@ hooks.countering = (s, o, cause) => guard(s, o, () => {
   return !!c && runOnce(s, c, 'replaced', o.id, c.src.ctrl);
 });
 
+/** "As CARDNAME becomes attached to a creature, choose …" (Psychic Paper, Sanctuary Blade): the choice is made as it happens, then it is attached. */
+hooks.attaching = (s, o, to) => guard(s, o, () => {
+  for (const c of candidates(s, o, 'Attached').filter(c => c.r.ReplaceWith && !applied.has(c.k) && v(s, o.id, c.r.ValidCard, sourceSa(s, c)) && v(s, to, c.r.ValidTarget, sourceSa(s, c)))) runOnce(s, c, 'replaced', o.id, c.src.ctrl);
+});
+support('repl:Attached', ...['ValidCard', 'ValidTarget', 'ReplaceWith', 'ActiveZones', 'Description'].map(p => `repl:Attached.${p}`));
+
 // shortcut: ExecuteMode$ PerTarget/PerSource (Forge groups simultaneous damage by recipient or source) runs once per damage event here: same totals, more events; group if a trigger counts them
 support('repl:DamageDone.ExecuteMode');
 support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary', 'ValidCause', 'ReplaceWith', 'Description'].map(p => `repl:Counter.${p}`));

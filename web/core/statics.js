@@ -44,7 +44,7 @@ export function modOf(s, sa, p) {
   }
   if (p.GainsAbilitiesOf || p.GainsAbilitiesOfDefined) m.AddAbility = [...(m.AddAbility || []), ...gainedAbilities(s, sa, p)];
   if (p.GainsTriggerAbsOf) m.AddTrigger = [...(m.AddTrigger || []), ...gainedTriggers(s, sa, p)];
-  if (p.SetName) m.SetName = p.SetName; // 'loses all other card types and creature types … named Legitimate Businessperson' (applied with layer 1 in applyMods)
+  if (p.SetName) m.SetName = p.SetName === 'ChosenName' ? chosenOf(s, sa).name : p.SetName; // ChosenName: the name chosen (Psychic Paper) // 'loses all other card types and creature types … named Legitimate Businessperson' (applied with layer 1 in applyMods)
   if (p.RemoveType) m.RemoveType = words(p.RemoveType); // "RemoveType$ Creature": no longer that type (205.1b)
   if (p.CanBlockAmount != null) m.CanBlockAmount = amount(s, sa, p.CanBlockAmount); // "can block an additional creature each combat" (509.1a)
   if (p.CanBlockAny === 'True') m.CanBlockAny = true;
