@@ -10,7 +10,7 @@ import { ch, is, living } from '../../state.js';
 import { def } from '../../db.js';
 import { key } from '../../../engine/deck.js';
 
-effect('Token', ['TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'ImprintTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
+effect('Token', ['RememberSource', 'TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'ImprintTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
   'TokenAttacking', 'AtEOT', 'AttachedTo', 'RememberOriginalTokens', 'TokenBlocking'], (s, sa, p) => {
   const n = amount(s, sa, p.TokenAmount ?? 1);
   const owners = p.TokenOwner ? defined(s, sa, p.TokenOwner).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
@@ -31,6 +31,7 @@ effect('Token', ['TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 
 function created(s, sa, p, made) {
   for (const id of made) {
     if (p.RememberTokens) sa.remembered.push(id);
+    if (p.RememberSource === 'True') s.objs[id].remembered = [sa.src]; // "slime counters on Gutter Grime": the token's Remembered
     if (p.TokenRemembered) s.objs[id].remembered = [...defined(s, sa, p.TokenRemembered)]; // the token remembers the exiled card (Hofri Ghostforge)
     if (p.ImprintTokens && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(id); // "when that token leaves the battlefield" (Ugin, the Ineffable)
     if (p.TokenAttacking && p.TokenAttacking !== 'False') // 508.4: attacking the given player, else what the source attacks

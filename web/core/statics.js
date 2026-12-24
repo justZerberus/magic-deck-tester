@@ -277,7 +277,7 @@ layers.apply = (s, o, c) => {
     for (const st of def(o.def)?.faces[o.face || 0]?.statics || []) if (st.Mode === 'Continuous' && st.CharacteristicDefining === 'True' && !st.AffectedDefined
       && (!st.Affected || st.Affected === 'Card.Self' && st.ExcludeZone && !st.ExcludeZone.split(',').some(z => z.toLowerCase() === o.zone))) {
       busy++;
-      try { mods.push({ ts: o.ts ?? 0, mod: modOf(s, runtime(s, { src: o.id, ctrl: o.ctrl ?? o.owner, def: o.def, face: o.face, ability: true }), st) }); } catch { /* unsupported amount: printed values */ } finally { busy--; }
+      try { mods.push({ ts: o.ts ?? 0, mod: modOf(s, runtime(s, { src: o.id, ctrl: o.ctrl ?? o.owner, def: o.def, face: o.face, ability: true, remembered: o.remembered }), st) }); } catch { /* unsupported amount: printed values */ } finally { busy--; } // "slime counters on Gutter Grime": the token's Remembered
     }
   }
   for (const e of s.effects) if (e.ids.includes(o.id)) mods.push(e);

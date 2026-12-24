@@ -131,7 +131,7 @@ function discardCause(s, c) {
   return s.discarding?.by != null && s.discarding.by !== (c.src.ctrl ?? c.src.owner);
 }
 function moving(s, o, to) {
-  const list = candidates(s, o, 'Moved').filter(c => !applied.has(c.k) && (to !== 'battlefield' || movesItself(c) || c.r.Prevent === 'True') && zoneOk(c.r.Destination, to) && zoneOk(c.r.Origin, o.zone) && (c.r.Fizzle !== 'False' || o.resolved) &&
+  const list = candidates(s, o, 'Moved').filter(c => !applied.has(c.k) && (to !== 'battlefield' || movesItself(c) || c.r.Prevent === 'True') && zoneOk(c.r.Destination, to) && !(c.r.ExcludeDestination && zoneOk(c.r.ExcludeDestination, to)) && zoneOk(c.r.Origin, o.zone) && (c.r.Fizzle !== 'False' || o.resolved) &&
     (c.r.FoundSearchingLibrary !== 'True' || s.searching != null) && (c.r.Discard !== 'True' || (s.discarding && (c.r.EffectOnly !== 'True' || s.discarding.effect))) && discardCause(s, c) && (!c.r.ValidCard || valid(s, o.id, c.r.ValidCard, sourceSa(s, c))) && (!c.r.ValidLKI || valid(s, o.id, c.r.ValidLKI, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)); // ValidLKI: as it last existed, i.e. now
   if (!list.length) return undefined;
   let replaced = false;
@@ -454,7 +454,7 @@ const v = (s, id, expr, sa) => !expr || valid(s, id, expr, sa);
 // shortcut: ExecuteMode$ PerTarget/PerSource (Forge groups simultaneous damage by recipient or source) runs once per damage event here: same totals, more events; group if a trigger counts them
 support('repl:DamageDone.ExecuteMode');
 support('repl:Counter', ...['ValidCard', 'ValidSA', 'Layer', 'ActiveZones', 'Secondary', 'ValidCause'].map(p => `repl:Counter.${p}`));
-support('kw:ETBReplacement', ...['ValidCard', 'ValidLKI', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime', 'Prevent', 'Discard', 'EffectOnly', 'Optional', 'ValidCause', 'Fizzle'].map(p => `repl:Moved.${p}`), 'repl:Moved',
+support('kw:ETBReplacement', ...['ExcludeDestination', 'ValidCard', 'ValidLKI', 'Destination', 'Origin', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'Layer', 'DayTime', 'Prevent', 'Discard', 'EffectOnly', 'Optional', 'ValidCause', 'Fizzle'].map(p => `repl:Moved.${p}`), 'repl:Moved',
   'repl:DamageDone', ...['ValidSource', 'ValidTarget', 'IsCombat', 'DamageAmount', 'Prevent', 'PreventionEffect', 'ReplaceWith', 'ReplacementResult', 'ActiveZones', 'AlwaysReplace', 'DamageTarget', 'PlayerTurn'].map(p => `repl:DamageDone.${p}`),
   'repl:Untap', ...['ValidCard', 'ValidStepTurnToController', 'Layer', 'ActiveZones', 'Secondary'].map(p => `repl:Untap.${p}`),
   ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'Condition'].map(c => `repl:*.${c}`),

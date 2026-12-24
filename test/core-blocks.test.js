@@ -11283,3 +11283,27 @@ test('small props: withMoreLandsThanYou, wasDealtDamageThisTurnBySource, dealtDa
   assert.equal(amount(s, sa, 'PlayerCountOther$HighestValid Creature.YouCtrl'), 2, 'the opponent with two Hill Giants');
   assert.equal(amount(s, { ...sa, ctrl: 1, trig: { Card: [akuba] } }, 'TriggeredCardController$ValidGraveyard Creature.YouOwn'), 1, 'counted in the graveyard of that card\u2019s controller (Hill Giant)');
 });
+
+test('Token RememberSource (Gutter Grime), Duration UntilTargetedUntaps (Braided Net), Moved ExcludeDestination', () => {
+  let s = table([{ battlefield: ['Gutter Grime', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  dealDamage(s, find(s, 'Gutter Grime'), find(s, 'Grizzly Bears'), 5); s = drain(s);
+  const ooze = s.battlefield.find(id => ch(s, s.objs[id]).name === 'Ooze');
+  assert.equal(ch(s, s.objs[ooze]).p, 1, 'one slime counter on Gutter Grime');
+  let t = table([{ battlefield: ['Braided Net', 'Island'] }, { battlefield: ['Prodigal Sorcerer'] }], { step: 'main1' });
+  const net = find(t, 'Braided Net'), tim = find(t, 'Prodigal Sorcerer');
+  t.objs[net].since = -1; t.objs[net].counters = { NET: 3 };
+  t = act(t, 0, legalActions(t, 0).find(a => a.type === 'activate' && a.id === net));
+  for (let i = 0; i < 10 && t.decision; i++) t = answerDefault(t);
+  t = drain(t);
+  assert.equal(t.objs[tim].tapped, true);
+  assert.ok(t.command.some(id => t.objs[id].effect && t.objs[id].dependsOn === tim), 'the effect depends on the tapped target');
+  t = toStep(t, 1, 'main1');
+  assert.ok(!t.command.some(id => t.objs[id].effect && t.objs[id].dependsOn === tim), 'ends when it untaps');
+  let u = table([{ battlefield: ['Elemental Expressionist', 'Grizzly Bears', 'Mountain'], hand: ['Shock'] }, {}], { step: 'main1' });
+  const bears = find(u, 'Grizzly Bears');
+  u = act(u, 0, { type: 'cast', id: find(u, 'Shock') });
+  for (let i = 0; i < 20 && (u.stack.length || u.decision); i++) u = u.decision ? (u.decision.ask.prompt.includes('target creature you control') ? answer(u, [bears]) : answerDefault(u)) : passRound(u);
+  dealDamage(u, find(u, 'Elemental Expressionist'), bears, 5); u = drain(u);
+  assert.ok(find(u, 'Grizzly Bears', 'exile'), 'would die: exiled instead');
+  assert.ok(u.battlefield.some(id => ch(u, u.objs[id]).name === 'Elemental'), 'the exile trigger made the 4/4');
+});
