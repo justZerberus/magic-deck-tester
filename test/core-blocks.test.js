@@ -15081,3 +15081,11 @@ test('valid DefenderCtrlForRemembered (Mercadia’s Downfall), defined ThisTarge
   const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: { 1: [gb] }, cur: 1 };
   assert.deepEqual(defined(s, sa, 'ThisTargetedOwner'), ['p0']);
 });
+
+test('ability RaiseCost$ (Loreseeker’s Stone: {1} more per card in hand), RaiseCost Affected$ Card.Self (Hurkyl’s Final Meditation)', () => {
+  const stone = n => { const s = table([{ hand: ['Island', 'Island', 'Island'], battlefield: ["Loreseeker's Stone", ...Array(n).fill('Island')] }, {}], { step: 'main1' }); return legalActions(s, 0).some(a => a.type === 'activate' && /Draw three/.test(a.label)); };
+  assert.ok(!stone(5) && stone(6), '{3} + {1} for each of the three cards in hand');
+  const hurkyl = (active, n) => { const s = table([{ hand: ["Hurkyl's Final Meditation"], battlefield: Array(n).fill('Island') }, {}], { active, step: 'main1' }); s.turn.priority = 0; return legalActions(s, 0).some(a => a.type === 'cast'); };
+  assert.ok(hurkyl(0, 7), 'your turn: {4}{U}{U}{U}');
+  assert.ok(!hurkyl(1, 9) && hurkyl(1, 10), 'not your turn: {3} more');
+});

@@ -1054,8 +1054,8 @@ function activatable(s, seat, o, x) {
 
 /** 602.2 */
 /** 602.2b, 601.2f: generic mana an ability costs less (statics, and its own ReduceCost$ "costs {1} less for each …"). */
-const abilityReduction = (s, seat, o, x, targets = null) => costReduction(s, seat, o.id, { spell: false, params: x.params, targets })
-  + (x.params.ReduceCost ? amount(s, Object.assign(runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }), targets && { targets: { all: targets } }), x.params.ReduceCost) : 0); // targets: "if both targets are creatures you control" (Wayta)
+const abilityReduction = (s, seat, o, x, targets = null) => { const own = k => amount(s, Object.assign(runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }), targets && { targets: { all: targets } }), x.params[k]);
+  return costReduction(s, seat, o.id, { spell: false, params: x.params, targets }) + (x.params.ReduceCost ? own('ReduceCost') : 0) - (x.params.RaiseCost ? Math.max(0, own('RaiseCost')) : 0); }; // RaiseCost$: "costs {1} more to activate for each card in your hand" (Loreseeker's Stone) // targets: "if both targets are creatures you control" (Wayta)
 
 const abilityCost = (s, seat, o, x, targets = null) => lifeFor(s, seat, powerUp(s, o, x, reduceGeneric(x.cost, abilityReduction(s, seat, o, x, targets))));
 /** "For each {B} in a cost, you may pay 2 life rather than pay that mana" (K'rrik): those symbols become Phyrexian (107.4f). */
