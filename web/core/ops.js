@@ -363,6 +363,7 @@ export function createTokens(s, items, ctrl, opts = {}) {
 /** 701.3: attach an Aura/Equipment to an object (moving it from where it was attached). */
 /** "can be attached only to a creature with power 3 or greater" (Forge CantAttach): true if a static forbids attaching id to to. */
 // shortcut: targets aren't filtered, so Equip can be activated at a creature it can't be attached to (it then does nothing, 701.3b); filter Attach targets when it matters
+export const cantTransform = (s, id) => readOnly(s, () => activeStatics(s, 'CantTransform').some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa))); // Immerwolf
 export const cantAttach = (s, id, to) => readOnly(s, () => activeStatics(s, 'CantAttach').some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa) && (!st.Target || valid(s, to, st.Target, sa))));
 export function attach(s, id, to) {
   const o = s.objs[id];
@@ -424,7 +425,7 @@ export function setDayTime(s, v) {
 export function dayNight(s) {
   const [day, night] = readOnly(s, () => ['Daybound', 'Nightbound'].map(k => s.battlefield.filter(id => ch(s, s.objs[id]).keywords.includes(k)))); // once per check: ch() outside readOnly recomputes every static
   if (s.dayNight == null) { if (day.length) setDayTime(s, 'day'); else if (night.length) setDayTime(s, 'night'); } // 702.145d, g
-  const flip = s.dayNight === 'night' ? day.filter(id => !s.objs[id].face) : s.dayNight === 'day' ? night.filter(id => s.objs[id].face === 1) : [];
+  const flip = (s.dayNight === 'night' ? day.filter(id => !s.objs[id].face) : s.dayNight === 'day' ? night.filter(id => s.objs[id].face === 1) : []).filter(id => !cantTransform(s, id));
   for (const id of flip) { s.objs[id].face = s.objs[id].face ? 0 : 1; zoneHooks.transformed?.(s, s.objs[id]); s.events.push({ type: 'Transformed', card: id }); }
   return flip.length > 0;
 }

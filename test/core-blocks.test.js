@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
 import { ch, thisTurn, hasKw, playerController } from '../web/core/state.js';
-import { draw, gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, becomeMonarch, mill, sacrifice, createToken, attach, protectedFrom, tap } from '../web/core/ops.js';
+import { draw, gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, becomeMonarch, mill, sacrifice, createToken, attach, protectedFrom, tap, setDayTime, dayNight } from '../web/core/ops.js';
 import { canBlock, canAttack } from '../web/core/combat.js';
 import { sba } from '../web/core/sba.js';
 import { valid, amount, defined, conditionsHold } from '../web/core/forge/eval.js';
@@ -12245,4 +12245,24 @@ test('Token WithCountersType$ (Printlifter Ooze): an X/X ooze when turned face u
     s = !q ? pass(s) : q.kind === 'yesno' ? answer(s, false) : q.kind === 'mode' ? answer(s, [q.options.findIndex(o => /Odd/.test(o.label))]) : answerDefault(s);
   }
   assert.deepEqual(['Grizzly Bears', 'Hill Giant', 'Craw Wurm'].map(n => s.objs[find(s, n)].zone), ['battlefield', 'hand', 'battlefield'], 'odd power: Hill Giant (3)');
+});
+
+test('Tap CardChoices$/AnyNumber$/RememberTapped$ (Guild Summit): tap any number of Gates, draw that many', () => {
+  let s = table([{ hand: ['Guild Summit'], battlefield: [...lands('Island', 3), 'Azorius Guildgate', 'Dimir Guildgate'], library: lands('Island', 4) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Guild Summit') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(['Azorius Guildgate', 'Dimir Guildgate'].every(n => s.objs[find(s, n)].tapped));
+  assert.equal(s.players[0].hand.length, 2);
+});
+
+test('CantTransform (Immerwolf): a non-Human Werewolf you control stays on its night face when it becomes day', () => {
+  for (const wolf of [true, false]) {
+    const s = table([{ battlefield: [...(wolf ? ['Immerwolf'] : []), 'Kessig Naturalist'] }, {}], { step: 'main1' });
+    const k = find(s, 'Kessig Naturalist');
+    Object.assign(s, { dayNight: 'night' });
+    s.objs[k].face = 1; // Lord of the Ulvenwald: a Werewolf, not a Human
+    setDayTime(s, 'day');
+    dayNight(s);
+    assert.equal(s.objs[k].face, wolf ? 1 : 0, wolf ? 'with Immerwolf' : 'without');
+  }
 });

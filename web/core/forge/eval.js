@@ -3,7 +3,7 @@
 import { ch, is, hasKw, opponents, living, isCommander, thisTurn, sick } from '../state.js';
 import { obj, current } from '../zones.js';
 import { inPhases } from '../triggers.js';
-import { isPlayerRef, seatOf, playerRef, commanderCard, canSacrifice } from '../ops.js';
+import { isPlayerRef, seatOf, playerRef, commanderCard, canSacrifice, cantTransform } from '../ops.js';
 import { support } from './registry.js';
 import { isTypeWord, isCreatureType, creatureTypes, def } from '../db.js';
 import { identity } from '../mana.js';
@@ -83,7 +83,7 @@ const PROPS = {
   manifested: (s, o) => !!o.hidden && !!o.manifested && o.def === '@facedown', cloaked: (s, o) => !!o.hidden && !!o.manifested && o.def === '@facedown-ward',
   IsImprinted: (s, o, c, sa) => (s.objs[sa.src]?.imprinted || []).includes(o.id),
   EffectSource: (s, o, c, sa) => s.objs[sa.src]?.host === o.id,
-  CanTransform: (s, o) => def(o.def)?.mode === 'DoubleFaced' && o.zone === 'battlefield', // 701.27d; shortcut: a "can't transform" effect isn't checked
+  CanTransform: (s, o) => def(o.def)?.mode === 'DoubleFaced' && o.zone === 'battlefield' && !cantTransform(s, o.id), // 701.27d
   CanEnchantEquippedBy: (s, o, c, sa) => { // "Aura and Equipment cards that could be attached to enchanted creature" (Mantle of the Ancients); shortcut: protection not checked
     const host = s.objs[s.objs[sa.src]?.attachedTo];
     if (!host || host.zone !== 'battlefield') return false;

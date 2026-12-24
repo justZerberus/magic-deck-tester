@@ -4,7 +4,7 @@
 import { effect, affectedObjects, affectedPlayers, allValid, atEOT, lasting, execute, nodes, paramsOf, hooks, runtime, chooseTargets, treeOf, targetOptions } from '../ability.js';
 import { amount, valid, defined, CMP, hasSubtype, chosenOf, ZONES, conditionsHold } from '../eval.js';
 import { svarParams } from '../parse.js';
-import { createTokens, addCounters, removeCounters, addPoison, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative } from '../../ops.js';
+import { createTokens, addCounters, removeCounters, addPoison, playerRef, isPlayerRef, seatOf, dealDamages, becomeMonarch, setDayTime, untap, tap, venture, takeInitiative, cantTransform } from '../../ops.js';
 import { ask, Illegal, BadAnswer } from '../../ask.js';
 import { ch, is, hasKw, log, newObj, opponents, living, apnap, nextSeat, seatInDirection, STEPS, thisTurn } from '../../state.js';
 import { leave } from '../../sba.js';
@@ -1084,7 +1084,7 @@ effect('SetState', ['Defined', 'Mode', 'Optional', 'Choices', 'ChoiceTitle', 'Re
       log(s, `${def(o.def).faces[0].name}: umgedreht zu ${ch(s, o).name}`);
       continue;
     }
-    if (def(o.def)?.mode !== 'DoubleFaced') continue; // 701.27d
+    if (def(o.def)?.mode !== 'DoubleFaced' || cantTransform(s, id)) continue; // 701.27d; "can't transform" (Immerwolf)
     o.face = o.face ? 0 : 1;
     log(s, `${ch(s, o).name}: verwandelt`);
     zoneHooks.transformed?.(s, o);

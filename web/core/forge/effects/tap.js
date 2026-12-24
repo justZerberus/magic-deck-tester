@@ -10,9 +10,14 @@ import { addCounters, removeCounters, isPlayerRef, seatOf, tap, untap } from '..
 import { ask } from '../../ask.js';
 import { int } from '../../rng.js';
 
-effect('Tap', ['Tapper', 'Defined', 'ETB'], (s, sa, p) => {
+effect('Tap', ['Tapper', 'Defined', 'ETB', 'CardChoices', 'AnyNumber', 'ChoiceAmount', 'ChoicePrompt', 'RememberTapped'], (s, sa, p) => {
   const by = p.Tapper ? defined(s, sa, p.Tapper).filter(isPlayerRef).map(seatOf)[0] : undefined, was = s.actor; // "that player taps" (Tangle Wire): they tap them, for "whenever a player taps"
-  const ids = affectedObjects(s, sa, p);
+  let ids = affectedObjects(s, sa, p);
+  if (p.CardChoices) { // "tap any number of untapped Gates you control" (Guild Summit)
+    const opts = s.battlefield.filter(id => valid(s, id, p.CardChoices, sa)), n = Math.min(opts.length, amount(s, sa, p.ChoiceAmount ?? 1));
+    ids = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: p.ChoicePrompt || `Bis zu ${n} tappen`, options: opts, min: p.AnyNumber === 'True' ? 0 : n, max: n, default: opts.slice(0, n) });
+  }
+  if (p.RememberTapped === 'True') sa.remembered.push(...ids.filter(id => s.objs[id] && !s.objs[id].tapped));
   if (by == null) { for (const id of ids) tap(s, id); return; }
   s.actor = by;
   try { for (const id of ids) tap(s, id); } finally { if (was == null) delete s.actor; else s.actor = was; }
