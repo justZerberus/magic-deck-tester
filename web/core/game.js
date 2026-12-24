@@ -1146,10 +1146,10 @@ hooks.unlockDoor = (s, seat, o, door) => {
 /** 116.2h, 702.143a foretell: during your turn, pay {2}, exile it face down. 116.2k, 702.170a plot: at sorcery speed, pay its plot cost, exile it face up. Cast on a later turn. */
 function exileActionFor(s, seat, o) {
   const x = o?.zone === 'hand' && o.owner === seat && exileActionOf(def(o.def).faces[0].keywords);
-  if (!x || (x.kind === 'foretell' ? s.turn.active !== seat : !sorceryTime(s, seat))) return null;
+  if (!x || (x.kind === 'foretell' ? s.turn.active !== seat && !readOnly(s, () => activeStatics(s, 'ForetellAnyTurn').some(({ st, sa }) => valid(s, playerRef(seat), st.ValidPlayer || 'You', sa))) : !sorceryTime(s, seat))) return null; // "can be done on any player's turn" (Cosmos Charger)
   return canPay(s, seat, specialCost(s, seat, o, x), null, o.id) ? x : null;
 }
-const specialCost = (s, seat, o, x) => reduceGeneric(parseCost(x.cost), x.kind === 'plot' ? costReduction(s, seat, o.id, { spell: false, params: { Static: 'Plotting' } }) : 0); // Doc Aurlock
+const specialCost = (s, seat, o, x) => reduceGeneric(parseCost(x.cost), x.kind === 'plot' || x.kind === 'foretell' ? costReduction(s, seat, o.id, { spell: false, params: { Static: x.kind === 'plot' ? 'Plotting' : 'Foretelling' } }) : 0); // Doc Aurlock, Cosmos Charger
 function exileAction(s, seat, a) {
   const o = s.objs[a.id], x = exileActionFor(s, seat, o);
   if (!x || x.kind !== a.type) throw new Illegal('Das geht mit dieser Karte jetzt nicht.');

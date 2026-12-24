@@ -11519,3 +11519,18 @@ test('SharesColorWith ActivationColor (Protective Sphere): only sources of the c
   s = drain(s);
   assert.deepEqual(s.objs[find(s, 'Protective Sphere')].chosen.cards, [find(s, 'Goblin Piker')], 'paid with red: the Goblin is the only choice, not the green Bears');
 });
+
+test("withDoctor's companion (Rose Noble): a keyword of two words", () => {
+  const s = table([{ battlefield: ['Ace, Fearless Rebel', 'Grizzly Bears'] }]);
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {}, chain: [] };
+  assert.equal(valid(s, find(s, 'Ace, Fearless Rebel'), "Creature.withDoctor's companion", sa), true);
+  assert.equal(valid(s, find(s, 'Grizzly Bears'), "Creature.withDoctor's companion", sa), false);
+});
+
+test('Cosmos Charger: foretelling costs {1} less (Static.Foretelling) and works on any player\u2019s turn (ForetellAnyTurn)', () => {
+  let s = table([{ battlefield: ['Cosmos Charger', 'Island'], hand: ['Saw It Coming'] }, {}], { active: 1, step: 'main1' });
+  const f = legalActions({ ...s, turn: { ...s.turn, priority: 0 } }, 0).find(a => a.type === 'foretell');
+  assert.ok(f, 'offered on the opponent\u2019s turn with one land');
+  const t = table([{ battlefield: ['Island'], hand: ['Saw It Coming'] }, {}], { active: 1, step: 'main1' });
+  assert.ok(!legalActions({ ...t, turn: { ...t.turn, priority: 0 } }, 0).some(a => a.type === 'foretell'), 'not without Cosmos Charger');
+});

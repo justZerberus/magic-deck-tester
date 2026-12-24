@@ -441,7 +441,7 @@ export function colorReduction(s, seat, id) {
 /** "each spell that would cost less than three mana to cast costs three mana to cast" (Trinisphere, SetCost RaiseTo$): the least total mana, or 0. */
 export const costFloor = (s, seat, id) => Math.max(0, ...statics(s, 'SetCost', id).filter(({ st, sa }) => st.RaiseTo === 'True' && costApplies(s, seat, id, st, sa, true, {}, null)).map(({ sa, st }) => amount(s, sa, st.Amount ?? 0)));
 support('static:SetCost', ...['ValidCard', 'Type', 'Amount', 'RaiseTo'].map(p => `static:SetCost.${p}`));
-support('valid:isCastFaceDown', 'static:RaiseCost.Amount', 'static:ReduceCost.Color', 'static:ReduceCost.IgnoreGeneric', 'valid:Static', 'valid:Plotting', 'valid:Unlock'); // ValidSpell$ Static.Plotting: read in costApplies, never by valid()
+support('valid:Foretelling', 'static:ForetellAnyTurn', 'static:ForetellAnyTurn.ValidPlayer', 'valid:isCastFaceDown', 'static:RaiseCost.Amount', 'static:ReduceCost.Color', 'static:ReduceCost.IgnoreGeneric', 'valid:Static', 'valid:Plotting', 'valid:Unlock'); // ValidSpell$ Static.Plotting: read in costApplies, never by valid()
 
 /** 601.2f: additional costs other than generic mana from RaiseCost statics (Cost$ PayLife<3>, Cost$ B …), as cost strings; only once targets are known. */
 /** "PayLife<X>" with X a count the game knows (Liesa: Count$CommanderCastFromCommandZone), not a value announced while casting. */
