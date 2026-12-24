@@ -13310,3 +13310,12 @@ test('fuzz 170: sharesNameWith a Valid pool (Central Elevator): search for a Roo
   assert.ok(!s.log.some(l => /nicht unterstützt/.test(l)));
   assert.deepEqual(s.players[0].hand.map(id => def(s.objs[id].def).name), ['Unholy Annex // Ritual Chamber']);
 });
+
+test('count CastTotalManaSpent Desert (Cataclysmic Prospecting): a tapped Treasure for each mana from a Desert spent', () => {
+  let s = table([{ hand: ['Cataclysmic Prospecting'], battlefield: ['Mountain', 'Mountain', 'Desert'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Cataclysmic Prospecting'), x: 1 });
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const t = s.battlefield.filter(id => s.objs[id].token);
+  assert.equal(t.length, 1);
+  assert.ok(s.objs[t[0]].tapped);
+});
