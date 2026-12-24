@@ -14824,3 +14824,18 @@ test('trigger Mentored (702.134c): Aegis of the Legion puts a shield counter on 
   assert.equal(s.objs[le].counters?.P1P1, 2, 'its own mentor and the one Aegis grants (702.134b)');
   assert.equal(s.objs[le].counters?.SHIELD, 2, 'once per mentoring');
 });
+
+test('trigger AttackerBlocked ValidBlockerAmount: Seifer gives deathtouch to an attacker blocked by two or more', () => {
+  const run = blocks => {
+    let s = table([{ battlefield: ['Seifer, Balamb Rival', 'Hill Giant'] }, { battlefield: ['Grizzly Bears', 'Llanowar Elves'] }], { step: 'main1' });
+    const hg = find(s, 'Hill Giant');
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: hg, target: 'p1' }]);
+    while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, blocks.map(n => ({ id: find(s, n), attacker: hg })));
+    for (let i = 0; i < 10 && (s.decision || s.stack.length || s.pending?.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return hasKw(ch(s, s.objs[hg]), 'Deathtouch');
+  };
+  assert.equal(run(['Grizzly Bears', 'Llanowar Elves']), true);
+  assert.equal(run(['Grizzly Bears']), false);
+});

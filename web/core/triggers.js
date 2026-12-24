@@ -115,8 +115,9 @@ for (const m of ['Crewed', 'Saddled']) mode(m, ['ValidCrew'], m, (s, t, ev, ctx)
 mode('BlockersDeclared', [], 'BlockersDeclared', (s, t, ev) => ({ Blockers: ev.blockers, Attackers: ev.attackers })); // 509
 mode('Blocks', ['ValidCard', 'ValidBlocked'], 'Blocks', (s, t, ev, ctx) =>
   v(s, ev.blocker, t.ValidCard, ctx) && v(s, ev.attacker, t.ValidBlocked, ctx) ? { Blocker: [ev.blocker], BlockerLKICopy: [ev.blocker], Attacker: [ev.attacker], Card: [ev.blocker] } : null);
-mode('AttackerBlocked', ['ValidCard', 'ValidBlocker'], 'AttackerBlocked', (s, t, ev, ctx) =>
-  v(s, ev.attacker, t.ValidCard, ctx) && (!t.ValidBlocker || ev.blockers.some(b => v(s, b, t.ValidBlocker, ctx))) ? { Attacker: [ev.attacker], Blockers: ev.blockers, Card: [ev.attacker], DefendingPlayer: ev.defender != null ? [playerRef(ev.defender)] : [] } : null);
+mode('AttackerBlocked', ['ValidCard', 'ValidBlocker', 'ValidBlockerAmount'], 'AttackerBlocked', (s, t, ev, ctx) =>
+  v(s, ev.attacker, t.ValidCard, ctx) && (!t.ValidBlocker || ev.blockers.some(b => v(s, b, t.ValidBlocker, ctx)))
+  && (!t.ValidBlockerAmount || CMP[t.ValidBlockerAmount.slice(0, 2)](ev.blockers.filter(b => v(s, b, t.ValidBlocker, ctx)).length, +t.ValidBlockerAmount.slice(2))) /* "becomes blocked by two or more creatures" (Seifer) */ ? { Attacker: [ev.attacker], Blockers: ev.blockers, Card: [ev.attacker], DefendingPlayer: ev.defender != null ? [playerRef(ev.defender)] : [] } : null);
 mode('AttackerBlockedByCreature', ['ValidCard', 'ValidBlocker'], 'Blocks', (s, t, ev, ctx) => // once per blocker
   v(s, ev.attacker, t.ValidCard, ctx) && v(s, ev.blocker, t.ValidBlocker, ctx) ? { Attacker: [ev.attacker], Blocker: [ev.blocker], Card: [ev.attacker] } : null);
 // shortcut: ValidResult$ Highest never matches, until a card needs it
