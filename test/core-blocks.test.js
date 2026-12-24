@@ -13846,3 +13846,15 @@ test('Fuzz 178: a spell without targets cast with Mavinda’s permission costs {
     if (ok) { s = act(s, 0, cast); assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 12, 'paid {2}{W}{W} and {8}'); }
   }
 });
+
+test('Fuzz 178: a player who leaves with the initiative is gone before the next player ventures and chooses a room', async () => {
+  const { takeInitiative } = await import('../web/core/ops.js');
+  let s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: ['Hill Giant'] }, { hand: ['Shock'], battlefield: ['Llanowar Elves'] }], { step: 'main1' });
+  takeInitiative(s, 0); s = settle(s); // seat 0 is at Secret Entrance: the next room is a choice
+  takeInitiative(s, 2); s = settle(s);
+  s = act(s, 2, { type: 'concede' });
+  assert.equal(s.decision?.ask.prompt, 'In welchen Raum?', 'seat 0 takes the initiative and chooses a room');
+  assert.deepEqual(invariants(s), [], 'while that is asked');
+  s = settle(s);
+  assert.deepEqual(invariants(s), []);
+});

@@ -115,13 +115,13 @@ export function leave(s, seat, why = 'gibt auf') {
   p.lost = true;
   s.events.push({ type: 'LosesGame', player: seat }); // "when the chosen player loses the game" (Zenos yae Galvus)
   log(s, `${p.name} scheidet aus (${why}).`);
-  if (p.monarch) { p.monarch = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) becomeMonarch(s, next); } // 724.4
-  if (p.initiative) { p.initiative = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) takeInitiative(s, next); } // 727.4
   const owned = Object.values(s.objs).filter(o => o.owner === seat), lkis = readOnly(s, () => owned.map(o => snapshot(s, o))); // as they were, all at once
   owned.forEach((o, i) => vanish(s, o.id, lkis[i])); // owned objects leave the game
   for (const id of [...s.stack]) { const o = s.objs[id]; if (o?.ability && o.ctrl === seat) vanish(s, id); }
   for (const id of [...s.battlefield]) if (s.objs[id].ctrl === seat) move(s, id, 'exile'); // still controlled -> exiled
   if (s.combat) for (const [id, a] of Object.entries(s.combat.attackers)) if (a.target === `p${seat}`) a.target = null; // 800.4e
+  if (p.monarch) { p.monarch = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) becomeMonarch(s, next); } // 724.4
+  if (p.initiative) { p.initiative = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) takeInitiative(s, next); } // 727.4; last: venturing may ask, and the state shown meanwhile has the player gone (Fuzz 178)
   const alive = living(s), real = alive.filter(x => !s.players[x].dummy);
   if (alive.length <= 1 || !real.length) { // only dummies left: the goldfish game is lost
     s.over = true; s.winner = real.length === 1 ? real[0] : null;
