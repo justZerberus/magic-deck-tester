@@ -1037,9 +1037,9 @@ effect('Meld', ['Name', 'Primary', 'Secondary', 'SecondaryType', 'Tapped', 'Atta
 });
 support('mode:Meld');
 
-effect('SetState', ['Defined', 'Mode', 'Optional', 'Choices', 'ChoiceTitle', 'RememberChanged', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'MinAmount', 'Amount'], (s, sa, p) => {
+effect('SetState', ['Defined', 'Mode', 'Optional', 'Choices', 'ChoiceTitle', 'RememberChanged', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness', 'MinAmount', 'Amount', 'RevealFirst', 'ValidNewFace'], (s, sa, p) => {
   if (!['Transform', 'TurnFaceDown', 'TurnFaceUp', 'Flip'].includes(p.Mode)) throw new Error(`SetState ${p.Mode} nicht unterstützt`);
-  if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: { Transform: 'Verwandeln?', TurnFaceDown: 'Verdecken?', TurnFaceUp: 'Aufdecken?' }[p.Mode], default: true })) return; // "you may transform it"
+  if (p.Optional === 'True' && p.RevealFirst !== 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: { Transform: 'Verwandeln?', TurnFaceDown: 'Verdecken?', TurnFaceUp: 'Aufdecken?' }[p.Mode], default: true })) return; // "you may transform it"
   const opts = p.Choices && s.battlefield.filter(id => valid(s, id, p.Choices, sa)); // "turn a face-down creature you control face up" (Ugin's Mastery)
   const most = p.Amount ? Math.min(opts?.length ?? 0, amount(s, sa, p.Amount)) : 1; // "choose any number of Human Werewolves you control" (Tovolar)
   for (const id of opts ? (opts.length && most ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: p.ChoiceTitle || 'Wählen', options: opts, min: Math.min(most, +(p.MinAmount ?? 1)), max: most, default: opts.slice(0, most) }) : []) : affectedObjects(s, sa, p)) {
@@ -1054,6 +1054,11 @@ effect('SetState', ['Defined', 'Mode', 'Optional', 'Choices', 'ChoiceTitle', 'Re
     }
     if (p.Mode === 'TurnFaceUp') { // 708.8: without paying a morph cost (no megamorph counter, 702.37b)
       if (!o.hidden || zoneHooks.cantTurnFaceUp?.(s, o)) continue;
+      if (p.RevealFirst === 'True') { // "reveal target face-down permanent. If it's a creature card, you may turn it face up" (Hauntwoods Shrieker); shortcut: ValidNewFace$ as a card type word
+        const f = def(o.hidden.def)?.faces[o.hidden.face || 0];
+        log(s, `Verdeckte Karte wird gezeigt: ${f?.name || '?'}`);
+        if (!f || (p.ValidNewFace && !f.types.includes(p.ValidNewFace)) || (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${f.name} aufdecken?`, default: true }))) continue;
+      }
       Object.assign(o, o.hidden);
       delete o.hidden;
       log(s, `${ch(s, o).name}: aufgedeckt`);

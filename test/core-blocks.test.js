@@ -12103,3 +12103,15 @@ test('ControlPlayer Combat$ (Secret of Bloodbending): you control the opponent o
   s = toStep(s, 1, 'main2');
   assert.equal(playerController(s, 1), 1);
 });
+
+test('SetState RevealFirst/ValidNewFace (Hauntwoods Shrieker): reveal a face-down permanent, turn it face up if it is a creature card', () => {
+  let s = table([{ battlefield: ['Hauntwoods Shrieker', 'Grizzly Bears', 'Forest', ...lands('Forest', 1)] }, {}], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears'), o = s.objs[bears];
+  Object.assign(o, { hidden: { def: o.def, face: o.face }, def: '@facedown', face: 0 });
+  const ab = legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Hauntwoods Shrieker'));
+  s = act(s, 0, ab);
+  if (s.decision?.ask.kind === 'targets' || s.decision?.ask.kind === 'choose') s = answer(s, [bears]);
+  s = drain(s);
+  assert.equal(s.objs[bears].hidden, undefined, 'a creature card: face up');
+  assert.equal(ch(s, s.objs[bears]).name, 'Grizzly Bears');
+});
