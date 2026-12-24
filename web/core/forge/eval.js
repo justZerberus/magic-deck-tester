@@ -23,7 +23,15 @@ export const CMP = { EQ: (a, b) => a === b, NE: (a, b) => a !== b, LT: (a, b) =>
 export const chosenOf = (s, sa) => ({ ...obj(s, sa.src)?.chosen, ...sa.chosen });
 
 /** Object or LKI plus its characteristics (LKI already holds them). */
-function view(s, o) { if (o.lki) return o; const c = ch(s, o); return { ...c, ...o, name: c.name }; }
+const VIEWS = new WeakMap(); // the same characteristics object only while nothing changes (statics.js readOnly memo): its view can be reused (Fuzz 180: Coat of Arms, n² views)
+function view(s, o) {
+  if (o.lki) return o;
+  const c = ch(s, o), v = VIEWS.get(c);
+  if (v?.id === o.id) return v;
+  const n = { ...c, ...o, name: c.name };
+  VIEWS.set(c, n);
+  return n;
+}
 
 const typeMatch = (c, w) => (/^Non[a-z]/.test(w) ? !typeMatch(c, w[3].toUpperCase() + w.slice(4)) : c.types.includes(w) || hasSubtype(c, w) || c.supertypes.includes(w)); // "choose land or nonland" (Gollum, Scheming Guide)
 /** 702.73a changeling: every creature type. */
@@ -414,7 +422,8 @@ function sharesName(s, o, c, sa, arg) {
 support('defined:YourGraveyard', 'defined:OriginalHost', 'defined:OriginalHostController', 'valid:OriginalHost', 'count:OriginalHost.CardCounters'); // only as a sharesNameWith pool (Dragonlord Kolaghan)
 
 /** Forge splits a Valid expression once after its type, then by '+': "Player.Opponent+controlsCreature.powerGE4", "Creature.ControlledBy EnchantedController.!isMonarch". */
-const splitValid = alt => { const head = alt.split(/[.+]/)[0]; return [head, alt.length > head.length ? alt.slice(head.length + 1).split('+') : []]; };
+const SPLIT = new Map(); // the scripts' few thousand expressions, parsed once
+const splitValid = alt => { let r = SPLIT.get(alt); if (!r) { if (SPLIT.size > 1e5) SPLIT.clear(); const head = alt.split(/[.+]/)[0]; SPLIT.set(alt, r = [head, alt.length > head.length ? alt.slice(head.length + 1).split('+') : []]); } return r; };
 const playerProps = alt => splitValid(alt)[1];
 function playerMatch(s, seat, sa, head, props) {
   const p = s.players[seat];
