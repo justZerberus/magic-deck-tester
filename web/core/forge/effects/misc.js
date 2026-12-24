@@ -691,8 +691,10 @@ export function flipCoin(s, sa, p) {
     let wins = 0, losses = 0;
     // Krark's Thumb (614.1a): "instead flip two coins and ignore one"; each more Thumb doubles again
     const coins = 2 ** activeStatics(s, 'FlipCoinDoubler').filter(({ st, sa: x }) => !st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, x)).length;
+    const heads = activeStatics(s, 'FlipCoinMod').some(({ st, sa: x }) => st.Result === 'True' && (!st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, x))); // Edgar's Two-Headed Coin: heads, and won
+    if (s.turn) { const f = (thisTurn(s).flips ||= {}); f[seat] = (f[seat] || 0) + 1; } // Count$YouFlipThisTurn: after the check above (the first time each turn)
     for (let i = 0; i < n || (p.FlipUntilYouLose && !losses); i++) { // "flip until you lose a flip"
-      const flips = Array.from({ length: coins }, () => int(s, 2) === 0);
+      const flips = heads ? [true] : Array.from({ length: coins }, () => int(s, 2) === 0);
       const won = flips.every(x => x === flips[0]) ? flips[0]
         : ask(s, { seat, kind: 'yesno', prompt: `${coins} Münzen: ${p.NoCall ? 'Kopf' : 'gewonnenen Wurf'} behalten? (sonst ${p.NoCall ? 'Zahl' : 'verlorenen'})`, default: true });
       if (won) wins++; else losses++;

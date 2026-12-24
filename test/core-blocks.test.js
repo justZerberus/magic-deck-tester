@@ -13810,3 +13810,14 @@ test('cost FlipCoin (Karplusan Minotaur): cumulative upkeep flips a coin per age
   assert.equal(s.objs[k].counters.AGE, 1);
   assert.equal(s.players[1].life + s.players[0].life + (s.objs[k].damage || 0), 79, 'one coin flipped, one damage dealt');
 });
+
+test('static FlipCoinMod (Edgar, King of Figaro): the first time you flip coins each turn, you win them all', async () => {
+  const { flipCoin } = await import('../web/core/forge/effects/misc.js');
+  const s = table([{ battlefield: ['Edgar, King of Figaro'] }, {}], { step: 'main1' });
+  const results = () => s.events.filter(e => e.type === 'FlippedCoin' && e.player === 0).map(e => e.result);
+  flipCoin(s, { ctrl: 0, src: find(s, 'Edgar, King of Figaro'), svars: {}, remembered: [] }, { Amount: '8' });
+  assert.deepEqual(results(), Array(8).fill('Win'));
+  s.events = [];
+  flipCoin(s, { ctrl: 0, src: find(s, 'Edgar, King of Figaro'), svars: {}, remembered: [] }, { Amount: '8' });
+  assert.ok(results().includes('Lose'), 'the second time: a fair coin');
+});
