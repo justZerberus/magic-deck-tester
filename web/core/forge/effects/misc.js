@@ -351,9 +351,9 @@ effect('RepeatEach', ['AmountFromVotes', 'RepeatSpellAbilities', 'LoseLifeMap', 
     setChosen(s, sa, 'type', had);
   }
   if (p.RepeatPlayers || p.RepeatTargeted) { // RepeatTargeted$: once for each of this node's targets
-    if (p.ClearRememberedBeforeLoop) sa.remembered = [];
     const first = p.StartingWith ? defined(s, sa, p.StartingWith).filter(isPlayerRef).map(seatOf)[0] : s.turn.active;
     const order = apnap(s, first ?? s.turn.active), refs = p.RepeatPlayers ? defined(s, sa, p.RepeatPlayers).filter(isPlayerRef) : tg.filter(isPlayerRef);
+    if (p.ClearRememberedBeforeLoop) sa.remembered = []; // after reading RepeatPlayers$ Remembered (Zndrsplt's Judgment)
     for (const seat of order.filter(x => refs.includes(playerRef(x)))) { // 101.4: APNAP
       if (p.RepeatOptionalForEachPlayer && !ask(s, { seat, kind: 'yesno', prompt: p.RepeatOptionalMessage || 'Ausführen?', default: true })) continue;
       if (p.NextTurnForEachPlayer === 'True') sa.nextTurnOf = seat; // "during that player's next turn" (Sphinx's Decree): read by Effect
@@ -1253,6 +1253,18 @@ effect('Assimilate', ['Defined'], (s, sa, p) => {
 });
 
 /** 724.1: "you control target player during that player's next turn"; 724.1a: a later effect on the same player replaces an earlier one. game.js beginTurn starts it. */
+// "For each player, choose friend or foe" (Pir's Whim): each Defined$ player or object goes to one of Choices$, then each group resolves with them Remembered
+effect('AssignGroup', ['Defined', 'Choices'], (s, sa, p) => {
+  const choices = p.Choices.split(',').map(c => c.trim()), groups = choices.map(() => []);
+  const opts = choices.map((c, i) => ({ i, label: paramsOf(sa.face, c)?.SpellDescription || c }));
+  for (const r of defined(s, sa, p.Defined)) {
+    const who = isPlayerRef(r) ? s.players[seatOf(r)].name : ch(s, s.objs[r] || obj(s, r)).name;
+    const [i] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: `${who}: welche Gruppe?`, options: opts, min: 1, max: 1, default: [r === playerRef(sa.ctrl) ? 0 : opts.length - 1] }); // you: friend, the rest: foe
+    groups[i].push(r);
+  }
+  choices.forEach((c, i) => { if (!groups[i].length) return; const had = sa.remembered; sa.remembered = [...groups[i]]; try { execute(s, sa, nodes(sa.face, c)); } finally { sa.remembered = had; } });
+});
+
 // "As you cascade, you may put a land card from among the exiled cards onto the battlefield tapped" (Averna, the Chaos Bloom): replace.js hooks.cascading
 effect('CascadeReplacements', [], (s, sa) => { zoneHooks.cascading?.(s, sa.ctrl, s.exile.filter(id => s.objs[id]?.exiledWith === sa.src)); });
 

@@ -82,10 +82,11 @@ function copiable(s, id, extra) {
 }
 const ZONE = { Battlefield: 'battlefield', Graveyard: 'graveyard', Exile: 'exile', Hand: 'hand' };
 const inZone = (s, zone) => (['graveyard', 'hand'].includes(zone) ? s.players.flatMap(pl => pl[zone]) : [...s[zone]]);
-const pick = (s, sa, ids, prompt, optional = false) => (ids.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt, options: ids, min: optional ? 0 : 1, max: 1, default: ids.slice(0, 1) })[0] : undefined);
+const pick = (s, sa, ids, prompt, optional = false, seat = sa.ctrl) => (ids.length ? ask(s, { seat, kind: 'choose', prompt, options: ids, min: optional ? 0 : 1, max: 1, default: ids.slice(0, 1) })[0] : undefined);
 
 /** 111.10, 707.2: "create a token that's a copy of …"; Populate: of a creature token you control (701.36). */
-effect('CopyPermanent', ['AttachedTo', 'TokenRemembered', 'WithCountersType', 'WithCountersAmount', 'Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'AtEOTCondition', 'ImprintTokens', 'AtEOTTrig', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', 'Optional', 'DefinedName', 'WithDifferentNames', ...EXCEPTIONS], (s, sa, p) => {
+effect('CopyPermanent', ['AttachedTo', 'TokenRemembered', 'WithCountersType', 'WithCountersAmount', 'Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'AtEOTCondition', 'ImprintTokens', 'AtEOTTrig', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', 'Optional', 'DefinedName', 'WithDifferentNames', 'Chooser', ...EXCEPTIONS], (s, sa, p) => {
+  const choosers = p.Chooser ? defined(s, sa, p.Chooser).filter(isPlayerRef) : []; // "a creature they control" (Zndrsplt's Judgment: per friend in a RepeatEach)
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Kopie als Spielstein erschaffen?', default: true })) return;
   let from;
   if (p.Populate) from = [pick(s, sa, s.battlefield.filter(id => s.objs[id].token && s.objs[id].ctrl === sa.ctrl && ch(s, s.objs[id]).types.includes('Creature')), 'Spielstein zum Bevölkern')];
@@ -93,7 +94,7 @@ effect('CopyPermanent', ['AttachedTo', 'TokenRemembered', 'WithCountersType', 'W
     const opts = s.battlefield.filter(id => p.Choices.split(',').some(v => valid(s, id, v.trim(), sa))), nm = id => ch(s, s.objs[id]).name;
     from = opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: p.ChoiceTitle || 'Beliebig viele mit verschiedenen Namen', options: opts, min: 0, max: opts.length,
       default: opts.filter((id, i) => opts.findIndex(x => nm(x) === nm(id)) === i), validate: v => (new Set(v.map(nm)).size === v.length ? null : 'Nur verschiedene Namen') }) : [];
-  } else if (p.Choices) from = [pick(s, sa, (p.Defined ? affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield') : s.battlefield).filter(id => valid(s, id, p.Choices, sa)), p.ChoiceTitle || 'Bleibende Karte zum Kopieren')]; // with Defined$: one of those
+  } else if (p.Choices) from = [pick(s, sa, (p.Defined ? affectedObjects(s, sa, p).filter(id => s.objs[id]?.zone === 'battlefield') : s.battlefield).filter(id => valid(s, id, p.Choices, sa)), p.ChoiceTitle || 'Bleibende Karte zum Kopieren', false, choosers.length ? seatOf(choosers[0]) : sa.ctrl)]; // with Defined$: one of those
   else from = affectedObjects(s, sa, p);
   const ctrls = p.Controller ? defined(s, sa, p.Controller).filter(isPlayerRef).map(seatOf) : [], n = amount(s, sa, p.NumCopies ?? 1), ex = exceptions(s, sa, p), made = [];
   const named = p.DefinedName && def(key(p.DefinedName.trim())) ? { def: key(p.DefinedName.trim()), face: 0, copyMod: Object.keys(ex).length ? ex : undefined } : null; // "create a Mutavault token": a copy of a card by name (Mutable Explorer)

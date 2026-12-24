@@ -12182,3 +12182,17 @@ test('repl:Cascade, Defined$ ReplacedCards (Averna, the Chaos Bloom): as you cas
   const swamp = s.battlefield.find(id => ch(s, s.objs[id]).name === 'Swamp');
   assert.ok(swamp != null && s.objs[swamp].tapped, 'the exiled Swamp, tapped');
 });
+
+test('AssignGroup (friend or foe): Pir\u2019s Whim; Zndrsplt\u2019s Judgment, each friend copies a creature they control (CopyPermanent Chooser$)', () => {
+  let s = table([{ hand: ["Pir's Whim"], battlefield: lands('Forest', 4), library: ['Forest'] }, { battlefield: ['Sol Ring'] }, { battlefield: ['Pacifism'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, "Pir's Whim") });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.battlefield.filter(id => s.objs[id].ctrl === 0 && ch(s, s.objs[id]).name === 'Forest').length, 5, 'friend: a land');
+  assert.ok(!s.battlefield.some(id => ['Sol Ring', 'Pacifism'].includes(ch(s, s.objs[id]).name)), 'foes sacrifice');
+  s = table([{ hand: ["Zndrsplt's Judgment"], battlefield: [...lands('Island', 5), 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, "Zndrsplt's Judgment") });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = !s.decision ? pass(s) : answer(s, /P2: welche Gruppe/.test(s.decision.ask.prompt) ? [0] : s.decision.ask.default);
+  const tokens = s.battlefield.filter(id => s.objs[id].token).map(id => [s.objs[id].ctrl, ch(s, s.objs[id]).name]);
+  assert.deepEqual(tokens.sort(), [[0, 'Grizzly Bears'], [1, 'Hill Giant']]);
+  assert.equal(s.objs[find(s, 'Craw Wurm')].zone, 'hand', 'the foe returns a creature');
+});
