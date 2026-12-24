@@ -15068,3 +15068,16 @@ test('count TriggerRemembered$Valid (Seasoned Cryomancer): tap up to one creatur
   }
   assert.equal(max, 2);
 });
+
+test('valid DefenderCtrlForRemembered (Mercadia’s Downfall), defined ThisTargetedOwner (Jailbreak Scheme)', () => {
+  let s = table([{ hand: ["Mercadia's Downfall"], battlefield: ['Grizzly Bears', 'Hill Giant', 'Mountain', 'Mountain', 'Mountain'] }, { battlefield: ['Bojuka Bog', 'Command Tower'] }, { battlefield: ['Ash Barrens'] }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears'), hg = find(s, 'Hill Giant');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: gb, target: 'p1' }, { id: hg, target: 'p2' }]);
+  while (s.turn.step !== 'blockers' || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([ch(s, s.objs[gb]).p, ch(s, s.objs[hg]).p], [4, 4], '+2 (two nonbasic lands), +1 (one)');
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: { 1: [gb] }, cur: 1 };
+  assert.deepEqual(defined(s, sa, 'ThisTargetedOwner'), ['p0']);
+});
