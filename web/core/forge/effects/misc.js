@@ -10,7 +10,7 @@ import { ch, is, hasKw, log, newObj, opponents, living, apnap, nextSeat, seatInD
 import { leave } from '../../sba.js';
 import { phaseOut, phaseInObj, removeFromCombat, move, vanish, current, obj, hooks as zoneHooks } from '../../zones.js';
 import { enterAttacking, attackTargets, defenderOf } from '../../combat.js';
-import { modOf, tapSick, playerStatics, endEffects, activeStatics } from '../../statics.js';
+import { modOf, tapSick, playerStatics, endEffects, activeStatics, readOnly } from '../../statics.js';
 import { def, creatureTypes, landTypes, faceDownKey } from '../../db.js';
 import { int } from '../../rng.js';
 import { support } from '../registry.js';
@@ -220,8 +220,8 @@ effect('ChoosePlayer', ['Secretly', 'ChooseSubAbility', 'CantChooseSubAbility', 
 const ZONE = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
 effect('ChooseCard', ['EachBasicType', 'Secretly', 'ControlAndNot', 'Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen', 'DefinedCards', 'ForgetChosen', 'WithTotalPower', 'WithDifferentPowers', 'StartingWith', 'Optional'], (s, sa, p) => {
   const zones = (p.ChoiceZone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
-  const all = (p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r) && s.objs[r]) // "choose one of them"
-    : zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z]))).filter(id => !p.Choices || valid(s, id, p.Choices, sa));
+  const all = readOnly(s, () => (p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r) && s.objs[r]) // "choose one of them"; a read: statics once (greatestPower, Fuzz 159)
+    : zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z]))).filter(id => !p.Choices || valid(s, id, p.Choices, sa)));
   const n = amount(s, sa, p.Amount ?? 1), chosen = [];
   const first = p.StartingWith ? defined(s, sa, p.StartingWith).filter(isPlayerRef).map(seatOf)[0] : null, seats = affectedPlayers(s, sa, p);
   for (const seat of first == null ? seats : apnap(s, first).filter(x => seats.includes(x))) { // StartingWith$ You: in turn order from that player

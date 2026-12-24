@@ -285,7 +285,8 @@ export function compare(s, sa, v, rhs) {
 }
 
 /** No creature on the battlefield (controlled by …) has greater/less power or toughness; with ControlledBy, o must be one of theirs. */
-function extreme(s, o, sa, p) {
+function extreme(s, o, sa, p) { return readOnly(s, () => extremeNow(s, o, sa, p)); } // every creature's power: statics once
+function extremeNow(s, o, sa, p) {
   const [, which, stat, by] = p.match(/^(greatest|least)(Power|Toughness)(?:ControlledBy(\w+))?$/), k = stat === 'Power' ? 'p' : 't';
   const ctl = by && controllers(s, sa, by);
   const pool = s.battlefield.filter(id => ch(s, s.objs[id]).types.includes('Creature') && (!ctl || ctl.includes(s.objs[id].ctrl)));
