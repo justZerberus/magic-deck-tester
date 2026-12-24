@@ -8,6 +8,7 @@
 //           lethal, spreads attackers, keeps blockers back and mana open for a counterspell.
 import { def } from './db.js';
 import { view } from './view.js';
+import { playerController } from './state.js';
 import { act, Illegal } from './game.js';
 import { apiOf, paramsOf, harmful } from './forge/ability.js';
 import { parseCost } from './costs.js';
@@ -34,7 +35,7 @@ export function botGame(s, levels, { limit = 50000, onMove } = {}) {
   const memos = levels.map(() => ({}));
   for (let i = 0; i < limit && !s.over; i++) {
     const seat = s.decision ? s.decision.seat : s.turn.priority, v = view(s, seat), prev = s;
-    s = botStep(s, seat, levels[seat], memos[seat], v);
+    s = botStep(s, seat, levels[playerController(s, seat)], memos[seat], v); // 724.5: the controller's level; shortcut: it plays the controlled player's game as its own, upgrade to play against them
     onMove?.(s, v, prev);
   }
   return s;

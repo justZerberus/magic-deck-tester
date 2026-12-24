@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { table, find, all, pass, passRound, answer } from './core-helpers.js';
 import { act, legalActions, answerDefault, newGame } from '../web/core/game.js';
-import { ch, thisTurn, hasKw } from '../web/core/state.js';
+import { ch, thisTurn, hasKw, playerController } from '../web/core/state.js';
 import { draw, gainLife, loseLife, dealDamage, addCounters, destroy, discard, dealDamages, counter, becomeMonarch, mill, sacrifice, createToken, attach, protectedFrom, tap } from '../web/core/ops.js';
 import { canBlock, canAttack } from '../web/core/combat.js';
 import { sba } from '../web/core/sba.js';
@@ -11959,4 +11959,17 @@ test('Beamsplitter Mage (CanTargetOtherCondition, ChooseOnlyOne): copy a spell t
   for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; if (q?.prompt === 'Für welche Kreatur kopieren?') asked = q.options; s = !q ? passRound(s) : answer(s, q.prompt === 'Für welche Kreatur kopieren?' ? [elves] : q.default); }
   assert.equal(asked?.length, 2, 'Bears or Elves');
   assert.deepEqual([ch(s, s.objs[mage]).p, ch(s, s.objs[elves]).p, ch(s, s.objs[find(s, 'Grizzly Bears')]).p], [5, 4, 2], '2/2 + 3, 1/1 + 3');
+});
+
+test('ControlPlayer (724, Mindslaver): you control target player during their next turn; it ends as the next turn begins', () => {
+  let s = table([{ battlefield: ['Mindslaver', ...lands('Island', 4)] }, {}], { step: 'main1' });
+  s = drain(answer(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Mindslaver'))), ['p1']));
+  assert.deepEqual(s.controlNext, [{ seat: 1, by: 0 }]);
+  assert.equal(playerController(s, 1), 1, 'not yet: during their next turn');
+  s = toStep(s, 1, 'upkeep');
+  assert.equal(playerController(s, 1), 0, 'P1 decides for P2');
+  assert.equal(playerController(s, 0), 0);
+  assert.equal(s.controlNext.length, 0);
+  s = toStep(s, 0, 'upkeep');
+  assert.equal(playerController(s, 1), 1, 'over');
 });

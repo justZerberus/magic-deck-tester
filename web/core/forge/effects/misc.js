@@ -1234,3 +1234,13 @@ effect('Assimilate', ['Defined'], (s, sa, p) => {
     animate(s, sa, { Types: 'Artifact,Creature,Borg', RemoveCreatureTypes: 'True', Duration: 'Permanent' }, [o.id]);
   }
 });
+
+/** 724.1: "you control target player during that player's next turn"; 724.1a: a later effect on the same player replaces an earlier one. game.js beginTurn starts it. */
+effect('ControlPlayer', ['Controller'], (s, sa, p) => {
+  const by = p.Controller ? defined(s, sa, p.Controller).filter(isPlayerRef).map(seatOf)[0] : sa.ctrl;
+  if (by == null) return;
+  for (const seat of affectedPlayers(s, sa, p)) {
+    s.controlNext = [...(s.controlNext || []).filter(c => c.seat !== seat), { seat, by }];
+    log(s, `${s.players[by].name} steuert ${s.players[seat].name} im nächsten Zug von ${s.players[seat].name}`);
+  }
+});

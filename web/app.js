@@ -3,6 +3,7 @@
 import { html, render, useState, useReducer, useEffect } from './vendor/preact-htm.js';
 import { newGame, act, Illegal } from './core/game.js';
 import { view } from './core/view.js';
+import { playerController } from './core/state.js';
 import { botStep } from './core/bot.js';
 import { loadForge, loadCards } from './core/db.js';
 import { parseDeck } from './engine/deck.js';
@@ -25,6 +26,16 @@ const ready = () => (forge ||= Promise.all(['forge/cards.txt', 'forge/tokens.txt
 
 /** Who has to act now: the seat with a decision, else the one with priority. */
 const actor = s => (s.over ? null : s.decision ? s.decision.seat : s.turn.priority);
+/** 724.5: the seat device player i acts as now: the player they control, when that one is to act; else themselves. */
+const actingSeat = (s, i) => { const a = actor(s); return a != null && a !== i && playerController(s, a) === i ? a : i; };
+/** What player i sees: as the controller of the acting player their view (724.4), as a controlled player no choices of their own. */
+function seatView(s, i) {
+  if (i == null) return view(s, null);
+  const as = actingSeat(s, i), v = view(s, as);
+  if (as !== i) return { ...v, steering: as };
+  if (playerController(s, i) === i) return v;
+  return { ...v, actions: [], mana: [], playFrom: {}, steeredBy: s.turn.controller, decision: v.decision && { seat: s.turn.controller, kind: v.decision.ask?.kind ?? v.decision.kind } };
+}
 /** Bot level of a seat; players on other devices who lost the connection are played by a bot until they return. */
 const botLevel = i => {
   const st = g?.seats[i];
@@ -37,7 +48,7 @@ const persist = () => {
   if (lan?.started && !sending) { // the other devices get their view, at most every 120 ms
     sending = setTimeout(() => {
       sending = null;
-      lan.seats.forEach((st, i) => st.conn && lan.net.send(st.conn, { t: 'view', view: view(g.s, i) }));
+      lan.seats.forEach((st, i) => st.conn && lan.net.send(st.conn, { t: 'view', view: seatView(g.s, i) }));
     }, 120);
   }
 };
@@ -61,6 +72,7 @@ function App() {
   const update = s => { g.s = s; persist(); tick(); };
   /** Apply an action of `seat`; illegal actions only show why. */
   const apply = (seat, action) => {
+    if (action.type !== 'settings' && action.type !== 'concede') { if (playerController(g.s, seat) !== seat && actingSeat(g.s, seat) === seat) return 'Du wirst gerade gesteuert.'; seat = actingSeat(g.s, seat); } // 724.5; 724.6: conceding stays your own
     try { update(act(g.s, seat, action)); return null; } catch (e) {
       if (!(e instanceof Illegal)) console.error(e);
       return e.message;
@@ -76,7 +88,7 @@ function App() {
   // bots play on their own, one move per tick; moves nobody sees (passing priority) don't wait
   useEffect(() => {
     if (page !== 'game' || !g || guest || paused) return;
-    const seat = actor(g.s), level = seat != null && botLevel(seat);
+    const seat = actor(g.s), level = seat != null && botLevel(playerController(g.s, seat)); // 724.5: a bot also plays a player it controls
     if (!level) return;
     const t = setTimeout(() => {
       const before = g.s.log.at(-1);
@@ -236,7 +248,7 @@ function App() {
   } else if (page === 'game' && (guest?.v || g)) {
     const exit = () => (guest || lan ? confirm('Tisch verlassen? Die Verbindung wird getrennt.') && leave() : setPage('decks'));
     body = guest ? html`<${Board} v=${guest.v} send=${send} onExit=${exit} />`
-      : html`<${Board} v=${view(g.s, g.me >= 0 ? g.me : null)} send=${send} onExit=${exit} onRestart=${restart}
+      : html`<${Board} v=${seatView(g.s, g.me >= 0 ? g.me : null)} send=${send} onExit=${exit} onRestart=${restart}
         bots=${g.seats.some(st => st.kind !== 'human' && st.kind !== 'dummy') && { speed, setSpeed: v => setSettings({ ...settings, botSpeed: v }), paused, setPaused }} />`;
   } else if (page === 'edit') {
     body = html`<${DeckEditor} deck=${editing} onDone=${() => setPage('decks')} onPlay=${play} />`;

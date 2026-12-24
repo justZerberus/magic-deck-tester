@@ -287,6 +287,12 @@ function beginTurn(s) {
   s.players[t.active].turns = (s.players[t.active].turns || 0) + 1; // Count$YourTurns
   endEffects(s, `next:${t.active}`); // 611.2b "until your next turn"
   s.players[t.active].landsPlayed = 0;
+  delete t.controller; // 724.1: control of a player ends as the next turn begins
+  const steer = s.controlNext?.find(c => c.seat === t.active);
+  if (steer) { // 724.1: the next turn the affected player actually takes (724.1b); 800.4a: not by a player who left
+    s.controlNext = s.controlNext.filter(c => c !== steer);
+    if (!s.players[steer.by].lost && steer.by !== t.active) { t.controller = steer.by; log(s, `${s.players[steer.by].name} steuert ${s.players[t.active].name} in diesem Zug`); }
+  }
   for (const id of s.battlefield) { delete s.objs[id].activated; delete s.objs[id].turnAb; delete s.objs[id].boasted; } // "only once each turn" (606.3, ActivationLimit$, 702.142a)
   if (t.n > 1 && s.players[prev]) Object.assign(s.players[prev], { attackedLast: [...new Set((t.record?.attacked || []).map(x => x[2]))], attackersLast: (t.record?.attacked || []).map(x => x[0]) }); // "players who attacked you during their last turn", "if it attacked during your last turn"
   t.lastMoved = t.record?.moved || []; // "if another creature entered the battlefield under your control last turn" (Ephara)

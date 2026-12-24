@@ -110,3 +110,6 @@ export const isCommander = (s, o) => !!(o.card && s.cards[o.card]?.commander);
 
 /** Summoning sickness (302.6): not controlled continuously since its controller's most recent turn began. */
 export const sick = (s, o) => o.since >= s.players[o.ctrl].lastTurn;
+
+/** 724.5: who makes the decisions of this player now (the one controlling them during their turn, else they themselves); app.js routes by it. */
+export const playerController = (s, seat) => (s.turn?.controller != null && s.turn.active === seat && !s.players[s.turn.controller]?.lost ? s.turn.controller : seat);
