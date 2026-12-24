@@ -12601,3 +12601,16 @@ test('PutCounter SharedKeywords$ (Indominus Rex): a counter for each listed keyw
   assert.deepEqual(Object.keys(rex.counters).filter(k => rex.counters[k] > 0).sort(), ['Deathtouch', 'Flying', 'Vigilance']);
   assert.equal(s.players[0].hand.length, 3, 'a card for each counter');
 });
+
+test('DamageDone ValidCause$/TargetRelativeToCause$ (Imodane): a single-target spell damaging that creature, that much to each opponent', () => {
+  let s = table([{ hand: ['Lightning Strike', 'Arc Trail'], battlefield: ['Imodane, the Pyrohammer', ...lands('Mountain', 4)] }, { battlefield: ['Hill Giant', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  s = answer(act(s, 0, { type: 'cast', id: find(s, 'Lightning Strike') }), [find(s, 'Hill Giant')]);
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([s.players[1].life, s.players[2].life], [37, 37]);
+  const n = s.log.length;
+  s = act(s, 0, { type: 'cast', id: find(s, 'Arc Trail') });
+  const tg = [find(s, 'Grizzly Bears'), 'p2'];
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = !s.decision ? pass(s) : /target/.test(s.decision.ask.prompt) && tg.length ? answer(s, [tg.shift()]) : answerDefault(s);
+  assert.ok(s.log.slice(n).some(l => /^Arc Trail fügt Grizzly Bears/.test(l)), 'the creature was damaged');
+  assert.ok(!s.log.slice(n).some(l => /^Imodane/.test(l)), 'two targets: no trigger');
+});

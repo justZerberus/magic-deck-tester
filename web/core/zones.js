@@ -11,6 +11,7 @@ export function snapshot(s, o) {
     counters: { ...o.counters }, attachedTo: o.attachedTo ?? null, ...(o.zone === 'battlefield' && { attachedBy: Object.values(s.objs).filter(a => a.attachedTo === o.id && a.zone === 'battlefield').map(a => a.id) }), noAbilities: !!c.noAbilities, chosen: o.chosen, lki: true,
     ...(c.grantedTriggers?.length && { grantedTriggers: c.grantedTriggers }), // 603.10a: granted "when this dies" triggers look back too
     ...(o.remembered?.length && { remembered: [...o.remembered] }), // "when this leaves, return the exiled card" (Hofri Ghostforge's tokens)
+    ...(o.zone === 'stack' && o.targets && { targets: o.targets }), // a resolved spell's targets: "a spell that targets only a single creature deals damage" (Imodane)
     ...(s.combat && o.zone === 'battlefield' && { blocking: Object.keys(s.combat.attackers).filter(k => s.combat.attackers[k].blockers.includes(o.id)).map(Number) }) }; // "the creature it's blocking" after it left (Tinder Wall)
 }
 
