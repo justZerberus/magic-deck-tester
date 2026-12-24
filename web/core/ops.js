@@ -167,7 +167,7 @@ function dealOne(s, d) {
       if (hasKw(sc, 'Infect') || hasKw(sc, 'Wither') || wither) addCounters(s, t.id, 'M1M1', n); else t.damage = (t.damage || 0) + n; // Everlasting Torment: "as though its source had wither"
       if (hasKw(sc, 'Deathtouch')) t.deathtouched = true; // 704.5h
     }
-    if (is(tc, 'Planeswalker')) removeCounters(s, t.id, 'LOYALTY', n); // 120.3c: removed, so "whenever loyalty counters are removed" sees it (Chandra, Fire Artisan)
+    if (is(tc, 'Planeswalker')) removeCounters(s, t.id, 'LOYALTY', zoneHooks.removingCounters ? zoneHooks.removingCounters(s, t.id, 'LOYALTY', n, { damage: true }) : n); // 120.3c: removed, so "whenever loyalty counters are removed" sees it (Chandra, Fire Artisan)
     if (is(tc, 'Battle')) removeCounters(s, t.id, 'DEFENSE', n); // 120.3h
     log(s, `${sc.name} fügt ${tc.name} ${n} Schaden zu`);
   }

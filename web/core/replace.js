@@ -488,7 +488,16 @@ hooks.cantWin = (s, seat) => cantHappen(s, seat, 'GameWin');
 /** "Stun counters can't be removed from permanents your opponents control" (Event$ RemoveCounter | Layer$ CantHappen). */
 hooks.cantRemoveCounter = (s, id, kind) => !!s.objs[id] && candidates(s, s.objs[id], 'RemoveCounter').some(c => c.r.Layer === 'CantHappen' && (!c.r.ValidCounterType || c.r.ValidCounterType === kind)
   && valid(s, id, c.r.ValidCard || 'Card.Self', sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));
-support('repl:RemoveCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'Layer'].map(p => `repl:RemoveCounter.${p}`));
+/** "If damage dealt to a planeswalker … would result in all loyalty counters on it being removed, instead all but one are removed" (Deification): how many are removed. */
+hooks.removingCounters = (s, id, kind, n, opts = {}) => guard(s, s.objs[id] || { def: null }, () => {
+  const o = s.objs[id], has = o?.counters?.[kind] || 0, d = { n: has - Math.min(n, has) }; // d.n: how many are left (Result$)
+  for (const c of candidates(s, o, 'RemoveCounter').filter(c => c.r.ReplaceWith && !applied.has(c.k) && (!c.r.ValidCounterType || c.r.ValidCounterType === kind) && (c.r.IsDamage !== 'True' || opts.damage))) {
+    const sa = sourceSa(s, c), m = (c.r.Result || '').match(/^(EQ|NE|LT|LE|GT|GE)(.+)$/);
+    if (valid(s, id, c.r.ValidCard || 'Card.Self', sa) && (!m || CMP[m[1]](d.n, amount(s, sa, m[2]))) && conditionsHold(s, sa, c.r)) runOnce(s, c, 'replacingNumber', d, c.src.ctrl);
+  }
+  return Math.max(0, has - d.n);
+});
+support('repl:RemoveCounter', ...['ActiveZones', 'ValidCard', 'ValidCounterType', 'Layer', 'Result', 'IsDamage', 'ReplaceWith', 'Description'].map(p => `repl:RemoveCounter.${p}`));
 /** 614.1: "if you would lose the game, instead …" (The Golden Throne): true if the loss was replaced. */
 hooks.replacingLoss = (s, seat) => guard(s, { def: null }, () => {
   const list = candidates(s, null, 'GameLoss').filter(c => c.r.ReplaceWith && !applied.has(c.k) && v(s, playerRef(seat), c.r.ValidPlayer, sourceSa(s, c)) && conditionsHold(s, sourceSa(s, c), c.r));

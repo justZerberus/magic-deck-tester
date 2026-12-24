@@ -13787,3 +13787,17 @@ test('replacement Attached (Psychic Paper): as it becomes attached, choose a cre
   assert.equal(s.objs[find(s, 'Psychic Paper')].attachedTo, gb);
   assert.deepEqual([c.name, c.subtypes], ['Llanowar Elves', ['Wizard']]);
 });
+
+test('replacement RemoveCounter Result$/IsDamage$ (Deification): damage that would remove all loyalty leaves one, while you control a creature', () => {
+  let s = table([{ battlefield: ['Deification', 'Jace Beleren', 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  s.objs[find(s, 'Deification')].chosen = { type: 'Jace' };
+  const jace = find(s, 'Jace Beleren'), hg = find(s, 'Hill Giant');
+  s.objs[jace].counters = { LOYALTY: 3 };
+  dealDamage(s, hg, jace, 5);
+  assert.equal(s.objs[jace].counters.LOYALTY, 1, 'all but one');
+  dealDamage(s, hg, jace, 1);
+  assert.equal(s.objs[jace].counters.LOYALTY, 1, 'again');
+  destroy(s, find(s, 'Grizzly Bears'));
+  dealDamage(s, hg, jace, 1);
+  assert.equal(s.objs[jace].counters.LOYALTY, 0, 'no creature: no replacement');
+});
