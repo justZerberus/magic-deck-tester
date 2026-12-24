@@ -671,6 +671,8 @@ effect('WinsGame', ['Defined'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) if (!s.players[seat].lost && !zoneHooks.cantWin?.(s, seat)) for (const o of living(s)) if (o !== seat && !s.over && !zoneHooks.cantLose?.(s, o)) leave(s, o, `${s.players[seat].name} gewinnt das Spiel`);
 });
 
+effect('GameDrawn', [], s => { if (s.over) return; s.over = true; s.winner = null; log(s, 'Unentschieden.'); }); // 104.4c: "the game is a draw" (Divine Intervention)
+
 effect('RevealHand', ['Defined', 'Look', 'RememberRevealed', 'ImprintRevealed', 'RememberRevealedPlayer'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     const hand = s.players[seat].hand;

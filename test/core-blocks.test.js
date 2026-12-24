@@ -14637,3 +14637,16 @@ test('ChooseNumber Matched/UnmatchedAbility, ChangeZoneAll ChangeNum: Expert-Lev
   assert.equal(s.players[0].hand.length, 1, 'and the exiled card goes to your hand');
 });
 
+
+test('GameDrawn (104.4c): Divine Intervention; Celestial Convergence draws on a tie for the highest life (TiedForHighestLife)', () => {
+  let s = table([{ battlefield: ['Divine Intervention'] }, {}], { active: 1, step: 'main1' });
+  s.objs[find(s, 'Divine Intervention')].counters = { INTERVENTION: 1 };
+  for (let i = 0; i < 40 && !s.over; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.over);
+  assert.equal(s.winner, null);
+
+  s = table([{ battlefield: ['Celestial Convergence'] }, {}], { active: 1, step: 'main1' });
+  s.objs[find(s, 'Celestial Convergence')].counters = { OMEN: 1 };
+  for (let i = 0; i < 40 && !s.over; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.over && s.winner === null, 'both at 40: a draw');
+});
