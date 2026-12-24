@@ -14813,3 +14813,14 @@ test('trigger GiveGift (702.174c): Jolly Gerbils draws when a gift spell resolve
   assert.equal(s.players[0].hand.length, 2, 'Crumb’s card plus one more from Scrapshooter’s gift');
   assert.equal(s.players[1].hand.length, 1, 'the opponent drew the gift card');
 });
+
+test('trigger Mentored (702.134c): Aegis of the Legion puts a shield counter on the creature the equipped one mentors', () => {
+  let s = table([{ battlefield: ['Blade Instructor', 'Aegis of the Legion', 'Llanowar Elves'] }, {}], { step: 'main1' });
+  const bi = find(s, 'Blade Instructor'), le = find(s, 'Llanowar Elves');
+  s.objs[find(s, 'Aegis of the Legion')].attachedTo = bi;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: bi, target: 'p1' }, { id: le, target: 'p1' }]);
+  for (let i = 0; i < 20 && s.turn.step !== 'blockers' && s.turn.step !== 'damage'; i++) s = s.decision ? (s.decision.ask.target ? answer(s, [le]) : answerDefault(s)) : pass(s);
+  assert.equal(s.objs[le].counters?.P1P1, 2, 'its own mentor and the one Aegis grants (702.134b)');
+  assert.equal(s.objs[le].counters?.SHIELD, 2, 'once per mentoring');
+});

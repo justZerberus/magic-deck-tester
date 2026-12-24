@@ -1383,6 +1383,7 @@ function resolveTop(s) {
   s.actor = so.ctrl; s.cause = id; // cause: the resolving object (ValidCause$ of CantSacrifice/CantExile)
   try { execute(s, sa, tree); } finally { delete s.resolving; delete s.actor; delete s.cause; }
   if ((!so.ability && so.promised != null && face.svars.GiftAbility) || (so.trigger && so.ab === 'GiftAbility')) s.events.push({ type: 'GiveGift', player: so.ctrl }); // 702.174c: the spell or the gift trigger resolved
+  if (so.trigger && so.ab === 'MentorCounter') for (const card of Object.values(so.targets || {}).flat()) s.events.push({ type: 'Mentored', source: so.src, card }); // 702.134c
   if (so.ability && s.objs[so.src]?.zone === 'battlefield') s.objs[so.src].remembered = sa.remembered; // Forge: a permanent's abilities share what it remembers (Planetarium: once each turn)
   // 702.47b: then the spliced cards' effects, in order. shortcut: their targets don't count toward "all targets illegal" (608.2b); add if a deck needs it
   for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: sc.face || 0, ab: sc.ab, modes: undefined, targets: sc.targets }; execute(s, runtime(s, one), treeOf(one)); }
