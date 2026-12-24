@@ -11950,3 +11950,13 @@ test('Defined$ CounterPutCards (Grub, Storied Matriarch): a tapped and attacking
   assert.ok(copy != null && ch(s, s.objs[copy]).name === 'Hill Giant' && s.objs[copy].tapped && s.combat.attackers[copy], 'a tapped and attacking Hill Giant');
   assert.equal(s.objs[giant].counters.M1M1, 1);
 });
+
+test('Beamsplitter Mage (CanTargetOtherCondition, ChooseOnlyOne): copy a spell that targets only it for one other creature you choose', () => {
+  let s = table([{ battlefield: ['Beamsplitter Mage', 'Grizzly Bears', 'Llanowar Elves', 'Forest'], hand: ['Giant Growth'] }, {}], { step: 'main1' });
+  const mage = find(s, 'Beamsplitter Mage'), elves = find(s, 'Llanowar Elves');
+  s = answer(act(s, 0, { type: 'cast', id: find(s, 'Giant Growth') }), [mage]);
+  let asked = null;
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; if (q?.prompt === 'Für welche Kreatur kopieren?') asked = q.options; s = !q ? passRound(s) : answer(s, q.prompt === 'Für welche Kreatur kopieren?' ? [elves] : q.default); }
+  assert.equal(asked?.length, 2, 'Bears or Elves');
+  assert.deepEqual([ch(s, s.objs[mage]).p, ch(s, s.objs[elves]).p, ch(s, s.objs[find(s, 'Grizzly Bears')]).p], [5, 4, 2], '2/2 + 3, 1/1 + 3');
+});

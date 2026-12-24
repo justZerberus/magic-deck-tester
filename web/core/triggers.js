@@ -10,7 +10,7 @@ import { shuffle } from './rng.js';
 import { obj, hooks } from './zones.js';
 import { valid, amount, conditionsHold, CMP, chosenOf, defined } from './forge/eval.js';
 import { support } from './forge/registry.js';
-import { chooseTargets, runtime, nodes, modeNodes, repeatModes, paramsOf, apiOf, execute, usedModes, noteModes } from './forge/ability.js';
+import { chooseTargets, runtime, nodes, modeNodes, repeatModes, paramsOf, apiOf, execute, usedModes, noteModes, treeOf, targetOptions } from './forge/ability.js';
 import { playerRef, isPlayerRef } from './ops.js';
 import { kwTriggers } from './keywords.js';
 import { activeStatics, readOnly } from './statics.js';
@@ -130,13 +130,21 @@ mode('AttackerUnblocked', ['ValidCard', 'ValidDefender'], 'AttackerUnblocked', (
 const targetsOk = (s, id, tv, ctx) => !tv || Object.values(s.objs[id]?.targets || {}).flat().some(x => v(s, x, tv, ctx));
 /** "a spell with a mana cost that contains {X}" / "an ability whose activation cost contains {X}" (Unbound Flourishing). */
 const oneTarget = (s, id) => new Set(Object.values(s.objs[id]?.targets || {}).flat()).size === 1; // "that targets only a single …" (Zada, Bill Potts)
+/** CanTargetOtherCondition$: "if you control one or more other creatures that spell could target" (Beamsplitter Mage). */
+const canTargetOther = (s, id, cond, ctx) => {
+  const o = s.objs[id], node = o && treeOf(o).find(x => x.p.ValidTgts && o.targets?.[x.key]?.length);
+  if (!node) return false;
+  const osa = runtime(s, o);
+  osa.chain = [node.key];
+  return targetOptions(s, osa, node.p, false).some(r => !o.targets[node.key].includes(r) && typeof r === 'number' && v(s, r, cond, ctx));
+};
 const xCost = (s, id) => { const o = s.objs[id]; return !!o && (o.ability ? /(^| )X( |$)/.test(paramsOf(def(o.def)?.faces[o.face || 0], o.ab)?.Cost || '') : !!ch(s, o).cost?.includes('X')); };
 /** ActivatorThisTurnCastEach$: for some ValidCard alternative the spell is, the number of such spells its caster cast this turn compares. */
 const castEach = (s, t, ev, ctx) => (t.ValidCard || 'Card').split(',').filter(alt => v(s, ev.card, alt, ctx)).some(alt =>
   CMP[t.ActivatorThisTurnCastEach.slice(0, 2)]((thisTurn(s).cast || []).filter(id => obj(s, id)?.ctrl === ev.player && v(s, id, alt, ctx)).length, +t.ActivatorThisTurnCastEach.slice(2)));
 for (const [m, event] of [['SpellCast', 'SpellCast'], ['SpellCopy', 'SpellCopy'], ['SpellCastOrCopy', ['SpellCast', 'SpellCopy']]]) {
-  mode(m, ['ValidCard', 'ValidSA', 'ValidSAonCard', 'ValidActivatingPlayer', 'ActivatorThisTurnCast', 'ActivatorThisTurnCastEach', 'TargetsValid', 'HasXManaCost', 'IsSingleTarget'], event, (s, t, ev, ctx) =>
-    (t.HasXManaCost !== 'True' || xCost(s, ev.card)) && (t.IsSingleTarget !== 'True' || oneTarget(s, ev.card)) && v(s, ev.card, t.ValidCard, ctx) && v(s, ev.card, t.ValidSA?.replace(/^Spell\b/, 'Card'), ctx) && v(s, ev.card, t.ValidSAonCard?.replace(/^Spell\b/g, 'Card').replace(/,Spell\b/g, ',Card'), ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.card, t.TargetsValid, ctx)
+  mode(m, ['ValidCard', 'ValidSA', 'ValidSAonCard', 'ValidActivatingPlayer', 'ActivatorThisTurnCast', 'ActivatorThisTurnCastEach', 'TargetsValid', 'HasXManaCost', 'IsSingleTarget', 'CanTargetOtherCondition'], event, (s, t, ev, ctx) =>
+    (t.HasXManaCost !== 'True' || xCost(s, ev.card)) && (!t.CanTargetOtherCondition || canTargetOther(s, ev.card, t.CanTargetOtherCondition, ctx)) && (t.IsSingleTarget !== 'True' || oneTarget(s, ev.card)) && v(s, ev.card, t.ValidCard, ctx) && v(s, ev.card, t.ValidSA?.replace(/^Spell\b/, 'Card'), ctx) && v(s, ev.card, t.ValidSAonCard?.replace(/^Spell\b/g, 'Card').replace(/,Spell\b/g, ',Card'), ctx) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && targetsOk(s, ev.card, t.TargetsValid, ctx)
     && (!t.ActivatorThisTurnCast || CMP[t.ActivatorThisTurnCast.slice(0, 2)](ev.nth, +t.ActivatorThisTurnCast.slice(2))) // "your second spell each turn"
     && (!t.ActivatorThisTurnCastEach || castEach(s, t, ev, ctx)) // "the first instant, the first sorcery or the first Otter spell you've cast this turn" (Alania)
       ? { Card: [ev.card], SpellAbility: [ev.card], Activator: [playerRef(ev.player)], Player: [playerRef(ev.player)] } : null);

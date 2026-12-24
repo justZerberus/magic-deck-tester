@@ -875,7 +875,7 @@ effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'C
 });
 
 /** 707.10: put copies of a spell or ability on the stack; with MayChooseTarget the copy's controller may choose new targets (707.10c). */
-effect('CopySpellAbility', ['DefinedTarget', 'Defined', 'Amount', 'MayChooseTarget', 'Controller', 'Optional', 'UnlessAI', 'RememberCopies', 'NonLegendary', 'SetColor', 'AddTypes', 'CopyForEachCanTarget', 'CantCopy', 'RememberNewCard'], (s, sa, p) => { // UnlessAI$: a hint for Forge's AI
+effect('CopySpellAbility', ['DefinedTarget', 'Defined', 'Amount', 'MayChooseTarget', 'Controller', 'Optional', 'UnlessAI', 'RememberCopies', 'NonLegendary', 'SetColor', 'AddTypes', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'CantCopy', 'RememberNewCard'], (s, sa, p) => { // UnlessAI$: a hint for Forge's AI
   const to = playerOf(s, sa, p.Controller), n = amount(s, sa, p.Amount ?? 1);
   // a copy that may copy itself again (Chain of Smog) defaults to no, so default answers end the chain
   if (p.Optional === 'True' && !ask(s, { seat: to, kind: 'yesno', prompt: 'Kopieren?', default: !s.objs[sa.id]?.copy })) return;
@@ -888,7 +888,9 @@ effect('CopySpellAbility', ['DefinedTarget', 'Defined', 'Amount', 'MayChooseTarg
       const node = treeOf(o).find(x => x.p.ValidTgts && o.targets?.[x.key]?.length), osa = runtime(s, o);
       if (!node) continue;
       osa.chain = [node.key];
-      for (const t of targetOptions(s, osa, node.p, false).filter(r => !o.targets[node.key].includes(r) && typeof r === 'number' && valid(s, r, p.CopyForEachCanTarget, sa))) {
+      let each = targetOptions(s, osa, node.p, false).filter(r => !o.targets[node.key].includes(r) && typeof r === 'number' && valid(s, r, p.CopyForEachCanTarget, sa));
+      if (p.ChooseOnlyOne === 'True' && each.length > 1) each = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Für welche Kreatur kopieren?', options: each, min: 1, max: 1, default: [each[0]] }); // "choose one of those creatures" (Beamsplitter Mage)
+      for (const t of each) {
         const { id: _, ts: __, ...rest } = structuredClone(o);
         const c = newObj(s, { ...rest, card: null, ctrl: to, owner: to, copy: !o.ability, ts: s.ts++, targets: { ...rest.targets, [node.key]: [t] } });
         s.stack.push(c.id);
