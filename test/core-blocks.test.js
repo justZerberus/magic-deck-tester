@@ -13708,3 +13708,10 @@ test('Draugr Necromancer: an opponent’s dying creature is exiled with an ice c
   assert.deepEqual([b.zone, b.counters?.ICE], ['exile', 1]);
   assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === b.id), 'castable with matching colors');
 });
+
+test('count NumCombatDamageThisTurn (Excess): each creature you controlled that dealt combat damage to a player this turn, once', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves'] }, { battlefield: ['Craw Wurm'] }], { step: 'main2' });
+  const [gb, hg, le, cw] = ['Grizzly Bears', 'Hill Giant', 'Llanowar Elves', 'Craw Wurm'].map(n => find(s, n));
+  thisTurn(s).damage = [[gb, 'p1', true, 2], [gb, 'p1', true, 1], [hg, 'p1', true, 3], [le, 'p1', false, 1], [hg, cw, true, 3], [cw, 'p0', true, 6]];
+  assert.equal(amount(s, { ctrl: 0, svars: {} }, 'Count$NumCombatDamageThisTurn Creature.YouCtrl Player'), 2);
+});
