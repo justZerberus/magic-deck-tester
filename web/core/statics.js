@@ -309,7 +309,19 @@ export function playerStatics(s, seat) {
 }
 /** 116.2d: the player paid to ignore this static ability's effect this turn (Leonin Arbiter); game.js ignoreEffect */
 export const ignores = (s, seat, x) => !!x.st.IgnoreEffectCost && (s.ignoring || []).some(i => i.seat === seat && i.src === x.src.id && i.turn === s.turn.n);
-support('static:Continuous.IgnoreEffectCost', 'static:PlotZone', 'static:PlotZone.ValidCard'); // PlotZone: game.js exileActionFor // shortcut: Continuous on players only (Leonin Arbiter); upgrade for Damping Engine, Lost in Thought
+support('static:Continuous.IgnoreEffectCost', 'static:PlotZone', 'static:PlotZone.ValidCard');
+
+/** Power a creature counts with when it crews, saddles or stations: "as though its power were 2 greater", "using its toughness" (Forge TapPowerValue, CardLists.getTotalPower). */
+export const tapPower = (s, id, kind) => {
+  const o = obj(s, id), c = o.lki ? o : ch(s, o);
+  let mod = 0, tough = false;
+  for (const { st, sa } of activeStatics(s, 'TapPowerValue')) {
+    if (!(st.ValidSA || '').split(',').some(v => v.split('+')[0] === `Activated.${kind}`) || !valid(s, id, st.ValidCard || 'Card.Self', sa)) continue;
+    if (st.Value === 'Toughness') tough = true; else mod += amount(s, sa, st.Value);
+  }
+  return Math.max(0, tough ? c.t ?? 0 : (c.p ?? 0) + mod);
+};
+support('static:TapPowerValue', 'static:TapPowerValue.ValidSA', 'static:TapPowerValue.ValidCard', 'static:TapPowerValue.Value', 'valid:Crew', 'valid:Saddle', 'valid:Station'); // ValidSA is read by tapPower only // PlotZone: game.js exileActionFor // shortcut: Continuous on players only (Leonin Arbiter); upgrade for Damping Engine, Lost in Thought
 /** Keywords a player has (702.11d hexproof, 702.16 protection, "you may pay 2 life rather than {B}"): from statics and from effects (Pump Defined$ You). */
 export const playerKeywords = (s, seat) => [...playerStatics(s, seat).flatMap(x => x.st.AddKeyword?.split(/\s*&\s*/) || []),
   ...s.effects.filter(e => e.players?.includes(seat)).flatMap(e => e.mod.AddKeyword || [])];

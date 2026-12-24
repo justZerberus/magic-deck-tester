@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
 import { cantUntap, untapReplaced, cantTurnFaceUp, skipsStep, skipsExtraTurn, lostManaBecomes } from './replace.js';
-import { ignores, keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, costFloor, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
+import { tapPower, ignores, keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, costFloor, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -1466,7 +1466,7 @@ function payable(s, seat, parts, src, spell, skip = []) {
       case 'RevealChosen': if (o?.chosen?.[x.n.toLowerCase()] == null) return false; break; // "reveal the creature type you chose" (A Killer Among Us)
       case 'Sac': if (!x.self && (distinctNames(s, x, costChoices(s, seat, x, me)) ?? costChoices(s, seat, x, me)).length < num(x.n)) return false; if (x.self && (!o || !canSacrifice(s, src))) return false; break;
       case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, me).length < num(x.n) || !totalReachable(s, seat, x, me)) return false; break;
-      case 'Crew': case 'Saddle': if (crewPower(s, seat, src, costChoices(s, seat, x, me)) < num(x.n)) return false; break; // 702.122a, 702.171a
+      case 'Crew': case 'Saddle': if (crewPower(s, x.kind, costChoices(s, seat, x, me)) < num(x.n)) return false; break; // 702.122a, 702.171a
       case 'ExileFromGrave': case 'PutCardToLibFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, me).length < num(x.n) || !totalReachable(s, seat, x, me)) return false; break;
       case 'PutCardToLibFromHand': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'PutCardToLibFromBattlefield': if (!x.self || o?.zone !== 'battlefield') return false; break; // "put this on the bottom of its owner's library" (Timestream Navigator)
@@ -1634,7 +1634,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
       case 'Crew': case 'Saddle': {
         const opts = costChoices(s, seat, part, src);
         const pick = ask(s, { seat, kind: 'choose', prompt: `${label}: Kreaturen mit Stärke ${n} oder mehr tappen`, options: opts, min: 1, max: opts.length,
-          default: crewDefault(s, seat, src, opts, n), validate: v => (crewPower(s, seat, src, v) >= n ? null : `Zusammen mindestens Stärke ${n}`) });
+          default: crewDefault(s, part.kind, opts, n), validate: v => (crewPower(s, part.kind, v) >= n ? null : `Zusammen mindestens Stärke ${n}`) });
         for (const id of pick) { tap(s, id); if (sa) (sa.tapped ||= []).push(id); } // "crewed by exactly two creatures" (Mighty Servant of Leuk-o)
         const t = (thisTurn(s)[part.kind === 'Saddle' ? 'saddlers' : 'crewers'] ||= {}); t[src] = [...(t[src] || []), ...pick]; // 702.171c, 702.122: they saddled (crewed) it this turn
         if (part.kind === 'Crew') s.events.push({ type: 'Crewed', vehicle: src, crew: pick });
@@ -1680,11 +1680,11 @@ function waterbend(s, seat, parts, { src, x, label, sa }) {
   for (const id of pick) tap(s, id);
   return n > pick.length ? [String(n - pick.length)] : [];
 }
-const crewPower = (s, seat, src, ids) => readOnly(s, () => ids.reduce((a, id) => a + Math.max(0, ch(s, s.objs[id]).p || 0), 0));
+const crewPower = (s, kind, ids) => readOnly(s, () => ids.reduce((a, id) => a + tapPower(s, id, kind), 0));
 /** A few creatures that are enough, strongest first (bots and the dialog's suggestion). */
-const crewDefault = (s, seat, src, opts, n) => {
+const crewDefault = (s, kind, opts, n) => {
   const pick = [];
-  for (const id of [...opts].sort((a, b) => crewPower(s, seat, src, [a]) - crewPower(s, seat, src, [b])).reverse()) { if (crewPower(s, seat, src, pick) >= n) break; pick.push(id); }
+  for (const id of [...opts].sort((a, b) => crewPower(s, kind, [a]) - crewPower(s, kind, [b])).reverse()) { if (crewPower(s, kind, pick) >= n) break; pick.push(id); }
   return pick;
 };
 const COST_WORD = { PayLife: 'Leben', PayEnergy: 'Energie', ExileFromStack: 'vom Stapel verbannen', PutCardToLibFromBattlefield: 'unter die Bibliothek legen', PutCardToLibFromGrave: 'aus dem Friedhof unter die Bibliothek', PutCardToLibFromHand: 'aus der Hand auf die Bibliothek', ExileCtrlOrGrave: 'als Material ins Exil', untapYType: 'enttappen', ExileFromGrave: 'aus dem Friedhof ins Exil', ExileAnyGrave: 'aus einem Friedhof ins Exil', ExiledMoveToGrave: 'aus dem Exil in den Friedhof', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken', Mill: 'millen' };

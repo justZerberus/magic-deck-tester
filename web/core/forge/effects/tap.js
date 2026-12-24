@@ -3,7 +3,7 @@ import { effect, affectedObjects, affectedPlayers, affected, share, allValid } f
 import { amount, valid, defined, ZONES } from '../eval.js';
 import { ch } from '../../state.js';
 import { obj, hooks } from '../../zones.js';
-import { activeStatics } from '../../statics.js';
+import { activeStatics, tapPower } from '../../statics.js';
 import { support } from '../registry.js';
 support('static:CanAdapt', 'static:CanAdapt.ValidCard');
 import { addCounters, removeCounters, isPlayerRef, seatOf, tap, untap } from '../../ops.js';
@@ -65,7 +65,7 @@ effect('PutCounter', ['RemovePhase', 'RandomType', 'UniqueType', 'Evolves', 'Typ
     }
     return;
   }
-  const n = p.Station ? (sa.tapped || []).reduce((a, id) => a + Math.max(0, ch(s, obj(s, id) || {}).p ?? 0), 0) // 702.184a: the tapped creature's power
+  const n = p.Station ? (sa.tapped || []).reduce((a, id) => a + tapPower(s, id, 'Station'), 0) // 702.184a: the tapped creature's power
     : amount(s, sa, p.Adapt ?? p.Monstrosity ?? p.Bolster ?? p.CounterNum ?? 1), type = p.Adapt || p.Monstrosity || p.Bolster ? 'P1P1' : p.CounterType;
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${type}-Marke legen?`, default: true })) return;
   let placed = 0;

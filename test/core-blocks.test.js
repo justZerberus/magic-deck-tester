@@ -12029,3 +12029,13 @@ test('Hellish Rebuke (Defined$ Caster, Player.OriginalHostRemembered): a permane
   assert.ok(find(s, 'Grizzly Bears', 'graveyard') != null, 'sacrificed');
   assert.equal(s.players[1].life, 38, 'its controller loses 2');
 });
+
+test('TapPowerValue: Giant Ox crews with its toughness, Hotshot Mechanic as though its power were 2 greater', () => {
+  let s = table([{ battlefield: ['Heart of Kiran', 'Giant Ox'] }, {}], { step: 'main1' }); // crew 3, Ox is 0/6
+  assert.ok(legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'Heart of Kiran')), 'toughness 6 >= 3');
+  s = table([{ battlefield: ['Heart of Kiran', 'Hotshot Mechanic'] }, {}], { step: 'main1' }); // 2/1
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Heart of Kiran'))));
+  assert.ok(ch(s, s.objs[find(s, 'Heart of Kiran')]).types.includes('Creature'), '2 + 2 >= 3');
+  s = table([{ battlefield: ['Heart of Kiran', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'Heart of Kiran') && /Bemannen/.test(a.label)), 'a plain 2/2: no');
+});
