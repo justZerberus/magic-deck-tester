@@ -11718,3 +11718,31 @@ test('Defined NonRememberedOwner: players who own none of the remembered cards, 
   assert.deepEqual(defined(s, sa, 'NonRememberedOwner'), ['p0', 'p2']);
   assert.deepEqual(defined(s, sa, 'OppNonRememberedOwner'), ['p2']);
 });
+
+test('cost with a total mana value (Fabrication Foundry: other artifacts with total mana value X)', () => {
+  let s = table([{ battlefield: ['Fabrication Foundry', ...lands('Plains', 3), 'Mind Stone', 'Chromatic Star'], graveyard: ['Sol Ring'] }], { step: 'main1' });
+  const act0 = legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Fabrication Foundry') && !a.manual);
+  assert.ok(act0, 'offered');
+  s = act(s, 0, act0);
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (!q) { s = passRound(s); continue; }
+    if (q.kind === 'number') { s = answer(s, 2); continue; }
+    if (q.options.includes(find(s, 'Mind Stone'))) { assert.throws(() => answer(s, [find(s, 'Chromatic Star')]), /Manawert/, 'mana value 1 is not X = 2'); s = answer(s, [find(s, 'Mind Stone')]); continue; }
+    s = answerDefault(s);
+  }
+  assert.ok(find(s, 'Mind Stone', 'exile') != null, 'Mind Stone exiled');
+  assert.ok(find(s, 'Sol Ring', 'battlefield') != null, 'Sol Ring (1) returned');
+});
+
+test('cost with a total mana value GE30 (The Capitoline Triad): not payable with less in the graveyard', () => {
+  const s = table([{ battlefield: ['The Capitoline Triad'], graveyard: ['Sol Ring', 'Mind Stone', 'Darksteel Colossus'] }], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'The Capitoline Triad') && !a.manual), '1 + 2 + 11 < 30');
+  let t = table([{ battlefield: ['The Capitoline Triad'], graveyard: ['Sol Ring', 'Darksteel Colossus', 'Darksteel Colossus', 'Darksteel Colossus'] }], { step: 'main1' });
+  const a = legalActions(t, 0).find(a => a.type === 'activate' && a.id === find(t, 'The Capitoline Triad') && !a.manual);
+  assert.ok(a, '33 or more: offered');
+  t = act(t, 0, a);
+  const q = t.decision.ask;
+  assert.equal(q.default.length, 3, 'default: the three Colossi');
+  assert.throws(() => answer(t, q.default.slice(0, 2)), /Manawert/, 'two are not enough');
+});

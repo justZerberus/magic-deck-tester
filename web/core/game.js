@@ -18,7 +18,7 @@ import { manual, editError, applyEdits } from './manual.js';
 import { runtime, nodes, modeNodes, repeatModes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf, atEOT, usedModes, noteModes } from './forge/ability.js';
 export { treeOf };
 import { defined, conditionsHold, restriction } from './forge/eval.js';
-import { valid, amount, asCast } from './forge/eval.js';
+import { valid, amount, asCast, CMP } from './forge/eval.js';
 import { svarParams } from './forge/parse.js';
 import { support } from './forge/registry.js';
 import { emptyPool, COLORS } from '../engine/mana.js';
@@ -573,14 +573,16 @@ const xTargets = p => p.ValidTgts && (X_TARGET.test(p.ValidTgts) || (p.TargetMin
 /** 107.3, 601.2b: the largest X the player can pay for (mana and X in other costs: sacrifice X, remove X counters …). */
 function xMax(s, seat, parts, src, spell = null) {
   const mana = manaOf(parts), xParts = parts.filter(x => x.kind !== 'mana' && x.n === 'X'), ctx = payCtx(src, spell, parts);
+  const totals = parts.filter(x => totalCmc(x)?.[2] === 'X').map(x => cmcSum(s, costChoices(s, seat, x, src)));
   let max = mana.includes('X') ? maxX(poolFor(s, seat, ctx), convertMana(s, seat, ctx, mana), manaSources(s, seat, tapsSelf(parts) && src != null ? [src] : [], ctx), xColorOf(parts)) : Infinity;
   for (const x of xParts) max = Math.min(max, x.kind === 'PayLife' ? s.players[seat].life : x.kind === 'SubCounter' ? s.objs[src]?.counters?.[x.counter] || 0
     : x.kind === 'PayEnergy' ? s.players[seat].counters?.ENERGY || 0 : COST_WORD[x.kind] ? costChoices(s, seat, x, src).length
     : x.kind === 'CollectEvidence' ? s.players[seat].graveyard.reduce((n, id) => n + (ch(s, s.objs[id]).cmc || 0), 0) // 701.59a: up to the total mana value there
     : x.kind === 'Waterbend' ? waterbenders(s, seat, src).length + maxX(poolFor(s, seat, ctx), convertMana(s, seat, ctx, ['X']), manaSources(s, seat, [], ctx)) : 0); // shortcut: a creature may count as mana and as a waterbender, the payment checks
+  for (const t of totals) max = Math.min(max, t);
   return max === Infinity ? 0 : max;
 }
-const hasX = parts => manaOf(parts).includes('X') || parts.some(x => x.kind !== 'mana' && x.n === 'X');
+const hasX = parts => manaOf(parts).includes('X') || parts.some(x => x.kind !== 'mana' && (x.n === 'X' || totalCmc(x)?.[2] === 'X')); // "with total mana value X" (Fabrication Foundry)
 
 /** A face-down card outside the battlefield (exiled face down, 406.3) as the card it is: what can be played from it. */
 const faceUp = o => (o?.hidden && o.zone !== 'battlefield' ? { ...o, def: o.hidden.def, face: o.hidden.face, hidden: undefined } : o);
@@ -1414,7 +1416,7 @@ hooks.payOptional = (s, seat, costStr, src, what) => {
 
 support('static:NumLoyaltyAct', 'static:NumLoyaltyAct.ValidCard', 'static:NumLoyaltyAct.Twice', 'static:NumLoyaltyAct.Additional', 'static:NumLoyaltyAct.OnlySourceAbs'); // OnlySourceAbs: ValidCard names the source already (Comet)
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Optional', 'api:*.NonBasicSpell', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum', 'api:Charm.CanRepeatModes',
-  'api:*.ActivationAfterBlockers', 'api:*.AnnounceType', // "cast only during combat after blockers are declared": ActivationPhases$ Declare Blockers-> already says it
+  'api:*.ActivationAfterBlockers', 'api:*.AnnounceType', 'valid:withTotalCMC#cmp', // "cast only during combat after blockers are declared": ActivationPhases$ Declare Blockers-> already says it
   'api:*.SorcerySpeed', 'api:*.AlternateCost', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.GameActivationLimit', 'api:*.Forecast', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.OpponentTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1440,9 +1442,9 @@ function payable(s, seat, parts, src, spell, skip = []) {
       case 'ChooseCreatureType': break; // shortcut: a later part that reads ChosenType (Celestial Reunion's Behold) is checked before the choice, so that optional cost is offered only if a type was chosen before; check per type when it matters
       case 'RevealChosen': if (o?.chosen?.[x.n.toLowerCase()] == null) return false; break; // "reveal the creature type you chose" (A Killer Among Us)
       case 'Sac': if (!x.self && (distinctNames(s, x, costChoices(s, seat, x, me)) ?? costChoices(s, seat, x, me)).length < num(x.n)) return false; if (x.self && (!o || !canSacrifice(s, src))) return false; break;
-      case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
+      case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, me).length < num(x.n) || !totalReachable(s, seat, x, me)) return false; break;
       case 'Crew': case 'Saddle': if (crewPower(s, seat, src, costChoices(s, seat, x, me)) < num(x.n)) return false; break; // 702.122a, 702.171a
-      case 'ExileFromGrave': case 'PutCardToLibFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
+      case 'ExileFromGrave': case 'PutCardToLibFromGrave': if (x.self ? o?.zone !== 'graveyard' : costChoices(s, seat, x, me).length < num(x.n) || !totalReachable(s, seat, x, me)) return false; break;
       case 'PutCardToLibFromHand': if (costChoices(s, seat, x, me).filter(id => id !== spell).length < num(x.n)) return false; break;
       case 'PutCardToLibFromBattlefield': if (!x.self || o?.zone !== 'battlefield') return false; break; // "put this on the bottom of its owner's library" (Timestream Navigator)
       case 'ExileCtrlOrGrave': case 'ExileFromStack': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
@@ -1488,9 +1490,16 @@ function unattachable(s, x, src) {
   return id != null && s.objs[id]?.attachedTo === src ? id : null;
 }
 const foods = (s, seat) => s.battlefield.filter(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).subtypes.includes('Food') && canSacrifice(s, id));
+/** "any number of cards with total mana value 30 or greater" (The Capitoline Triad: <1+/…+withTotalCMCGE30>, Fabrication Foundry: EQX). */
+const totalCmc = x => x.valid?.match(/\+withTotalCMC(EQ|NE|LT|LE|GT|GE)(\d+|X)/);
+const cmcSum = (s, ids) => ids.reduce((n, id) => n + ch(s, s.objs[id]).cmc, 0);
+function totalReachable(s, seat, x, src) { // shortcut: EQX is checked once X is announced (payCost validates); GE/GT with all choices together
+  const m = totalCmc(x);
+  return !m || m[2] === 'X' || !/^G/.test(m[1]) || CMP[m[1]](cmcSum(s, costChoices(s, seat, x, src)), +m[2]);
+}
 function costChoices(s, seat, x, src) {
   const sa = { ctrl: seat, src, svars: {}, remembered: [], trig: x.trig };
-  const v = x.valid.replace(/;/g, ',').replace('+WithDifferentNames', ''); // the group condition: distinctNames
+  const v = x.valid.replace(/;/g, ',').replace('+WithDifferentNames', '').replace(/\+withTotalCMC\w+/, ''); // group conditions: distinctNames, totalCmc
   if (x.kind === 'Discard') return s.players[seat].hand.filter(id => x.valid === 'Hand' || x.valid === 'Random' || valid(s, id, v, sa));
   if (x.kind === 'ExileFromHand' || x.kind === 'Reveal' || x.kind === 'PutCardToLibFromHand') return s.players[seat].hand.filter(id => valid(s, id, v.replace('+cmcEQX', ''), sa)); // the Shoals: X is announced later (announce() puts in the value)
   if (x.kind === 'CollectEvidence') return s.players[seat].graveyard.filter(id => id !== src);
@@ -1529,7 +1538,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
   }
   const o = src != null ? s.objs[src] : null;
   for (const part of parts) {
-    const n = typeof part.n === 'number' || part.kind === 'Unattach' || part.kind === 'Mana' ? part.n : part.n === 'All' && part.kind === 'SubCounter' ? o?.counters?.[part.counter] || 0 : part.n === 'All' ? costChoices(s, seat, part, src ?? spell).length : amount(s, sa, part.n); // "sacrifice all creatures you control" (Soulblast)
+    const n = typeof part.n === 'number' || part.kind === 'Unattach' || part.kind === 'Mana' ? part.n : part.n === '1+' ? 1 : part.n === 'All' && part.kind === 'SubCounter' ? o?.counters?.[part.counter] || 0 : part.n === 'All' ? costChoices(s, seat, part, src ?? spell).length : amount(s, sa, part.n); // "sacrifice all creatures you control" (Soulblast)
     switch (part.kind) {
       case 'T': tap(s, o.id); break;
       case 'Q': untap(s, o.id); break;
@@ -1612,8 +1621,12 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         if (part.self) ids = [o.id];
         else if (part.valid === 'Hand') ids = [...s.players[seat].hand];
         else {
-          const opts = costChoices(s, seat, part, src ?? spell), one = distinctNames(s, part, opts);
-          ids = ask(s, { seat, kind: 'choose', prompt: `${label}: ${COST_WORD[part.kind]} (${part.desc || part.valid})`, options: opts, min: n, max: n, default: cheapest(s, one ?? opts, n),
+          const opts = costChoices(s, seat, part, src ?? spell), one = distinctNames(s, part, opts), tot = totalCmc(part);
+          if (tot) { const goal = tot[2] === 'X' ? x : +tot[2], ok = v => CMP[tot[1]](cmcSum(s, v), goal);
+            const greedy = [...opts].sort((a, b) => ch(s, s.objs[b]).cmc - ch(s, s.objs[a]).cmc).reduce((acc, id) => (ok(acc) ? acc : [...acc, id]), []);
+            ids = ask(s, { seat, kind: 'choose', prompt: `${label}: ${COST_WORD[part.kind]} (${part.desc || part.valid})`, options: opts, min: 1, max: opts.length, default: ok(greedy) ? greedy : opts.slice(0, 1),
+              validate: v => (ok(v) ? null : `Zusammen Manawert ${tot[1]} ${goal}`) });
+          } else ids = ask(s, { seat, kind: 'choose', prompt: `${label}: ${COST_WORD[part.kind]} (${part.desc || part.valid})`, options: opts, min: n, max: n, default: cheapest(s, one ?? opts, n),
             ...(one && { validate: v => (distinctNames(s, part, v).length < v.length ? 'Die Karten brauchen verschiedene Namen' : null) }) });
         }
         for (const id of ids) {
