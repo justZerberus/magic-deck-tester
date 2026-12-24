@@ -11615,3 +11615,14 @@ test('BecomesBlocked (509.1h, Curtain of Light): the attacker is blocked by noth
   while (s.turn.step !== 'endcombat' && s.turn.step !== 'main2') s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[1].life, 40, 'no damage');
 });
+
+test('small forms: ExileFromGrave<2/card> (Psychatog), Pump ValidCard$ Card.Self (Lightning Mare), "CARDNAME can\u2019t attack or block." (Grakk)', () => {
+  let s = table([{ battlefield: ['Psychatog', 'Lightning Mare', 'Grakk the Pacifist', ...lands('Mountain', 2)], graveyard: ['Grizzly Bears', 'Island'] }], { step: 'main1' });
+  const tog = find(s, 'Psychatog');
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === tog)));
+  assert.equal(ch(s, s.objs[tog]).p, 2, 'Psychatog 1/2 gets +1/+1');
+  assert.equal(s.players[0].graveyard.length, 0, 'two cards exiled');
+  const mare = find(s, 'Lightning Mare');
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === mare)));
+  assert.equal(ch(s, s.objs[mare]).p, 4, 'Lightning Mare 3/1 gets +1/+0');
+});

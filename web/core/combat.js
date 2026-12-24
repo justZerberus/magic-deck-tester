@@ -12,7 +12,7 @@ const LURE = 'All creatures able to block CARDNAME do so.', MUST = 'CARDNAME mus
 // Keywords the rules code handles (combat, targeting, damage, state-based actions, timing).
 support(...['Flying', 'Reach', 'First Strike', 'Double Strike', 'Trample', 'Deathtouch', 'Lifelink', 'Vigilance', 'Haste', 'Defender',
   'Hexproof', 'Shroud', 'Indestructible', 'Menace', 'Flash', 'Protection', 'Landwalk', 'Infect', 'Wither', 'Fear', 'Intimidate', 'Shadow', 'Horsemanship', 'Skulk', 'Changeling',
-  "HIDDEN CARDNAME can't block.", "HIDDEN CARDNAME can't attack or block.", ...[LURE, MUST].flatMap(k => [k, `HIDDEN ${k}`]), "HIDDEN CARDNAME can't attack.", "CARDNAME can't block.", "CARDNAME can't attack.", "HIDDEN This card doesn't untap during your next untap step.", 'You may choose not to untap CARDNAME during your untap step.'].map(k => `kw:${k}`));
+  "HIDDEN CARDNAME can't block.", "HIDDEN CARDNAME can't attack or block.", ...[LURE, MUST].flatMap(k => [k, `HIDDEN ${k}`]), "HIDDEN CARDNAME can't attack.", "CARDNAME can't block.", "CARDNAME can't attack.", "CARDNAME can't attack or block.", "HIDDEN This card doesn't untap during your next untap step.", 'You may choose not to untap CARDNAME during your untap step.'].map(k => `kw:${k}`));
 
 /** Who a target ref belongs to (attacked player, or controller of an attacked planeswalker/battle). */
 export const defenderOf = (s, t) => (t == null ? null : isPlayerRef(t) ? seatOf(t) : s.objs[t]?.protector ?? s.objs[t]?.ctrl ?? null); // 310.9d: a battle's protector
