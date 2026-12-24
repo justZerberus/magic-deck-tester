@@ -893,7 +893,7 @@ effect('Play', ['Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'C
 });
 
 /** 707.10: put copies of a spell or ability on the stack; with MayChooseTarget the copy's controller may choose new targets (707.10c). */
-effect('CopySpellAbility', ['DefinedTarget', 'Defined', 'Amount', 'MayChooseTarget', 'Controller', 'Optional', 'UnlessAI', 'RememberCopies', 'NonLegendary', 'SetColor', 'AddTypes', 'SetPower', 'SetToughness', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'CantCopy', 'RememberNewCard'], (s, sa, p) => { // UnlessAI$: a hint for Forge's AI
+effect('CopySpellAbility', ['DefinedTarget', 'Defined', 'Amount', 'MayChooseTarget', 'Controller', 'Optional', 'UnlessAI', 'RememberCopies', 'NonLegendary', 'SetColor', 'AddTypes', 'SetPower', 'SetToughness', 'SetLoyalty', 'CopyForEachCanTarget', 'ChooseOnlyOne', 'CantCopy', 'RememberNewCard'], (s, sa, p) => { // UnlessAI$: a hint for Forge's AI
   const to = playerOf(s, sa, p.Controller), n = amount(s, sa, p.Amount ?? 1);
   // a copy that may copy itself again (Chain of Smog) defaults to no, so default answers end the chain
   if (p.Optional === 'True' && !ask(s, { seat: to, kind: 'yesno', prompt: 'Kopieren?', default: !s.objs[sa.id]?.copy })) return;
@@ -920,7 +920,7 @@ effect('CopySpellAbility', ['DefinedTarget', 'Defined', 'Amount', 'MayChooseTarg
     const k = zoneHooks.replacingNumber?.(s, 'CopySpell', to, n, { spell: id }) ?? n; // "copy it that many times plus an additional time" (Twinning Staff)
     for (let i = 0; i < k; i++) {
       const { id: _, ts: __, ...rest } = structuredClone(o);
-      const ex = { ...(p.NonLegendary === 'True' && { NonLegendary: true }), ...((p.SetColor || p.AddTypes || p.SetPower) && modOf(s, sa, { SetColor: p.SetColor, AddType: p.AddTypes, SetPower: p.SetPower, SetToughness: p.SetToughness })) }; // SetPower: "except the copy is a 1/1 Spirit" (Donal) // 707.10: "except it isn't legendary", "except that the copy is red" (Fork), "is an artifact" (Tawnos)
+      const ex = { ...(p.NonLegendary === 'True' && { NonLegendary: true }), ...(p.SetLoyalty === 'Casualty' && { SetLoyalty: obj(s, o.sacrificed?.[0])?.p ?? 0 }), ...((p.SetColor || p.AddTypes || p.SetPower) && modOf(s, sa, { SetColor: p.SetColor, AddType: p.AddTypes, SetPower: p.SetPower, SetToughness: p.SetToughness })) }; // SetPower: "except the copy is a 1/1 Spirit" (Donal) // 707.10: "except it isn't legendary", "except that the copy is red" (Fork), "is an artifact" (Tawnos)
       const c = newObj(s, { ...rest, card: null, ctrl: to, owner: to, copy: !o.ability, ts: s.ts++, ...(Object.keys(ex).length && { copyMod: { ...rest.copyMod, ...ex } }) });
       if (p.DefinedTarget) { const t = defined(s, sa, p.DefinedTarget)[0], k = Object.keys(c.targets || {}).find(x => c.targets[x].length); if (t != null && k) c.targets = { ...c.targets, [k]: [t] }; } // "copy that spell. The copy targets Ivy"
       s.stack.push(c.id);

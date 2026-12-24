@@ -12654,3 +12654,13 @@ test('Continuous KeywordDefined$ (Rebbec): artifacts have protection from each m
   assert.equal(offered(['Sol Ring'], 'Smelt'), false, 'mana value 1: protected');
   assert.equal(offered(['Sol Ring', 'Mind Stone'], 'Shatter'), false, 'now mana value 2 as well');
 });
+
+test('Casualty X (Ob Nixilis, the Adversary): sacrifice any creature, the copy is not legendary and has starting loyalty equal to its power', () => {
+  let s = table([{ hand: ['Ob Nixilis, the Adversary'], battlefield: [...lands('Swamp', 1), ...lands('Mountain', 2), 'Craw Wurm'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Ob Nixilis, the Adversary') });
+  for (let i = 0; i < 16 && (s.decision || s.stack.length); i++) s = !s.decision ? pass(s) : s.decision.ask.kind === 'yesno' && /Verluste/.test(s.decision.ask.prompt) ? answer(s, true) : answerDefault(s);
+  const obs = s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Ob Nixilis, the Adversary').map(id => s.objs[id]);
+  assert.equal(obs.length, 2, 'both stay: the copy is not legendary');
+  assert.deepEqual(obs.map(o => o.counters.LOYALTY).sort(), [3, 6], 'the card has 3, the copy X = 6 (Craw Wurm)');
+  assert.ok(find(s, 'Craw Wurm', 'graveyard'));
+});
