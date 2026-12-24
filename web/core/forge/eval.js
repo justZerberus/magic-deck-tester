@@ -925,7 +925,7 @@ function countBase(s, sa, e) {
   if (kind === 'TriggerRemembered' && /^(Card(ManaCost|Power|Toughness|Counters)|CastTotalManaSpent)$/.test(what)) return cardStat(s, sa, sa.remembered || [], what, arg); // CardCounters.P1P1: "half that many +1/+1 counters" (Ochre Jelly) // a reflexive trigger's RememberObjects ("the discarded card's mana value")
   if (kind === 'TriggerCount') return sa.trig?.[what] ?? 0;
   if (kind === 'TriggeredSpellAbility' && what === 'AmountManaProduced') return sa.trig?.AmountManaProduced ?? 0; // Tyvar the Bellicose
-  if (kind === 'ReplaceCount' && what === 'DamageAmount') return sa.replacing?.n ?? 0;
+  if (kind === 'ReplaceCount' && what === 'DamageAmount') return sa.prevented ?? sa.replacing?.n ?? 0; // prevented: "deals that much damage" after a shield (Divine Deflection)
   if (kind === 'ReplaceCount' && what === 'CounterNum') return sa.replacingCounters?.n ?? 0;
   if (kind === 'ReplaceCount' && what === 'Ignore') return sa.replacingNumber?.ignore ?? 0; // dice to ignore (Barbarian Class)
   if (kind === 'ReplaceCount' && (what === 'Number' || what === 'Num')) return sa.replacingNumber?.n ?? sa.replacingDraw?.n ?? 0; // DrawCards: how many would be drawn (Quantum Riddler)

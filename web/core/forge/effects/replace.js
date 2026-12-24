@@ -48,22 +48,30 @@ effect('ReplaceToken', ['Type', 'Amount', 'TokenScript', 'NewController', 'Valid
 });
 
 // 614.9 "the next 1 damage that would be dealt to CARDNAME this turn is dealt to target creature you control instead" (en-Kor, Carom): 1 of it is
-// dealt there (ops.js dealDamages deals d.split with the rest), then the effect is used up. shortcut: VarName$ (the next N) and DivideShield$ not supported
-effect('ReplaceSplitDamage', ['DamageTarget'], (s, sa, p) => {
+// dealt there (ops.js dealDamages deals d.split with the rest), then the effect is used up. VarName$: "the next 2 damage" (Harm's Way), a shield that counts down.
+// shortcut: DivideShield$ (the player divides a shield among simultaneous damage) is used up in event order, ask when a card needs the split
+effect('ReplaceSplitDamage', ['DamageTarget', 'VarName', 'DivideShield'], (s, sa, p) => {
   const d = sa.replacing, [to] = d ? defined(s, sa, p.DamageTarget) : [];
   if (!d || to == null) return;
-  d.n -= 1;
-  (d.split ||= []).push({ src: d.src, target: to, n: 1, ...(d.combat && { combat: true }) });
+  const left = shieldLeft(s, sa, p.VarName ?? 1), n = Math.min(d.n, left);
+  d.n -= n;
+  if (n) (d.split ||= []).push({ src: d.src, target: to, n, ...(d.combat && { combat: true }) });
   d.updated = true;
-  if (s.objs[sa.src]?.effect) { s.command.splice(s.command.indexOf(sa.src), 1); delete s.objs[sa.src]; }
+  useShield(s, sa, left - n);
 });
+/** 615.7: what is left of a "next N damage" shield; kept on the effect object between damage events. */
+const shieldLeft = (s, sa, n) => s.objs[sa.src]?.shieldLeft ?? amount(s, sa, n);
+const useShield = (s, sa, left) => { if (s.objs[sa.src]?.effect) s.objs[sa.src].shieldLeft = left; }; // used up at 0: stays inert, its sub-abilities may still use it as a source
 
 // 615.7: prevent some of the damage ("prevent the next N", "prevent 1 of that damage").
-// shortcut: a shield that counts down over several events (Amount$ is a Number$ SVar) prevents its full amount each time; build with Effect counters
-effect('ReplaceDamage', ['Amount'], (s, sa, p) => {
+// DivideShield$: a shield that counts down over several events (Divine Deflection); ReplaceCount$DamageAmount then reads what was prevented.
+// shortcut: without DivideShield$ a shield (Amount$ a Number$ SVar) prevents its full amount each time; build with Effect counters
+effect('ReplaceDamage', ['Amount', 'DivideShield'], (s, sa, p) => {
   const d = sa.replacing;
   if (!d) return;
-  d.n -= Math.min(d.n, amount(s, sa, p.Amount ?? 1));
+  const shield = p.DivideShield === 'True', left = shield ? shieldLeft(s, sa, p.Amount ?? 1) : amount(s, sa, p.Amount ?? 1), n = Math.min(d.n, left);
+  d.n -= n;
+  if (shield) { sa.prevented = n; useShield(s, sa, left - n); }
   d.updated = d.n > 0; // all prevented: the event is gone
 });
 

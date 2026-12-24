@@ -11634,3 +11634,29 @@ test('ChooseCard EachBasicType (Global Ruin): each player keeps one land of each
   assert.deepEqual(left(0), ['Island', 'Plains']);
   assert.deepEqual(left(1), ['Forest', 'Mountain']);
 });
+
+test("615.7 shields that count down: Harm's Way redirects the next 2 damage, over two events", () => {
+  let s = table([{ battlefield: lands('Plains', 1), hand: ["Harm's Way"] }, { battlefield: ['Prodigal Pyromancer', 'Craw Wurm'] }], { step: 'main1' });
+  const pyro = find(s, 'Prodigal Pyromancer'), wurm = find(s, 'Craw Wurm');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? passRound(s) : answer(s, q.options.includes(pyro) && !q.options.includes('p0') ? [pyro] : q.options.includes(wurm) ? [wurm] : q.default);
+  }
+  assert.equal(s.command.filter(id => s.objs[id].effect).length, 1, 'shield up');
+  dealDamage(s, pyro, 'p0', 1);
+  assert.deepEqual([s.players[0].life, s.objs[wurm].damage], [40, 1], 'first 1: to the Wurm');
+  dealDamage(s, pyro, 'p0', 3);
+  assert.deepEqual([s.players[0].life, s.objs[wurm].damage], [38, 2], 'then 1 more redirected, 2 to me; the shield is used up');
+  dealDamage(s, pyro, 'p0', 1);
+  assert.equal(s.players[0].life, 37, 'used up');
+});
+
+test('615.7 DivideShield (Divine Deflection): prevent the next X damage, then deal that much', () => {
+  let s = table([{ battlefield: lands('Plains', 4), hand: ['Divine Deflection'] }, { battlefield: ['Prodigal Pyromancer'] }], { step: 'main1' });
+  const pyro = find(s, 'Prodigal Pyromancer');
+  s = act(s, 0, { ...legalActions(s, 0).find(a => a.type === 'cast'), x: 2 });
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const q = s.decision?.ask; s = !q ? passRound(s) : answer(s, q.kind === 'number' ? 2 : q.options.includes('p1') ? ['p1'] : q.default); }
+  dealDamage(s, pyro, 'p0', 3);
+  assert.deepEqual([s.players[0].life, s.players[1].life], [39, 38], '2 prevented and dealt to the opponent, 1 to me');
+});
