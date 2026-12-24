@@ -52,7 +52,7 @@ export function enterAttacking(s, id, seat, prefer, same = false) {
 const ALONE = 'CARDNAME can only attack alone.', NOT_ALONE_A = ['CARDNAME can\'t attack alone.', 'CARDNAME can\'t attack or block alone.'], NOT_ALONE_B = ['CARDNAME can\'t block alone.', 'CARDNAME can\'t attack or block alone.'];
 const notAlone = (s, id, kws) => kws.some(k => hasKw(ch(s, s.objs[id]), k)); // 506.5: it can't be the only creature declared as an attacker (or blocker)
 support(...[...new Set([...NOT_ALONE_A, ...NOT_ALONE_B])].map(k => `kw:${k}`));
-support(`kw:${ALONE}`, 'kw:MustBeBlockedBy'); // "must be blocked by a … if able": requirements()
+support(`kw:${ALONE}`, 'kw:MustBeBlockedBy', 'kw:MustBeBlockedByAll', "kw:HIDDEN CARDNAME can't attack alone."); // "must be blocked by a … if able": requirements()
 /** 701.15b: a goaded creature attacks a player other than the goading players if able (508.1d: the most requirements). */
 function goadTargets(s, id, targets) {
   const only = s.objs[id].attacksIfAble; // 702.141a encore: that opponent, if able
@@ -263,7 +263,8 @@ function requirements(s, opts, mine) {
   const can = (o, a) => { const by = mustBy(a); try { return !!by && o.attackers.includes(a) && valid(s, o.id, by, { ctrl: s.objs[a].ctrl, src: a }); } catch { return false; } };
   const name = id => ch(s, s.objs[id]).name, same = (a, b) => String(a) === String(b);
   const bound = o => (m => (m?.turn === s.turn.n ? m.attackers : []))(s.objs[o.id].mustBlock); // "blocks this creature this turn if able" (MustBlock)
-  const lures = o => o.attackers.filter(a => kw(a, LURE) || bound(o).some(b => same(b, a)));
+  const allBy = (o, a) => { const k = ch(s, s.objs[a]).keywords.find(k => k.startsWith('MustBeBlockedByAll:')); try { return !!k && valid(s, o.id, k.split(':')[1], { ctrl: s.objs[a].ctrl, src: a }); } catch { return false; } }; // "all Walls able to block it do so" (Marble Priest)
+  const lures = o => o.attackers.filter(a => kw(a, LURE) || bound(o).some(b => same(b, a)) || allBy(o, a));
   const forced = opts.filter(o => lures(o).length).map(o => ({ id: o.id, attacker: lures(o)[0] }));
   const free = opts.filter(o => !lures(o).length);
   for (const a of mine.filter(a => mustBy(a) && !forced.some(x => same(x.attacker, a)))) {

@@ -11796,3 +11796,18 @@ test('Effect AtEOT (Dark Maze): exile it at the beginning of the next end step',
   s = drain(toStep(s, 0, 'end'));
   assert.ok(find(s, 'Dark Maze', 'exile') != null, 'exiled at end of turn');
 });
+
+test('MustBeBlockedByAll (Marble Priest): all Walls able to block it do so; APlayerHasMoreLifeThanEachOther (Ghazbán Ogre)', () => {
+  let s = table([{ battlefield: ['Marble Priest'] }, { battlefield: ['Wall of Wood', 'Grizzly Bears'] }], { step: 'begincombat' });
+  const priest = find(s, 'Marble Priest'), wall = find(s, 'Wall of Wood');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: priest, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision.ask.default, [{ id: wall, attacker: priest }], 'the Wall must block, the Bears need not');
+  assert.throws(() => answer(s, []), /muss/);
+  const t = table([{}, {}, {}]);
+  const sa = { ctrl: 0, svars: {} };
+  assert.equal(conditionsHold(t, sa, { APlayerHasMoreLifeThanEachOther: 'True' }), false, 'all at 40');
+  t.players[2].life = 41;
+  assert.equal(conditionsHold(t, sa, { APlayerHasMoreLifeThanEachOther: 'True' }), true);
+});
