@@ -14297,3 +14297,14 @@ test("Fuzz 184: phasedOutPermanent: The City on the Edge of Forever's Human keep
   while (!(s.turn.n === 3 && s.turn.step === 'upkeep')) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'attackers' ? answer(s, []) : answerDefault(s); }
   assert.equal(s.objs[gb].zone, 'phased', "can't phase in");
 });
+
+test('count:Targeted$AllTypes (Embiggen), SingleMaxDamageThisTurn (Impact Resonance), PlayerCountOther', () => {
+  let s = table([{ hand: ['Embiggen'], battlefield: ['Forest', 'Grizzly Bears'] }, {}, {}], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = drain(s);
+  assert.equal(ch(s, s.objs[gb]).p, 4, 'Creature + Bear: +2/+2');
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [] };
+  dealDamage(s, gb, 'p1', 2); dealDamage(s, gb, 'p2', 3); dealDamage(s, gb, 'p1', 1);
+  assert.deepEqual([amount(s, sa, 'Count$SingleMaxDamageThisTurn'), amount(s, sa, 'PlayerCountOther$Amount')], [3, 2]);
+});
