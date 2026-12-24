@@ -13248,3 +13248,21 @@ test('ReduceCost Type$ Foretell FirstForetell$ (Ranar the Ever-Watchful): the fi
   const t = table([{ hand: ['Saw It Coming'] }, {}], { step: 'main1' });
   assert.ok(!legalActions(t, 0).some(a => a.type === 'foretell'), 'not without Ranar');
 });
+
+test('UntapAll RememberUntapped$ (Breaking Wave): untap all tapped creatures and tap all untapped ones', () => {
+  let s = table([{ hand: ['Breaking Wave'], battlefield: [...lands('Island', 4), 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  s.objs[find(s, 'Hill Giant')].tapped = true;
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Breaking Wave') }));
+  assert.equal(s.objs[find(s, 'Hill Giant')].tapped, false);
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].tapped, true);
+});
+
+test('defined TriggeredAttackerOwner (Nihiloor): attacking with a creature an opponent owns drains its owner for 2', () => {
+  let s = table([{ battlefield: ['Nihiloor'] }, { battlefield: ['Grizzly Bears'] }, {}], { step: 'main1' });
+  const b = find(s, 'Grizzly Bears');
+  Object.assign(s.objs[b], { ctrl: 0, since: -1 });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: b, target: 'p2' }]);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.players.map(p => p.life), [42, 38, 40]);
+});
