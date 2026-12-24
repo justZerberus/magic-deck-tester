@@ -11206,3 +11206,14 @@ test('TriggeredCard$Converge (Magmablood Archaic): +1/+0 for each color spent on
   for (let i = 0; i < 10 && s.stack.length > 1; i++) s = s.decision ? answerDefault(s) : passRound(s);
   assert.equal(ch(s, s.objs[arch]).p, 4, 'U and R spent: +2/+0');
 });
+
+test('ExiledByYou (Evelyn, the Covetous): play a card exiled by your ability, not one exiled otherwise', () => {
+  let s = table([{ hand: ['Evelyn, the Covetous'], battlefield: Array(7).fill('Swamp'), library: ['Island'] }, { library: ['Grizzly Bears', 'Hill Giant'], exile: [] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 12 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const bears = find(s, 'Grizzly Bears', 'exile');
+  assert.equal(s.objs[bears].exiledBy, 0);
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === bears), 'the opponent\u2019s card, exiled by Evelyn');
+  s.objs[bears].exiledBy = 1;
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast' && a.id === bears), 'exiled by someone else');
+});
