@@ -11157,3 +11157,19 @@ test('Attach PlayerChoices (Curse of Leeches): as it transforms into the Curse, 
   assert.equal(ch(s, o).name, 'Curse of Leeches');
   assert.equal(o.attachedTo, 'p1', 'an opponent by default');
 });
+
+test('user-facing silent error (Fuzz 142): mana abilities with activation restrictions are not used when they cannot be activated', () => {
+  // Lavinia: "Activate only during an opponent's turn"; the payment planned with her {C}{C}, tapped her and came up short
+  let s = table([{ hand: ['Hill Giant'], battlefield: ['Lavinia, Foil to Conspiracy', 'Mountain', 'Mountain'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Lavinia, Foil to Conspiracy')].since = -1;
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'), 'three mana only with Lavinia: not castable on your own turn');
+  assert.ok(!manaSources(s, 0).some(x => x.id === find(s, 'Lavinia, Foil to Conspiracy')));
+  s.turn.active = 1;
+  assert.ok(manaSources(s, 0).some(x => x.id === find(s, 'Lavinia, Foil to Conspiracy')), 'on an opponent\u2019s turn she is a source');
+});
+
+test('mana abilities: "activate only if you control a Swamp or a Mountain" (Blazemire Verge, IsPresent)', () => {
+  const opts = bf => { const s = table([{ battlefield: bf }, {}], { step: 'main1' }); return manaSources(s, 0).find(x => x.id === find(s, 'Blazemire Verge')).own.map(o => o.join('')).sort(); };
+  assert.deepEqual(opts(['Blazemire Verge']), ['B'], 'no Swamp or Mountain: only {B}');
+  assert.deepEqual(opts(['Blazemire Verge', 'Mountain']), ['B', 'R']);
+});

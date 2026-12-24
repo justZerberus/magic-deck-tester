@@ -17,7 +17,7 @@ import { parseCost, manaOf, tapsSelf, COST_KINDS } from './costs.js';
 import { manual, editError, applyEdits } from './manual.js';
 import { runtime, nodes, modeNodes, repeatModes, paramsOf, chooseTargets, checkTargets, execute, apiOf, targetOptions, overloadTargets, hooks, treeOf, atEOT, usedModes, noteModes } from './forge/ability.js';
 export { treeOf };
-import { defined, conditionsHold } from './forge/eval.js';
+import { defined, conditionsHold, restriction } from './forge/eval.js';
 import { valid, amount, asCast } from './forge/eval.js';
 import { svarParams } from './forge/parse.js';
 import { support } from './forge/registry.js';
@@ -497,11 +497,7 @@ function castable(s, seat, o, opt, may) {
     && conditionsHold(s, sa, restriction(root || {})); // "cast only if …"
 }
 
-/** The "only if …" parts of an ability or spell (Forge restrictions): checked when casting or activating, not on resolution. */
 support('api:Effect.ExileOnLost'); // "exile the effect when its controller loses": leave() already removes what that player owns (800.4a)
-function restriction(p) {
-  return { IsPresent: p.IsPresent, PresentCompare: p.PresentCompare, PresentZone: p.PresentZone, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare, Condition: p.Activation, OpponentTurn: p.OpponentTurn }; // "Activation$ Threshold", "cast only during an opponent's turn"
-}
 
 const treeFor = (face, ab) => nodes(face, ab);
 /** 601.2b: "as an additional cost, pay one of these" (Forge K:AlternateAdditionalCost:<cost>:<cost>). */
@@ -1669,6 +1665,7 @@ function runMana(s, seat, o, abKey, syms) {
   const own = manaOf(cost);
   if (own.length) { const r = pay(s.players[seat].pool, own, 0); if (!r.ok) throw new Illegal('Manafähigkeit: Kosten fehlen'); s.players[seat].pool = r.pool; }
   if (cost.some(x => x.kind === 'T')) tap(s, o.id);
+  if (p.ActivationLimit) o.activated = (o.activated || 0) + 1; // "activate only once each turn" (mana.js checks it)
   const sa = runtime(s, { src: o.id, ctrl: seat, def: o.def, face: o.face, ab: abKey, extraSvars: g?.svars });
   sa.manaSyms = syms;
   execute(s, sa, abKey === 'L' ? [{ key: 'L', p }] : nodes(face, abKey));

@@ -1049,6 +1049,10 @@ const FLAGS = ['Metalcraft', 'Threshold', 'Hellbent', 'Delirium', 'Revolt', 'Ble
  * Forge conditions of an ability (Condition…$), a trigger or a static (CheckSVar$, IsPresent$, Condition$): all must hold.
  * Unknown named conditions throw (the part is then reported as not automated).
  */
+/** The "only if …" parts of an ability or spell (Forge restrictions): checked when casting or activating, not on resolution. */
+export function restriction(p) {
+  return { IsPresent: p.IsPresent, PresentCompare: p.PresentCompare, PresentZone: p.PresentZone, CheckSVar: p.CheckSVar, SVarCompare: p.SVarCompare, Condition: p.Activation, OpponentTurn: p.OpponentTurn }; // "Activation$ Threshold", "cast only during an opponent's turn"
+}
 export function conditionsHold(s, sa, p) {
   if (p.ClassLevel != null && (obj(s, sa.src)?.classLevel || 1) < +p.ClassLevel) return false; // 717.2a, 717.2d: level 1 without one
   if (p.Station != null && (obj(s, sa.src)?.counters?.CHARGE || 0) < +p.Station) return false; // 722.2a: "N+": N or more charge counters
