@@ -13334,3 +13334,13 @@ test('Charm Chooser$ Opponent, defined ChoosingPlayer (Fatal Lore): you pick an 
   assert.ok(!s.battlefield.includes(find(s, 'Hill Giant', 'graveyard')));
   assert.equal(s.players[2].hand.length, 3, 'that player draws up to three');
 });
+
+test('valid wasDealtDamageThisGameBy Self (The Fallen): each upkeep 1 damage to each opponent it has dealt damage to this game', () => {
+  let s = table([{ battlefield: ['The Fallen'] }, {}, {}], { step: 'main1' });
+  const f = find(s, 'The Fallen');
+  s.objs[f].since = -1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: f, target: 'p1' }]);
+  for (let i = 0; i < 80 && !(s.turn.active === 0 && s.turn.step === 'draw'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.players.map(p => p.life), [40, 37, 40], '2 combat damage, then 1 at your next upkeep; not P3');
+});
