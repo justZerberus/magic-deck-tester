@@ -12694,3 +12694,10 @@ test('defined:Spawner>TriggeredCardLKICopy (Halana): pay {2}, the entering creat
   assert.ok(find(s, 'Llanowar Elves', 'graveyard'));
   assert.ok(s.log.some(l => /^Grizzly Bears fügt Llanowar Elves 2 Schaden zu/.test(l)), 'the creature is the source');
 });
+
+test('PutCounter Choices$ Mandatory$ (Galadriel, Elven-Queen): Dominion — the Ring tempts you, a +1/+1 counter on your Ring-bearer', () => {
+  let s = table([{ hand: ['Llanowar Elves'], battlefield: ['Galadriel, Elven-Queen', 'Forest'] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Llanowar Elves') }));
+  for (let i = 0; i < 20 && s.turn.step !== 'declareAttackers' && s.turn.step !== 'attackers'; i++) s = !s.decision ? pass(s) : s.decision.ask.kind === 'mode' && s.decision.ask.options.some(o => /Dominion/.test(o.label)) ? answer(s, [s.decision.ask.options.find(o => /Dominion/.test(o.label)).i]) : s.decision.ask.kind === 'attackers' ? answer(s, []) : answerDefault(s);
+  assert.ok(s.battlefield.some(id => s.objs[id].counters?.P1P1 === 1), 'a +1/+1 counter on the Ring-bearer');
+});
