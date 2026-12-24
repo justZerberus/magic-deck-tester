@@ -14212,3 +14212,15 @@ test('ExchangeControlVariant: Cultural Exchange swaps the same number of creatur
   for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : /Ebenso viele/.test(d.prompt ?? '') ? answer(s, [hg]) : answerDefault(s); }
   assert.deepEqual([gb, hg, le].map(id => s.objs[id].ctrl), [1, 0, 1]);
 });
+
+test("RememberRedirectedExcess: Megatron, Destructive Force redirects excess damage to the controller and converts", () => {
+  let s = table([{ battlefield: ['Megatron, Tyrant // Megatron, Destructive Force', 'Mind Stone'] }, { battlefield: ['Llanowar Elves'] }], { step: 'main1' });
+  const m = find(s, 'Megatron, Tyrant');
+  s.objs[m].face = 1;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: m, target: 'p1' }]);
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'yesno' ? answer(s, true) : answerDefault(s); }
+  assert.equal(s.players[1].graveyard.length, 1, 'the Elves die');
+  assert.equal(s.objs[m].face, 0, 'converted');
+  assert.ok(s.players[1].life <= 39, 'the excess hits their controller');
+});

@@ -6,7 +6,7 @@ import { living, ch, is, hasKw } from '../../state.js';
 import { obj, current } from '../../zones.js';
 import { ask } from '../../ask.js';
 
-effect('DealDamage', ['DividerOnResolution', 'CardChoices', 'PlayerChoices', 'NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DivideEvenly', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition', 'RememberAmount', 'NoPrevention', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => {
+effect('DealDamage', ['RememberRedirectedExcess', 'DividerOnResolution', 'CardChoices', 'PlayerChoices', 'NumDmg', 'Defined', 'DamageSource', 'DividedAsYouChoose', 'DivideEvenly', 'DamageMap', 'RememberDamaged', 'ReplaceDyingDefined', 'ExcessDamage', 'ExcessDamageCondition', 'RememberAmount', 'NoPrevention', 'ExcessSVar', 'ExcessSVarCondition'], (s, sa, p) => {
   const n = amount(s, sa, p.NumDmg);
   const src = p.DamageSource ? defined(s, sa, p.DamageSource)[0] : sa.src;
   const opts = p.CardChoices || p.PlayerChoices ? [...(p.CardChoices ? s.battlefield.filter(id => valid(s, id, p.CardChoices, sa)) : []), ...(p.PlayerChoices ? living(s).map(playerRef).filter(r => valid(s, r, p.PlayerChoices, sa)) : [])] : null;
@@ -47,7 +47,9 @@ function excess(s, sa, p, list) {
   if (to == null || !src || (p.ExcessDamageCondition && !valid(s, src.id, p.ExcessDamageCondition, sa))) return list;
   return list.flatMap(d => {
     const lethal = lethalOf(s, d);
-    return lethal != null && d.n > lethal ? [{ ...d, n: lethal }, { src: d.src, target: to, n: d.n - lethal }] : [d];
+    if (lethal == null || d.n <= lethal) return [d];
+    if (p.RememberRedirectedExcess === 'True') sa.rememberedNumber = (sa.rememberedNumber ?? 0) + d.n - lethal; // "if excess damage would be dealt … you convert NICKNAME" (Megatron)
+    return [{ ...d, n: lethal }, { src: d.src, target: to, n: d.n - lethal }];
   });
 }
 /** 120.4a, 702.2c: lethal damage for a creature, null for anything else. */
