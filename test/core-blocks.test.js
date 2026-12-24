@@ -10,7 +10,7 @@ import { sba } from '../web/core/sba.js';
 import { valid, amount, defined, conditionsHold } from '../web/core/forge/eval.js';
 import { def } from '../web/core/db.js';
 import { view } from '../web/core/view.js';
-import { cantAttack, goadedBy, maxHandSize, convertMana, playerKeywords, blockTaxes } from '../web/core/statics.js';
+import { cantAttack, cantBeBlockedBy, goadedBy, maxHandSize, convertMana, playerKeywords, blockTaxes } from '../web/core/statics.js';
 import { leaks, invariants } from '../web/core/invariants.js';
 import { move, current, hooks as zoneHooks } from '../web/core/zones.js';
 import { manaSources, restrictionOk, manaAbilities } from '../web/core/mana.js';
@@ -12053,4 +12053,12 @@ test('CantAttach (O-Naginata: only power 3 or greater), IgnorePlaneswalkerZeroLo
   s.objs[find(s, 'Jace Beleren')].counters = { LOYALTY: 0 };
   s = pass(s);
   assert.ok(find(s, 'Jace Beleren') != null && s.objs[find(s, 'Jace Beleren')].zone === 'battlefield');
+});
+
+test('CantBlockBy ValidDefender Player.Condition Counters.RAD (Nightkin Ambusher): unblockable while the defender has a rad counter', () => {
+  let s = table([{ battlefield: ['Nightkin Ambusher'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const a = find(s, 'Nightkin Ambusher'), b = find(s, 'Grizzly Bears');
+  assert.equal(cantBeBlockedBy(s, a, b), false);
+  s.players[1].counters = { RAD: 1 };
+  assert.equal(cantBeBlockedBy(s, a, b), true);
 });

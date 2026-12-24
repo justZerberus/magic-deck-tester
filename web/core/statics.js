@@ -550,7 +550,7 @@ export const mayPlayStatics = s => activeStatics(s, 'Continuous').filter(x => x.
 
 // 509.1b restrictions and 508.1d requirements
 export const cantBlock = (s, id) => activeStatics(s, 'CantBlock').some(({ st, sa }) => valid(s, id, st.ValidCard, sa));
-export const cantBeBlockedBy = (s, a, b) => activeStatics(s, 'CantBlockBy').some(({ st, sa }) => (!st.ValidAttacker || valid(s, a, st.ValidAttacker, sa)) && (!st.ValidBlocker || valid(s, b, st.ValidBlocker, sa)));
+export const cantBeBlockedBy = (s, a, b) => activeStatics(s, 'CantBlockBy').some(({ st, sa }) => (!st.ValidAttacker || valid(s, a, st.ValidAttacker, sa)) && (!st.ValidBlocker || valid(s, b, st.ValidBlocker, sa)) && (!st.ValidDefender || valid(s, playerRef(s.objs[b].ctrl), st.ValidDefender, sa))); // ValidDefender: the blocking player
 /** 508.1c: "can't attack (you / unless defending player controls an Island)" for attacker id and what it would attack. */
 export const cantAttack = (s, id, target) => activeStatics(s, 'CantAttack').some(({ st, sa }) => {
   try {
