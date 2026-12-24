@@ -13015,3 +13015,12 @@ test('count LifeStartedThisTurnWith (Sengir, the Dark Baron): gain the life the 
   for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[0].life, 47);
 });
+
+test('Discard Mandatory$ (Chains of Mephistopheles): a draw outside the first in the draw step becomes discard, then draw', () => {
+  let s = table([{ battlefield: ['Chains of Mephistopheles'] }, { hand: ['Divination', 'Shock'], battlefield: lands('Island', 3), library: lands('Forest', 5) }], { step: 'main1', active: 1 });
+  s = act(s, 1, { type: 'cast', id: find(s, 'Divination') });
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Shock', 'graveyard'));
+  assert.equal(s.players[1].hand.length, 1, 'two discards, two draws');
+  assert.equal(s.players[1].library.length, 3);
+});
