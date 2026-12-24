@@ -11236,3 +11236,15 @@ test('PutCounterAll ValidZone Exile (Dust of Moments), Clone CloneZone (Permeati
   for (let i = 0; i < 30 && t.turn.step !== 'main2'; i++) t = t.decision ? answerDefault(t) : pass(t);
   assert.equal(t.battlefield.filter(id => ch(t, t.objs[id]).name === 'Permeating Mass').length, 2, 'the Bears became a copy');
 });
+
+test('RepeatEach NextTurnForEachPlayer (Sphinx\u2019s Decree): opponents can\u2019t cast instants during their next turn only', () => {
+  let s = table([{ hand: ['Sphinx\'s Decree'], battlefield: ['Plains', 'Plains'] }, { hand: ['Lightning Bolt', 'Lightning Bolt'], battlefield: ['Mountain', 'Mountain'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const bolt = () => legalActions({ ...s, turn: { ...s.turn, priority: 1 } }, 1).some(a => a.type === 'cast');
+  assert.equal(bolt(), true, 'still my turn: the opponent may respond');
+  s = toStep(s, 1, 'main1');
+  assert.equal(bolt(), false, 'during their next turn');
+  s = toStep(s, 2, 'main1');
+  assert.equal(bolt(), true, 'after their turn');
+});

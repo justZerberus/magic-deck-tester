@@ -46,11 +46,12 @@ effect('Effect', ['Unique', 'RememberLKI', 'StaticAbilities', 'ReplacementEffect
   const statics = list('StaticAbilities'), replacements = list('ReplacementEffects'), triggers = list('Triggers'); // statics.js, replace.js, triggers.js find these on the effect
   const remembered = [...(p.RememberObjects ? defined(s, sa, p.RememberObjects) : []), ...(p.RememberLKI ? defined(s, sa, p.RememberLKI) : [])], imprinted = p.ImprintCards ? defined(s, sa, p.ImprintCards).filter(r => !isPlayerRef(r)) : undefined; // the effect's own "Imprinted"
   const owners = p.EffectOwner ? defined(s, sa, p.EffectOwner).filter(isPlayerRef).map(seatOf) : [sa.ctrl]; // "each opponent gets an emblem": one effect per player, who controls it
+  const next = sa.nextTurnOf != null && !p.Duration; // only during that player's next turn: active on their turns, ends with the next one
   for (const seat of owners) {
     if (p.Unique === 'True' && s.command.some(id => s.objs[id].effect && s.objs[id].owner === seat && s.objs[id].effectName === p.Name)) continue; // one note per player (Gollum, Obsessed Stalker)
-    const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: seat, ctrl: seat, zone: 'command', effect: true, statics, replacements, triggers, remembered, ...(imprinted && { imprinted: [...imprinted] }),
+    const o = newObj(s, { card: null, def: sa.def, face: sa.faceIndex, owner: seat, ctrl: seat, zone: 'command', effect: true, statics: next ? statics.map(st => ({ ...st, PlayerTurn: 'True' })) : statics, replacements, triggers, remembered, ...(imprinted && { imprinted: [...imprinted] }), // shortcut: next: also during the current turn if it is theirs
       ...(p.OneOff === 'True' && { oneOff: true }), ...(p.Abilities && { abilities: p.Abilities.split(',').map(x => x.trim()).filter(k => sa.svars[k]) }), // activated in the command zone (game.js activatedAbilities); shortcut: read from the card's svars, so not from a granted ability's
-      ...lasting(s, sa, p.Duration), host: sa.src, ...(p.Name && { effectName: p.Name }),
+      ...(next ? { until: `eot:${seat}`, ...(s.turn.active === seat && { skip: s.turn.n }) } : lasting(s, sa, p.Duration)), host: sa.src, ...(p.Name && { effectName: p.Name }),
       exileOnMoved: p.ExileOnMoved ? remembered : null, ...(p.ExileOnMoved && { exileOnMovedFrom: p.ExileOnMoved.split(',').map(z => z.trim().toLowerCase()) }), ...(p.ForgetOnCast && { forgetOnCast: p.ForgetOnCast }), ...(p.ForgetCounter && { forgetCounter: p.ForgetCounter }),
       chosen: { ...chosenOf(s, sa), ...(p.SetChosenNumber && { number: amount(s, sa, p.SetChosenNumber) }) } }); // the host's choices ("creatures of that color"); "X is its power as this ability resolves"
     s.command.push(o.id);
@@ -309,7 +310,7 @@ effect('Repeat', ['RepeatSubAbility', 'RepeatCheckSVar', 'RepeatSVarCompare', 'M
 
 // LoseLifeMap$: the life each player pays or loses in the loop happens at once (Killing Wave). shortcut: paid one player after another, upgrade if a "whenever a player loses life" count must see one event
 effect('RepeatEach', ['RepeatSpellAbilities', 'LoseLifeMap', 'RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'ClearRemembered', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
-  'DamageMap', 'ChangeZoneTable', 'StartingWith', 'ChooseOrder', 'UseImprinted', 'RepeatTargeted', 'RepeatTypesFrom'], (s, sa, p) => {
+  'DamageMap', 'ChangeZoneTable', 'StartingWith', 'ChooseOrder', 'UseImprinted', 'RepeatTargeted', 'RepeatTypesFrom', 'NextTurnForEachPlayer'], (s, sa, p) => {
   const sub = nodes(sa.face, p.RepeatSubAbility), run = ref => {
     const host = s.objs[sa.src];
     if (p.UseImprinted === 'True' && host && !isPlayerRef(ref)) { // each card in turn is "Imprinted" (Curse of the Swine: ImprintedController)
@@ -347,7 +348,8 @@ effect('RepeatEach', ['RepeatSpellAbilities', 'LoseLifeMap', 'RepeatSubAbility',
     const order = apnap(s, first ?? s.turn.active), refs = p.RepeatPlayers ? defined(s, sa, p.RepeatPlayers).filter(isPlayerRef) : tg.filter(isPlayerRef);
     for (const seat of order.filter(x => refs.includes(playerRef(x)))) { // 101.4: APNAP
       if (p.RepeatOptionalForEachPlayer && !ask(s, { seat, kind: 'yesno', prompt: p.RepeatOptionalMessage || 'Ausführen?', default: true })) continue;
-      run(playerRef(seat));
+      if (p.NextTurnForEachPlayer === 'True') sa.nextTurnOf = seat; // "during that player's next turn" (Sphinx's Decree): read by Effect
+      try { run(playerRef(seat)); } finally { delete sa.nextTurnOf; }
     }
   }
   if (sa.damageMap) { const map = sa.damageMap; delete sa.damageMap; dealDamages(s, map); }
