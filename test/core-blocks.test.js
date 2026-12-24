@@ -12865,3 +12865,16 @@ test('valid sharesAllCardTypesWithOther (Demonic Covenant): end step: a Demon, m
   s = go(['Grizzly Bears', 'Forest', 'Forest']);
   assert.ok(find(s, 'Demonic Covenant', 'battlefield'), 'a creature and a land');
 });
+
+test('defined Returned, valid hasANonBasicLandType (Wonderscape Sage): draw, then discard unless the returned land had a nonbasic land type', () => {
+  const go = land => {
+    let s = table([{ hand: ['Shock'], battlefield: ['Wonderscape Sage', land], library: lands('Island', 3) }, {}], { step: 'main1' });
+    s.objs[find(s, 'Wonderscape Sage')].since = -1;
+    const a = legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Wonderscape Sage'));
+    s = act(s, 0, a);
+    for (let i = 0; i < 8 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.players[0].hand.length;
+  };
+  assert.equal(go('Desert'), 3, 'Shock, Desert and the drawn card');
+  assert.equal(go('Forest'), 2, 'a basic land type only: discard one');
+});
