@@ -12196,3 +12196,14 @@ test('AssignGroup (friend or foe): Pir\u2019s Whim; Zndrsplt\u2019s Judgment, ea
   assert.deepEqual(tokens.sort(), [[0, 'Grizzly Bears'], [1, 'Hill Giant']]);
   assert.equal(s.objs[find(s, 'Craw Wurm')].zone, 'hand', 'the foe returns a creature');
 });
+
+test('TwoPiles DefinedPiles$ (Hostile Negotiations): two face-down piles of three, an opponent picks one for your hand', () => {
+  let s = table([{ hand: ['Hostile Negotiations'], battlefield: lands('Swamp', 5), library: [...lands('Island', 3), ...lands('Forest', 3), 'Plains'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Hostile Negotiations') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const p = s.players[0], names = ids => ids.map(id => ch(s, s.objs[id]).name).sort().join(',');
+  assert.equal(p.hand.length, 3);
+  assert.ok(['Forest,Forest,Forest', 'Island,Island,Island'].includes(names(p.hand)), names(p.hand));
+  assert.equal(p.graveyard.length, 4, 'the other pile and the spell');
+  assert.equal(p.life, 37);
+});

@@ -472,19 +472,20 @@ effect('ChooseEvenOdd', ['Defined'], (s, sa, p) => {
  * Fact or Fiction: a separator splits the cards, the chooser picks a pile (ChosenPile/UnchosenPile run on the piles). ValidCards$ + Zone$: all such
  * cards of the defined (or targeted) player, who chooses by default ("separate all permanents target player controls …", Liliana of the Veil).
  */
-effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'ValidCards', 'Zone', 'FaceDown', 'RememberChosen'], (s, sa, p) => {
+effect('TwoPiles', ['Defined', 'DefinedCards', 'Separator', 'Chooser', 'ChosenPile', 'UnchosenPile', 'ValidCards', 'Zone', 'FaceDown', 'RememberChosen', 'DefinedPiles', 'KeepRemembered'], (s, sa, p) => { // KeepRemembered$: Remembered is restored anyway
   const [owner = sa.ctrl] = affectedPlayers(s, sa, p);
   const zone = ZONES[p.Zone || 'Battlefield'];
-  const cards = p.ValidCards ? (zone === 'battlefield' ? s.battlefield.filter(id => s.objs[id].ctrl === owner) : s.players[owner][zone]).filter(id => valid(s, id, p.ValidCards, sa))
+  const piles = p.DefinedPiles?.split(',').map(d => defined(s, sa, d.trim()).filter(r => typeof r === 'number' && s.objs[r])); // "two face-down piles" made earlier (Hostile Negotiations)
+  const cards = piles ? piles.flat() : p.ValidCards ? (zone === 'battlefield' ? s.battlefield.filter(id => s.objs[id].ctrl === owner) : s.players[owner][zone]).filter(id => valid(s, id, p.ValidCards, sa))
     : defined(s, sa, p.DefinedCards || 'Remembered').filter(r => typeof r === 'number' && s.objs[r]);
   const opps = opponents(s, sa.ctrl).map(playerRef);
   const seatFor = (d, fallback, what) => (d === 'Opponent' ? (opps.length ? seatOf(ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `Welcher Gegner ${what}?`, options: opps, min: 1, max: 1, default: opps.slice(0, 1) })[0]) : sa.ctrl)
     : d === 'You' ? sa.ctrl : d ? defined(s, sa, d).filter(isPlayerRef).map(seatOf)[0] ?? fallback : fallback);
   const sep = seatFor(p.Separator, sa.ctrl, 'teilt die Karten'), chooser = seatFor(p.Chooser, owner, 'wählt den Stapel');
-  const pile1 = ask(s, { seat: sep, kind: 'choose', prompt: 'Stapel 1 bilden (der Rest ist Stapel 2)', options: cards, min: 0, max: cards.length, default: cards.slice(0, 1) });
-  const pile2 = cards.filter(id => !pile1.includes(id));
+  const pile1 = piles ? piles[0] : ask(s, { seat: sep, kind: 'choose', prompt: 'Stapel 1 bilden (der Rest ist Stapel 2)', options: cards, min: 0, max: cards.length, default: cards.slice(0, 1) });
+  const pile2 = piles ? piles[1] || [] : cards.filter(id => !pile1.includes(id));
   // FaceDown$ True: both piles face down, One: the first (Fortune's Favor); the chooser sees only how many cards a face-down pile has
-  const name = ids => ((p.FaceDown === 'True' || (p.FaceDown === 'One' && ids === pile1)) ? `${ids.length} verdeckte Karte(n)` : ids.map(id => ch(s, s.objs[id]).name).join(', ') || '(leer)');
+  const name = ids => ((p.FaceDown === 'True' || (p.FaceDown === 'One' && ids === pile1)) ? `${ids.length} verdeckte Karte(n)` : ids.map(id => ch(s, s.objs[id]).name || 'verdeckte Karte').join(', ') || '(leer)');
   log(s, `Stapel 1: ${name(pile1)} · Stapel 2: ${name(pile2)}`);
   const [i] = ask(s, { seat: chooser, kind: 'mode', prompt: 'Stapel wählen', options: [{ i: 0, label: name(pile1) }, { i: 1, label: name(pile2) }], min: 1, max: 1, default: [pile1.length >= pile2.length ? 0 : 1] });
   const [chosen, other] = i === 0 ? [pile1, pile2] : [pile2, pile1];
