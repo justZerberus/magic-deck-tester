@@ -12540,3 +12540,18 @@ test('CastWithFlash ValidSA$ Spell.XCostLE3 (Silver Scrutiny): at instant speed 
   for (let i = 0; i < 6 && t.stack.length; i++) t = t.decision ? answerDefault(t) : pass(t);
   assert.equal(t.players[0].hand.length, 3);
 });
+
+test('AbilityCast ValidSAonCard$ Activated.YouCtrl (Avalanche of Sector 7): only an artifact the activating opponent controls', () => {
+  const run = wellOwner => {
+    let s = table([{ battlefield: ['Avalanche of Sector 7'] }, { battlefield: lands('Island', 2), library: lands('Island', 4) }, { battlefield: wellOwner === 2 ? ['Well of Knowledge'] : [] }, {}], { step: 'draw', active: 1 });
+    if (wellOwner === 1) s = table([{ battlefield: ['Avalanche of Sector 7'] }, { battlefield: [...lands('Island', 2), 'Well of Knowledge'], library: lands('Island', 4) }, {}, {}], { step: 'draw', active: 1 });
+    s.turn.priority = 1;
+    const ab = legalActions(s, 1).find(a => a.type === 'activate' && a.id === find(s, 'Well of Knowledge'));
+    assert.ok(ab, 'the opponent may activate it');
+    s = act(s, 1, ab);
+    for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.players[1].life;
+  };
+  assert.equal(run(1), 39, 'their own artifact: 1 damage');
+  assert.equal(run(2), 40, 'another player’s artifact: no trigger');
+});
