@@ -62,7 +62,7 @@ function chooserOf(s, sa, p) {
   if (seats.length < 2) return seats[0] ?? sa.ctrl;
   return seatOf(ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Welcher Spieler wählt?', options: seats.map(x => `p${x}`), min: 1, max: 1, default: [`p${seats[0]}`] })[0]);
 }
-effect('Dig', ['WithDifferentPowers', 'ImprintRevealed', 'WithCounters', 'Choser', 'SetChosenPlayer', 'ExileWithCounters', 'DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
+effect('Dig', ['ForEachColorPair', 'WithDifferentPowers', 'ImprintRevealed', 'WithCounters', 'Choser', 'SetChosenPlayer', 'ExileWithCounters', 'DigNum', 'ChangeNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'LibraryPosition2', 'Reveal', 'NoReveal',
   'Defined', 'Optional', 'AnyNumber', 'ForceRevealToController', 'ForceReveal', 'DefinedExiler', 'PromptToSkipOptionalAbility', 'OptionalAbilityPrompt', 'RestRandomOrder', 'RememberChanged', 'Tapped', 'Attacking', 'RevealOptional', 'DestZone2Optional', 'ExileFaceDown', 'SkipReorder', 'NoLooking', 'Imprint', 'WithMayLook', 'FromBottom', 'RememberMovedToZone', 'RememberRevealed', 'WithTotalCMC', 'GainControl', 'FaceDown', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness'], (s, sa, p) => dig(s, sa, p));
 /** "You may put a creature card and/or a land card from among them into your hand": at most one card for each ChangeValid$ part; each player picks their own. */
 effect('DigMultiple', ['DigNum', 'ChangeValid', 'DestinationZone', 'DestinationZone2', 'LibraryPosition', 'Reveal', 'Defined', 'Optional', 'RestRandomOrder', 'SourceZone', 'ChangeLater', 'RememberChanged', 'ImprintRest'], (s, sa, p) => dig(s, sa, p, true));
@@ -83,7 +83,11 @@ function dig(s, sa, p, multi = false) {
     const any = p.ChangeNum === 'Any', k = p.ChangeNum === 'All' || any ? ok.length : Math.min(amount(s, sa, p.ChangeNum ?? 1), ok.length); // "Any": any number of them
     const parts = multi ? p.ChangeValid.split(',') : null, best = parts && ok.reduce((a, id) => (assignable(s, sa, [...a, id], parts) ? [...a, id] : a), []);
     // ChangeNum$ All + Optional: "you may put it onto the battlefield" (Explorer's Scope), all or none; the controller sees them
-    const pick = multi ? ask(s, { seat, kind: 'choose', prompt: `Je eine Karte: ${parts.join(', ')}`, options: ok, min: p.Optional === 'True' ? 0 : best.length, max: best.length, default: best,
+    const pairs = p.ForEachColorPair === 'True' && ['W', 'U', 'B', 'R', 'G'].flatMap((a, i, all) => all.slice(i + 1).map(b => [a, b])); // "for each color pair, choose a card that's exactly those colors" (Niv-Mizzet Reborn)
+    const pick = pairs ? pairs.reduce((got, [a, b]) => {
+      const opts = ok.filter(id => !got.includes(id) && String(ch(s, s.objs[id]).colors.slice().sort()) === String([a, b].sort()));
+      return opts.length ? [...got, ...ask(s, { seat, kind: 'choose', prompt: `Karte, die genau ${a}${b} ist`, options: opts, min: 1, max: 1, default: opts.slice(0, 1) })] : got;
+    }, []) : multi ? ask(s, { seat, kind: 'choose', prompt: `Je eine Karte: ${parts.join(', ')}`, options: ok, min: p.Optional === 'True' ? 0 : best.length, max: best.length, default: best,
       validate: v => (assignable(s, sa, v, parts) ? null : 'Höchstens eine Karte jeder Art') })
       : p.ChangeNum === 'All' ? (p.Optional === 'True' && ok.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${names(s, ok)}: ${p.OptionalAbilityPrompt || 'nehmen?'}`, default: true }) ? [] : ok) : ask(s, { seat: chooser, kind: 'choose', prompt: `${k} Karte(n) wählen`, options: ok,
         min: p.Optional === 'True' || p.AnyNumber === 'True' || any ? 0 : k, max: k, default: pw ? ok.filter((id, i) => ok.findIndex(x => pw(x) === pw(id)) === i).slice(0, k) : cap == null ? ok.slice(0, k) : underCap(s, ok.slice(0, k), cap),

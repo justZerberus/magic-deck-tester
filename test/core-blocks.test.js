@@ -12917,3 +12917,12 @@ test('ImmediateTrigger RememberDiscarded$ (Ill-Timed Explosion): discard two, th
   assert.ok(find(s, 'Grizzly Bears', 'graveyard'), '2 damage: Runeclaw Bear has mana value 2');
   assert.ok(find(s, 'Hill Giant', 'battlefield') && find(s, 'Craw Wurm', 'battlefield'));
 });
+
+test('Dig ForEachColorPair$ (Niv-Mizzet Reborn): one card of exactly each color pair to hand, the rest to the bottom', () => {
+  let s = table([{ hand: ['Niv-Mizzet Reborn'], battlefield: [...lands('Plains', 1), ...lands('Island', 1), ...lands('Swamp', 1), ...lands('Mountain', 1), ...lands('Forest', 1)],
+    library: ['Lightning Helix', 'Electrolyze', 'Shock', 'Terminate', 'Forest', 'Boros Charm', 'Grizzly Bears', 'Island', 'Island', 'Island', 'Plains'] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Niv-Mizzet Reborn') }));
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.players[0].hand.map(id => ch(s, s.objs[id]).name).sort(), ['Electrolyze', 'Lightning Helix', 'Terminate'], 'RW once, UR, BR');
+  assert.equal(ch(s, s.objs[s.players[0].library[0]]).name, 'Plains', 'the eleventh card stays on top');
+});
