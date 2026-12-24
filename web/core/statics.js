@@ -567,7 +567,7 @@ export function permittedCost(parts, x, cmc = 0, tax = 0) {
   if (x.st.MayPlayIgnoreType === 'True' || x.st.MayPlayIgnoreColor === 'True') return [...parts.map(p => (p.kind === 'mana' ? { ...p, syms: p.syms.map(y => (/^(\d+|X)$/.test(y) ? y : '1')) } : p)), ...extra];
   return [...parts, ...extra];
 }
-support(...['ReplaceGraveyard', 'MayPlayLimit', 'MayPlayDontGrantZonePermissions', 'RaiseCost', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayPlayText', 'MayPlayAltManaCost', 'ValidAfterStack'].map(k => `static:Continuous.${k}`)); // ValidAfterStack: game.js castSpell
+support(...['ReplaceGraveyard', 'MayPlayLimit', 'MayPlayDontGrantZonePermissions', 'RaiseCost', 'MayPlayWithoutManaCost', 'MayPlayIgnoreType', 'MayPlayIgnoreColor', 'MayPlayText', 'MayPlayAltManaCost', 'ValidAfterStack', 'MayPlaySnowIgnoreColor'].map(k => `static:Continuous.${k}`)); // ValidAfterStack: game.js castSpell; MayPlaySnowIgnoreColor (Draugr Necromancer): shortcut: the pool doesn't know snow sources, so the colors must match, upgrade with snow mana in the pool
 /** 118.9: alternative costs for equip abilities (Forge AlternativeCost ValidSA$ Activated.Equip), as cost strings. */
 export const equipAltCosts = (s, seat) => activeStatics(s, 'AlternativeCost')
   .filter(({ st, sa }) => st.ValidSA === 'Activated.Equip' && (!st.ValidPlayer || st.ValidPlayer === 'You') && sa.ctrl === seat).map(x => x.st.Cost);

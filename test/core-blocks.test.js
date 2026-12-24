@@ -13700,3 +13700,11 @@ test('replacement AddCounter ValidCause$ Triggered.Modular (Zabaz): a modular tr
   addCounters(s, orn, 'P1P1', 1);
   assert.equal(s.objs[orn].counters.P1P1, 3, 'not a modular trigger: no extra');
 });
+
+test('Draugr Necromancer: an opponent’s dying creature is exiled with an ice counter; you may cast it from exile', () => {
+  let s = table([{ battlefield: ['Draugr Necromancer', ...lands('Forest', 2)] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  destroy(s, find(s, 'Grizzly Bears'), false, 0);
+  const b = s.objs[find(s, 'Grizzly Bears')];
+  assert.deepEqual([b.zone, b.counters?.ICE], ['exile', 1]);
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === b.id), 'castable with matching colors');
+});
