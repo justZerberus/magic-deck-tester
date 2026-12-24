@@ -1250,6 +1250,7 @@ function resolveTop(s) {
     if (so.bestowed) carry.bestowed = true; // 702.103b
     if (so.spent) carry.spent = so.spent; // converge, "mana spent to cast it"
     if (so.manaFrom) carry.manaFrom = so.manaFrom;
+    if (so.chosen) carry.chosen = { ...so.chosen }; // chosen as it was cast (Caller of the Hunt's creature type)
     if (so.copy && so.copyMod) carry.copyMod = so.copyMod; // 707.10: the token a copied permanent spell becomes keeps the copy's exceptions
     if (face.keywords.some(k => k.startsWith('Echo:'))) carry.echoDue = true; // 702.30a
     const n = move(s, id, 'battlefield', { ctrl: so.ctrl, face: so.face, carry });
@@ -1433,6 +1434,7 @@ function payable(s, seat, parts, src, spell, skip = []) {
       case 'Q': if (!o || !o.tapped || tapSick(s, o)) return false; break;
       case 'PayLife': { const n = amount(s, { ctrl: seat, svars: {} }, x.n); if (p.life < n || (n > 0 && (zoneHooks.lifeLocked?.(s, seat, 'lose') || ((spell ?? src) != null && zoneHooks.cantPayLife?.(s, seat))))) return false; break; } // 119.4, 119.8; Angel of Jubilation: not to cast or activate (payUnless passes neither)
       case 'PayEnergy': if ((p.counters?.ENERGY || 0) < num(x.n)) return false; break; // 107.14
+      case 'ChooseCreatureType': break; // shortcut: a later part that reads ChosenType (Celestial Reunion's Behold) is checked before the choice, so that optional cost is offered only if a type was chosen before; check per type when it matters
       case 'RevealChosen': if (o?.chosen?.[x.n.toLowerCase()] == null) return false; break; // "reveal the creature type you chose" (A Killer Among Us)
       case 'Sac': if (!x.self && (distinctNames(s, x, costChoices(s, seat, x, me)) ?? costChoices(s, seat, x, me)).length < num(x.n)) return false; if (x.self && (!o || !canSacrifice(s, src))) return false; break;
       case 'Exile': case 'Return': if (x.self ? !o : costChoices(s, seat, x, me).length < num(x.n)) return false; break;
@@ -1564,6 +1566,12 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null }) {
         break;
       }
       case 'RevealChosen': log(s, `${s.players[seat].name} deckt auf: ${o?.chosen?.[part.n.toLowerCase()]}`); break;
+      case 'ChooseCreatureType': { // 601.2f "as an additional cost to cast this spell, choose a creature type" (Caller of the Hunt): the permanent keeps it
+        const opts = creatureTypes(), mine = s.battlefield.flatMap(id => (is(ch(s, s.objs[id]), 'Creature') ? ch(s, s.objs[id]).subtypes : []));
+        const best = opts.reduce((b, t, i) => (mine.filter(x => x === t).length > mine.filter(x => x === opts[b]).length ? i : b), 0);
+        ((spell != null ? s.objs[spell] : o) ?? {}).chosen = { ...(spell != null ? s.objs[spell] : o)?.chosen, type: opts[ask(s, { seat, kind: 'mode', prompt: `${label}: Kreaturtyp wählen`, options: opts.map((label, i) => ({ i, label })), min: 1, max: 1, default: [best] })[0]] };
+        break;
+      }
       case 'Behold': case 'BeholdExile': { // 701.4a; BeholdExile: "behold an Elf and exile it", exiled with the spell (607.2q)
         const opts = costChoices(s, seat, part, src ?? spell).filter(id => id !== spell);
         for (const id of ask(s, { seat, kind: 'choose', prompt: `${label}: vorzeigen (${part.desc || part.valid})`, options: opts, min: n, max: n, default: opts.slice(0, n) })) {

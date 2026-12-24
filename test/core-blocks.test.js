@@ -11660,3 +11660,15 @@ test('615.7 DivideShield (Divine Deflection): prevent the next X damage, then de
   dealDamage(s, pyro, 'p0', 3);
   assert.deepEqual([s.players[0].life, s.players[1].life], [39, 38], '2 prevented and dealt to the opponent, 1 to me');
 });
+
+test('cost ChooseCreatureType (Caller of the Hunt): the type chosen while casting stays with the permanent', () => {
+  let s = table([{ battlefield: [...lands('Forest', 3), 'Grizzly Bears', 'Grizzly Bears'], hand: ['Caller of the Hunt'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  assert.equal(s.decision?.ask.kind, 'mode');
+  const bear = s.decision.ask.options.find(o => o.label === 'Bear');
+  assert.equal(s.decision.ask.default[0], bear.i, 'default: the most common creature type on the battlefield');
+  s = drain(answer(s, [bear.i]));
+  const caller = find(s, 'Caller of the Hunt');
+  assert.equal(s.objs[caller].chosen.type, 'Bear');
+  assert.equal(ch(s, s.objs[caller]).p, 2);
+});
