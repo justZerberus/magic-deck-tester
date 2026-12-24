@@ -13858,3 +13858,16 @@ test('Fuzz 178: a player who leaves with the initiative is gone before the next 
   s = settle(s);
   assert.deepEqual(invariants(s), []);
 });
+
+test('Nacatl War-Pride: must be blocked by exactly one creature if able (509.1b, 509.1c)', () => {
+  let s = table([{ battlefield: ['Nacatl War-Pride'] }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+  const n = find(s, 'Nacatl War-Pride'), [gb, hg] = ['Grizzly Bears', 'Hill Giant'].map(x => find(s, x));
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: n, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  const attackers = Object.keys(s.combat.attackers);
+  assert.equal(attackers.length, 3, 'two token copies, tapped and attacking');
+  assert.throws(() => answer(s, [{ id: gb, attacker: n }, { id: hg, attacker: n }]), /höchstens 1/, 'not by two');
+  assert.throws(() => answer(s, []), /muss geblockt werden/, 'one if able');
+  assert.equal(s.decision.ask.default.length, 2, 'by default each blocker takes one');
+});

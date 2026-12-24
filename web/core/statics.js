@@ -249,6 +249,7 @@ function computeStatics(s, mode) {
 }
 
 /** 509.1b: "can't be blocked by more than one creature", "… except by three or more", "… unless all creatures defending player controls block it" (MinMaxBlocker): {min, max} for attacker a; min null: all. */
+export const EXACTLY_ONE = 'CARDNAME must be blocked by exactly one creature if able.'; // 509.1b and 509.1c: at most one, and one if able
 export function blockerLimits(s, a) {
   let min = 1, max = Infinity;
   for (const { st, sa } of activeStatics(s, 'MinMaxBlocker')) {
@@ -257,6 +258,7 @@ export function blockerLimits(s, a) {
     else if (st.Min && min != null) min = Math.max(min, amount(s, sa, st.Min));
     if (st.Max) max = Math.min(max, amount(s, sa, st.Max));
   }
+  if (s.objs[a] && hasKw(ch(s, s.objs[a]), EXACTLY_ONE)) max = Math.min(max, 1); // Nacatl War-Pride
   return { min, max };
 }
 support('static:MinMaxBlocker', ...['ValidCard', 'Min', 'Max'].map(p => `static:MinMaxBlocker.${p}`));

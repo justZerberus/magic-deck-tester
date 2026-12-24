@@ -4,7 +4,7 @@ import { ch, is, hasKw, opponents, apnap, sick, log, thisTurn } from './state.js
 import { ask } from './ask.js';
 import { dealDamages, playerRef, isPlayerRef, seatOf, protectedFrom, tap } from './ops.js';
 import { support } from './forge/registry.js';
-import { cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes, blockTaxes, activeStatics, readOnly, blockerLimits, attacksDespiteDefender, combatPower, playerStatics } from './statics.js';
+import { EXACTLY_ONE, cantBlock, cantBeBlockedBy, mustAttack, mustAttackRefs, cantAttack, goadedBy, attackTaxes, blockTaxes, activeStatics, readOnly, blockerLimits, attacksDespiteDefender, combatPower, playerStatics } from './statics.js';
 import { hooks } from './forge/ability.js';
 import { valid } from './forge/eval.js';
 
@@ -53,7 +53,7 @@ const ALONE = 'CARDNAME can only attack alone.', NOT_ALONE_A = ['CARDNAME can\'t
 const notAlone = (s, id, kws) => kws.some(k => hasKw(ch(s, s.objs[id]), k)); // 506.5: it can't be the only creature declared as an attacker (or blocker)
 support(...[...new Set([...NOT_ALONE_A, ...NOT_ALONE_B])].map(k => `kw:${k}`));
 support('static:IgnoreLandWalk', 'static:IgnoreLandWalk.ValidKeyword', 'static:IgnoreLandWalk.ValidBlocker', ...['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].map(t => `valid:Landwalk:${t}`)); // ValidKeyword$: the keyword, compared as written
-support(`kw:${ALONE}`, 'kw:MustBeBlockedBy', 'kw:MustBeBlockedByAll', "kw:HIDDEN CARDNAME can't attack alone."); // "must be blocked by a … if able": requirements()
+support(`kw:${ALONE}`, `kw:${EXACTLY_ONE}`, 'kw:MustBeBlockedBy', 'kw:MustBeBlockedByAll', "kw:HIDDEN CARDNAME can't attack alone."); // "must be blocked by a … if able": requirements()
 /** 701.15b: a goaded creature attacks a player other than the goading players if able (508.1d: the most requirements). */
 function goadTargets(s, id, targets) {
   const only = s.objs[id].attacksIfAble; // 702.141a encore: that opponent, if able
@@ -261,7 +261,7 @@ export function declareBlockers(s) {
 function requirements(s, opts, mine) {
   const kw = (a, k) => hasKw(ch(s, s.objs[a]), k) && !hasKw(ch(s, s.objs[a]), 'Menace');
   // "must be blocked if able", "… by a Dalek if able" (MustBeBlockedBy <Valid>): which blockers can satisfy it, null if none is needed
-  const mustBy = a => (kw(a, MUST) ? 'Creature' : (!hasKw(ch(s, s.objs[a]), 'Menace') && ch(s, s.objs[a]).keywords.find(k => k.startsWith('MustBeBlockedBy '))?.slice(16).trim()) || null);
+  const mustBy = a => (kw(a, MUST) || kw(a, EXACTLY_ONE) ? 'Creature' : (!hasKw(ch(s, s.objs[a]), 'Menace') && ch(s, s.objs[a]).keywords.find(k => k.startsWith('MustBeBlockedBy '))?.slice(16).trim()) || null);
   const can = (o, a) => { const by = mustBy(a); try { return !!by && o.attackers.includes(a) && valid(s, o.id, by, { ctrl: s.objs[a].ctrl, src: a }); } catch { return false; } };
   const name = id => ch(s, s.objs[id]).name, same = (a, b) => String(a) === String(b);
   const bound = o => (m => (m?.turn === s.turn.n ? m.attackers : []))(s.objs[o.id].mustBlock); // "blocks this creature this turn if able" (MustBlock)
