@@ -133,7 +133,7 @@ effect('RemoveCounterAll', ['ValidCards', 'CounterType', 'CounterNum', 'AllCount
   if (p.RememberAmount) sa.rememberedNumber = total;
 });
 
-effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined', 'RememberRemoved', 'UpTo', 'Choices', 'ChoiceZone', 'ChoiceOptional', 'ChoiceNum', 'RememberAmount', 'Optional'], (s, sa, p) => {
+effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined', 'RememberRemoved', 'UpTo', 'Choices', 'ChoiceZone', 'ChoiceOptional', 'ChoiceNum', 'RememberAmount', 'Optional', 'CounterNumShared'], (s, sa, p) => {
   let ids = affectedObjects(s, sa, p), total = 0;
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: `${p.CounterType || ''}-Marken entfernen?`, default: true })) ids = []; // "you may remove …" (Primal Amulet)
   if (p.Choices) { // "from each of any number of Sagas you control" (ChoiceOptional: any number, else one)
@@ -142,8 +142,15 @@ effect('RemoveCounter', ['CounterType', 'CounterNum', 'Defined', 'RememberRemove
     const max = num != null ? (opts.length >= num ? num : 0) : p.ChoiceOptional ? opts.length : Math.min(1, opts.length);
     ids = max ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Marken entfernen von', options: opts, min: p.ChoiceOptional ? 0 : max, max, default: opts.slice(0, max) }) : [];
   }
+  let left = p.CounterNumShared === 'True' ? amount(s, sa, p.CounterNum ?? 1) : null; // "up to three stun counters from among all permanents" (Sensational Spider-Man)
   for (const id of ids) {
     if (!s.objs[id]) continue;
+    if (left != null) {
+      const k = p.CounterType.toUpperCase(), have = Math.min(left, s.objs[id].counters?.[k] || 0);
+      const n = have && ask(s, { seat: sa.ctrl, kind: 'number', prompt: `${ch(s, s.objs[id]).name}: wie viele ${p.CounterType}-Marken? (noch ${left})`, min: p.UpTo === 'True' ? 0 : have, max: have, default: have });
+      if (n) { removeCounters(s, id, k, n); left -= n; total += n; if (p.RememberRemoved) sa.removedCounters = (sa.removedCounters || 0) + n; }
+      continue;
+    }
     for (const [k, n] of counterChoice(s, sa, p, id, 'entfernen')) {
       removeCounters(s, id, k, n);
       if (p.RememberRemoved) sa.removedCounters = (sa.removedCounters || 0) + n;

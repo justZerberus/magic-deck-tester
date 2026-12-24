@@ -12483,3 +12483,14 @@ test('CopySpellAbility SetPower$/SetToughness$ (Donal): the copy is a 1/1 Spirit
   for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(!walk(), 'swampwalk lost');
 });
+
+test('RemoveCounter CounterNumShared$ (Sensational Spider-Man): up to three stun counters from among all permanents, draw that many', () => {
+  let s = table([{ battlefield: ['Sensational Spider-Man'], library: lands('Island', 5) }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+  s.objs[find(s, 'Hill Giant')].counters = { STUN: 3 };
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Sensational Spider-Man'), target: 'p1' }]);
+  for (let i = 0; i < 12 && s.turn.step === 'attackers'; i++) s = !s.decision ? pass(s) : answer(s, /Ziel/.test(s.decision.ask.prompt) ? [find(s, 'Grizzly Bears')] : s.decision.ask.kind === 'choose' && /Marken entfernen/.test(s.decision.ask.prompt) ? [find(s, 'Grizzly Bears'), find(s, 'Hill Giant')] : s.decision.ask.default);
+  const stun = n => s.objs[find(s, n)].counters?.STUN || 0;
+  assert.equal(stun('Grizzly Bears') + stun('Hill Giant'), 1, '4 stun counters, 3 removed');
+  assert.equal(s.players[0].hand.length, 3);
+});
