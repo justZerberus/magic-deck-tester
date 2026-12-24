@@ -12005,3 +12005,13 @@ test('Storied (702.195): three artifacts, Sagas or legendary permanents give an 
   s = toStep(s, 0, 'upkeep');
   assert.equal(s.objs[find(s, 'Bombur, Gentle Dreamer')].tapped, false, 'the enduring story stays');
 });
+
+test('PlotZone (Fblthp, Lost on the Range, 702.170f): plot the top card of your library for its mana cost', () => {
+  let s = table([{ battlefield: ['Fblthp, Lost on the Range', ...lands('Mountain', 2)], library: ['Shock', 'Mountain'] }, {}], { step: 'main1' });
+  const shock = find(s, 'Shock', 'library'), plot = legalActions(s, 0).find(a => a.type === 'plot' && a.id === shock);
+  assert.ok(plot, 'offered for {R}');
+  s = act(s, 0, plot);
+  assert.ok(s.objs[find(s, 'Shock', 'exile')].plotted != null);
+  assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 1, 'paid {R}');
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'plot'), 'a land on top: no');
+});

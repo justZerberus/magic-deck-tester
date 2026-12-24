@@ -309,7 +309,7 @@ export function playerStatics(s, seat) {
 }
 /** 116.2d: the player paid to ignore this static ability's effect this turn (Leonin Arbiter); game.js ignoreEffect */
 export const ignores = (s, seat, x) => !!x.st.IgnoreEffectCost && (s.ignoring || []).some(i => i.seat === seat && i.src === x.src.id && i.turn === s.turn.n);
-support('static:Continuous.IgnoreEffectCost'); // shortcut: Continuous on players only (Leonin Arbiter); upgrade for Damping Engine, Lost in Thought
+support('static:Continuous.IgnoreEffectCost', 'static:PlotZone', 'static:PlotZone.ValidCard'); // PlotZone: game.js exileActionFor // shortcut: Continuous on players only (Leonin Arbiter); upgrade for Damping Engine, Lost in Thought
 /** Keywords a player has (702.11d hexproof, 702.16 protection, "you may pay 2 life rather than {B}"): from statics and from effects (Pump Defined$ You). */
 export const playerKeywords = (s, seat) => [...playerStatics(s, seat).flatMap(x => x.st.AddKeyword?.split(/\s*&\s*/) || []),
   ...s.effects.filter(e => e.players?.includes(seat)).flatMap(e => e.mod.AddKeyword || [])];

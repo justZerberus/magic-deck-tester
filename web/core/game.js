@@ -1167,7 +1167,9 @@ hooks.unlockDoor = (s, seat, o, door) => {
 
 /** 116.2h, 702.143a foretell: during your turn, pay {2}, exile it face down. 116.2k, 702.170a plot: at sorcery speed, pay its plot cost, exile it face up. Cast on a later turn. */
 function exileActionFor(s, seat, o) {
-  const x = o?.zone === 'hand' && o.owner === seat && exileActionOf(def(o.def).faces[0].keywords);
+  const top = o?.zone === 'library' && s.players[seat].library[0] === o.id && readOnly(s, () => activeStatics(s, 'PlotZone').some(({ st, sa }) => sa.ctrl === seat && valid(s, o.id, st.ValidCard || 'Card', sa))); // 702.170f: "plot nonland cards from the top of your library" (Fblthp)
+  const x0 = (o?.zone === 'hand' || top) && o.owner === seat && exileActionOf(top ? ch(s, o).keywords : def(o.def).faces[0].keywords);
+  const x = x0 && x0.kind === 'plot' && x0.cost === 'CardManaCost' ? { ...x0, cost: (ch(s, o).cost || []).join(' ') || '0' } : top && x0?.kind !== 'plot' ? null : x0; // "the plot cost is equal to its mana cost"
   if (!x || (x.kind === 'foretell' ? s.turn.active !== seat && !readOnly(s, () => activeStatics(s, 'ForetellAnyTurn').some(({ st, sa }) => valid(s, playerRef(seat), st.ValidPlayer || 'You', sa))) : !sorceryTime(s, seat))) return null; // "can be done on any player's turn" (Cosmos Charger)
   return canPay(s, seat, specialCost(s, seat, o, x), null, o.id) ? x : null;
 }
@@ -1809,7 +1811,7 @@ function actionsOf(s, seat) {
     }
   }
   for (const id of p.hand) if (safe(() => suspendable(s, seat, s.objs[id]))) out.push({ type: 'suspend', id, label: `${def(s.objs[id].def).name} aussetzen` });
-  for (const id of p.hand) { const x = safe(() => exileActionFor(s, seat, s.objs[id])); if (x) out.push({ type: x.kind, id, label: `${def(s.objs[id].def).name} ${x.label}` }); }
+  for (const id of [...p.hand, ...p.library.slice(0, 1)]) { const x = safe(() => exileActionFor(s, seat, s.objs[id])); if (x) out.push({ type: x.kind, id, label: `${def(s.objs[id].def).name} ${x.label}` }); }
   for (const id of s.battlefield) for (const door of safe(() => unlockable(s, seat, s.objs[id])) || []) out.push({ type: 'unlock', id, door, label: `${def(s.objs[id].def).faces[door].name} aufschließen ({${def(s.objs[id].def).faces[door].cost.join('}{')}})` });
   for (const x of safe(() => ignorable(s, seat)) || []) out.push({ type: 'ignore', id: x.src.id, label: `${costLabel(x.st.IgnoreEffectCost)} zahlen: ${ch(s, x.src).name} bis zum Zugende ignorieren` });
   for (const id of s.battlefield) { const up = s.objs[id].hidden && safe(() => unmorphable(s, seat, s.objs[id])); if (up) out.push({ type: 'turnUp', id, label: `${def(s.objs[id].hidden.def).name} aufdecken (${up.cost})` }); }
