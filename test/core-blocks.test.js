@@ -12151,3 +12151,16 @@ test('Mana Clash (FlipCoin RememberResult, Player FlippedTails, ClearCoinFlips):
   assert.ok(tails(0) + tails(1) > 0, 'this seed flips tails at least once');
   assert.deepEqual([40 - s.players[0].life, 40 - s.players[1].life], [tails(0), tails(1)], 'one damage per tails');
 });
+
+test('RollDice UseHighestRoll, HasPropertyDefending, Player.attackedBySourceThisCombat (Iron Mastiff)', () => {
+  let s = table([{ battlefield: ['Iron Mastiff'] }, {}, {}], { step: 'begincombat' });
+  const m = find(s, 'Iron Mastiff');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: m, target: 'p1' }]);
+  assert.equal(amount(s, { src: m, ctrl: 0, svars: {}, remembered: [] }, 'PlayerCountOpponents$HasPropertyDefending'), 1);
+  assert.deepEqual(defined(s, { src: m, ctrl: 0, svars: {}, remembered: [] }, 'Player.attackedBySourceThisCombat'), ['p1']);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const roll = +s.log.find(l => /würfelt \(W20\)/.test(l)).match(/: (\d+)/)[1];
+  const lost = s.players.map(p => 40 - p.life);
+  assert.deepEqual(lost, roll < 10 ? [4, 0, 0] : roll < 20 ? [0, 4, 0] : [0, 4, 4], `roll ${roll}`);
+});
