@@ -11197,3 +11197,12 @@ test('Count$NumInAllHands (Multani), Count$UnlockedDoors, NotDefinedOriginalHost
   assert.equal(valid(s, b, 'Artifact.NotDefinedOriginalHost', { ...sa, host: a }), true);
   assert.equal(valid(s, a, 'Artifact.NotDefinedOriginalHost', { ...sa, host: a }), false);
 });
+
+test('TriggeredCard$Converge (Magmablood Archaic): +1/+0 for each color spent on the instant', () => {
+  let s = table([{ hand: ['Electrolyze'], battlefield: ['Magmablood Archaic', 'Island', 'Mountain', 'Mountain'] }, { battlefield: ['Grizzly Bears'] }, {}], { step: 'main1' });
+  const arch = find(s, 'Magmablood Archaic');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && s.decision; i++) s = answerDefault(s);
+  for (let i = 0; i < 10 && s.stack.length > 1; i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(ch(s, s.objs[arch]).p, 4, 'U and R spent: +2/+0');
+});
