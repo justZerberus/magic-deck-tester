@@ -106,6 +106,7 @@ effect('ChangeZone', ['LockInText', 'RandomOrder', 'Foretold', 'ForetoldCost', '
   const targetsPlayers = p.ValidTgts && (sa.targets[sa.cur] || []).some(isPlayerRef);
   if ((p.ValidTgts && !targetsPlayers) || (p.Defined && !p.DefinedPlayer)) { // Hidden$ with Defined$: those cards (Forge)
     const ids = [...new Set([...(p.ThisDefinedAndTgts ? defined(s, sa, p.ThisDefinedAndTgts) : []), ...affectedObjects(s, sa, p)])] // "return this and another target creature"
+      .map(id => (id === sa.src && !s.objs[id] && s.objs[current(s, id)]?.zone === 'graveyard' ? current(s, id) : id)) // 400.7e/f: the card itself in the graveyard it just went to (Infectious Rage: "when enchanted creature dies, return this Aura")
       .filter(id => s.objs[id] && (!origins.length || origins.includes(s.objs[id].zone)));
     if (p.Optional && ids.length && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Ausführen?', default: true })) return;
     if (p.RandomOrder === 'True') shuffle(s, ids); // "the rest on the bottom of your library in a random order" (401.4)

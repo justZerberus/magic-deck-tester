@@ -89,6 +89,7 @@ const PROPS = {
   IsImprinted: (s, o, c, sa) => (s.objs[sa.src]?.imprinted || []).some(r => r === o.id || (o.zone === 'stack' && current(s, r) === o.id)), // a spell cast from the remembered card is still it (Forge keeps a cast card's identity; "when you cast that card")
   EffectSource: (s, o, c, sa) => s.objs[sa.src]?.host === o.id,
   CanTransform: (s, o) => def(o.def)?.mode === 'DoubleFaced' && o.zone === 'battlefield' && !cantTransform(s, o.id), // 701.27d
+  CanBeEnchantedBy: (s, o, c, sa) => { const aura = obj(s, current(s, sa.src)); return !!aura && o.zone === 'battlefield' && enchantable(s, { ...aura, attachedTo: o.id, ctrl: sa.ctrl }, ch(s, aura)); }, // "a creature this Aura could enchant" (Takklemaggot, Infectious Rage); shortcut: protection not checked
   CanEnchantEquippedBy: (s, o, c, sa) => { // "Aura and Equipment cards that could be attached to enchanted creature" (Mantle of the Ancients); shortcut: protection not checked
     const host = s.objs[s.objs[sa.src]?.attachedTo];
     if (!host || host.zone !== 'battlefield') return false;

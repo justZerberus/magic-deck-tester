@@ -13997,3 +13997,13 @@ test('CountersRemovedToPay: Way of the Mind Sculptor draws after a loyalty abili
   assert.equal(use(false), 0, '+1: nothing removed');
   assert.equal(use(true), 1, '−2: draw a card');
 });
+
+test('CanBeEnchantedBy: Infectious Rage returns attached to a random creature it can enchant', () => {
+  let s = table([{ hand: ['Infectious Rage'], battlefield: ['Grizzly Bears', ...lands('Mountain', 2)] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = drain(s.decision?.ask.options?.includes(find(s, 'Grizzly Bears')) ? answer(s, [find(s, 'Grizzly Bears')]) : s);
+  destroy(s, find(s, 'Grizzly Bears'));
+  s = drain(s);
+  const rage = find(s, 'Infectious Rage');
+  assert.deepEqual([s.objs[rage].zone, s.objs[rage].attachedTo, s.objs[rage].ctrl], ['battlefield', find(s, 'Hill Giant'), 0]);
+});
