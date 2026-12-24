@@ -13633,3 +13633,14 @@ test('valid Modal, NumTimesChoseMode (Riku of Many Paths): casting a modal spell
   }
   assert.equal(rikuMax, 2);
 });
+
+test('Dig StaticEffect$ (Arbiter of the Ideal): the card put onto the battlefield is an enchantment in addition to its other types', () => {
+  let s = table([{ battlefield: ['Arbiter of the Ideal'], library: ['Grizzly Bears', 'Island'] }, {}], { step: 'main1' });
+  const a = find(s, 'Arbiter of the Ideal');
+  s.objs[a].tapped = true;
+  s = toStep(s, 1, 'main1'); s = toStep(s, 0, 'upkeep');
+  while (s.decision || s.stack.length) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  const b = s.objs[find(s, 'Grizzly Bears')];
+  assert.equal(b.zone, 'battlefield');
+  assert.deepEqual([ch(s, b).types.includes('Enchantment'), ch(s, b).types.includes('Creature'), b.counters?.MANIFESTATION], [true, true, 1]);
+});
