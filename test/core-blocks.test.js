@@ -13674,3 +13674,10 @@ test('replacement Counter ReplaceWith$ (Guile): your counterspell exiles the spe
   assert.equal(s.players[0].life, 40, 'not hit');
   assert.equal(s.players[1].life, 37, 'Guile’s controller cast the Bolt at its owner');
 });
+
+test('Fuzz 176: created tokens count as entered this turn (Mirrormind Crown copies only the first time each turn)', () => {
+  let s = table([{ hand: ['Raise the Alarm'], battlefield: ['Plains', 'Plains'] }, {}], { step: 'main1' });
+  s = resolve(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')));
+  assert.equal(amount(s, { ctrl: 0, svars: {} }, 'Count$ThisTurnEntered_Battlefield_Card.tokenCreated+YouOwn'), 2);
+  assert.ok(valid(s, find(s, 'Soldier'), 'Card.ThisTurnEntered', { ctrl: 0 }));
+});

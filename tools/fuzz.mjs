@@ -1,7 +1,7 @@
 // Fuzz test: four bots play games with random two-colour decks of cards the engine marks as fully supported;
 // prints what went wrong at runtime (thrown errors, "Nicht automatisch" log lines, invariant breaks, stalled games),
 // grouped by message, with the cards involved. Finds cards that are "supported" on paper but fail in play.
-// usage: node tools/fuzz.mjs [games=8] [seed=1] [--cards name,name] [--only N] (--cards: put these cards into every deck, separated by ; when a name has a comma; --only: replay game N alone)
+// usage: node tools/fuzz.mjs [games=8] [seed=1] [--cards name,name] [--only N] (--cards: put these cards into every deck, separated by ; when a name has a comma; --only: replay game N alone); FUZZ_DUMP=1: the battlefield at the end, FUZZ_STACK=1: stacks of exceptions
 import { readFileSync } from 'node:fs';
 import { loadForge, def } from '../web/core/db.js';
 import { indexScripts } from '../web/core/forge/parse.js';
@@ -76,6 +76,7 @@ for (let g = 0; g < games; g++) {
     if (process.env.FUZZ_STACK) console.error(e.stack);
     note(`Ausnahme: ${e.message} @ ${(e.stack || '').split('\n')[1]?.trim()}`, last.stack.map(id => last.objs[id]?.name || def(last.objs[id]?.def)?.name).join(', ') || null, g);
   }
+  if (process.env.FUZZ_DUMP) { const b = last.battlefield.map(id => last.objs[id].name || def(last.objs[id].def)?.name), n = {}; for (const x of b) n[x] = (n[x] || 0) + 1; console.error(`Schlachtfeld (${b.length}):`, Object.entries(n).sort((a, c) => c[1] - a[1]).map(([k, v]) => `${v}× ${k}`).join(', ')); } // what a slow game holds
   process.stdout.write(`Partie ${g + 1}/${games}: Zug ${(s.over ? s : last).turn.n}${s.over ? '' : s.battlefield.length > 400 ? ` (abgebrochen: ${s.battlefield.length} bleibende Karten)` : ' (abgebrochen)'}\n`);
 }
 console.log(`\n${casts} Zauber gewirkt, ${found.size} verschiedene Probleme in ${((Date.now() - t0) / 1000).toFixed(0)} s:`);

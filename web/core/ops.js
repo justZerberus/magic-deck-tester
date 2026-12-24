@@ -358,6 +358,8 @@ export function createToken(s, defKey, ctrl, opts = {}) {
   for (const [k, v] of Object.entries(opts.counters || {})) if (v > 0) o.counters[k] = (o.counters[k] || 0) + v; // "a token copy with N counters on it" (614.1c)
   zoneHooks.entering?.(s, o, null); // 614.12
   s.battlefield.push(o.id);
+  o.entered = [s.turn?.n, null]; // entered this turn from no zone, as zones.js records a move (Fuzz 176: Mirrormind Crown's "the first time each turn" saw no token and copied Guarded Heir 182 times)
+  if (s.turn) (thisTurn(s).moved ||= []).push([o.id, null, 'battlefield']);
   s.events.push({ type: 'ChangesZone', id: o.id, old: null, origin: null, destination: 'battlefield' }, { type: 'TokenCreated', card: o.id });
   return o;
 }
