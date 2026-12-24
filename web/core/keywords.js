@@ -305,7 +305,7 @@ export const suspendOf = keywords => keywords.filter(k => /^Suspend:\d+:/.test(k
 // shortcut: Assist (702.132a) lets another player help pay generic mana; nobody is ever asked, so the caster pays all of it (legal, help is optional). Upgrade for team play
 support('kw:Assist', 'kw:Haunt', 'kw:Mutate', 'trig:Mutates', 'trig:Mutates.ValidCard', 'trig:Mutates.Execute', 'trig:Mutates.TriggerZones');
 // shortcut: Companion (702.139) works only from outside the game; decks have no sideboard, so in the deck or as commander it is just the creature. Upgrade with a companion slot in the deck import
-support('kw:Companion');
+support('kw:Companion', 'kw:HIDDEN CARDNAME count as Muscle Burst.'); // read by Muscle Burst's hasKeyword count
 support('kw:Start your engines');
 support('kw:A deck can have any number of cards named CARDNAME.', 'kw:CARDNAME can be your commander.', 'kw:UntapAdjust'); // deck building only (100.2a, 903.3d): engine/deck.js reads it from the Oracle text
 support('kw:Soulbond', 'kw:Demonstrate'); // 702.95: Bond in misc.js, unpairing in sba.js // 702.179a: sba.js (704.5aa), speed up in ops.js loseLife

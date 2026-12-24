@@ -292,7 +292,9 @@ layers.apply = (s, o, c) => {
   if (memo?.has(o)) return memo.get(o);
   const mods = [];
   if (!busy) {
-    for (const x of activeStatics(s, 'Continuous')) {
+    let own = [];
+    if (o.zone !== 'battlefield' && o.zone !== 'command' && s.objs[o.id] === o) { busy++; try { own = ownStatics(s, o.id, 'Continuous'); } finally { busy--; } } // its own statics from its zone ("if this is in a graveyard …": Diligent Farmhand, the Surveyors' max speed)
+    for (const x of [...activeStatics(s, 'Continuous'), ...own]) {
       if (o.zone !== 'battlefield' && !x.st.AffectedZone) continue; // cheap: most statics only reach the battlefield
       busy++;
       // AffectedX: an amount counted from the affected object ("+2/+0 for each Equipment attached to it")

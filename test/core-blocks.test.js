@@ -14224,3 +14224,16 @@ test("RememberRedirectedExcess: Megatron, Destructive Force redirects excess dam
   assert.equal(s.objs[m].face, 0, 'converted');
   assert.ok(s.players[1].life <= 39, 'the excess hits their controller');
 });
+
+test('Diligent Farmhand in a graveyard counts for Muscle Burst (+3, +1 per Burst, +1 per Farmhand)', () => {
+  let s = table([{ hand: ['Muscle Burst'], battlefield: ['Forest', 'Forest', 'Grizzly Bears'], graveyard: ['Diligent Farmhand', 'Muscle Burst'] }, {}], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = drain(s);
+  assert.equal(ch(s, s.objs[gb]).p, 2 + 5);
+  const g = table([{ battlefield: lands('Mountain', 3), graveyard: ['Goblin Surveyor'], library: ['Island'] }, {}], { step: 'main1' });
+  const gs = g.players[0].graveyard[0], can = () => legalActions(g, 0).some(a => a.type === 'activate' && a.id === gs);
+  assert.ok(!can(), 'not below max speed');
+  g.players[0].speed = 4;
+  assert.ok(can(), "the Surveyor's graveyard ability at max speed");
+});
