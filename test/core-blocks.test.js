@@ -14924,3 +14924,19 @@ test('valid Mayhem: Sandman’s Quicksand cast for its mayhem cost hits only the
   assert.deepEqual(run(false), ['0:1', '1:1'], 'from hand: all creatures −2/−2');
   assert.deepEqual(run(true), ['0:3', '1:1'], 'mayhem: only theirs');
 });
+
+test('defined AttackingPlayer (Souls of the Faultless), EnchantedOwner, valid blockedByThisTurn/TriggeredAttackers, count InOwnMainPhase', () => {
+  let s = table([{ battlefield: ['Souls of the Faultless', 'Enslave'] }, { battlefield: ['Hill Giant', 'Grizzly Bears'] }], { active: 1, step: 'main1' });
+  const hg = find(s, 'Hill Giant'), souls = find(s, 'Souls of the Faultless'), sa = { ctrl: 0, src: find(s, 'Enslave'), svars: {}, remembered: [], targets: {} };
+  s.objs[sa.src].attachedTo = find(s, 'Grizzly Bears'); // Enslave: you control it, its owner stays p1
+  assert.deepEqual(defined(s, sa, 'EnchantedOwner'), ['p1']);
+  assert.equal(amount(s, sa, 'Count$InOwnMainPhase.0.1'), 1, 'not your turn');
+  assert.ok(valid(s, hg, 'Creature.TriggeredAttackers', { ...sa, trig: { Attackers: [hg] } }));
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: hg, target: 'p0' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: souls, attacker: hg }]);
+  for (let i = 0; i < 20 && s.turn.step !== 'end'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].life, 37, 'the attacking player lost 3');
+  assert.ok(valid(s, hg, 'Creature.blockedByThisTurn', sa) && !valid(s, souls, 'Creature.blockedByThisTurn', sa));
+});
