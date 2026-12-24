@@ -228,6 +228,7 @@ effect('Discover', ['Num', 'Defined', 'RememberDiscovered'], (s, sa, p) => {
   }
   shuffle(s, rest);
   for (const id of rest) move(s, id, 'library', { pos: 'bottom' });
+  s.events.push({ type: 'Discover', player: seat, amount: n }); // 701.57: "whenever you discover" (Curator of Sun's Creation)
 });
 
 const NO_SEARCH = "Spells and abilities you control can't cause you to search your library.";

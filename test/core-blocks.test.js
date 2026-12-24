@@ -12762,3 +12762,11 @@ test('trigger ManifestDread (Paranormal Analyst): the card put into the graveyar
   assert.ok(s.battlefield.some(id => s.objs[id].hidden), 'one manifested');
   assert.ok(find(s, 'Shock', 'hand'), 'the other came back to hand');
 });
+
+test("trigger Discover (Curator of Sun's Creation): discover again for the same value, only once each turn", () => {
+  let s = table([{ hand: ['Hit the Mother Lode'], battlefield: ["Curator of Sun's Creation", ...lands('Mountain', 7)], library: ['Mountain', 'Grizzly Bears', 'Mountain', 'Hill Giant', 'Craw Wurm'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Hit the Mother Lode') });
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(find(s, 'Grizzly Bears', 'battlefield') != null && find(s, 'Hill Giant', 'battlefield') != null, 'two discoveries');
+  assert.ok(find(s, 'Craw Wurm', 'library'), 'not a third time');
+});
