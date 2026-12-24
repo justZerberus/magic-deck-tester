@@ -14967,3 +14967,13 @@ test('kw Absorb (702.64: Lymph Sliver), count RegeneratedThisTurn, valid BottomG
   s.players[1].speed = 4;
   assert.deepEqual(defined(s, sa, 'Player.!MaxSpeed'), ['p0']);
 });
+
+test('static PlayerMustAttack MustAttack: Trove of Temptation makes an opponent attack you, not just anyone', () => {
+  let s = table([{ battlefield: ['Hill Giant', 'Grizzly Bears'] }, { battlefield: ['Trove of Temptation'] }, {}], { active: 0, step: 'main1' });
+  const hg = find(s, 'Hill Giant'), gb = find(s, 'Grizzly Bears');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(s.decision.ask.default.map(x => x.target), ['p1']);
+  assert.throws(() => answer(s, [{ id: hg, target: 'p2' }]), /Mindestens eine Kreatur/);
+  s = answer(s, [{ id: hg, target: 'p2' }, { id: gb, target: 'p1' }]);
+  assert.equal(s.combat.attackers[gb].target, 'p1');
+});

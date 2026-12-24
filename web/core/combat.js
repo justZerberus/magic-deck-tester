@@ -51,7 +51,7 @@ export function enterAttacking(s, id, seat, prefer, same = false) {
 
 const ALONE = 'CARDNAME can only attack alone.', NOT_ALONE_A = ['CARDNAME can\'t attack alone.', 'CARDNAME can\'t attack or block alone.'], NOT_ALONE_B = ['CARDNAME can\'t block alone.', 'CARDNAME can\'t attack or block alone.'];
 const notAlone = (s, id, kws) => kws.some(k => hasKw(ch(s, s.objs[id]), k)); // 506.5: it can't be the only creature declared as an attacker (or blocker)
-support('static:PlayerMustAttack', 'static:PlayerMustAttack.ValidPlayer', 'static:CanBlockIfShadow', 'static:CanBlockIfShadow.ValidAttacker', 'static:CanBlockIfShadow.ValidBlocker');
+support('static:PlayerMustAttack', 'static:PlayerMustAttack.ValidPlayer', 'static:PlayerMustAttack.MustAttack', 'static:CanBlockIfShadow', 'static:CanBlockIfShadow.ValidAttacker', 'static:CanBlockIfShadow.ValidBlocker');
 support(...[...new Set([...NOT_ALONE_A, ...NOT_ALONE_B])].map(k => `kw:${k}`));
 support('static:IgnoreLandWalk', 'static:IgnoreLandWalk.ValidKeyword', 'static:IgnoreLandWalk.ValidBlocker', ...['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].map(t => `valid:Landwalk:${t}`)); // ValidKeyword$: the keyword, compared as written
 support(`kw:${ALONE}`, `kw:${EXACTLY_ONE}`, 'kw:MustBeBlockedBy', 'kw:MustBeBlockedByAll', "kw:HIDDEN CARDNAME can't attack alone."); // "must be blocked by a … if able": requirements()
@@ -93,10 +93,13 @@ export function declareAttackers(s) {
   const unmet = v => ifAny.some(({ st, sa }) => v.some(x => valid(s, +x.id, st.ValidCard, sa)) && cands.some(c => !v.some(x => String(x.id) === String(c.id)) && valid(s, c.id, st.ValidAttacker, sa)));
   // shortcut: with more requirements than the limit allows, any attackers up to the limit are accepted
   const by = playerStatics(s, a).find(x => x.st.DeclaresAttackers), seat = by ? by.sa.ctrl : a; // "you choose which creatures attack this turn" (Master Warcraft)
-  const one = max > 0 && activeStatics(s, 'PlayerMustAttack').some(({ st, sa }) => valid(s, playerRef(a), st.ValidPlayer, sa)); // "each opponent must attack with at least one creature each combat if able" (Seeker of Slaanesh); shortcut: even if only a creature with an attack tax could
-  const first = must.length || !one ? [] : [cands[0].id];
+  // "each opponent must attack [you or a planeswalker you control] with at least one creature each combat if able" (Seeker of Slaanesh, Trove of Temptation): the ones some creature can meet
+  // shortcut: even if only a creature with an attack tax could; at the attack limit the rest are accepted
+  const ones = max > 0 ? activeStatics(s, 'PlayerMustAttack').filter(({ st, sa }) => valid(s, playerRef(a), st.ValidPlayer, sa)).map(({ st, sa }) => t => !st.MustAttack || valid(s, t, st.MustAttack, sa)).filter(ok => cands.some(c => c.targets.some(ok))) : [];
+  const dflt = must.slice(0, max).map(id => { const ts = cands.find(x => x.id === id).targets; return { id, target: ts.find(t => ones.every(ok => ok(t))) ?? ts[0] }; });
+  for (const ok of ones) if (dflt.length < max && !dflt.some(x => ok(x.target))) { const c = cands.find(c => !dflt.some(x => x.id === c.id) && c.targets.some(ok)); if (c) dflt.push({ id: c.id, target: c.targets.find(ok) }); }
   const decl = ask(s, { seat, kind: 'attackers', prompt: seat === a ? 'Angreifer bestimmen' : `Angreifer für ${s.players[a].name} bestimmen`, options: cands.map(x => ({ ...x, must: must.includes(x.id) })), limit: max === Infinity ? null : max, ...(Object.keys(caps).length && { caps }),
-    default: [...must, ...first].slice(0, max).map(id => ({ id, target: cands.find(x => x.id === id).targets[0] })),
+    default: dflt,
     validate: v => (!Array.isArray(v) ? 'Liste erwartet'
       : v.some(x => !cands.find(o => String(o.id) === String(x.id))?.targets.map(String).includes(String(x.target))) ? 'ungültiger Angreifer oder ungültiges Ziel'
       : new Set(v.map(x => String(x.id))).size !== v.length ? 'doppelt'
@@ -106,7 +109,7 @@ export function declareAttackers(s) {
       : Object.entries(caps).some(([t, n]) => v.filter(x => String(x.target) === t).length > n) ? 'Zu viele Angreifer gegen diesen Spieler'
       : v.length < max && must.some(id => !v.some(x => String(x.id) === String(id))) ? 'Diese Kreatur greift an, falls möglich'
       : v.length < max && unmet(v) ? 'Greift eine dieser Kreaturen an, greifen alle an, falls möglich'
-      : one && !v.length ? 'Mindestens eine Kreatur muss angreifen' : null) }).filter(Boolean);
+      : v.length < max && ones.some(ok => !v.some(x => ok(x.target))) ? 'Mindestens eine Kreatur muss angreifen' : null) }).filter(Boolean);
   const mark = s.events.length, tapAll = () => decl.filter(d => !hasKw(ch(s, s.objs[d.id]), 'Vigilance')).map(d => (tap(s, +d.id, true), +d.id)); // 508.1f
   let tapped = tapAll();
   if (!payAttackTaxes(s, a, decl)) { // 508.1h: not paid, undone; the others attack
