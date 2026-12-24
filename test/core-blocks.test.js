@@ -13622,3 +13622,14 @@ test('PutCounter TriggeredCounterMap$ (Captain Marvel, Apex Avenger): whenever y
   while (s.decision || s.stack.length) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
   assert.deepEqual([s.objs[bears].counters?.P1P1, s.objs[cm].counters?.P1P1], [1, 1]);
 });
+
+test('valid Modal, NumTimesChoseMode (Riku of Many Paths): casting a modal spell with two modes chosen gives two of Riku’s modes', () => {
+  let s = table([{ hand: ['Prismari Command'], battlefield: ['Riku of Many Paths', ...lands('Island', 2), ...lands('Mountain', 3)] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  let rikuMax = null;
+  while (s.decision || s.stack.length) {
+    if (s.decision?.ask.kind === 'mode' && /Riku/.test(s.decision.ask.prompt)) rikuMax = s.decision.ask.max;
+    s = s.decision ? answerDefault(s) : pass(s);
+  }
+  assert.equal(rikuMax, 2);
+});
