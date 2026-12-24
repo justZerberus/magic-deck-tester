@@ -525,7 +525,7 @@ const attachedBySrc = (s, o, sa) => (o.lki ? (o.attachedBy || []).includes(sa.sr
 
 export function valid(s, ref, expr, sa) {
   let o, c; // characteristics are computed once, on demand
-  for (const alt of String(expr).split(',')) {
+  for (const alt of String(expr).split(/,(?! )/)) { // ", " belongs to a name ("Card.namedPage, Loose Leaf")
     const [head, props] = splitValid(alt.trim().replace(/^card\b/, 'Card')); // "ExileFromGrave<2/card>" (Psychatog)
     if (isPlayerRef(ref)) {
       if (['Player', 'Opponent', 'You', 'Any'].includes(head) && playerMatch(s, seatOf(ref), sa, head, head === 'Any' ? [] : props)) return true;

@@ -14411,3 +14411,10 @@ test('Fortify (702.67a): Darksteel Garrison attaches to a land you control; a Fo
   s.objs[find(s, 'Bonesplitter')].attachedTo = pl; s = drain(s);
   assert.equal(s.objs[find(s, 'Bonesplitter')].attachedTo, null, '704.5n: an Equipment on a land falls off');
 });
+
+test('Grandeur: a Valid with a comma name ("Card.namedKorlash, Heir to Blackblade") matches the whole name', () => {
+  const s = table([{ battlefield: ['Korlash, Heir to Blackblade', 'Swamp'], hand: ['Korlash, Heir to Blackblade'] }, {}], { step: 'main1' });
+  const k = find(s, 'Korlash, Heir to Blackblade');
+  assert.ok(legalActions(s, 0).some(a => a.type === 'activate' && /Search your library/.test(a.label)), 'discard another Korlash');
+  assert.ok(valid(s, s.players[0].hand[0], 'Card.namedKorlash, Heir to Blackblade', { ctrl: 0, src: k, svars: {}, remembered: [] }));
+});

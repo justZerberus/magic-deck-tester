@@ -34,7 +34,7 @@ function prop(p, types) {
 }
 
 export function validFeats(v, types, out) {
-  for (let alt of v.replace(/~/g, '+').split(/[,&]/)) { // '~' is '+' inside a nested Valid ("IsTargeting Valid Permanent.YouCtrl~Other", Orvar)
+  for (let alt of v.replace(/~/g, '+').split(/,(?! )|&/)) { // ", " belongs to a name (eval.js valid) // '~' is '+' inside a nested Valid ("IsTargeting Valid Permanent.YouCtrl~Other", Orvar)
     const dm = alt.match(/DamagedBy([A-Z][^+]*)/); // "DamagedByGiant.YouCtrl;Wizard.YouCtrl" (Aegar): the sources, each a Valid (eval.js)
     if (dm) { for (const x of dm[1].split(';')) validFeats(x, types, out); alt = alt.replace(dm[0], 'DamagedBy'); }
     const parts = alt.trim().split(/[.+]/), head = parts[0];
