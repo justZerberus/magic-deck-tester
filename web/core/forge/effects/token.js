@@ -11,12 +11,13 @@ import { def } from '../../db.js';
 import { key } from '../../../engine/deck.js';
 
 effect('Token', ['RememberSource', 'TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'ImprintTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
-  'TokenAttacking', 'AtEOT', 'AttachedTo', 'RememberOriginalTokens', 'TokenBlocking'], (s, sa, p) => {
+  'TokenAttacking', 'AtEOT', 'AttachedTo', 'RememberOriginalTokens', 'TokenBlocking', 'WithCountersType', 'WithCountersAmount'], (s, sa, p) => {
   const n = amount(s, sa, p.TokenAmount ?? 1);
   const owners = p.TokenOwner ? defined(s, sa, p.TokenOwner).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
   const made = [];
   for (const seat of owners) {
-    const scripts = p.TokenScript.split(','), mine = createTokens(s, scripts.map(sc => ({ def: `@${sc.trim()}`, n })), seat, { tapped: p.TokenTapped === 'True' });
+    const scripts = p.TokenScript.split(','), mine = createTokens(s, scripts.map(sc => ({ def: `@${sc.trim()}`, n })), seat, { tapped: p.TokenTapped === 'True',
+      ...(p.WithCountersType && { counters: { [p.WithCountersType]: amount(s, sa, p.WithCountersAmount ?? 1) } }) }); // "enters with X +1/+1 counters" (Printlifter Ooze)
     made.push(...mine);
     if (p.RememberOriginalTokens) sa.remembered.push(...mine.slice(0, n * scripts.length)); // not those a replacement added. shortcut: the first ones made count as the originals
   }

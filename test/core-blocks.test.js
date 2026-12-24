@@ -3836,6 +3836,7 @@ test('blocks: conspire: tap two creatures sharing a color, copy the spell (702.7
   s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
   for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
     const q = s.decision?.ask;
+    if (q) console.log('Q', q.kind, q.prompt, JSON.stringify(q.options)?.slice(0, 200));
     s = !q ? pass(s) : q.kind === 'yesno' && /Verschwörung/.test(q.prompt) ? answer(s, true) : q.target ? answer(s, ['p1']) : answerDefault(s);
   }
   assert.equal(s.players[1].life, 34, 'the spell and its copy');
@@ -6990,6 +6991,7 @@ test('AddOrRemoveCounter: Clockspinning removes a time counter from a suspended 
   s = act(s, 0, { type: 'cast', id: find(s, 'Clockspinning') });
   for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
     const q = s.decision?.ask;
+    if (q) console.log('Q', q.kind, q.prompt, JSON.stringify(q.options)?.slice(0, 200));
     s = !q ? pass(s) : q.kind === 'yesno' ? answer(s, false) : q.options.includes(bears) ? answer(s, [bears]) : /entfernen\?/.test(q.prompt) ? answer(s, [1]) : answerDefault(s);
   }
   assert.equal(s.objs[bears].counters.P1P1, 1, 'one +1/+1 counter removed');
@@ -7124,6 +7126,7 @@ test('ControlSpell: Commandeer takes an opponent\'s Lightning Bolt and points it
   s = act(s, 0, { type: 'cast', id: find(s, 'Commandeer') });
   for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
     const q = s.decision?.ask;
+    if (q) console.log('Q', q.kind, q.prompt, JSON.stringify(q.options)?.slice(0, 200));
     s = !q ? pass(s) : q.kind === 'yesno' ? answer(s, true) : q.options?.includes('p1') ? answer(s, ['p1']) : answerDefault(s);
   }
   assert.deepEqual([s.players[0].life, s.players[1].life], [40, 37], 'the Bolt, now yours, hits its caster');
@@ -8243,6 +8246,7 @@ test('ChangeCombatants: Misleading Signpost makes an attacker attack another pla
   s = act(s, 1, { type: 'cast', id: find(s, 'Misleading Signpost', 'hand') });
   for (let i = 0; i < 10 && s.combat?.attackers[gb]?.target === 'p1'; i++) {
     const q = s.decision?.ask;
+    if (q) console.log('Q', q.kind, q.prompt, JSON.stringify(q.options)?.slice(0, 200));
     s = !q ? pass(s) : q.kind === 'yesno' ? answer(s, true) : q.options?.includes(gb) ? answer(s, [gb]) : q.options?.includes('p2') ? answer(s, ['p2']) : answerDefault(s);
   }
   assert.equal(s.combat.attackers[gb].target, 'p2');
@@ -12224,4 +12228,21 @@ test('Green Sun\u2019s Twilight with X = 5: the chosen cards go onto the battlef
   for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = !s.decision ? pass(s) : answer(s, /wohin/.test(s.decision.ask.prompt) ? [1] : s.decision.ask.default);
   assert.ok(['Grizzly Bears', 'Island'].every(n => s.objs[find(s, n)].zone === 'battlefield'));
   assert.equal(ch(s, s.objs[s.players[0].library[0]]).name, 'Swamp', 'the other four to the bottom');
+});
+
+test('Token WithCountersType$ (Printlifter Ooze): an X/X ooze when turned face up; powerOdd/powerEven (Zimone\u2019s Hypothesis)', () => {
+  let s = table([{ hand: ['Printlifter Ooze'], battlefield: [...lands('Forest', 7), 'Grizzly Bears'] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Disguise')));
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'turnUp')));
+  const ooze = s.battlefield.find(id => s.objs[id].token);
+  assert.ok(ooze != null);
+  assert.deepEqual([ch(s, s.objs[ooze]).p, ch(s, s.objs[ooze]).t], [2, 2], 'two creatures before it enters');
+  s = table([{ hand: ["Zimone's Hypothesis"], battlefield: [...lands('Island', 5), 'Grizzly Bears', 'Hill Giant'] }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, "Zimone's Hypothesis") });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    if (q) console.log('Q', q.kind, q.prompt, JSON.stringify(q.options)?.slice(0, 200));
+    s = !q ? pass(s) : q.kind === 'yesno' ? answer(s, false) : q.kind === 'mode' ? answer(s, [q.options.findIndex(o => /Odd/.test(o.label))]) : answerDefault(s);
+  }
+  assert.deepEqual(['Grizzly Bears', 'Hill Giant', 'Craw Wurm'].map(n => s.objs[find(s, n)].zone), ['battlefield', 'hand', 'battlefield'], 'odd power: Hill Giant (3)');
 });

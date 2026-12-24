@@ -54,6 +54,7 @@ const PROPS = {
   ...Object.fromEntries(['Warp', 'Blitz', 'Sneak', 'Bestow'].map(k => [k, (s, o) => o.alt === k])), // "Spell.Warp": cast for that alternative cost
   impending: (s, o) => !!o.impending, // 702.176a
   cmcEven: (s, o, c) => c.cmc % 2 === 0, cmcOdd: (s, o, c) => c.cmc % 2 === 1,
+  powerEven: (s, o, c) => c.p % 2 === 0, powerOdd: (s, o, c) => Math.abs(c.p % 2) === 1, // Zimone's Hypothesis
   equalPT: (s, o, c) => c.p != null && c.p === c.t, // "a creature with equal power and toughness" (Symmetry Matrix)
   hasAbility: (s, o, c, sa, arg) => (def(o.def)?.faces[o.face || 0]?.abilities || []).some(a => a.AB && (!/hasTapCost/.test(arg || '') || /(^| )T( |$)/.test(a.Cost || ''))), // "Activated.hasTapCost" (Magewright's Stone); shortcut: printed abilities only
   hasNonManaActivatedAbility: (s, o) => (def(o.def)?.faces[o.face || 0]?.abilities || []).some(a => a.AB && !/^Mana/.test(a.AB)), // Ravager Wurm; shortcut: printed abilities only, like hasManaAbility
