@@ -1477,6 +1477,7 @@ function payable(s, seat, parts, src, spell, skip = []) {
       case 'PutCardToLibFromBattlefield': if (!x.self || o?.zone !== 'battlefield') return false; break; // "put this on the bottom of its owner's library" (Timestream Navigator)
       case 'ExileCtrlOrGrave': case 'ExileFromStack': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
       case 'ExileAnyGrave': case 'ExiledMoveToGrave': if (costChoices(s, seat, x, me).length < num(x.n)) return false; break;
+      case 'ExileSameGrave': if (!sameGraves(s, costChoices(s, seat, x, me), num(x.n)).length) return false; break;
       case 'Discard': if (x.self ? !o || o.zone !== 'hand' : costChoices(s, seat, x, me).filter(id => id !== spell).length < (x.valid === 'Hand' ? 0 : num(x.n))) return false; break;
       case 'Blight': if (!costChoices(s, seat, x, me).length) return false; break;
       case 'GainLife': if (!s.players.some(q => q.seat !== seat && !q.lost)) return false; break;
@@ -1539,7 +1540,7 @@ function costChoices(s, seat, x, src) {
   if (x.kind === 'ExileFromGrave' || x.kind === 'PutCardToLibFromGrave') return s.players[seat].graveyard.filter(id => id !== src && valid(s, id, v, sa));
   if (x.kind === 'ExileFromStack') return s.stack.filter(id => !s.objs[id].ability && s.objs[id].ctrl === seat && valid(s, id, v, { ...sa, src: x.host ?? src })); // a spell (not an ability); Card.Self: the resolving spell (Dragon's Approach)
   if (x.kind === 'ExileCtrlOrGrave') return [...s.battlefield.filter(id => s.objs[id].ctrl === seat), ...s.players[seat].graveyard].filter(id => id !== src && valid(s, id, v, sa)); // 702.167b: a permanent of that type or such a card
-  if (x.kind === 'ExileAnyGrave') return s.players.flatMap(pl => pl.graveyard).filter(id => valid(s, id, v, sa)); // "exile it" (Academy Rector): from any graveyard
+  if (x.kind === 'ExileAnyGrave' || x.kind === 'ExileSameGrave') return s.players.flatMap(pl => pl.graveyard).filter(id => valid(s, id, v, sa)); // "exile it" (Academy Rector): from any graveyard
   if (x.kind === 'ExiledMoveToGrave') return s.exile.filter(id => valid(s, id, v, sa)); // "put a card an opponent owns from exile into that player's graveyard"
   return s.battlefield.filter(id => s.objs[id].ctrl === seat && valid(s, id, v, sa) && (x.kind !== 'Sac' || canSacrifice(s, id)));
 }
@@ -1645,7 +1646,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = 
         if (part.kind === 'Crew') s.events.push({ type: 'Crewed', vehicle: src, crew: pick });
         break;
       }
-      case 'Sac': case 'Exile': case 'Return': case 'Discard': case 'tapXType': case 'untapYType': case 'ExileFromHand': case 'Reveal': case 'ExileFromGrave': case 'ExileAnyGrave': case 'ExiledMoveToGrave': case 'ExileCtrlOrGrave': case 'PutCardToLibFromBattlefield': case 'PutCardToLibFromGrave': case 'PutCardToLibFromHand': case 'ExileFromStack': {
+      case 'Sac': case 'Exile': case 'Return': case 'Discard': case 'tapXType': case 'untapYType': case 'ExileFromHand': case 'Reveal': case 'ExileFromGrave': case 'ExileAnyGrave': case 'ExileSameGrave': case 'ExiledMoveToGrave': case 'ExileCtrlOrGrave': case 'PutCardToLibFromBattlefield': case 'PutCardToLibFromGrave': case 'PutCardToLibFromHand': case 'ExileFromStack': {
         let ids;
         if (part.self) ids = [o.id];
         else if (part.valid === 'Hand') ids = [...s.players[seat].hand];
@@ -1655,12 +1656,16 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = 
             const greedy = [...opts].sort((a, b) => ch(s, s.objs[b]).cmc - ch(s, s.objs[a]).cmc).reduce((acc, id) => (ok(acc) ? acc : [...acc, id]), []);
             ids = ask(s, { seat, kind: 'choose', prompt: `${label}: ${COST_WORD[part.kind]} (${part.desc || part.valid})`, options: opts, min: 1, max: opts.length, default: ok(greedy) ? greedy : opts.slice(0, 1),
               validate: v => (ok(v) ? null : `Zusammen Manawert ${tot[1]} ${goal}`) });
+          } else if (part.kind === 'ExileSameGrave') { // "exile two creature cards from a single graveyard" (Night Soil): an opponent's first by default
+            const graves = sameGraves(s, opts, n), from = graves.find(g => g !== seat) ?? graves[0];
+            ids = ask(s, { seat, kind: 'choose', prompt: `${label}: ${COST_WORD[part.kind]} (${part.desc || part.valid})`, options: opts, min: n, max: n, default: opts.filter(id => s.objs[id].owner === from).slice(0, n),
+              validate: v => (new Set(v.map(id => s.objs[id].owner)).size > 1 ? 'Alle aus demselben Friedhof' : null) });
           } else ids = ask(s, { seat, kind: 'choose', prompt: `${label}: ${COST_WORD[part.kind]} (${part.desc || part.valid})`, options: opts, min: n, max: n, default: cheapest(s, one ?? opts, n),
             ...(one && { validate: v => (distinctNames(s, part, v).length < v.length ? 'Die Karten brauchen verschiedene Namen' : null) }) });
         }
         for (const id of ids) {
           if (part.kind === 'Sac') { sacrifice(s, id); if (sa) (sa.sacrificed ||= []).push(id); } // old id stays readable via LKI
-          else if (part.kind === 'Exile' || part.kind === 'ExileFromHand' || part.kind === 'ExileFromGrave' || part.kind === 'ExileAnyGrave' || part.kind === 'ExileCtrlOrGrave' || part.kind === 'ExileFromStack') { move(s, id, 'exile', { craft }); if (sa) (sa.exiled ||= []).push(id); } // "the exiled creature's mana value" (Food Chain), via LKI
+          else if (part.kind === 'Exile' || part.kind === 'ExileFromHand' || part.kind === 'ExileFromGrave' || part.kind === 'ExileAnyGrave' || part.kind === 'ExileSameGrave' || part.kind === 'ExileCtrlOrGrave' || part.kind === 'ExileFromStack') { move(s, id, 'exile', { craft }); if (sa) (sa.exiled ||= []).push(id); } // "the exiled creature's mana value" (Food Chain), via LKI
           else if (part.kind === 'ExiledMoveToGrave') move(s, id, 'graveyard');
           else if (part.pos) move(s, id, 'library', { pos: part.pos }); // "put a card from your hand on top of your library" (PutCardToLib…)
           else if (part.kind === 'Reveal') { log(s, `${s.players[seat].name} deckt ${ch(s, s.objs[id]).name} auf`); if (sa) (sa.revealed ||= []).push(id); } // "the revealed card's power" (Titan's Presence)
@@ -1692,7 +1697,9 @@ const crewDefault = (s, kind, opts, n) => {
   for (const id of [...opts].sort((a, b) => crewPower(s, kind, [a]) - crewPower(s, kind, [b])).reverse()) { if (crewPower(s, kind, pick) >= n) break; pick.push(id); }
   return pick;
 };
-const COST_WORD = { PayLife: 'Leben', PayEnergy: 'Energie', ExileFromStack: 'vom Stapel verbannen', PutCardToLibFromBattlefield: 'unter die Bibliothek legen', PutCardToLibFromGrave: 'aus dem Friedhof unter die Bibliothek', PutCardToLibFromHand: 'aus der Hand auf die Bibliothek', ExileCtrlOrGrave: 'als Material ins Exil', untapYType: 'enttappen', ExileFromGrave: 'aus dem Friedhof ins Exil', ExileAnyGrave: 'aus einem Friedhof ins Exil', ExiledMoveToGrave: 'aus dem Exil in den Friedhof', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken', Mill: 'millen' };
+/** Seats whose graveyard holds at least n of these cards. */
+const sameGraves = (s, ids, n) => s.players.map((_, i) => i).filter(i => ids.filter(id => s.objs[id].owner === i).length >= n);
+const COST_WORD = { PayLife: 'Leben', PayEnergy: 'Energie', ExileFromStack: 'vom Stapel verbannen', PutCardToLibFromBattlefield: 'unter die Bibliothek legen', PutCardToLibFromGrave: 'aus dem Friedhof unter die Bibliothek', PutCardToLibFromHand: 'aus der Hand auf die Bibliothek', ExileCtrlOrGrave: 'als Material ins Exil', untapYType: 'enttappen', ExileFromGrave: 'aus dem Friedhof ins Exil', ExileAnyGrave: 'aus einem Friedhof ins Exil', ExileSameGrave: 'aus demselben Friedhof ins Exil', ExiledMoveToGrave: 'aus dem Exil in den Friedhof', Sac: 'opfern', Exile: 'ins Exil', Return: 'auf die Hand', Discard: 'abwerfen', tapXType: 'tappen', ExileFromHand: 'aus der Hand ins Exil', Reveal: 'aufdecken', Mill: 'millen' };
 
 /** Tap sources (automatic plan, or the player's choice in the payment dialog) and pay `cost` from the pool. */
 function payMana(s, seat, cost, except, label, ctx) {

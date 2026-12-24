@@ -12567,3 +12567,17 @@ test('ChangeZone WithTotalCardTypes$ (Winter, Cynical Opportunist): exile cards 
   const back = s.battlefield.find(id => s.objs[id].counters?.FINALITY);
   assert.ok(back != null, 'a permanent card returned with a finality counter');
 });
+
+test('cost ExileSameGrave<2/Creature> (Night Soil): two creature cards from a single graveyard', () => {
+  let s = table([{ battlefield: ['Night Soil', 'Forest'], graveyard: ['Grizzly Bears'] }, { graveyard: ['Hill Giant'] }, { graveyard: ['Craw Wurm', 'Llanowar Elves'] }], { step: 'main1' });
+  const ab = () => legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Night Soil'));
+  assert.ok(ab(), 'one graveyard has two');
+  const t = act(s, 0, ab());
+  assert.throws(() => answer(t, [find(t, 'Grizzly Bears', 'graveyard'), find(t, 'Hill Giant', 'graveyard')]), /demselben Friedhof/);
+  s = answerDefault(t);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[2].graveyard.length, 0);
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Saproling'));
+  s = table([{ battlefield: ['Night Soil', 'Forest'], graveyard: ['Grizzly Bears'] }, { graveyard: ['Hill Giant'] }], { step: 'main1' });
+  assert.ok(!ab(), 'no graveyard with two creature cards');
+});
