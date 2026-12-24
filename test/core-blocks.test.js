@@ -12878,3 +12878,17 @@ test('defined Returned, valid hasANonBasicLandType (Wonderscape Sage): draw, the
   assert.equal(go('Desert'), 3, 'Shock, Desert and the drawn card');
   assert.equal(go('Forest'), 2, 'a basic land type only: discard one');
 });
+
+test('count Valid$PlaneswalkerType (Tam, the Possibility): proliferate once per planeswalker type among your planeswalkers', () => {
+  let s = table([{ battlefield: ['Tam, the Possibility', 'Jace Beleren', 'Chandra, Fire Artisan', 'Plains', 'Island', 'Swamp', 'Mountain', 'Forest'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Tam, the Possibility')].since = -1;
+  const j = find(s, 'Jace Beleren');
+  s.objs[j].counters = { LOYALTY: 1 };
+  s.objs[find(s, 'Chandra, Fire Artisan')].counters = { LOYALTY: 4 };
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Tam, the Possibility')));
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.kind === 'choose' && q.options.includes(j) ? answer(s, [j]) : answerDefault(s);
+  }
+  assert.equal(s.objs[j].counters.LOYALTY, 1 + 2, 'Jace and Chandra: two types (Tam is a creature)');
+});

@@ -698,13 +698,14 @@ const listFn = (s, ids, fn) => {
   if (fn === 'DifferentCardPower') return new Set(cs.map(c => c.p ?? 0)).size;
   if (fn === 'DifferentCardManaCost') return new Set(cs.map(c => c.cmc)).size;
   if (fn === 'CardTypes') return new Set(cs.flatMap(c => c.types)).size; // "card types among …"
+  if (fn === 'PlaneswalkerType') return new Set(cs.filter(c => c.types.includes('Planeswalker')).flatMap(c => c.subtypes)).size; // 205.3j: a planeswalker's subtypes are planeswalker types (Tam)
   if (fn === 'CardTypesPermanent') return new Set(cs.flatMap(c => c.types).filter(t => ['Artifact', 'Battle', 'Creature', 'Enchantment', 'Land', 'Planeswalker'].includes(t))).size; // 110.4: "permanent types among cards in your graveyard" (Korvold, Gleeful Glutton)
   if (fn === 'Colors') return new Set(cs.flatMap(c => c.colors)).size; // "the number of colors among permanents you control"
   if (fn === 'CreatureType') return cs.some(c => c.keywords.includes('Changeling')) ? creatureTypes().length : new Set(cs.flatMap(c => c.subtypes).filter(isCreatureType)).size; // "creature types among creatures you control" (702.73a changeling: all)
   if (fn.startsWith('CardCounters.')) { const k = fn.slice(13); return ids.reduce((n, id) => n + Object.entries(obj(s, id).counters || {}).filter(([t]) => k === 'ALL' || t === k).reduce((a, [, v]) => a + v, 0), 0); } // "counters on permanents you control"
   throw new Error(`Count$Valid …$${fn} nicht unterstützt`);
 };
-const VALID_FNS = ['CardPower', 'CardToughness', 'CardManaCost', 'GreatestCardPower', 'LeastCardPower', 'GreatestCardToughness', 'GreatestCardManaCost', 'DifferentCardNames', 'DifferentCardPower', 'DifferentCardManaCost', 'CardTypes', 'Colors', 'CardTypesPermanent', 'CreatureType'];
+const VALID_FNS = ['PlaneswalkerType', 'CardPower', 'CardToughness', 'CardManaCost', 'GreatestCardPower', 'LeastCardPower', 'GreatestCardToughness', 'GreatestCardManaCost', 'DifferentCardNames', 'DifferentCardPower', 'DifferentCardManaCost', 'CardTypes', 'Colors', 'CardTypesPermanent', 'CreatureType'];
 
 /** Amount: integer literal, SVar name (Count$…, Targeted$CardPower …) with /Plus.N style operations. */
 export function amount(s, sa, v) {
