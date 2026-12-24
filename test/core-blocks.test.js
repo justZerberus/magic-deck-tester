@@ -13801,3 +13801,12 @@ test('replacement RemoveCounter Result$/IsDamage$ (Deification): damage that wou
   dealDamage(s, hg, jace, 1);
   assert.equal(s.objs[jace].counters.LOYALTY, 0, 'no creature: no replacement');
 });
+
+test('cost FlipCoin (Karplusan Minotaur): cumulative upkeep flips a coin per age counter; won or lost, a damage trigger', () => {
+  let s = table([{ battlefield: ['Karplusan Minotaur'] }, {}], { active: 1, step: 'main1' });
+  for (let i = 0; i < 40 && !(s.turn.active === 0 && s.turn.step === 'draw'); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  const k = find(s, 'Karplusan Minotaur');
+  assert.equal(s.objs[k]?.zone, 'battlefield', 'paid, not sacrificed');
+  assert.equal(s.objs[k].counters.AGE, 1);
+  assert.equal(s.players[1].life + s.players[0].life + (s.objs[k].damage || 0), 79, 'one coin flipped, one damage dealt');
+});

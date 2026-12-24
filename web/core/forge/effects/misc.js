@@ -679,7 +679,8 @@ effect('RollDice', ['ETB', 'Sides', 'Amount', 'Modifier', 'ResultSubAbilities', 
 });
 
 /** 705: flip coins. Calling heads or tails is no real choice (either call wins half the time), so the engine draws win or loss directly (705.2). */
-effect('FlipCoin', ['Flipper', 'Defined', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'FlipUntilYouLose', 'RememberWinner', 'RememberLoser', 'RememberNumber', 'RememberResult', 'ForEachPlayer'], function flipCoin(s, sa, p) {
+effect('FlipCoin', ['Flipper', 'Defined', 'NoCall', 'Amount', 'WinSubAbility', 'LoseSubAbility', 'HeadsSubAbility', 'TailsSubAbility', 'FlipUntilYouLose', 'RememberWinner', 'RememberLoser', 'RememberNumber', 'RememberResult', 'ForEachPlayer'], flipCoin);
+export function flipCoin(s, sa, p) {
   if (p.ForEachPlayer) { // "flip a coin for each opponent you have … 3 damage to that opponent" (Mutalith Vortex Beast): one flip each, that player remembered
     const had = sa.remembered;
     try { for (const r of defined(s, sa, p.ForEachPlayer).filter(isPlayerRef)) { sa.remembered = [r]; flipCoin(s, sa, { ...p, ForEachPlayer: undefined }); } } finally { sa.remembered = had; }
@@ -711,7 +712,7 @@ effect('FlipCoin', ['Flipper', 'Defined', 'NoCall', 'Amount', 'WinSubAbility', '
     if (wins) { if (p.RememberWinner) sa.remembered.push(playerRef(seat)); runWith(s, sa, p.WinSubAbility, 'Wins', wins); }
     if (losses) { if (p.RememberLoser) sa.remembered.push(playerRef(seat)); runWith(s, sa, p.LoseSubAbility, 'Losses', losses); }
   }
-});
+}
 
 /** 701.47a amass [type] N: with no Army, create a 0/0 black [type] Army token first; then N +1/+1 counters on an Army you control, which becomes a [type] too. */
 // 701.53a: create an Incubator token with N +1/+1 counters (111.10i); shortcut: the counters are put on right after it enters
