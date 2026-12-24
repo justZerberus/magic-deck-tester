@@ -752,6 +752,9 @@ support('static:CantPayLife', ...['ValidPlayer', 'ValidCause', 'ForCost'].map(p 
 // ValidCause$ with ForCost$ False: only the spell or ability that is resolving; shortcut: a cost paid while it resolves counts as caused by it
 const causedBy = (s, st, sa) => !st.ValidCause || (s.cause != null && !!s.objs[s.cause] && valid(s, s.cause, st.ValidCause, sa));
 zoneHooks.cantSacrifice = (s, id) => readOnly(s, () => activeStatics(s, 'CantSacrifice').some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa) && causedBy(s, st, sa)));
+/** "spells and abilities your opponents control can't cause you to discard cards" (Tamiyo, Collector of Tales); costs aren't effects (ForCost$ False). */
+zoneHooks.cantDiscard = (s, seat) => readOnly(s, () => activeStatics(s, 'CantDiscard').some(({ st, sa }) => (!st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa)) && causedBy(s, st, sa)));
+support('static:CantDiscard', 'static:CantDiscard.ValidPlayer', 'static:CantDiscard.ValidCause', 'static:CantDiscard.ForCost');
 zoneHooks.cantExile = (s, id) => readOnly(s, () => activeStatics(s, 'CantExile').some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa) && causedBy(s, st, sa)));
 support(...['CantSacrifice', 'CantExile'].flatMap(m => ['ValidCause', 'ForCost'].map(p => `static:${m}.${p}`)), 'static:CantExile', 'static:CantExile.ValidCard', 'static:CantExile.Secondary');
 support('static:CantSacrifice', 'static:CantSacrifice.ValidCard', 'static:CantSacrifice.ActiveZones', 'static:Continuous.Phases', 'static:IgnoreLegendRule', 'static:IgnoreLegendRule.ValidCard'); // IgnoreLegendRule: read by the legend rule in sba.js

@@ -313,6 +313,7 @@ export function takeInitiative(s, seat) {
 
 export function discard(s, id, byEffect = true) { // 701.9; byEffect: not the cleanup discard or a cost ("if an effect causes you to discard", Library of Leng)
   const o = s.objs[id];
+  if (byEffect && zoneHooks.cantDiscard?.(s, o.owner)) return null; // shortcut: the cards are still chosen first, upgrade if a choice should be skipped
   s.discarding = { effect: byEffect, by: byEffect ? s.actor : null }; // by: who controls the spell or ability making them discard
   let n; const by = s.discarding.by;
   try { n = move(s, id, o.zone === 'hand' && hasKw(ch(s, o), 'Madness') ? 'exile' : 'graveyard'); } finally { delete s.discarding; } // 702.35a: discarded into exile; its trigger offers the cast

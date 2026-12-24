@@ -12284,3 +12284,16 @@ test('Count Valid$LeastCardPower, ChosenCard$Amount (Spry and Mighty): draw the 
   assert.equal(s.players[0].hand.length, 4, 'Craw Wurm 6 − Grizzly Bears 2');
   assert.deepEqual(['Grizzly Bears', 'Craw Wurm'].map(n => ch(s, s.objs[find(s, n)]).p), [6, 10]);
 });
+
+test('CantDiscard (Tamiyo, Collector of Tales): an opponent\u2019s spell can\u2019t make you discard; your own can', () => {
+  let s = table([{ battlefield: [...lands('Swamp', 3)], hand: ['Mind Rot'] }, { battlefield: ['Tamiyo, Collector of Tales'], hand: ['Island', 'Forest'] }], { step: 'main1' });
+  s.objs[find(s, 'Tamiyo, Collector of Tales')].counters = { LOYALTY: 2 };
+  s = act(s, 0, { type: 'cast', id: find(s, 'Mind Rot'), targets: ['p1'] });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].hand.length, 2);
+  s = table([{ battlefield: [...lands('Swamp', 3), 'Tamiyo, Collector of Tales'], hand: ['Mind Rot'] }, { hand: ['Island', 'Forest'] }], { step: 'main1' });
+  s.objs[find(s, 'Tamiyo, Collector of Tales')].counters = { LOYALTY: 2 };
+  s = act(s, 0, { type: 'cast', id: find(s, 'Mind Rot'), targets: ['p1'] });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[1].hand.length, 0, 'Tamiyo protects only its controller');
+});
