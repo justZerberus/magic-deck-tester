@@ -11256,3 +11256,12 @@ test('canProduceManaColor (106.7, Break the Ice): a land that could produce {C}'
   assert.equal(valid(s, find(s, 'Plains'), 'Land.canProduceManaColor Colorless', sa), false);
   assert.equal(valid(s, find(s, 'Plains'), 'Land.canProduceManaColor White', sa), true);
 });
+
+test('Blaze of Glory: DefendingPlayerCtrl before attacks, Pump CanBlockAny', () => {
+  let s = table([{ hand: ['Blaze of Glory'], battlefield: ['Plains', 'Grizzly Bears'] }, { battlefield: ['Wall of Stone'] }], { step: 'begincombat' });
+  const wall = find(s, 'Wall of Stone');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 10 && s.decision; i++) s = answerDefault(s);
+  for (let i = 0; i < 10 && s.stack.length; i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(ch(s, s.objs[wall]).extraBlocks, Infinity, 'the Wall, not my own Bears, was the target');
+});

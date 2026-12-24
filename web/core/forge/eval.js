@@ -33,6 +33,7 @@ const creatureTypesOf = c => (c.keywords.includes('Changeling') ? ['*'] : c.subt
 /** What is attached to o; an object that left the battlefield keeps what was attached as it last existed (LKI attachments). */
 const attachedOf = (s, o) => (o.attachments ? o.attachments.map(id => obj(s, id)).filter(Boolean) : s.battlefield.map(id => s.objs[id]).filter(a => a.attachedTo === o.id));
 const PROPS = {
+  DefendingPlayerCtrl: (s, o) => { const d = defenders(s, null); return d.length ? d.includes(o.ctrl) : o.ctrl !== s.turn.active; }, // shortcut: before attackers are declared, any opponent of the active player (Blaze of Glory, two-player wording)
   ExiledByYou: (s, o, c, sa) => o.zone === 'exile' && o.exiledBy === sa.ctrl, // Evelyn, the Covetous; Haldan, Avid Arcanist
   CanBeSacrificedBy: (s, o) => canSacrifice(s, o.id), // shortcut: who sacrifices is ignored, as no card stops only some players (Eumidian Wastewaker)
   NameNotEnchantingEnchantedPlayer: (s, o, c, sa) => { const p = defined(s, sa, 'EnchantedPlayer')[0]; return !s.battlefield.some(id => p != null && s.objs[id].attachedTo === p && view(s, s.objs[id]).name === c.name); }, // Curse of Misfortunes
