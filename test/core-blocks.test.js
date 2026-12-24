@@ -12090,3 +12090,16 @@ test('ManaConvert AffectedZone$ Exile (Abstruse Appropriation): cast the exiled 
   assert.equal(s.objs[find(s, 'Grizzly Bears')].zone, 'battlefield');
   assert.equal(s.objs[find(s, 'Grizzly Bears')].ctrl, 0);
 });
+
+test('ControlPlayer Combat$ (Secret of Bloodbending): you control the opponent only during their next combat phase', () => {
+  let s = table([{ hand: ['Secret of Bloodbending'], battlefield: lands('Island', 4) }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Secret of Bloodbending') });
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answer(s, s.decision.ask.kind === 'yesno' ? false : s.decision.ask.default) : pass(s);
+  s = toStep(s, 1, 'main1');
+  assert.equal(playerController(s, 1), 1, 'main phase: their own');
+  s = pass(pass(s));
+  assert.equal(s.turn.step, 'begincombat');
+  assert.equal(playerController(s, 1), 0, 'combat: yours');
+  s = toStep(s, 1, 'main2');
+  assert.equal(playerController(s, 1), 1);
+});

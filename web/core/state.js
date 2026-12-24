@@ -112,4 +112,7 @@ export const isCommander = (s, o) => !!(o.card && s.cards[o.card]?.commander);
 export const sick = (s, o) => o.since >= s.players[o.ctrl].lastTurn;
 
 /** 724.5: who makes the decisions of this player now (the one controlling them during their turn, else they themselves); app.js routes by it. */
-export const playerController = (s, seat) => (s.turn?.controller != null && s.turn.active === seat && !s.players[s.turn.controller]?.lost ? s.turn.controller : seat);
+export const playerController = (s, seat) => {
+  const t = s.turn, by = t?.controller ?? (t?.combatController != null && STEPS.indexOf(t.step) >= 4 && STEPS.indexOf(t.step) <= 9 ? t.combatController : null); // "during their next combat phase" (Secret of Bloodbending); shortcut: every combat phase of that turn
+  return by != null && t.active === seat && !s.players[by]?.lost ? by : seat;
+};

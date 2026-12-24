@@ -441,8 +441,8 @@ export function Board({ v, send, onExit, onRestart, bots }) {
       ${me && html`<span class="life">❤ ${me.life}${me.poison ? ` ☠${me.poison}` : ''}${playerCounters(me)}${me.monarch ? html` <span title="Monarch">👑</span>` : ''}${me.ring ? html` <span title="Der Ring hat dich ${me.ring}× in Versuchung geführt">💍${me.ring}</span>` : ''}${quest(me)}</span>`}
     </header>
     ${last && html`<button class="ticker muted small" onClick=${() => setLog(true)}>${last}</button>`}
-    ${v.steering != null && html`<div class="ticker small">🎮 Du steuerst ${v.players[v.steering].name} in diesem Zug: Hand und alle Entscheidungen</div>`}
-    ${v.steeredBy != null && html`<div class="ticker small">🎮 ${v.players[v.steeredBy].name} steuert dich in diesem Zug</div>`}
+    ${v.steering != null && html`<div class="ticker small">🎮 Du steuerst ${v.players[v.steering].name}: Hand und alle Entscheidungen</div>`}
+    ${v.steeredBy != null && html`<div class="ticker small">🎮 ${v.players[v.steeredBy].name} steuert dich gerade</div>`}
     ${v.over && html`<div class=${cls('result', v.winner != null && v.winner === v.seat ? 'win' : 'lose')}>
       🏁 ${v.winner != null ? (v.winner === v.seat ? 'Du hast gewonnen!' : `${v.players[v.winner].name} gewinnt.`) : 'Spiel vorbei.'}
       ${onRestart && html`<button onClick=${onRestart}>Neues Spiel</button>`}</div>`}

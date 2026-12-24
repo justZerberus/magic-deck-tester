@@ -1142,7 +1142,7 @@ export function conditionsHold(s, sa, p) {
   if (p.ConditionPresent2 != null && !compare(s, sa, present(s, sa, p.ConditionPresent2, p.ConditionZone2, null), p.ConditionCompare2 ?? 'GE1')) return false; // "… and if it's saddled" (Switchgrass Grazer)
   if (p.ConditionOptionalPaid != null && !!obj(s, sa.src)?.optionalPaid !== (p.ConditionOptionalPaid === 'True')) return false;
   for (const k of FLAGS) if (p[k] === 'True' && !NAMED[k](s, sa)) return false;
-  if (p.Condition) {
+  if (p.Condition && !(p.Condition === 'OptionalCost' && p.ConditionOptionalPaid != null)) { // ConditionOptionalPaid$ False: "if it wasn't paid" (checked above)
     if (!NAMED[p.Condition]) throw new Error(`Bedingung ${p.Condition} nicht unterstützt`);
     if (!NAMED[p.Condition](s, sa)) return false;
   }

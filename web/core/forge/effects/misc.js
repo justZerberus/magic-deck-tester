@@ -1237,12 +1237,12 @@ effect('Assimilate', ['Defined'], (s, sa, p) => {
 });
 
 /** 724.1: "you control target player during that player's next turn"; 724.1a: a later effect on the same player replaces an earlier one. game.js beginTurn starts it. */
-effect('ControlPlayer', ['Controller'], (s, sa, p) => {
+effect('ControlPlayer', ['Controller', 'Combat', 'Defined'], (s, sa, p) => {
   const by = p.Controller ? defined(s, sa, p.Controller).filter(isPlayerRef).map(seatOf)[0] : sa.ctrl;
   if (by == null) return;
   for (const seat of affectedPlayers(s, sa, p)) {
-    s.controlNext = [...(s.controlNext || []).filter(c => c.seat !== seat), { seat, by }];
-    log(s, `${s.players[by].name} steuert ${s.players[seat].name} im nächsten Zug von ${s.players[seat].name}`);
+    s.controlNext = [...(s.controlNext || []).filter(c => c.seat !== seat), { seat, by, ...(p.Combat === 'True' && { combat: true }) }];
+    log(s, `${s.players[by].name} steuert ${s.players[seat].name} ${p.Combat === 'True' ? 'im nächsten Kampf' : 'im nächsten Zug'} von ${s.players[seat].name}`);
   }
 });
 support('api:GenericChoice.LockInText', 'static:Continuous.LockInText'); // text-changing effects (612) can't change it; there are none in this engine
