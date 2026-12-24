@@ -11248,3 +11248,11 @@ test('RepeatEach NextTurnForEachPlayer (Sphinx\u2019s Decree): opponents can\u20
   s = toStep(s, 2, 'main1');
   assert.equal(bolt(), true, 'after their turn');
 });
+
+test('canProduceManaColor (106.7, Break the Ice): a land that could produce {C}', () => {
+  const s = table([{ battlefield: ['Wastes', 'Plains'] }]);
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {}, chain: [] };
+  assert.equal(valid(s, find(s, 'Wastes'), 'Land.canProduceManaColor Colorless', sa), true);
+  assert.equal(valid(s, find(s, 'Plains'), 'Land.canProduceManaColor Colorless', sa), false);
+  assert.equal(valid(s, find(s, 'Plains'), 'Land.canProduceManaColor White', sa), true);
+});
