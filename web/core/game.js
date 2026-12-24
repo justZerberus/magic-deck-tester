@@ -830,6 +830,11 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
         so.modes.sort((a, b) => choices.indexOf(a) - choices.indexOf(b)); // 608.2c: in the order written
       }
       else if (root.CanRepeatModes === 'True' && !costly) so.modes = repeatModes(s, seat, 'Modus wählen', opts, n).map(i => choices[i]); // 700.2d
+      else if (root.Chooser === 'Opponent') { // "an opponent chooses one": you pick which opponent (shortcut: no costs per mode with it)
+        const opps = opponents(s, seat).map(playerRef), [who] = opps.length > 1 ? ask(s, { seat, kind: 'choose', prompt: 'Welcher Gegner wählt den Modus?', options: opps, min: 1, max: 1, default: opps.slice(0, 1) }) : opps;
+        so.choosingPlayer = seatOf(who);
+        so.modes = ask(s, { seat: so.choosingPlayer, kind: 'mode', prompt: `${face.name}: Modus wählen`, options: opts, min, max, default: fit }).map(i => choices[i]);
+      }
       else so.modes = ask(s, { seat, kind: 'mode', prompt: 'Modus wählen', options: opts.map(o => (modeCost(o.i) ? { ...o, label: `+${costLabel(modeCost(o.i))}: ${o.label}` } : o)), min, max, default: fit,
         ...(costly && { validate: v => (canPay(s, seat, total(v), src, so.id) ? null : 'Diese Modi sind nicht bezahlbar') }) }).map(i => choices[i]);
       if (costly) parts = total(so.modes.map(c => choices.indexOf(c)));

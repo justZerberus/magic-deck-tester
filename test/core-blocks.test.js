@@ -13319,3 +13319,18 @@ test('count CastTotalManaSpent Desert (Cataclysmic Prospecting): a tapped Treasu
   assert.equal(t.length, 1);
   assert.ok(s.objs[t[0]].tapped);
 });
+
+test('Charm Chooser$ Opponent, defined ChoosingPlayer (Fatal Lore): you pick an opponent, that player chooses the mode', () => {
+  let s = table([{ hand: ['Fatal Lore'], battlefield: lands('Swamp', 4), library: lands('Swamp', 5) }, { battlefield: ['Grizzly Bears'], library: lands('Forest', 5) }, { battlefield: ['Hill Giant'], library: lands('Forest', 5) }], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Fatal Lore') });
+  assert.equal(s.decision.seat, 0);
+  assert.match(s.decision.ask.prompt, /Welcher Gegner/);
+  s = answer(s, ['p2']);
+  assert.equal(s.decision.seat, 2, 'the chosen opponent chooses the mode');
+  s = answer(s, [1]);
+  assert.deepEqual(s.decision.ask.options, [find(s, 'Hill Giant')], 'only creatures the choosing player controls');
+  s = answer(s, [find(s, 'Hill Giant')]);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!s.battlefield.includes(find(s, 'Hill Giant', 'graveyard')));
+  assert.equal(s.players[2].hand.length, 3, 'that player draws up to three');
+});
