@@ -148,6 +148,7 @@ const PROPS = {
   ThisTurnCast: (s, o) => (thisTurn(s).cast || []).some(id => id === o.id || current(s, id) === o.id), // "cast this turn": the spell or the permanent it became (Planetarium: once each turn)
   copiedSpell: (s, o) => !!o.copy && o.card == null && !o.token, // a copy of a spell, not a card (707.10; The War Doctor: not counted when it is exiled)
   phasedOutOther: (s, o, c, sa) => o.zone === 'phased' && String(o.id) !== String(sa.src), // (The War Doctor)
+  phasedOutPermanent: (s, o) => o.zone === 'phased', // "permanents can't phase in" (The City on the Edge of Forever's Human, Disciple of Caelus Nin)
   token: (s, o) => !!o.token || (!!o.copy && o.card == null), // 108.2: a copy isn't a card either (Forge: "Instant.!token" = an instant card; Eye of the Storm)
   nonToken: (s, o) => !o.token && !(o.copy && o.card == null),
   tapped: (s, o) => !!o.tapped,

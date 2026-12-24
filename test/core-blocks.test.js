@@ -14287,3 +14287,13 @@ test('ValidSpell is checked for spells: Hamlet Glutton no longer costs {2} less 
   const s = table([{ hand: ['Hamlet Glutton'], battlefield: Array(5).fill('Forest') }, {}], { step: 'main1' });
   assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'));
 });
+
+test("Fuzz 184: phasedOutPermanent: The City on the Edge of Forever's Human keeps phased-out permanents out", () => {
+  let s = table([{ hand: ['The City on the Edge of Forever'], battlefield: [...lands('Plains', 3), ...lands('Swamp', 2), 'Grizzly Bears'], library: Array(5).fill('Island') }, { library: Array(5).fill('Island') }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = drain(s);
+  assert.equal(s.objs[gb].zone, 'phased');
+  while (!(s.turn.n === 3 && s.turn.step === 'upkeep')) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'attackers' ? answer(s, []) : answerDefault(s); }
+  assert.equal(s.objs[gb].zone, 'phased', "can't phase in");
+});
