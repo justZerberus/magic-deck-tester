@@ -763,7 +763,7 @@ export function expireEffects(s) {
   });
   for (const id of [...s.command]) {
     const o = s.objs[id];
-    if (o.effect && (dependencyGone(s, o) || (o.exileOnMoved && o.exileOnMoved.some(r => !(o.exileOnMovedFrom || ['battlefield']).includes(s.objs[r]?.zone))))) removeEffect(s, id); // ExileOnMoved$ Stack, Exile …
+    if (o.effect && (dependencyGone(s, o) || (o.exileOnMoved && o.exileOnMoved.some(r => !isPlayerRef(r) && !(o.exileOnMovedFrom || ['battlefield']).includes(s.objs[r]?.zone))))) removeEffect(s, id); // ExileOnMoved$ Stack, Exile …; a remembered player doesn't move (Martyrdom)
   }
 }
 support(...['StaticAbilities', 'Duration', 'ExileOnMoved'].map(p => `api:Effect.${p}`));

@@ -13913,3 +13913,13 @@ test('GainControlVariant ChangeController$ Random (Scrambleverse): each nonland 
   assert.ok(s.battlefield.filter(id => ch(s, s.objs[id]).types.includes('Land')).every(id => s.objs[id].ctrl === 0), 'lands stay');
   assert.ok(nonland.every(id => !s.objs[id].tapped));
 });
+
+test('Martyrdom: the creature gains "{0}: the next 1 damage to target … is dealt to this creature instead"', () => {
+  let s = table([{ hand: ['Martyrdom'], battlefield: ['Grizzly Bears', ...lands('Plains', 3)] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears');
+  s = resolve(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'))); // its only target
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === gb));
+  s = resolve(s.decision?.ask.options?.includes('p0') ? answer(s, ['p0']) : s);
+  dealDamage(s, find(s, 'Hill Giant'), 'p0', 3);
+  assert.deepEqual([s.players[0].life, s.objs[gb].damage], [38, 1]);
+});

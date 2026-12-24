@@ -32,7 +32,7 @@ function candidatesNow(s, o, event) {
   const g = granting(s), add = (src, self) => replacementsOf(s, src, event, g).forEach((r, i) => {
     if (r.Event !== event || src.shieldLeft === 0 || (!src.effect && /Card\.Self\b/.test(r.ValidCard || '') !== self)) return; // shieldLeft 0: a used-up shield (615.7), gone at end of turn
     if (!self && !src.effect && r.ActiveZones && !zoneOk(r.ActiveZones, 'battlefield')) return; // shortcut: replacements active outside the battlefield only for the card itself
-    out.push({ src, r, k: `${src.id}:${i}`, svars: r.grantSvars });
+    out.push({ src, r, k: `${src.id}:${i}`, svars: r.grantSvars ?? (src.effect ? src.svars : undefined) });
   });
   if (o) add(o, true);
   for (const id of [...s.battlefield, ...s.command.filter(id => s.objs[id].effect)]) if (id !== o?.id) add(s.objs[id], false);
