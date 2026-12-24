@@ -1,10 +1,10 @@
 // The rules engine: actions, priority (117), turn structure (500–514), casting (601), activating (602),
 // resolving (608). act() is the only way to change a game: (state, seat, action) -> new state.
 import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTurn, opponents, newObj, probe } from './state.js';
-import { def, forgeCost, cmcOf, colorsOf } from './db.js';
+import { def, forgeCost, cmcOf, colorsOf, creatureTypes } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, phaseOut, obj, merge, hooks as zoneHooks } from './zones.js';
-import { draw, mill, radiation, shuffleLibrary, loseLife, gainLife, dealDamage, playerRef, isPlayerRef, sacrifice, canSacrifice, discard, addCounters, removeCounters, attach, dayNight, setDayTime, tap, untap, venture } from './ops.js';
+import { draw, mill, radiation, shuffleLibrary, loseLife, gainLife, dealDamage, playerRef, isPlayerRef, sacrifice, canSacrifice, discard, addCounters, removeCounters, attach, dayNight, setDayTime, tap, untap, venture, seatOf } from './ops.js';
 import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
@@ -761,6 +761,17 @@ function chooseX(s, seat, so, face, parts, src) {
 }
 function announce(s, seat, so, face, parts, src = null, adjust = null) {
   const root = so.ab ? paramsOf(face, so.ab) : null;
+  if (root?.AnnounceType) { // 601.2b: "choose a creature type" / "an opponent" as it is cast or activated, before targets (Aphetto Dredging, Bargaining Table)
+    const cs = ((so.ability ? s.objs[so.src] : so).chosen ||= {});
+    if (root.AnnounceType === 'CreatureType') {
+      const opts = creatureTypes(), mine = s.players[seat].graveyard.flatMap(id => ch(s, s.objs[id]).types.includes('Creature') ? ch(s, s.objs[id]).subtypes : []);
+      const best = opts.reduce((b, t, i) => (mine.filter(x => x === t).length > mine.filter(x => x === opts[b]).length ? i : b), 0); // the most common type among your graveyard's creatures
+      cs.type = opts[ask(s, { seat, kind: 'mode', prompt: 'Kreaturtyp ansagen', options: opts.map((label, i) => ({ i, label })), min: 1, max: 1, default: [best] })[0]];
+    } else if (root.AnnounceType === 'Opponent') {
+      const opts = opponents(s, seat).map(playerRef), most = [...opts].sort((a, b) => s.players[seatOf(b)].hand.length - s.players[seatOf(a)].hand.length);
+      if (opts.length) cs.player = ask(s, { seat, kind: 'choose', prompt: 'Gegner ansagen', options: opts, min: 1, max: 1, default: most.slice(0, 1) })[0];
+    } else throw new Error(`AnnounceType$ ${root.AnnounceType} nicht unterstützt`);
+  }
   let asked = false; const askX = () => { if (!asked && hasX(parts)) so.x = chooseX(s, seat, so, face, parts, src); asked = true; };
   if (root?.Announce === 'X') askX(); // "Choose X": X is announced before the modes (601.2b)
   const altSt = !so.ability && /^S\d+$/.test(so.alt || '') ? face.statics[+so.alt.slice(1)] : null;
@@ -1397,7 +1408,7 @@ hooks.payOptional = (s, seat, costStr, src, what) => {
 
 support('static:NumLoyaltyAct', 'static:NumLoyaltyAct.ValidCard', 'static:NumLoyaltyAct.Twice', 'static:NumLoyaltyAct.Additional', 'static:NumLoyaltyAct.OnlySourceAbs'); // OnlySourceAbs: ValidCard names the source already (Comet)
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Optional', 'api:*.NonBasicSpell', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum', 'api:Charm.CanRepeatModes',
-  'api:*.ActivationAfterBlockers', // "cast only during combat after blockers are declared": ActivationPhases$ Declare Blockers-> already says it
+  'api:*.ActivationAfterBlockers', 'api:*.AnnounceType', // "cast only during combat after blockers are declared": ActivationPhases$ Declare Blockers-> already says it
   'api:*.SorcerySpeed', 'api:*.AlternateCost', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.GameActivationLimit', 'api:*.Forecast', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.OpponentTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 
 // ---------------------------------------------------------------------------------------------------------------

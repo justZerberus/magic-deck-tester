@@ -11464,3 +11464,20 @@ test('ChooseType ChooseType2 (Illusionary Terrain): basic lands of the first typ
   const m = find(s, 'Mountain');
   assert.deepEqual(ch(s, s.objs[m]).subtypes, ['Swamp'], 'the Mountain is a Swamp now');
 });
+
+test('AnnounceType (601.2b): Bargaining Table names an opponent, Aphetto Dredging a creature type before targets', () => {
+  let s = table([{ battlefield: ['Bargaining Table', 'Island', 'Island', 'Island'] }, { hand: ['Island', 'Island', 'Island'] }, { hand: ['Island'] }], { step: 'main1' });
+  s.objs[find(s, 'Bargaining Table')].since = -1;
+  const a = legalActions(s, 0).find(x => x.type === 'activate' && x.id === find(s, 'Bargaining Table'));
+  s = act(s, 0, a);
+  const seen = [];
+  for (let i = 0; i < 10 && s.decision; i++) { seen.push(s.decision.ask.prompt); s = answerDefault(s); }
+  assert.ok(seen.includes('Gegner ansagen'));
+  assert.equal(s.objs[find(s, 'Bargaining Table')].chosen.player, 'p1', 'the default: the opponent with most cards');
+  let t = table([{ hand: ['Aphetto Dredging'], battlefield: lands('Swamp', 4), graveyard: ['Grizzly Bears', 'Llanowar Elves', 'Elvish Visionary'] }, {}], { step: 'main1' });
+  t = act(t, 0, { type: 'cast', id: find(t, 'Aphetto Dredging') });
+  t = answerDefault(t); // the most common type: Elf
+  assert.deepEqual(t.decision.ask.options, [find(t, 'Llanowar Elves'), find(t, 'Elvish Visionary')], 'only the Elves are targets');
+  t = drain(answer(t, t.decision.ask.options));
+  assert.equal(t.players[0].hand.length, 2, 'both Elves came back');
+});
