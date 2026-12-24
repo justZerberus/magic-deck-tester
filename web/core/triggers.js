@@ -313,7 +313,7 @@ mode('CounterAddedOnce', ['ValidCard', 'CounterType', 'ValidSource', 'ValidPlaye
   ? { Card: [ev.card], Amount: ev.amount, Source: [playerRef(ev.by)] } : null)); // "whenever you put one or more counters"
 // "whenever you put one or more counters on a permanent or player"; shortcut: once per counter kind, Forge once for all kinds put at once (rare)
 mode('CounterPlayerAddedAll', ['ValidObject', 'ValidSource'], 'CounterAdded', (s, t, ev, ctx) => (v(s, ev.card, t.ValidObject, ctx) && v(s, playerRef(ev.by), t.ValidSource, ctx)
-  ? { Object: [ev.card], Amount: ev.amount, Source: [playerRef(ev.by)] } : null));
+  ? { Object: [ev.card], Amount: ev.amount, Source: [playerRef(ev.by)], CounterMap: { [ev.kind]: ev.amount } } : null)); // CounterMap: TriggeredCounterMap$ (Captain Marvel)
 mode('UnlockDoor', ['ValidPlayer', 'ValidCard', 'ThisDoor'], 'UnlockDoor', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && v(s, ev.card, t.ValidCard, ctx) && (t.ThisDoor !== 'True' || t.Door === ev.door) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null)); // 709.5h
 mode('FullyUnlock', ['ValidPlayer', 'ValidCard'], 'FullyUnlock', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card], Player: [playerRef(ev.player)] } : null)); // 709.5i
 mode('LandPlayed', ['ValidCard', 'ValidSA', 'Origin', 'ValidActivatingPlayer'], 'LandPlayed', (s, t, ev, ctx) => (inZones(t.Origin, ev.origin) && v(s, playerRef(ev.player), t.ValidActivatingPlayer, ctx) && v(s, ev.card, t.ValidCard, ctx) && v(s, ev.card, t.ValidSA?.replace(/^SpellAbility\b/, 'Card'), ctx) ? { Card: [ev.card] } : null));

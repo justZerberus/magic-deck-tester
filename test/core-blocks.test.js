@@ -13613,3 +13613,12 @@ test('count YourStartingLibrarySize (Whtz): the number of cards in the starting 
   const s = newGame({ players: [pl('A', 99), pl('B', 199)], seed: 1 });
   assert.deepEqual(s.players.map(p => amount(s, { ctrl: p.seat, svars: {} }, 'Count$YourStartingLibrarySize')), [100, 200]);
 });
+
+test('PutCounter TriggeredCounterMap$ (Captain Marvel, Apex Avenger): whenever you put counters on another non-Kree creature, it gets that many of each kind too', () => {
+  let s = table([{ hand: ['Battlegrowth'], battlefield: ['Captain Marvel, Apex Avenger', 'Grizzly Bears', 'Forest'] }, {}], { step: 'main1' });
+  const bears = find(s, 'Grizzly Bears'), cm = find(s, 'Captain Marvel, Apex Avenger');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  if (s.decision) s = answer(s, [bears]);
+  while (s.decision || s.stack.length) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  assert.deepEqual([s.objs[bears].counters?.P1P1, s.objs[cm].counters?.P1P1], [1, 1]);
+});

@@ -44,10 +44,14 @@ effect('TapOrUntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Turnabout:
   for (const id of ids) how ? untap(s, id) : tap(s, id);
 });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['PutOnDefined', 'OnlyNewKind', 'Mandatory', 'SharedKeywords', 'SharedKeywordsDefined', 'PutOnEachOther', 'RemovePhase', 'RandomType', 'UniqueType', 'Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
+effect('PutCounter', ['TriggeredCounterMap', 'CounterMapValues', 'PutOnDefined', 'OnlyNewKind', 'Mandatory', 'SharedKeywords', 'SharedKeywordsDefined', 'PutOnEachOther', 'RemovePhase', 'RandomType', 'UniqueType', 'Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
   if (p.SharedKeywords) { // "a flying counter if a card discarded this way has flying; the same is true for first strike, …" (Indominus Rex, 122.1b)
     const cards = defined(s, sa, p.SharedKeywordsDefined).map(r => obj(s, r)).filter(Boolean);
     for (const k of p.SharedKeywords.split(/\s*&\s*/).filter(k => cards.some(c => hasKw(ch(s, c), k)))) putCounter(s, sa, { ...p, SharedKeywords: undefined, CounterType: k });
+    return;
+  }
+  if (p.TriggeredCounterMap === 'True') { // "put that many of each of those kinds of counters" (Captain Marvel); CounterMapValues$: one of each (Aragorn)
+    for (const [kind, n] of Object.entries(sa.trig?.CounterMap || {})) putCounter(s, sa, { ...p, TriggeredCounterMap: undefined, CounterType: kind, CounterNum: p.CounterMapValues ?? String(n) });
     return;
   }
   if (p.ForColor === 'True') { // "for each color, put a +1/+1 counter on a Dragon you control of that color" (Call the Spirit Dragons): each color in turn is the chosen one
