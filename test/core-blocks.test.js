@@ -14790,3 +14790,13 @@ test('ChangeZone WithTotalPower: Moorland Rescuer returns creatures with total p
   assert.ok(find(s, 'Grizzly Bears', 'battlefield') && find(s, 'Llanowar Elves', 'battlefield'));
   assert.ok(find(s, 'Hill Giant', 'graveyard'));
 });
+
+test('Effect Execute$ (ignored as in Forge): Kumano Faces Kakkazan chapter II gives the next creature a +1/+1 counter', () => {
+  let s = table([{ hand: ['Grizzly Bears'], battlefield: ['Kumano Faces Kakkazan', 'Forest', 'Forest'] }, {}], { step: 'upkeep' });
+  s.objs[find(s, 'Kumano Faces Kakkazan')].counters = { LORE: 1 };
+  for (let i = 0; i < 20 && !(s.turn.step === 'main1' && !s.stack.length && !s.decision); i++) s = s.decision ? answerDefault(s) : pass(s);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].counters?.P1P1, 1);
+  assert.ok(!s.log.some(l => /Nicht automatisch/.test(l)));
+});
