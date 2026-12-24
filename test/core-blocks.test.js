@@ -14064,3 +14064,17 @@ test('Garth One-Eye: names a card not chosen before and casts a copy of it', () 
   [s, names] = use(s, 'Disenchant');
   assert.deepEqual(names.includes('Braingeyser'), false, 'not chosen again');
 });
+
+test('Magar of the Magic Strings: the face-down spell card deals combat damage, then you cast a copy of the card it was', () => {
+  let s = table([{ battlefield: ['Magar of the Magic Strings', ...lands('Mountain', 2), 'Swamp'], graveyard: ['Lightning Bolt'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Magar of the Magic Strings')));
+  s = drain(s.decision ? answer(s, [find(s, 'Lightning Bolt')]) : s);
+  const fd = s.battlefield.find(id => s.objs[id].hidden);
+  assert.ok(fd != null, 'a face-down 3/3');
+  assert.deepEqual([ch(s, s.objs[fd]).p, ch(s, s.objs[fd]).t], [3, 3]);
+  s.objs[fd].since = 0;
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: fd, target: 'p1' }]);
+  for (let i = 0; i < 30 && s.turn.step !== 'end' && s.players[1].life > 34; i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'choose' && d.options.includes('p1') ? answer(s, ['p1']) : d.kind === 'yesno' ? answer(s, true) : answerDefault(s); }
+  assert.equal(s.players[1].life, 34, '3 combat damage and a copied Bolt');
+});

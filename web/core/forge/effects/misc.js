@@ -39,7 +39,9 @@ effect('EndOfTurn', ['Defined', 'AtEOT'], (s, sa, p) => atEOT(s, sa, p.AtEOT, de
 effect('Animate', ['Defined', 'RememberAnimated', 'Optional', 'OptionQuestion', ...ANIMATE], (s, sa, p) => {
   const ids = affectedObjects(s, sa, p, 'Self');
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: (p.OptionQuestion || 'Ausführen?').replace('TARGETS', ids.map(id => ch(s, s.objs[id]).name).join(', ')), default: true })) return; // The Irencrag
-  animate(s, sa, p, ids); if (p.RememberAnimated) sa.remembered.push(...ids.filter(id => s.objs[id]?.zone === 'battlefield')); }); // Rise and Shine
+  animate(s, sa, p, ids);
+  if (p.RememberObjects) for (const id of ids) if (s.objs[id]) (s.objs[id].remembered ||= []).push(...defined(s, sa, p.RememberObjects)); // Forge AnimateEffect: the animated card remembers them (Magar: the card it was)
+  if (p.RememberAnimated) sa.remembered.push(...ids.filter(id => s.objs[id]?.zone === 'battlefield')); }); // Rise and Shine
 effect('AnimateAll', ['ValidCards', 'Defined', ...ANIMATE], (s, sa, p) => animate(s, sa, p, allValid(s, sa, p)));
 
 // --- Effect: an object in the command zone that carries static abilities (Forge "Effect") ----------------------------
@@ -918,7 +920,7 @@ function convWhile(s, id, conv, fn) {
   s.objs[id].manaConversion = conv;
   try { return fn(); } finally { if (s.objs[id]) delete s.objs[id].manaConversion; }
 }
-effect('Play', ['CopyFromChosenName', 'Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ForgetPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'ReplaceGraveyardValid', 'CopyCard', 'ShowCardToActivator', 'ForgetRemembered', 'ShowCards', 'AllowRepeats', 'WithTotalCMC', 'ManaConversion', 'PlayCost', 'PlayReduceCost'], (s, sa, p) => { // ShowCards$: the choice shows the options already // ShowCardToActivator$: the exiled card is visible anyway
+effect('Play', ['ZoneRegardless', 'CopyFromChosenName', 'Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ForgetPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'ReplaceGraveyardValid', 'CopyCard', 'ShowCardToActivator', 'ForgetRemembered', 'ShowCards', 'AllowRepeats', 'WithTotalCMC', 'ManaConversion', 'PlayCost', 'PlayReduceCost'], (s, sa, p) => { // ShowCards$: the choice shows the options already // ShowCardToActivator$: the exiled card is visible anyway
   const seat = playerOf(s, sa, p.Controller), free = p.WithoutManaCost === 'True', zones = (p.ValidZone || 'Hand').split(',').map(z => z.trim().toLowerCase()); // "from your graveyard and/or hand"
   if (p.CopyFromChosenName === 'True') { // "create a copy of the card with the chosen name. You may cast the copy" (Garth One-Eye): a new card copy in exile (707.12; 704.5e ends it if it isn't cast)
     const name = chosenOf(s, sa).name, d = name && def(key(name));
@@ -929,7 +931,9 @@ effect('Play', ['CopyFromChosenName', 'Valid', 'ValidSA', 'ValidZone', 'WithoutM
     hooks.castNow(s, seat, c.id, { free });
     return;
   }
-  const pool = p.Defined ? defined(s, sa, p.Defined).filter(r => typeof r === 'number') : p.ValidTgts ? sa.targets[sa.cur] || [] : zones.flatMap(zone => (zone === 'exile' ? s.exile : s.players.flatMap(pl => pl[zone] || [])));
+  const copies = p.ZoneRegardless === 'True' && p.CopyCard === 'True'; // "create a copy of the card with the noted name" (Magar): of the card as it last was, wherever it is now; made in exile (707.12)
+  const pool = copies ? defined(s, sa, p.Defined).filter(r => typeof r === 'number' && obj(s, r)).map(r => { const c = newObj(s, { card: null, def: obj(s, r).def, face: 0, owner: seat, ctrl: seat, zone: 'exile', copy: true }); s.exile.push(c.id); return c.id; })
+    : p.Defined ? defined(s, sa, p.Defined).filter(r => typeof r === 'number') : p.ValidTgts ? sa.targets[sa.cur] || [] : zones.flatMap(zone => (zone === 'exile' ? s.exile : s.players.flatMap(pl => pl[zone] || [])));
   const ok = pool.filter(id => s.objs[id] && (!p.Valid || valid(s, id, p.Valid, sa)) && (!p.ValidSA || valid(s, id, p.ValidSA.replace(/\bSpell\b/g, 'Card'), sa))
     && convWhile(s, id, p.ManaConversion, () => hooks.castNow(s, seat, id, { free, check: true, cost: p.PlayCost, reduce: p.PlayReduceCost ? amount(s, sa, p.PlayReduceCost) : 0 })));
   const cap = p.WithTotalCMC != null ? amount(s, sa, p.WithTotalCMC) : null, mv = ids => ids.reduce((a, id) => a + (ch(s, s.objs[id]).cmc || 0), 0);
@@ -939,7 +943,7 @@ effect('Play', ['CopyFromChosenName', 'Valid', 'ValidSA', 'ValidZone', 'WithoutM
   const pick = repeats ? Array.from({ length: n }, (_, i) => ask(s, { seat, kind: 'choose', prompt: `Kopie ${i + 1} von ${n} wirken${free ? ' (ohne Manakosten)' : ''}`, options: ok, min: p.Optional === 'True' ? 0 : 1, max: 1, default: ok.slice(0, 1), none: 'Nicht wirken' })).flat()
     : ask(s, { seat, kind: 'choose', prompt: `Karte wirken${free ? ' (ohne Manakosten)' : ''}${cap != null ? ` (zusammen Manawert ≤ ${cap})` : ''}`, options: ok, min: p.Optional === 'True' ? 0 : n, max: n, none: 'Nicht wirken',
       default: cap == null ? ok.slice(0, n) : ok.slice(0, n).reduce((out, id) => (mv([...out, id]) <= cap ? [...out, id] : out), []), validate: v => (cap != null && mv(v) > cap ? `Zusammen höchstens Manawert ${cap}` : null) }); // Invoke Calamity
-  for (const orig of pick) if (s.objs[orig] && (c => convWhile(s, c, p.ManaConversion, () => hooks.castNow(s, seat, c, { free, cost: p.PlayCost, reduce: p.PlayReduceCost ? amount(s, sa, p.PlayReduceCost) : 0, extra: { ...(p.Suspended === 'True' && { suspended: true }), ...(p.ReplaceGraveyard === 'Exile' && (!p.ReplaceGraveyardValid || valid(s, c, p.ReplaceGraveyardValid, sa)) && { exileInstead: true }) } })))(p.CopyCard === 'True' ? cardCopy(s, orig, seat) : orig)) { // the spell just cast
+  for (const orig of pick) if (s.objs[orig] && (c => convWhile(s, c, p.ManaConversion, () => hooks.castNow(s, seat, c, { free, cost: p.PlayCost, reduce: p.PlayReduceCost ? amount(s, sa, p.PlayReduceCost) : 0, extra: { ...(p.Suspended === 'True' && { suspended: true }), ...(p.ReplaceGraveyard === 'Exile' && (!p.ReplaceGraveyardValid || valid(s, c, p.ReplaceGraveyardValid, sa)) && { exileInstead: true }) } })))(p.CopyCard === 'True' && !copies ? cardCopy(s, orig, seat) : orig)) { // the spell just cast
     if (p.RememberPlayed) sa.remembered.push(s.stack.at(-1));
     if (p.ForgetRemembered) sa.remembered = []; // only once a card was played (Forge)
     if (p.ForgetPlayed) sa.remembered = sa.remembered.filter(r => r !== orig); // Commander Spock: a cast card isn't drawn or put onto the battlefield too
