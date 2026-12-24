@@ -12217,3 +12217,11 @@ test('DigMultiple ChangeLater$/ImprintRest$ (Green Sun\u2019s Twilight): a creat
   assert.equal(names(p.library.slice(0, 2)), 'Hill Giant,Plains');
   assert.equal(ch(s, s.objs[p.library.at(-1)]).name, 'Shock');
 });
+
+test('Green Sun\u2019s Twilight with X = 5: the chosen cards go onto the battlefield instead', () => {
+  let s = table([{ hand: ["Green Sun's Twilight"], battlefield: lands('Forest', 6), library: ['Grizzly Bears', 'Island', 'Shock', 'Hill Giant', 'Plains', 'Opt', 'Swamp'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, "Green Sun's Twilight"), x: 5 });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = !s.decision ? pass(s) : answer(s, /wohin/.test(s.decision.ask.prompt) ? [1] : s.decision.ask.default);
+  assert.ok(['Grizzly Bears', 'Island'].every(n => s.objs[find(s, n)].zone === 'battlefield'));
+  assert.equal(ch(s, s.objs[s.players[0].library[0]]).name, 'Swamp', 'the other four to the bottom');
+});
