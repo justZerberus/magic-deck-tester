@@ -11442,3 +11442,25 @@ test('TriggeredDefendingPlayer, ChosenColorSource, LastStateGraveyardWithFallbac
   assert.equal(valid(s, el, 'Card.ChosenColorSource', sa), false);
   assert.equal(amount(s, sa, 'Count$LastStateGraveyardWithFallback Card.namedAether_Burst/Plus.1'), 3, 'one plus two in all graveyards');
 });
+
+test('Condition$ Evolve (Evolving Adaptive): only a bigger creature adds an oil counter', () => {
+  let s = table([{ battlefield: ['Evolving Adaptive'], hand: ['Llanowar Elves', 'Craw Wurm'] }, {}], { step: 'main1' });
+  const ea = find(s, 'Evolving Adaptive'), oil = () => s.objs[ea].counters?.OIL || 0;
+  s.objs[ea].counters = { OIL: 1 }; const before = oil(); // it enters with one (placed here without entering)
+  move(s, find(s, 'Llanowar Elves'), 'battlefield'); s = drain(s);
+  assert.equal(oil(), before, 'the Elves are smaller');
+  move(s, find(s, 'Craw Wurm'), 'battlefield'); s = drain(s);
+  assert.equal(oil(), before + 1, 'the Wurm is bigger');
+});
+
+test('ChooseType ChooseType2 (Illusionary Terrain): basic lands of the first type become the second', () => {
+  let s = table([{ hand: ['Illusionary Terrain'], battlefield: ['Island', 'Island', 'Mountain'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Illusionary Terrain') });
+  const picks = ['Mountain', 'Swamp'];
+  for (let i = 0; i < 20 && (s.stack.length || s.decision); i++) {
+    if (s.decision?.ask.kind === 'mode' && picks.length) { const opts = s.decision.ask.options.map(o => o.label); s = answer(s, [opts.indexOf(picks.shift())]); }
+    else s = s.decision ? answerDefault(s) : passRound(s);
+  }
+  const m = find(s, 'Mountain');
+  assert.deepEqual(ch(s, s.objs[m]).subtypes, ['Swamp'], 'the Mountain is a Swamp now');
+});

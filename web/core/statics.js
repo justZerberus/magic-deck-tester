@@ -25,7 +25,7 @@ export function modOf(s, sa, p) {
   for (const k of ['AddPower', 'AddToughness', 'SetPower', 'SetToughness']) if (p[k] != null) m[k] = amount(s, sa, p[k]);
   for (const k of ['AddKeyword', 'RemoveKeyword', 'CantHaveKeyword']) if (p[k]) m[k] = p[k].split(/\s*&\s*/);
   if (p.AddHiddenKeyword) m.AddKeyword = [...(m.AddKeyword || []), ...p.AddHiddenKeyword.split(/\s*&\s*/).map(k => `HIDDEN ${k}`)]; // rules text without reminder
-  if (p.AddType) m.AddType = words(p.AddType).map(w => (w === 'ChosenType' ? chosenOf(s, sa).type : w)).filter(Boolean);
+  if (p.AddType) m.AddType = words(p.AddType).map(w => (w === 'ChosenType' ? chosenOf(s, sa).type : w === 'ChosenType2' ? chosenOf(s, sa).type2 : w)).filter(Boolean); // ChosenType2: the second choice (Illusionary Terrain)
   // 613.1f: granted abilities keep the svars of the card that grants them (their sub-abilities and X live there)
   for (const [k, prefix] of [['AddAbility', ''], ['AddTrigger', 'G:'], ['AddReplacementEffect', 'R:']]) if (p[k]) {
     m[k] = p[k].split(/\s*&\s*/).map(n => ({ key: prefix + n, params: svarParams(sa.svars?.[n] || ''), svars: sa.svars, src: sa.src })).filter(g => g.params);

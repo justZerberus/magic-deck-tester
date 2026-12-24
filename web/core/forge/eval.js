@@ -1041,6 +1041,7 @@ const zoneIds = (s, zone) => (zone === 'battlefield' ? s.battlefield : zone === 
 /** Number of objects in a Forge zone matching a Valid expression. */
 export const present = (s, sa, expr, zone = 'Battlefield', who = null) => readOnly(s, () => zoneIds(s, ZONES[zone] || 'battlefield').filter(id => (who == null || (s.objs[id].ctrl ?? s.objs[id].owner) === who) && valid(s, id, expr, sa)).length); // who: PresentPlayer$ You
 const NAMED = { // Forge Condition$ words (ability words)
+  Evolve: (s, sa) => (sa.trig?.Card || []).some(id => valid(s, id, 'Card.evolves', sa)), // "if that creature's power is greater than this creature's power …" (702.100a wording, Evolving Adaptive)
   PlayerTurn: (s, sa) => s.turn.active === sa.ctrl,
   Surge: (s, sa) => obj(s, sa.src)?.alt === 'Surge' || !!obj(s, sa.src)?.surged, // 702.117b "if its surge cost was paid"
   NotPlayerTurn: (s, sa) => s.turn.active !== sa.ctrl,

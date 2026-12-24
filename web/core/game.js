@@ -1397,6 +1397,7 @@ hooks.payOptional = (s, seat, costStr, src, what) => {
 
 support('static:NumLoyaltyAct', 'static:NumLoyaltyAct.ValidCard', 'static:NumLoyaltyAct.Twice', 'static:NumLoyaltyAct.Additional', 'static:NumLoyaltyAct.OnlySourceAbs'); // OnlySourceAbs: ValidCard names the source already (Comet)
 support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Optional', 'api:*.NonBasicSpell', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum', 'api:Charm.CanRepeatModes',
+  'api:*.ActivationAfterBlockers', // "cast only during combat after blockers are declared": ActivationPhases$ Declare Blockers-> already says it
   'api:*.SorcerySpeed', 'api:*.AlternateCost', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.GameActivationLimit', 'api:*.Forecast', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.OpponentTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 
 // ---------------------------------------------------------------------------------------------------------------
