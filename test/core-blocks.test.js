@@ -15047,3 +15047,24 @@ test('count TotalValue (Takeno: +1/+1 for each point of bushido), ChosenCard$Tot
   assert.deepEqual([tk.p, tk.t], [3, 3], 'not itself');
   assert.equal(amount(s, { ctrl: 0, src: null, svars: {}, remembered: [], targets: {}, chosen: { cards: [find(s, 'Takeno, Samurai General')] } }, 'ChosenCard$TotalValue Bushido'), 2);
 });
+
+test('count Freerunning.X.2 (Monastery Raid): X with the freerunning cost, else 2', () => {
+  const s = table([{ hand: ['Monastery Raid'] }, {}], { step: 'main1' });
+  const id = find(s, 'Monastery Raid'), sa = { ctrl: 0, src: id, svars: { X: 'Count$xPaid' }, remembered: [], targets: {} };
+  assert.equal(amount(s, sa, 'Count$Freerunning.X.2'), 2);
+  Object.assign(s.objs[id], { alt: 'Freerunning', x: 4 });
+  assert.equal(amount(s, sa, 'Count$Freerunning.X.2'), 4);
+});
+
+test('count TriggerRemembered$Valid (Seasoned Cryomancer): tap up to one creature per nonland card discarded', () => {
+  let s = table([{ hand: ['Seasoned Cryomancer', 'Lightning Bolt', 'Ornithopter'], battlefield: ['Island', 'Island', 'Island', 'Island'], library: ['Forest', 'Plains'] }, { battlefield: ['Grizzly Bears', 'Hill Giant', 'Ornithopter'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes('Cryomancer')));
+  let max = null;
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) {
+    const d = s.decision?.ask;
+    if (d?.kind === 'discard' || /bwerfen/.test(d?.prompt || '')) { s = answer(s, d.options.filter(id => ['Lightning Bolt', 'Ornithopter'].includes(ch(s, s.objs[id]).name)).slice(0, 2)); continue; }
+    if (d?.target) { max = d.max; s = answer(s, []); continue; }
+    s = d ? answerDefault(s) : pass(s);
+  }
+  assert.equal(max, 2);
+});
