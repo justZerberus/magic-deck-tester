@@ -12519,3 +12519,14 @@ test('PutCounter PutOnEachOther$ (Contractual Safeguard): a shield counter, then
   assert.equal(c('Craw Wurm').P1P1, 1, 'each other creature gets the chosen kind');
   assert.equal(c('Hill Giant').P1P1, 1, 'not the chosen creature itself');
 });
+
+test('ChangeZone Foretold$ (The Foretold Soldier): exiled face down after dealing damage, castable for its foretell cost next turn', () => {
+  let s = table([{ battlefield: ['The Foretold Soldier', ...lands('Forest', 2)] }, {}], { step: 'main1' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'The Foretold Soldier'), target: 'p1' }]);
+  for (let i = 0; i < 20 && s.turn.step !== 'main2'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  const id = s.exile.find(x => s.objs[x].foretold != null);
+  assert.ok(id != null && s.objs[id].hidden, 'foretold, face down');
+  for (let i = 0; i < 80 && !(s.turn.active === 0 && s.turn.n > 1 && s.turn.step === 'main1'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.id === id && a.alt === 'Foretell'));
+});
