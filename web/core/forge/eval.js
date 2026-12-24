@@ -476,6 +476,7 @@ export function valid(s, ref, expr, sa) {
       if (['Player', 'Opponent', 'You', 'Any'].includes(head) && playerMatch(s, seatOf(ref), sa, head, head === 'Any' ? [] : props)) return true;
       if (head === 'OppNonTriggeredTarget' && playerMatch(s, seatOf(ref), sa, 'Opponent', []) && !defined(s, sa, 'TriggeredTarget').includes(ref)) return true; // "each other opponent" (Kediss)
       if (head === 'NonChosenPlayer' && playerMatch(s, seatOf(ref), sa, 'Player', []) && chosenOf(s, sa).player !== ref) return true; // "choose two players": the second differs from the first (Sower of Discord)
+      if (head === 'Remembered' && !props.length && (sa.remembered || []).includes(ref)) return true; // ValidPlayers$ Remembered (Mob Verdict)
       continue;
     }
     if (['Player', 'Opponent', 'You', 'OppNonTriggeredTarget'].includes(head)) continue;

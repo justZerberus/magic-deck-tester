@@ -316,9 +316,10 @@ effect('Repeat', ['RepeatSubAbility', 'RepeatCheckSVar', 'RepeatSVarCompare', 'M
 });
 
 // LoseLifeMap$: the life each player pays or loses in the loop happens at once (Killing Wave). shortcut: paid one player after another, upgrade if a "whenever a player loses life" count must see one event
-effect('RepeatEach', ['RepeatSpellAbilities', 'LoseLifeMap', 'RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'ClearRemembered', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
+effect('RepeatEach', ['AmountFromVotes', 'RepeatSpellAbilities', 'LoseLifeMap', 'RepeatSubAbility', 'RepeatPlayers', 'RepeatCards', 'DefinedCards', 'Zone', 'ClearRememberedBeforeLoop', 'ClearRemembered', 'RepeatOptionalForEachPlayer', 'RepeatOptionalMessage',
   'DamageMap', 'ChangeZoneTable', 'StartingWith', 'ChooseOrder', 'UseImprinted', 'RepeatTargeted', 'RepeatTypesFrom', 'NextTurnForEachPlayer'], (s, sa, p) => {
   const sub = nodes(sa.face, p.RepeatSubAbility), run = ref => {
+    if (p.AmountFromVotes === 'True' && !sa.voting) { const old = sa.svars; sa.svars = { ...old, Votes: `Number$${sa.voteCounts?.[ref] || 0}` }; sa.voting = true; try { return run(ref); } finally { sa.svars = old; delete sa.voting; } } // "that many": the votes ref got
     const host = s.objs[sa.src];
     if (p.UseImprinted === 'True' && host && !isPlayerRef(ref)) { // each card in turn is "Imprinted" (Curse of the Swine: ImprintedController)
       const had = host.imprinted || [];
@@ -409,14 +410,17 @@ support('static:Continuous.AdditionalVote', 'static:Continuous.AdditionalOptiona
 support('static:FlipCoinDoubler', 'static:FlipCoinDoubler.ValidPlayer'); // Krark's Thumb: FlipCoin
 
 // 701.38a: each player votes, starting with you and proceeding in turn order (Will of the Council, Council's dilemma)
-effect('Vote', ['Secretly', 'Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility'], (s, sa, p) => {
-  const choices = p.Choices?.split(',').map(c => c.trim()), name = v => (choices ? paramsOf(sa.face, v)?.SpellDescription || v : ch(s, s.objs[v]).name);
-  const opts = choices ? choices.map((c, i) => ({ i, label: name(c) })) : s.battlefield.filter(id => valid(s, id, p.VoteCard, sa));
+effect('Vote', ['Secretly', 'Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'VoteCard', 'VoteMessage', 'VoteSubAbility', 'VoteTiedAbility', 'VotePlayer', 'RememberVotedObjects'], (s, sa, p) => {
+  const choices = p.Choices?.split(',').map(c => c.trim()), name = v => (choices ? paramsOf(sa.face, v)?.SpellDescription || v : isPlayerRef(v) ? s.players[seatOf(v)].name : ch(s, s.objs[v]).name);
+  const opts = choices ? choices.map((c, i) => ({ i, label: name(c) })) : p.VotePlayer ? living(s).map(playerRef) : s.battlefield.filter(id => valid(s, id, p.VoteCard, sa)); // VotePlayer$: "votes for a player" (Círdan), Other: "for another player" (Mob Verdict)
   if (!opts.length) return;
   const seats = affectedPlayers(s, sa, p), at = Math.max(0, seats.indexOf(sa.ctrl)), votes = [];
   for (const seat of [...seats.slice(at), ...seats.slice(0, at)]) for (let k = votesOf(s, seat); k > 0; k--) {
+    const mine = p.VotePlayer === 'Other' ? opts.filter(r => r !== playerRef(seat)) : opts;
+    if (!mine.length) continue;
     const v = choices ? choices[ask(s, { seat, kind: 'mode', prompt: 'Abstimmung: wofür stimmst du?', options: opts, min: 1, max: 1, default: [0] })[0]]
-      : ask(s, { seat, kind: 'choose', prompt: 'Abstimmung: für welche bleibende Karte stimmst du?', options: opts, min: 1, max: 1, default: opts.slice(0, 1) })[0];
+      : ask(s, { seat, kind: 'choose', prompt: p.VotePlayer ? 'Abstimmung: für welchen Spieler stimmst du?' : 'Abstimmung: für welche bleibende Karte stimmst du?', options: mine, min: 1, max: 1,
+        default: [p.VotePlayer ? mine.find(r => r !== playerRef(seat) && r !== playerRef(sa.ctrl)) ?? mine[0] : mine[0]] })[0];
     votes.push([seat, v]);
     if (p.Secretly !== 'True') log(s, `${s.players[seat].name} stimmt für ${name(v)}`); // shortcut: Secretly hides only the log line until all have voted
   }
@@ -424,6 +428,11 @@ effect('Vote', ['Secretly', 'Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'V
   const count = v => votes.filter(x => x[1] === v).length, voted = [...new Set(votes.map(x => x[1]))];
   const withRemembered = (refs, ab) => { sa.remembered.push(...refs); try { execute(s, sa, nodes(sa.face, ab)); } finally { for (const r of refs) sa.remembered.splice(sa.remembered.lastIndexOf(r), 1); } };
   if (p.EachVote === 'True') { for (const v of voted) for (const [seat] of votes.filter(x => x[1] === v)) withRemembered([playerRef(seat)], v); return; } // "for each money vote, … owned by the voter"
+  if (p.StoreVoteNum === 'True' && !choices) { // "for each vote a player received" (Mob Verdict): RepeatEach AmountFromVotes$ reads them
+    sa.voteCounts = Object.fromEntries(voted.map(v => [v, count(v)]));
+    if (p.RememberVotedObjects === 'True') sa.remembered.push(...voted.filter(v => !isPlayerRef(v))); // "each creature with one or more votes" (Trap the Trespassers)
+    return;
+  }
   if (p.StoreVoteNum === 'True') { // "for each wild vote": every choice resolves with its number of votes
     for (const c of choices) { const old = sa.svars; sa.svars = { ...old, VoteNum: `Number$${count(c)}` }; try { execute(s, sa, nodes(sa.face, c)); } finally { sa.svars = old; } }
     return;

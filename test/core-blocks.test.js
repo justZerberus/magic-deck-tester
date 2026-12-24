@@ -12122,3 +12122,12 @@ test('SetState RevealFirst/ValidNewFace (Hauntwoods Shrieker): reveal a face-dow
   s = drain(s);
   assert.ok(s.objs[shock].hidden, 'not a creature card: stays face down');
 });
+
+test('Vote VotePlayer$ Other, StoreVoteNum, RepeatEach AmountFromVotes (Mob Verdict): 2 damage per vote to that player and their creatures', () => {
+  let s = table([{ hand: ['Mob Verdict'], battlefield: lands('Mountain', 4) }, { battlefield: ['Colossal Dreadmaw'] }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Mob Verdict') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.match(s.log.join('\n'), /Stimmen aufgedeckt/);
+  assert.deepEqual([s.players[1].life, s.players[2].life], [36, 38], 'p1 two votes, p2 one');
+  assert.equal(s.objs[find(s, 'Colossal Dreadmaw')].damage, 4);
+});
