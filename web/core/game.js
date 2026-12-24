@@ -301,6 +301,7 @@ function beginTurn(s) {
   for (const id of s.battlefield) { delete s.objs[id].activated; delete s.objs[id].turnAb; delete s.objs[id].boasted; } // "only once each turn" (606.3, ActivationLimit$, 702.142a)
   if (t.n > 1 && s.players[prev]) Object.assign(s.players[prev], { attackedLast: [...new Set((t.record?.attacked || []).map(x => x[2]))], attackersLast: (t.record?.attacked || []).map(x => x[0]) }); // "players who attacked you during their last turn", "if it attacked during your last turn"
   t.lastMoved = t.record?.moved || []; // "if another creature entered the battlefield under your control last turn" (Ephara)
+  t.lastDamage = t.record?.damage || []; // "each opponent who was dealt noncombat damage last turn" (Command the Stage)
   t.record = { activated: [], resolved: {} };
   Object.assign(t, { added: [], queue: [], resume: null });
   t.lastSpells = s.players.map(p => p.spells || 0); // "spells cast last turn" (werewolves)

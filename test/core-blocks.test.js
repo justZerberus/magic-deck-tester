@@ -15003,3 +15003,14 @@ test('trigger Enlisted (702.154c): Guardian of New Benalia scries 2 when it enli
   assert.ok(s.log.some(l => /Hellsicht 2/.test(l)));
 });
 
+
+test('count SacrificedPermanentTypesThisTurn (Korvold), HasPropertywasDealtNonCombatDamageLastTurn (Command the Stage)', () => {
+  let s = table([{ battlefield: ['Ornithopter', 'Forest', 'Mountain'] }, {}, {}], { step: 'main1' });
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {} };
+  sacrifice(s, find(s, 'Ornithopter')); sacrifice(s, find(s, 'Forest'));
+  assert.equal(amount(s, sa, 'PlayerCountPropertyYou$SacrificedPermanentTypesThisTurn'), 3, 'artifact, creature, land');
+  dealDamage(s, find(s, 'Mountain'), 'p1', 2);
+  assert.equal(amount(s, sa, 'PlayerCountOpponents$HasPropertywasDealtNonCombatDamageLastTurn'), 0, 'this turn, not last');
+  for (let i = 0; i < 40 && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(amount(s, sa, 'PlayerCountOpponents$HasPropertywasDealtNonCombatDamageLastTurn'), 1);
+});
