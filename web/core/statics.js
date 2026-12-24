@@ -644,6 +644,9 @@ export const cantBeCast = (s, seat, id) => statics(s, 'CantBeCast', id).some(({ 
     return !st.NumLimitEachTurn || (thisTurn(s).cast || []).filter(c => obj(s, c)?.ctrl === seat).length >= +st.NumLimitEachTurn;
   } catch { return false; }
 });
+/** "Enchanted creature can't crew Vehicles" (Bound in Gold). */
+export const cantCrew = (s, id) => activeStatics(s, 'CantCrew').some(({ st, sa }) => { try { return !st.ValidCard || valid(s, id, st.ValidCard, sa); } catch { return false; } });
+support('static:CantCrew', 'static:CantCrew.ValidCard', ...['CantAttack', 'CantBlock', 'CantCrew'].map(m => `static:${m}.ValidSA`)); // ValidSA$: for CantBeActivated in the same static (Faith's Fetters)
 /** 602.5: "activated abilities of … can't be activated" (CantBeActivated); p: the ability's params. */
 export const cantActivate = (s, seat, id, p) => activeStatics(s, 'CantBeActivated').some(({ st, sa }) => {
   if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) return false;

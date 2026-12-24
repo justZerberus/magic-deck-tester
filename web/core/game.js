@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
 import { cantUntap, untapReplaced, cantTurnFaceUp, skipsStep, skipsExtraTurn, lostManaBecomes } from './replace.js';
-import { zoneConversions, tapPower, ignores, keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, costFloor, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, flashOnlyIf, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
+import { cantCrew, zoneConversions, tapPower, ignores, keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, costFloor, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, flashOnlyIf, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost, onlyFrom } from './mana.js';
@@ -1565,7 +1565,7 @@ function costChoices(s, seat, x, src) {
   if (x.kind === 'Blight') return s.battlefield.filter(id => s.objs[id].ctrl === seat && is(ch(s, s.objs[id]), 'Creature'));
   if (x.kind === 'untapYType') return s.battlefield.filter(id => id !== src && s.objs[id].tapped && valid(s, id, v, sa)); // "untap a tapped creature you control" (Halo Fountain)
   if (x.kind === 'tapXType') return s.battlefield.filter(id => s.objs[id].ctrl === seat && !s.objs[id].tapped && valid(s, id, v, sa));
-  if (x.kind === 'Crew' || x.kind === 'Saddle') return s.battlefield.filter(id => id !== src && s.objs[id].ctrl === seat && !s.objs[id].tapped && is(ch(s, s.objs[id]), 'Creature')); // summoning sick ones too (702.122c)
+  if (x.kind === 'Crew' || x.kind === 'Saddle') return s.battlefield.filter(id => id !== src && s.objs[id].ctrl === seat && !s.objs[id].tapped && is(ch(s, s.objs[id]), 'Creature') && !(x.kind === 'Crew' && cantCrew(s, id))); // summoning sick ones too (702.122c)
   if (x.kind === 'ExileFromGrave' || x.kind === 'PutCardToLibFromGrave') return s.players[seat].graveyard.filter(id => id !== src && valid(s, id, v, sa));
   if (x.kind === 'ExileFromStack') return s.stack.filter(id => !s.objs[id].ability && s.objs[id].ctrl === seat && valid(s, id, v, { ...sa, src: x.host ?? src })); // a spell (not an ability); Card.Self: the resolving spell (Dragon's Approach)
   if (x.kind === 'ExileCtrlOrGrave') return [...s.battlefield.filter(id => s.objs[id].ctrl === seat), ...s.players[seat].graveyard].filter(id => id !== src && valid(s, id, v, sa)); // 702.167b: a permanent of that type or such a card

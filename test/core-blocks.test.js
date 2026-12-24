@@ -13565,3 +13565,18 @@ test('cost RevealOrChoose (Monstrous Emergence, Dragon’s Fire): choose a creat
   s = resolve(s.decision?.ask.kind === 'yesno' ? answer(s, true) : s);
   assert.equal(s.objs[find(s, 'Craw Wurm')]?.zone ?? 'graveyard', 'graveyard', 'Shivan Dragon revealed: 5 damage kills the 6/4');
 });
+
+test('Bound in Gold (CantCrew, ValidSA$ in a combined static): the enchanted creature can’t crew; Faith’s Fetters keeps its mana abilities', () => {
+  let s = table([{ battlefield: ['Bound in Gold', 'Grizzly Bears', 'Smuggler\'s Copter'] }, {}], { step: 'main1' });
+  const crew = s => legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, "Smuggler's Copter"));
+  assert.ok(crew(s), 'the Bears crew');
+  s.objs[find(s, 'Bound in Gold')].attachedTo = find(s, 'Grizzly Bears');
+  assert.ok(!crew(s), 'bound: can’t crew');
+  s = table([{ battlefield: ["Faith's Fetters", 'Llanowar Elves', 'Prodigal Sorcerer'] }, {}], { step: 'main1' });
+  const ff = find(s, "Faith's Fetters"), elves = find(s, 'Llanowar Elves'), pinger = find(s, 'Prodigal Sorcerer');
+  s.objs[ff].attachedTo = pinger;
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === pinger), 'no ping');
+  assert.ok(cantAttack(s, pinger));
+  s.objs[ff].attachedTo = elves;
+  assert.ok(manaSources(s, 0).some(m => m.id === elves), 'mana abilities still work');
+});
