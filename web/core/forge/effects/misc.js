@@ -644,7 +644,7 @@ effect('WinsGame', ['Defined'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) if (!s.players[seat].lost && !zoneHooks.cantWin?.(s, seat)) for (const o of living(s)) if (o !== seat && !s.over && !zoneHooks.cantLose?.(s, o)) leave(s, o, `${s.players[seat].name} gewinnt das Spiel`);
 });
 
-effect('RevealHand', ['Defined', 'Look', 'RememberRevealed', 'ImprintRevealed'], (s, sa, p) => {
+effect('RevealHand', ['Defined', 'Look', 'RememberRevealed', 'ImprintRevealed', 'RememberRevealedPlayer'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     const hand = s.players[seat].hand;
     if (p.Look !== 'True') log(s, `${s.players[seat].name} zeigt: ${hand.map(id => ch(s, s.objs[id]).name).join(', ') || '(leer)'}`);
@@ -653,6 +653,7 @@ effect('RevealHand', ['Defined', 'Look', 'RememberRevealed', 'ImprintRevealed'],
       ask(s, { seat: sa.ctrl, kind: 'look', prompt: `Hand von ${s.players[seat].name}`, options: [...hand], default: true });
     }
     if (p.RememberRevealed) sa.remembered.push(...hand);
+    if (p.RememberRevealedPlayer) sa.remembered.push(playerRef(seat)); // "if they do" / "if you do" read who revealed (Kuroki, Liar's Pendulum)
     if (p.ImprintRevealed === 'True' && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(...hand);
   }
 });

@@ -14136,3 +14136,18 @@ test('Fuzz 182: a spree spell cast without paying its mana cost still needs a mo
   const t = table([{ hand: ['Metamorphic Blast'], battlefield: ['Island'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
   assert.equal(abilityHooks.castNow(t, 0, find(t, 'Metamorphic Blast'), { free: true, check: true }), true, '{1} for the first mode');
 });
+
+test("RememberRevealedPlayer: Liar's Pendulum draws when you reveal and the opponent guessed wrong", () => {
+  const run = (guess, reveal) => {
+    let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Liar\'s Pendulum', ...lands('Island', 2)], library: ['Island', 'Island'] }, {}], { step: 'main1' });
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, "Liar's Pendulum")));
+    for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+      const d = s.decision?.ask;
+      s = !d ? pass(s) : d.kind === 'name' ? answer(s, 'Lightning Bolt') : d.kind === 'mode' && s.decision.seat === 1 ? answer(s, [guess]) : d.kind === 'yesno' ? answer(s, reveal) : answerDefault(s);
+    }
+    return s.players[0].hand.length;
+  };
+  assert.equal(run(1, true), 2, 'guessed "not in hand", wrong, revealed: draw');
+  assert.equal(run(0, true), 1, 'guessed right: no card');
+  assert.equal(run(1, false), 1, 'not revealed: no card');
+});
