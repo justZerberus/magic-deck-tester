@@ -18,9 +18,10 @@ effect('Destroy', ['Defined', 'NoRegen', 'RememberDestroyed', 'Sacrifice', 'Reme
   remember(sa, p, out);
 });
 
-effect('DestroyAll', ['ValidCards', 'NoRegen', 'RememberDestroyed', 'Zone', 'Hidden'], (s, sa, p) => { // Zone$ Battlefield: the only zone permanents are destroyed in; Hidden$: an AI hint
+effect('DestroyAll', ['ValidCards', 'NoRegen', 'NoRegenValid', 'RememberDestroyed', 'Zone', 'Hidden'], (s, sa, p) => { // NoRegenValid$: "creatures destroyed this way can't be regenerated" (Catastrophe: land creatures) // Zone$ Battlefield: the only zone permanents are destroyed in; Hidden$: an AI hint
   const ids = allValid(s, sa, p); // 701.8: all at once
-  const out = ids.map(id => destroy(s, id, p.NoRegen === 'True', sa.ctrl)).filter(Boolean).map(o => o.id);
+  const noRegen = ids.filter(id => p.NoRegen === 'True' || (p.NoRegenValid && valid(s, id, p.NoRegenValid, sa)));
+  const out = ids.map(id => destroy(s, id, noRegen.includes(id), sa.ctrl)).filter(Boolean).map(o => o.id);
   remember(sa, p, out);
 });
 

@@ -13580,3 +13580,14 @@ test('Bound in Gold (CantCrew, ValidSA$ in a combined static): the enchanted cre
   s.objs[ff].attachedTo = elves;
   assert.ok(manaSources(s, 0).some(m => m.id === elves), 'mana abilities still work');
 });
+
+test('DestroyAll NoRegenValid$ (Catastrophe, destroy all lands): a land creature can’t be regenerated, other lands could', () => {
+  let s = table([{ hand: ['Catastrophe'], battlefield: ['Dryad Arbor', 'Forest', ...lands('Plains', 6)] }, {}], { step: 'main1' });
+  const arbor = find(s, 'Dryad Arbor'), forest = find(s, 'Forest');
+  s.objs[arbor].regen = 1; s.objs[forest].regen = 1;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  while (s.decision || s.stack.length) s = s.decision?.ask.options?.some(o => /Land/.test(o.label)) ? answer(s, [s.decision.ask.options.find(o => /Land/.test(o.label)).i]) : s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Dryad Arbor')].zone, 'graveyard');
+  assert.equal(s.objs[forest]?.zone, 'battlefield', 'the Forest regenerates');
+  assert.equal(s.players[0].graveyard.filter(id => ch(s, s.objs[id]).name === 'Plains').length, 6, 'all lands chosen');
+});
