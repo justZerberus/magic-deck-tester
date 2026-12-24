@@ -9,7 +9,7 @@ import { int } from './rng.js';
 import { sba, leave, getBlessing } from './sba.js';
 import { putOnStack, conditionHolds, triggersOf, tappedForMana, inPhases, crime } from './triggers.js';
 import { cantUntap, untapReplaced, cantTurnFaceUp, skipsStep, skipsExtraTurn, lostManaBecomes } from './replace.js';
-import { keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, costFloor, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
+import { ignores, keepsDamage, activationLimit, keptMana, playerKeywords, landLimit, maxHandSize, endEffects, expireEffects, forgetOnCast, costReduction, costFloor, relativeReduction, bestRelativeReduction, cantPlayLand, colorReduction, extraCosts, cantBeCast, castWithFlash, ownAltCosts, altCostUsable, mayPlay, mayPlayStatics, readOnly, activeStatics, equipAltCosts, cantActivate, controlLayer, playPermission, usePermission, permittedCost, untapsInOtherStep, tapSick, convertMana } from './statics.js';
 import { kwActivated, kwAltCosts, kickers, suspendOf, unmorphCost, exileActionOf } from './keywords.js';
 import { declareAttackers, declareBlockers, combatDamage, anyFirstStrike, enterAttacking } from './combat.js';
 import { manaSources, plan, maxX, withX, pay, manaAbilities, simulate, orderPlan, poolFor, settlePool, simpleCost } from './mana.js';
@@ -113,6 +113,7 @@ function doAction(s, seat, a) {
     case 'foretell': case 'plot': return exileAction(s, seat, a);
     case 'turnUp': return turnUp(s, seat, a);
     case 'unlock': return unlock(s, seat, a);
+    case 'ignore': return ignoreEffect(s, seat, a);
     default: throw new Illegal(`Unbekannte Aktion ${a.type}`);
   }
 }
@@ -1129,6 +1130,17 @@ function unlockable(s, seat, o) {
   if (!def(o.def)?.room || o.zone !== 'battlefield' || o.ctrl !== seat || o.face === 2 || !sorceryTime(s, seat)) return [];
   return [0, 1].filter(door => door !== o.face && canPay(s, seat, doorCost(s, o, door), null, o.id));
 }
+/** 116.2d: pay to ignore a static ability's effect until end of turn ("any player may pay {2} …", Leonin Arbiter): a special action. */
+const ignorable = (s, seat) => activeStatics(s, 'Continuous').filter(x => x.st.IgnoreEffectCost && x.st.Affected && valid(s, playerRef(seat), x.st.Affected, x.sa) && !ignores(s, seat, x)
+  && canPay(s, seat, parseCost(x.st.IgnoreEffectCost), null));
+function ignoreEffect(s, seat, a) {
+  const x = ignorable(s, seat).find(x => x.src.id === a.id);
+  if (!x) throw new Illegal('Dieser Effekt kann jetzt nicht ignoriert werden.');
+  payCost(s, seat, parseCost(x.st.IgnoreEffectCost), { src: null, x: 0, label: ch(s, x.src).name, sa: null });
+  s.ignoring = [...(s.ignoring || []).filter(i => i.turn === s.turn.n), { seat, src: a.id, turn: s.turn.n }];
+  log(s, `${s.players[seat].name} ignoriert ${ch(s, x.src).name} bis zum Ende des Zuges`);
+  s.turn.passes = 0;
+}
 function unlock(s, seat, a) {
   const o = s.objs[a.id];
   if (!o || !unlockable(s, seat, o).includes(a.door)) throw new Illegal('Diese Tür kann jetzt nicht aufgeschlossen werden.');
@@ -1789,6 +1801,7 @@ function actionsOf(s, seat) {
   for (const id of p.hand) if (safe(() => suspendable(s, seat, s.objs[id]))) out.push({ type: 'suspend', id, label: `${def(s.objs[id].def).name} aussetzen` });
   for (const id of p.hand) { const x = safe(() => exileActionFor(s, seat, s.objs[id])); if (x) out.push({ type: x.kind, id, label: `${def(s.objs[id].def).name} ${x.label}` }); }
   for (const id of s.battlefield) for (const door of safe(() => unlockable(s, seat, s.objs[id])) || []) out.push({ type: 'unlock', id, door, label: `${def(s.objs[id].def).faces[door].name} aufschließen ({${def(s.objs[id].def).faces[door].cost.join('}{')}})` });
+  for (const x of safe(() => ignorable(s, seat)) || []) out.push({ type: 'ignore', id: x.src.id, label: `${costLabel(x.st.IgnoreEffectCost)} zahlen: ${ch(s, x.src).name} bis zum Zugende ignorieren` });
   for (const id of s.battlefield) { const up = s.objs[id].hidden && safe(() => unmorphable(s, seat, s.objs[id])); if (up) out.push({ type: 'turnUp', id, label: `${def(s.objs[id].hidden.def).name} aufdecken (${up.cost})` }); }
   for (const id of [...s.battlefield, ...p.hand, ...p.graveyard, ...s.command.filter(id => s.objs[id].abilities?.length)]) { // abilities of cards in hand/graveyard: ActivationZone$; of effects
     const o = s.objs[id], theirs = (o.zone === 'battlefield' || o.effect) && o.ctrl !== seat;

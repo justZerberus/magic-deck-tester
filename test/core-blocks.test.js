@@ -11889,3 +11889,17 @@ test('attackedYouCtrlTheirCurrentTurn_Planeswalker (Unstable Glyphbridge): an op
   assert.equal(valid(s, 'p1', v, sa), true);
   assert.equal(valid(s, 'p1', 'Player.Opponent+attackedYouTheirCurrentTurn', sa), true, 'the defending player is you (defenderOf)');
 });
+
+test('IgnoreEffectCost (116.2d, Leonin Arbiter): pay {2} to ignore it until end of turn', () => {
+  let s = table([{ battlefield: ['Leonin Arbiter', ...lands('Forest', 3)], hand: ['Rampant Growth'], library: ['Forest'] }, {}], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Rampant Growth') }));
+  assert.equal(s.players[0].library.length, 1, 'can\u2019t search');
+  s = table([{ battlefield: ['Leonin Arbiter', ...lands('Forest', 4)], hand: ['Rampant Growth'], library: ['Forest'] }, {}], { step: 'main1' });
+  const ig = legalActions(s, 0).find(a => a.type === 'ignore');
+  assert.ok(ig, 'offered');
+  s = act(s, 0, ig);
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'ignore'), 'once is enough this turn');
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Rampant Growth') }));
+  assert.equal(s.players[0].library.length, 0, 'searched');
+  assert.equal(s.ignoring.length, 1);
+});
