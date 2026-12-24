@@ -740,6 +740,7 @@ export function endEffects(s, when) {
 function endOne(s, e) {
   if (e.back) for (const { id, from } of e.back.cards) if (s.objs[id]?.zone === 'exile') move(s, id, from); // 610.3: back to its previous zone, under its owner's control (610.3c)
   if (e.control) undoControl(s, e);
+  if (e.text && s.objs[e.text.id]) s.objs[e.text.id].def = s.objs[e.text.id].def.replace(e.text.seg, ''); // 612: the text change ends
   if (e.clone && s.objs[e.clone.id]) { // "becomes a copy until end of turn"
     const o = s.objs[e.clone.id];
     if (o.hidden) { o.hidden = { def: e.clone.prev.def, face: e.clone.prev.face }; o.copyMod = e.clone.prev.copyMod; } // turned face down meanwhile: it stays face down, its real card is the original again (Vesuvan Shapeshifter)

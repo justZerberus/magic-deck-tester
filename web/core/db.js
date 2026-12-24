@@ -103,6 +103,15 @@ function faceDef(f, scryFace) {
   };
 }
 
+/** A card's Forge script, or undefined. */
+export const scriptOf = k => db.scripts.get(k);
+
+/** 612.2: replace a color word or a type word where it is used as one: not in the name, mana cost or color indicator, not inside other words ("nonBlack", "Swampwalk" are changed, a token script "b_2_2_zombie" isn't). */
+export function replaceWord(text, from, to) {
+  const re = (a, lower) => new RegExp(`(?<=${lower ? ' ' : '^|[^A-Za-z]|non'})${a}(?=$|[^a-z]|walk)`, 'gm');
+  return text.split('\n').map(l => (/^(Name|ManaCost|Colors|Oracle):/.test(l) ? l : l.replace(re(from), to).replace(re(from.toLowerCase(), true), to.toLowerCase()))).join('\n');
+}
+
 /** 709.5: a Room on the battlefield has the name, mana cost and rules text of its unlocked doors only. Face 0/1: that door,
  * 2: both, 3: neither (709.5d). A trigger knows its door (Door), for "when you unlock this door" (709.5h). */
 function roomFaces([a, b]) {
@@ -148,6 +157,12 @@ export function def(k) {
   } else if (k.startsWith('@')) {
     const block = db.tokens.get(k.slice(1));
     if (block) { const sc = parseScript(block); d = { key: k, name: sc.faces[0].name.replace(/ Token$/, ''), token: true, mode: sc.mode, faces: sc.faces.map(f => faceDef(f, null)), colorIdentity: [] }; }
+  } else if (k.includes('#text:')) { // 612.1: a text-changing effect; the card's script with the words replaced ("lightning bolt#text:Red>Blue")
+    const [base, ...subs] = k.split('#text:'), b = def(base), block = db.scripts.get(base);
+    if (b && block) {
+      const sc = parseScript(subs.reduce((t, x) => replaceWord(t, ...x.split('>')), block)), scry = db.scry[base];
+      d = { ...b, key: k, faces: sc.faces.map((f, i) => faceDef(f, scry?.faces[i] || scry?.faces.find(sf => key(sf.name) === key(f.name)))) };
+    }
   } else {
     const block = db.scripts.get(k), scry = db.scry[k];
     if (block) {

@@ -14092,3 +14092,19 @@ test('Vesuvan Shapeshifter: a copy until turned face down; turned face up it may
   for (let i = 0; i < 10 && s.decision; i++) { const d = s.decision.ask; s = d.kind === 'yesno' ? answer(s, true) : d.kind === 'choose' && d.options.includes(find(s, 'Grizzly Bears')) ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s); }
   assert.equal(ch(s, s.objs[v]).name, 'Grizzly Bears', 'turned face up as a copy of the Bears');
 });
+
+test('ChangeText (612): Sleight of Mind turns protection from white into protection from green; Whim of Volrath swampwalk into islandwalk until end of turn', () => {
+  let s = table([{ hand: ['Sleight of Mind', 'Whim of Volrath'], battlefield: lands('Island', 3) }, { battlefield: ['Black Knight', 'Bog Wraith'] }], { step: 'main1' });
+  const bk = find(s, 'Black Knight'), bw = find(s, 'Bog Wraith');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Sleight of Mind')));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'choose' && d.options.includes(bk) ? answer(s, [bk]) : /ersetzen durch/.test(d.prompt) ? answer(s, [d.options.find(o => o.label === 'Green').i]) : answerDefault(s); }
+  assert.ok(ch(s, s.objs[bk]).keywords.some(k => /green/i.test(k)), 'protection from green');
+  assert.ok(!ch(s, s.objs[bk]).keywords.some(k => /white/i.test(k)));
+  assert.equal(ch(s, s.objs[bk]).name, 'Black Knight', 'the name stays (612.2)');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Whim of Volrath')));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'choose' && d.options.includes(bw) ? answer(s, [bw]) : d.kind === 'mode' && d.options.some(o => o.label === 'Change type') ? answer(s, [d.options.find(o => o.label === 'Change type').i]) : /ersetzen durch/.test(d.prompt) ? answer(s, [d.options.find(o => o.label === 'Island').i]) : d.kind === 'yesno' ? answer(s, false) : answerDefault(s); }
+  assert.ok(ch(s, s.objs[bw]).keywords.includes('Landwalk:Island'), JSON.stringify(ch(s, s.objs[bw]).keywords));
+  while (s.turn.n === 1) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(ch(s, s.objs[bw]).keywords.includes('Landwalk:Swamp'), 'back at end of turn');
+  assert.ok(ch(s, s.objs[bk]).keywords.some(k => /green/i.test(k)), 'Sleight of Mind lasts');
+});

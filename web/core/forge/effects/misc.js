@@ -12,7 +12,7 @@ import { leave } from '../../sba.js';
 import { phaseOut, phaseInObj, removeFromCombat, move, vanish, current, obj, hooks as zoneHooks } from '../../zones.js';
 import { enterAttacking, attackTargets, defenderOf } from '../../combat.js';
 import { modOf, tapSick, playerStatics, endEffects, activeStatics, readOnly } from '../../statics.js';
-import { def, creatureTypes, landTypes, planeswalkerTypes, faceDownKey } from '../../db.js';
+import { def, creatureTypes, landTypes, planeswalkerTypes, faceDownKey, replaceWord, scriptOf } from '../../db.js';
 import { int } from '../../rng.js';
 import { support } from '../registry.js';
 
@@ -189,6 +189,25 @@ effect('ChooseType', ['Type', 'Defined', 'ValidTypes', 'InvalidTypes', 'ETB', 'S
   setChosen(s, sa, p.ChooseType2 === 'True' ? 'type2' : 'type', opts[i]);
   if (p.Note === 'True' && host) (host.notedTypes ||= []).push(opts[i]); // ChooseType2$: "choose two basic land types", the second one
   log(s, `${s.players[seat].name} wählt ${p.Secretly === 'True' ? 'geheim einen Typ' : opts[i]}`); // shortcut: Secretly only hides the log line, the state still holds the choice (LAN players could read it)
+});
+
+// 612: "change the text of target spell or permanent by replacing all instances of one color word / basic land type / creature type with another" (Sleight of Mind, Magical Hack, New Blood)
+effect('ChangeText', ['Defined', 'ChangeColorWord', 'ChangeTypeWord', 'ForbiddenNewTypes', 'Duration'], (s, sa, p) => {
+  const [from0, to0] = (p.ChangeColorWord || p.ChangeTypeWord || '').split(' '), forbidden = (p.ForbiddenNewTypes || '').split(',').map(x => x.trim());
+  const list = w => (p.ChangeColorWord ? ['White', 'Blue', 'Black', 'Red', 'Green'] : w === 'ChooseBasicLandType' ? BASIC_TYPES : creatureTypes());
+  for (const id of affectedObjects(s, sa, p)) {
+    const o = s.objs[id], base = o?.def.split('#text:')[0], text = !o?.hidden && scriptOf(base);
+    if (!text) continue; // shortcut: only cards with a script change their text, not tokens or face-down permanents; upgrade when a card needs it
+    const choose = (w, opts, prompt) => (w.startsWith('Choose') ? opts[ask(s, { seat: sa.ctrl, kind: 'mode', prompt, options: opts.map((label, i) => ({ i, label })), min: 1, max: 1, default: [0] })[0]] : w);
+    const shown = list(from0).filter(w => replaceWord(text, w, '\u0000') !== text);
+    const from = choose(from0, shown.length ? shown : list(from0), `${ch(s, o).name}: welches Wort ersetzen?`);
+    const to = choose(to0, list(to0).filter(w => w !== from && !forbidden.includes(w)), `${ch(s, o).name}: ${from} ersetzen durch`);
+    const seg = `#text:${from}>${to}`;
+    o.def += seg; // shortcut: a text change of a permanent spell ends as it resolves (400.7a would keep it), upgrade if a card needs that
+    log(s, `${ch(s, o).name}: ${from} wird zu ${to}`);
+    const last = lasting(s, sa, p.Duration ?? 'EOT');
+    if (last.until != null || last.dependsOn != null) s.effects.push({ ts: s.ts++, ids: [], mod: {}, ...last, text: { id, seg } });
+  }
 });
 
 effect('ChooseColor', ['Defined', 'Exclude', 'OrColors', 'TwoColors'], (s, sa, p) => { // TwoColors$: "choose two colors" (Tablet of the Guilds)
@@ -396,7 +415,7 @@ effect('Nothing', [], () => {}); // a choice that only names something (GenericC
 // DamageMap$: shortcut: each player's damage is dealt as they choose, not all at once, upgrade if a card triggers on "dealt damage at the same time"
 effect('GenericChoice', ['Guess', 'Defined', 'Choices', 'TempRemember', 'FallbackAbility', 'SetChosenMode', 'ShowChoice', 'ShowCurrentCard', 'DamageMap'], (s, sa, p) => {
   const choices = p.Choices.split(',').map(c => c.trim());
-  for (const seat of affectedPlayers(s, sa, p)) {
+  for (const seat of affectedPlayers(s, sa, p.ValidTgts && p.Defined ? { Defined: p.Defined } : p)) { // with a target for its choices (ParentTarget), Defined$ still names who chooses (Whim of Volrath)
     const all = choices.map((c, i) => ({ i, q: paramsOf(sa.face, c) })), payable = all.filter(({ q }) => !q?.UnlessCost || hooks.canPayUnless(s, seat, q.UnlessCost, sa));
     const opts = (payable.length || p.FallbackAbility ? payable : all) // none payable: the "unless" part happens anyway (Zoyowa: 3 damage to a player with nothing to discard or sacrifice)
       .map(({ i, q }) => ({ i, label: q?.SpellDescription || choices[i], does: (() => { try { return !q || conditionsHold(s, sa, q); } catch { return true; } })() }));
