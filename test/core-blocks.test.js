@@ -14911,3 +14911,16 @@ test('valid CanBeTargetedByTriggeredSpellAbility: Feather copies a spell that ta
   assert.equal(ch(s, s.objs[gb]).p, 5, 'the copy pumped the Bears');
   assert.equal(ch(s, s.objs[fe]).p, 7, 'Feather 4/3 got the original');
 });
+
+test('valid Mayhem: Sandman’s Quicksand cast for its mayhem cost hits only the opponents’ creatures', () => {
+  const run = mayhem => {
+    let s = table([{ hand: ["Sandman's Quicksand"], battlefield: ['Hill Giant', ...lands('Swamp', 4)] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+    const q = find(s, "Sandman's Quicksand");
+    if (mayhem) discard(s, q);
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+    for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Hill Giant').map(id => `${s.objs[id].ctrl}:${ch(s, s.objs[id]).p}`).sort();
+  };
+  assert.deepEqual(run(false), ['0:1', '1:1'], 'from hand: all creatures −2/−2');
+  assert.deepEqual(run(true), ['0:3', '1:1'], 'mayhem: only theirs');
+});

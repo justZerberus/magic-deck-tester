@@ -57,6 +57,7 @@ const PROPS = {
   escaped: (s, o) => !!o.escaped, // 702.138c
   surged: (s, o) => !!o.surged || o.alt === 'Surge', // 702.117b: a permanent or a spell
   prowled: (s, o) => o.alt === 'Prowl', // 702.76: the spell, cast for its prowl cost
+  Mayhem: (s, o) => o.alt === 'Mayhem', // "if this spell's mayhem cost was paid" (Sandman's Quicksand, 702.187b)
   madness: (s, o) => !!o.madness || o.alt === 'Madness', // 702.35: cast for its madness cost
   surveilledThisTurn: (s, o) => o.surveilled === s.turn.n, // put into the graveyard by surveil this turn (Eye of Duskmantle)
   FullyUnlocked: (s, o) => !!def(o.def)?.room && o.face === 2, // 709.5i
