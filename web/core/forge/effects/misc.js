@@ -210,6 +210,17 @@ effect('ChangeText', ['Defined', 'ChangeColorWord', 'ChangeTypeWord', 'Forbidden
   }
 });
 
+// 612.5: "exchange the text boxes of those creatures" (Exchange of Words, Deadpool, Trading Card)
+effect('ExchangeTextBox', ['Defined', 'Duration'], (s, sa, p) => {
+  const [x, y] = affectedObjects(s, sa, p).map(id => s.objs[id]).filter(o => o?.zone === 'battlefield' && !o.hidden && !o.token);
+  if (!y || x.id === y.id) return; // shortcut: tokens and face-down permanents keep their text
+  const prev = [x.def, y.def], base = o => o.def.split('#')[0];
+  [x.def, y.def] = [`${base(x)}#box:${base(y)}`, `${base(y)}#box:${base(x)}`];
+  log(s, `${ch(s, x).name} und ${ch(s, y).name} tauschen ihre Textfelder`);
+  const last = p.Duration ? lasting(s, sa, p.Duration) : {};
+  if (last.until != null || last.dependsOn != null) s.effects.push({ ts: s.ts++, ids: [], mod: {}, ...last, box: { ids: [x.id, y.id], prev } });
+});
+
 effect('ChooseColor', ['Defined', 'Exclude', 'OrColors', 'TwoColors'], (s, sa, p) => { // TwoColors$: "choose two colors" (Tablet of the Guilds)
   const excl = (p.Exclude || '').split(',').map(x => COLOR[x.trim().toLowerCase()]);
   const opts = ['W', 'U', 'B', 'R', 'G'].filter(c => !excl.includes(c));

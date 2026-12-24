@@ -14108,3 +14108,24 @@ test('ChangeText (612): Sleight of Mind turns protection from white into protect
   assert.ok(ch(s, s.objs[bw]).keywords.includes('Landwalk:Swamp'), 'back at end of turn');
   assert.ok(ch(s, s.objs[bk]).keywords.some(k => /green/i.test(k)), 'Sleight of Mind lasts');
 });
+
+test('ExchangeTextBox (612.5): Deadpool swaps text boxes with Hill Giant; Exchange of Words lasts while it is on the battlefield', () => {
+  let s = table([{ hand: ['Deadpool, Trading Card'], battlefield: [...lands('Mountain', 2), ...lands('Swamp', 2)] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const hg = find(s, 'Hill Giant');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'yesno' ? answer(s, true) : d.kind === 'choose' && d.options.includes(hg) ? answer(s, [hg]) : answerDefault(s); }
+  const dp = find(s, 'Deadpool, Trading Card');
+  assert.deepEqual([ch(s, s.objs[dp]).name, ch(s, s.objs[dp]).p, ch(s, s.objs[hg]).name, ch(s, s.objs[hg]).p], ['Deadpool, Trading Card', 5, 'Hill Giant', 3], 'names and P/T stay');
+  while (!(s.turn.n === 2 && s.turn.step === 'draw')) s = s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual([s.players[0].life, s.players[1].life], [40, 37], "Hill Giant's controller loses 3 in their upkeep");
+
+  let t = table([{ hand: ['Exchange of Words'], battlefield: lands('Island', 3) }, { battlefield: ['Prodigal Sorcerer', 'Grizzly Bears'] }], { step: 'main1' });
+  const ps = find(t, 'Prodigal Sorcerer'), gb = find(t, 'Grizzly Bears');
+  t = act(t, 0, legalActions(t, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (t.decision || t.stack.length); i++) { const d = t.decision?.ask; t = !d ? pass(t) : d.kind === 'choose' && d.options.includes(ps) ? answer(t, [ps, gb]) : answerDefault(t); }
+  const pings = t => { t = pass(t); return legalActions(t, 1).some(a => a.type === 'activate' && a.id === gb); }; // p1 gets priority
+  assert.ok(pings(t), "the Bears have the Sorcerer's ping");
+  destroy(t, find(t, 'Exchange of Words'));
+  t = drain(t);
+  assert.ok(!pings(t), 'back once the enchantment is gone');
+});

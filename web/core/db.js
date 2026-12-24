@@ -157,6 +157,12 @@ export function def(k) {
   } else if (k.startsWith('@')) {
     const block = db.tokens.get(k.slice(1));
     if (block) { const sc = parseScript(block); d = { key: k, name: sc.faces[0].name.replace(/ Token$/, ''), token: true, mode: sc.mode, faces: sc.faces.map(f => faceDef(f, null)), colorIdentity: [] }; }
+  } else if (k.includes('#box:')) { // 612.5: exchanged text boxes ("deadpool, trading card#box:hill giant"): the first card's name, cost, types and P/T with the second card's rules text
+    const [a, b] = k.split('#box:'), A = db.scripts.get(a), B = db.scripts.get(b), card = /^(Name|ManaCost|Types|PT|Colors|Loyalty|Defense):/, meta = /^(Oracle|AlternateMode|ALTERNATE|SPECIALIZE)/;
+    if (A && B && !/^ALTERNATE/m.test(A + B)) { // shortcut: single-faced cards only, upgrade if a double-faced one needs it
+      const sc = parseScript([...A.split('\n').filter(l => card.test(l)), ...B.split('\n').filter(l => !card.test(l) && !meta.test(l))].join('\n')), scry = db.scry[a];
+      d = { ...def(a), key: k, faces: sc.faces.map((f, i) => faceDef(f, scry?.faces[i])) };
+    } else d = def(a);
   } else if (k.includes('#text:')) { // 612.1: a text-changing effect; the card's script with the words replaced ("lightning bolt#text:Red>Blue")
     const [base, ...subs] = k.split('#text:'), b = def(base), block = db.scripts.get(base);
     if (b && block) {
