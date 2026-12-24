@@ -13046,3 +13046,17 @@ test('count TargetedPlayer$Amount (Hollow Marauder): draw a card for each target
   }
   assert.equal(s.players[0].hand.length, 1, 'two opponents, one discarded Craw Wurm');
 });
+
+test('Sacrifice Random$ (Tyrant of Discord): random sacrifices, repeated while nonland permanents are sacrificed', () => {
+  const go = opp => {
+    let s = table([{ hand: ['Tyrant of Discord'], battlefield: lands('Mountain', 7) }, { battlefield: opp }], { step: 'main1' });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Tyrant of Discord') });
+    for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+      assert.notEqual(s.decision?.seat, 1, 'the opponent chooses nothing');
+      s = s.decision ? answerDefault(s) : pass(s);
+    }
+    return s.battlefield.filter(id => s.objs[id].ctrl === 1).length;
+  };
+  assert.equal(go(['Grizzly Bears', 'Hill Giant', 'Sol Ring']), 0, 'only nonland permanents: all of them');
+  assert.equal(go(lands('Forest', 5)), 4, 'a land: it stops');
+});

@@ -4,6 +4,7 @@ import { valid, amount, defined } from '../eval.js';
 import { destroy, sacrifice, canSacrifice } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch } from '../../state.js';
+import { int } from '../../rng.js';
 
 const remember = (sa, p, ids) => { if (p.RememberDestroyed || p.RememberSacrificed) sa.remembered.push(...ids); };
 
@@ -36,7 +37,7 @@ effect('Regenerate', ['Defined', 'RegenerationAbility'], (s, sa, p) => {
 });
 effect('RegenerateAll', ['ValidCards'], (s, sa, p) => shield(s, allValid(s, sa, p)));
 
-effect('Sacrifice', ['ShowSacrificedCards', 'SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional', 'Exploit', 'ChangeNum', 'StrictAmount', 'SacEachValid', 'Destroy', 'Mandatory', 'Mode', 'ValidCard'], (s, sa, p) => { // ValidCard$ Card.Self (Departed Deckhand): an older spelling of the default, the source; // Mode$ TgtChoose: each player chooses their own (the default)
+effect('Sacrifice', ['Random', 'ShowSacrificedCards', 'SacValid', 'Defined', 'Amount', 'RememberSacrificed', 'SacMessage', 'Optional', 'Exploit', 'ChangeNum', 'StrictAmount', 'SacEachValid', 'Destroy', 'Mandatory', 'Mode', 'ValidCard'], (s, sa, p) => { // ValidCard$ Card.Self (Departed Deckhand): an older spelling of the default, the source; // Mode$ TgtChoose: each player chooses their own (the default)
   const n = amount(s, sa, p.Amount ?? p.ChangeNum ?? 1), out = []; // ChangeNum$: Forge's older spelling of Amount$ (Glacial Chasm)
   const may = seat => !p.Optional || ask(s, { seat, kind: 'yesno', prompt: `${p.SacMessage || p.SacValid || 'Diese Karte'} opfern?`, default: true });
   if ((p.SacValid || 'Self') === 'Self' || p.SacValid === 'Card.Self') {
@@ -52,6 +53,7 @@ effect('Sacrifice', ['ShowSacrificedCards', 'SacValid', 'Defined', 'Amount', 'Re
         if (p.StrictAmount === 'True' && opts.length < n) continue seats; // "you may sacrifice two Foods": all of them or none
         if (i === 0 && opts.length && !may(seat)) continue seats;
         const k = Math.min(n, opts.length);
+        if (p.Random === 'True') { const pool = [...opts]; for (let j = 0; j < k; j++) pick.push(...pool.splice(int(s, pool.length), 1)); continue; } // "sacrifices a permanent at random" (Tyrant of Discord)
         pick.push(...ask(s, { seat, kind: 'choose', prompt: `${k} ${p.Destroy === 'True' ? 'zerstören' : 'opfern'} (${v})`, options: opts, min: k, max: k,
           default: [...opts].sort((a, b) => (ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc)).slice(0, k) }));
       }
