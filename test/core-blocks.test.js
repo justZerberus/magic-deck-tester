@@ -12071,3 +12071,11 @@ test('SetState MinAmount/Amount, CanTransform (Tovolar): at night, transform any
   assert.equal(s.dayNight, 'night');
   assert.deepEqual(ids.map(id => s.objs[id].face), [1, 1]);
 });
+
+test('ManaReflected Produced$ Combo (Omnath, Locus of All): three mana in any combination of the revealed card\u2019s colors', () => {
+  let s = table([{ battlefield: ['Omnath, Locus of All'], library: ['Island', 'Kaalia of the Vast', 'Island'] }, {}], { step: 'upkeep' }); // draws the Island first
+  for (let i = 0; i < 20 && !(s.turn.step === 'main1' && !s.stack.length && !s.decision && i > 2); i++) s = !s.decision ? pass(s) : answer(s, s.decision.ask.kind === 'yesno' ? true : s.decision.ask.default);
+  const pool = s.players[0].pool;
+  assert.deepEqual([pool.R, pool.W, pool.B], [1, 1, 1]);
+  assert.equal(s.objs[find(s, 'Kaalia of the Vast')].zone, 'hand');
+});

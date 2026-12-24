@@ -90,13 +90,20 @@ effect('Mana', ['Each', 'Chooser', 'Produced', 'Amount', 'RestrictValid', 'Defin
 });
 
 /** "Add one mana of any type that land produced" (Mana Reflection, Zendikar Resurgent): from what the trigger's source made. */
-effect('ManaReflected', ['ColorOrType', 'ReflectProperty', 'Defined', 'Valid', 'Amount'], (s, sa, p) => {
+effect('ManaReflected', ['ColorOrType', 'ReflectProperty', 'Defined', 'Valid', 'Amount', 'Produced'], (s, sa, p) => {
   if (sa.manaSyms) { for (const c of sa.manaSyms) s.players[sa.ctrl].pool[c]++; return; } // an activated one: the option chosen when paying (mana.js reflected)
   const seat = affectedPlayers(s, sa, p, 'You')[0] ?? sa.ctrl;
-  // shortcut: Produced$ Combo (Omnath, Locus of All) gives n mana of one color, not any combination
   const opts = p.ReflectProperty === 'Produced' ? [...new Set(sa.trig?.Produced || [])].filter(c => p.ColorOrType === 'Type' || c !== 'C').map(c => [c]) // 105.1: colorless is no color
     : (s.objs[sa.src] || s.lki[sa.src]) && reflected(s, s.objs[sa.src] || s.lki[sa.src], p) || [];
   if (!opts.length) return;
+  if (p.Produced === 'Combo') { // "three mana in any combination of its colors" (Omnath, Locus of All): one at a time
+    const cols = [...new Set(opts.flat())], n = amount(s, sa, p.Amount ?? '1');
+    for (let k = 0; k < n; k++) {
+      const [i] = cols.length > 1 ? ask(s, { seat, kind: 'mode', prompt: `Welches Mana? (${k + 1}/${n})`, options: cols.map((c, j) => ({ i: j, label: `{${c}}` })), min: 1, max: 1, default: [k % cols.length] }) : [0];
+      s.players[seat].pool[cols[i]]++;
+    }
+    return;
+  }
   const [i] = opts.length > 1 ? ask(s, { seat, kind: 'mode', prompt: 'Welches Mana?', options: opts.map((o, j) => ({ i: j, label: o.map(c => `{${c}}`).join('') })), min: 1, max: 1, default: [0] }) : [0];
   for (const c of opts[i]) s.players[seat].pool[c]++;
 });
