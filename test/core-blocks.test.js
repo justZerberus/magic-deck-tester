@@ -15038,3 +15038,12 @@ test('valid head TriggeredCard.sharesControllerWith (Tectonic Instability): the 
   assert.ok(s.objs[find(s, 'Mountain')].tapped && s.objs[find(s, 'Forest')].tapped);
   assert.ok(!s.objs[find(s, 'Island')].tapped);
 });
+
+test('count TotalValue (Takeno: +1/+1 for each point of bushido), ChosenCard$TotalValue', () => {
+  const s = table([{ battlefield: ['Takeno, Samurai General', 'Samurai of the Pale Curtain'] }, {}], { step: 'main1' });
+  const sm = ch(s, s.objs[find(s, 'Samurai of the Pale Curtain')]);
+  assert.deepEqual([sm.p, sm.t], [3, 3], '2/2 with bushido 1');
+  const tk = ch(s, s.objs[find(s, 'Takeno, Samurai General')]);
+  assert.deepEqual([tk.p, tk.t], [3, 3], 'not itself');
+  assert.equal(amount(s, { ctrl: 0, src: null, svars: {}, remembered: [], targets: {}, chosen: { cards: [find(s, 'Takeno, Samurai General')] } }, 'ChosenCard$TotalValue Bushido'), 2);
+});
