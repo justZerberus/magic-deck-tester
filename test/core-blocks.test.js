@@ -14182,3 +14182,14 @@ test('RollDice cost: Clay Golem rolls a d8 for X, becomes monstrous and destroys
   assert.equal(s.objs[g].counters.P1P1, r, 'X counters');
   assert.equal(s.objs[find(s, 'Hill Giant')].zone, 'graveyard', 'Berserk');
 });
+
+test('PayCumulativeUpkeep trigger: Balduvian Fallen pumps per {B} spent; Thought Lash unpaid exiles the library', () => {
+  const toT3 = (s, pay, step = 'main1') => { while (!(s.turn.n === 3 && s.turn.step === step && !s.stack.length && !s.decision)) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'yesno' && /bezahlen/.test(d.prompt) ? answer(s, pay) : d.kind === 'attackers' ? answer(s, []) : answerDefault(s); } return s; };
+  let s = toT3(table([{ battlefield: ['Balduvian Fallen', 'Swamp'], library: ['Island', 'Island'] }, { library: ['Island', 'Island'] }], { step: 'main1' }), true);
+  const f = find(s, 'Balduvian Fallen');
+  assert.equal(s.objs[f].zone, 'battlefield');
+  assert.equal(ch(s, s.objs[f]).p, 4, '+1/+0 for the {B}');
+  let t = table([{ battlefield: ['Thought Lash'], library: ['Island', 'Island', 'Island'] }, { library: ['Island', 'Island'] }], { step: 'main1' });
+  while (t.exile.length < 3 && t.turn.n < 4) { const d = t.decision?.ask; t = !d ? pass(t) : d.kind === 'yesno' && /bezahlen/.test(d.prompt) ? answer(t, false) : d.kind === 'attackers' ? answer(t, []) : answerDefault(t); }
+  assert.deepEqual([t.turn.n, t.players[0].graveyard.length, t.players[0].library.length, t.exile.length], [3, 1, 0, 3], 'sacrificed, then the whole library is exiled');
+});

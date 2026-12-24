@@ -134,7 +134,9 @@ effect('CumulativeUpkeep', ['UpkeepCost'], (s, sa, p) => {
   addCounters(s, o.id, 'AGE', 1);
   const n = o.counters?.AGE || 0, c = p.UpkeepCost;
   const cost = /^\w+<\d+/.test(c) ? c.replace(/^(\w+)<(\d+)/, (m, k, a) => `${k}<${a * n}`) : Array(n).fill(c).join(' '); // PayLife<1> -> PayLife<n>; {1} -> {1} n times
-  if (!hooks.payUnless(s, sa.ctrl, cost, sa, { SpellDescription: 'opfern', special: 'CumulativeUpkeep' })) sacrifice(s, o.id);
+  const paid = hooks.payUnless(s, sa.ctrl, cost, sa, { SpellDescription: 'opfern', special: 'CumulativeUpkeep' });
+  s.events.push({ type: 'PayCumulativeUpkeep', card: o.id, player: sa.ctrl, paid, mana: paid ? sa.costMana || {} : {} });
+  if (!paid) sacrifice(s, o.id);
 });
 
 /** 702.35a madness: "When this card is exiled this way, its owner may cast it by paying its madness cost. If that player doesn't, they put it into their graveyard." */
