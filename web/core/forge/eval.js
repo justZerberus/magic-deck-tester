@@ -381,7 +381,7 @@ function cardProp(s, o, c, sa, p) {
     r = others[p.startsWith('sharesCreatureTypeWithAll') ? 'every' : 'some'](x => { const a = creatureTypesOf(view(s, x)), b = creatureTypesOf(c); return a.some(t => t === '*' ? b.length : b.includes(t) || b.includes('*')); });
   }
   else if (/^canProduceManaColor (White|Blue|Black|Red|Green|Colorless)$/.test(p)) { const m = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Colorless: 'C' }[p.slice(20)]; r = o.zone === 'battlefield' && manaAbilities(s, o).some(a => a.opts.some(op => op.includes(m))); } // 106.7: "a land that could produce {C}" (Break the Ice)
-  else if (/^sharesControllerWith .+$/.test(p)) { const who = x => x.ctrl ?? x.owner; r = defined(s, sa, p.slice(21)).map(x => obj(s, x)).filter(Boolean).some(x => who(x) === who(o)); } // a card in a graveyard: its owner (Goblin Welder)
+  else if (/^sharesControllerWith( .+)?$/.test(p)) { const who = x => x.ctrl ?? x.owner; r = (p.length > 20 ? defined(s, sa, p.slice(21)) : [sa.src]).map(x => obj(s, x)).filter(Boolean).some(x => who(x) === who(o)); } // a card in a graveyard: its owner (Goblin Welder)
   else if (/^sameName( .+)?$/.test(p)) { const ref = p.slice(9); r = !!c.name && (ref ? defined(s, sa, ref) : [sa.src]).map(x => obj(s, x)).filter(Boolean).some(x => view(s, x).name === c.name); } // 201.2: the same name as that card (the source by default)
   else if (/^MostProminentColor (white|blue|black|red|green)$/.test(p)) { // "as long as black is the most common color among all permanents or is tied" (Goham Djinn)
     const n = {}; for (const id of s.battlefield) for (const k of ch(s, s.objs[id]).colors) n[k] = (n[k] || 0) + 1;
@@ -561,6 +561,10 @@ export function valid(s, ref, expr, sa) {
     if (head === 'TriggeredCard' && props.includes('canProduceSameManaTypeWith')) { // "lands that player controls that could produce any type of mana that land could produce" (Mana Web): the head is what to compare with
       const types = r => new Set(manaAbilities(s, obj(s, r) || {}).flatMap(a => a.opts.flat())), mine = obj(s, ref) && types(ref), rest = props.filter(p => p !== 'canProduceSameManaTypeWith');
       if (mine && defined(s, sa, 'TriggeredCard').some(r => [...types(r)].some(m => mine.has(m))) && valid(s, ref, rest.length ? `Card.${rest.join('+')}` : 'Card', sa)) return true;
+      continue;
+    }
+    if (head === 'TriggeredCard' && sa?.trig && props.length) { // Forge filterListByType: "TriggeredCard.sharesCreatureTypeWith" is Card.… compared with the triggered card (Faces of the Past, Tectonic Instability)
+      if (defined(s, sa, 'TriggeredCard').some(t => valid(s, ref, `Card.${props.join('+')}`, { ...sa, src: t }))) return true;
       continue;
     }
     if (DEFINED_HEADS[head] && !(head === 'Triggered' && (s.objs[ref]?.ability || !sa.trig))) { // outside a trigger "Triggered" means a triggered ability (Summary Dismissal) // "Remembered.sameName": a card with the same name as that one; "Targeted.Equipment": that object, if it is one
@@ -1170,6 +1174,8 @@ function countBase(s, sa, e) {
   }
   if ((kind === 'Remembered' || kind === 'RememberedLKI') && /^Greatest(CardPower|CardToughness|CardManaCost)$/.test(what)) return Math.max(0, ...(sa.remembered || []).filter(r => !isPlayerRef(r)).map(r => cardStat(s, sa, [r], what.slice(8)))); // Shadowgrange Archfiend
   if ((kind === 'Remembered' || kind === 'RememberedLKI') && what === 'CardTypes') return new Set((sa.remembered || []).map(r => obj(s, r)).filter(Boolean).flatMap(o => view(s, o).types)).size; // "for each card type among them" (Kefka)
+  // "their total power" (Angrath): summed, as Forge's handlePaid does; shortcut: other stats read the first remembered card, upgrade when a card sums mana values of several
+  if ((kind === 'Remembered' || kind === 'RememberedLKI') && /^Card(Power|Toughness)$/.test(what)) return (sa.remembered || []).filter(r => !isPlayerRef(r)).reduce((n, r) => n + cardStat(s, sa, [r], what, arg), 0);
   if (kind === 'Remembered' || kind === 'RememberedLKI') return what === 'Amount' ? (sa.remembered || []).filter(r => !isPlayerRef(r)).length : cardStat(s, sa, sa.remembered || [], what, arg); // Forge: Amount counts cards
   throw new Error(`${kind}$ nicht unterstützt`);
 }

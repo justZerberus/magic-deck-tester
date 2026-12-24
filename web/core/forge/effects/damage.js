@@ -86,7 +86,7 @@ effect('DamageAll', ['NumDmg', 'ValidCards', 'ValidPlayers', 'ValidDescription',
   if (sa.damageMap) sa.damageMap.push(...list); else afterDamage(s, sa, p, list, dealDamages(s, list));
 });
 
-effect('DamageResolve', [], (s, sa) => { const map = sa.damageMap || []; delete sa.damageMap; dealDamages(s, map); }); // all damage of the DamageMap$ at once
+effect('DamageResolve', ['NoPrevention'], (s, sa) => { /* NoPrevention$: each entry of the map already carries it (DealDamage) */ const map = sa.damageMap || []; delete sa.damageMap; dealDamages(s, map); }); // all damage of the DamageMap$ at once
 
 // 701.14: fight. Fighters as Forge picks them: Defined first, then the target (or two Defined, or two targets).
 effect('Fight', ['Defined', 'ExcessSVar', 'ExcessSVarCondition', 'ReplaceDyingDefined'], (s, sa, p) => {

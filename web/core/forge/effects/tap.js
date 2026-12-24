@@ -37,7 +37,7 @@ effect('TapAll', ['ValidCards', 'Defined', 'RememberTapped', 'TapperController']
 effect('UntapAll', ['ValidCards', 'Defined', 'ControllerUntaps', 'RememberUntapped'], (s, sa, p) => { // Defined$: only those players' permanents (Reins of Power)
   for (const id of allValid(s, sa, p)) { untap(s, id); if (p.RememberUntapped === 'True' && !s.objs[id]?.tapped) (sa.remembered ||= []).push(id); } // "simultaneously untap … and tap all untapped" (Breaking Wave)
 });
-effect('TapOrUntapAll', ['ValidCards', 'Defined'], (s, sa, p) => { // Turnabout: tap all of them or untap all of them
+for (const api of ['TapOrUntapAll', 'TaporUntapAll']) effect(api, ['ValidCards', 'Defined', 'ValidMessage'], (s, sa, p) => { // Turnabout: tap all of them or untap all of them; Forge reads API names case-insensitively (Faces of the Past)
   const ids = allValid(s, sa, p);
   if (!ids.length) return;
   const [how] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: 'Alle tappen oder alle enttappen?', options: [{ i: 0, label: `Tappen (${ids.filter(id => !s.objs[id].tapped).length})` }, { i: 1, label: `Enttappen (${ids.filter(id => s.objs[id].tapped).length})` }], min: 1, max: 1, default: [0] });

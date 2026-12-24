@@ -250,7 +250,7 @@ mode('UntapAll', ['ValidCards', 'ValidPlayer', 'Phase', 'PlayerTurn'], 'UntapAll
   const ids = ev.cards.filter(id => v(s, id, t.ValidCards, ctx) && v(s, playerRef(s.objs[id]?.ctrl ?? -1), t.ValidPlayer, ctx));
   return ids.length ? { Cards: ids, Amount: ids.length } : null;
 });
-mode('TokenCreatedOnce', ['ValidToken'], 'TokenCreatedOnce', (s, t, ev, ctx) => { const ids = ev.cards.filter(id => v(s, id, t.ValidToken, ctx)); return ids.length ? { Cards: ids, Amount: ids.length } : null; });
+mode('TokenCreatedOnce', ['ValidToken', 'OnlyFirst'], 'TokenCreatedOnce', (s, t, ev, ctx) => { if (t.OnlyFirst && !ev.first?.some(p => v(s, p, t.OnlyFirst, ctx))) return null; const ids = ev.cards.filter(id => v(s, id, t.ValidToken, ctx)); return ids.length ? { Cards: ids, Amount: ids.length } : null; });
 mode('SacrificedOnce', ['ValidCard', 'ValidPlayer'], 'SacrificedOnce', (s, t, ev, ctx) => {
   const sc = ev.sacs.filter(e => v(s, e.old, t.ValidCard, ctx) && v(s, playerRef(e.player), t.ValidPlayer, ctx));
   return sc.length ? { Cards: sc.map(e => e.old), Amount: sc.length, Player: [...new Set(sc.map(e => playerRef(e.player)))] } : null;
@@ -517,7 +517,11 @@ function collectNow(s) {
   for (const e of milled) for (const card of e.cards) events.push({ type: 'MilledOne', player: e.player, card }); // "whenever a player mills a nonland card": once per card
   for (const player of new Set(milled.map(e => e.player))) events.push({ type: 'MilledOnce', player, cards: milled.filter(e => e.player === player).flatMap(e => e.cards) }); // "a player mills one or more …": once per player
   const of = type => events.filter(e => e.type === type); // more "one or more …" batches (same batch shortcut)
-  if (of('TokenCreated').length) events.push({ type: 'TokenCreatedOnce', cards: of('TokenCreated').map(e => e.card) });
+  if (of('TokenCreated').length) { // "for the first time each turn" (Akim): who had made no token this turn before this batch; shortcut: the token's controller is who created it (111.2)
+    const makers = thisTurn(s).tokenMakers ||= [], by = [...new Set(of('TokenCreated').map(e => s.objs[e.card]?.ctrl).filter(x => x != null))];
+    events.push({ type: 'TokenCreatedOnce', cards: of('TokenCreated').map(e => e.card), first: by.filter(p => !makers.includes(p)).map(playerRef) });
+    makers.push(...by.filter(p => !makers.includes(p)));
+  }
   if (of('Taps').length) events.push({ type: 'TapAll', cards: of('Taps').map(e => e.card) });
   if (of('PhaseOut').length) events.push({ type: 'PhaseOutAll', cards: of('PhaseOut').map(e => e.card) });
   for (const e of events.filter(x => x.type === 'SpellCast' || x.type === 'AbilityCast')) events.push({ ...e, type: 'SpellAbilityCast' });

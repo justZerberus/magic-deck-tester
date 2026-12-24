@@ -15014,3 +15014,27 @@ test('count SacrificedPermanentTypesThisTurn (Korvold), HasPropertywasDealtNonCo
   for (let i = 0; i < 40 && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(amount(s, sa, 'PlayerCountOpponents$HasPropertywasDealtNonCombatDamageLastTurn'), 1);
 });
+
+test('TokenCreatedOnce OnlyFirst (Akim), TaporUntapAll (Faces of the Past), DestroyAll RememberAllObjects (Angrath)', () => {
+  let s = table([{ battlefield: ['Akim, the Soaring Wind', 'Faces of the Past', 'Angrath, Minotaur Pirate', 'Grizzly Bears'] }, { battlefield: ['Grizzly Bears', 'Hill Giant'] }], { step: 'main1' });
+  s.objs[find(s, 'Angrath, Minotaur Pirate')].counters = { LOYALTY: 11 };
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && /Destroy all/.test(a.label)));
+  let faces = false;
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) { if (/tappen oder alle enttappen/.test(s.decision?.ask.prompt || '')) faces = true; s = s.decision ? (s.decision.ask.target ? answer(s, ['p1']) : answerDefault(s)) : pass(s); }
+  assert.equal(s.players[1].life, 40 - 5, 'total power of all the creatures');
+  assert.ok(faces, 'a creature died: Faces of the Past asks tap or untap');
+  const birds = () => s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Bird').length;
+  createToken(s, '@c_a_treasure_sac', 0); s = drain(s);
+  assert.equal(birds(), 1, 'first tokens this turn: a Bird');
+  createToken(s, '@c_a_treasure_sac', 0); s = drain(s);
+  assert.equal(birds(), 1, 'not the second time');
+});
+
+
+test('valid head TriggeredCard.sharesControllerWith (Tectonic Instability): the lands of the land’s controller', () => {
+  let s = table([{ battlefield: ['Tectonic Instability'] }, { hand: ['Forest'], battlefield: ['Mountain'] }, { battlefield: ['Island'] }], { active: 1, step: 'main1' });
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'play'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.objs[find(s, 'Mountain')].tapped && s.objs[find(s, 'Forest')].tapped);
+  assert.ok(!s.objs[find(s, 'Island')].tapped);
+});
