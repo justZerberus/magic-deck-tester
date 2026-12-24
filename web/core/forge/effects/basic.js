@@ -1,11 +1,11 @@
 // Draw, life, mana, mill, cleanup.
 import { effect, affectedPlayers, hooks } from '../ability.js';
-import { amount, defined, chosenOf } from '../eval.js';
+import { amount, defined, chosenOf, valid } from '../eval.js';
 import { draw, gainLife, loseLife, mill, addCounters, sacrifice, isPlayerRef, seatOf } from '../../ops.js';
 import { produced, reflected } from '../../mana.js';
 import { ask } from '../../ask.js';
 import { def } from '../../db.js';
-import { ch, log } from '../../state.js';
+import { ch, log, living } from '../../state.js';
 import { move, hooks as zoneHooks } from '../../zones.js';
 
 effect('Draw', ['NumCards', 'Defined', 'Upto', 'RememberDrawn', 'Reveal'], (s, sa, p) => {
@@ -31,7 +31,15 @@ effect('LoseLife', ['LifeAmount', 'Defined', 'NumCards'], (s, sa, p) => { // Num
 });
 
 const setLife = (s, seat, n) => { const d = n - s.players[seat].life; if (d > 0) gainLife(s, seat, d); else loseLife(s, seat, -d); }; // 119.5: gains or loses the difference
-effect('SetLife', ['LifeAmount', 'Defined'], (s, sa, p) => {
+effect('SetLife', ['LifeAmount', 'Defined', 'PlayerChoices', 'ChoiceAmount', 'ChoicePrompt', 'Redistribute'], (s, sa, p) => {
+  if (p.Redistribute === 'True') { // "redistribute any number of players' life totals" (Reverse the Sands): each of them gets one of those totals back
+    const all = living(s).filter(q => valid(s, `p${q}`, p.PlayerChoices || 'Player', sa));
+    const who = ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Lebenspunktestände welcher Spieler neu verteilen?', options: all.map(q => `p${q}`), min: 0, max: all.length, default: all.map(q => `p${q}`) }).map(seatOf);
+    const left = who.map(q => s.players[q].life), next = [];
+    for (const q of who) { const [i] = ask(s, { seat: sa.ctrl, kind: 'mode', prompt: `Welchen Lebenspunktestand bekommt ${s.players[q].name}?`, options: left.map((n, i) => ({ i, label: String(n) })), min: 1, max: 1, default: [left.length - 1] }); next.push(left.splice(i, 1)[0]); }
+    who.forEach((q, i) => setLife(s, q, next[i])); // all at once, after every choice
+    return;
+  }
   const n = amount(s, sa, p.LifeAmount);
   for (const seat of affectedPlayers(s, sa, p)) setLife(s, seat, n);
 });

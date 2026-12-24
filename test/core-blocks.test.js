@@ -14151,3 +14151,14 @@ test("RememberRevealedPlayer: Liar's Pendulum draws when you reveal and the oppo
   assert.equal(run(0, true), 1, 'guessed right: no card');
   assert.equal(run(1, false), 1, 'not revealed: no card');
 });
+
+test('SetLife Redistribute: Reverse the Sands hands the chosen players their life totals back in a new order', () => {
+  let s = table([{ hand: ['Reverse the Sands'], battlefield: lands('Plains', 8) }, {}, {}], { step: 'main1' });
+  s.players[0].life = 5; s.players[2].life = 12;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) {
+    const d = s.decision?.ask;
+    s = !d ? passRound(s) : d.kind === 'choose' ? answer(s, ['p0', 'p1']) : /bekommt P1/.test(d.prompt) ? answer(s, [d.options.find(o => o.label === '40').i]) : answerDefault(s);
+  }
+  assert.deepEqual(s.players.map(p => p.life), [40, 5, 12]);
+});
