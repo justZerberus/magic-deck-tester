@@ -66,9 +66,13 @@ export function sba(s) {
   const losing = lose.filter(([seat, , why]) => !hooks.cantLose?.(s, seat, why)); // "you can't lose the game" (Platinum Angel)
   const engines = readOnly(s, () => living(s).filter(seat => s.players[seat].speed == null && s.battlefield.some(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).keywords.includes('Start your engines')))); // 704.5aa
   for (const seat of engines) { s.players[seat].speed = 1; log(s, `${s.players[seat].name}: Geschwindigkeit 1`); }
+  // 702.195a storied: three artifacts, Sagas and/or legendary permanents give an enduring story for the rest of the game; shortcut: checked with the SBAs, not "any time"
+  const story = seat => s.battlefield.filter(id => { const c = ch(s, s.objs[id]); return s.objs[id].ctrl === seat && (c.types.includes('Artifact') || c.subtypes.includes('Saga') || c.supertypes.includes('Legendary')); }).length >= 3;
+  const storied = readOnly(s, () => living(s).filter(seat => !s.players[seat].enduringStory && s.battlefield.some(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).keywords.includes('Storied')) && story(seat)));
+  for (const seat of storied) { s.players[seat].enduringStory = true; log(s, `${s.players[seat].name} hat jetzt eine bleibende Geschichte`); }
   const dungeons = living(s).filter(seat => dungeonDone(s, seat)); // 309.6
   for (const seat of dungeons) completeDungeon(s, seat);
-  const any = dungeons.length || engines.length || losing.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length || toSac.length || unbestow.length || protect.length;
+  const any = dungeons.length || engines.length || storied.length || losing.length || toGrave.length || toDestroy.length || vanishIds.length || annihilated || cmdBack.length || toSac.length || unbestow.length || protect.length;
   if (!any) return false;
   for (const [id, ok] of protect) { // shortcut: chosen right after it enters, not as it enters (310.9a); the same for an ETB trigger that looks at it
     const o = s.objs[id], [p] = ok.length === 1 ? ok : ask(s, { seat: o.ctrl, kind: 'choose', prompt: `${ch(s, o).name}: Beschützer wählen`, options: ok.map(x => `p${x}`), min: 1, max: 1, default: [`p${ok[0]}`] }).map(r => +String(r).slice(1));

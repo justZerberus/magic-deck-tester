@@ -11988,3 +11988,20 @@ test('SetState TurnFaceDown with FaceDownSetType/Power/Toughness (Cyber Conversi
   const w = s.battlefield.find(id => s.objs[id].hidden), c = ch(s, s.objs[w]);
   assert.deepEqual([c.p, c.t, c.types.includes('Artifact'), c.subtypes.includes('Cyberman'), c.name], [2, 2, true, true, '']);
 });
+
+test('Storied (702.195): three artifacts, Sagas or legendary permanents give an enduring story for good (Balin, Bombur)', () => {
+  let s = table([{ battlefield: ['Bombur, Gentle Dreamer', 'Ornithopter'] }, {}], { step: 'main1' });
+  const bombur = find(s, 'Bombur, Gentle Dreamer');
+  s = pass(s);
+  assert.ok(!s.players[0].enduringStory, 'two qualify');
+  s.objs[bombur].tapped = true;
+  s = toStep(s, 0, 'upkeep');
+  assert.equal(s.objs[bombur].tapped, true, 'doesn\u2019t untap without an enduring story');
+  s = table([{ battlefield: ['Bombur, Gentle Dreamer', 'Ornithopter', 'Sol Ring'] }, {}], { step: 'main1' });
+  s = pass(s);
+  assert.equal(s.players[0].enduringStory, true);
+  s.objs[find(s, 'Bombur, Gentle Dreamer')].tapped = true;
+  move(s, find(s, 'Sol Ring'), 'graveyard');
+  s = toStep(s, 0, 'upkeep');
+  assert.equal(s.objs[find(s, 'Bombur, Gentle Dreamer')].tapped, false, 'the enduring story stays');
+});
