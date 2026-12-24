@@ -174,8 +174,11 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
     if (!p.ValidTgts) continue;
     const may = optional && !Object.keys(sa.targets).length; // "you may … target …": no target chosen = declined (stackTrigger)
     sa.chain.push(key);
-    const chooser = p.TargetingPlayer ? defined(s, sa, p.TargetingPlayer).filter(isPlayerRef).map(seatOf)[0] ?? seat : seat; // "that player chooses target …" (Oath of Druids, The Abyss); shortcut: "an opponent" is the first one, upgrade when the controller should name them
-    const opts = targetOptions(s, sa, p).filter(r => (p.TargetingPlayerControls !== 'True' || s.objs[r]?.ctrl === chooser) && (!only || only(r))); // "target creature of an opponent's choice they control" (Arena)
+    const all = targetOptions(s, sa, p).filter(r => !only || only(r));
+    // "that player chooses target …" (Oath of Druids, The Abyss); "target creature of an opponent's choice they control" (Preacher): you choose the opponent, among those who have one (Fuzz 152)
+    const choosers = p.TargetingPlayer ? defined(s, sa, p.TargetingPlayer).filter(isPlayerRef).map(seatOf) : [], able = p.TargetingPlayerControls === 'True' ? choosers.filter(c => all.some(r => s.objs[r]?.ctrl === c)) : choosers;
+    const chooser = able.length > 1 ? able[ask(s, { seat, kind: 'mode', prompt: 'Welcher Spieler wählt das Ziel?', options: able.map((c, i) => ({ i, label: s.players[c].name })), min: 1, max: 1, default: [0] })[0]] : able[0] ?? choosers[0] ?? seat;
+    const opts = all.filter(r => p.TargetingPlayerControls !== 'True' || s.objs[r]?.ctrl === chooser);
     const total = p.DividedAsYouChoose != null ? amount(s, sa, p.DividedAsYouChoose) : Infinity; // 601.2d: at least one to each target
     const min = p.TargetMin != null ? amount(s, sa, p.TargetMin) : 1, max = Math.max(min, Math.min(total, p.TargetMax != null ? amount(s, sa, p.TargetMax) : 1));
     const used = p.TargetUnique ? Object.values(sa.targets).flat().map(String) : [];

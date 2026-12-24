@@ -11931,3 +11931,9 @@ test('CopyPermanent AttachedTo$ (Domesticated Mammoth): enters with a token copy
   assert.equal(ch(s, s.objs[pac]).name, 'Pacifism');
   assert.equal(s.objs[pac].attachedTo, m);
 });
+
+test('TargetingPlayer$ Player.Opponent + TargetingPlayerControls (Preacher, Fuzz 152): an opponent who controls such a creature chooses', () => {
+  let s = table([{ battlefield: ['Preacher'] }, {}, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === find(s, 'Preacher'))));
+  assert.equal(s.objs[find(s, 'Grizzly Bears')].ctrl, 0, 'P2 has no creature, so P3 chooses');
+});
