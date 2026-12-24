@@ -782,6 +782,9 @@ zoneHooks.cantSacrifice = (s, id) => readOnly(s, () => activeStatics(s, 'CantSac
 /** "spells and abilities your opponents control can't cause you to discard cards" (Tamiyo, Collector of Tales); costs aren't effects (ForCost$ False). */
 zoneHooks.cantDiscard = (s, seat) => readOnly(s, () => activeStatics(s, 'CantDiscard').some(({ st, sa }) => (!st.ValidPlayer || valid(s, playerRef(seat), st.ValidPlayer, sa)) && causedBy(s, st, sa)));
 support('static:CantDiscard', 'static:CantDiscard.ValidPlayer', 'static:CantDiscard.ValidCause', 'static:CantDiscard.ForCost');
+/** "It can't phase in for as long as you control …" (The Phasing of Zhalfir; 702.26). */
+zoneHooks.cantPhaseIn = (s, id) => readOnly(s, () => activeStatics(s, 'CantPhaseIn').some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa)));
+support('static:CantPhaseIn', 'static:CantPhaseIn.ValidCard');
 zoneHooks.cantExile = (s, id) => readOnly(s, () => activeStatics(s, 'CantExile').some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa) && causedBy(s, st, sa)));
 support(...['CantSacrifice', 'CantExile'].flatMap(m => ['ValidCause', 'ForCost'].map(p => `static:${m}.${p}`)), 'static:CantExile', 'static:CantExile.ValidCard', 'static:CantExile.Secondary');
 support('static:CantSacrifice', 'static:CantSacrifice.ValidCard', 'static:CantSacrifice.ActiveZones', 'static:Continuous.Phases', 'static:IgnoreLegendRule', 'static:IgnoreLegendRule.ValidCard'); // IgnoreLegendRule: read by the legend rule in sba.js

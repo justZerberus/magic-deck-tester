@@ -190,6 +190,7 @@ const PROPS = {
   IsNotChosenType: (s, o, c, sa) => !chosenOf(s, sa).type || !typeMatch(c, chosenOf(s, sa).type),
   HauntedBy: (s, o, c, sa) => s.objs[sa.src]?.haunting === o.id, // 702.55b: "the creature it haunts" (sa.src: the haunting card in exile)
   IsRemembered: (s, o, c, sa) => (sa.remembered || []).some(r => String(r) === String(o.id)),
+  phasedOutIsRemembered: (s, o, c, sa) => o.zone === 'phased' && PROPS.IsRemembered(s, o, c, sa), // (The Phasing of Zhalfir)
   IsCommander: (s, o) => isCommander(s, o) || !!(o.merged && commanderCard(s, o)), // 903.3c
   evolves: (s, o, c, sa) => { const src = obj(s, sa.src), sc = src && ch(s, src); return !!sc && (c.p > sc.p || c.t > sc.t); }, // 702.100a: greater power and/or toughness than the evolver
   tokenCreated: (s, o) => !!o.token, // shortcut: every token, also one that became a copy; Forge means created as a token

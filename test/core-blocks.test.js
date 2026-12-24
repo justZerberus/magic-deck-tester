@@ -13737,3 +13737,17 @@ test('trigger CounterAddedAll (Invisible Woman, Sue Storm): +1/+1 counters on tw
   assert.deepEqual(heroes.map(id => s.objs[id].counters?.P1P1), [1, 1]);
   assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Wall').length, 1, 'one Wall token');
 });
+
+test('static CantPhaseIn (The Phasing of Zhalfir): the phased-out permanent stays out while you control the Saga', () => {
+  let s = table([{ battlefield: ['The Phasing of Zhalfir'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  const saga = find(s, 'The Phasing of Zhalfir'), gb = find(s, 'Grizzly Bears');
+  addCounters(s, saga, 'LORE', 1);
+  s = pass(s);
+  s = resolve(s.decision?.ask.options?.includes(gb) ? answer(s, [gb]) : s);
+  assert.equal(s.objs[gb].zone, 'phased');
+  s = toStep(s, 1, 'upkeep');
+  assert.equal(s.objs[gb].zone, 'phased', 'can’t phase in');
+  s = drain(s); destroy(s, saga); s = drain(s);
+  s = toStep(toStep(s, 0, 'upkeep'), 1, 'upkeep');
+  assert.equal(s.objs[gb].zone, 'battlefield', 'phases in once you no longer control it');
+});

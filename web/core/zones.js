@@ -71,7 +71,7 @@ export function phaseOut(s, id, indirect = false) {
 }
 /** 502.1: what phased out under the active player's control phases in, with what phased out indirectly along with it. */
 export function phaseIn(s, seat) {
-  for (const id of [...(s.phased || [])]) if (s.objs[id]?.zone === 'phased' && s.objs[id].phasedBy === seat && !s.objs[id].indirect && !s.objs[id].noPhaseIn) phaseInObj(s, id); // noPhaseIn: "until Oubliette leaves the battlefield"
+  for (const id of [...(s.phased || [])]) if (s.objs[id]?.zone === 'phased' && s.objs[id].phasedBy === seat && !s.objs[id].indirect && !s.objs[id].noPhaseIn && !hooks.cantPhaseIn?.(s, id)) phaseInObj(s, id); // noPhaseIn: "until Oubliette leaves the battlefield"
 }
 /** One phased-out object phases in, with what phased out indirectly along with it. */
 export function phaseInObj(s, id) {
