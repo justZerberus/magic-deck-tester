@@ -13090,3 +13090,16 @@ test('trigger LifeGained ValidSource$/Spell$ (Firesong and Sunspeaker): a white 
   assert.equal(s.players[0].life, 43, 'lifelink from a red spell');
   assert.ok(!s.log.includes('Auslöser: Firesong and Sunspeaker'), 'not a white spell');
 });
+
+test('trigger TurnFaceUp ValidCause$ SpellAbility.YouCtrl (Growing Dread): a +1/+1 counter when you turn a permanent face up, not when an opponent does', () => {
+  let s = table([{ hand: ['Exalted Angel'], battlefield: ['Growing Dread', ...lands('Plains', 7)] }, { hand: ['Exalted Angel'], battlefield: lands('Plains', 7) }], { step: 'main1' });
+  s = drain(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.alt === 'Morph')));
+  const mine = s.battlefield.find(x => s.objs[x].hidden && s.objs[x].ctrl === 0);
+  s = drain(act(s, 0, { type: 'turnUp', id: mine }));
+  assert.equal(s.objs[mine].counters?.P1P1, 1);
+  s.turn.active = 1; s.turn.priority = 1;
+  s = drain(act(s, 1, legalActions(s, 1).find(a => a.type === 'cast' && a.alt === 'Morph')));
+  const theirs = s.battlefield.find(x => s.objs[x].hidden && s.objs[x].ctrl === 1);
+  s = drain(act(s, 1, { type: 'turnUp', id: theirs }));
+  assert.ok(!s.objs[theirs].counters?.P1P1);
+});

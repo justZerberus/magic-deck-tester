@@ -299,7 +299,8 @@ mode('DiscardedAll', ['ValidPlayer', 'ValidCard'], 'DiscardedAll', (s, t, ev, ct
   const ids = v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? ev.cards.filter(id => v(s, id, t.ValidCard, ctx)) : [];
   return ids.length ? { Cards: ids, Amount: ids.length, Player: [playerRef(ev.player)] } : null;
 });
-mode('TurnFaceUp', ['ValidCard'], 'TurnFaceUp', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null)); // 708.8
+// ValidCause$ SpellAbility.YouCtrl: "whenever you turn a permanent face up" (Growing Dread); shortcut: only the YouCtrl part is read, as in every such card
+mode('TurnFaceUp', ['ValidCard', 'ValidCause'], 'TurnFaceUp', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) && (!/YouCtrl/.test(t.ValidCause || '') || ev.by === ctx.ctrl) ? { Card: [ev.card] } : null)); // 708.8
 mode('Countered', ['ValidCard', 'ValidCause', 'ValidSA'], 'Countered', (s, t, ev, ctx) => (v(s, ev.old, t.ValidCard, ctx) && v(s, ev.old, t.ValidSA, ctx) && (!t.ValidCause || (ev.cause != null && v(s, ev.cause, t.ValidCause.replace(/^SpellAbility/, 'Card'), ctx))) ? { Card: [ev.id ?? ev.old] } : null));
 // CounterAmount$ EQ12: one of the counter totals passed on the way (Forge counts each counter added).
 const passes = (ev, spec) => { const cmp = CMP[spec.slice(0, 2)], n = +spec.slice(2); for (let k = ev.total - ev.amount + 1; k <= ev.total; k++) if (cmp(k, n)) return true; return false; };

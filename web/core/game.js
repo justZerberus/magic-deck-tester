@@ -1211,7 +1211,7 @@ function turnUp(s, seat, a) {
   log(s, `${s.players[seat].name} deckt ${ch(s, o).name} auf`);
   if (up.mega) addCounters(s, o.id, 'P1P1', 1); // 702.37b
   zoneHooks.turnedFaceUp?.(s, o);
-  s.events.push({ type: 'TurnFaceUp', card: o.id }); // 708.8
+  s.events.push({ type: 'TurnFaceUp', card: o.id, by: seat }); // 708.8; by: the player who turned it up (special action, 116.2b)
   s.turn.passes = 0;
 }
 

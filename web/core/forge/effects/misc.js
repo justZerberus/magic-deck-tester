@@ -1091,7 +1091,7 @@ effect('SetState', ['Mandatory', 'Defined', 'Mode', 'Optional', 'Choices', 'Choi
       delete o.hidden;
       log(s, `${ch(s, o).name}: aufgedeckt`);
       zoneHooks.turnedFaceUp?.(s, o);
-      s.events.push({ type: 'TurnFaceUp', card: id });
+      s.events.push({ type: 'TurnFaceUp', card: id, by: sa.ctrl }); // the effect's controller turns it up
       continue;
     }
     if (p.Mode === 'Flip') { // 710.4: one way; same object (counters, damage, attachments stay)
