@@ -14308,3 +14308,16 @@ test('count:Targeted$AllTypes (Embiggen), SingleMaxDamageThisTurn (Impact Resona
   dealDamage(s, gb, 'p1', 2); dealDamage(s, gb, 'p2', 3); dealDamage(s, gb, 'p1', 1);
   assert.deepEqual([amount(s, sa, 'Count$SingleMaxDamageThisTurn'), amount(s, sa, 'PlayerCountOther$Amount')], [3, 2]);
 });
+
+test('trig:BlockersDeclared: Tide of War sacrifices the blockers or the blocked creatures', () => {
+  let s = table([{ battlefield: ['Tide of War', 'Grizzly Bears', 'Llanowar Elves'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const gb = find(s, 'Grizzly Bears'), le = find(s, 'Llanowar Elves'), hg = find(s, 'Hill Giant');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: gb, target: 'p1' }, { id: le, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: hg, attacker: gb }]);
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[le]?.zone, 'battlefield', 'the unblocked Elves stay');
+  assert.deepEqual([s.players[0].graveyard.length + s.players[1].graveyard.length, !!s.objs[gb] !== !!s.objs[hg]], [1, true], 'exactly one side is sacrificed');
+  assert.ok(s.log.some(l => /Münzwurf/.test(l)));
+});
