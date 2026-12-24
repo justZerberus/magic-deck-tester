@@ -11,7 +11,7 @@ import { leave } from '../../sba.js';
 import { phaseOut, phaseInObj, removeFromCombat, move, vanish, current, obj, hooks as zoneHooks } from '../../zones.js';
 import { enterAttacking, attackTargets, defenderOf } from '../../combat.js';
 import { modOf, tapSick, playerStatics, endEffects, activeStatics } from '../../statics.js';
-import { def, creatureTypes, landTypes } from '../../db.js';
+import { def, creatureTypes, landTypes, faceDownKey } from '../../db.js';
 import { int } from '../../rng.js';
 import { support } from '../registry.js';
 
@@ -1037,7 +1037,7 @@ effect('Meld', ['Name', 'Primary', 'Secondary', 'SecondaryType', 'Tapped', 'Atta
 });
 support('mode:Meld');
 
-effect('SetState', ['Defined', 'Mode', 'Optional', 'Choices', 'ChoiceTitle', 'RememberChanged'], (s, sa, p) => {
+effect('SetState', ['Defined', 'Mode', 'Optional', 'Choices', 'ChoiceTitle', 'RememberChanged', 'FaceDownSetType', 'FaceDownPower', 'FaceDownToughness'], (s, sa, p) => {
   if (!['Transform', 'TurnFaceDown', 'TurnFaceUp', 'Flip'].includes(p.Mode)) throw new Error(`SetState ${p.Mode} nicht unterstützt`);
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: { Transform: 'Verwandeln?', TurnFaceDown: 'Verdecken?', TurnFaceUp: 'Aufdecken?' }[p.Mode], default: true })) return; // "you may transform it"
   const opts = p.Choices && s.battlefield.filter(id => valid(s, id, p.Choices, sa)); // "turn a face-down creature you control face up" (Ugin's Mastery)
@@ -1047,7 +1047,7 @@ effect('SetState', ['Defined', 'Mode', 'Optional', 'Choices', 'ChoiceTitle', 'Re
     if (p.Mode === 'TurnFaceDown') { // 708.2a: a 2/2 without name or text; same object, counters and attachments stay
       if (o.hidden) continue;
       log(s, `${ch(s, o).name}: verdeckt`);
-      Object.assign(o, { hidden: { def: o.def, face: o.face }, def: '@facedown', face: 0 });
+      Object.assign(o, { hidden: { def: o.def, face: o.face }, def: faceDownKey(p), face: 0 }); // "It's a 2/2 Cyberman artifact creature"
       s.events.push({ type: 'TurnFaceDown', card: id });
       continue;
     }

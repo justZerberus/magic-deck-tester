@@ -11981,3 +11981,10 @@ test('Mirrodin Besieged (LockInText): Mirran makes a Myr for each artifact spell
   s = drain(act(s, 0, { type: 'cast', id: find(s, 'Ornithopter') }));
   assert.equal(s.battlefield.filter(id => s.objs[id].token && ch(s, s.objs[id]).name === 'Myr').length, 1);
 });
+
+test('SetState TurnFaceDown with FaceDownSetType/Power/Toughness (Cyber Conversion): a face-down 2/2 Cyberman artifact creature', () => {
+  let s = table([{ hand: ['Cyber Conversion'], battlefield: lands('Island', 2) }, { battlefield: ['Craw Wurm'] }], { step: 'main1' });
+  s = drain(act(s, 0, { type: 'cast', id: find(s, 'Cyber Conversion') }));
+  const w = s.battlefield.find(id => s.objs[id].hidden), c = ch(s, s.objs[w]);
+  assert.deepEqual([c.p, c.t, c.types.includes('Artifact'), c.subtypes.includes('Cyberman'), c.name], [2, 2, true, true, '']);
+});
