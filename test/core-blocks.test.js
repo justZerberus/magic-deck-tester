@@ -14331,3 +14331,11 @@ test('trig:Shuffled: Widespread Panic punishes a player who shuffles by their ow
   assert.ok(s.log.some(l => /Auslöser: Psychic Surgery/.test(l)), 'Surgery sees an opponent shuffle');
   assert.equal(s.players[0].hand.length + s.players[0].library.length + s.exile.length, 2, 'Panic: a card from hand on top; Surgery: one of the top two exiled');
 });
+
+test('valid:SacrificedToPay: Ashnod the Uncaring copies an ability whose cost sacrificed a permanent', () => {
+  let s = table([{ battlefield: ['Ashnod the Uncaring', 'Mind Stone', 'Island'], library: ['Island', 'Island', 'Island'] }, {}], { step: 'main1' });
+  const ms = find(s, 'Mind Stone');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === ms && !/Mana|\{C\}/.test(a.label)));
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s)) : pass(s);
+  assert.equal(s.players[0].hand.length, 2, 'the draw and its copy');
+});

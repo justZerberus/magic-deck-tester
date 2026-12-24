@@ -124,6 +124,7 @@ const PROPS = {
   ...Object.fromEntries(['Loyalty', 'Exhaust', 'PowerUp', 'Ninjutsu', 'Outlast', 'Boast', 'Cycling', 'hasTapCost'].map(k => [k, (s, o) => !!o.props?.includes(k)])), // an activated ability on the stack ("Activated.Loyalty")
   targetedBy: (s, o, c, sa) => Object.values(sa?.targets || {}).flat().map(String).includes(String(o.id)), // a target of this spell or ability
   ManaAbility: () => false, // 605.3a: mana abilities don't use the stack, so an ability seen here never is one ("Activated.!ManaAbility")
+  SacrificedToPay: (s, o) => !!o.sacrificed?.length, // an ability whose cost sacrificed permanents (Ashnod the Uncaring)
   hasXCost: (s, o) => (def(o.def)?.faces[o.face || 0]?.cost || []).includes('X'), // 107.3: X in its mana cost
   OppOwn: (s, o, c, sa) => o.owner !== sa.ctrl,
   YouDontCtrl: (s, o, c, sa) => o.ctrl !== sa.ctrl,
