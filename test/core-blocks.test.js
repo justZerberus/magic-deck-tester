@@ -14388,3 +14388,12 @@ test('ChooseNumber ChooseNumberSubAbility/Lowest: Goblin Game', () => {
   for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision; s = !d ? pass(s) : d.ask.kind === 'number' ? answer(s, picks[d.seat]) : answerDefault(s); }
   assert.deepEqual(s.players.map(p => p.life), [37, 19, 19], 'each loses their number; the tied lowest lose half, rounded up');
 });
+
+test('TriggeredExploited$CardToughness: Profaner of the Dead bounces opposing creatures with less toughness than the exploited one', () => {
+  let s = table([{ hand: ['Profaner of the Dead'], battlefield: [...lands('Island', 4), 'Hill Giant'] }, { battlefield: ['Grizzly Bears', 'Craw Wurm'] }], { step: 'main1' });
+  const hg = find(s, 'Hill Giant'), gb = find(s, 'Grizzly Bears'), cw = find(s, 'Craw Wurm');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'yesno' ? answer(s, true) : d.kind === 'choose' && d.options.includes(hg) ? answer(s, [hg]) : answerDefault(s); }
+  assert.equal(s.players[1].hand.length, 1, 'the Bears (toughness 2 < 3) return');
+  assert.equal(s.objs[cw]?.zone, 'battlefield', 'Craw Wurm (toughness 4) stays');
+});

@@ -373,7 +373,7 @@ mode('SearchedLibrary', ['ValidPlayer', 'SearchOwnLibrary'], 'SearchedLibrary', 
   v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (t.SearchOwnLibrary !== 'True' || ev.player === ev.owner) ? { Player: [playerRef(ev.player)] } : null);
 mode('BecomeRenowned', ['ValidCard'], 'BecomeRenowned', (s, t, ev, ctx) => (v(s, ev.card, t.ValidCard, ctx) ? { Card: [ev.card] } : null));
 mode('Exploited', ['ValidCard', 'ValidSource'], 'Exploited', (s, t, ev, ctx) => // 702.110b
-  v(s, ev.card, t.ValidCard, ctx) && v(s, ev.source, t.ValidSource, ctx) ? { Card: [ev.card], CardLKICopy: [ev.card], Source: [ev.source] } : null);
+  v(s, ev.card, t.ValidCard, ctx) && v(s, ev.source, t.ValidSource, ctx) ? { Card: [ev.card], CardLKICopy: [ev.card], Exploited: [ev.card], Source: [ev.source] } : null); // Exploited: "the exploited creature's toughness" (Profaner of the Dead)
 /** "When you lose control of …" / "whenever an opponent gains control of a permanent from you": ValidOriginalController$ is the player who had it. */
 mode('ChangesController', ['ValidCard', 'ValidOriginalController'], 'ChangesController', (s, t, ev, ctx) =>
   v(s, ev.card, t.ValidCard, ctx) && v(s, playerRef(ev.from), t.ValidOriginalController, ctx) ? { Card: [ev.card], OriginalController: [playerRef(ev.from)] } : null);
