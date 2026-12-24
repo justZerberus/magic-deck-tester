@@ -12941,3 +12941,13 @@ test("ChooseType TypesFromDefined$/Note$, count CardNumNotedTypes (Volo, Itinera
   for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
   assert.equal(s.players[0].hand.length, hand + 2);
 });
+
+test('valid ManaCostPartialBlue, count TriggeredCard$ChromaSource (Namor the Sub-Mariner): a Merfolk per blue mana symbol of a noncreature spell', () => {
+  let s = table([{ hand: ['Divination', 'Shock', 'Counterspell'], battlefield: ['Namor the Sub-Mariner', ...lands('Island', 5), 'Mountain'], library: lands('Island', 3) }, { hand: ['Lightning Bolt'] }], { step: 'main1' });
+  for (const n of ['Divination', 'Shock']) {
+    s = act(s, 0, { type: 'cast', id: find(s, n) });
+    for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  }
+  assert.equal(s.battlefield.filter(id => ch(s, s.objs[id]).name === 'Merfolk').length, 1, 'Divination {2}{U}: one; Shock: none');
+  assert.equal(ch(s, s.objs[find(s, 'Namor the Sub-Mariner')]).p, 2, 'Namor is a Merfolk too');
+});
