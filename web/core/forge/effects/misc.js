@@ -1276,6 +1276,7 @@ effect('Enlist', [], (s, sa) => {
   if (id == null) return;
   tap(s, id);
   sa.remembered.push(id);
+  s.events.push({ type: 'Enlisted', card: sa.src, enlisted: id }); // 702.154c: it enlists that creature; shortcut: paid as the trigger resolves, not as it attacks (Aradesh's intervening if)
 });
 
 // 723.1: end the turn: exile every spell on the stack (abilities cease to exist), no more combat, straight on to the cleanup step (Sundial of the Infinite, Time Stop)

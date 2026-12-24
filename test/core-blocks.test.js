@@ -14992,3 +14992,14 @@ test('valid TappedLandForManaThisTurn (Desolation): only players who tapped a la
   for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.target ? answer(s, ['p1']) : answerDefault(s)) : pass(s);
   assert.deepEqual(defined(s, sa, 'Player.TappedLandForManaThisTurn'), ['p0']);
 });
+
+test('trigger Enlisted (702.154c): Guardian of New Benalia scries 2 when it enlists a creature', () => {
+  let s = table([{ battlefield: ['Guardian of New Benalia', 'Grizzly Bears'], library: ['Island', 'Forest', 'Plains'] }, {}], { step: 'main1' });
+  const g = find(s, 'Guardian of New Benalia');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: g, target: 'p1' }]);
+  for (let i = 0; i < 20 && s.turn.step !== 'blockers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.objs[find(s, 'Grizzly Bears')].tapped, 'the Bears were enlisted');
+  assert.ok(s.log.some(l => /Hellsicht 2/.test(l)));
+});
+
