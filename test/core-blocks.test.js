@@ -13518,3 +13518,22 @@ test('PreventDamage PreventionSubAbility$ / ShieldEffectTarget$ (Test of Faith, 
     check(s, g);
   }
 });
+
+test('Deadly Cover-Up (PlayerCountDefinedRememberedOwner$CardsInHand): with evidence collected, exile a card from a graveyard and every card with that name from hand and library; they draw for each from hand', () => {
+  let s = table([{ hand: ['Deadly Cover-Up'], graveyard: ['Hill Giant', 'Hill Giant'], battlefield: lands('Swamp', 5) },
+    { graveyard: ['Grizzly Bears'], hand: ['Grizzly Bears', 'Grizzly Bears', 'Island'], library: ['Grizzly Bears', 'Forest', 'Forest'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; s.decision && i < 20; i++) s = s.decision.ask.kind === 'yesno' ? answer(s, true) : answerDefault(s);
+  s = resolve(s);
+  for (let i = 0; s.decision && i < 20; i++) s = answerDefault(s);
+  const p = s.players[1], name = id => ch(s, s.objs[id]).name;
+  assert.equal(s.players[0].graveyard.filter(id => name(id) === 'Hill Giant').length, 0, 'evidence collected');
+  assert.ok(![...p.graveyard, ...p.hand, ...p.library].some(id => name(id) === 'Grizzly Bears'), 'all Grizzly Bears exiled');
+  assert.equal(p.hand.length, 3, 'Island and two cards drawn for the two exiled from hand');
+});
+
+test('hidden ChangeZone from Graveyard without DefinedPlayer$ looks at every graveyard (Cemetery Prowler: "exile a card from a graveyard")', () => {
+  let s = table([{ hand: ['Cemetery Prowler'], battlefield: lands('Forest', 3) }, { graveyard: ['Grizzly Bears'] }], { step: 'main1' });
+  s = resolve(act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')));
+  assert.equal(s.players[1].graveyard.length, 0, 'the opponent’s card is exiled');
+});

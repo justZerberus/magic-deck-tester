@@ -1105,7 +1105,7 @@ const PLAYER_NUMS = { StartingLife: p => p.startingLife ?? 40, LifeStartedThisTu
   DamageThisTurn: (p, s) => damageTo(s, playerRef(p.seat)).reduce((n, d) => n + d[3], 0), NonCombatDamageDealtThisTurn: (p, s) => damageTo(s, playerRef(p.seat)).filter(d => !d[2]).reduce((n, d) => n + d[3], 0) };
 const PLAYER_REFS = ['TargetedPlayer', 'TriggeredTarget', 'TriggeredPlayer', 'TriggeredDefendingPlayer', 'TriggeredActivator', 'TriggeredAttackedTarget', 'ChosenPlayer', 'RememberedController', 'Opponent', 'Player'];
 const PLAYER_GROUPS = ['RememberedPlayer', 'Remembered', 'Targeted', 'RememberedController', 'TargetedController', 'TriggeredPlayer', 'TriggeredAttackedTarget', 'RememberedOwner'];
-support(...[...PLAYER_GROUPS, 'PropertyYou', 'Opponents', 'Players', 'RegisteredOpponents'].flatMap(g => ['Amount', ...Object.keys(PLAYER_NUMS)].map(w => `count:PlayerCount${g}.${w}`)), ...PLAYER_REFS.flatMap(k => Object.keys(PLAYER_NUMS).map(w => `count:${k}.${w}`)), ...PLAYER_DAMAGE.slice(0, 3).map(p => `count:PlayerCountRegisteredOpponents.HasProperty${p}`));
+support(...[...PLAYER_GROUPS, 'PropertyYou', 'Opponents', 'Players', 'RegisteredOpponents', 'DefinedRememberedOwner'].flatMap(g => ['Amount', ...Object.keys(PLAYER_NUMS)].map(w => `count:PlayerCount${g}.${w}`)), ...PLAYER_REFS.flatMap(k => Object.keys(PLAYER_NUMS).map(w => `count:${k}.${w}`)), ...PLAYER_DAMAGE.slice(0, 3).map(p => `count:PlayerCountRegisteredOpponents.HasProperty${p}`));
 function playerNum(s, seat, what) {
   if (!PLAYER_NUMS[what]) throw new Error(`Spielerzahl ${what} nicht unterstützt`);
   return PLAYER_NUMS[what](s.players[seat], s);

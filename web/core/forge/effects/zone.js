@@ -129,8 +129,9 @@ effect('ChangeZone', ['LockInText', 'RandomOrder', 'Foretold', 'ForetoldCost', '
     const each = p.ChangeType?.startsWith('EACH ') ? p.ChangeType.slice(5).split(' & ') : null; // "a Forest card and a Plains card": one of each, in order (Forge)
     const fits = (id, type) => valid(s, id, type, { ...sa, ctrl: seat });
     const top4 = searching != null && playerKeywords(s, searching).includes('LimitSearchLibrary'); // Aven Mindcensor: "searches the top four cards of that library instead"
+    // a graveyard without DefinedPlayer$: all of them, as in Forge (Deadly Cover-Up: "a card from an opponent's graveyard"); shortcut: battlefield and exile stay the seat's own, widen if a card needs it
     const cands = p.ChooseFromDefined ? defined(s, sa, p.ChooseFromDefined).filter(id => origins.includes(s.objs[id]?.zone)) // "put one of them onto the battlefield"
-      : origins.flatMap(z => (z === 'library' && top4 ? s.players[seat].library.slice(0, 4) : ['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
+      : origins.flatMap(z => (z === 'library' && top4 ? s.players[seat].library.slice(0, 4) : z === 'graveyard' && !targetsPlayers && !p.DefinedPlayer && !origins.includes('library') && !origins.includes('hand') ? s.players.flatMap(q => q.graveyard) : ['library', 'hand', 'graveyard'].includes(z) ? s.players[seat][z] : s[z].filter(id => s.objs[id].ctrl === seat)))
       .filter(id => !p.ChangeType || (each ? each.some(type => fits(id, type)) : fits(id, p.ChangeType)));
     const n = Math.max(0, Math.min(p.ChangeNum === 'All' || p.ChangeNum === 'Any' ? cands.length : amount(s, sa, p.ChangeNum ?? 1), cands.length)); // "cards in hand minus 4" can be negative (Isildur's Fateful Strike; Fuzz 165)
     const hidden = origins.includes('library') || origins.includes('hand') || p.Hidden === 'True'; // Forge Hidden$ without Mandatory$: "any number" / "you may" (Yorion, Sweep)
