@@ -13948,3 +13948,23 @@ test('Vote trigger: Grudge Keeper and Erestor read who voted with you and who di
   assert.equal(all(s, 'Treasure', 'battlefield').filter(id => s.objs[id].ctrl === 2).length, 1, 'Erestor: a Treasure for p2, who voted with you');
   assert.equal(all(s, 'Treasure', 'battlefield').filter(id => s.objs[id].ctrl === 1).length, 0);
 });
+
+test("BidLife: Mages' Contest counters the spell if you win the bidding; Illicit Auction gives control to the high bidder", () => {
+  let s = table([{ hand: ["Mages' Contest"], battlefield: lands('Mountain', 3) }, { hand: ['Lightning Bolt'], battlefield: lands('Mountain', 1) }], { step: 'main1' });
+  s = pass(s);
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast'));
+  if (s.decision) s = answer(s, ['p0']);
+  s = pass(s);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  const bids = [3, 5, 5]; // p1 tops to 3, you to 5, p1 passes
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : /Höchstgebot/.test(d.prompt) ? answer(s, bids.shift()) : answerDefault(s); }
+  assert.deepEqual([s.players[0].life, s.players[1].life], [35, 40], 'you lose 5, the Bolt is countered');
+  assert.equal(s.objs[find(s, 'Lightning Bolt')].zone, 'graveyard');
+
+  let t = table([{ hand: ['Illicit Auction'], battlefield: lands('Mountain', 5) }, { battlefield: ['Hill Giant'] }, {}], { step: 'main1' });
+  t = act(t, 0, legalActions(t, 0).find(a => a.type === 'cast'));
+  const more = { 1: [2], 2: [4] }; // p1 bids 2, p2 4, then all pass (the high bid is the minimum)
+  for (let i = 0; i < 30 && (t.decision || t.stack.length); i++) { const d = t.decision?.ask; t = !d ? pass(t) : /Höchstgebot/.test(d.prompt) ? answer(t, more[d.seat]?.shift() ?? d.min) : answerDefault(t); }
+  assert.equal(t.objs[find(t, 'Hill Giant')].ctrl, 2, 'p2, the high bidder, gains control');
+  assert.equal(t.players[2].life, 36);
+});

@@ -464,6 +464,20 @@ effect('Vote', ['Secretly', 'Defined', 'Choices', 'EachVote', 'StoreVoteNum', 'V
   else if (choices) for (const c of most) execute(s, sa, nodes(sa.face, c));
 });
 
+// "bid life": you start, then in turn order each player may top the high bid; it ends when the high bid stands (Illicit Auction, Mages' Contest, Pain's Reward)
+effect('BidLife', ['OtherBidder', 'StartBidding', 'BidSubAbility', 'AIBidMax'], (s, sa, p) => {
+  const all = living(s), at = Math.max(0, all.indexOf(sa.ctrl)), order = [...all.slice(at), ...all.slice(0, at)];
+  const others = p.OtherBidder && defined(s, sa, p.OtherBidder).filter(isPlayerRef).map(seatOf), bidders = others ? order.filter(q => q === sa.ctrl || others.includes(q)) : order;
+  let top = sa.ctrl, high = p.StartBidding === 'Any' ? ask(s, { seat: sa.ctrl, kind: 'number', prompt: 'Leben bieten: dein Startgebot', min: 0, max: Math.max(0, s.players[sa.ctrl].life), default: 0 }) : +(p.StartBidding ?? 0);
+  log(s, `${s.players[top].name} bietet ${high} Leben`);
+  for (let i = 1, quiet = 0; quiet < bidders.length - 1; i++) { // bids only rise, so this ends
+    const q = bidders[i % bidders.length], max = Math.max(high, s.players[q].life); // shortcut: a bid is capped at your life total, upgrade if a card makes bidding past it matter
+    const bid = max > high ? ask(s, { seat: q, kind: 'number', prompt: `Höchstgebot ${high} Leben (${s.players[top].name}): wie viel bietest du? ${high} = passen`, min: high, max, default: high }) : high;
+    if (bid > high) { top = q; high = bid; quiet = 0; log(s, `${s.players[q].name} bietet ${high} Leben`); } else quiet++;
+  }
+  if (p.BidSubAbility) execute(s, { ...sa, remembered: [playerRef(top)], chosenNumber: high }, nodes(sa.face, p.BidSubAbility)); // "the high bidder loses life equal to the high bid"
+});
+
 effect('ChooseNumber', ['Min', 'Max', 'Defined', 'Random', 'ChooseAnyNumber', 'Secretly', 'Highest', 'NotLowest', 'Notify'], (s, sa, p) => { // ChooseAnyNumber$: 0 or more, like no Max$
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);
   const min = amount(s, sa, p.Min ?? 0), max = p.Max != null ? Math.max(min, amount(s, sa, p.Max)) : min + Math.max(20, s.battlefield.length, s.players[seat].life); // no Max$: "a number"; shortcut: capped at what can matter (permanents, life)

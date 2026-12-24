@@ -1193,6 +1193,7 @@ export function conditionsHold(s, sa, p) {
   if (p.ConditionPhases && !inPhases(s.turn.step, p.ConditionPhases)) return false; // "if it's your main phase"
   if (p.Phases && p.Mode === 'Continuous' && !inPhases(s.turn.step, p.Phases)) return false; // "during your end step" (Zurgo)
   if (p.Phase && p.Mode && p.Mode !== 'Phase' && p.Mode !== 'UntapAll' && !inPhases(s.turn.step, p.Phase)) return false; // a trigger only during these steps (Phase, UntapAll: the event's step)
+  if (p.ConditionPlayerDefined && !defined(s, sa, p.ConditionPlayerContains ?? 'You').every(r => defined(s, sa, p.ConditionPlayerDefined).includes(r))) return false; // "if you win the bidding" (Mages' Contest)
   if (p.CheckDefinedPlayer && !compare(s, sa, defined(s, sa, p.CheckDefinedPlayer).length, p.DefinedPlayerCompare ?? 'GE1')) return false; // "if you're the monarch"
   if (p.CheckOnTriggeredCard && sa.trig) { // "if 4 or more damage was dealt to it this turn": the SVar counted with the triggered card as its source
     const [x, cmp] = p.CheckOnTriggeredCard.split(' '), card = (sa.trig.CardLKICopy || sa.trig.Card || [])[0], at = { ...sa, src: card, ctrl: obj(s, card)?.ctrl ?? sa.ctrl };
@@ -1223,7 +1224,7 @@ export function conditionsHold(s, sa, p) {
   }
   return true;
 }
-const CONDS = ['ConditionManaSpent', 'ConditionManaNotSpent', 'ConditionOpponentTurn', 'ConditionOptionalPaid', 'ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionPresent2', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
+const CONDS = ['ConditionPlayerDefined', 'ConditionPlayerContains', 'ConditionManaSpent', 'ConditionManaNotSpent', 'ConditionOpponentTurn', 'ConditionOptionalPaid', 'ConditionNotPresent', 'ConditionCheckSVar', 'ConditionSVarCompare', 'ConditionPresent', 'ConditionPresent2', 'ConditionCompare', 'ConditionZone', 'ConditionDefined', 'ConditionPlayerTurn', 'ConditionPhases'];
 support(...['trig', 'static', 'api'].flatMap(k => ['CheckSecondSVar', 'SecondSVarCompare', 'CheckThirdSVar', 'ThirdSVarCompare', 'CheckFourthSVar', 'FourthSVarCompare'].map(p => `${k}:*.${p}`)));
 support(...['trig', 'static', 'api'].flatMap(k => [`${k}:*.PresentPlayer`, `${k}:*.PresentPlayer2`]), 'api:*.PresentDefined'); // PresentDefined$: whose presence IsPresent$ checks (conditionsHold)
 support('valid:ChosenMode#', 'count:TriggerObjectsCurrentCastSpells.Valid', 'valid:OpponentOf', 'valid:NonChosenPlayer', 'trig:*.ActiveZones', 'trig:*.LifeTotal', 'trig:*.LifeAmount', 'static:*.LifeTotal', 'static:*.LifeAmount', 'count:RememberedNumber', 'trig:*.CheckDefinedPlayer', 'trig:*.DefinedPlayerCompare', 'defined:TriggeredCardLKIController', 'defined:TriggeredCards', 'valid:TriggeredCards', 'trig:*.Phase', ...CONDS.map(c => `api:*.${c}`), 'api:*.Condition', 'trig:*.Condition', 'static:*.Condition', ...['CheckSVar', 'SVarCompare', 'IsPresent', 'PresentCompare', 'PresentZone', 'PresentDefined', 'IsPresent2', 'PresentCompare2', 'PresentZone2'].flatMap(c => [`trig:*.${c}`, `static:*.${c}`]),
