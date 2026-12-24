@@ -12039,3 +12039,18 @@ test('TapPowerValue: Giant Ox crews with its toughness, Hotshot Mechanic as thou
   s = table([{ battlefield: ['Heart of Kiran', 'Grizzly Bears'] }, {}], { step: 'main1' });
   assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.id === find(s, 'Heart of Kiran') && /Bemannen/.test(a.label)), 'a plain 2/2: no');
 });
+
+test('CantAttach (O-Naginata: only power 3 or greater), IgnorePlaneswalkerZeroLoyaltyRule (Sanctum Lurker)', () => {
+  let s = table([{ battlefield: ['O-Naginata', 'Grizzly Bears', 'Hill Giant', ...lands('Plains', 4)] }, {}], { step: 'main1' });
+  const nag = find(s, 'O-Naginata'), equip = id => legalActions(s, 0).find(a => a.type === 'activate' && a.id === nag);
+  s = act(s, 0, equip());
+  s = drain(answer(s, [find(s, 'Grizzly Bears')]));
+  assert.equal(s.objs[nag].attachedTo ?? null, null, "a 2/2: nothing happens");
+  s = act(s, 0, equip());
+  s = drain(answer(s, [find(s, 'Hill Giant')]));
+  assert.equal(s.objs[nag].attachedTo, find(s, 'Hill Giant'));
+  s = table([{ battlefield: ['Sanctum Lurker', 'Jace Beleren'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Jace Beleren')].counters = { LOYALTY: 0 };
+  s = pass(s);
+  assert.ok(find(s, 'Jace Beleren') != null && s.objs[find(s, 'Jace Beleren')].zone === 'battlefield');
+});

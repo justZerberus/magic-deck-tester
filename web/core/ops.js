@@ -350,9 +350,12 @@ export function createTokens(s, items, ctrl, opts = {}) {
 }
 
 /** 701.3: attach an Aura/Equipment to an object (moving it from where it was attached). */
+/** "can be attached only to a creature with power 3 or greater" (Forge CantAttach): true if a static forbids attaching id to to. */
+// shortcut: targets aren't filtered, so Equip can be activated at a creature it can't be attached to (it then does nothing, 701.3b); filter Attach targets when it matters
+export const cantAttach = (s, id, to) => readOnly(s, () => activeStatics(s, 'CantAttach').some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa) && (!st.Target || valid(s, to, st.Target, sa))));
 export function attach(s, id, to) {
   const o = s.objs[id];
-  if (!o || o.attachedTo === to) return;
+  if (!o || o.attachedTo === to || cantAttach(s, id, to)) return; // 701.3b: it can't, so nothing happens
   if (o.attachedTo != null) s.events.push({ type: 'Unattached', attachment: id, object: o.attachedTo });
   o.attachedTo = to;
   s.events.push({ type: 'Attached', attachment: id, object: to });

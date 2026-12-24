@@ -1,7 +1,7 @@
 // State-based actions (704) and leaving the game (800.4a, 104.3).
 import { ch, is, hasKw, living, log, nextSeat, opponents } from './state.js';
 import { move, vanish, hooks } from './zones.js';
-import { destroy, sacrifice, becomeMonarch, takeInitiative, dungeonDone, completeDungeon } from './ops.js';
+import { destroy, sacrifice, becomeMonarch, takeInitiative, dungeonDone, completeDungeon, cantAttach } from './ops.js';
 import { ask } from './ask.js';
 import { def } from './db.js';
 import { valid } from './forge/eval.js';
@@ -29,22 +29,22 @@ export function sba(s) {
   const unpair = [];
   const legends = new Map(), ascend = new Set();
   let annihilated = false;
-  readOnly(s, () => { const noLegend = activeStatics(s, 'IgnoreLegendRule'); for (const id of s.battlefield) {
+  readOnly(s, () => { const noLegend = activeStatics(s, 'IgnoreLegendRule'), keepPw = activeStatics(s, 'IgnorePlaneswalkerZeroLoyaltyRule'); for (const id of s.battlefield) {
     const o = s.objs[id], c = ch(s, o);
     if (c.keywords.includes('Ascend')) ascend.add(o.ctrl); // 702.131c
     if (is(c, 'Creature')) {
       if (c.t <= 0) { toGrave.push(id); continue; } // 704.5f
       if (!hasKw(c, 'Indestructible') && o.damage > 0 && (o.damage >= (c.lethalByPower ? c.p : c.t) || o.deathtouched)) { toDestroy.push(id); continue; } // 704.5g, 704.5h (702.12b); Zilortha: by power
     }
-    if (is(c, 'Planeswalker') && (o.counters?.LOYALTY || 0) <= 0) { toGrave.push(id); continue; } // 704.5i
+    if (is(c, 'Planeswalker') && (o.counters?.LOYALTY || 0) <= 0 && !keepPw.some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa))) { toGrave.push(id); continue; } // 704.5i; "aren't put into their owners' graveyards for having 0 loyalty" (Sanctum Lurker)
     if (is(c, 'Battle') && (o.counters?.DEFENSE || 0) <= 0 && o.counters?.DEFENSE != null) { toGrave.push(id); continue; } // 704.5w
     if (is(c, 'Battle') && !Object.values(s.combat?.attackers || {}).some(a => a.target === id)) { // 310.11: a protector it may have (310.12a: a Siege's is an opponent)
       const ok = c.subtypes.includes('Siege') ? opponents(s, o.ctrl) : [o.ctrl];
       if (!ok.includes(o.protector)) { if (ok.length) protect.push([id, ok]); else { toGrave.push(id); continue; } }
     }
     const gone = t => t == null || (typeof t === 'string' ? s.players[+t.slice(1)]?.lost !== false : !s.objs[t]);
-    if (c.subtypes.includes('Aura') && (gone(o.attachedTo) || !enchantable(s, o, c))) { (o.bestowed ? unbestow : toGrave).push(id); continue; } // 704.5m; 702.103f: a bestowed Aura stays as a creature
-    if ((c.subtypes.includes('Equipment')) && o.attachedTo != null && (!s.objs[o.attachedTo] || !is(ch(s, s.objs[o.attachedTo]), 'Creature'))) o.attachedTo = null; // 704.5n
+    if (c.subtypes.includes('Aura') && (gone(o.attachedTo) || !enchantable(s, o, c) || cantAttach(s, id, o.attachedTo))) { (o.bestowed ? unbestow : toGrave).push(id); continue; } // 704.5m; 702.103f: a bestowed Aura stays as a creature
+    if ((c.subtypes.includes('Equipment')) && o.attachedTo != null && (!s.objs[o.attachedTo] || !is(ch(s, s.objs[o.attachedTo]), 'Creature') || cantAttach(s, id, o.attachedTo))) o.attachedTo = null; // 704.5n
     if (c.supertypes.includes('Legendary') && !noLegend.some(({ st, sa }) => valid(s, id, st.ValidCard || 'Card.Self', sa))) { const k = `${o.ctrl}|${c.name}`; legends.set(k, [...(legends.get(k) || []), id]); }
     const pw = o.pairedWith != null && s.objs[o.pairedWith]; // 702.95e: unpaired once either leaves, stops being a creature or changes controller
     if (o.pairedWith != null && (pw?.zone !== 'battlefield' || pw.ctrl !== o.ctrl || !is(c, 'Creature') || !is(ch(s, pw), 'Creature'))) unpair.push(id);

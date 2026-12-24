@@ -321,7 +321,8 @@ export const tapPower = (s, id, kind) => {
   }
   return Math.max(0, tough ? c.t ?? 0 : (c.p ?? 0) + mod);
 };
-support('static:TapPowerValue', 'static:TapPowerValue.ValidSA', 'static:TapPowerValue.ValidCard', 'static:TapPowerValue.Value', 'valid:Crew', 'valid:Saddle', 'valid:Station'); // ValidSA is read by tapPower only // PlotZone: game.js exileActionFor // shortcut: Continuous on players only (Leonin Arbiter); upgrade for Damping Engine, Lost in Thought
+support('static:TapPowerValue', 'static:TapPowerValue.ValidSA', 'static:TapPowerValue.ValidCard', 'static:TapPowerValue.Value', 'valid:Crew', 'valid:Saddle', 'valid:Station',
+  'static:CantAttach', 'static:CantAttach.ValidCard', 'static:CantAttach.Target', 'static:IgnorePlaneswalkerZeroLoyaltyRule', 'static:IgnorePlaneswalkerZeroLoyaltyRule.ValidCard'); // ops.js cantAttach, sba.js 704.5i // ValidSA is read by tapPower only // PlotZone: game.js exileActionFor // shortcut: Continuous on players only (Leonin Arbiter); upgrade for Damping Engine, Lost in Thought
 /** Keywords a player has (702.11d hexproof, 702.16 protection, "you may pay 2 life rather than {B}"): from statics and from effects (Pump Defined$ You). */
 export const playerKeywords = (s, seat) => [...playerStatics(s, seat).flatMap(x => x.st.AddKeyword?.split(/\s*&\s*/) || []),
   ...s.effects.filter(e => e.players?.includes(seat)).flatMap(e => e.mod.AddKeyword || [])];
