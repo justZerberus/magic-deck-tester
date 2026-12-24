@@ -14,7 +14,7 @@ import { cantAttack, cantBeBlockedBy, goadedBy, maxHandSize, convertMana, player
 import { leaks, invariants } from '../web/core/invariants.js';
 import { move, current, hooks as zoneHooks } from '../web/core/zones.js';
 import { manaSources, restrictionOk, manaAbilities } from '../web/core/mana.js';
-import { canTarget } from '../web/core/forge/ability.js';
+import { canTarget, hooks as abilityHooks } from '../web/core/forge/ability.js';
 
 const lands = (name, n) => Array(n).fill(name);
 const settle = s => { while (s.decision) s = answerDefault(s); return s; };
@@ -14128,4 +14128,11 @@ test('ExchangeTextBox (612.5): Deadpool swaps text boxes with Hill Giant; Exchan
   destroy(t, find(t, 'Exchange of Words'));
   t = drain(t);
   assert.ok(!pings(t), 'back once the enchantment is gone');
+});
+
+test('Fuzz 182: a spree spell cast without paying its mana cost still needs a mode cost it can pay (Metamorphic Blast)', () => {
+  const s = table([{ hand: ['Metamorphic Blast'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  assert.equal(abilityHooks.castNow(s, 0, find(s, 'Metamorphic Blast'), { free: true, check: true }), false, 'no mana for either mode');
+  const t = table([{ hand: ['Metamorphic Blast'], battlefield: ['Island'] }, { battlefield: ['Grizzly Bears'] }], { step: 'main1' });
+  assert.equal(abilityHooks.castNow(t, 0, find(t, 'Metamorphic Blast'), { free: true, check: true }), true, '{1} for the first mode');
 });

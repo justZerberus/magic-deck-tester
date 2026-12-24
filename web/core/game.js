@@ -515,8 +515,7 @@ function castable(s, seat, o, opt, may) {
     if (i >= 0) { m.syms.splice(i, 1); if (!canPay(s, seat, parts, null, o.id) && canPay(s, seat, cheaper, null, o.id)) parts = cheaper; }
   }
   const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
-  const costed = root?.Choices?.split(',').filter(c => paramsOf(face, c)?.ModeCost);
-  if (costed?.length && costed.length === root.Choices.split(',').length && !costed.some(c => canPay(s, seat, withCost(parts, paramsOf(face, c).ModeCost), null, o.id) && targetsAvailable(s, sa, face, nodes(face, c)))) return false; // 702.172a spree, tiered: no mode affordable with its targets (Fuzz 69: Cloud's Limit Break)
+  if (!spreeOk(s, seat, o, face, root, parts, sa)) return false;
   if (root?.ActivationPhases && !inPhases(s.turn.step, root.ActivationPhases)) return false; // "cast this spell only during combat"
   if (root?.ValidTgts && !canPay(s, seat, parts, null, o.id)) parts = reduceGeneric(parts, bestRelativeReduction(s, seat, o.id, () => targetOptions(s, sa, root)));
   else if (!root?.ValidTgts) parts = reduceGeneric(parts, asCast(o.id, seat, () => relativeReduction(s, seat, o.id, []), false, permissionFor(s, seat, o, opt, may)?.src.id)); // no targets: known now (Fuzz 178: Mavinda's {8} more)
@@ -629,6 +628,12 @@ function castSpell(s, seat, a) {
   if (after && !valid(s, s.stack.at(-1), after, perm.sa)) throw new Illegal(`${ch(s, o).name} darf so nicht gewirkt werden: ${perm.st.Description || after}`);
 }
 
+/** 702.172a spree (and tiered): when every mode has its own cost, some mode with its cost must be payable and have its targets. */
+function spreeOk(s, seat, o, face, root, parts, sa) {
+  const costed = root?.Choices?.split(',').filter(c => paramsOf(face, c)?.ModeCost);
+  return !(costed?.length && costed.length === root.Choices.split(',').length) || costed.some(c => canPay(s, seat, withCost(parts, paramsOf(face, c).ModeCost), null, o.id) && targetsAvailable(s, sa, face, nodes(face, c)));
+}
+
 /** Cast a spell while another resolves (Forge Play$, 608.2g): timing doesn't matter; free: without paying its mana cost (118.9). */
 hooks.castNow = (s, seat, id, { free = false, check = false, extra = {}, alt = undefined, cost = null, reduce = 0 } = {}) => { // cost: paid instead of its mana cost (Play PlayCost$); reduce: generic mana less (PlayReduceCost$)
   const o = faceUp(s.objs[id]);
@@ -638,7 +643,8 @@ hooks.castNow = (s, seat, id, { free = false, check = false, extra = {}, alt = u
     parts = free ? parts.filter(x => x.kind !== 'mana') : cost ? spellReduction(s, seat, o.id, [...parts.filter(x => x.kind !== 'mana'), ...parseCost(cost.replace(/ConvertedManaCost/g, ch(s, o).cmc || 0))]) : spellReduction(s, seat, o.id, parts);
     if (reduce) parts = reduceGeneric(parts, reduce); // "it costs {2} less to cast" (God-Eternal Kefnet)
     const sa = { ...runtime(s, { def: o.def, face: opt.face, ab: opt.ab, ctrl: seat, id: o.id, zone: 'hand' }), self: o.id };
-    if (!safe(() => canPay(s, seat, withExtraCosts(s, seat, o.id, parts, opt.ab ? paramsOf(face, opt.ab) : {}), null, o.id) && targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : []))) continue;
+    const root = opt.ab ? paramsOf(face, opt.ab) : {};
+    if (!safe(() => canPay(s, seat, withExtraCosts(s, seat, o.id, parts, root), null, o.id) && targetsAvailable(s, sa, face, opt.ab ? treeFor(face, opt.ab) : []) && spreeOk(s, seat, o, face, root, parts, sa))) continue; // a free spree spell still pays its mode costs (Fuzz 182: Metamorphic Blast copied by Eye of the Storm)
     if (!check) cast(s, seat, o, opt, parts, extra);
     return true;
   }
