@@ -12276,3 +12276,11 @@ test('fuzz 159: a creature that must block isn\u2019t forced alone onto a menace
   s = answer(s, []);
   assert.equal(s.decision?.ask.kind === 'blockers', false);
 });
+
+test('Count Valid$LeastCardPower, ChosenCard$Amount (Spry and Mighty): draw the power difference, both get +X/+X', () => {
+  let s = table([{ hand: ['Spry and Mighty'], battlefield: [...lands('Forest', 5), 'Grizzly Bears', 'Craw Wurm'], library: lands('Forest', 5) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Spry and Mighty') });
+  for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.players[0].hand.length, 4, 'Craw Wurm 6 − Grizzly Bears 2');
+  assert.deepEqual(['Grizzly Bears', 'Craw Wurm'].map(n => ch(s, s.objs[find(s, n)]).p), [6, 10]);
+});

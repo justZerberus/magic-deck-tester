@@ -648,7 +648,7 @@ support('count:ThisTurnCast.CardManaCost', 'count:PlayerCountOpponents.HasProper
 support('valid:Activator', 'count:BloodthirstAmount', 'defined:TargetedSource', 'count:TriggeredTarget.Counters', 'count:PlayerCountDefinedTriggeredPlayer.HasPropertyattackedYouTheirCurrentTurn', 'valid:attackedYouTheirCurrentTurn', 'valid:castSpellThisTurn', 'valid:attackedWithCreaturesThisTurn', 'count:SpellTargeted.CardManaCostLKI', 'count:Targeted.CardManaCostLKI', 'count:ReplacedCard.CastTotalManaSpent', 'count:ReplacedCardLKI.CastTotalManaSpent', 'count:CastTotalManaSpent.Snow', 'count:CastTotalManaSpent.Treasure', 'count:CastTotalManaSpent.Artifact');
 support(...['HighestCardsInHand', 'HighestValid', 'HighestLifeTotal'].map(w => `count:PlayerCountDefinedNonTriggeredTarget.${w}`), 'count:PlayerCountDefinedNonTriggeredPlayer.HighestValid', 'count:TriggeredTarget.Valid'); // eval.js: PlayerCount groups of defined players
 support('valid:SharesColorWithOther', 'count:Foretold', 'count:TriggeredSource.Valid', 'count:SVar', 'count:TriggeredAttacker.Valid', 'count:TriggeredObject.Valid', 'count:TriggeredCardLKI.Valid'); // eval.js: any Triggered…$Valid of objects
-support('defined:True', 'defined:DefendingPlayer', 'defined:TriggeredAttackedTarget', 'count:TopOfLibraryCMC', 'count:ChosenCard.CardManaCost', 'count:Revealed.CardPower', 'valid:LostLifeThisTurn', 'valid:attackedYouTheirLastTurn'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
+support('defined:True', 'defined:DefendingPlayer', 'defined:TriggeredAttackedTarget', 'count:TopOfLibraryCMC', 'count:ChosenCard.CardManaCost', 'count:ChosenCard.Amount', 'count:Revealed.CardPower', 'valid:LostLifeThisTurn', 'valid:attackedYouTheirLastTurn'); // OptionalDecider$ True: each player decides for themselves (only Draw has it, basic.js)
 
 /** "Count$Valid Creature.YouCtrl[$Fn]": how many match, or Fn over them (sum of power, greatest power, different names). */
 /** Attacking you or a planeswalker you control (506.2). */
@@ -670,6 +670,7 @@ const listFn = (s, ids, fn) => {
   if (fn === 'CardToughness') return cs.reduce((n, c) => n + (c.t ?? 0), 0);
   if (fn === 'CardManaCost') return cs.reduce((n, c) => n + c.cmc, 0);
   if (fn === 'GreatestCardPower') return Math.max(0, ...cs.map(c => c.p ?? 0));
+  if (fn === 'LeastCardPower') return cs.length ? Math.min(...cs.map(c => c.p ?? 0)) : 0; // Spry and Mighty
   if (fn === 'GreatestCardToughness') return Math.max(0, ...cs.map(c => c.t ?? 0));
   if (fn === 'GreatestCardManaCost') return Math.max(0, ...cs.map(c => c.cmc));
   if (fn === 'DifferentCardNames') return new Set(cs.map(c => c.name)).size;
@@ -682,7 +683,7 @@ const listFn = (s, ids, fn) => {
   if (fn.startsWith('CardCounters.')) { const k = fn.slice(13); return ids.reduce((n, id) => n + Object.entries(obj(s, id).counters || {}).filter(([t]) => k === 'ALL' || t === k).reduce((a, [, v]) => a + v, 0), 0); } // "counters on permanents you control"
   throw new Error(`Count$Valid …$${fn} nicht unterstützt`);
 };
-const VALID_FNS = ['CardPower', 'CardToughness', 'CardManaCost', 'GreatestCardPower', 'GreatestCardToughness', 'GreatestCardManaCost', 'DifferentCardNames', 'DifferentCardPower', 'DifferentCardManaCost', 'CardTypes', 'Colors', 'CardTypesPermanent', 'CreatureType'];
+const VALID_FNS = ['CardPower', 'CardToughness', 'CardManaCost', 'GreatestCardPower', 'LeastCardPower', 'GreatestCardToughness', 'GreatestCardManaCost', 'DifferentCardNames', 'DifferentCardPower', 'DifferentCardManaCost', 'CardTypes', 'Colors', 'CardTypesPermanent', 'CreatureType'];
 
 /** Amount: integer literal, SVar name (Count$…, Targeted$CardPower …) with /Plus.N style operations. */
 export function amount(s, sa, v) {
