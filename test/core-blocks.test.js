@@ -13416,3 +13416,27 @@ test('defined FlippedTails (Goblin Assassin): as it enters each player flips a c
   }
   assert.ok(some > 0, 'some seed flips tails');
 });
+
+test('EndOfTurn AtEOT$ Sacrifice, ConditionActivationLimit$ GE4 (Dragon Whelp): pumped four times this turn, sacrificed at the next end step', () => {
+  const go = n => {
+    let s = table([{ battlefield: ['Dragon Whelp', ...lands('Mountain', 4)] }, {}], { step: 'main1' });
+    const w = find(s, 'Dragon Whelp');
+    for (let i = 0; i < n; i++) { s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === w)); for (let j = 0; j < 4 && (s.decision || s.stack.length); j++) s = s.decision ? answerDefault(s) : pass(s); }
+    assert.equal(ch(s, s.objs[w]).p, 2 + n);
+    for (let i = 0; i < 40 && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+    return s.objs[find(s, 'Dragon Whelp')].zone;
+  };
+  assert.equal(go(3), 'battlefield');
+  assert.equal(go(4), 'graveyard');
+});
+
+test('EndOfTurn Defined$ Targeted (Slave of Bolas): gain control of target creature, untap it, it gains haste; sacrifice it at the next end step', () => {
+  let s = table([{ hand: ['Slave of Bolas'], battlefield: [...lands('Mountain', 4), ...lands('Swamp', 1)] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  const g = find(s, 'Hill Giant');
+  s = act(s, 0, { type: 'cast', id: find(s, 'Slave of Bolas') });
+  if (s.decision) s = answer(s, [g]);
+  for (let i = 0; i < 6 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[g].ctrl, 0);
+  for (let i = 0; i < 40 && s.turn.active === 0; i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.players[1].graveyard.includes(find(s, 'Hill Giant')), 'sacrificed, into its owner’s graveyard');
+});

@@ -33,6 +33,7 @@ function animate(s, sa, p, ids) {
   if (p.LeaveBattlefield === 'Exile') for (const id of ids) s.objs[id].exileOnLeave = true; // "exile it if it would leave the battlefield" (Whip of Erebos)
   atEOT(s, sa, p.AtEOT, ids);
 }
+effect('EndOfTurn', ['Defined', 'AtEOT'], (s, sa, p) => atEOT(s, sa, p.AtEOT, defined(s, sa, p.Defined ?? 'Self').filter(r => !isPlayerRef(r)))); // "sacrifice it at the beginning of the next end step" (Slave of Bolas, Dragon Whelp)
 effect('Animate', ['Defined', 'RememberAnimated', 'Optional', 'OptionQuestion', ...ANIMATE], (s, sa, p) => {
   const ids = affectedObjects(s, sa, p, 'Self');
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: (p.OptionQuestion || 'Ausführen?').replace('TARGETS', ids.map(id => ch(s, s.objs[id]).name).join(', ')), default: true })) return; // The Irencrag
