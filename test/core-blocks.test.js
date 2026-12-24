@@ -14549,3 +14549,19 @@ test('ChooseType Type$ Shared: Apex Observatory offers only a card type the two 
   }
   assert.equal(s.objs[find(s, 'Apex Observatory')].chosen?.type, 'Creature', 'Grizzly Bears and Ornithopter share only Creature');
 });
+
+test('cost XMin4 (Ore-Rich Stalactite: craft with four or more red instant and/or sorcery cards)', () => {
+  const craft = n => {
+    let s = table([{ battlefield: ['Ore-Rich Stalactite', ...lands('Mountain', 5)], graveyard: Array(n).fill('Lightning Bolt') }, {}], { step: 'main1' });
+    const o = find(s, 'Ore-Rich Stalactite');
+    return [s, legalActions(s, 0).find(a => a.type === 'activate' && a.id === o && /Craft/.test(a.ab))];
+  };
+  assert.equal(craft(3)[1], undefined, 'three are not enough');
+  let [s, a] = craft(5);
+  assert.ok(a);
+  s = act(s, 0, a);
+  let min;
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; if (d?.kind === 'number') min = d.min; s = !d ? pass(s) : d.kind === 'number' ? answer(s, 5) : answerDefault(s); }
+  assert.equal(min, 4);
+  assert.equal(s.exile.length, 5, 'X = 5 cards exiled');
+});

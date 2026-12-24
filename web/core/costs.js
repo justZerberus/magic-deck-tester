@@ -9,7 +9,8 @@ export function parseCost(str) {
     if (!tok || tok === 'Mandatory') continue; // "Mandatory": a triggered ability's cost paid if able, without asking (game.js)
     const m = tok.match(/^(\w+)<([^>]*)>$/);
     if (!m) {
-      if (tok === 'T' || tok === 'Q' || tok === 'XMin1' || tok === 'Forage') parts.push({ kind: tok }); // XMin1: "X can't be 0"
+      if (tok === 'T' || tok === 'Q' || tok === 'Forage') parts.push({ kind: tok });
+      else if (/^XMin\d+$/.test(tok)) parts.push({ kind: 'XMin', n: +tok.slice(4) }); // XMin1: "X can't be 0"; XMin4: "craft with four or more"
       else if (tok === 'LifeTotalHalfUp') parts.push({ kind: 'PayLife', n: 'Count$YourLifeTotal/HalfUp', valid: '', desc: '', label: 'die Hälfte des Lebens (aufgerundet)' }); // "pay half their life, rounded up" (Temporal Extortion)
       else mana.push(...forgeCost(tok));
       continue;
@@ -30,5 +31,5 @@ export const manaOf = parts => parts.filter(p => p.kind === 'mana').flatMap(p =>
 export const tapsSelf = parts => parts.some(p => p.kind === 'T' || p.kind === 'Q' || (p.self && !['Return', 'Discard', 'ExileFromGrave', 'ExileFromHand', 'Exert', 'Reveal'].includes(p.kind)));
 
 // Cost parts the engine pays (game.js payCost).
-export const COST_KINDS = ['FlipCoin', 'RollDice', 'GainControl', 'ChooseCreatureType', 'RevealChosen', 'ExileFromStack', 'PutCardToLibFromBattlefield', 'PutCardToLibFromGrave', 'PutCardToLibFromHand', 'AddMana', 'BeholdExile', 'Saddle', 'ExileCtrlOrGrave', 'Forage', 'GainLife', 'Unattach', 'Waterbend', 'ExileAnyGrave', 'ExileSameGrave', 'ExiledMoveToGrave', 'T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'untapYType', 'Blight', 'DamageYou', 'CollectEvidence', 'Behold', 'XMin1', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert', 'Mill', 'ExileFromTop'];
-support('cost:Mana', 'cost:X', 'cost:Mandatory', 'cost:LifeTotalHalfUp', 'cost:RevealOrChoose', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost', 'api:*.TapCreaturesForMana'); // TapCreaturesForMana: paid in announce() (game.js)
+export const COST_KINDS = ['FlipCoin', 'RollDice', 'GainControl', 'ChooseCreatureType', 'RevealChosen', 'ExileFromStack', 'PutCardToLibFromBattlefield', 'PutCardToLibFromGrave', 'PutCardToLibFromHand', 'AddMana', 'BeholdExile', 'Saddle', 'ExileCtrlOrGrave', 'Forage', 'GainLife', 'Unattach', 'Waterbend', 'ExileAnyGrave', 'ExileSameGrave', 'ExiledMoveToGrave', 'T', 'Q', 'Sac', 'PayLife', 'Discard', 'AddCounter', 'SubCounter', 'Exile', 'Return', 'tapXType', 'untapYType', 'Blight', 'DamageYou', 'CollectEvidence', 'Behold', 'XMin', 'ExileFromHand', 'Reveal', 'Draw', 'PayEnergy', 'ExileFromGrave', 'Crew', 'RemoveAnyCounter', 'Exert', 'Mill', 'ExileFromTop'];
+support('cost:XMin1', 'cost:XMin4', 'cost:Mana', 'cost:X', 'cost:Mandatory', 'cost:LifeTotalHalfUp', 'cost:RevealOrChoose', ...COST_KINDS.map(k => `cost:${k}`), 'api:*.Cost', 'api:*.TapCreaturesForMana'); // TapCreaturesForMana: paid in announce() (game.js)

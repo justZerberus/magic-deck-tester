@@ -3,6 +3,7 @@
 // supports every feature of it; a top-level ability runs when its own features are supported.
 import { parseScript, params, svarParams } from './parse.js';
 import { supported } from './registry.js';
+import { kwParams, kickers } from '../keywords.js';
 
 // Parameters that only feed texts, prompts or Forge's AI: they never change what happens.
 const IGNORE = /^(?:AddSVar|AddSVars|SpellDescription|TriggerDescription|StackDescription|Description|TgtPrompt|IsCurse|Secondary|Image|SacMessage|ListTitle|Separator|ShowChoice|ChoiceTitle|AITgts|AILogic|AIPreference|Activation|PumpZone|sVars)$|Desc(?:ription)?$|Prompt$|Title$|Message$|^AI/;
@@ -90,7 +91,7 @@ export function costFeats(v, out, types = null, announced = null) { // announced
     else out.add(`cost:${part.replace(/<.*$/, '')}`);
     const pay = part.match(/^Mana<[^\\>]*\\(\w+)>$/); // "Mana<0\Exiled>": whose mana cost (game.js payable); NumTimes only in a trigger's cost there
     if (pay && !['Exiled', 'EnchantedCost', announced].includes(pay[1])) out.add(`cost:Mana.${pay[1]}`);
-    const m = types && part.match(/^(Sac|Exile|ExileFromGrave|ExileFromHand|Discard|Return|tapXType|Reveal)<[^/>]*\/([^/>]+)/); // "Sac<1/Permanent.Other+NotDefinedTriggeredAttacker/…>": the choice must be evaluable
+    const m = types && part.match(/^(Sac|Exile|ExileFromGrave|ExileFromHand|ExileCtrlOrGrave|Discard|Return|tapXType|Reveal)<[^/>]*\/([^/>]+)/); // "Sac<1/Permanent.Other+NotDefinedTriggeredAttacker/…>": the choice must be evaluable
     if (m && !/^(CARDNAME|NICKNAME|Hand|Random)$/.test(m[2])) validFeats(m[2].replace(/;/g, ','), types, out);
   }
 }
@@ -176,6 +177,7 @@ export function scriptParts(block, types) {
       add(`K:${name}`, o => {
         o.add(`kw:${name}`);
         if (/^(Cumulative upkeep|Echo)$/.test(name) && args[0]) costFeats(args[0], o); // the keyword's cost must be payable
+        for (const c of [kwParams(kw)?.Cost, ...kickers([kw]).map(k => k.cost)]) if (c) costFeats(c, o, types); // equip, craft, kicker …: their costs too (Eye of Ojer Taq's craft was never offered)
         if ((name === 'Casualty' || name === 'Devour') && !/^\d+$/.test(args[0])) o.add(`kw:${name} X`); // Ob Nixilis: the copy's loyalty depends on the sacrificed creature
         if (name === 'Backup' && f.svars[args[1]]) walk(svarParams(f.svars[args[1]]), 'api', f, types, o, new Set([args[1]])); // 702.165a: what the target gains
         if (name === 'Gift' && f.svars.GiftAbility) walk(svarParams(f.svars.GiftAbility), 'api', f, types, o, new Set(['GiftAbility'])); // 702.174: the gift itself
