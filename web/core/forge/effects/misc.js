@@ -10,7 +10,7 @@ import { ask, Illegal, BadAnswer } from '../../ask.js';
 import { ch, is, hasKw, log, newObj, opponents, living, apnap, nextSeat, seatInDirection, STEPS, thisTurn } from '../../state.js';
 import { leave } from '../../sba.js';
 import { phaseOut, phaseInObj, removeFromCombat, move, vanish, current, obj, hooks as zoneHooks } from '../../zones.js';
-import { enterAttacking, attackTargets, defenderOf } from '../../combat.js';
+import { enterAttacking, enterBlocking, attackTargets, defenderOf } from '../../combat.js';
 import { modOf, tapSick, playerStatics, endEffects, activeStatics, readOnly } from '../../statics.js';
 import { def, creatureTypes, landTypes, planeswalkerTypes, faceDownKey, replaceWord, scriptOf } from '../../db.js';
 import { int } from '../../rng.js';
@@ -646,11 +646,19 @@ effect('Investigate', ['Num', 'Defined'], (s, sa, p) => { // 701.36a; each inves
   for (const seat of affectedPlayers(s, sa, p, 'You')) for (let i = amount(s, sa, p.Num ?? 1); i > 0; i--) { createTokens(s, [{ def: '@c_a_clue_draw', n: 1 }], seat); s.events.push({ type: 'Investigated', player: seat }); }
 });
 
-effect('RemoveFromCombat', ['Defined', 'RememberRemovedFromCombat'], (s, sa, p) => { // 506.4
+effect('RemoveFromCombat', ['Defined', 'RememberRemovedFromCombat', 'UnblockCreaturesBlockedOnlyBy'], (s, sa, p) => { // 506.4
+  const only = p.UnblockCreaturesBlockedOnlyBy ? defined(s, sa, p.UnblockCreaturesBlockedOnlyBy) : []; // "creatures it was blocking that had become blocked by only that creature become unblocked" (Balduvian Warlord)
+  for (const a of only.length && s.combat ? Object.values(s.combat.attackers) : []) if (a.blockers.length === 1 && only.includes(a.blockers[0])) a.unblock = true; // shortcut: its current blockers, not all it had this combat
   for (const id of affectedObjects(s, sa, p, 'Targeted')) if (s.combat && (s.combat.attackers[id] || s.combat.blockers[id])) {
     removeFromCombat(s, id);
     if (p.RememberRemovedFromCombat) sa.remembered.push(id);
   }
+  for (const a of Object.values(s.combat?.attackers || {})) if (a.unblock) { delete a.unblock; a.blocked = false; }
+});
+// "then it blocks an attacking creature of your choice" (Balduvian Warlord, False Orders): blocking by an effect, not declared (509.3b's way)
+effect('Block', ['DefinedAttacker', 'DefinedBlocker'], (s, sa, p) => {
+  const [att] = defined(s, sa, p.DefinedAttacker).filter(id => s.combat?.attackers[id]);
+  for (const id of defined(s, sa, p.DefinedBlocker).filter(id => s.objs[id]?.zone === 'battlefield' && is(ch(s, s.objs[id]), 'Creature'))) if (att != null) enterBlocking(s, id, att);
 });
 
 effect('Poison', ['Defined', 'Num'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p)) addPoison(s, seat, amount(s, sa, p.Num ?? 1)); }); // 122.1f

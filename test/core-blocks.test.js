@@ -14587,3 +14587,17 @@ test('AddOrRemoveCounter RemoveConditionSVar, valid OppProtect: Portent Tracker 
   assert.equal(run(1), 4, 'an opponent protects it: remove');
   assert.equal(run(0), 6, 'you protect it: put');
 });
+
+test('RemoveFromCombat UnblockCreaturesBlockedOnlyBy, Block: Balduvian Warlord moves a blocker to another attacker', () => {
+  let s = table([{ battlefield: ['Balduvian Warlord', 'Llanowar Elves'] }, { battlefield: ['Hill Giant', 'Grizzly Bears'] }], { active: 1, step: 'main1' });
+  const hg = find(s, 'Hill Giant'), gb = find(s, 'Grizzly Bears'), le = find(s, 'Llanowar Elves'), bw = find(s, 'Balduvian Warlord');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: hg, target: 'p0' }, { id: gb, target: 'p0' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: le, attacker: hg }]);
+  while (!legalActions(s, 0).some(a => a.type === 'activate' && a.id === bw)) s = s.decision ? answerDefault(s) : pass(s);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === bw));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { const d = s.decision?.ask; s = !d ? pass(s) : d.kind === 'targets' || (d.kind === 'choose' && d.options.includes(le)) ? answer(s, [le]) : d.kind === 'choose' && d.options.includes(gb) ? answer(s, [gb]) : answerDefault(s); }
+  assert.equal(s.combat.attackers[hg].blocked, false, 'Hill Giant is unblocked again');
+  assert.deepEqual(s.combat.attackers[gb].blockers, [le], 'the Elves block the Bears');
+});
