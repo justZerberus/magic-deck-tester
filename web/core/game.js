@@ -400,7 +400,10 @@ export const isPermanentFace = f => f.types.some(t => PERMANENT.includes(t)); //
 const castKeywords = (s, o) => (o.zone === 'stack' ? ch(s, o).keywords : [...new Set([...ch(s, o).keywords, ...probe(s, { ...o, zone: 'stack', from: o.zone, ctrl: o.owner }, id => ch(s, s.objs[id]).keywords)])]);
 const altCostsOf = (s, o, face) => [...kwAltCosts(castKeywords(s, o)), ...def(o.def).faces.flatMap(f => kwAltCosts(f.keywords)), ...ownAltCosts(face), ...plotted(s, o)];
 /** 702.170d: a card an effect plotted (AlterAttribute Plotted) is cast like one plotted with the keyword. */
-const plotted = (s, o) => (o.plotted != null && o.zone === 'exile' && !def(o.def).faces.some(f => f.keywords.some(k => k.startsWith('Plot'))) ? kwAltCosts(['Plot']) : []);
+const plotted = (s, o) => [...(o.plotted != null && o.zone === 'exile' && !def(o.def).faces.some(f => f.keywords.some(k => k.startsWith('Plot'))) ? kwAltCosts(['Plot']) : []),
+  ...(o.foretoldCost && o.foretold != null && o.zone === 'exile' ? kwAltCosts([`Foretell:${foretoldCost(def(o.def).faces[0].cost || [])}`]) : [])];
+// "its foretell cost is its mana cost reduced by {2}" (Ethereal Valkyrie)
+const foretoldCost = syms => { const g = syms.filter(x => /^\d+$/.test(x)).reduce((a, x) => a + +x, 0), rest = syms.filter(x => !/^\d+$/.test(x)); return [...(g > 2 || !rest.length ? [Math.max(0, g - 2)] : []), ...rest].join(' '); };
 export function spellOptions(s, o, free = false) {
   const d = def(o.def);
   if (!d) return [];

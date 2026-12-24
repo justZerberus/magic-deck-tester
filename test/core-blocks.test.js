@@ -12822,3 +12822,22 @@ test('PutCounter PutOnDefined$/OnlyNewKind$ (Aven Courier): a counter of a chose
   s = go('Grizzly Bears');
   assert.equal(s.objs[find(s, 'Grizzly Bears')].counters.P1P1, 1, 'already had that kind');
 });
+
+test('ChangeZone ForetoldCost$ (Ethereal Valkyrie): the card exiled face down is foretold, castable on a later turn for its mana cost reduced by {2}', () => {
+  let s = table([{ hand: ['Ethereal Valkyrie', 'Hill Giant'], battlefield: [...lands('Plains', 3), ...lands('Island', 2), 'Mountain'], library: lands('Forest', 4) }, {}], { step: 'main1' });
+  s = act(s, 0, { type: 'cast', id: find(s, 'Ethereal Valkyrie') });
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) {
+    const q = s.decision?.ask;
+    s = !q ? pass(s) : q.kind === 'choose' && q.options.includes(find(s, 'Hill Giant', 'hand')) ? answer(s, [find(s, 'Hill Giant', 'hand')]) : answerDefault(s);
+  }
+  const g = s.exile.find(id => s.objs[id].foretold != null);
+  assert.ok(g != null && s.objs[g].hidden, 'exiled face down, foretold');
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast' && a.id === g), 'not this turn');
+  s.turn.n += 4; // a later turn of P1
+  for (const id of s.battlefield) s.objs[id].tapped = false;
+  const a = legalActions(s, 0).find(a => a.type === 'cast' && a.id === g && a.alt === 'Foretell');
+  assert.ok(a, 'castable as foretold');
+  s = drain(act(s, 0, a));
+  assert.ok(find(s, 'Hill Giant', 'battlefield'));
+  assert.equal(s.battlefield.filter(id => s.objs[id].tapped).length, 2, 'Hill Giant {3}{R} reduced by {2}: {1}{R}… paid with two lands');
+});

@@ -85,7 +85,7 @@ function moveAll(s, sa, p, ids) {
     const [to] = opts.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Anlegen an', options: opts, min: 1, max: 1, default: opts.slice(0, 1) }) : opts;
     if (to != null) attach(s, id, to);
   }
-  if (p.Foretold === 'True' && dest === 'exile') for (const id of out) s.objs[id].foretold = s.turn.n; // "exile it face down. It becomes foretold" (702.143: cast later for its foretell cost)
+  if (p.Foretold === 'True' && dest === 'exile') for (const id of out) Object.assign(s.objs[id], { foretold: s.turn.n }, p.ForetoldCost === 'True' && { foretoldCost: true }); // "exile it face down. It becomes foretold" (702.143: cast later for its foretell cost)
   if (p.AttachAfter && dest === 'battlefield') for (const id of out) { // "… and attach it to a creature you control"
     const opts = s.battlefield.filter(c => c !== id && valid(s, c, p.AttachAfter, sa));
     const [to] = opts.length ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: 'Anlegen an', options: opts, min: 0, max: 1, default: opts.slice(0, 1) }) : [];
@@ -95,7 +95,7 @@ function moveAll(s, sa, p, ids) {
 }
 
 // LockInText$: "its color words can't be changed" (All Suns' Dawn): nothing changes text here, so it needs nothing
-effect('ChangeZone', ['LockInText', 'RandomOrder', 'Foretold', 'SameNameAsEach', 'Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'ExiledWithEffectSource', 'NoReveal', 'Reveal', 'Imprint',
+effect('ChangeZone', ['LockInText', 'RandomOrder', 'Foretold', 'ForetoldCost', 'SameNameAsEach', 'Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'ExiledWithEffectSource', 'NoReveal', 'Reveal', 'Imprint',
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'AlreadyRevealed', 'SelectPrompt', 'StaticEffect', 'StaticEffectCheckSVar', 'StaticEffectSVarCompare', 'WithCountersType', 'WithCountersAmount', 'LeaveBattlefield', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames', 'DifferentCMC', 'DifferentPower', 'Exactly', 'WithTotalCardTypes',
