@@ -11430,3 +11430,15 @@ test('PutCounter RemovePhase End of Turn (Shambling Swarm): the -1/-1 counters g
   s = toStep(s, 1, 'upkeep');
   assert.ok(!(s.objs[giant].counters?.M1M1 > 0), 'removed at the end step');
 });
+
+test('TriggeredDefendingPlayer, ChosenColorSource, LastStateGraveyardWithFallback', () => {
+  const s = table([{ battlefield: ['Electryte', 'Sol Ring'], graveyard: ['Aether Burst'] }, { battlefield: ['Grizzly Bears'], graveyard: ['Aether Burst'] }, {}], { step: 'main1' });
+  const el = find(s, 'Electryte'), sa = { ctrl: 0, src: el, svars: {}, remembered: [], targets: {}, chain: [], chosen: { color: 'G' } };
+  s.combat = { attackers: { [el]: { target: 'p1' } }, blockers: {} };
+  assert.equal(valid(s, 'p1', 'Player.TriggeredDefendingPlayer', sa), true);
+  assert.equal(valid(s, 'p2', 'Player.TriggeredDefendingPlayer', sa), false);
+  delete s.combat;
+  assert.equal(valid(s, find(s, 'Grizzly Bears'), 'Card.ChosenColorSource', sa), true);
+  assert.equal(valid(s, el, 'Card.ChosenColorSource', sa), false);
+  assert.equal(amount(s, sa, 'Count$LastStateGraveyardWithFallback Card.namedAether_Burst/Plus.1'), 3, 'one plus two in all graveyards');
+});

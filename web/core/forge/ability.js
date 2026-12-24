@@ -29,7 +29,7 @@ export function effect(api, paramNames, fn) {
 support('api:*.XMin'); // "X can't be 0" (Katara): the lowest X to announce (game.js chooseX)
 support('api:*.ShowCurrentCard'); // which card a prompt shows: the UI names it anyway
 support('api:*.TargetingPlayer', 'api:*.TargetingPlayerControls');
-support(...['TargetsWithSharedCardType', 'SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsWithDifferentNames', 'TargetsWithEqualToughness', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsWithSameCardType', 'MaxTotalTargetCMC', 'MaxTotalTargetPower', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription', 'XMax']
+support(...['TargetsWithSharedCardType', 'TargetsWithSharedTypes', 'SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsWithDifferentNames', 'TargetsWithEqualToughness', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsWithSameCardType', 'MaxTotalTargetCMC', 'MaxTotalTargetPower', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription', 'XMax']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || p.ST || null; // ST$: an effect's ability (game.js activatedAbilities)
@@ -140,7 +140,7 @@ function optionsOf(s, sa, p, targeting) {
   return refs.filter(r => r !== sa.self && valid(s, r, p.ValidTgts, sa) && (!targeting || canTarget(s, r, sa))
     && (!p.TargetValidTargeting || Object.values(s.objs[r]?.targets || {}).flat().some(t => valid(s, t, p.TargetValidTargeting, sa))) // "target spell that targets you"
     && (!p.TargetsWithControllerProperty || ctrlProperty(s, r, p.TargetsWithControllerProperty))
-    && (!p.TargetsWithSharedCardType || (!isPlayerRef(r) && (ws => !ws.length || ws.some(w => ch(s, obj(s, w)).types.some(t => ch(s, s.objs[r]).types.includes(t)))))(defined(s, sa, p.TargetsWithSharedCardType).filter(w => !isPlayerRef(w) && obj(s, w)))) // "a permanent … that shares a card type with it" (Daring Thief)
+    && (!p.TargetsWithSharedCardType || (!isPlayerRef(r) && (ws => !ws.length || ws.some(w => ch(s, obj(s, w)).types.some(t => ch(s, s.objs[r]).types.includes(t) && (!p.TargetsWithSharedTypes || p.TargetsWithSharedTypes.split(',').includes(t))))))(defined(s, sa, p.TargetsWithSharedCardType).filter(w => !isPlayerRef(w) && obj(s, w)))) // TargetsWithSharedTypes$: only these types count (Legerdemain) // "a permanent … that shares a card type with it" (Daring Thief)
     && (!p.TargetsWithDefinedController || (!isPlayerRef(r) && (seats => !seats.length && !sa.chain?.length || seats.includes(s.objs[r].zone === 'battlefield' ? s.objs[r].ctrl : s.objs[r].owner))(definedSeats(s, sa, p.TargetsWithDefinedController))))); // the precheck (no chain yet) doesn't know the parent's target
 }
 /** Seats named by a Defined$ (players, or the controllers of objects): "target creature that player controls". */
