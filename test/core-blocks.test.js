@@ -11746,3 +11746,16 @@ test('cost with a total mana value GE30 (The Capitoline Triad): not payable with
   assert.equal(q.default.length, 3, 'default: the three Colossi');
   assert.throws(() => answer(t, q.default.slice(0, 2)), /Manawert/, 'two are not enough');
 });
+
+test('NextOpponentToYourLeft (101.4), sharesOwnerWith, wasDealtCombatDamageThisTurnBySourceTimes', () => {
+  const s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: ['Hill Giant'], graveyard: ['Craw Wurm'] }, {}, {}]);
+  const sa = { ctrl: 0, src: find(s, 'Grizzly Bears'), svars: {}, remembered: [find(s, 'Hill Giant')], targets: {}, chain: [] };
+  assert.deepEqual(defined(s, sa, 'NextOpponentToYourLeft'), ['p1']);
+  assert.deepEqual(defined(s, { ...sa, ctrl: 3 }, 'NextPlayerToYourLeft'), ['p0']);
+  assert.equal(valid(s, find(s, 'Craw Wurm', 'graveyard'), 'Creature.sharesOwnerWith Remembered', sa), true);
+  assert.equal(valid(s, find(s, 'Grizzly Bears'), 'Creature.sharesOwnerWith Remembered', sa), false);
+  dealDamage(s, sa.src, 'p1', 2, true);
+  assert.equal(valid(s, 'p1', 'Player.wasDealtCombatDamageThisTurnBySourceTimes EQ1', sa), true, 'the first time');
+  dealDamage(s, sa.src, 'p1', 2, true);
+  assert.equal(valid(s, 'p1', 'Player.wasDealtCombatDamageThisTurnBySourceTimes EQ1', sa), false, 'the second time');
+});
