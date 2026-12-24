@@ -62,6 +62,7 @@ const PROPS = {
   IsSaddled: (s, o) => o.saddled != null && o.saddled === s.turn?.n, // 702.171b
   SaddledThisTurn: (s, o, c, sa) => (thisTurn(s).saddlers?.[sa.src] || []).includes(o.id), // "a creature that saddled it this turn" (The Gitrog)
   CrewedThisTurn: (s, o, c, sa) => (thisTurn(s).crewers?.[sa.src] || []).includes(o.id), // "a creature that crewed it this turn"
+  CrewedBySourceThisTurn: (s, o, c, sa) => (thisTurn(s).crewers?.[o.id] || []).includes(sa.src), // "a Vehicle crewed by this creature this turn" (Balthier and Fran)
   ...Object.fromEntries(['Warp', 'Blitz', 'Sneak', 'Bestow'].map(k => [k, (s, o) => o.alt === k])), // "Spell.Warp": cast for that alternative cost
   impending: (s, o) => !!o.impending, // 702.176a
   cmcEven: (s, o, c) => c.cmc % 2 === 0, cmcOdd: (s, o, c) => c.cmc % 2 === 1,

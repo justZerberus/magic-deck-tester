@@ -14839,3 +14839,18 @@ test('trigger AttackerBlocked ValidBlockerAmount: Seifer gives deathtouch to an 
   assert.equal(run(['Grizzly Bears', 'Llanowar Elves']), true);
   assert.equal(run(['Grizzly Bears']), false);
 });
+
+test('valid CrewedBySourceThisTurn: Balthier and Fran trigger when a Vehicle they crewed attacks', () => {
+  const run = crewer => {
+    let s = table([{ battlefield: ['Balthier and Fran', 'Grizzly Bears', 'Untethered Express', 'Mountain', 'Mountain', 'Forest'] }, {}], { step: 'main1' });
+    const ue = find(s, 'Untethered Express');
+    s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.id === ue && /Bemannen/.test(a.label)));
+    for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'choose' && s.decision.ask.options.includes(find(s, crewer)) ? answer(s, [find(s, crewer)]) : answerDefault(s)) : pass(s);
+    while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+    s = answer(s, [{ id: ue, target: 'p1' }]);
+    for (let i = 0; i < 10; i++) { if (s.decision?.ask.kind === 'yesno' && /1 R G/.test(s.decision.ask.prompt)) return true; if (s.turn.step === 'blockers') return false; s = s.decision ? answerDefault(s) : pass(s); }
+    return false;
+  };
+  assert.equal(run('Balthier and Fran'), true);
+  assert.equal(run('Grizzly Bears'), false);
+});
