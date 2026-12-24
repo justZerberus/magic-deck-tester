@@ -13402,3 +13402,17 @@ test('RaiseCost UnlessValidTarget$ (Mavinda): cast an instant from your graveyar
   assert.deepEqual(go('Grizzly Bears'), ['graveyard', 'exile'], 'targets your creature: {R}, then exiled');
   assert.equal(go('Hill Giant'), 'refused', 'another target: {8} more, not payable');
 });
+
+test('defined FlippedTails (Goblin Assassin): as it enters each player flips a coin; each player with tails sacrifices a creature', () => {
+  let some = 0;
+  for (const seed of [1, 2, 3, 4, 5]) {
+    let s = table([{ hand: ['Goblin Assassin'], battlefield: [...lands('Mountain', 5), 'Grizzly Bears'] }, { battlefield: ['Hill Giant'] }], { step: 'main1', seed });
+    s = act(s, 0, { type: 'cast', id: find(s, 'Goblin Assassin') });
+    for (let i = 0; i < 12 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+    const tails = seat => s.log.filter(l => l === `P${seat + 1} wirft eine Münze: Zahl`).length;
+    const dead = seat => s.players[seat].graveyard.filter(id => ch(s, s.objs[id]).types.includes('Creature')).length;
+    assert.deepEqual([dead(0), dead(1)], [tails(0), tails(1)], `seed ${seed}`);
+    some += tails(0) + tails(1);
+  }
+  assert.ok(some > 0, 'some seed flips tails');
+});
