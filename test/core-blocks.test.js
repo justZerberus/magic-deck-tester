@@ -11173,3 +11173,16 @@ test('mana abilities: "activate only if you control a Swamp or a Mountain" (Blaz
   assert.deepEqual(opts(['Blazemire Verge']), ['B'], 'no Swamp or Mountain: only {B}');
   assert.deepEqual(opts(['Blazemire Verge', 'Mountain']), ['B', 'R']);
 });
+
+test('Epic (702.50a, Enduring Ideal): no more spells, and a copy each upkeep for the rest of the game', () => {
+  let s = table([{ hand: ['Enduring Ideal', 'Lightning Bolt'], battlefield: [...Array(7).fill('Plains'), 'Mountain'], library: ['Glorious Anthem', 'Glorious Anthem', 'Island', 'Island', 'Island'] }, {}, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.id === find(s, 'Enduring Ideal')));
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  const anthems = () => s.battlefield.filter(id => s.objs[id].def === 'glorious anthem').length;
+  assert.equal(anthems(), 1);
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'), 'Lightning Bolt can no longer be cast');
+  s = toStep(s, 0, 'upkeep');
+  for (let i = 0; i < 10 && (s.stack.length || s.decision); i++) s = s.decision ? answerDefault(s) : passRound(s);
+  assert.equal(anthems(), 2, 'the copy searched again');
+  assert.equal(s.players[0].epic.length, 1, 'the copy has no epic of its own');
+});

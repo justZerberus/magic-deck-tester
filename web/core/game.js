@@ -230,7 +230,14 @@ function nextStep(s) {
     case 'firststrike': combatDamage(s, true); break;
     case 'damage': combatDamage(s, false); break;
     case 'cleanup': cleanup(s); delete s.players[a].combatHit; break;
-    case 'upkeep': endEffects(s, `upkeep:${a}`); if (s.players[a].initiative) venture(s, a, true); break; // 727.2; shortcut: as the step begins, not as a triggered ability
+    case 'upkeep': endEffects(s, `upkeep:${a}`); if (s.players[a].initiative) venture(s, a, true); // 727.2; shortcut: as the step begins, not as a triggered ability
+      for (const e of s.players[a].epic || []) { // 702.50a, 707.10: a copy "except for its epic ability"; shortcut: put on the stack as the step begins (no trigger to respond to), same targets
+        const c = newObj(s, { ...structuredClone(e), card: null, copy: true, epicCopy: true, ctrl: a, owner: a, ts: s.ts++ });
+        s.stack.push(c.id);
+        s.events.push({ type: 'SpellCopy', card: c.id, player: a });
+        log(s, `${s.players[a].name} kopiert ${ch(s, c).name} (Epos)`);
+      }
+      break;
     case 'end': endEffects(s, `end:${a}`); endEffects(s, 'anyend'); if (s.players[a].monarch) draw(s, a, 1); break; // 724.2; shortcut: drawn as the step begins, not as a triggered ability
   }
   const pc = thisTurn(s).phaseCount ||= {}, pk = t.step.startsWith('main') ? 'main' : t.step; // "your second main phase" (505.1)
@@ -444,6 +451,7 @@ function spellCost(s, o, face, ab, from, alt) {
 // ValidSA$ Spell.Warp: "you may cast it from your graveyard using its warp ability" (Timeline Culler); without it the normal cost
 const permits = (x, alt) => !!x && (x.st.ValidSA ? x.st.ValidSA.split(',').some(v => v === 'Spell' || v === `Spell.${alt}`) : !alt || alt === 'MayPlay');
 function castable(s, seat, o, opt, may) {
+  if (s.players[seat].epic?.length) return false; // 702.50a: "for the rest of the game, you can't cast spells"
   if (opt.alt === 'MayPlay' && !playPermission(s, seat, o.id, may, true)) return false;
   if (o.zone === 'command') { if (o.owner !== seat || !s.cards[o.card]?.commander || opt.zone !== 'hand') return false; } // 903.8; 601.2b: alternative costs that aren't tied to a zone (mutate, dash, evoke …)
   else if (!(o.owner === seat && o.zone === opt.zone) && !(opt.zone === 'hand' && permits(playPermission(s, seat, o.id, may), opt.alt))) return false; // 601.3b
@@ -497,7 +505,7 @@ function castable(s, seat, o, opt, may) {
     && conditionsHold(s, sa, restriction(root || {})); // "cast only if …"
 }
 
-support('api:Effect.ExileOnLost'); // "exile the effect when its controller loses": leave() already removes what that player owns (800.4a)
+support('api:Effect.ExileOnLost', 'kw:Epic'); // "exile the effect when its controller loses": leave() already removes what that player owns (800.4a)
 
 const treeFor = (face, ab) => nodes(face, ab);
 /** 601.2b: "as an additional cost, pay one of these" (Forge K:AlternateAdditionalCost:<cost>:<cost>). */
@@ -1293,6 +1301,7 @@ function resolveTop(s) {
   if (crewed) { s.events.push({ type: 'BecomesCrewed', card: crewed.id, first: crewed.crewedTurn !== s.turn.n, crew: (so.tapped || []).length }); crewed.crewedTurn = s.turn.n; }
   if (so.ability) { s.events.push({ type: 'AbilityResolves', card: so.src, trigger: !!so.trigger, lastChapter: !!so.lastChapter }); removeAbility(); }
   else if (s.objs[id]?.zone === 'stack') { // 608.2n
+    if (!so.epicCopy && hasKw(ch(s, so), 'Epic')) { const { id: _, ts: __, ...rest } = structuredClone(so); (s.players[so.ctrl].epic ||= []).push(rest); } // 702.50a: copied each upkeep for the rest of the game
     so.resolved = true; // "as it resolves" replacements (Fizzle$ False): not when countered or all its targets are illegal
     const as = so.copy || !so.face ? null : d.mode; // a copy is an Adventure/Omen too, but ceases to exist (704.5e)
     if (as === 'Adventure') { const n = move(s, id, 'exile'); if (n?.zone === 'exile') n.onAdventure = true; } // 716.3d
