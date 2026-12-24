@@ -12643,3 +12643,14 @@ test('valid:canBeTurnedFaceUp, canReceiveCounters, PresentDefined$ (Staff Room):
   assert.ok(!s.objs[seer].hidden, 'turned face up');
   assert.equal(s.players[0].hand.length, 2, 'Fathom Seer: draw two');
 });
+
+test('Continuous KeywordDefined$ (Rebbec): artifacts have protection from each mana value among your artifacts', () => {
+  const offered = (mine, spell) => {
+    const s = table([{ battlefield: ['Rebbec, Architect of Ascension', ...mine] }, { hand: [spell], battlefield: lands('Mountain', 2) }], { step: 'main1' });
+    s.turn.priority = 1;
+    return legalActions(s, 1).some(a => a.type === 'cast' && a.id === find(s, spell));
+  };
+  assert.equal(offered(['Sol Ring'], 'Shatter'), true, 'mana value 2 against a mana value 1 artifact');
+  assert.equal(offered(['Sol Ring'], 'Smelt'), false, 'mana value 1: protected');
+  assert.equal(offered(['Sol Ring', 'Mind Stone'], 'Shatter'), false, 'now mana value 2 as well');
+});

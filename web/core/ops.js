@@ -194,7 +194,7 @@ export function protectedFrom(s, tc, sc) {
       if (opp) { if (sc.ctrl != null && sc.ctrl !== +opp[1]) return true; continue; }
       const [head, ...props] = alt.split(/[.+]/);
       if (!['Card', 'Spell', 'Permanent'].includes(head) && !has(head)) continue;
-      const ok = props.every(p => (p === 'MultiColor' ? sc.colors?.length > 1 : p === 'MonoColor' ? sc.colors?.length === 1
+      const ok = props.every(p => (/^cmcEQ\d+$/.test(p) ? (sc.cmc ?? 0) === +p.slice(5) : p === 'MultiColor' ? sc.colors?.length > 1 : p === 'MonoColor' ? sc.colors?.length === 1
         : p === 'nonColorless' ? sc.colors?.length > 0 : COLOR[p.toLowerCase()] ? sc.colors?.includes(COLOR[p.toLowerCase()]) : false));
       if (ok) return true;
     }

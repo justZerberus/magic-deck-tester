@@ -24,6 +24,10 @@ export function modOf(s, sa, p) {
   const m = {};
   for (const k of ['AddPower', 'AddToughness', 'SetPower', 'SetToughness']) if (p[k] != null) m[k] = amount(s, sa, p[k]);
   for (const k of ['AddKeyword', 'RemoveKeyword', 'CantHaveKeyword']) if (p[k]) m[k] = p[k].split(/\s*&\s*/);
+  if (p.KeywordDefined && m.AddKeyword) { // "protection from each mana value among artifacts you control" (Rebbec): the values now, as Protection:Card.cmcEQn
+    const cmcs = [...new Set(s.battlefield.filter(id => valid(s, id, p.KeywordDefined, sa)).map(id => ch(s, s.objs[id]).cmc || 0))].sort((a, b) => a - b);
+    m.AddKeyword = m.AddKeyword.map(k => (k === 'Protection from EachCMCAmongDefined' ? `Protection:${cmcs.map(n => `Card.cmcEQ${n}`).join(',') || 'Card.cmcEQ-1'}:Protection from mana value ${cmcs.join(', ')}` : k));
+  }
   if (p.AddHiddenKeyword) m.AddKeyword = [...(m.AddKeyword || []), ...p.AddHiddenKeyword.split(/\s*&\s*/).map(k => `HIDDEN ${k}`)]; // rules text without reminder
   if (p.AddType) m.AddType = words(p.AddType).map(w => (w === 'ChosenType' ? chosenOf(s, sa).type : w === 'ChosenType2' ? chosenOf(s, sa).type2 : w)).filter(Boolean); // ChosenType2: the second choice (Illusionary Terrain)
   // 613.1f: granted abilities keep the svars of the card that grants them (their sub-abilities and X live there)
@@ -86,7 +90,7 @@ function gainedAbilities(s, sa, p) {
     });
   });
 }
-support(...['GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsAbilitiesOfDefined', 'GainsAbilitiesLimitPerTurn', 'GainsTriggerAbsOf'].map(k => `static:Continuous.${k}`));
+support(...['GainsAbilitiesOf', 'GainsAbilitiesOfZones', 'GainsAbilitiesOfDefined', 'GainsAbilitiesLimitPerTurn', 'GainsTriggerAbsOf', 'KeywordDefined'].map(k => `static:Continuous.${k}`)); // KeywordDefined: modOf
 
 const ARTIFACT_TYPES = ['Attraction', 'Blood', 'Bobblehead', 'Book', 'Clue', 'Communicator', 'Contraption', 'Equipment', 'Food', 'Fortification', 'Gold', 'Heartwood', 'Incubator', 'Infinity', 'Junk', 'Lander',
   'Map', 'Mutagen', 'Powerstone', 'Spacecraft', 'Stone', 'Treasure', 'Vehicle', 'Vibranium']; // 205.3g
