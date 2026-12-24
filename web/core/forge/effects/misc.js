@@ -750,7 +750,7 @@ export function rollDice(s, sa, p) { // 706; also the RollDice<n/sides/X> cost (
     log(s, `${s.players[seat].name} würfelt (W${sides}): ${all.join(' + ')}${rolls.length < n ? `, zählt: ${rolls.join(' + ')}` : ''}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}` : ''}${rolls.length > 1 || mod ? ` = ${total}` : ''}`);
     // shortcut: a modifier counts toward a single die's result only; with several dice the triggers see natural results
     for (const r of rolls) s.events.push({ type: 'RolledDie', player: seat, sides, natural: r, result: rolls.length === 1 ? r + mod : r });
-    s.events.push({ type: 'RolledDieOnce', player: seat, result: total });
+    s.events.push({ type: 'RolledDieOnce', player: seat, result: total, results: rolls.length === 1 ? [total] : rolls });
     if (p.ResultSVar) sa.svars = { ...sa.svars, [p.ResultSVar]: String(total) };
     if (p.DifferentResults) sa.svars = { ...sa.svars, DifferentResults: String(new Set(rolls).size) }; // "for each different result" (Circuits Act)
     if (p.EvenOddResults) sa.svars = { ...sa.svars, EvenResults: String(rolls.filter(r => r % 2 === 0).length), OddResults: String(rolls.filter(r => r % 2).length) }; // "for each odd result …" (Clown Car)

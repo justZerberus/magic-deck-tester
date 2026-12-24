@@ -14878,3 +14878,18 @@ test('count TriggerObjectsSpellAbilityTargets$Valid: Arcee gets a counter per cr
   for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.target ? answer(s, [gb]) : answerDefault(s)) : pass(s);
   assert.equal(s.objs[current(s, arcee)].counters?.P1P1, 1);
 });
+
+test('count TriggerCountMax$Result: Farideh draws only if a die result was 10 or higher', async () => {
+  const { rollDice } = await import('../web/core/forge/effects/misc.js');
+  let s = table([{ battlefield: ["Farideh, Devil's Chosen"], library: Array(20).fill('Island') }, {}], { step: 'main1' });
+  const seen = new Set();
+  for (let i = 0; i < 12; i++) {
+    const hand = s.players[0].hand.length, from = s.events.length;
+    rollDice(s, { ctrl: 0, src: null, svars: {}, remembered: [], targets: {} }, { Sides: '20' });
+    const r = s.events.slice(from).find(e => e.type === 'RolledDieOnce').result;
+    s = drain(s);
+    assert.equal(s.players[0].hand.length - hand, r >= 10 ? 1 : 0, `rolled ${r}`);
+    seen.add(r >= 10);
+  }
+  assert.equal(seen.size, 2, 'both cases came up');
+});
