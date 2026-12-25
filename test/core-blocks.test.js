@@ -15309,3 +15309,12 @@ test("Token TokenTypes/TokenColors (Volrath's Laboratory): the chosen color and 
   const c = ch(s, s.objs[tok]);
   assert.deepEqual([c.colors, c.subtypes.includes('Goblin'), c.p, c.t], [['R'], true, 2, 2]);
 });
+
+test('ST$ Discard InstantSpeed (Circling Vultures): discard it from the hand at instant speed', () => {
+  let s = table([{}, { hand: ['Circling Vultures'] }], { step: 'main1' });
+  s.turn.priority = 1;
+  const a = legalActions(s, 1).find(x => x.type === 'activate' && x.label.includes('Circling Vultures'));
+  assert.ok(a, 'offered in an opponent\'s turn');
+  s = act(s, 1, a); s = resolve(s);
+  assert.equal(s.players[1].graveyard.length, 1);
+});

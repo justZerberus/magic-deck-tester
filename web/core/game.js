@@ -1003,7 +1003,8 @@ export function activatedAbilities(s, o) {
   if (c.noAbilities) return []; // 613.1f
   if (o.effect) return (o.done ? [] : o.abilities || []).map(k => ({ ab: k, params: paramsOf(c.face, k) })).filter(x => x.params) // an effect's own abilities (Forge Effect Abilities$)
     .map(x => ({ ...x, params: { ...x.params, AB: x.params.AB || x.params.ST }, cost: parseCost(x.params.Cost || '') })); // shortcut: ST$ (no stack in Forge) uses the stack here, upgrade when a card's timing depends on it
-  return [...c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p })), ...kwActivated(c.keywords, o.zone),
+  return [...c.face.abilities.map((p, i) => ({ ab: `A${i}`, params: p.ST && !p.AB ? { ...p, AB: p.ST } : p })), // A:ST$ as above (Circling Vultures)
+    ...kwActivated(c.keywords, o.zone),
     ...(c.grantedAbilities || []).map(g => ({ ab: g.key, params: g.params, svars: g.svars, host: g.src }))] // 613.1f: svars of the granting card
     .filter(x => !(c.removedAbilities || []).includes(x.ab)) // "loses this ability" (Licids)
     .filter(x => x.params.AB && (x.params.ActivationZone || (x.params.Forecast ? 'Hand' : 'Battlefield')).toLowerCase() === o.zone) // 702.57a: forecast from the hand
