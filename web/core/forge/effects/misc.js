@@ -235,7 +235,7 @@ effect('ExchangeTextBox', ['Defined', 'Duration'], (s, sa, p) => {
   if (last.until != null || last.dependsOn != null) s.effects.push({ ts: s.ts++, ids: [], mod: {}, ...last, box: { ids: [x.id, y.id], prev } });
 });
 
-effect('ChooseColor', ['Defined', 'Exclude', 'OrColors', 'TwoColors'], (s, sa, p) => { // TwoColors$: "choose two colors" (Tablet of the Guilds)
+effect('ChooseColor', ['Defined', 'Exclude', 'OrColors', 'TwoColors', 'InstantSpeed'], (s, sa, p) => { // InstantSpeed$: an activated ability's timing anyway (Rhystic Cave) // TwoColors$: "choose two colors" (Tablet of the Guilds)
   const excl = (p.Exclude || '').split(',').map(x => COLOR[x.trim().toLowerCase()]);
   const opts = ['W', 'U', 'B', 'R', 'G'].filter(c => !excl.includes(c));
   const [seat = sa.ctrl] = affectedPlayers(s, sa, p);

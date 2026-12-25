@@ -15318,3 +15318,14 @@ test('ST$ Discard InstantSpeed (Circling Vultures): discard it from the hand at 
   s = act(s, 1, a); s = resolve(s);
   assert.equal(s.players[1].graveyard.length, 1);
 });
+
+test('ExactManaCostGraveyard (Embodiment of Agonies), cmcNotChosenEvenOdd, Spell.Disturb', () => {
+  let s = table([{ hand: ['Embodiment of Agonies'], battlefield: ['Swamp', 'Swamp', 'Swamp'], graveyard: ['Grizzly Bears', 'Lightning Bolt', 'Shock', 'Forest', 'Runeclaw Bear'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes('Embodiment')));
+  s = resolve(s);
+  assert.equal(ch(s, s.objs[find(s, 'Embodiment of Agonies')]).p, 2, '{1}{G} and {R}: two different mana costs');
+  const sa = { ctrl: 0, src: find(s, 'Embodiment of Agonies'), svars: {}, chosen: { evenOdd: 1 } };
+  assert.ok(valid(s, find(s, 'Embodiment of Agonies'), 'Creature.cmcNotChosenEvenOdd', sa) === false, 'mana value 3 is odd');
+  assert.ok(valid(s, s.players[0].graveyard[0], 'Creature.cmcNotChosenEvenOdd', sa), 'Grizzly Bears: 2');
+  assert.ok(valid(s, find(s, 'Embodiment of Agonies'), 'Card.Disturb', sa) === false);
+});
