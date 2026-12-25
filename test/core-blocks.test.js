@@ -15557,3 +15557,14 @@ test('ChangeZone in an "as it enters" replacement (Mimeoplasm, Revered One): exi
   assert.equal(m.counters.P1P1, 6);
   assert.equal(s.exile.length, 2);
 });
+
+test('Play with Destination$ (Alaundo the Seer): the last time counter removed, cast it for free', () => {
+  let s = table([{ battlefield: ['Alaundo the Seer'], hand: ['Shock', 'Giant Growth'], library: lands('Forest', 4) }, {}], { step: 'main1' });
+  const al = find(s, 'Alaundo the Seer');
+  const go = pick => { s.objs[al].tapped = false; s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate'));
+    for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision?.ask.kind === 'choose' && s.decision.ask.options.some(id => s.objs[id]?.zone === 'hand') ? answer(s, [find(s, pick)]) : s.decision?.ask.kind === 'yesno' ? answer(s, true) : s.decision ? (s.decision.ask.target ? answer(s, ['p1']) : answerDefault(s)) : pass(s); };
+  go('Shock');
+  assert.equal(s.objs[find(s, 'Shock')].counters.TIME, 1);
+  go('Giant Growth');
+  assert.equal(s.players[1].life, 38, 'Shock cast for free at p1');
+});

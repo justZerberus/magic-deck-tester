@@ -57,7 +57,7 @@ function moveAll(s, sa, p, ids) {
     if (n && p.Craft) for (const e of sa.exiled || []) { const m = s.objs[current(s, e)]; if (m && m.zone === 'exile' && m.id !== n.id) m.exiledWith = n.id; } // 702.167c: the materials it was crafted with
     const imp = s.objs[sa.src]?.imprinted; if (n && imp?.includes(id)) imp[imp.indexOf(id)] = n.id; // Forge keeps a card's identity across zones: the imprint follows it
     // shortcut: the counters are put on right after the move, not as it enters (122.6); same events, but an "enters" replacement can't see them yet
-    if (n && p.WithCountersType) for (const type of p.WithCountersType.split(',')) addCounters(s, n.id, type.trim(), amount(s, sa, p.WithCountersAmount ?? 1));
+    if (n && p.WithCountersType) for (const type of p.WithCountersType.split(',')) addCounters(s, n.id, type.trim(), amount(s, p.RememberChanged ? { ...sa, remembered: [...sa.remembered, n.id] } : sa, p.WithCountersAmount ?? 1)); // "time counters equal to its mana value" (Alaundo: Remembered$CardManaCost reads the card being moved)
     if (n && n.zone === 'battlefield' && p.LeaveBattlefield === 'Exile') n.exileOnLeave = true; // "if it would leave the battlefield, exile it instead" (From the Catacombs)
   }
   if (p.RememberChanged) sa.remembered.push(...out);

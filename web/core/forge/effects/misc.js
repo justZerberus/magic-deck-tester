@@ -30,7 +30,7 @@ function animateMod(s, sa, p) {
   });
 }
 function animate(s, sa, p, ids) {
-  ids = ids.filter(id => s.objs[id]?.zone === 'battlefield' || (p.Duration === 'Permanent' && s.objs[id]?.zone === 'stack')); // a permanent spell: lasts on the permanent (game.js resolveTop)
+  ids = ids.filter(id => s.objs[id]?.zone === 'battlefield' || (p.Duration === 'Permanent' && (s.objs[id]?.zone === 'stack' || (p.Triggers && s.objs[id]?.zone === 'exile')))); // a permanent spell: lasts on the permanent (game.js resolveTop); an exiled card gains a trigger until it leaves (Alaundo the Seer)
   if (ids.length) s.effects.push({ ts: s.ts++, ids, mod: animateMod(s, sa, p), ...lasting(s, sa, p.Duration), ...(p.RevertCost && { revert: { cost: p.RevertCost, seat: sa.ctrl, src: sa.src } }), ...(p.staticAbilities && { addStatic: p.staticAbilities.split(/\s*[&,]\s*/).map(n => sa.svars[n]).filter(Boolean) }) }); // 611.2c: the set is locked in; addStatic: read in computeStatics
   if (p.LeaveBattlefield === 'Exile') for (const id of ids) s.objs[id].exileOnLeave = true; // "exile it if it would leave the battlefield" (Whip of Erebos)
   atEOT(s, sa, p.AtEOT, ids);
@@ -993,7 +993,8 @@ function convWhile(s, id, conv, fn) {
   s.objs[id].manaConversion = conv;
   try { return fn(); } finally { if (s.objs[id]) delete s.objs[id].manaConversion; }
 }
-effect('Play', ['ZoneRegardless', 'CopyFromChosenName', 'Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ForgetPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'ReplaceGraveyardValid', 'CopyCard', 'ShowCardToActivator', 'ForgetRemembered', 'ShowCards', 'AllowRepeats', 'WithTotalCMC', 'ManaConversion', 'PlayCost', 'PlayReduceCost'], (s, sa, p) => { // ShowCards$: the choice shows the options already // ShowCardToActivator$: the exiled card is visible anyway
+// Destination$: Forge's PlayEffect ignores it (Alaundo the Seer)
+effect('Play', ['Destination', 'ZoneRegardless', 'CopyFromChosenName', 'Valid', 'ValidSA', 'ValidZone', 'WithoutManaCost', 'Amount', 'Controller', 'Optional', 'Defined', 'Suspended', 'RememberPlayed', 'ForgetPlayed', 'ImprintPlayed', 'ReplaceGraveyard', 'ReplaceGraveyardValid', 'CopyCard', 'ShowCardToActivator', 'ForgetRemembered', 'ShowCards', 'AllowRepeats', 'WithTotalCMC', 'ManaConversion', 'PlayCost', 'PlayReduceCost'], (s, sa, p) => { // ShowCards$: the choice shows the options already // ShowCardToActivator$: the exiled card is visible anyway
   const seat = playerOf(s, sa, p.Controller), free = p.WithoutManaCost === 'True', zones = (p.ValidZone || 'Hand').split(',').map(z => z.trim().toLowerCase()); // "from your graveyard and/or hand"
   if (p.CopyFromChosenName === 'True') { // "create a copy of the card with the chosen name. You may cast the copy" (Garth One-Eye): a new card copy in exile (707.12; 704.5e ends it if it isn't cast)
     const name = chosenOf(s, sa).name, d = name && def(key(name));

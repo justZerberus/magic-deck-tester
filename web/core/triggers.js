@@ -437,10 +437,11 @@ function candidates(s) {
   for (const id of s.battlefield) out.push({ o: s.objs[id], zone: 'battlefield' });
   for (const id of s.left) if (s.lki[id]) out.push({ o: s.lki[id], zone: 'battlefield' });
   for (const id of s.command) if (s.objs[id].effect && s.objs[id].triggers?.length) out.push({ o: s.objs[id], zone: 'command' });
+  const granted = new Set(s.effects.filter(e => e.mod?.AddTrigger).flatMap(e => e.ids)); // an exiled card that gained a trigger (Alaundo the Seer)
   for (const o of Object.values(s.objs)) {
     if (o.zone === 'battlefield' || o.ability || o.effect) continue; // effects were added above, with their own triggers
     const f = def(o.def)?.faces[o.face || 0];
-    if (f?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield')) || (o.zone === 'stack' && ch(s, o).keywords.some(k => k === 'Storm' || k === 'Gravestorm' || k === 'Cascade' || k === 'Demonstrate' || k.startsWith('Replicate:') || k.startsWith('Casualty:') || k.startsWith('Ripple:') || k === 'Conspire')) || (o.zone === 'hand' && f?.keywords.some(k => k.startsWith('Miracle:'))) ||
+    if (granted.has(o.id) || f?.triggers.some(t => homeZones(t).some(z => z !== 'battlefield')) || (o.zone === 'stack' && ch(s, o).keywords.some(k => k === 'Storm' || k === 'Gravestorm' || k === 'Cascade' || k === 'Demonstrate' || k.startsWith('Replicate:') || k.startsWith('Casualty:') || k.startsWith('Ripple:') || k === 'Conspire')) || (o.zone === 'hand' && f?.keywords.some(k => k.startsWith('Miracle:'))) ||
       (o.zone === 'exile' && (hasKw(ch(s, o), 'Suspend') || hasKw(ch(s, o), 'Madness'))) || (o.zone === 'graveyard' && f?.keywords.some(k => k.startsWith('Recover:') || k.startsWith('Haunt:'))) || (o.zone === 'exile' && o.haunting != null)) out.push({ o, zone: o.zone }); // haunt: 702.55
   }
   return out;
