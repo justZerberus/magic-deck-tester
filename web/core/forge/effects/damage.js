@@ -70,7 +70,13 @@ function afterDamage(s, sa, p, list, dealt) {
 }
 
 // "each of those creatures deals damage equal to its power to …": NumDmg counted for each damager (Count$CardPower), all at once (120.3)
-effect('EachDamage', ['NumDmg', 'DefinedDamagers', 'ValidCards', 'EachToItself', 'Defined'], (s, sa, p) => {
+effect('EachDamage', ['NumDmg', 'DefinedDamagers', 'ValidCards', 'EachToItself', 'Defined', 'ToEachOther'], (s, sa, p) => {
+  if (p.ToEachOther) { // "each of those creatures deals damage equal to its toughness to the other" (Grim Contest): the targets of all parts, at once
+    const ids = (p.ToEachOther === 'Targeted' ? Object.values(sa.targets).flat() : defined(s, sa, p.ToEachOther)).filter(r => !isPlayerRef(r) && s.objs[r]?.zone === 'battlefield');
+    const list = ids.flatMap(src => ids.filter(t => t !== src).map(target => ({ src, target, n: amount(s, { ...sa, src }, p.NumDmg ?? 0) })));
+    afterDamage(s, sa, p, list, dealDamages(s, list));
+    return;
+  }
   const damagers = p.ValidCards ? s.battlefield.filter(id => valid(s, id, p.ValidCards, sa)) : defined(s, sa, p.DefinedDamagers || 'Self').filter(r => !isPlayerRef(r) && s.objs[r]?.zone === 'battlefield');
   const to = p.EachToItself ? null : p.Defined ? defined(s, sa, p.Defined) : affected(s, sa, p);
   const list = damagers.flatMap(src => (to || [src]).filter(t => t !== src || p.EachToItself).map(target => ({ src, target, n: amount(s, { ...sa, src }, p.NumDmg ?? 0) })));

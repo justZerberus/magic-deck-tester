@@ -15350,3 +15350,11 @@ test('SharedKeywordsZone on Pump (Majestic Myriarch) and PutCounter (Kathril)', 
   const kw = ch(m, m.objs[find(m, 'Majestic Myriarch')]).keywords;
   assert.ok(kw.includes('Flying') && kw.includes('Vigilance') && !kw.includes('Trample'), kw.join(','));
 });
+
+test('EachDamage ToEachOther (Grim Contest): each deals damage equal to its toughness to the other', () => {
+  let s = table([{ hand: ['Grim Contest'], battlefield: ['Swamp', 'Forest', 'Forest', 'Craw Wurm'] }, { battlefield: ['Hill Giant'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes('Grim Contest')));
+  s = resolve(s);
+  assert.ok(!s.battlefield.some(id => ch(s, s.objs[id]).name === 'Hill Giant'), 'Craw Wurm (6/4) deals 4 to the 3/3');
+  assert.equal(s.objs[find(s, 'Craw Wurm')].damage, 3);
+});
