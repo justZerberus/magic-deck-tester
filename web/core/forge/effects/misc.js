@@ -1425,3 +1425,9 @@ effect('ControlPlayer', ['Controller', 'Combat', 'Defined'], (s, sa, p) => {
   }
 });
 support('api:GenericChoice.LockInText', 'static:Continuous.LockInText'); // text-changing effects (612) can't change it; there are none in this engine
+
+/** 728 restart the game: cards in RestrictFromZone$ that don't match RestrictFromValid$ stay out of the new game (728.5, Karn Liberated). */
+effect('RestartGame', ['RestrictFromZone', 'RestrictFromValid'], (s, sa, p) => {
+  const zone = p.RestrictFromZone && ZONES[p.RestrictFromZone];
+  hooks.restart(s, sa.ctrl, zone === 'exile' ? s.exile.filter(id => !valid(s, id, p.RestrictFromValid || 'Card', sa)) : []); // shortcut: only exile can be exempt, the one card that restarts uses it
+});

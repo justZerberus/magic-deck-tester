@@ -1,6 +1,6 @@
 // The rules engine: actions, priority (117), turn structure (500–514), casting (601), activating (602),
 // resolving (608). act() is the only way to change a game: (state, seat, action) -> new state.
-import { STEPS, createState, ch, is, hasKw, apnap, nextSeat, living, log, thisTurn, opponents, newObj, probe } from './state.js';
+import { STEPS, createState, freshPlayer, ch, is, hasKw, apnap, nextSeat, living, log, thisTurn, opponents, newObj, probe } from './state.js';
 import { def, forgeCost, cmcOf, colorsOf, creatureTypes } from './db.js';
 import { ask, Ask, Illegal, withAnswers } from './ask.js';
 import { move, vanish, phaseIn, phaseOut, obj, merge, hooks as zoneHooks } from './zones.js';
@@ -344,11 +344,16 @@ const cheapest = (s, ids, n, desc) => readOnly(s, () => [...ids].sort((a, b) => 
 // Start: 103
 
 function start(s) {
-  const n = s.players.length;
   const real = s.players.filter(p => !p.dummy).map(p => p.seat);
   s.turn.active = real[int(s, real.length)]; // 103.1
+  opening(s);
+}
+/** 103.3–103.6: shuffle, draw seven, mulligans, opening hand actions; s.turn.active starts. */
+function opening(s) {
+  const n = s.players.length;
+  const real = s.players.filter(p => !p.dummy && !p.lost).map(p => p.seat);
   for (const seat of real) { shuffleLibrary(s, seat); draw(s, seat, 7); } // 103.3, 103.5
-  const mulls = Array(n).fill(0), kept = new Set(s.players.filter(p => p.dummy).map(p => p.seat));
+  const mulls = Array(n).fill(0), kept = new Set(s.players.filter(p => p.dummy || p.lost).map(p => p.seat));
   for (let round = 0; kept.size < n; round++) { // 103.5: declare in turn order, then all mulligans at once
     const again = [];
     for (const seat of apnap(s, s.turn.active)) {
@@ -375,6 +380,28 @@ function start(s) {
 }
 
 /** 103.6: "if this card is in your opening hand, you may begin the game with it on the battlefield" (Forge K:MayEffectFromOpeningHand:<SVar>[:!PlayFirst]). */
+/**
+ * 728 restart the game (Karn Liberated): it ends, a new one starts (103) with every card of the players still in it, except those in keep (728.5):
+ * they stay where they are. The player who restarted it goes first (728.1a); the rest of the effect follows just before the first untap step (728.4).
+ */
+hooks.restart = (s, seat, keep) => {
+  const kept = new Set(keep), cards = new Set();
+  for (const o of Object.values(s.objs)) if (!kept.has(o.id) && !o.ability && !o.effect && !o.copy && !s.players[o.owner]?.lost)
+    for (const c of o.merged ? o.merged.map(m => m.card) : [o.card]) if (c && s.cards[c]) cards.add(c); // 728.2: phased-out ones and merged cards too; tokens cease to exist
+  Object.assign(s, { objs: Object.fromEntries(keep.map(id => [id, s.objs[id]])), battlefield: [], stack: [], exile: [...keep], command: [], effects: [], pending: [], events: [], left: [], delayed: [],
+    combat: null, phased: [], extraTurns: [], extraSkipUntap: [], controlNext: [], paradigms: [], cleanupRemove: [] });
+  delete s.dayNight;
+  s.players = s.players.map(p => (p.lost ? p : { ...freshPlayer(p.seat, p), settings: p.settings, commanders: p.commanders, startingDeck: p.startingDeck }));
+  for (const c of cards) { // 903.6: commanders start in the command zone (also from the battlefield, Forge's Karn ruling), unless exempt (728.5a)
+    const card = s.cards[c], o = newObj(s, { card: c, def: card.def, owner: card.owner, ctrl: card.owner, zone: card.commander ? 'command' : 'library' });
+    card.tax = 0; // 903.8 counts this game's casts
+    (card.commander ? s.command : s.players[card.owner].library).push(o.id);
+  }
+  for (const k of Object.keys(s.turn)) delete s.turn[k];
+  Object.assign(s.turn, { n: 0, active: seat, step: 'mulligan', priority: null, passes: 0, ending: true }); // ending: nobody gets priority after this resolves (728.4)
+  log(s, 'Das Spiel beginnt neu (728)');
+  opening(s);
+};
 function openingHandActions(s, seat) {
   for (const id of [...s.players[seat].hand]) {
     const o = s.objs[id], c = o?.zone === 'hand' && ch(s, o), k = c && c.keywords.find(x => x.startsWith('MayEffectFromOpeningHand:'));

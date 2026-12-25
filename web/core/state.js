@@ -33,8 +33,7 @@ export function createState({ players, seed = 1 }) {
     combat: null, decision: null, log: [], over: false, winner: null,
   };
   players.forEach((p, seat) => {
-    const pl = { seat, name: p.name, bot: p.bot || null, dummy: !!p.dummy, life: 40, poison: 0, lost: false, library: [], hand: [], graveyard: [],
-      pool: emptyPool(), landsPlayed: 0, lastTurn: -1, cmdDamage: {}, drewEmpty: false, commanders: [], settings: defaultSettings(p.bot) };
+    const pl = freshPlayer(seat, p);
     s.players.push(pl);
     const cmd = new Set((p.commanders || []).map(key));
     for (const e of p.cards) for (let i = 0; i < e.qty; i++) {
@@ -48,6 +47,10 @@ export function createState({ players, seed = 1 }) {
   });
   return s;
 }
+
+/** A player as a game starts (103): also when it restarts (728). */
+export const freshPlayer = (seat, p) => ({ seat, name: p.name, bot: p.bot || null, dummy: !!p.dummy, life: 40, poison: 0, lost: false, library: [], hand: [], graveyard: [],
+  pool: emptyPool(), landsPlayed: 0, lastTurn: -1, cmdDamage: {}, drewEmpty: false, commanders: [], settings: defaultSettings(p.bot) });
 
 /** fn(id) with a hypothetical object visible to Valid checks (a token about to be created, a spell as if cast), removed again after. */
 export function probe(s, props, fn) {

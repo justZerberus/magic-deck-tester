@@ -15515,3 +15515,28 @@ test('Clone PumpKeywords (The Fourteenth Doctor): enters as a copy of a Doctor m
   assert.equal(ch(s, s.objs[doc]).name, 'The Eleventh Doctor');
   assert.ok(ch(s, s.objs[doc]).keywords.includes('Haste'));
 });
+
+test('RestartGame (Karn Liberated): a new game, the cards exiled with Karn come back under its controller', () => {
+  let s = table([{ battlefield: ['Karn Liberated', 'Forest'], hand: ['Island'], library: lands('Plains', 10) }, { battlefield: ['Grizzly Bears'], library: lands('Swamp', 10), commander: 'Craw Wurm' }], { step: 'main1' });
+  const karn = find(s, 'Karn Liberated'), wurm = s.objs[find(s, 'Craw Wurm')];
+  s.cards[wurm.card].tax = 2; s.command = s.command.filter(id => id !== wurm.id); Object.assign(wurm, { zone: 'battlefield', tapped: false, since: -1, damage: 0, counters: {} }); s.battlefield.push(wurm.id);
+  s.objs[karn].counters = { LOYALTY: 14 };
+  const ex = createToken(s, '@c_1_1_a_thopter_flying', 0); // a token: ceases to exist
+  s.players[1].life = 3; s.players[0].poison = 4;
+  const exiled = s.objs[find(s, 'Forest')];
+  s.battlefield = s.battlefield.filter(id => id !== exiled.id); exiled.zone = 'exile'; exiled.exiledWith = karn; s.exile.push(exiled.id);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.label.includes('Restart')));
+  s = resolve(s);
+  for (let i = 0; i < 40 && (s.decision || s.turn.step !== 'main1'); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.log.includes('Das Spiel beginnt neu (728)'));
+  assert.equal(s.turn.n, 1);
+  assert.equal(s.turn.active, 0, '728.1a: the restarting player starts');
+  assert.deepEqual(s.players.map(p => [p.life, p.poison]), [[40, 0], [40, 0]]);
+  assert.deepEqual(s.battlefield.map(id => [ch(s, s.objs[id]).name, s.objs[id].ctrl]), [['Forest', 0]], 'only the card exiled with Karn');
+  assert.ok(!s.objs[ex], 'the token is gone');
+  assert.equal(s.players[0].hand.length + s.players[0].library.length, 12, 'Karn, Island and ten Plains');
+  assert.equal(s.players[1].hand.length + s.players[1].library.length, 11, 'Grizzly Bears and ten Swamps');
+  assert.deepEqual(s.command.map(id => ch(s, s.objs[id]).name), ['Craw Wurm'], '903.6: the commander starts in the command zone');
+  assert.equal(s.cards[s.objs[s.command[0]].card].tax, 0);
+  assert.deepEqual(invariants(s), []);
+});
