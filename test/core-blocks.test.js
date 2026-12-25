@@ -15198,3 +15198,18 @@ test('player props withLowestLife, withMostTypeLand, CardsInHandAtBeginningOfTur
   assert.equal(amount(s, { ...sa, remembered: [gb, hg] }, 'Remembered$SharesCardTypes'), 2);
   assert.equal(amount(s, { ...sa, remembered: [gb, find(s, 'Island')] }, 'Remembered$SharesCardTypes'), 0);
 });
+
+test('CanBlockIfReach (Dragon Hunter), PLAYER_NUMS OpponentsAttackedThisTurn and DamageToOppsThisTurn', () => {
+  let s = table([{ battlefield: ['Shivan Dragon', 'Serra Angel'] }, { battlefield: ['Dragon Hunter'] }, {}], { step: 'main1' });
+  const dh = s.objs[find(s, 'Dragon Hunter')];
+  assert.ok(canBlock(s, dh, s.objs[find(s, 'Shivan Dragon')]) && !canBlock(s, dh, s.objs[find(s, 'Serra Angel')]));
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {} };
+  assert.equal(amount(s, sa, 'PlayerCountPropertyYou$DamageToOppsThisTurn'), 0);
+  dealDamage(s, find(s, 'Shivan Dragon'), 'p2', 3);
+  assert.equal(amount(s, sa, 'PlayerCountPropertyYou$DamageToOppsThisTurn'), 3);
+  assert.equal(amount(s, { ...sa, ctrl: 2 }, 'PlayerCountPropertyYou$DamageToOppsThisTurn'), 0, 'not to your opponents');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Shivan Dragon'), target: 'p1' }, { id: find(s, 'Serra Angel'), target: 'p2' }]);
+  assert.equal(amount(s, sa, 'PlayerCountPropertyYou$OpponentsAttackedThisTurn'), 2);
+  assert.equal(amount(s, { ...sa, trig: { Card: [find(s, 'Serra Angel')] } }, 'TriggeredCardController$OpponentsAttackedThisTurn'), 2);
+});
