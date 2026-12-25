@@ -3,7 +3,7 @@ import { effect, affectedObjects, affectedPlayers, allValid } from '../ability.j
 import { valid, amount, defined } from '../eval.js';
 import { destroy, sacrifice, canSacrifice, regenerate } from '../../ops.js';
 import { ask } from '../../ask.js';
-import { ch } from '../../state.js';
+import { ch, thisTurn } from '../../state.js';
 import { int } from '../../rng.js';
 
 const remember = (sa, p, ids) => { if (p.RememberDestroyed || p.RememberSacrificed) sa.remembered.push(...ids); };
@@ -64,7 +64,7 @@ effect('Sacrifice', ['Random', 'ShowSacrificedCards', 'SacValid', 'Defined', 'Am
       for (const id of pick) {
         const o = kill(id);
         if (o) out.push(o.id);
-        if (o && p.Exploit) s.events.push({ type: 'Exploited', card: id, source: sa.src }); // 702.110b: "when it exploits a creature"; id stays readable as LKI
+        if (o && p.Exploit) { s.events.push({ type: 'Exploited', card: id, source: sa.src }); (thisTurn(s).exploited ||= []).push(id); } // 702.110b: "when it exploits a creature"; id stays readable as LKI
       }
     }
   }

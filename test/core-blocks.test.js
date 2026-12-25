@@ -15166,3 +15166,19 @@ test('ChangesZone ValidCause SpellAbility.OppCtrl (Sacred Ground): an opponentâ€
   for (let i = 0; i < 20 && (o.decision || o.stack.length); i++) o = o.decision ? (o.decision.ask.target ? answer(o, [find(o, 'Forest')]) : answerDefault(o)) : pass(o);
   assert.ok(!o.battlefield.some(id => ch(o, o.objs[id]).name === 'Forest'), 'not by your own spell');
 });
+
+test('Adamant$ on a trigger (Clockwork Servant), YouRollThisTurn (Goblinson), blockedBySourceThisTurn (Defiant Vanguard)', () => {
+  const servant = lands => { let s = table([{ hand: ['Clockwork Servant'], battlefield: lands, library: ['Island', 'Island'] }, {}], { step: 'main1' }); s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast')); for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s); return s.players[0].hand.length; };
+  assert.equal(servant(['Mountain', 'Mountain', 'Mountain']), 1, 'three red: draw');
+  assert.equal(servant(['Mountain', 'Mountain', 'Island']), 0);
+  let s = table([{ battlefield: ['The Space Family Goblinson', 'Willing Test Subject', ...Array(18).fill('Forest')] }, { battlefield: ['Defiant Vanguard'] }], { step: 'main1' });
+  const gob = find(s, 'The Space Family Goblinson');
+  for (let i = 0; i < 3; i++) { s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && /Roll a six/.test(a.label))); for (let j = 0; j < 20 && (s.decision || s.stack.length); j++) s = s.decision ? answerDefault(s) : pass(s); }
+  assert.ok(hasKw(ch(s, s.objs[gob]), 'Trample'), 'three dice this turn');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: gob, target: 'p1' }]);
+  while (s.decision?.ask.kind !== 'blockers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Defiant Vanguard'), attacker: gob }]);
+  while (s.turn.step !== 'main2') s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!s.battlefield.includes(gob) || s.objs[gob].zone !== 'battlefield', 'destroyed at end of combat');
+});
