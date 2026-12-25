@@ -29,7 +29,7 @@ export function effect(api, paramNames, fn) {
 support('api:*.XMin'); // "X can't be 0" (Katara): the lowest X to announce (game.js chooseX)
 support('api:*.ShowCurrentCard'); // which card a prompt shows: the UI names it anyway
 support('api:*.TargetingPlayer', 'api:*.TargetingPlayerControls');
-support(...['TargetsWithRelatedProperty', 'TargetsWithSharedCardType', 'TargetsWithSharedTypes', 'SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithDifferentCMC', 'TargetsWithDifferentNames', 'TargetsWithEqualToughness', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsWithSameCardType', 'MaxTotalTargetCMC', 'MaxTotalTargetPower', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription', 'XMax']
+support(...['TargetsWithRelatedProperty', 'TargetsWithSharedCardType', 'TargetsWithSharedTypes', 'SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithoutSameCreatureType', 'TargetsWithDifferentCMC', 'TargetsWithDifferentNames', 'TargetsWithEqualToughness', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsWithSameCardType', 'MaxTotalTargetCMC', 'MaxTotalTargetPower', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription', 'XMax']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || p.ST || null; // ST$: an effect's ability (game.js activatedAbilities)
@@ -195,6 +195,7 @@ export function chooseTargets(s, sa, tree, seat, payable = null, keep = null, op
         : p.TargetsWithDifferentNames && new Set(v.map(r => ch(s, s.objs[r]).name)).size < v.length ? 'Die Ziele brauchen verschiedene Namen' // Behold the Sinister Six!
         : p.TargetsWithEqualToughness && new Set(v.map(r => ch(s, s.objs[r]).t)).size > 1 ? 'Die Ziele brauchen gleiche Widerstandskraft' // V.A.T.S.
           : p.TargetsWithSameCreatureType && !shareCreatureType(s, v) ? 'Die Ziele müssen einen Kreaturtyp gemeinsam haben'
+          : p.TargetsWithoutSameCreatureType && v.length > 1 && shareCreatureType(s, v) ? 'Die Ziele dürfen keinen Kreaturtyp gemeinsam haben' // Rivals' Duel (two targets)
           : p.TargetsWithSameCardType && v.length > 1 && !CARD_TYPES.some(t => v.every(r => ch(s, s.objs[r]).types.includes(t))) ? 'Die Ziele müssen einen Kartentyp gemeinsam haben' // "that share a permanent type" (Shifting Loyalties)
             : p.MaxTotalTargetCMC != null && cmcs(v).reduce((n, k) => n + (k || 0), 0) > amount(s, sa, p.MaxTotalTargetCMC) ? `Zusammen höchstens Manawert ${amount(s, sa, p.MaxTotalTargetCMC)}`
             : p.MaxTotalTargetPower != null && v.reduce((n, r) => n + (ch(s, s.objs[r]).p || 0), 0) > amount(s, sa, p.MaxTotalTargetPower) ? `Zusammen höchstens Stärke ${amount(s, sa, p.MaxTotalTargetPower)}` : null); // "with total mana value X or less", "total power 10 or less" (Nethroi)

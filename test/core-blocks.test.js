@@ -15228,3 +15228,19 @@ test('withLevel up (Venerated Teacher), AttackDifferentPlayers (Canal Courier), 
   const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {} };
   assert.ok(valid(s, s.players[0].hand[0], 'Card.nonLand+sharesNameWith ThisTurnCast', sa) && !valid(s, find(s, 'Island'), 'Card.sharesNameWith ThisTurnCast', sa));
 });
+
+test('sharesLandTypeWith (Hiveheart Shaman), sharesNameWith NonToken (Cornered Market), TargetsWithoutSameCreatureType (Rivals’ Duel), Sacrificed$CardCounters, withMostCardsInHand', () => {
+  let s = table([{ hand: ['Grizzly Bears', "Rivals' Duel"], battlefield: ['Cornered Market', 'Grizzly Bears', 'Forest', 'Forest', 'Mountain', 'Mountain'], library: ['Forest', 'Plains'] }, { hand: ['Island'], battlefield: ['Runeclaw Bear', 'Hill Giant'] }], { step: 'main1' });
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {} };
+  const [fo, pl] = s.players[0].library;
+  assert.ok(!valid(s, pl, 'Land.Basic+sharesLandTypeWith Valid Land.YouCtrl', sa) && valid(s, fo, 'Land.Basic+sharesLandTypeWith Valid Land.YouCtrl', sa));
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast' && a.label.includes('Grizzly Bears')), 'same name as a nontoken permanent');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes('Duel')));
+  const bears = [find(s, 'Runeclaw Bear'), s.battlefield.find(id => ch(s, s.objs[id]).name === 'Grizzly Bears')];
+  assert.throws(() => answer(s, bears), /keinen Kreaturtyp/);
+  s = answer(s, [bears[0], find(s, 'Hill Giant')]);
+  assert.equal(amount(s, { ...sa, sacrificed: [find(s, 'Cornered Market')] }, 'Sacrificed$CardCounters.CHARGE'), 0);
+  s.objs[find(s, 'Cornered Market')].counters = { CHARGE: 3 };
+  assert.equal(amount(s, { ...sa, sacrificed: [find(s, 'Cornered Market')] }, 'Sacrificed$CardCounters.CHARGE'), 3);
+  assert.deepEqual(defined(s, sa, 'Player.withMostCardsInHand'), ['p0', 'p1'], 'tied');
+});
