@@ -38,7 +38,7 @@ const lifeLocked = (s, seat, dir) => !!zoneHooks.lifeLocked?.(s, seat, dir);
 /** source: what causes the gain (an effect's source, a lifelink source), when known. */
 export function gainLife(s, seat, n, source = null) {
   if (n <= 0 || s.players[seat].lost || lifeLocked(s, seat, 'gain')) return 0;
-  n = zoneHooks.lifeChanging?.(s, seat, n, 'GainLife') ?? n; // 614.1: "you gain twice that much life instead"
+  n = zoneHooks.lifeChanging?.(s, seat, n, 'GainLife', { src: source }) ?? n; // 614.1: "you gain twice that much life instead"
   if (n <= 0) return 0;
   s.players[seat].life += n;
   const first = !s.players[seat].gained; // "for the first time each turn"

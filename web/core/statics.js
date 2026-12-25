@@ -515,7 +515,8 @@ function costApplies(s, seat, id, st, sa, spell, params, targets) {
   try {
     if (!who(s, seat, sa, st.Activator)) return false;
     if (st.ValidCard && !valid(s, id, st.ValidCard, sa)) return false;
-    if (st.Affected && !valid(s, id, st.Affected, sa)) return false; // "this spell costs {3} more" (Hurkyl's Final Meditation: Affected$ Card.Self)
+    if (st.Affected && !valid(s, id, st.Affected, sa)) return false;
+    if (st.Phases && !inPhases(s.turn.step, st.Phases)) return false; // "during your end step" (Closing Statement) // "this spell costs {3} more" (Hurkyl's Final Meditation: Affected$ Card.Self)
     if (st.FirstForetell === 'True' && s.players[seat].foretoldTurn === s.turn.n) return false; // "the first card you foretell each turn"
     if (st.OnlyFirstSpell === 'True' && (thisTurn(s).cast || []).some(c => c !== id && obj(s, c)?.ctrl === seat && (!st.ValidCard || valid(s, c, st.ValidCard, sa)))) return false; // "the first creature spell you cast each turn"
     if (st.AffectedZone && s.objs[id]?.zone !== st.AffectedZone.toLowerCase()) return false; // "activated abilities of creatures you control" (on the battlefield)

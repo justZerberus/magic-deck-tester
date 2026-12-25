@@ -378,7 +378,8 @@ hooks.lifeChanging = (s, seat, n, event, opts = {}) => guard(s, { def: null }, (
   const applies = c => {
     const r = c.r, sa = sourceSa(s, c);
     if ((r.ValidPlayer && !valid(s, ref, r.ValidPlayer, sa)) || (r.PlayerTurn === 'True' && s.turn.active !== sa.ctrl)) return false;
-    if (r.Monarch === 'True' && !s.players[sa.ctrl].monarch) return false; // "as long as you're the monarch" (Archon of Coronation)
+    if (r.Monarch === 'True' && !s.players[sa.ctrl].monarch) return false;
+    if (r.SourceController === 'True' && (opts.src == null || obj(s, opts.src)?.ctrl !== seat)) return false; // "cause its controller to gain life" (Rain of Gore) // "as long as you're the monarch" (Archon of Coronation)
     if ((r.IsDamage && (r.IsDamage === 'True') !== !!opts.damage) || (r.ValidSource && (opts.src == null || !valid(s, opts.src, r.ValidSource, sa)))) return false;
     if (r.Result && !CMP[r.Result.slice(0, 2)](s.players[seat].life - d.n, +r.Result.slice(2))) return false; // "damage that would reduce your life total to less than 1" (Angel's Grace)
     return conditionsHold(s, sa, r);
@@ -541,4 +542,4 @@ support('kw:ETBReplacement', ...['ExcludeDestination', 'ValidCard', 'ValidLKI', 
   'repl:CreateToken', ...['ActiveZones', 'ValidToken', 'ValidPlayer', 'PlayerTurn', 'ReplaceWith', 'EffectOnly', 'Optional', 'Layer'].map(p => `repl:CreateToken.${p}`),
   'repl:Draw', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Optional', 'NotFirstCardInDrawStep', 'Prevent', 'ActivePhases', 'PlayerTurn', 'FirstExtraCardDrawnThisTurn'].map(p => `repl:Draw.${p}`), 'kw:Dredge',
   'repl:DrawCards', ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'Number'].map(p => `repl:DrawCards.${p}`),
-  ...['GainLife', 'LifeReduced'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'PlayerTurn', 'IsDamage', 'ValidSource', 'Prevent', 'Result', 'Monarch', 'Layer'].map(p => `repl:${e}.${p}`)]));
+  ...['GainLife', 'LifeReduced'].flatMap(e => [`repl:${e}`, ...['ActiveZones', 'ValidPlayer', 'ReplaceWith', 'PlayerTurn', 'IsDamage', 'ValidSource', 'Prevent', 'Result', 'Monarch', 'Layer', 'SourceController'].map(p => `repl:${e}.${p}`)]));

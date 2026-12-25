@@ -122,8 +122,8 @@ mode('AttackerBlockedByCreature', ['ValidCard', 'ValidBlocker'], 'Blocks', (s, t
   v(s, ev.attacker, t.ValidCard, ctx) && v(s, ev.blocker, t.ValidBlocker, ctx) ? { Attacker: [ev.attacker], Blocker: [ev.blocker], Card: [ev.attacker] } : null);
 // shortcut: ValidResult$ Highest never matches, until a card needs it
 const dieOk = (vr, n) => !vr || (/^(EQ|NE|LT|LE|GT|GE)\d/.test(vr) ? CMP[vr.slice(0, 2)](n, +vr.slice(2)) : vr.split(',').map(Number).includes(n));
-mode('RolledDie', ['ValidPlayer', 'ValidResult', 'ValidSides', 'Natural'], 'RolledDie', (s, t, ev, ctx) =>
-  v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.ValidSides || +t.ValidSides === ev.sides) && dieOk(t.ValidResult, t.Natural === 'True' ? ev.natural : ev.result)
+mode('RolledDie', ['ValidPlayer', 'ValidResult', 'ValidSides', 'Natural', 'Number'], 'RolledDie', (s, t, ev, ctx) =>
+  v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (!t.ValidSides || +t.ValidSides === ev.sides) && (!t.Number || +t.Number === ev.number) && dieOk(t.ValidResult, t.Natural === 'True' ? ev.natural : ev.result)
     ? { Player: [playerRef(ev.player)], Result: ev.result } : null);
 mode('RolledDieOnce', ['ValidPlayer'], 'RolledDieOnce', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)], Result: ev.result, Results: ev.results || [ev.result] } : null));
 mode('FlippedCoin', ['ValidPlayer', 'ValidResult'], 'FlippedCoin', (s, t, ev, ctx) =>

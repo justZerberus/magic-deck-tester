@@ -15102,3 +15102,25 @@ test('counts: TargetedController$LandsInGraveyard, AllTargeted$CardManaCost, Pla
   s.dayNight = 'night';
   assert.ok(conditionsHold(s, sa, { Condition: 'Night' }));
 });
+
+test('RolledDie Number$ 3 (Resolute Veggiesaur), AbilityYouCtrl (Odric), EquippedByEnchanted (Artificer’s Hex), GainLife SourceController (Rain of Gore)', () => {
+  let s = table([{ battlefield: ['Resolute Veggiesaur', 'Willing Test Subject', 'Serra Angel', ...Array(18).fill('Forest')] }, { battlefield: ['Rain of Gore'] }], { step: 'main1' });
+  const vg = find(s, 'Resolute Veggiesaur');
+  for (let i = 0; i < 3; i++) { s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && /Roll a six/.test(a.label))); for (let j = 0; j < 20 && (s.decision || s.stack.length); j++) s = s.decision ? answerDefault(s) : pass(s); if (i < 2) assert.ok(!s.objs[vg].counters?.P1P1, `roll ${i + 1}`); }
+  assert.equal(s.objs[vg].counters?.P1P1, 1, 'the third die this turn');
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {} };
+  assert.equal(amount(s, sa, 'Count$AbilityYouCtrl Flying,First Strike,Reach,Vigilance,Deathtouch'), 3, 'flying and vigilance (Serra Angel), reach (Test Subject)');
+  let r = table([{ hand: ['Revitalize'], battlefield: ['Plains', 'Plains'] }, { battlefield: ['Rain of Gore'] }], { step: 'main1' });
+  r = act(r, 0, legalActions(r, 0).find(a => a.type === 'cast'));
+  for (let j = 0; j < 20 && (r.decision || r.stack.length); j++) r = r.decision ? answerDefault(r) : pass(r);
+  assert.equal(r.players[0].life, 37, 'its controller loses that much instead');
+  const t = table([{ battlefield: ["Artificer's Hex", 'Bonesplitter', 'Grizzly Bears', 'Hill Giant'] }, {}]);
+  const hex = find(t, "Artificer's Hex"), bs = find(t, 'Bonesplitter'), gb = find(t, 'Grizzly Bears');
+  t.objs[hex].attachedTo = bs; t.objs[bs].attachedTo = gb;
+  assert.ok(valid(t, gb, 'Card.EquippedByEnchanted', { ctrl: 0, src: hex }) && !valid(t, find(t, 'Hill Giant'), 'Card.EquippedByEnchanted', { ctrl: 0, src: hex }));
+});
+
+test('static ReduceCost Phases$ (Closing Statement: {2} less during your end step)', () => {
+  const ok = step => { const s = table([{ hand: ['Closing Statement'], battlefield: ['Scrubland', 'Scrubland', 'Scrubland'] }, { battlefield: ['Grizzly Bears'] }], { step }); s.turn.priority = 0; return legalActions(s, 0).some(a => a.type === 'cast'); };
+  assert.ok(ok('end') && !ok('main1'));
+});

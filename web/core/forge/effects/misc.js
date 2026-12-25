@@ -749,7 +749,8 @@ export function rollDice(s, sa, p) { // 706; also the RollDice<n/sides/X> cost (
     const rolls = all.filter(r => { const i = low.indexOf(r); return i < 0 || (low.splice(i, 1), false); }), total = rolls.reduce((a, b) => a + b, mod); // 706.6: an ignored roll never happened
     log(s, `${s.players[seat].name} würfelt (W${sides}): ${all.join(' + ')}${rolls.length < n ? `, zählt: ${rolls.join(' + ')}` : ''}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)}` : ''}${rolls.length > 1 || mod ? ` = ${total}` : ''}`);
     // shortcut: a modifier counts toward a single die's result only; with several dice the triggers see natural results
-    for (const r of rolls) s.events.push({ type: 'RolledDie', player: seat, sides, natural: r, result: rolls.length === 1 ? r + mod : r });
+    const dice = thisTurn(s).dice ||= {}; // "whenever you roll your third die each turn" (Resolute Veggiesaur)
+    for (const r of rolls) s.events.push({ type: 'RolledDie', player: seat, sides, natural: r, result: rolls.length === 1 ? r + mod : r, number: dice[seat] = (dice[seat] || 0) + 1 });
     s.events.push({ type: 'RolledDieOnce', player: seat, result: total, results: rolls.length === 1 ? [total] : rolls });
     if (p.ResultSVar) sa.svars = { ...sa.svars, [p.ResultSVar]: String(total) };
     if (p.DifferentResults) sa.svars = { ...sa.svars, DifferentResults: String(new Set(rolls).size) }; // "for each different result" (Circuits Act)
