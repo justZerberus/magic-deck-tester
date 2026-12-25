@@ -157,9 +157,10 @@ function skipsUntap(s, id) {
 }
 
 /** "You may choose not to untap CARDNAME during your untap step." */
+const MAY_UNTAP = 'You may choose not to untap CARDNAME during your untap step.';
 function untapAnyway(s, id) {
   const o = s.objs[id], c = ch(s, o);
-  return !o.tapped || !hasKw(c, 'You may choose not to untap CARDNAME during your untap step.') || ask(s, { seat: o.ctrl, kind: 'yesno', prompt: `${c.name} enttappen?`, default: true });
+  return !o.tapped || !hasKw(c, MAY_UNTAP) || ask(s, { seat: o.ctrl, kind: 'yesno', prompt: `${c.name} enttappen?`, default: true });
 }
 
 /** 117.5: state-based actions until none apply, then triggered abilities go on the stack. True if anything happened. */
@@ -210,7 +211,7 @@ function nextStep(s) {
   const a = t.active;
   switch (t.step) {
     case 'untap': { // 502.3
-      const phasing = s.battlefield.filter(id => s.objs[id].ctrl === a && hasKw(ch(s, s.objs[id]), 'Phasing')); // 702.26a: at the same time as the others phase in
+      const phasing = readOnly(s, () => s.battlefield.filter(id => s.objs[id].ctrl === a && hasKw(ch(s, s.objs[id]), 'Phasing'))); // 702.26a: at the same time as the others phase in
       phaseIn(s, a); // 502.1
       for (const id of phasing) phaseOut(s, id);
       const others = untapsInOtherStep(s);
@@ -221,7 +222,8 @@ function nextStep(s) {
         const keep = ask(s, { seat: a, kind: 'choose', prompt: `Höchstens ${m[2]} enttappen (${m[1]})`, options: hit, min: +m[2], max: +m[2], default: hit.slice(0, +m[2]) });
         ids = ids.filter(id => !hit.includes(id) || keep.includes(id));
       }
-      for (const id of ids) if (untapAnyway(s, id) && !(s.objs[id].tapped && untapReplaced(s, s.objs[id]))) untap(s, id);
+      const may = readOnly(s, () => new Set(ids.filter(id => s.objs[id].tapped && hasKw(ch(s, s.objs[id]), MAY_UNTAP)))); // Fuzz 199: statics once for the whole untap step
+      for (const id of ids) if ((!may.has(id) || untapAnyway(s, id)) && !(s.objs[id].tapped && untapReplaced(s, s.objs[id]))) untap(s, id);
       t.priority = null; // 502.4
       break;
     }
@@ -288,7 +290,7 @@ function beginTurn(s) {
   s.players[t.active].lastTurn = t.n;
   for (const p of s.players) { p.lifeAtTurn = p.life; p.handAtTurn = p.hand.length; } // handAtTurn: "if you had no cards in hand at the beginning of this turn" (Mindstorm Crown) // "that player's life total as the turn began" (Sengir, the Dark Baron)
   t.monarchAtStart = s.players.findIndex(p => p.monarch && !p.lost); // "if you were the monarch as the turn began"
-  t.untappedLands = s.battlefield.filter(id => s.objs[id].ctrl === t.active && !s.objs[id].tapped && is(ch(s, s.objs[id]), 'Land')).length; // "untapped lands they controlled at the beginning of this turn" (Power Surge), before the untap step
+  t.untappedLands = readOnly(s, () => s.battlefield.filter(id => s.objs[id].ctrl === t.active && !s.objs[id].tapped && is(ch(s, s.objs[id]), 'Land')).length); // "untapped lands they controlled at the beginning of this turn" (Power Surge), before the untap step
   s.players[t.active].turns = (s.players[t.active].turns || 0) + 1; // Count$YourTurns
   endEffects(s, `next:${t.active}`); // 611.2b "until your next turn"
   s.players[t.active].landsPlayed = 0;
@@ -870,7 +872,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   sa.about = { src: src ?? so.id, text: `${nm}: ${(so.ab && paramsOf(face, so.ab)?.SpellDescription) || face.text || ''}`.replace(/CARDNAME|NICKNAME/g, nm) }; // shown while choosing targets
   const striven = ts => { let c = parts; for (let i = 1; i < new Set(ts.map(String)).size; i++) c = withCost(c, strive); return c; };
   const paid = new Map(), once = (c, f) => { const k = JSON.stringify(c); if (!paid.has(k)) paid.set(k, f(c)); return paid.get(k); }; // the cost rarely depends on the target: one check per distinct cost (Fuzz 130: minutes per target choice on a large board)
-  const fits = adjust ? (ts => once(adjust(ts), c => canPay(s, seat, c, src))) : strive ? (ts => once(striven(ts), c => canPay(s, seat, c, src, so.id))) : null;
+  const fits = adjust ? (ts => once(readOnly(s, () => adjust(ts)), c => canPay(s, seat, c, src))) : strive ? (ts => once(striven(ts), c => canPay(s, seat, c, src, so.id))) : null;
   if (so.alt !== 'Overload') chooseTargets(s, sa, treeOf(so), seat, fits); // 601.2c; 702.96a: overload has no targets
   for (const sc of so.spliced || []) { const one = { ...so, def: sc.def, face: sc.face || 0, ab: sc.ab, modes: undefined, targets: {} }, sa2 = runtime(s, one); chooseTargets(s, sa2, treeOf(one), seat); sc.targets = sa2.targets; } // 702.47b
   if (strive) parts = striven(Object.values(sa.targets).flat());

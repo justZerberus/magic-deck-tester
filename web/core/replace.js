@@ -312,8 +312,8 @@ hooks.drawing = (s, seat, first, firstExtra) => guard(s, { def: null }, () => {
     return (!r.ValidPlayer || valid(s, ref, r.ValidPlayer, sa)) && !(r.NotFirstCardInDrawStep && first) && (r.FirstExtraCardDrawnThisTurn !== 'True' || firstExtra) && (!r.ActivePhases || inPhases(s.turn.step, r.ActivePhases)) // "during your draw step" (Island Sanctuary)
       && (r.PlayerTurn !== 'True' || s.turn.active === sa.ctrl) && conditionsHold(s, sa, r);
   };
-  const dredges = () => pl.graveyard.flatMap(id => ch(s, s.objs[id]).keywords.filter(k => k.startsWith('Dredge:')).map(k => +k.slice(7))
-    .filter(n => pl.library.length >= n).map(n => ({ src: s.objs[id], r: { Description: `Ausbaggern ${n}: ${ch(s, s.objs[id]).name}` }, dredge: n, k: `${id}:dredge` })));
+  const dredges = () => readOnly(s, () => pl.graveyard.flatMap(id => ch(s, s.objs[id]).keywords.filter(k => k.startsWith('Dredge:')).map(k => +k.slice(7)) // readOnly: a big graveyard on every draw (Fuzz 199)
+    .filter(n => pl.library.length >= n).map(n => ({ src: s.objs[id], r: { Description: `Ausbaggern ${n}: ${ch(s, s.objs[id]).name}` }, dredge: n, k: `${id}:dredge` }))));
   for (;;) {
     const list = [...candidates(s, null, 'Draw').filter(c => !done.has(c.k) && !applied.has(c.k) && (guard(s, c.src, () => applies(c)) || (done.add(c.k), false))),
       ...dredges().filter(c => !done.has(c.k))];
