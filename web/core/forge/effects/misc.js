@@ -282,7 +282,7 @@ effect('ChoosePlayer', ['Secretly', 'ChooseSubAbility', 'CantChooseSubAbility', 
 });
 
 const ZONE = { Battlefield: 'battlefield', Graveyard: 'graveyard', Hand: 'hand', Library: 'library', Exile: 'exile', Stack: 'stack', Command: 'command' };
-effect('ChooseCard', ['ChoiceTitleAppend', 'EachBasicType', 'Secretly', 'ControlAndNot', 'Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen', 'DefinedCards', 'ForgetChosen', 'WithTotalPower', 'WithDifferentPowers', 'StartingWith', 'Optional'], (s, sa, p) => {
+effect('ChooseCard', ['EachDifferentPower', 'ChoiceTitleAppend', 'EachBasicType', 'Secretly', 'ControlAndNot', 'Defined', 'Choices', 'ChoiceZone', 'Amount', 'MinAmount', 'Mandatory', 'RememberChosen', 'ControlledByPlayer', 'Reveal', 'AtRandom', 'ChoiceTitle', 'ChooseEach', 'ImprintChosen', 'DefinedCards', 'ForgetChosen', 'WithTotalPower', 'WithDifferentPowers', 'StartingWith', 'Optional'], (s, sa, p) => {
   const zones = (p.ChoiceZone || 'Battlefield').split(',').map(z => ZONE[z.trim()]);
   const all = readOnly(s, () => (p.DefinedCards ? defined(s, sa, p.DefinedCards).filter(r => !isPlayerRef(r) && s.objs[r]) // "choose one of them"; a read: statics once (greatestPower, Fuzz 159)
     : zones.flatMap(z => (['graveyard', 'hand', 'library'].includes(z) ? s.players.flatMap(pl => pl[z]) : s[z]))).filter(id => !p.Choices || valid(s, id, p.Choices, sa)));
@@ -317,6 +317,10 @@ effect('ChooseCard', ['ChoiceTitleAppend', 'EachBasicType', 'Secretly', 'Control
     else if (p.ControlAndNot === 'True') { // "a creature they control and a creature they don't control" (Call to the Void); shortcut: Secretly: chosen in turn order, the later choosers could read the state
       pick = [];
       for (const own of [true, false]) { const of = opts.filter(id => (s.objs[id].ctrl === seat) === own); if (of.length) pick.push(...ask(s, { seat, kind: 'choose', prompt: `${p.ChoiceTitle || 'Wähle'}: ${own ? 'eine eigene' : 'eine fremde'}`, options: of, min: 1, max: 1, default: of.slice(0, 1) })); }
+    }
+    else if (p.EachDifferentPower === 'True') { // "for each different power among creatures, choose a creature with that power" (Celestial Judgment); one candidate: no question
+      const pw = id => ch(s, s.objs[id]).p;
+      pick = [...new Set(opts.map(pw))].sort((a, b) => a - b).flatMap(v => { const of = opts.filter(id => pw(id) === v); return of.length === 1 ? of : ask(s, { seat, kind: 'choose', prompt: `Kreatur mit Stärke ${v} wählen`, options: of, min: 1, max: 1, default: of.slice(0, 1) }); });
     }
     else if (p.AtRandom) { const left = [...opts]; pick = Array.from({ length: max }, () => left.splice(int(s, left.length), 1)[0]); }
     else {

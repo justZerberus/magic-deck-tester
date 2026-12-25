@@ -15124,3 +15124,21 @@ test('static ReduceCost Phases$ (Closing Statement: {2} less during your end ste
   const ok = step => { const s = table([{ hand: ['Closing Statement'], battlefield: ['Scrubland', 'Scrubland', 'Scrubland'] }, { battlefield: ['Grizzly Bears'] }], { step }); s.turn.priority = 0; return legalActions(s, 0).some(a => a.type === 'cast'); };
   assert.ok(ok('end') && !ok('main1'));
 });
+
+test('valid AttachedByValid (Starfleet Communicator): a creature with a Communicator attached', () => {
+  const s = table([{ battlefield: ['Starfleet Communicator', 'Bonesplitter', 'Grizzly Bears', 'Hill Giant'] }, {}]);
+  const gb = find(s, 'Grizzly Bears'), hg = find(s, 'Hill Giant');
+  s.objs[find(s, 'Starfleet Communicator')].attachedTo = gb; s.objs[find(s, 'Bonesplitter')].attachedTo = hg;
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {} };
+  assert.ok(valid(s, gb, 'Creature.AttachedByValid Communicator', sa) && !valid(s, hg, 'Creature.AttachedByValid Communicator', sa));
+});
+
+test('ChooseCard EachDifferentPower (Celestial Judgment): one creature per power survives', () => {
+  let s = table([{ hand: ['Celestial Judgment'], battlefield: ['Grizzly Bears', 'Hill Giant', ...Array(6).fill('Plains')] }, { battlefield: ['Grizzly Bears', 'Ornithopter'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  let asks = 0;
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) { if (/Stärke 2/.test(s.decision?.ask.prompt || '')) asks++; s = s.decision ? answerDefault(s) : pass(s); }
+  assert.equal(asks, 1, 'only power 2 has a choice');
+  const names = s.battlefield.map(id => ch(s, s.objs[id]).name).filter(n => n !== 'Plains').sort();
+  assert.deepEqual(names, ['Grizzly Bears', 'Hill Giant', 'Ornithopter']);
+});
