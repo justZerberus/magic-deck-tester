@@ -15213,3 +15213,18 @@ test('CanBlockIfReach (Dragon Hunter), PLAYER_NUMS OpponentsAttackedThisTurn and
   assert.equal(amount(s, sa, 'PlayerCountPropertyYou$OpponentsAttackedThisTurn'), 2);
   assert.equal(amount(s, { ...sa, trig: { Card: [find(s, 'Serra Angel')] } }, 'TriggeredCardController$OpponentsAttackedThisTurn'), 2);
 });
+
+test('withLevel up (Venerated Teacher), AttackDifferentPlayers (Canal Courier), sharesNameWith ThisTurnCast (Twinning Glass)', () => {
+  let s = table([{ hand: ['Venerated Teacher', 'Venerated Teacher'], battlefield: ['Student of Warfare', 'Canal Courier', 'Grizzly Bears', 'Island', 'Island', 'Island'] }, {}, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Student of Warfare')].counters?.LEVEL, 2);
+  assert.ok(!s.objs[find(s, 'Grizzly Bears')].counters?.LEVEL);
+  const cc = find(s, 'Canal Courier'), gb = find(s, 'Grizzly Bears');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: cc, target: 'p1' }, { id: gb, target: 'p2' }]);
+  for (let i = 0; i < 10 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(s.log.some(l => /Auslöser: Canal Courier/.test(l)));
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: {} };
+  assert.ok(valid(s, s.players[0].hand[0], 'Card.nonLand+sharesNameWith ThisTurnCast', sa) && !valid(s, find(s, 'Island'), 'Card.sharesNameWith ThisTurnCast', sa));
+});
