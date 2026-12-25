@@ -886,7 +886,7 @@ function announce(s, seat, so, face, parts, src = null, adjust = null) {
   }
   for (const c of extraCosts(s, seat, so.ability ? src : so.id, { spell: !so.ability, params: root ?? {}, targets: Object.values(so.targets).flat() })) parts = withCost(parts, c); // 601.2f
   if (so.ability && root?.TapCreaturesForMana === 'True') { parts = parts.map(p => (p.kind === 'mana' ? { ...p } : p)); convoke(s, seat, parts, null); } // "for each mana in this ability's activation cost, you may tap an untapped creature you control rather than pay that mana" (Heirloom Epic)
-  payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id, craft: root?.Craft === 'True' });
+  payCost(s, seat, parts, { src, x: so.x, label: face.name, sa, spell: so.ability ? null : so.id, craft: root?.Craft === 'True', cycling: root?.Cycling === 'True' });
   if (sa.sacrificed) so.sacrificed = sa.sacrificed;
   if (sa.rolled != null) so.x = sa.rolled;
   if (sa.counterPut) so.counterPut = sa.counterPut;
@@ -1619,7 +1619,7 @@ const counterKinds = (s, id, type) => Object.entries(s.objs[id]?.counters || {})
 const counterHolders = (s, seat, x, src) => (x.self ? [src].filter(id => s.objs[id]) : costChoices(s, seat, x, src)).filter(id => counterKinds(s, id, x.counter).length);
 
 /** Pay a cost: mana first (601.2g: mana abilities), then the other parts. */
-function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = false }) {
+function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = false, cycling = false }) {
   if (!canPay(s, seat, parts, src, spell)) throw new Illegal(`${label}: Kosten können nicht bezahlt werden.`);
   const mana = [...withX(manaOf(parts), x, xColorOf(parts)), ...waterbend(s, seat, parts, { src, x, label, sa })];
   const pc = payCtx(src, spell, parts), spent = mana.length ? payMana(s, seat, convertMana(s, seat, pc, mana), tapsSelf(parts) && src != null ? [src] : [], label, pc) : null;
@@ -1746,7 +1746,7 @@ function payCost(s, seat, parts, { src, x = 0, label, sa, spell = null, craft = 
           else if (part.pos) move(s, id, 'library', { pos: part.pos }); // "put a card from your hand on top of your library" (PutCardToLib…)
           else if (part.kind === 'Reveal') { log(s, `${s.players[seat].name} deckt ${ch(s, s.objs[id]).name} auf`); if (sa) (sa.revealed ||= []).push(id); } // "the revealed card's power" (Titan's Presence)
           else if (part.kind === 'Return') { if (sa) (sa.returned ||= []).push({ id, target: s.combat?.attackers[id]?.target }); move(s, id, 'hand'); } // ninjutsu: what it attacked
-          else if (part.kind === 'Discard') { discard(s, id, false); if (sa) (sa.discarded ||= []).push(id); } // "if the discarded card wasn't a land card"
+          else if (part.kind === 'Discard') { s.cycling = cycling; try { discard(s, id, false); } finally { delete s.cycling; } if (sa) (sa.discarded ||= []).push(id); } // cycling: "and it wasn't cycled" (Abandoned Sarcophagus, replace.js) // "if the discarded card wasn't a land card"
           else if (part.kind === 'untapYType') untap(s, id);
           else { tap(s, id); if (sa) (sa.tapped ||= []).push(id); if (part.teamwork && s.events.at(-1)?.card === id) s.events.at(-1).teamwork = true; } // "the tapped creature" (Station); "tapped to pay a teamwork cost" (Agent Maria Hill)
         }

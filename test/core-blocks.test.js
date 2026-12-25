@@ -15497,3 +15497,12 @@ test('cost WithSameName (Sphinx of the Chimes): discard two nonland cards with t
   assert.deepEqual(s.players[0].graveyard.map(id => ch(s, s.objs[id]).name), ['Shock', 'Shock']);
   assert.equal(s.players[0].hand.length, 6);
 });
+
+test("replacement Moved Cycling False (Abandoned Sarcophagus): a cycling card goes to exile unless it was cycled", () => {
+  let s = table([{ battlefield: ['Abandoned Sarcophagus', 'Plains', 'Plains'], hand: ['Secluded Steppe', 'Tranquil Thicket'], library: lands('Plains', 3) }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.label.includes('Secluded Steppe')));
+  s = resolve(s);
+  assert.ok(s.players[0].graveyard.some(id => ch(s, s.objs[id]).name === 'Secluded Steppe'), 'cycled: graveyard');
+  discard(s, find(s, 'Tranquil Thicket'));
+  assert.ok(s.exile.some(id => ch(s, s.objs[id]).name === 'Tranquil Thicket'), 'discarded otherwise: exile');
+});

@@ -154,7 +154,7 @@ function entryCause(s, c) {
   });
 }
 function moving(s, o, to) {
-  const list = candidates(s, o, 'Moved').filter(c => !applied.has(c.k) && (to !== 'battlefield' || movesItself(c) || c.r.Prevent === 'True') && zoneOk(c.r.Destination, to) && !(c.r.ExcludeDestination && zoneOk(c.r.ExcludeDestination, to)) && zoneOk(c.r.Origin, o.zone) && (c.r.Fizzle !== 'False' || o.resolved) &&
+  const list = candidates(s, o, 'Moved').filter(c => !applied.has(c.k) && (to !== 'battlefield' || movesItself(c) || c.r.Prevent === 'True') && zoneOk(c.r.Destination, to) && !(c.r.ExcludeDestination && zoneOk(c.r.ExcludeDestination, to)) && zoneOk(c.r.Origin, o.zone) && (c.r.Fizzle !== 'False' || o.resolved) && (c.r.Cycling !== 'False' || !s.cycling) &&
     (c.r.FoundSearchingLibrary !== 'True' || s.searching != null) && (c.r.Discard !== 'True' || (s.discarding && (c.r.EffectOnly !== 'True' || s.discarding.effect))) && discardCause(s, c) && (!c.r.ValidCard || valid(s, o.id, c.r.ValidCard, sourceSa(s, c))) && (!c.r.ValidLKI || valid(s, o.id, c.r.ValidLKI, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)); // ValidLKI: as it last existed, i.e. now
   if (!list.length) return undefined;
   let replaced = false;
@@ -351,7 +351,7 @@ hooks.cascading = (s, seat, cards) => guard(s, { def: null }, () => {
   for (const c of candidates(s, null, 'Cascade')) if (!applied.has(c.k) && (!c.r.ValidPlayer || valid(s, playerRef(seat), c.r.ValidPlayer, sourceSa(s, c))) && conditionsHold(s, sourceSa(s, c), c.r)) runOnce(s, c, 'replacedCards', cards, seat);
 });
 support('repl:Cascade', 'repl:Cascade.ValidPlayer', 'repl:Cascade.ActiveZones', 'repl:Cascade.ReplaceWith', 'repl:Cascade.ReplacementResult', 'defined:ReplacedCards');
-support('repl:Moved.EffectZone'); // EffectZone$ Command: an emblem's replacement (Jaya Ballard); effects in the command zone are always candidates
+support('repl:Moved.EffectZone', 'repl:Moved.Cycling'); // EffectZone$ Command: an emblem's replacement (Jaya Ballard); effects in the command zone are always candidates
 support('repl:Explore', 'repl:Explore.ActiveZones', 'repl:Explore.ValidExplorer', 'repl:Explore.ReplaceWith', 'repl:Connive', 'repl:Connive.ActiveZones', 'repl:Connive.ValidCard', 'repl:Connive.ReplaceWith');
 
 /** 614.1: "if an opponent would draw two or more cards, instead …" (Alms Collector): the whole draw of n cards is replaced; each effect once. */
