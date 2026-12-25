@@ -15286,3 +15286,26 @@ test('Pump DefinedLandwalk (Excavator): landwalk of the sacrificed land', () => 
   for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.target ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s)) : pass(s);
   assert.ok(ch(s, s.objs[find(s, 'Grizzly Bears')]).keywords.includes('Landwalk:Island'));
 });
+
+test('Duration$ ThisTurnAndNextTurn (Peace Talks): ends with the next turn', () => {
+  let s = table([{ hand: ['Peace Talks'], battlefield: ['Plains', 'Plains'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes('Peace Talks')));
+  s = resolve(s);
+  const effects = () => s.command.filter(id => s.objs[id].effect).length;
+  assert.equal(effects(), 1);
+  const n = s.turn.n;
+  for (let i = 0; i < 200 && s.turn.n === n; i++) s = drain(s);
+  assert.equal(effects(), 1, 'still there in the next turn');
+  for (let i = 0; i < 200 && s.turn.n === n + 1; i++) s = drain(s);
+  assert.equal(effects(), 0, 'gone after the next turn');
+});
+
+test("Token TokenTypes/TokenColors (Volrath's Laboratory): the chosen color and type", () => {
+  let s = table([{ battlefield: ["Volrath's Laboratory", 'Island', 'Island', 'Island', 'Island', 'Island'] }, {}], { step: 'main1' });
+  s.objs[find(s, "Volrath's Laboratory")].chosen = { color: 'R', type: 'Goblin' };
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.label.includes('Volrath')));
+  s = resolve(s);
+  const tok = s.battlefield.find(id => s.objs[id].token);
+  const c = ch(s, s.objs[tok]);
+  assert.deepEqual([c.colors, c.subtypes.includes('Goblin'), c.p, c.t], [['R'], true, 2, 2]);
+});

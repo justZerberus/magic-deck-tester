@@ -360,7 +360,7 @@ export function atEOT(s, sa, where, ids, cond = null) { // cond: AtEOTCondition$
 /** Forge Duration$ → when a continuous effect ends (611.2): fields for an effect entry. until: 'eot', 'combat', 'next:<seat>' (your next turn),
  * 'eot:<seat>' (end of your next turn), 'upkeep:<seat>', 'end:<seat>' (end step), null (never); dependsOn: ends when that object leaves
  * the battlefield (dependsCtrl: or changes controller; whileTapped: or untaps); skip: the turn in which `until` doesn't count yet. */
-const DURATIONS = { EOT: 'eot', EndOfTurn: 'eot', UntilEndOfTurn: 'eot', UntilEndOfCombat: 'combat', Permanent: null,
+const DURATIONS = { EOT: 'eot', EndOfTurn: 'eot', UntilEndOfTurn: 'eot', ThisTurnAndNextTurn: 'eot', UntilEndOfCombat: 'combat', Permanent: null,
   Perpetual: null, // shortcut: perpetual (digital only) ends when the card leaves the battlefield
   UntilYourNextTurn: 'next', UntilTheEndOfYourNextTurn: 'eotnext', UntilYourNextUpkeep: 'upkeep', UntilTheEndOfYourNextUntap: 'upkeep', UntilYourNextEndStep: 'end', UntilNextEndStep: 'anyend', UntilEndOfCombatYourNextTurn: 'combatnext', // the untap step has no priority: its end is the start of the upkeep
   UntilHostLeavesPlay: null, AsLongAsInPlay: null, AsLongAsControl: null, UntilUntaps: null, UntilTargetedUntaps: null, UntilHostLeavesPlayOrEOT: 'eot', UntilHostLeavesPlayOrEndOfCombat: 'combat', UntilUnattached: null, UntilFacedown: null };
@@ -369,6 +369,7 @@ export function lasting(s, sa, d = 'EOT') {
   const w = DURATIONS[d], seat = sa.ctrl, t = s.turn, mine = t.active === seat, out = {};
   out.until = w === 'next' ? `next:${seat}` : w === 'eotnext' ? `eot:${seat}` : w === 'combatnext' ? `combat:${seat}` : w === 'upkeep' ? `upkeep:${seat}` : w === 'end' ? `end:${seat}` : w;
   if (mine && (w === 'eotnext' || w === 'combatnext' || (w === 'upkeep' && t.step === 'upkeep') || (w === 'end' && (t.step === 'end' || t.step === 'cleanup')))) out.skip = t.n; // "your next …": not this one
+  if (d === 'ThisTurnAndNextTurn') out.skip = t.n; // "this turn and next turn" (Peace Talks): ends in the next turn's cleanup
   if (w === 'anyend' && (t.step === 'end' || t.step === 'cleanup')) out.skip = t.n; // "until the next end step" (Niko, Light of Hope): not this one
   if (/Host|AsLong|Untaps|Unattached/.test(d)) out.dependsOn = sa.src;
   if (d === 'UntilUnattached') out.whileAttachedTo = s.objs[sa.src]?.attachedTo ?? null; // "for as long as this Equipment remains attached to it"

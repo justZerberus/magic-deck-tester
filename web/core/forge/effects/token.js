@@ -10,7 +10,7 @@ import { ch, is, living } from '../../state.js';
 import { def } from '../../db.js';
 import { key } from '../../../engine/deck.js';
 
-effect('Token', ['RememberSource', 'TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'ImprintTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
+effect('Token', ['TokenTypes', 'TokenColors', 'RememberSource', 'TokenAmount', 'TokenScript', 'LockTokenScript', 'TokenOwner', 'TokenTapped', 'RememberTokens', 'ImprintTokens', 'TokenPower', 'TokenToughness', 'PumpKeywords', 'PumpDuration',
   'TokenAttacking', 'AtEOT', 'AtEOTCondition', 'AttachedTo', 'RememberOriginalTokens', 'TokenBlocking', 'WithCountersType', 'WithCountersAmount', 'TokenRemembered'], (s, sa, p) => {
   const n = amount(s, sa, p.TokenAmount ?? 1);
   const owners = p.TokenOwner ? defined(s, sa, p.TokenOwner).filter(isPlayerRef).map(seatOf) : [sa.ctrl];
@@ -24,6 +24,8 @@ effect('Token', ['RememberSource', 'TokenAmount', 'TokenScript', 'LockTokenScrip
   if (!made.length) return;
   if (p.AttachedTo) { const [to] = defined(s, sa, p.AttachedTo); if (to != null) for (const id of made) attach(s, id, to); } // an Aura/Equipment token created attached (303.4f)
   // "create an X/X token": the X is fixed as the token is created
+  // shortcut: chosen color and type as an effect on the token, not as its copiable values (111.4); upgrade when such a token is copied
+  if (p.TokenTypes || p.TokenColors) s.effects.push({ ts: s.ts++, ids: made, mod: modOf(s, sa, { AddType: p.TokenTypes, SetColor: p.TokenColors }), until: null }); // "a 2/2 creature token of the chosen color and type" (Volrath's Laboratory)
   if (p.TokenPower != null || p.TokenToughness != null) s.effects.push({ ts: s.ts++, ids: made, mod: modOf(s, sa, { SetPower: p.TokenPower, SetToughness: p.TokenToughness }), until: null });
   created(s, sa, p, made);
 });
