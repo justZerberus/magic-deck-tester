@@ -286,7 +286,7 @@ function beginTurn(s) {
   } else { t.first = t.active; t.round = 1; }
   t.n++;
   s.players[t.active].lastTurn = t.n;
-  for (const p of s.players) p.lifeAtTurn = p.life; // "that player's life total as the turn began" (Sengir, the Dark Baron)
+  for (const p of s.players) { p.lifeAtTurn = p.life; p.handAtTurn = p.hand.length; } // handAtTurn: "if you had no cards in hand at the beginning of this turn" (Mindstorm Crown) // "that player's life total as the turn began" (Sengir, the Dark Baron)
   t.monarchAtStart = s.players.findIndex(p => p.monarch && !p.lost); // "if you were the monarch as the turn began"
   t.untappedLands = s.battlefield.filter(id => s.objs[id].ctrl === t.active && !s.objs[id].tapped && is(ch(s, s.objs[id]), 'Land')).length; // "untapped lands they controlled at the beginning of this turn" (Power Surge), before the untap step
   s.players[t.active].turns = (s.players[t.active].turns || 0) + 1; // Count$YourTurns

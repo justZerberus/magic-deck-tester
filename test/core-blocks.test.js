@@ -15182,3 +15182,19 @@ test('Adamant$ on a trigger (Clockwork Servant), YouRollThisTurn (Goblinson), bl
   while (s.turn.step !== 'main2') s = s.decision ? answerDefault(s) : pass(s);
   assert.ok(!s.battlefield.includes(gob) || s.objs[gob].zone !== 'battlefield', 'destroyed at end of combat');
 });
+
+test('player props withLowestLife, withMostTypeLand, CardsInHandAtBeginningOfTurn; attackingSame, Remembered$SharesCardTypes', () => {
+  let s = table([{ battlefield: ['Kitesail Skirmisher', 'Grizzly Bears', 'Hill Giant', 'Forest'], hand: ['Island'] }, { battlefield: ['Forest', 'Forest'] }, { battlefield: ['Forest', 'Forest'] }], { step: 'main1' });
+  const sa = { ctrl: 0, src: find(s, 'Kitesail Skirmisher'), svars: {}, remembered: [], targets: {} };
+  s.players[2].life = 30;
+  assert.deepEqual(defined(s, sa, 'Player.withLowestLife'), ['p2']);
+  assert.deepEqual(defined(s, sa, 'Player.withMostTypeLand'), ['p1', 'p2']);
+  s.players[0].handAtTurn = 0; s.players[1].handAtTurn = 2; s.players[2].handAtTurn = 0;
+  assert.deepEqual(defined(s, sa, 'Player.CardsInHandAtBeginningOfTurn'), ['p1']);
+  const gb = find(s, 'Grizzly Bears'), hg = find(s, 'Hill Giant');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: sa.src, target: 'p1' }, { id: gb, target: 'p1' }, { id: hg, target: 'p2' }]);
+  assert.ok(valid(s, gb, 'Creature.Other+attackingSame', sa) && !valid(s, hg, 'Creature.Other+attackingSame', sa));
+  assert.equal(amount(s, { ...sa, remembered: [gb, hg] }, 'Remembered$SharesCardTypes'), 2);
+  assert.equal(amount(s, { ...sa, remembered: [gb, find(s, 'Island')] }, 'Remembered$SharesCardTypes'), 0);
+});
