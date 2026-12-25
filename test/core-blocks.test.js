@@ -15449,3 +15449,12 @@ test("CantBeSuspected (Airtight Alibi): the enchanted creature can't become susp
   for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.target ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s)) : pass(s);
   assert.ok(!valid(s, find(s, 'Grizzly Bears'), 'Creature.IsSuspected', { ctrl: 0 }));
 });
+
+test('NameCard for each player, NamedByRememberedPlayer (Conundrum Sphinx)', () => {
+  let s = table([{ battlefield: ['Conundrum Sphinx'], library: ['Forest', 'Plains'] }, { library: ['Island', 'Swamp'] }], { step: 'begincombat' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Conundrum Sphinx'), target: 'p1' }]);
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'name' ? answer(s, s.decision.seat === 0 ? 'Forest' : 'Mountain') : answerDefault(s)) : pass(s);
+  assert.deepEqual(s.players[0].hand.map(id => ch(s, s.objs[id]).name), ['Forest'], 'named right: into the hand');
+  assert.equal(s.players[1].hand.length, 0, 'named wrong');
+});

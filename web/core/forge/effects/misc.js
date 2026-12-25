@@ -248,7 +248,10 @@ effect('ChooseColor', ['Defined', 'Exclude', 'OrColors', 'TwoColors', 'InstantSp
 
 /** "Choose a card name" (201.3). shortcut: with no visible name to suggest (and default to) nothing is named, until bots know a card list. */
 effect('NameCard', ['Defined', 'ValidCards', 'ValidDescription', 'AtRandom', 'ChooseFromList', 'ExcludeChosen'], (s, sa, p) => {
-  const [seat = sa.ctrl] = affectedPlayers(s, sa, p, 'You');
+  const seats = affectedPlayers(s, sa, p, 'You');
+  for (const seat of seats.length ? seats : [sa.ctrl]) nameCard(s, sa, p, seat); // "each player chooses a card name" (Conundrum Sphinx): namedBy per player
+});
+function nameCard(s, sa, p, seat) {
   const pl = s.players[seat];
   const seen = [...s.battlefield, ...s.exile, ...s.stack, ...s.command, ...s.players.flatMap(x => x.graveyard), ...pl.hand, ...pl.library].filter(id => s.objs[id] && !s.objs[id].hidden && !s.objs[id].ability && !s.objs[id].effect);
   let names = p.ChooseFromList ? p.ChooseFromList.split(',').map(x => x.trim())
@@ -264,9 +267,10 @@ effect('NameCard', ['Defined', 'ValidCards', 'ValidDescription', 'AtRandom', 'Ch
   // shortcut: ValidCards is not checked against typed names (needs the full card list), add once the app ships one
   else name = ask(s, { seat, kind: 'name', prompt: p.ValidDescription ? `Kartennamen nennen (${p.ValidDescription})` : 'Kartennamen nennen', options: names, default: def }).trim();
   setChosen(s, sa, 'name', name);
+  setChosen(s, sa, 'namedBy', { ...chosenOf(s, sa).namedBy, [seat]: name });
   if (p.ExcludeChosen === 'True' && s.objs[sa.src]) (s.objs[sa.src].namedBefore ||= []).push(name);
   log(s, `${pl.name} nennt ${name}`);
-});
+}
 
 const CHOICES_DEFINED = ['ThisTargetedPlayer', 'ChosenCardController'];
 support(...CHOICES_DEFINED.map(d => `valid:${d}`)); // only as ChoosePlayer Choices$ (Forge reads them as defined players)

@@ -192,6 +192,7 @@ const PROPS = {
   EquippedBy: (s, o, c, sa) => attachedBySrc(s, o, sa), FortifiedBy: (s, o, c, sa) => attachedBySrc(s, o, sa), // 301.6
   EquippedByValid: (s, o, c, sa, arg) => s.battlefield.some(id => s.objs[id].attachedTo === o.id && ch(s, s.objs[id]).subtypes.includes('Equipment') && valid(s, id, arg, sa)), // "equipped by a legendary Equipment" (Kassandra)
   AttachedBy: (s, o, c, sa) => attachedBySrc(s, o, sa),
+  NamedByRememberedPlayer: (s, o, c, sa) => (sa.remembered || []).filter(isPlayerRef).some(r => chosenOf(s, sa).namedBy?.[seatOf(r)] === c.name), // "the card they named" (Conundrum Sphinx, RepeatEach over players)
   couldAttackButNotAttacking: (s, o) => !!s.combat?.couldAttack?.includes(o.id) && !s.combat.attackers[o.id], // Season of the Witch: noted as attackers are declared (combat.js)
   attackedYouThisTurn: (s, o, c, sa) => (thisTurn(s).attacked || []).some(([id, , d]) => d === sa.ctrl && (id === o.id || current(s, id) === o.id)), // Jabari's Influence
   attackingSame: (s, o, c, sa) => { const a = s.combat?.attackers || {}; return !!a[o.id] && !!a[sa.src] && String(a[o.id].target) === String(a[sa.src].target); }, // "attacking the same player or planeswalker" (Kitesail Skirmisher)
