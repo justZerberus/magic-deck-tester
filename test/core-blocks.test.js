@@ -15329,3 +15329,24 @@ test('ExactManaCostGraveyard (Embodiment of Agonies), cmcNotChosenEvenOdd, Spell
   assert.ok(valid(s, s.players[0].graveyard[0], 'Creature.cmcNotChosenEvenOdd', sa), 'Grizzly Bears: 2');
   assert.ok(valid(s, find(s, 'Embodiment of Agonies'), 'Card.Disturb', sa) === false);
 });
+
+test('Devour X (Thromok): X counters for each of the X creatures devoured', () => {
+  let s = table([{ hand: ['Thromok the Insatiable'], battlefield: ['Mountain', 'Mountain', 'Forest', 'Forest', 'Forest', 'Grizzly Bears', 'Runeclaw Bear', 'Hill Giant'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes('Thromok')));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'choose' && /Verschlingen/.test(s.decision.ask.prompt) ? answer(s, [find(s, 'Grizzly Bears'), find(s, 'Runeclaw Bear'), find(s, 'Hill Giant')]) : answerDefault(s)) : pass(s);
+  assert.equal(s.objs[find(s, 'Thromok the Insatiable')].counters.P1P1, 9);
+});
+
+test('SharedKeywordsZone on Pump (Majestic Myriarch) and PutCounter (Kathril)', () => {
+  let s = table([{ hand: ['Kathril, Aspect Warper'], battlefield: ['Plains', 'Swamp', 'Forest', 'Forest', 'Forest', 'Grizzly Bears'], graveyard: ['Serra Angel', 'Giant Spider'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes('Kathril')));
+  for (let i = 0; i < 30 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'choose' && s.decision.ask.options.includes(find(s, 'Grizzly Bears')) ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s)) : pass(s);
+  const bears = s.objs[find(s, 'Grizzly Bears')].counters;
+  assert.deepEqual(bears, { Flying: 1, Vigilance: 1, Reach: 1 }, 'Serra Angel: flying, vigilance; Giant Spider: reach');
+  assert.equal(s.objs[find(s, 'Kathril, Aspect Warper')].counters.P1P1, 3);
+  let m = table([{ battlefield: ['Majestic Myriarch', 'Serra Angel'] }, {}], { step: 'main1' });
+  for (let i = 0; i < 10 && !['combat', 'attackers'].includes(m.turn.step); i++) m = drain(m);
+  m = resolve(m);
+  const kw = ch(m, m.objs[find(m, 'Majestic Myriarch')]).keywords;
+  assert.ok(kw.includes('Flying') && kw.includes('Vigilance') && !kw.includes('Trample'), kw.join(','));
+});

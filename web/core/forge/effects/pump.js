@@ -36,7 +36,8 @@ function pump(s, sa, p, ids) {
 }
 
 // CounterNum$: a stray param in Arwen, Mortal Queen's script, Forge's Pump ignores it
-effect('Pump', ['DefinedLandwalk', 'CounterNum', 'NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'CanBlockAny', 'LeaveBattlefield', 'ReplaceDyingDefined', 'RememberPumped', 'RandomKeyword', 'RandomKWNum', 'ValidCard', 'ThisDefinedAndTgts'], (s, sa, p) => { // ValidCard$ Card.Self (Lightning Mare): Forge ignores it, the default is the source
+effect('Pump', ['DefinedLandwalk', 'CounterNum', 'NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'CanBlockAny', 'LeaveBattlefield', 'ReplaceDyingDefined', 'RememberPumped', 'RandomKeyword', 'RandomKWNum', 'ValidCard', 'ThisDefinedAndTgts', 'SharedKeywordsZone', 'SharedRestrictions'], (s, sa, p) => { // ValidCard$ Card.Self (Lightning Mare): Forge ignores it, the default is the source
+  if (p.SharedKeywordsZone && p.KW) { const kw = sharedKeywords(s, sa, p, p.KW.split(/\s*&\s*/)).join(' & '); if (!kw && !p.NumAtt && !p.NumDef) return; p = { ...p, KW: kw || undefined }; } // as PumpAll (Majestic Myriarch)
   const players = affectedPlayers(s, sa, p, 'Self'); // "you gain protection from everything": keywords of players (statics.js playerKeywords)
   if (players.length && p.KW) s.effects.push({ ts: s.ts++, ids: [], players, mod: { AddKeyword: keywordsOf(s, sa, p) }, ...lasting(s, sa, p.Duration) });
   const pumped = [...new Set([...affectedObjects(s, sa, p), ...(p.ThisDefinedAndTgts ? defined(s, sa, p.ThisDefinedAndTgts).filter(r => !isPlayerRef(r) && s.objs[r]?.zone === 'battlefield') : [])])]; // "it and up to one other target creature" (Ballroom Brawlers)

@@ -219,13 +219,13 @@ hooks.entering = (s, n, from) => {
   for (const k of ch(s, n).keywords) if (k === 'Unleash' && ask(s, { seat: n.ctrl, kind: 'yesno', prompt: `${ch(s, n).name}: Entfesseln – mit einer +1/+1-Marke? (kann dann nicht blocken)`, default: true })) addCounters(s, n.id, 'P1P1', 1); // 702.98a
   for (const k of ch(s, n).keywords) { // 702.82a devour N: sacrifice any number of other creatures as it enters, N +1/+1 counters for each
     const [name, num] = k.split(':');
-    if (name !== 'Devour' || !(+num > 0)) continue;
+    if (name !== 'Devour' || !(+num > 0 || num === 'X')) continue; // X: "where X is the number of creatures devoured this way" (Thromok, the only one)
     const opts = s.battlefield.filter(id => id !== n.id && s.objs[id].ctrl === n.ctrl && ch(s, s.objs[id]).types.includes('Creature'));
     const pick = opts.length ? ask(s, { seat: n.ctrl, kind: 'choose', prompt: `${ch(s, n).name}: Verschlingen ${num} – Kreaturen opfern`, options: opts, min: 0, max: opts.length, default: [] }) : [];
     let k2 = 0;
     for (const id of pick) if (sacrifice(s, id)) k2++;
     n.devoured = (n.devoured || 0) + k2; // 702.82b
-    if (k2) addCounters(s, n.id, 'P1P1', +num * k2);
+    if (k2) addCounters(s, n.id, 'P1P1', (num === 'X' ? k2 : +num) * k2);
   }
   for (const k of ch(s, n).keywords) { // 702.38a amplify N: reveal cards from your hand sharing a creature type, N +1/+1 counters for each
     const [name, num] = k.split(':');
