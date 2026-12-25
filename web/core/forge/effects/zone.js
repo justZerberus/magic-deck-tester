@@ -237,7 +237,7 @@ effect('Discover', ['Num', 'Defined', 'RememberDiscovered'], (s, sa, p) => {
 
 const NO_SEARCH = "Spells and abilities you control can't cause you to search your library.";
 support(`kw:${NO_SEARCH}`, 'kw:CantSearchLibrary');
-effect('DigUntil', ['MaxRevealed', 'Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
+effect('DigUntil', ['AttachedTo', 'MaxRevealed', 'Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
   'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed', 'Tapped', 'MinTotalCMC', 'ImprintFound', 'OptionalFoundMove', 'OptionalNoDestination', 'Attacking', 'GainControl', 'Optional', 'NoMoveRevealed', 'NoMoveFound', 'FoundLibraryPosition', 'NoneFoundDestination', 'NoneFoundLibraryPosition', 'ShuffleCondition'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     if (p.Optional === 'True' && !ask(s, { seat, kind: 'yesno', prompt: `${p.ValidDescription || p.Valid}: Karten aufdecken, bis eine gefunden ist?`, default: true })) continue; // "that player may reveal cards until …" (Oath of Druids)
@@ -256,6 +256,7 @@ effect('DigUntil', ['MaxRevealed', 'Valid', 'Amount', 'Defined', 'FoundDestinati
       const to = p.NoMoveFound === 'True' ? null : p.OptionalFoundMove === 'True' && !ask(s, { seat, kind: 'yesno', prompt: `${ch(s, s.objs[id]).name}: ${p.FoundDestination === 'Battlefield' ? 'aufs Schlachtfeld legen' : 'bewegen'}?`, default: true }) ? p.OptionalNoDestination : p.FoundDestination; // "you may put it onto the battlefield; if you don't, put it into your hand" (Songbirds' Blessing)
       const n = to ? move(s, id, Z[to], { by: sa.src, tapped: p.Tapped === 'True', ctrl: p.GainControl ? sa.ctrl : undefined, pos: p.FoundLibraryPosition === '-1' ? 'bottom' : 'top' }) : s.objs[id]; // GainControl: "under your control"; FoundLibraryPosition$: "put it on the bottom of your library"
       if (n && to === 'Battlefield' && p.Attacking === 'True') enterAttacking(s, n.id, n.ctrl, s.combat?.attackers[sa.src]?.target); // "tapped and attacking" (Fireflux Squad, 508.4)
+      if (n && to === 'Battlefield' && p.AttachedTo) { const t = defined(s, sa, p.AttachedTo).filter(r => !isPlayerRef(r)).map(r => current(s, r)).find(r => s.objs[r]?.zone === 'battlefield'); if (t != null) attach(s, n.id, t); } // "put it onto the battlefield attached to that creature" (Rohirrim Chargers)
       if (n && p.RememberFound) sa.remembered.push(n.id);
       if (n && p.ImprintFound === 'True' && s.objs[sa.src]) (s.objs[sa.src].imprinted ||= []).push(n.id); // Jodah: "you may cast it" (Defined$ Imprinted)
       imprint(n);

@@ -15379,3 +15379,19 @@ test('ReduceCost$ <mana> with ReduceAmount$ (Flying Drone): the colored cost goe
   s = resolve(s);
   assert.equal(s.players[0].graveyard.length, 1, 'drew and discarded');
 });
+
+test('CalcKeywordN (Kodama of the Center Tree): soulshift X, X = Spirits you control', () => {
+  const s = table([{ battlefield: ['Kodama of the Center Tree', 'Kodama of the North Tree'] }, {}], { step: 'main1' });
+  assert.ok(ch(s, s.objs[find(s, 'Kodama of the Center Tree')]).keywords.includes('Soulshift:2'));
+});
+
+test('DigUntil AttachedTo (Rohirrim Chargers): the Equipment enters attached to the exerted creature', () => {
+  let s = table([{ battlefield: ['Rohirrim Chargers'], library: ['Forest', 'Bonesplitter', 'Island'] }, {}], { step: 'begincombat' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  const rc = find(s, 'Rohirrim Chargers');
+  s = answer(s, [{ id: rc, target: 'p1' }]);
+  s = answer(s, true); // exert
+  while (s.stack.length || s.decision) s = s.decision ? answerDefault(s) : pass(s);
+  assert.equal(s.objs[find(s, 'Bonesplitter')].attachedTo, rc);
+  assert.equal(ch(s, s.objs[rc]).p, 6);
+});

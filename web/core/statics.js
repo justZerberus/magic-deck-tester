@@ -31,6 +31,7 @@ export function modOf(s, sa, p) {
   for (const k of ['AddPower', 'AddToughness', 'SetPower', 'SetToughness']) if (p[k] != null) m[k] = amount(s, sa, p[k]);
   for (const k of ['AddKeyword', 'RemoveKeyword', 'CantHaveKeyword']) if (p[k]) m[k] = p[k].split(/\s*&\s*/);
   if (p.SharedKeywordsZone && m.AddKeyword) m.AddKeyword = sharedKeywords(s, sa, p, m.AddKeyword); // Cairn Wanderer, Soulflayer
+  if (p.CalcKeywordN && m.AddKeyword) m.AddKeyword = m.AddKeyword.map(k => k.replace(/:N\b/, `:${amount(s, sa, p.CalcKeywordN)}`)); // "soulshift X, where X is the number of Spirits you control" (Kodama of the Center Tree)
   if (p.KeywordDefined && m.AddKeyword) { // "protection from each mana value among artifacts you control" (Rebbec): the values now, as Protection:Card.cmcEQn
     const cmcs = [...new Set(s.battlefield.filter(id => valid(s, id, p.KeywordDefined, sa)).map(id => ch(s, s.objs[id]).cmc || 0))].sort((a, b) => a - b);
     m.AddKeyword = m.AddKeyword.map(k => (k === 'Protection from EachCMCAmongDefined' ? `Protection:${cmcs.map(n => `Card.cmcEQ${n}`).join(',') || 'Card.cmcEQ-1'}:Protection from mana value ${cmcs.join(', ')}` : k));
@@ -371,7 +372,7 @@ export function maxHandSize(s, seat) {
 
 support('static:Continuous.CanBlockAmount', 'static:Continuous.CanBlockAny', 'static:Continuous.LethalDamageByPower');
 support('static:Continuous', ...['Affected', 'AffectedDefined', 'AffectedZone', 'ExcludeZone', 'GainsValidAbilities', 'ManaConversion', 'EffectZone', 'AddPower', 'AddToughness', 'SetPower', 'SetToughness',
-  'AddKeyword', 'RemoveKeyword', 'CantHaveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveArtifactTypes',
+  'AddKeyword', 'CalcKeywordN', 'RemoveKeyword', 'CantHaveKeyword', 'AddType', 'SetColor', 'AddColor', 'RemoveCardTypes', 'RemoveCreatureTypes', 'RemoveSubTypes', 'RemoveLandTypes', 'RemoveArtifactTypes',
   'RemoveAllAbilities', 'CharacteristicDefining', 'SetName', 'AddHiddenKeyword', 'AdjustLandPlays', 'SetMaxHandSize', 'RaiseMaxHandSize', 'AddAllCreatureTypes', 'AddSVar', 'AddAbility', 'AddTrigger', 'AddReplacementEffect', 'AddStaticAbility', 'RemoveType', 'Goad'].map(p => `static:Continuous.${p}`),
   'static:*.EffectZone');
 
