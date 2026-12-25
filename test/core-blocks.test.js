@@ -15473,3 +15473,27 @@ test('ValidAfterStack Ability.IsTargeting (Keeper of the Light, Keeper of the Mi
   s = resolve(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.label.includes('Keeper'))));
   assert.equal(s.players[0].hand.length, 2, 'three cards: draw');
 });
+
+test('UnlessColor (Cyclone): pay {G} for each wind counter, then damage to everything', () => {
+  const run = (forests, yes) => {
+    let s = table([{ battlefield: ['Cyclone', 'Grizzly Bears', ...lands('Forest', forests)], library: lands('Forest', 3) }, {}], { step: 'untap' });
+    s.objs[find(s, 'Cyclone')].counters = { WIND: 1 };
+    for (let i = 0; i < 20 && s.turn.step !== 'main1'; i++) s = s.decision?.ask.kind === 'yesno' ? answer(s, yes) : s.decision ? answerDefault(s) : pass(s);
+    return [s.battlefield.some(id => ch(s, s.objs[id]).name === 'Cyclone'), s.players[1].life, s.battlefield.filter(id => !s.objs[id].tapped && ch(s, s.objs[id]).name === 'Forest').length];
+  };
+  assert.deepEqual(run(2, true), [true, 38, 0], 'two wind counters: {G}{G}, then 2 damage to each');
+  assert.deepEqual(run(1, true), [false, 40, 1], "can't pay two: sacrificed");
+});
+
+test('cost WithSameName (Sphinx of the Chimes): discard two nonland cards with the same name', () => {
+  const lib = lands('Island', 5);
+  let s = table([{ battlefield: ['Sphinx of the Chimes'], hand: ['Shock', 'Forest', 'Forest', 'Giant Growth'], library: lib }, {}], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'activate'), 'no two nonland cards share a name');
+  s = table([{ battlefield: ['Sphinx of the Chimes'], hand: ['Shock', 'Giant Growth', 'Shock', 'Forest'], library: lib }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate'));
+  const [g] = s.players[0].hand.filter(id => ch(s, s.objs[id]).name === 'Giant Growth'), sh = s.players[0].hand.filter(id => ch(s, s.objs[id]).name === 'Shock');
+  assert.throws(() => answer(s, [sh[0], g]), /denselben Namen/);
+  s = resolve(answer(s, sh));
+  assert.deepEqual(s.players[0].graveyard.map(id => ch(s, s.objs[id]).name), ['Shock', 'Shock']);
+  assert.equal(s.players[0].hand.length, 6);
+});
