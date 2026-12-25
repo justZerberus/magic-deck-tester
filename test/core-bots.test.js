@@ -128,3 +128,14 @@ test('solo: goldfish dummies take no turns, never decide, and the game is won wh
   assert.equal(s.winner, 0);
   assert.ok(s.over);
 });
+
+test('Fuzz 199: a bot does not equip with an Equipment that is a creature (301.5c: it would stay unattached)', async () => {
+  const { table, find } = await import('./core-helpers.js');
+  const { botAction } = await import('../web/core/bot.js');
+  const { view } = await import('../web/core/view.js');
+  const s = table([{ battlefield: ['Bonesplitter', 'Grizzly Bears', 'Forest', 'Forest', 'Forest', 'March of the Machines'] }, {}], { step: 'main1' });
+  const bs = find(s, 'Bonesplitter');
+  assert.ok(view(s, 0).objs[bs].ch.types.includes('Creature'));
+  const a = botAction(view(s, 0), 'hard', {});
+  assert.ok(!(a?.type === 'activate' && a.id === bs), JSON.stringify(a));
+});

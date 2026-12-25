@@ -130,7 +130,7 @@ function bot(v, level) {
         return keep === Infinity || commander(a.id) || open - cmc(a) >= keep;
       }).sort((x, y) => cmc(y) - cmc(x));
       if (spells[0]) return spells[0];
-      const equip = by('equip').find(a => O(a.id).attachedTo == null && creatures(me).length);
+      const equip = by('equip').find(a => O(a.id).attachedTo == null && creatures(me).length && !C(a.id).types.includes('Creature')); // Fuzz 199: an Equipment that's a creature can't equip (301.5c), each try was wasted (Lashwrithe: 4 life each)
       if (equip) return equip;
       const walker = by('walker').sort((x, y) => loyalty(y) - loyalty(x))[0];
       if (walker) return walker;
