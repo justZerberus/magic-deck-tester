@@ -29,7 +29,7 @@ export function effect(api, paramNames, fn) {
 support('api:*.XMin'); // "X can't be 0" (Katara): the lowest X to announce (game.js chooseX)
 support('api:*.ShowCurrentCard'); // which card a prompt shows: the UI names it anyway
 support('api:*.TargetingPlayer', 'api:*.TargetingPlayerControls');
-support(...['TargetsWithRelatedProperty', 'TargetsWithSharedCardType', 'TargetsWithSharedTypes', 'SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithoutSameCreatureType', 'TargetsWithDifferentCMC', 'TargetsWithDifferentNames', 'TargetsWithEqualToughness', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsWithSameCardType', 'MaxTotalTargetCMC', 'MaxTotalTargetPower', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription', 'XMax']
+support(...['ValidAfterStack', 'TargetsWithRelatedProperty', 'TargetsWithSharedCardType', 'TargetsWithSharedTypes', 'SubAbility', 'ValidTgts', 'TargetMin', 'TargetMax', 'TargetType', 'TgtZone', 'TargetUnique', 'TargetsWithSameController', 'TargetsWithDifferentControllers', 'TargetsWithoutSameCreatureType', 'TargetsWithDifferentCMC', 'TargetsWithDifferentNames', 'TargetsWithEqualToughness', 'TargetsWithDefinedController', 'TargetsWithSameCreatureType', 'TargetsWithSameCardType', 'MaxTotalTargetCMC', 'MaxTotalTargetPower', 'TargetsForEachPlayer', 'TargetValidTargeting', 'TargetsWithControllerProperty', 'Cost', 'RememberObjects', 'RememberTargets', 'ForgetOtherTargets', 'StackDescription', 'SpellDescription', 'XMax']
   .map(p => `api:*.${p}`));
 
 export const apiOf = p => p.SP || p.AB || p.DB || p.ST || null; // ST$: an effect's ability (game.js activatedAbilities)
@@ -137,7 +137,8 @@ function optionsOf(s, sa, p, targeting) {
   const tt = (p.TargetType || '').split(',').map(x => x.trim()); // "Spell.singleTarget", "Activated.YouCtrl": properties of the spell or ability
   if (zones.includes('stack') && tt.some(x => x.includes('.'))) ids.splice(0, ids.length, ...ids.filter(id => tt.some(x => !x.includes('.') || valid(s, id, `Card.${x.slice(x.indexOf('.') + 1)}`, sa))));
   const refs = [...living(s).map(playerRef), ...ids];
-  return refs.filter(r => r !== sa.self && valid(s, r, p.ValidTgts, sa) && (!targeting || canTarget(s, r, sa))
+  const after = p.ValidAfterStack?.startsWith('Ability.IsTargeting ') && p.ValidAfterStack.slice(20); // "target opponent who had more life than you as you activated" (Keepers); shortcut: checked while choosing, not after the costs are paid (601.2h), upgrade for a cost that changes it
+  return refs.filter(r => r !== sa.self && valid(s, r, p.ValidTgts, sa) && (!targeting || canTarget(s, r, sa)) && (!after || valid(s, r, after, sa))
     && (!p.TargetValidTargeting || Object.values(s.objs[r]?.targets || {}).flat().some(t => valid(s, t, p.TargetValidTargeting, sa))) // "target spell that targets you"
     && (!p.TargetsWithControllerProperty || ctrlProperty(s, r, p.TargetsWithControllerProperty))
     && (!p.TargetsWithSharedCardType || (!isPlayerRef(r) && (ws => !ws.length || ws.some(w => ch(s, obj(s, w)).types.some(t => ch(s, s.objs[r]).types.includes(t) && (!p.TargetsWithSharedTypes || p.TargetsWithSharedTypes.split(',').includes(t))))))(defined(s, sa, p.TargetsWithSharedCardType).filter(w => !isPlayerRef(w) && obj(s, w)))) // TargetsWithSharedTypes$: only these types count (Legerdemain) // "a permanent … that shares a card type with it" (Daring Thief)

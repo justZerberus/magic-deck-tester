@@ -10,7 +10,7 @@ import { move, hooks as zoneHooks } from '../../zones.js';
 
 effect('Draw', ['NumCards', 'Defined', 'Upto', 'RememberDrawn', 'Reveal'], (s, sa, p) => {
   const n = amount(s, sa, p.NumCards ?? 1);
-  for (const seat of affectedPlayers(s, sa, p)) { // 121; "up to N": the drawing player chooses
+  for (const seat of affectedPlayers(s, sa, p.Defined ? { Defined: p.Defined } : p)) { // 121; "up to N": the drawing player chooses; Defined$ before the targets, as in Forge's DrawEffect (Keeper of the Mind)
     if (p.OptionalDecider === 'True' && !ask(s, { seat, kind: 'yesno', prompt: `${def(sa.def)?.name}: ${n === 1 ? 'eine Karte' : `${n} Karten`} ziehen?`, default: true })) continue; // "each player may draw"
     const got = draw(s, seat, p.Upto === 'True' ? ask(s, { seat, kind: 'number', prompt: `Bis zu ${n} Karten ziehen`, min: 0, max: n, default: n }) : n);
     if (p.RememberDrawn) sa.remembered.push(...got);

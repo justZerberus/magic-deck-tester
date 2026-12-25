@@ -15458,3 +15458,18 @@ test('NameCard for each player, NamedByRememberedPlayer (Conundrum Sphinx)', () 
   assert.deepEqual(s.players[0].hand.map(id => ch(s, s.objs[id]).name), ['Forest'], 'named right: into the hand');
   assert.equal(s.players[1].hand.length, 0, 'named wrong');
 });
+
+test('ValidAfterStack Ability.IsTargeting (Keeper of the Light, Keeper of the Mind): only opponents that fit', () => {
+  let s = table([{ battlefield: ['Keeper of the Light', 'Plains'] }, {}, {}], { step: 'main1' });
+  s.players[1].life = 30; s.players[2].life = 20;
+  s.players[0].life = 25;
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.label.includes('Keeper')));
+  s = resolve(s); // the only fitting opponent is chosen by itself
+  assert.equal(s.players[0].life, 28);
+  s = table([{ battlefield: ['Keeper of the Mind', 'Island'], hand: ['Forest'] }, { hand: ['Forest', 'Forest'] }], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'activate' && a.label.includes('Keeper')), 'two cards: not two more than you');
+
+  s = table([{ battlefield: ['Keeper of the Mind', 'Island'], hand: ['Forest'], library: ['Plains'] }, { hand: ['Forest', 'Forest', 'Forest'] }], { step: 'main1' });
+  s = resolve(act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.label.includes('Keeper'))));
+  assert.equal(s.players[0].hand.length, 2, 'three cards: draw');
+});
