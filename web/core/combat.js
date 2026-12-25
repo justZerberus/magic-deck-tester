@@ -86,6 +86,7 @@ export function declareAttackers(s) {
     for (const { st, sa } of activeStatics(s, 'AttackRestrict')) if (st.ValidDefender) for (const t of all) if (isPlayerRef(t) && valid(s, t, st.ValidDefender, sa)) caps[t] = Math.min(caps[t] ?? Infinity, +st.MaxAttackers);
     return { cands, must, max, caps };
   });
+  s.combat.couldAttack = cands.map(x => x.id); // "except for creatures that couldn't attack" (Season of the Witch); shortcut: ignores attack costs and caps, upgrade if a deck pairs them
   if (!cands.length) return;
   // 508.1d: "if a creature [ValidCard] attacks, all creatures [ValidAttacker] attack if able" (War's Toll, Viashino Bey, Ekundu Cyclops, Magnetic Web)
   // shortcut: bots don't know it, a declaration it rejects falls back to the default (no attack), teach bot.js attackers when a deck needs it

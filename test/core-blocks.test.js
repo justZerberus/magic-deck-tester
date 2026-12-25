@@ -15358,3 +15358,13 @@ test('EachDamage ToEachOther (Grim Contest): each deals damage equal to its toug
   assert.ok(!s.battlefield.some(id => ch(s, s.objs[id]).name === 'Hill Giant'), 'Craw Wurm (6/4) deals 4 to the 3/3');
   assert.equal(s.objs[find(s, 'Craw Wurm')].damage, 3);
 });
+
+test("couldAttackButNotAttacking (Season of the Witch): untapped creatures that could attack but didn't are destroyed", () => {
+  let s = table([{ battlefield: ['Season of the Witch', 'Grizzly Bears', 'Runeclaw Bear', 'Hill Giant'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Hill Giant')].tapped = true; // couldn't attack
+  for (let i = 0; i < 10 && s.decision?.ask.kind !== 'attackers'; i++) s = passRound(s);
+  s = answer(s, [{ id: find(s, 'Grizzly Bears'), target: 'p1' }]);
+  for (let i = 0; i < 40 && s.turn.step !== 'cleanup' && s.turn.n === 1; i++) s = drain(s);
+  const names = s.battlefield.map(id => ch(s, s.objs[id]).name);
+  assert.ok(names.includes('Hill Giant') && names.includes('Grizzly Bears') && !names.includes('Runeclaw Bear'), names.join(','));
+});
