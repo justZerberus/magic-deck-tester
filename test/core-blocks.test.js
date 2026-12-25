@@ -15244,3 +15244,29 @@ test('sharesLandTypeWith (Hiveheart Shaman), sharesNameWith NonToken (Cornered M
   assert.equal(amount(s, { ...sa, sacrificed: [find(s, 'Cornered Market')] }, 'Sacrificed$CardCounters.CHARGE'), 3);
   assert.deepEqual(defined(s, sa, 'Player.withMostCardsInHand'), ['p0', 'p1'], 'tied');
 });
+
+test('DamageDealtOnce AtLeastOneInstance (Matoc), ValidSA Activated.Embalm (Vizier of the Anointed)', () => {
+  let s = table([{ hand: ['Shock', 'Lightning Bolt'], battlefield: ['Matoc, Lavamancer', 'Mountain', 'Mountain'], library: ['Forest', 'Island', 'Plains'] }, {}], { step: 'main1' });
+  const top = s.players[0].library[0];
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes('Lightning Bolt')));
+  s = answer(s, ['p1']); s = resolve(s);
+  assert.equal(s.exile.length, 0, 'three damage: no trigger');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes('Shock')));
+  s = answer(s, ['p1']); s = resolve(s);
+  assert.equal(s.exile.length, 1, 'exactly two damage: exile the top card');
+  assert.notEqual(s.exile[0], top, 'a moved card has a new id');
+  let v = table([{ battlefield: ['Vizier of the Anointed', 'Plains'], graveyard: ['Sacred Cat'], library: ['Forest', 'Island'] }, {}], { step: 'main1' });
+  const hand = v.players[0].hand.length;
+  v = act(v, 0, legalActions(v, 0).find(a => a.type === 'activate' && /Einbalsamieren/.test(a.label)));
+  v = resolve(v);
+  assert.equal(v.players[0].hand.length, hand + 1, 'draw a card');
+});
+
+test('DigUntil MaxRevealed (Thought Dissector): at most X cards', () => {
+  let s = table([{ battlefield: ['Thought Dissector', 'Island', 'Island', 'Island'] }, { library: ['Forest', 'Island', 'Ornithopter', 'Plains'] }], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.label.includes('Thought Dissector')));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.kind === 'number' ? answer(s, 2) : s.decision.ask.target ? answer(s, ['p1']) : answerDefault(s)) : pass(s);
+  assert.equal(s.players[1].graveyard.length, 2, 'two revealed, no artifact among them');
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Thought Dissector'), 'nothing found: no sacrifice');
+  assert.equal(s.players[1].library.length, 2);
+});

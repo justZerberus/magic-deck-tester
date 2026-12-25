@@ -229,8 +229,10 @@ mode('DamageDoneOnce', ['ValidSource', 'ValidTarget', 'CombatDamage', 'DamageAmo
 });
 mode('DamagePreventedOnce', ['ValidTarget', 'ValidSource'], 'DamagePrevented', (s, t, ev, ctx) => (v(s, ev.target, t.ValidTarget, ctx) && (!t.ValidSource || ev.sources.some(id => v(s, id, t.ValidSource, ctx)))
   ? { Target: [ev.target], DamageAmount: ev.amount, Amount: ev.amount } : null)); // once per recipient and damage event (615)
-mode('DamageDealtOnce', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageDealtBatch', (s, t, ev, ctx) => { // once per source
-  const ds = batch(s, t, ev, ctx);
+mode('DamageDealtOnce', ['ValidSource', 'ValidTarget', 'CombatDamage', 'AtLeastOneInstance'], 'DamageDealtBatch', (s, t, ev, ctx) => { // once per source
+  const ds = batch(s, t, ev, ctx), per = new Map(ds.map(d => [String(d.target), 0]));
+  for (const d of ds) per.set(String(d.target), per.get(String(d.target)) + d.amount);
+  if (t.AtLeastOneInstance && ![...per.values()].some(n => CMP[t.AtLeastOneInstance.slice(0, 2)](n, +t.AtLeastOneInstance.slice(2)))) return null; // "if at least one permanent or player was dealt exactly 2 damage this way" (Matoc)
   return ds.length ? { Source: [ds[0].source], SourceLKICopy: [ds[0].source], Card: [ds[0].source], Targets: ds.map(d => d.target), Target: ds.map(d => d.target), DamageAmount: sum(ds), Amount: sum(ds) } : null;
 });
 mode('DamageAll', ['ValidSource', 'ValidTarget', 'CombatDamage'], 'DamageAll', (s, t, ev, ctx) => { // once per damage event, however many sources and recipients

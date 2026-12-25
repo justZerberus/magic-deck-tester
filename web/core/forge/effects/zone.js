@@ -237,14 +237,15 @@ effect('Discover', ['Num', 'Defined', 'RememberDiscovered'], (s, sa, p) => {
 
 const NO_SEARCH = "Spells and abilities you control can't cause you to search your library.";
 support(`kw:${NO_SEARCH}`, 'kw:CantSearchLibrary');
-effect('DigUntil', ['Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
+effect('DigUntil', ['MaxRevealed', 'Valid', 'Amount', 'Defined', 'FoundDestination', 'RevealedDestination', 'RevealedLibraryPosition', 'RevealRandomOrder', 'RememberFound',
   'RememberRevealed', 'Shuffle', 'ForgetOtherRemembered', 'ImprintRevealed', 'Tapped', 'MinTotalCMC', 'ImprintFound', 'OptionalFoundMove', 'OptionalNoDestination', 'Attacking', 'GainControl', 'Optional', 'NoMoveRevealed', 'NoMoveFound', 'FoundLibraryPosition', 'NoneFoundDestination', 'NoneFoundLibraryPosition', 'ShuffleCondition'], (s, sa, p) => {
   for (const seat of affectedPlayers(s, sa, p, 'You')) {
     if (p.Optional === 'True' && !ask(s, { seat, kind: 'yesno', prompt: `${p.ValidDescription || p.Valid}: Karten aufdecken, bis eine gefunden ist?`, default: true })) continue; // "that player may reveal cards until …" (Oath of Druids)
     const want = amount(s, sa, p.Amount ?? 1), found = [], rest = [], min = p.MinTotalCMC != null ? amount(s, sa, p.MinTotalCMC) : null;
+    const cap = p.MaxRevealed != null ? amount(s, sa, p.MaxRevealed) : Infinity; // "reveal cards until you reveal an artifact card or X cards" (Thought Dissector)
     let total = 0; // MinTotalCMC$: "until they've exiled cards with total mana value 20 or more" (the last one counts as found)
     for (const id of [...s.players[seat].library]) {
-      if (found.length >= want) break;
+      if (found.length >= want || found.length + rest.length >= cap) break;
       if (min != null) { total += ch(s, s.objs[id]).cmc; (total >= min ? found : rest).push(id); } else (valid(s, id, p.Valid, sa) ? found : rest).push(id);
     }
     log(s, `${s.players[seat].name} deckt auf: ${[...rest, ...found].map(id => ch(s, s.objs[id]).name).join(', ') || '(nichts)'}`);
