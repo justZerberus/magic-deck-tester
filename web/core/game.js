@@ -1058,9 +1058,17 @@ function activatable(s, seat, o, x) {
 /** 602.2 */
 /** 602.2b, 601.2f: generic mana an ability costs less (statics, and its own ReduceCost$ "costs {1} less for each …"). */
 const abilityReduction = (s, seat, o, x, targets = null) => { const own = k => amount(s, Object.assign(runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }), targets && { targets: { all: targets } }), x.params[k]);
-  return costReduction(s, seat, o.id, { spell: false, params: x.params, targets }) + (x.params.ReduceCost ? own('ReduceCost') : 0) - (x.params.RaiseCost ? Math.max(0, own('RaiseCost')) : 0); }; // RaiseCost$: "costs {1} more to activate for each card in your hand" (Loreseeker's Stone) // targets: "if both targets are creatures you control" (Wayta)
+  return costReduction(s, seat, o.id, { spell: false, params: x.params, targets }) + (x.params.ReduceCost && !x.params.ReduceAmount ? own('ReduceCost') : 0) - (x.params.RaiseCost ? Math.max(0, own('RaiseCost')) : 0); }; // RaiseCost$: "costs {1} more to activate for each card in your hand" (Loreseeker's Stone) // targets: "if both targets are creatures you control" (Wayta)
 
-const abilityCost = (s, seat, o, x, targets = null) => lifeFor(s, seat, powerUp(s, o, x, reduceGeneric(x.cost, abilityReduction(s, seat, o, x, targets))));
+const abilityCost = (s, seat, o, x, targets = null) => lifeFor(s, seat, powerUp(s, o, x, reduceSyms(reduceGeneric(x.cost, abilityReduction(s, seat, o, x, targets)), x.params.ReduceAmount && amount(s, runtime(s, { def: o.def, face: o.face, ab: x.ab, ctrl: seat, src: o.id, ability: true, extraSvars: x.svars }), x.params.ReduceAmount) > 0 ? parseCost(x.params.ReduceCost) : [])));
+/** "This ability costs {1}{U} less to activate if …" (Flying Drone; Forge ReduceCost$ <mana> with ReduceAmount$ 0/1): those symbols off the cost, generic first. */
+function reduceSyms(parts, less) {
+  const syms = less.filter(p => p.kind === 'mana').flatMap(p => p.syms);
+  if (!syms.length) return parts;
+  parts = reduceGeneric(parts, syms.filter(x => /^\d+$/.test(x)).reduce((n, x) => n + +x, 0));
+  const colored = syms.filter(x => !/^\d+$/.test(x));
+  return parts.map(p => { if (p.kind !== 'mana') return p; const left = [...p.syms]; for (const c of colored) { const i = left.indexOf(c); if (i >= 0) left.splice(i, 1); } return { ...p, syms: left }; });
+}
 /** "For each {B} in a cost, you may pay 2 life rather than pay that mana" (K'rrik): those symbols become Phyrexian (107.4f). */
 // shortcut: paid with mana while there is some (as Phyrexian symbols are), not by choice, upgrade when the auto-payment asks about Phyrexian mana
 function lifeFor(s, seat, parts) {
@@ -1490,7 +1498,7 @@ hooks.payOptional = (s, seat, costStr, src, what) => {
 };
 
 support('static:NumLoyaltyAct', 'static:NumLoyaltyAct.ValidCard', 'static:NumLoyaltyAct.Twice', 'static:NumLoyaltyAct.Additional', 'static:NumLoyaltyAct.OnlySourceAbs'); // OnlySourceAbs: ValidCard names the source already (Comet)
-support('api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Optional', 'api:*.NonBasicSpell', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum', 'api:Charm.CanRepeatModes',
+support('api:*.ReduceAmount', 'api:*.IsPresent', 'api:*.PresentCompare', 'api:*.PresentZone', 'api:*.ReduceCost', 'api:*.ActivationZone', 'mode:Split', 'mode:Modal', 'mode:Adventure', 'mode:Omen', 'mode:Prepare', 'api:Charm', 'api:Charm.Optional', 'api:*.NonBasicSpell', 'api:Charm.Choices', 'api:Charm.CharmNum', 'api:Charm.MinCharmNum', 'api:Charm.CanRepeatModes',
   'api:*.ActivationAfterBlockers', 'api:*.AnnounceType', 'valid:withTotalCMC#cmp', 'valid:withTotalPower#cmp', 'valid:withTotalManaSymbols', // "cast only during combat after blockers are declared": ActivationPhases$ Declare Blockers-> already says it
   'api:*.SorcerySpeed', 'api:*.AlternateCost', 'api:*.Planeswalker', 'api:*.ActivationLimit', 'api:*.GameActivationLimit', 'api:*.Forecast', 'api:*.PowerUp', 'api:*.Exhaust', 'api:*.Boast', 'api:*.PlayerTurn', 'api:*.OpponentTurn', 'api:*.Ultimate', 'api:*.CheckSVar', 'api:*.SVarCompare', 'api:*.ActivationGameTypes', 'api:*.ActivationPhases', 'api:*.ActivationFirstCombat', 'api:*.Activation');
 

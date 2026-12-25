@@ -15368,3 +15368,14 @@ test("couldAttackButNotAttacking (Season of the Witch): untapped creatures that 
   const names = s.battlefield.map(id => ch(s, s.objs[id]).name);
   assert.ok(names.includes('Hill Giant') && names.includes('Grizzly Bears') && !names.includes('Runeclaw Bear'), names.join(','));
 });
+
+test('ReduceCost$ <mana> with ReduceAmount$ (Flying Drone): the colored cost goes away too', () => {
+  let s = table([{ battlefield: ['Flying Drone'], library: ['Forest', 'Island'], hand: ['Plains'] }, {}], { step: 'main1' });
+  const offered = () => legalActions(s, 0).some(a => a.type === 'activate' && a.label.includes('Flying Drone'));
+  assert.ok(!offered(), 'no mana, no flyer entered');
+  createToken(s, '@u_1_1_bird_flying', 0);
+  assert.ok(offered(), 'another flyer entered: costs only {T}');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.label.includes('Flying Drone')));
+  s = resolve(s);
+  assert.equal(s.players[0].graveyard.length, 1, 'drew and discarded');
+});
