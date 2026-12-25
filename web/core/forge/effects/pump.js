@@ -2,6 +2,7 @@
 import { effect, affectedObjects, affectedPlayers, atEOT, lasting, allValid } from '../ability.js';
 import { amount, valid, chosenOf, defined } from '../eval.js';
 import { isPlayerRef, seatOf } from '../../ops.js';
+import { obj } from '../../zones.js';
 import { ask } from '../../ask.js';
 import { ch, hasKw } from '../../state.js';
 import { int } from '../../rng.js';
@@ -23,6 +24,7 @@ function pump(s, sa, p, ids) {
   const n = (v, id, stat) => (v === 'Double' ? ch(s, s.objs[id])[stat] ?? 0 : amount(s, sa, v ?? 0)); // "double its power": +X where X is its power (701.10)
   const mod = { AddPower: n(p.NumAtt, ids[0], 'p'), AddToughness: n(p.NumDef, ids[0], 't') };
   if (p.KW) mod.AddKeyword = keywordsOf(s, sa, p);
+  if (p.DefinedLandwalk) mod.AddKeyword = [...(mod.AddKeyword || []), ...new Set(defined(s, sa, p.DefinedLandwalk).flatMap(r => (obj(s, r) ? ch(s, obj(s, r)).subtypes : [])).filter(t => ['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].includes(t)).map(t => `Landwalk:${t}`))]; // "landwalk of each of the land types of the sacrificed land" (Excavator); shortcut: basic land types only, widen for Urza's or Desert walk
   if (p.CanBlockAmount) mod.CanBlockAmount = amount(s, sa, p.CanBlockAmount); // "can block an additional creature this turn" (509.1a)
   if (p.CanBlockAny === 'True') mod.CanBlockAny = true; // "can block any number of creatures this turn" (Blaze of Glory)
   if (p.LeaveBattlefield === 'Exile') for (const id of ids) s.objs[id].exileOnLeave = true; // "if it would leave the battlefield, exile it instead" (Dreams of the Dead)
@@ -34,7 +36,7 @@ function pump(s, sa, p, ids) {
 }
 
 // CounterNum$: a stray param in Arwen, Mortal Queen's script, Forge's Pump ignores it
-effect('Pump', ['CounterNum', 'NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'CanBlockAny', 'LeaveBattlefield', 'ReplaceDyingDefined', 'RememberPumped', 'RandomKeyword', 'RandomKWNum', 'ValidCard', 'ThisDefinedAndTgts'], (s, sa, p) => { // ValidCard$ Card.Self (Lightning Mare): Forge ignores it, the default is the source
+effect('Pump', ['DefinedLandwalk', 'CounterNum', 'NumAtt', 'NumDef', 'KW', 'KWChoice', 'Defined', 'Duration', 'AtEOT', 'DefinedKW', 'CanBlockAmount', 'CanBlockAny', 'LeaveBattlefield', 'ReplaceDyingDefined', 'RememberPumped', 'RandomKeyword', 'RandomKWNum', 'ValidCard', 'ThisDefinedAndTgts'], (s, sa, p) => { // ValidCard$ Card.Self (Lightning Mare): Forge ignores it, the default is the source
   const players = affectedPlayers(s, sa, p, 'Self'); // "you gain protection from everything": keywords of players (statics.js playerKeywords)
   if (players.length && p.KW) s.effects.push({ ts: s.ts++, ids: [], players, mod: { AddKeyword: keywordsOf(s, sa, p) }, ...lasting(s, sa, p.Duration) });
   const pumped = [...new Set([...affectedObjects(s, sa, p), ...(p.ThisDefinedAndTgts ? defined(s, sa, p.ThisDefinedAndTgts).filter(r => !isPlayerRef(r) && s.objs[r]?.zone === 'battlefield') : [])])]; // "it and up to one other target creature" (Ballroom Brawlers)

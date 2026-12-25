@@ -15270,3 +15270,19 @@ test('DigUntil MaxRevealed (Thought Dissector): at most X cards', () => {
   assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Thought Dissector'), 'nothing found: no sacrifice');
   assert.equal(s.players[1].library.length, 2);
 });
+
+test('ValidPlayers$ TargetedController (Friendly Fire)', () => {
+  let s = table([{ hand: ['Friendly Fire'], battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain'] }, { hand: ['Hill Giant'], battlefield: ['Craw Wurm'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes('Friendly Fire')));
+  s = resolve(s); // the only creature: chosen without asking
+  assert.equal(s.players[1].life, 36, 'Hill Giant: mana value 4');
+  assert.equal(s.players[2].life, 40);
+  assert.ok(!s.battlefield.some(id => ch(s, s.objs[id]).name === 'Craw Wurm'), '4 damage to the 6/4 target');
+});
+
+test('Pump DefinedLandwalk (Excavator): landwalk of the sacrificed land', () => {
+  let s = table([{ battlefield: ['Excavator', 'Island', 'Grizzly Bears'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.label.includes('Excavator')));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.target ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s)) : pass(s);
+  assert.ok(ch(s, s.objs[find(s, 'Grizzly Bears')]).keywords.includes('Landwalk:Island'));
+});
