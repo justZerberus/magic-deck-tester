@@ -15421,3 +15421,31 @@ test('PutCounter SpecifyCounter EachType_ (Exotic Pets): one counter of each kin
   const all = toks.flatMap(id => Object.entries(s.objs[id].counters || {}));
   assert.deepEqual(all.sort(), [['Flying', 1], ['P1P1', 1]]);
 });
+
+test('ManaReflected RestrictValid (Tazri): mana only for abilities of creatures', () => {
+  let s = table([{ hand: ['Lightning Bolt'], battlefield: ['Tazri, Stalwart Survivor', 'Prodigal Pyromancer', 'Shivan Dragon'] }, {}], { step: 'main1' });
+  assert.ok(!legalActions(s, 0).some(a => a.type === 'cast'), 'not for a spell');
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'activate' && a.label.includes('Shivan Dragon')));
+  s = resolve(s);
+  assert.equal(ch(s, s.objs[find(s, 'Shivan Dragon')]).p, 6);
+  assert.ok(s.objs[find(s, 'Prodigal Pyromancer')].tapped);
+  assert.equal(Object.values(s.players[0].pool).reduce((n, k) => n + k, 0) + (s.players[0].restricted || []).length, 0, 'nothing left over');
+});
+
+test('Effect with stray Affected$ (Wiccan, Young Avenger): exile the top card, you may play it', () => {
+  let s = table([{ hand: ['Shock'], battlefield: ['Wiccan, Young Avenger', 'Mountain', 'Mountain'], library: ['Lightning Bolt', 'Forest'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes('Shock')));
+  s = answer(s, ['p1']);
+  s = resolve(s);
+  assert.equal(s.exile.length, 1);
+  assert.ok(legalActions(s, 0).some(a => a.type === 'cast' && a.label.includes('Lightning Bolt')), 'castable from exile');
+});
+
+test("CantBeSuspected (Airtight Alibi): the enchanted creature can't become suspected", () => {
+  let s = table([{ battlefield: ['Nelly Borca, Impulsive Accuser'] }, { battlefield: ['Grizzly Bears', 'Airtight Alibi'] }], { step: 'begincombat' });
+  s.objs[find(s, 'Airtight Alibi')].attachedTo = find(s, 'Grizzly Bears');
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: find(s, 'Nelly Borca, Impulsive Accuser'), target: 'p1' }]);
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.target ? answer(s, [find(s, 'Grizzly Bears')]) : answerDefault(s)) : pass(s);
+  assert.ok(!valid(s, find(s, 'Grizzly Bears'), 'Creature.IsSuspected', { ctrl: 0 }));
+});

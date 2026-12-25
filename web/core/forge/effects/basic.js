@@ -98,8 +98,9 @@ effect('Mana', ['Each', 'Chooser', 'Produced', 'Amount', 'RestrictValid', 'Defin
 });
 
 /** "Add one mana of any type that land produced" (Mana Reflection, Zendikar Resurgent): from what the trigger's source made. */
-effect('ManaReflected', ['ColorOrType', 'ReflectProperty', 'Defined', 'Valid', 'Amount', 'Produced'], (s, sa, p) => {
-  if (sa.manaSyms) { for (const c of sa.manaSyms) s.players[sa.ctrl].pool[c]++; return; } // an activated one: the option chosen when paying (mana.js reflected)
+effect('ManaReflected', ['ColorOrType', 'ReflectProperty', 'Defined', 'Valid', 'Amount', 'Produced', 'RestrictValid'], (s, sa, p) => {
+  const give = (seat, c) => (p.RestrictValid ? (s.players[seat].restricted ||= []).push({ c, valid: p.RestrictValid, src: sa.src }) : s.players[seat].pool[c]++); // "spend this mana only to activate abilities of creatures" (Tazri)
+  if (sa.manaSyms) { for (const c of sa.manaSyms) give(sa.ctrl, c); return; } // an activated one: the option chosen when paying (mana.js reflected)
   const seat = affectedPlayers(s, sa, p, 'You')[0] ?? sa.ctrl;
   const opts = p.ReflectProperty === 'Produced' ? [...new Set(sa.trig?.Produced || [])].filter(c => p.ColorOrType === 'Type' || c !== 'C').map(c => [c]) // 105.1: colorless is no color
     : (s.objs[sa.src] || s.lki[sa.src]) && reflected(s, s.objs[sa.src] || s.lki[sa.src], p) || [];
@@ -108,12 +109,12 @@ effect('ManaReflected', ['ColorOrType', 'ReflectProperty', 'Defined', 'Valid', '
     const cols = [...new Set(opts.flat())], n = amount(s, sa, p.Amount ?? '1');
     for (let k = 0; k < n; k++) {
       const [i] = cols.length > 1 ? ask(s, { seat, kind: 'mode', prompt: `Welches Mana? (${k + 1}/${n})`, options: cols.map((c, j) => ({ i: j, label: `{${c}}` })), min: 1, max: 1, default: [k % cols.length] }) : [0];
-      s.players[seat].pool[cols[i]]++;
+      give(seat, cols[i]);
     }
     return;
   }
   const [i] = opts.length > 1 ? ask(s, { seat, kind: 'mode', prompt: 'Welches Mana?', options: opts.map((o, j) => ({ i: j, label: o.map(c => `{${c}}`).join('') })), min: 1, max: 1, default: [0] }) : [0];
-  for (const c of opts[i]) s.players[seat].pool[c]++;
+  for (const c of opts[i]) give(seat, c);
 });
 
 const CLEAR = { ClearNamedCard: 'name', ClearChosenCard: 'cards', ClearChosenType: 'type', ClearChosenColor: 'color', ClearChosenPlayer: 'player' };

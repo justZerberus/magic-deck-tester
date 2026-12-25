@@ -45,8 +45,8 @@ effect('Animate', ['Defined', 'RememberAnimated', 'Optional', 'OptionQuestion', 
 effect('AnimateAll', ['ValidCards', 'Defined', ...ANIMATE], (s, sa, p) => animate(s, sa, p, allValid(s, sa, p)));
 
 // --- Effect: an object in the command zone that carries static abilities (Forge "Effect") ----------------------------
-// ForgetOnMoved$: an object that moves is a new object (400.7), so remembered ids are forgotten by themselves; Name$/Stackable$: display only
-effect('Effect', ['Execute', 'AtEOT', 'Unique', 'RememberLKI', 'StaticAbilities', 'ReplacementEffects', 'Triggers', 'Abilities', 'OneOff', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable', 'ForgetOnCast', 'SetChosenNumber', 'ForgetCounter', 'EffectOwner', 'ImprintOnHost', 'ImprintCards', 'Defined', 'ForgetOnPhasedIn'], (s, sa, p) => { // ForgetOnPhasedIn$: shortcut: kept, enough when the object only phases in through this effect (Oubliette) // Defined$: names what the effect is about (Vines: Targeted); RememberObjects$ carries it, nothing else to do
+// ForgetOnMoved$: an object that moves is a new object (400.7), so remembered ids are forgotten by themselves; Name$/Stackable$: display only; Affected$/AffectedZone$: stray, Forge's Effect ignores them (Wiccan)
+effect('Effect', ['Affected', 'AffectedZone', 'Execute', 'AtEOT', 'Unique', 'RememberLKI', 'StaticAbilities', 'ReplacementEffects', 'Triggers', 'Abilities', 'OneOff', 'Duration', 'ExileOnMoved', 'RememberObjects', 'ForgetOnMoved', 'Name', 'Stackable', 'ForgetOnCast', 'SetChosenNumber', 'ForgetCounter', 'EffectOwner', 'ImprintOnHost', 'ImprintCards', 'Defined', 'ForgetOnPhasedIn'], (s, sa, p) => { // ForgetOnPhasedIn$: shortcut: kept, enough when the object only phases in through this effect (Oubliette) // Defined$: names what the effect is about (Vines: Targeted); RememberObjects$ carries it, nothing else to do
   const list = k => (p[k] || '').split(',').map(x => svarParams(sa.svars[x.trim()])).filter(Boolean);
   const statics = list('StaticAbilities'), replacements = list('ReplacementEffects'), triggers = list('Triggers'); // statics.js, replace.js, triggers.js find these on the effect
   const now = r => (isPlayerRef(r) ? r : current(s, r)); // "Self" after a cost exiled it (Emrakul, the Exigent Doom): the card where it is now
@@ -942,6 +942,7 @@ effect('AlterAttribute', ['Attributes', 'Defined', 'Activate'], (s, sa, p) => {
       if (a === 'Prepared') prepare(s, o, on);
       else if (a === 'Suspected') {
         const had = s.effects.some(e => e.suspect && e.ids.includes(id));
+        if (on && !had && activeStatics(s, 'CantBeSuspected').some(({ st, sa: x }) => valid(s, id, st.ValidCard || 'Card.Self', x))) continue; // "can't become suspected" (Airtight Alibi)
         if (on && !had) s.effects.push({ ts: s.ts++, ids: [id], mod: { AddKeyword: ['Menace', "CARDNAME can't block."] }, suspect: true, until: null }); // 701.60c, d
         if (!on) s.effects = s.effects.filter(e => !(e.suspect && e.ids.includes(id)));
         if (on !== had) log(s, `${ch(s, o).name} ist ${on ? 'verdächtig' : 'nicht mehr verdächtig'}`);
@@ -961,7 +962,7 @@ function prepare(s, o, on) {
   o.prepared = c.id;
   log(s, `${ch(s, o).name} ist vorbereitet`);
 }
-support('attr:Prepared', 'attr:Suspected', 'attr:Solved', 'attr:Harnessed', 'attr:Saddled', 'attr:Plotted');
+support('static:CantBeSuspected', 'static:CantBeSuspected.ValidCard', 'attr:Prepared', 'attr:Suspected', 'attr:Solved', 'attr:Harnessed', 'attr:Saddled', 'attr:Plotted');
 support('trig:Phase.ThisTurn', 'definedkw:ChosenColor', 'definedkw:ChosenType', 'definedkw:ChosenPlayer', 'definedkw:TargetedPlayer', 'definedkw:Opponent', 'definedkw:You', 'definedkw:RememberedController.Opponent'); // the delayed trigger of an extra turn (AddTurn) watches that turn only
 
 effect('TapOrUntap', ['Defined', 'Tapper'], (s, sa, p) => {
