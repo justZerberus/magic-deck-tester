@@ -15506,3 +15506,12 @@ test("replacement Moved Cycling False (Abandoned Sarcophagus): a cycling card go
   discard(s, find(s, 'Tranquil Thicket'));
   assert.ok(s.exile.some(id => ch(s, s.objs[id]).name === 'Tranquil Thicket'), 'discarded otherwise: exile');
 });
+
+test('Clone PumpKeywords (The Fourteenth Doctor): enters as a copy of a Doctor milled this turn, with haste', () => {
+  let s = table([{ hand: ['The Fourteenth Doctor'], battlefield: ['Mountain', 'Plains', 'Island', 'Island'], library: ['The Eleventh Doctor', ...lands('Forest', 3)] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const doc = s.battlefield.find(id => s.objs[id].owner === 0 && ch(s, s.objs[id]).types.includes('Creature'));
+  assert.equal(ch(s, s.objs[doc]).name, 'The Eleventh Doctor');
+  assert.ok(ch(s, s.objs[doc]).keywords.includes('Haste'));
+});

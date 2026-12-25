@@ -130,7 +130,7 @@ effect('Encore', [], (s, sa) => {
 
 /** 707.2: an object becomes a copy of another ("enter as a copy of", "becomes a copy of … until end of turn"). */
 // AddSVars$: the gained ability brings the svars of its card anyway
-effect('Clone', ['CloneZone', 'RememberCloneOrigin', 'AiChoiceLogic', 'Defined', 'Choices', 'ChoiceZone', 'ChoiceTitle', 'CloneTarget', 'Duration', 'Optional', 'IntoPlayTapped', 'GainThisAbility', 'AddSVars', 'ChoiceOptional', 'ExcludeChosen', 'Embalm', ...EXCEPTIONS], (s, sa, p) => {
+effect('Clone', ['PumpKeywords', 'PumpDuration', 'CloneZone', 'RememberCloneOrigin', 'AiChoiceLogic', 'Defined', 'Choices', 'ChoiceZone', 'ChoiceTitle', 'CloneTarget', 'Duration', 'Optional', 'IntoPlayTapped', 'GainThisAbility', 'AddSVars', 'ChoiceOptional', 'ExcludeChosen', 'Embalm', ...EXCEPTIONS], (s, sa, p) => {
   if (p.Embalm === 'True' && !s.objs[sa.src]?.copyMod?.Embalmed) p = Object.fromEntries(Object.entries(p).filter(([k]) => !EXCEPTIONS.includes(k))); // "except if it was embalmed, …"
   const from = p.Choices ? pick(s, sa, inZone(s, ZONE[p.ChoiceZone || 'Battlefield']).filter(id => id !== sa.src && valid(s, id, p.Choices, sa)), p.ChoiceTitle || 'Karte zum Kopieren', p.ChoiceOptional === 'True')
     : affectedObjects(s, sa, p, 'Targeted')[0];
@@ -148,6 +148,7 @@ effect('Clone', ['CloneZone', 'RememberCloneOrigin', 'AiChoiceLogic', 'Defined',
     if (!o.copyMod) delete o.copyMod;
     if (p.IntoPlayTapped) o.tapped = true;
   }
+  if (p.PumpKeywords && v) s.effects.push({ ts: s.ts++, ids: into.filter(id => s.objs[id]), mod: modOf(s, sa, { AddKeyword: p.PumpKeywords }), ...lasting(s, sa, p.PumpDuration) }); // "it gains haste until end of turn" (The Fourteenth Doctor)
 });
 
 /** 701.63a endure N: its controller creates an N/N white Spirit token unless they put N +1/+1 counters on it (a permanent that left: the token). */
