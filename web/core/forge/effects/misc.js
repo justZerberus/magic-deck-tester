@@ -183,7 +183,7 @@ TYPE_LISTS.Shared = TYPE_LISTS.Card; // "a card type shared among two exiled car
 /** The option most common among the chooser's own cards (Forge AI "MostProminent…"): a sensible default. */
 function prominent(s, seat, opts, of) {
   const n = new Map();
-  for (const o of Object.values(s.objs)) if (o.owner === seat && !o.token && !o.ability) for (const w of of(ch(s, o))) n.set(w, (n.get(w) || 0) + 1);
+  readOnly(s, () => { for (const o of Object.values(s.objs)) if (o.owner === seat && !o.token && !o.ability) for (const w of of(ch(s, o))) n.set(w, (n.get(w) || 0) + 1); }); // Fuzz 202: statics once, not per card
   return opts.reduce((best, w, i) => ((n.get(w) || 0) > (n.get(opts[best]) || 0) ? i : best), 0);
 }
 

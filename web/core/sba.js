@@ -28,7 +28,7 @@ export function sba(s) {
   }
   const unpair = [];
   const legends = new Map(), ascend = new Set();
-  let annihilated = false;
+  let annihilated = false, engines = [], storied = [];
   readOnly(s, () => { const noLegend = activeStatics(s, 'IgnoreLegendRule'), keepPw = activeStatics(s, 'IgnorePlaneswalkerZeroLoyaltyRule'); for (const id of s.battlefield) {
     const o = s.objs[id], c = ch(s, o);
     if (c.keywords.includes('Ascend')) ascend.add(o.ctrl); // 702.131c
@@ -54,7 +54,13 @@ export function sba(s) {
     if (chapters && (o.counters?.LORE || 0) >= chapters && !chapterPending(s, id)) toSac.push(id); // 715.4
     const pc = o.counters?.P1P1 || 0, mc = o.counters?.M1M1 || 0; // 704.5q
     if (pc && mc) { const n = Math.min(pc, mc); o.counters.P1P1 -= n; o.counters.M1M1 -= n; annihilated = true; }
-  } });
+  }
+  // in the same read as the rest (Fuzz 202: each extra readOnly recomputed every static, on every check)
+  engines = living(s).filter(seat => s.players[seat].speed == null && s.battlefield.some(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).keywords.includes('Start your engines'))); // 704.5aa
+  // 702.195a storied: three artifacts, Sagas and/or legendary permanents give an enduring story for the rest of the game; shortcut: checked with the SBAs, not "any time"
+  const story = seat => s.battlefield.filter(id => { const c = ch(s, s.objs[id]); return s.objs[id].ctrl === seat && (c.types.includes('Artifact') || c.subtypes.includes('Saga') || c.supertypes.includes('Legendary')); }).length >= 3;
+  storied = living(s).filter(seat => !s.players[seat].enduringStory && s.battlefield.some(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).keywords.includes('Storied')) && story(seat));
+  });
   for (const id of unpair) { const o = s.objs[id], pw = s.objs[o.pairedWith]; if (pw?.pairedWith === id) delete pw.pairedWith; delete o.pairedWith; }
   for (const seat of ascend) getBlessing(s, seat);
   for (const ids of legends.values()) {
@@ -66,11 +72,7 @@ export function sba(s) {
   const cmdBack = Object.values(s.objs).filter(o => o.cmdReturn);
   for (const id of s.battlefield) delete s.objs[id].deathtouched; // 704.5h looks only since the last check
   const losing = lose.filter(([seat, , why]) => !hooks.cantLose?.(s, seat, why)); // "you can't lose the game" (Platinum Angel)
-  const engines = readOnly(s, () => living(s).filter(seat => s.players[seat].speed == null && s.battlefield.some(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).keywords.includes('Start your engines')))); // 704.5aa
   for (const seat of engines) { s.players[seat].speed = 1; log(s, `${s.players[seat].name}: Geschwindigkeit 1`); }
-  // 702.195a storied: three artifacts, Sagas and/or legendary permanents give an enduring story for the rest of the game; shortcut: checked with the SBAs, not "any time"
-  const story = seat => s.battlefield.filter(id => { const c = ch(s, s.objs[id]); return s.objs[id].ctrl === seat && (c.types.includes('Artifact') || c.subtypes.includes('Saga') || c.supertypes.includes('Legendary')); }).length >= 3;
-  const storied = readOnly(s, () => living(s).filter(seat => !s.players[seat].enduringStory && s.battlefield.some(id => s.objs[id].ctrl === seat && ch(s, s.objs[id]).keywords.includes('Storied')) && story(seat)));
   for (const seat of storied) { s.players[seat].enduringStory = true; log(s, `${s.players[seat].name} hat jetzt eine bleibende Geschichte`); }
   const dungeons = living(s).filter(seat => dungeonDone(s, seat)); // 309.6
   for (const seat of dungeons) completeDungeon(s, seat);

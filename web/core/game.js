@@ -217,7 +217,7 @@ function nextStep(s) {
       const others = untapsInOtherStep(s);
       let ids = readOnly(s, () => s.battlefield.filter(id => (s.objs[id].ctrl === a || others.has(id)) && !cantUntap(s, s.objs[id]) && (s.objs[id].ctrl !== a || !skipsUntap(s, id))));
       for (const k of playerKeywords(s, a)) { // "can't untap more than one land during their untap steps" (Winter Orb): the player chooses which
-        const m = k.match(/^UntapAdjust:([^:]+):(\d+)$/), hit = m ? ids.filter(id => s.objs[id].tapped && s.objs[id].ctrl === a && valid(s, id, m[1], { ctrl: a, svars: {} })) : [];
+        const m = k.match(/^UntapAdjust:([^:]+):(\d+)$/), hit = m ? readOnly(s, () => ids.filter(id => s.objs[id].tapped && s.objs[id].ctrl === a && valid(s, id, m[1], { ctrl: a, svars: {} }))) : [];
         if (!m || hit.length <= +m[2]) continue;
         const keep = ask(s, { seat: a, kind: 'choose', prompt: `Höchstens ${m[2]} enttappen (${m[1]})`, options: hit, min: +m[2], max: +m[2], default: hit.slice(0, +m[2]) });
         ids = ids.filter(id => !hit.includes(id) || keep.includes(id));
@@ -228,7 +228,7 @@ function nextStep(s) {
       break;
     }
     case 'draw': draw(s, a, 1, true); break; // 504.1, 103.8c
-    case 'main1': for (const id of s.battlefield) if (s.objs[id].ctrl === a && ch(s, s.objs[id]).subtypes.includes('Saga')) addCounters(s, id, 'LORE', 1); radiation(s, a); break; // 715.3c
+    case 'main1': for (const id of readOnly(s, () => s.battlefield.filter(id => s.objs[id].ctrl === a && ch(s, s.objs[id]).subtypes.includes('Saga')))) addCounters(s, id, 'LORE', 1); radiation(s, a); break; // 715.3c
     case 'begincombat': thisTurn(s).combats = (thisTurn(s).combats || 0) + 1; break; // "the first combat phase of the turn"
     case 'attackers': declareAttackers(s); break;
     case 'blockers': declareBlockers(s); break;
@@ -338,7 +338,7 @@ function cleanup(s) {
   if (checkState(s)) { t.again = true; t.priority = holder(s); } // 514.3a
 }
 
-const cheapest = (s, ids, n, desc) => [...ids].sort((a, b) => (ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc) * (desc ? -1 : 1)).slice(0, n);
+const cheapest = (s, ids, n, desc) => readOnly(s, () => [...ids].sort((a, b) => (ch(s, s.objs[a]).cmc - ch(s, s.objs[b]).cmc) * (desc ? -1 : 1)).slice(0, n));
 
 // ---------------------------------------------------------------------------------------------------------------
 // Start: 103
