@@ -51,7 +51,8 @@ function mode(name, params, event, match) {
 const v = (s, ref, expr, ctx) => !expr || (ref != null && valid(s, ref, expr, ctx));
 const isRef = r => r != null;
 
-mode('ChangesZone', ['ValidCard', 'Origin', 'Destination', 'ExcludedDestinations', 'ExcludedOrigins'], 'ChangesZone', (s, t, ev, ctx) => {
+mode('ChangesZone', ['ValidCard', 'Origin', 'Destination', 'ExcludedDestinations', 'ExcludedOrigins', 'ValidCause', 'InvertValidCause'], 'ChangesZone', (s, t, ev, ctx) => {
+  if (!causeOk(s, t, ev, ev, ctx)) return null;
   if (!inZones(t.Origin, ev.origin) || !inZones(t.Destination, ev.destination) || (t.ExcludedDestinations && inZones(t.ExcludedDestinations, ev.destination)) || (t.ExcludedOrigins && inZones(t.ExcludedOrigins, ev.origin))) return null; // "leaves the battlefield other than to the graveyard"
   const ref = ev.origin === 'battlefield' || ev.id == null ? ev.old : ev.id; // 603.10a: leaving objects as they last existed
   if (!v(s, ref, t.ValidCard, ctx)) return null;
@@ -65,8 +66,10 @@ mode('Exiled', ['ValidCard', 'Origin', 'WhileKeyword'], 'ChangesZone', (s, t, ev
 /** ValidCause$: "enter … without being played" (Deep Gnome Terramancer: LandAbility, inverted), "a spell or ability you control exiles …" (Hero of Bretagard: SpellAbility.YouCtrl, by its source's controller). */
 function causeOk(s, t, ev, m, ctx) {
   if (!t.ValidCause || t.ValidCause === 'True') return true;
-  const hit = t.ValidCause === 'LandAbility' ? ev.played.includes(m.id)
-    : t.ValidCause === 'SpellAbility.YouCtrl' ? m.by != null && obj(s, m.by)?.ctrl === ctx.ctrl
+  const by = m.byCtrl ?? (m.by != null ? obj(s, m.by)?.ctrl : null); // by: the effect's source or the resolving object (zones.js move)
+  const hit = t.ValidCause === 'LandAbility' ? !!ev.played?.includes(m.id)
+    : t.ValidCause === 'SpellAbility.YouCtrl' ? by === ctx.ctrl
+    : t.ValidCause === 'SpellAbility.OppCtrl' ? by != null && opponents(s, ctx.ctrl).includes(by) // "a spell or ability an opponent controls causes …" (Sacred Ground)
     : (() => { throw new Error(`ValidCause nicht unterstützt: ${t.ValidCause}`); })();
   return hit !== (t.InvertValidCause === 'True');
 }

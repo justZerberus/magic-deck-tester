@@ -15142,3 +15142,27 @@ test('ChooseCard EachDifferentPower (Celestial Judgment): one creature per power
   const names = s.battlefield.map(id => ch(s, s.objs[id]).name).filter(n => n !== 'Plains').sort();
   assert.deepEqual(names, ['Grizzly Bears', 'Hill Giant', 'Ornithopter']);
 });
+
+test('valid dealtCombatDamagetoAny (Ruric Thar: hexproof until it deals combat damage), Errantry (can only attack alone)', () => {
+  let s = table([{ battlefield: ['Ruric Thar, Magecrusher', 'Grizzly Bears', 'Errantry'] }, {}], { step: 'main1' });
+  const rt = find(s, 'Ruric Thar, Magecrusher'), gb = find(s, 'Grizzly Bears');
+  s.objs[find(s, 'Errantry')].attachedTo = gb;
+  assert.ok(hasKw(ch(s, s.objs[rt]), 'Hexproof'));
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  assert.throws(() => answer(s, [{ id: rt, target: 'p1' }, { id: gb, target: 'p1' }]));
+  s = answer(s, [{ id: rt, target: 'p1' }]);
+  while (s.turn.step !== 'endcombat') s = s.decision ? answerDefault(s) : pass(s);
+  assert.ok(!hasKw(ch(s, s.objs[rt]), 'Hexproof'));
+});
+
+test('ChangesZone ValidCause SpellAbility.OppCtrl (Sacred Ground): an opponent’s spell puts your land into the graveyard', () => {
+  let s = table([{ battlefield: ['Sacred Ground', 'Forest'] }, { hand: ['Stone Rain', 'Stone Rain'], battlefield: ['Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Mountain', 'Forest'] }], { active: 1, step: 'main1' });
+  const fo = s.battlefield.find(id => ch(s, s.objs[id]).name === 'Forest' && s.objs[id].ctrl === 0);
+  const rain = target => { s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast')); for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? (s.decision.ask.target ? answer(s, [target]) : answerDefault(s)) : pass(s); };
+  rain(fo);
+  assert.ok(s.battlefield.some(id => ch(s, s.objs[id]).name === 'Forest' && s.objs[id].ctrl === 0), 'it returns');
+  let o = table([{ hand: ['Stone Rain'], battlefield: ['Sacred Ground', 'Forest', 'Mountain', 'Mountain', 'Mountain'] }, {}], { step: 'main1' });
+  o = act(o, 0, legalActions(o, 0).find(a => a.type === 'cast'));
+  for (let i = 0; i < 20 && (o.decision || o.stack.length); i++) o = o.decision ? (o.decision.ask.target ? answer(o, [find(o, 'Forest')]) : answerDefault(o)) : pass(o);
+  assert.ok(!o.battlefield.some(id => ch(o, o.objs[id]).name === 'Forest'), 'not by your own spell');
+});

@@ -190,6 +190,7 @@ const PROPS = {
   EquippedBy: (s, o, c, sa) => attachedBySrc(s, o, sa), FortifiedBy: (s, o, c, sa) => attachedBySrc(s, o, sa), // 301.6
   EquippedByValid: (s, o, c, sa, arg) => s.battlefield.some(id => s.objs[id].attachedTo === o.id && ch(s, s.objs[id]).subtypes.includes('Equipment') && valid(s, id, arg, sa)), // "equipped by a legendary Equipment" (Kassandra)
   AttachedBy: (s, o, c, sa) => attachedBySrc(s, o, sa),
+  dealtCombatDamagetoAny: (s, o) => !!o.dealtCombat, // "as long as they haven't dealt combat damage yet" (Ruric Thar, Magecrusher): this object, ops.js dealDamages
   AttachedByValid: (s, o, c, sa, arg) => s.battlefield.some(id => s.objs[id].attachedTo === o.id && valid(s, id, arg, sa)), // "each other creature you control with a Communicator attached" (Starfleet Communicator)
   AttachedTo: (s, o, c, sa, arg) => o.attachedTo != null && (arg ? !isPlayerRef(o.attachedTo) && valid(s, o.attachedTo, arg, sa) : o.attachedTo === sa.src), // "AttachedTo Creature"
   AdventureCard: (s, o) => def(o.def)?.mode === 'Adventure', // 715

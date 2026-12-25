@@ -118,7 +118,7 @@ export function dealDamages(s, list) {
   for (const [k, n] of lifelink) { const [seat, src] = k.split(':').map(Number); gainLife(s, seat, n, src); } // 702.15b
   const done = ds.filter(d => d.dealt > 0).map(d => ({ source: d.src, target: d.target, amount: d.dealt, combat: !!d.combat }));
   if (s.turn) (thisTurn(s).damage ||= []).push(...done.map(d => [d.source, d.target, d.combat, d.amount])); // "was dealt damage this turn", "damaged by"
-  for (const d of done) if (d.amount > 0 && s.objs[d.source]) { const so = s.objs[d.source]; so.dealtDamage = true; if (!(so.dealtTo ||= []).includes(String(d.target))) so.dealtTo.push(String(d.target)); } // "hasn't dealt damage yet" (Karakyk Guardian); "it has dealt damage to this game" (The Fallen; a new object forgets, 400.7)
+  for (const d of done) if (d.amount > 0 && s.objs[d.source]) { const so = s.objs[d.source]; so.dealtDamage = true; if (d.combat) so.dealtCombat = true; if (!(so.dealtTo ||= []).includes(String(d.target))) so.dealtTo.push(String(d.target)); } // "hasn't dealt damage yet" (Karakyk Guardian); "it has dealt damage to this game" (The Fallen; a new object forgets, 400.7)
   for (const d of done) if (d.combat && d.amount > 0 && isPlayerRef(d.target)) s.players[seatOf(d.target)].combatHit = true; // "since your last turn" (Invasion of Fiora); cleared as their turn ends
   for (const t of new Set(done.map(d => d.target))) s.events.push({ type: 'DamageBatch', deals: done.filter(d => d.target === t) }); // "is dealt damage by one or more sources"
   for (const src of new Set(done.map(d => d.source))) s.events.push({ type: 'DamageDealtBatch', deals: done.filter(d => d.source === src) }); // "deals damage to one or more …"

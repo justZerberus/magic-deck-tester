@@ -54,7 +54,7 @@ const notAlone = (s, id, kws) => kws.some(k => hasKw(ch(s, s.objs[id]), k)); // 
 support('static:PlayerMustAttack', 'static:PlayerMustAttack.ValidPlayer', 'static:PlayerMustAttack.MustAttack', 'static:CanBlockIfShadow', 'static:CanBlockIfShadow.ValidAttacker', 'static:CanBlockIfShadow.ValidBlocker');
 support(...[...new Set([...NOT_ALONE_A, ...NOT_ALONE_B])].map(k => `kw:${k}`));
 support('static:IgnoreLandWalk', 'static:IgnoreLandWalk.ValidKeyword', 'static:IgnoreLandWalk.ValidBlocker', ...['Plains', 'Island', 'Swamp', 'Mountain', 'Forest'].map(t => `valid:Landwalk:${t}`)); // ValidKeyword$: the keyword, compared as written
-support(`kw:${ALONE}`, `kw:${EXACTLY_ONE}`, 'kw:MustBeBlockedBy', 'kw:MustBeBlockedByAll', "kw:HIDDEN CARDNAME can't attack alone."); // "must be blocked by a … if able": requirements()
+support(`kw:${ALONE}`, `kw:${EXACTLY_ONE}`, 'kw:MustBeBlockedBy', 'kw:MustBeBlockedByAll', "kw:HIDDEN CARDNAME can't attack alone.", `kw:HIDDEN ${ALONE}`); // "must be blocked by a … if able": requirements()
 /** 701.15b: a goaded creature attacks a player other than the goading players if able (508.1d: the most requirements). */
 function goadTargets(s, id, targets) {
   const only = s.objs[id].attacksIfAble; // 702.141a encore: that opponent, if able
