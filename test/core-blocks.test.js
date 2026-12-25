@@ -15089,3 +15089,16 @@ test('ability RaiseCost$ (Loreseeker’s Stone: {1} more per card in hand), Rais
   assert.ok(hurkyl(0, 7), 'your turn: {4}{U}{U}{U}');
   assert.ok(!hurkyl(1, 9) && hurkyl(1, 10), 'not your turn: {3} more');
 });
+
+test('counts: TargetedController$LandsInGraveyard, AllTargeted$CardManaCost, PlayerCountPlayers$HasPropertyDefending, Condition Night', () => {
+  let s = table([{ battlefield: ['Grizzly Bears', 'Hill Giant'] }, { battlefield: ['Ornithopter'], graveyard: ['Forest', 'Lightning Bolt', 'Island'] }, {}], { step: 'main1' });
+  const orn = find(s, 'Ornithopter'), gb = find(s, 'Grizzly Bears'), hg = find(s, 'Hill Giant');
+  const sa = { ctrl: 0, src: null, svars: {}, remembered: [], targets: { 1: [orn] }, cur: 1, targetsFor: () => [orn] };
+  assert.equal(amount(s, sa, 'TargetedController$LandsInGraveyard'), 2);
+  assert.equal(amount(s, { ...sa, targets: { 1: [gb], 2: [hg] } }, 'AllTargeted$CardManaCost'), 2 + 4);
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  s = answer(s, [{ id: gb, target: 'p1' }, { id: hg, target: 'p2' }]);
+  assert.equal(amount(s, { ...sa, src: gb }, 'PlayerCountPlayers$HasPropertyDefending'), 2);
+  s.dayNight = 'night';
+  assert.ok(conditionsHold(s, sa, { Condition: 'Night' }));
+});
