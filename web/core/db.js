@@ -124,6 +124,21 @@ function roomFaces([a, b]) {
 }
 
 /** 701.54c: the emblem a player gets the first time the Ring tempts them; its abilities grow with the number of temptations (N). */
+/** 726.2, 727.2: the inherent triggered abilities of the monarch and the initiative; they have no source, the holder controls them (kept on an effect in the command zone, as in Forge). */
+const MONARCH = `Name:Monarch
+Types:Effect
+T:Mode$ Phase | Phase$ End of Turn | ValidPlayer$ You | TriggerZones$ Command | Execute$ MonarchDraw | TriggerDescription$ Zu Beginn deines Endsegments ziehst du eine Karte.
+SVar:MonarchDraw:DB$ Draw | Defined$ You | NumCards$ 1
+T:Mode$ DamageDone | ValidSource$ Creature | ValidTarget$ You | CombatDamage$ True | TriggerZones$ Command | Execute$ MonarchTake | TriggerDescription$ Wenn eine Kreatur dir Kampfschaden zufügt, wird ihr Beherrscher Monarch.
+SVar:MonarchTake:DB$ BecomeMonarch | Defined$ TriggeredSourceController`;
+const INITIATIVE = `Name:Initiative
+Types:Effect
+T:Mode$ TakesInitiative | ValidPlayer$ You | TriggerZones$ Command | Execute$ Undercity | TriggerDescription$ Wenn du die Initiative übernimmst, erkundest du die Unterstadt.
+T:Mode$ Phase | Phase$ Upkeep | ValidPlayer$ You | TriggerZones$ Command | Execute$ Undercity | TriggerDescription$ Zu Beginn deines Versorgungssegments erkundest du die Unterstadt.
+SVar:Undercity:DB$ Venture | Defined$ You | Dungeon$ Undercity
+T:Mode$ DamageDoneOnce | ValidSource$ Creature | ValidTarget$ You | CombatDamage$ True | TriggerZones$ Command | Execute$ InitiativeTake | TriggerDescription$ Wenn Kreaturen eines Spielers dir Kampfschaden zufügen, übernimmt dieser Spieler die Initiative.
+SVar:InitiativeTake:DB$ TakeInitiative | Defined$ TriggeredSourcesController`;
+const RULES = { '@monarch': MONARCH, '@initiative': INITIATIVE };
 const THE_RING = `Name:Der Ring
 Types:Emblem
 S:Mode$ Continuous | EffectZone$ Command | Affected$ Card.YouCtrl+IsRingbearer | AddType$ Legendary | Description$ Dein Ringträger ist legendär und kann nicht von Kreaturen mit größerer Stärke geblockt werden.
@@ -151,8 +166,8 @@ export function def(k) {
     const [kind, pt] = k.slice(10).split('#'), words = kind.split('&').map(w => w.trim()), types = words.filter(w => CARD_TYPES.has(w)), [p = 2, t = 2] = pt?.split('/').map(Number) || [];
     d = { key: k, name: '', mode: null, colorIdentity: [], faces: [faceDef({ name: '', manaCost: null, types: words,
       pt: types.includes('Creature') ? { p, t } : null, keywords: [], abilities: [], triggers: [], statics: [], replacements: [], svars: {}, props: {} }, null)] };
-  } else if (k === '@the-ring') {
-    const sc = parseScript(THE_RING);
+  } else if (k === '@the-ring' || RULES[k]) {
+    const sc = parseScript(RULES[k] || THE_RING);
     d = { key: k, name: sc.faces[0].name, mode: null, faces: sc.faces.map(f => faceDef(f, null)), colorIdentity: [] };
   } else if (k.startsWith('@')) {
     const block = db.tokens.get(k.slice(1));

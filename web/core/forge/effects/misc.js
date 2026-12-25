@@ -77,7 +77,7 @@ effect('Detain', ['Defined'], (s, sa, p) => { // 701.35a: until your next turn, 
 });
 
 // --- The Ring tempts you (701.54) -------------------------------------------------------------------------------
-effect('Venture', ['Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p, 'You')) venture(s, seat); }); // 701.49
+effect('Venture', ['Defined', 'Dungeon'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p, 'You')) venture(s, seat, p.Dungeon === 'Undercity'); }); // 701.49; Undercity: 701.49d
 effect('TakeInitiative', ['Defined'], (s, sa, p) => { for (const seat of affectedPlayers(s, sa, p, 'You')) takeInitiative(s, seat); }); // 727
 
 effect('RingTemptsYou', [], (s, sa) => {
@@ -388,7 +388,7 @@ effect('Repeat', ['RepeatSubAbility', 'RepeatCheckSVar', 'RepeatSVarCompare', 'M
     }
     if (p.RepeatOptional) {
       const seat = p.RepeatOptionalDecider ? defined(s, sa, p.RepeatOptionalDecider).filter(isPlayerRef).map(seatOf)[0] ?? sa.ctrl : sa.ctrl;
-      return ask(s, { seat, kind: 'yesno', prompt: 'Noch einmal?', default: true });
+      return ask(s, { seat, kind: 'yesno', prompt: 'Noch einmal?', default: false }); // Fuzz 205: by default it ends (bots doubled Game of Chaos' stake for 100 rounds)
     }
     return true;
   };
@@ -850,7 +850,7 @@ effect('Goad', ['Defined', 'Duration', 'RememberGoaded'], (s, sa, p) => {
   }
 });
 
-effect('BecomeMonarch', ['Defined'], (s, sa, p) => becomeMonarch(s, affectedPlayers(s, sa, p, 'You')[0])); // 724.1
+effect('BecomeMonarch', ['Defined'], (s, sa, p) => becomeMonarch(s, affectedPlayers(s, sa, p, 'You')[0])); // 726.1
 
 /** Remembering and imprinting without another effect (Forge BookkeepingEffect; RememberObjects$ is handled for every node). */
 // NoteCards$ … NoteCardsFor$ Money: notes on the Defined$ players ("for each player who chose money": Player.NotedForMoney); shortcut: GenericChoice Secretly$ shows the choices to all

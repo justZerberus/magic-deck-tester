@@ -123,7 +123,7 @@ export function leave(s, seat, why = 'gibt auf') {
   for (const id of [...s.stack]) { const o = s.objs[id]; if (o?.ability && o.ctrl === seat) vanish(s, id); }
   for (const id of [...s.battlefield]) if (s.objs[id].ctrl === seat) move(s, id, 'exile'); // still controlled -> exiled
   if (s.combat) for (const [id, a] of Object.entries(s.combat.attackers)) if (a.target === `p${seat}`) a.target = null; // 800.4e
-  if (p.monarch) { p.monarch = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) becomeMonarch(s, next); } // 724.4
+  if (p.monarch) { p.monarch = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) becomeMonarch(s, next); } // 726.4
   if (p.initiative) { p.initiative = false; const next = s.turn.active === seat ? nextSeat(s, seat) : s.turn.active; if (!s.players[next].lost) takeInitiative(s, next); } // 727.4; last: venturing may ask, and the state shown meanwhile has the player gone (Fuzz 178)
   const alive = living(s), real = alive.filter(x => !s.players[x].dummy);
   if (alive.length <= 1 || !real.length) { // only dummies left: the goldfish game is lost

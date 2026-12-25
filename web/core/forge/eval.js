@@ -1149,7 +1149,7 @@ function countBase(s, sa, e) {
   if (kind === 'PlayerCountPropertyYou' && what === 'SacrificedThisTurn') return (thisTurn(s).sacrificed || []).filter(([seat, id]) => seat === sa.ctrl && valid(s, id, arg.trim() || 'Card', sa)).length; // "for each permanent you sacrificed this turn" (last known information)
   if (kind === 'PlayerCountPropertyYou' && what === 'RingTemptedYou') return s.players[sa.ctrl].ring || 0;
   if (kind === 'PlayerCountPropertyYou' && what.startsWith('HasProperty')) return valid(s, playerRef(sa.ctrl), `Player.${what.slice(11)}`, sa) ? 1 : 0; // "HasPropertyActive": 1 if you are
-  if (kind === 'Number' && /^-?\d+$/.test((what + arg).trim())) return +(what + arg).trim(); // "Number$0", "Number$-1" (StoreSVar: Transmute Artifact)
+  if (kind === 'Number' && /^-?\d+(\.\d+)?(e\+\d+)?$/.test((what + arg).trim())) return +(what + arg).trim(); // "Number$0", "Number$-1" (StoreSVar: Transmute Artifact); a big stored one is written 1.2e+21 (Game of Chaos)
   if (kind === 'PlayerCountRegisteredOpponents' && what === 'HighestLifeLostThisTurn') return Math.max(0, ...s.players.filter(p => p.seat !== sa.ctrl).map(p => p.lostLife || 0)); // also those who left the game
   if (kind === 'DungeonsCompleted') { // 309.7: "the number of dungeons you've completed"
     const done = s.players[sa.ctrl].completed || [], named = arg.match(/named(.+)$/)?.[1].trim();

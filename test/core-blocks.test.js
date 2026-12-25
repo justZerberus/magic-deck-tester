@@ -598,7 +598,7 @@ test('blocks: amass (701.47, Callous Dismissal), damage dealt together (Arc Trai
   assert.deepEqual([s.players[1].life, s.players[0].life], [36, 44], 'gains life equal to the damage');
 });
 
-test('blocks: goad (701.15, Disrupt Decorum), the monarch (724, Court of Grace)', () => {
+test('blocks: goad (701.15, Disrupt Decorum), the monarch (726, Court of Grace)', () => {
   let s = table([{ hand: ['Disrupt Decorum'], battlefield: lands('Mountain', 4) }, { battlefield: ['Grizzly Bears'] }, { battlefield: ['Llanowar Elves'] }]);
   s.objs[find(s, 'Grizzly Bears')].since = -1;
   s = drain(act(s, 0, { type: 'cast', id: find(s, 'Disrupt Decorum') }));
@@ -614,6 +614,8 @@ test('blocks: goad (701.15, Disrupt Decorum), the monarch (724, Court of Grace)'
   s = toStep(s, 0, 'end');
   assert.equal(s.players[0].hand.length, 1, 'the monarch draws at the end step');
   dealDamages(s, [{ src: find(s, 'Llanowar Elves'), target: 'p0', n: 1, combat: true }]);
+  assert.ok(s.players[0].monarch, '726.2: a triggered ability, not right away');
+  s = resolve(pass(s));
   assert.deepEqual([s.players[0].monarch, s.players[1].monarch], [false, true], 'combat damage takes it');
 });
 
@@ -5268,6 +5270,7 @@ test('blocks: the initiative (api:TakeInitiative, 727; Seasoned Dungeoneer): Und
   assert.equal(s.objs[s.players[0].dungeon].def, '@undercity');
   assert.ok(valid(s, 'p0', 'Player.hasInitiative', { ctrl: 0, svars: {} }));
   dealDamage(s, find(s, 'Grizzly Bears'), 'p0', 2, true);
+  s = resolve(pass(s));
   assert.ok(s.players[1].initiative && !s.players[0].initiative, '727.2: the attacker\'s controller takes it');
   assert.equal(s.objs[s.players[1].dungeon].def, '@undercity');
 });
@@ -13856,9 +13859,10 @@ test('Fuzz 178: a spell without targets cast with Mavinda’s permission costs {
 test('Fuzz 178: a player who leaves with the initiative is gone before the next player ventures and chooses a room', async () => {
   const { takeInitiative } = await import('../web/core/ops.js');
   let s = table([{ battlefield: ['Grizzly Bears'] }, { battlefield: ['Hill Giant'] }, { hand: ['Shock'], battlefield: ['Llanowar Elves'] }], { step: 'main1' });
-  takeInitiative(s, 0); s = settle(s); // seat 0 is at Secret Entrance: the next room is a choice
-  takeInitiative(s, 2); s = settle(s);
+  takeInitiative(s, 0); s = resolve(pass(s)); // seat 0 is at Secret Entrance: the next room is a choice
+  takeInitiative(s, 2); s = resolve(pass(s));
   s = act(s, 2, { type: 'concede' });
+  for (let i = 0; i < 10 && s.decision?.ask.prompt !== 'In welchen Raum?'; i++) s = s.decision ? answerDefault(s) : pass(s); // 727.2: the venture is a triggered ability
   assert.equal(s.decision?.ask.prompt, 'In welchen Raum?', 'seat 0 takes the initiative and chooses a room');
   assert.deepEqual(invariants(s), [], 'while that is asked');
   s = settle(s);
@@ -15567,4 +15571,12 @@ test('Play with Destination$ (Alaundo the Seer): the last time counter removed, 
   assert.equal(s.objs[find(s, 'Shock')].counters.TIME, 1);
   go('Giant Growth');
   assert.equal(s.players[1].life, 38, 'Shock cast for free at p1');
+});
+
+test('Fuzz 205: Game of Chaos ends by default, and a stake past 2^70 is still a number', () => {
+  let s = table([{ hand: ['Game of Chaos'], battlefield: ['Mountain', 'Mountain', 'Mountain'] }, {}]);
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  s = resolve(s);
+  assert.equal(s.players[0].life + s.players[1].life, 80, 'one flip: one life moves');
+  assert.equal(amount(s, { ctrl: 0, svars: { N: 'Number$1.1805916207174113e+21' }, remembered: [] }, 'N'), 1.1805916207174113e+21);
 });

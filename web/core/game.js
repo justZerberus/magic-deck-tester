@@ -240,7 +240,7 @@ function nextStep(s) {
     case 'firststrike': combatDamage(s, true); break;
     case 'damage': combatDamage(s, false); break;
     case 'cleanup': cleanup(s); delete s.players[a].combatHit; break;
-    case 'upkeep': endEffects(s, `upkeep:${a}`); if (s.players[a].initiative) venture(s, a, true); // 727.2; shortcut: as the step begins, not as a triggered ability
+    case 'upkeep': endEffects(s, `upkeep:${a}`);
       for (const e of s.players[a].epic || []) { // 702.50a, 707.10: a copy "except for its epic ability"; shortcut: put on the stack as the step begins (no trigger to respond to), same targets
         const c = newObj(s, { ...structuredClone(e), card: null, copy: true, epicCopy: true, ctrl: a, owner: a, ts: s.ts++ });
         s.stack.push(c.id);
@@ -248,7 +248,7 @@ function nextStep(s) {
         log(s, `${s.players[a].name} kopiert ${ch(s, c).name} (Epos)`);
       }
       break;
-    case 'end': endEffects(s, `end:${a}`); endEffects(s, 'anyend'); if (s.players[a].monarch) draw(s, a, 1); break; // 724.2; shortcut: drawn as the step begins, not as a triggered ability
+    case 'end': endEffects(s, `end:${a}`); endEffects(s, 'anyend'); break; // the monarch's draw: a trigger of its effect (726.2, ops.js designation)
   }
   const pc = thisTurn(s).phaseCount ||= {}, pk = t.step.startsWith('main') ? 'main' : t.step; // "your second main phase" (505.1)
   pc[pk] = (pc[pk] || 0) + 1;

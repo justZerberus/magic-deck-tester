@@ -270,6 +270,7 @@ mode('LifeLostAll', ['ValidPlayer', 'ValidAmountEach'], 'LifeLostAll', (s, t, ev
 });
 mode('CounterTypeAddedAll', ['ValidObject', 'FirstTime'], 'CounterTypeAddedAll', (s, t, ev, ctx) => (!isPlayerRef(ev.card) && v(s, ev.card, t.ValidObject, ctx) && (!t.FirstTime || ev.first) ? { Object: [ev.card], Card: [ev.card], Amount: ev.amount } : null));
 mode('BecomeMonarch', ['ValidPlayer', 'BeginTurn'], 'BecomeMonarch', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) && (t.BeginTurn !== 'You' || s.turn.monarchAtStart === ctx.ctrl) ? { Player: [playerRef(ev.player)] } : null)); // BeginTurn$ You: "if you were the monarch as the turn began" (Knights of the Black Rose)
+mode('TakesInitiative', ['ValidPlayer'], 'TakesInitiative', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null)); // 727.2
 mode('Forage', ['ValidPlayer'], 'Forage', (s, t, ev, ctx) => (v(s, playerRef(ev.player), t.ValidPlayer, ctx) ? { Player: [playerRef(ev.player)] } : null)); // 701.61
 mode('Vote', ['List'], 'Vote', (s, t, ev, ctx) => { // "whenever players finish voting" (Model of Unity, Grudge Keeper): opponents who voted for a choice you voted for, or for one you didn't
   const mine = new Set(ev.votes.filter(([q]) => q === ctx.ctrl).map(x => x[1])), opp = ev.votes.filter(([q]) => q !== ctx.ctrl && opponents(s, ctx.ctrl).includes(q));

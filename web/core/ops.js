@@ -159,8 +159,6 @@ function dealOne(s, d) {
     if (combat) addPoison(s, p.seat, sc.keywords.filter(k => k.startsWith('Toxic:')).reduce((a, k) => a + +k.slice(6), 0)); // 702.164c
     const cc = combat && commanderCard(s, src);
     if (cc) p.cmdDamage[cc] = (p.cmdDamage[cc] || 0) + n; // 903.10a
-    if (combat && p.monarch && src.ctrl !== p.seat) becomeMonarch(s, src.ctrl); // 724.2; shortcut: right away, not as a triggered ability
-    if (combat && p.initiative && src.ctrl !== p.seat) takeInitiative(s, src.ctrl); // 727.2
     log(s, `${sc.name} fügt ${p.name} ${n} Schaden zu`);
   } else {
     const t = s.objs[target];
@@ -265,12 +263,19 @@ export function sacrifice(s, id) {
   return n;
 }
 
-/** 724.1: the monarch is a designation; only one player has it. */
+/** 726.2, 727.2: the holder's inherent triggered abilities, on an effect in the command zone that moves with the designation. */
+function designation(s, seat, k) {
+  for (const id of s.command.filter(id => s.objs[id].def === k)) { s.command.splice(s.command.indexOf(id), 1); delete s.objs[id]; }
+  const o = newObj(s, { card: null, def: k, face: 0, owner: seat, ctrl: seat, zone: 'command', effect: true, until: null, statics: [], replacements: [], triggers: def(k).faces[0].triggers });
+  s.command.push(o.id);
+}
+/** 726.1, 726.3: the monarch is a designation; only one player has it. */
 export function becomeMonarch(s, seat) {
   if (seat == null || s.players[seat].monarch) return;
   if (activeStatics(s, 'CantBecomeMonarch').some(({ st, sa }) => valid(s, P(seat), st.ValidPlayer, sa))) return; // "you can't become the monarch this turn" (Jared Carthalion)
   for (const p of s.players) p.monarch = false;
   s.players[seat].monarch = true;
+  designation(s, seat, '@monarch');
   log(s, `${s.players[seat].name} wird Monarch`);
   s.events.push({ type: 'BecomeMonarch', player: seat });
 }
@@ -320,9 +325,9 @@ export function takeInitiative(s, seat) {
   if (seat == null || s.players[seat].lost) return;
   for (const p of s.players) p.initiative = false;
   s.players[seat].initiative = true;
+  designation(s, seat, '@initiative'); // 727.5: taken again, it triggers again
   log(s, `${s.players[seat].name} übernimmt die Initiative`);
   s.events.push({ type: 'TakesInitiative', player: seat });
-  venture(s, seat, true);
 }
 
 export function discard(s, id, byEffect = true) { // 701.9; byEffect: not the cleanup discard or a cost ("if an effect causes you to discard", Library of Leng)
