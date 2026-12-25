@@ -15540,3 +15540,20 @@ test('RestartGame (Karn Liberated): a new game, the cards exiled with Karn come 
   assert.equal(s.cards[s.objs[s.command[0]].card].tax, 0);
   assert.deepEqual(invariants(s), []);
 });
+
+test('OnlyUntapChosen (Storage Matrix): untap only permanents of the chosen type', () => {
+  let s = table([{ battlefield: ['Storage Matrix', 'Forest', 'Grizzly Bears', 'Sol Ring'] }, {}], { active: 1, step: 'end' });
+  for (const n of ['Forest', 'Grizzly Bears', 'Sol Ring']) s.objs[find(s, n)].tapped = true;
+  for (let i = 0; i < 30 && !(s.turn.active === 0 && s.turn.step === 'upkeep'); i++) s = s.decision?.ask.kind === 'mode' ? answer(s, [1]) : s.decision ? answerDefault(s) : pass(s);
+  assert.deepEqual(['Forest', 'Grizzly Bears', 'Sol Ring'].map(n => s.objs[find(s, n)].tapped), [true, false, true], 'creature chosen');
+});
+
+test('ChangeZone in an "as it enters" replacement (Mimeoplasm, Revered One): exile up to X, three +1/+1 counters each', () => {
+  let s = table([{ hand: ['Mimeoplasm, Revered One'], battlefield: ['Swamp', 'Forest', 'Island', 'Swamp', 'Swamp'], graveyard: ['Grizzly Bears', 'Craw Wurm', 'Hill Giant'] }, {}], { step: 'main1' });
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast'));
+  if (s.decision?.ask.kind === 'number') s = answer(s, 2);
+  for (let i = 0; i < 20 && (s.decision || s.stack.length); i++) s = s.decision ? answerDefault(s) : pass(s);
+  const m = s.objs[find(s, 'Mimeoplasm, Revered One')];
+  assert.equal(m.counters.P1P1, 6);
+  assert.equal(s.exile.length, 2);
+});

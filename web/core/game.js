@@ -217,6 +217,11 @@ function nextStep(s) {
       const others = untapsInOtherStep(s);
       let ids = readOnly(s, () => s.battlefield.filter(id => (s.objs[id].ctrl === a || others.has(id)) && !cantUntap(s, s.objs[id]) && (s.objs[id].ctrl !== a || !skipsUntap(s, id))));
       for (const k of playerKeywords(s, a)) { // "can't untap more than one land during their untap steps" (Winter Orb): the player chooses which
+        if (k.startsWith('OnlyUntapChosen:')) { // "chooses artifact, creature, or land during their untap step; can untap only permanents of the chosen type" (Storage Matrix)
+          const types = k.slice(16).split(','), [i] = ask(s, { seat: a, kind: 'mode', prompt: 'Nur bleibende Karten dieses Typs enttappen', options: types.map((x, j) => ({ i: j, label: x })), min: 1, max: 1, default: [types.indexOf('Land') >= 0 ? types.indexOf('Land') : 0] });
+          ids = readOnly(s, () => ids.filter(id => s.objs[id].ctrl !== a || is(ch(s, s.objs[id]), types[i])));
+          continue;
+        }
         const m = k.match(/^UntapAdjust:([^:]+):(\d+)$/), hit = m ? readOnly(s, () => ids.filter(id => s.objs[id].tapped && s.objs[id].ctrl === a && valid(s, id, m[1], { ctrl: a, svars: {} }))) : [];
         if (!m || hit.length <= +m[2]) continue;
         const keep = ask(s, { seat: a, kind: 'choose', prompt: `Höchstens ${m[2]} enttappen (${m[1]})`, options: hit, min: +m[2], max: +m[2], default: hit.slice(0, +m[2]) });

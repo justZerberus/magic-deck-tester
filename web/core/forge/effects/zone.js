@@ -94,8 +94,8 @@ function moveAll(s, sa, p, ids) {
   return out;
 }
 
-// LockInText$: "its color words can't be changed" (All Suns' Dawn): nothing changes text here, so it needs nothing
-effect('ChangeZone', ['LockInText', 'RandomOrder', 'Foretold', 'ForetoldCost', 'SameNameAsEach', 'Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'ExiledWithEffectSource', 'NoReveal', 'Reveal', 'Imprint',
+// LockInText$: "its color words can't be changed" (All Suns' Dawn): nothing changes text here, so it needs nothing; ETB$: part of an "as it enters" replacement, nothing to do (Mimeoplasm, Revered One)
+effect('ChangeZone', ['ETB', 'LockInText', 'RandomOrder', 'Foretold', 'ForetoldCost', 'SameNameAsEach', 'Origin', 'Destination', 'Defined', 'ChangeType', 'ChangeNum', 'Tapped', 'Shuffle', 'Mandatory', 'ExiledWithEffectSource', 'NoReveal', 'Reveal', 'Imprint',
   'RememberChanged', 'RememberLKI', 'LibraryPosition', 'DefinedPlayer', 'RememberSearcher', 'GainControl', 'Hidden', 'NoLooking', 'Optional', 'AnyNumber', 'ShuffleNonMandatory',
   'ShareLandType', 'Craft', 'Reorder', 'ForgetChanged', 'AtEOT', 'Warped', 'Ninjutsu', 'AttachAfter', 'Chooser', 'AlreadyRevealed', 'SelectPrompt', 'StaticEffect', 'StaticEffectCheckSVar', 'StaticEffectSVarCompare', 'WithCountersType', 'WithCountersAmount', 'LeaveBattlefield', 'Duration', 'Transformed',
   'OriginAlternative', 'DestinationAlternative', 'LibraryPositionAlternative', 'AlternativeDecider', 'AlternativeDestinationMessage', 'AtRandom', 'DifferentNames', 'DifferentCMC', 'DifferentPower', 'Exactly', 'WithTotalCardTypes',
