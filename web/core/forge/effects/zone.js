@@ -7,7 +7,7 @@ import { int } from '../../rng.js';
 import { shuffleLibrary, isPlayerRef, seatOf, attach, addCounters, playerRef } from '../../ops.js';
 import { ask } from '../../ask.js';
 import { ch, log, thisTurn } from '../../state.js';
-import { modOf, activeStatics, playerKeywords } from '../../statics.js';
+import { modOf, activeStatics, playerKeywords, readOnly } from '../../statics.js';
 import { svarParams } from '../parse.js';
 import { shuffle } from '../../rng.js';
 import { def, faceDownKey } from '../../db.js';
@@ -128,7 +128,7 @@ effect('ChangeZone', ['LockInText', 'RandomOrder', 'Foretold', 'ForetoldCost', '
     const searching = origins.includes('library') ? chooser : null; // "while an opponent is searching their library" (Opposition Agent)
     if (searching != null) chooser = searchController(s, chooser) ?? chooser;
     const each = p.ChangeType?.startsWith('EACH ') ? p.ChangeType.slice(5).split(' & ') : null; // "a Forest card and a Plains card": one of each, in order (Forge)
-    const fits = (id, type) => valid(s, id, type, { ...sa, ctrl: seat });
+    const fits = (id, type) => readOnly(s, () => valid(s, id, type, { ...sa, ctrl: seat })); // Fuzz 199: "cmc ≤ X" with a Count$ per card recomputed all statics each time
     const top4 = searching != null && playerKeywords(s, searching).includes('LimitSearchLibrary'); // Aven Mindcensor: "searches the top four cards of that library instead"
     // a graveyard without DefinedPlayer$: all of them, as in Forge (Deadly Cover-Up: "a card from an opponent's graveyard"); shortcut: battlefield and exile stay the seat's own, widen if a card needs it
     const cands = p.ChooseFromDefined ? defined(s, sa, p.ChooseFromDefined).filter(id => origins.includes(s.objs[id]?.zone)) // "put one of them onto the battlefield"
