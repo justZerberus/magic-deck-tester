@@ -90,7 +90,7 @@ const inZone = (s, zone) => (['graveyard', 'hand'].includes(zone) ? s.players.fl
 const pick = (s, sa, ids, prompt, optional = false, seat = sa.ctrl) => (ids.length ? ask(s, { seat, kind: 'choose', prompt, options: ids, min: optional ? 0 : 1, max: 1, default: ids.slice(0, 1) })[0] : undefined);
 
 /** 111.10, 707.2: "create a token that's a copy of …"; Populate: of a creature token you control (701.36). */
-effect('CopyPermanent', ['AttachedTo', 'TokenRemembered', 'WithCountersType', 'WithCountersAmount', 'Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'AtEOTCondition', 'ImprintTokens', 'AtEOTTrig', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', 'Optional', 'DefinedName', 'WithDifferentNames', 'Chooser', ...EXCEPTIONS], (s, sa, p) => {
+effect('CopyPermanent', ['TokenBlocking', 'AttachedTo', 'TokenRemembered', 'WithCountersType', 'WithCountersAmount', 'Defined', 'NumCopies', 'Controller', 'TokenTapped', 'TokenAttacking', 'RememberTokens', 'AtEOT', 'AtEOTCondition', 'ImprintTokens', 'AtEOTTrig', 'PumpKeywords', 'PumpDuration', 'Populate', 'Choices', 'ChoiceTitle', 'Optional', 'DefinedName', 'WithDifferentNames', 'Chooser', ...EXCEPTIONS], (s, sa, p) => {
   const choosers = p.Chooser ? defined(s, sa, p.Chooser).filter(isPlayerRef) : []; // "a creature they control" (Zndrsplt's Judgment: per friend in a RepeatEach)
   if (p.Optional === 'True' && !ask(s, { seat: sa.ctrl, kind: 'yesno', prompt: 'Kopie als Spielstein erschaffen?', default: true })) return;
   let from;

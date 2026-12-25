@@ -44,12 +44,21 @@ for (const api of ['TapOrUntapAll', 'TaporUntapAll']) effect(api, ['ValidCards',
   for (const id of ids) how ? untap(s, id) : tap(s, id);
 });
 // ETB$ True: put on as the object enters (used by "enters with … counters" replacements, where it is entering right now)
-effect('PutCounter', ['ChooseDifferent', 'TriggeredCounterMap', 'CounterMapValues', 'PutOnDefined', 'OnlyNewKind', 'Mandatory', 'SharedKeywords', 'SharedKeywordsDefined', 'SharedKeywordsZone', 'SharedRestrictions', 'PutOnEachOther', 'RemovePhase', 'RandomType', 'UniqueType', 'Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
+effect('PutCounter', ['ChooseDifferent', 'TriggeredCounterMap', 'CounterMapValues', 'PutOnDefined', 'OnlyNewKind', 'Mandatory', 'SpecifyCounter', 'CounterTypes', 'SharedKeywords', 'SharedKeywordsDefined', 'SharedKeywordsZone', 'SharedRestrictions', 'PutOnEachOther', 'RemovePhase', 'RandomType', 'UniqueType', 'Evolves', 'TypeList', 'MaxFromEffect', 'UpTo', 'EachExistingCounter', 'CounterType', 'CounterNum', 'Support', 'Defined', 'Adapt', 'ETB', 'DividedAsYouChoose', 'DividedUpTo', 'Choices', 'ChoiceAmount', 'MinChoiceAmount', 'ChoiceZone', 'ChoiceOptional', 'Chooser', 'Monstrosity', 'Bolster', 'Station', 'EachFromSource', 'Placer', 'RememberCards', 'CounterTypes', 'RememberPut', 'RememberAmount', 'CounterNumPerDefined', 'Optional', 'RememberCostMana', 'ForColor'], function putCounter(s, sa, p) {
   if (p.SharedKeywords) { // "a flying counter if a card discarded this way has flying; the same is true for first strike, …" (Indominus Rex, 122.1b)
     const list = p.SharedKeywords.split(/\s*&\s*/), cards = defined(s, sa, p.SharedKeywordsDefined).map(r => obj(s, r)).filter(Boolean);
     let total = 0; // RememberAmount$: all counters put this way (Kathril: "a +1/+1 counter on Kathril for each counter put on a creature this way")
     for (const k of p.SharedKeywordsZone ? sharedKeywords(s, sa, p, list) : list.filter(k => cards.some(c => hasKw(ch(s, c), k)))) { sa.rememberedNumber = 0; putCounter(s, sa, { ...p, SharedKeywords: undefined, CounterType: k }); total += sa.rememberedNumber || 0; } // SharedKeywordsZone$: among the cards there (Kathril: your graveyard)
     if (p.RememberAmount) sa.rememberedNumber = total;
+    return;
+  }
+  if (p.SpecifyCounter && p.CounterTypes?.startsWith('EachType_')) { // "for each kind of counter among creatures you control, put a counter of that kind on either of those tokens" (Exotic Pets)
+    const kinds = [...new Set(s.battlefield.filter(id => valid(s, id, p.CounterTypes.slice(9), sa)).flatMap(id => Object.keys(s.objs[id].counters || {}).filter(k => s.objs[id].counters[k] > 0)))];
+    for (const k of kinds) {
+      const opts = s.battlefield.filter(id => valid(s, id, p.Choices || 'Card.Self', sa));
+      const [to] = opts.length > 1 ? ask(s, { seat: sa.ctrl, kind: 'choose', prompt: `${k}-Marke auf welche Kreatur?`, options: opts, min: 1, max: 1, default: [opts[0]] }) : opts;
+      if (to != null) addCounters(s, to, k, 1);
+    }
     return;
   }
   if (p.TriggeredCounterMap === 'True') { // "put that many of each of those kinds of counters" (Captain Marvel); CounterMapValues$: one of each (Aragorn)

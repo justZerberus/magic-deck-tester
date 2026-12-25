@@ -15395,3 +15395,29 @@ test('DigUntil AttachedTo (Rohirrim Chargers): the Equipment enters attached to 
   assert.equal(s.objs[find(s, 'Bonesplitter')].attachedTo, rc);
   assert.equal(ch(s, s.objs[rc]).p, 6);
 });
+
+test('CopyPermanent TokenBlocking (Mirror Match): a blocking copy of each attacker', () => {
+  let s = table([{ battlefield: ['Hill Giant'] }, { hand: ['Mirror Match'], battlefield: ['Island', 'Island', 'Island', 'Island', 'Island', 'Island'] }], { step: 'begincombat' });
+  while (s.decision?.ask.kind !== 'attackers') s = s.decision ? answerDefault(s) : pass(s);
+  const giant = find(s, 'Hill Giant');
+  s = answer(s, [{ id: giant, target: 'p1' }]);
+  for (let i = 0; i < 10 && s.turn.step !== 'blockers'; i++) s = s.decision ? answerDefault(s) : pass(s);
+  s.turn.priority = 1;
+  s = act(s, 1, legalActions(s, 1).find(a => a.type === 'cast' && a.label.includes('Mirror Match')));
+  s = resolve(s);
+  const tok = s.battlefield.find(id => s.objs[id].token);
+  assert.equal(ch(s, s.objs[tok]).name, 'Hill Giant');
+  assert.equal(s.combat.blockers[tok], giant);
+});
+
+test('PutCounter SpecifyCounter EachType_ (Exotic Pets): one counter of each kind among your creatures on either token', () => {
+  let s = table([{ hand: ['Exotic Pets'], battlefield: ['Plains', 'Island', 'Island', 'Grizzly Bears', 'Runeclaw Bear'] }, {}], { step: 'main1' });
+  s.objs[find(s, 'Grizzly Bears')].counters = { P1P1: 2 };
+  s.objs[find(s, 'Runeclaw Bear')].counters = { Flying: 1, P1P1: 1 };
+  s = act(s, 0, legalActions(s, 0).find(a => a.type === 'cast' && a.label.includes('Exotic Pets')));
+  s = resolve(s);
+  const toks = s.battlefield.filter(id => s.objs[id].token);
+  assert.equal(toks.length, 2);
+  const all = toks.flatMap(id => Object.entries(s.objs[id].counters || {}));
+  assert.deepEqual(all.sort(), [['Flying', 1], ['P1P1', 1]]);
+});
